@@ -1,24 +1,19 @@
 import asyncio
 import logging
-import os
 import re
 from pathlib import Path
 
-import httpx
 from fastapi import APIRouter
 from fastapi import Header
 
-from agent.common import provider_limiter
-from agent.common.credential_resolution import ResolvedCredential
-from agent.common.openrouter import limited_async_http_client
-from agent.observability.direct_trace import observed_generation
 from agent.skills import parse_skill_md
 
 from ..models.review_requests import SkillReviewFinding
 from ..models.review_requests import SkillReviewRequest
 from ..models.review_requests import SkillReviewResponse
-from ._llm_json import extract_json_object
-from ._llm_json import message_content
+from ._llm_call import SKILL_REVIEW_LLM
+from ._llm_call import complete_json
+from ._llm_call import llm_settings
 
 logger = logging.getLogger(__name__)
 
@@ -101,31 +96,6 @@ def _build_system_prompt(rulebook: str) -> str:
 SYSTEM_PROMPT = _build_system_prompt(RULEBOOK)
 
 
-def _llm_settings(organization_id: str | None = None) -> ResolvedCredential:
-    from agent.common.credential_resolution import read_api_key_env
-    from agent.common.credential_resolution import resolve_llm_credential
-
-    openrouter_key = read_api_key_env("OPENROUTER_API_KEY")
-    default_model = "openai/gpt-6-luna" if openrouter_key else "gpt-4o-mini"
-    default_base = "https://openrouter.ai/api/v1" if openrouter_key else "https://api.openai.com/v1"
-
-    model = os.getenv("SKILL_REVIEW_LLM_MODEL", os.getenv("LLM_MODEL", default_model))
-    base_url = os.getenv("SKILL_REVIEW_LLM_BASE_URL", os.getenv("LLM_BASE_URL", default_base))
-
-    cred = resolve_llm_credential(
-        primary_env="SKILL_REVIEW_LLM_API_KEY",
-        fallback_envs=("LLM_API_KEY", "OPENROUTER_API_KEY"),
-        default_base_url=base_url,
-        default_model=model,
-        organization_id=organization_id,
-    )
-    if not cred.api_key:
-        logger.warning(
-            "No API key for skill-review LLM (BYOK / SKILL_REVIEW_LLM_API_KEY / LLM_API_KEY / OPENROUTER_API_KEY)"
-        )
-    return cred
-
-
 def _clean_check(value: object) -> str:
     if not isinstance(value, str):
         return ""
@@ -133,12 +103,7 @@ def _clean_check(value: object) -> str:
     return candidate if _CHECK_ID_RE.match(candidate) else ""
 
 
-def _parse_findings(content: str | None) -> list[SkillReviewFinding] | None:
-    try:
-        data = extract_json_object(content)
-    except ValueError:
-        return None
-
+def _parse_findings(data: dict) -> list[SkillReviewFinding] | None:
     raw_findings = data.get("findings")
     if raw_findings is None:
         return []
@@ -195,7 +160,7 @@ def add_skill_review_routes(router: APIRouter) -> None:
             return SkillReviewResponse(findings=[])
 
         organization_id = request.organization_id or x_organization_id
-        cred = await asyncio.to_thread(_llm_settings, organization_id)
+        cred = await asyncio.to_thread(llm_settings, organization_id, env=SKILL_REVIEW_LLM)
         if not cred.api_key:
             return SkillReviewResponse(findings=None, error="llm_not_configured")
 
@@ -211,56 +176,24 @@ def add_skill_review_routes(router: APIRouter) -> None:
             f"body:\n{truncated_body}"
         )
 
-        headers = {"Content-Type": "application/json", "Authorization": f"Bearer {cred.api_key}"}
-        payload = cred.request_body(
-            {
-                "model": cred.model,
-                "temperature": 0.1,
-                "max_tokens": 1200,
-                "response_format": {"type": "json_object"},
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": user_content},
-                ],
-            }
-        )
+        payload = {
+            "model": cred.model,
+            "temperature": 0.1,
+            "max_tokens": 1200,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": user_content},
+            ],
+        }
 
-        try:
-            async with (
-                observed_generation("skill-review", model=cred.model, messages=payload.get("messages")) as generation,
-                limited_async_http_client(cls=provider_limiter.INTERACTIVE, timeout=30.0) as client,
-            ):
-                response = await client.post(f"{cred.base_url}/chat/completions", json=payload, headers=headers)
-                response.raise_for_status()
-                data = response.json()
-                generation.finish(data)
-        except httpx.HTTPStatusError as exc:
-            logger.warning(
-                "Skill-review LLM returned an error status: %s (%s)",
-                exc.response.status_code if exc.response is not None else "unknown",
-                type(exc).__name__,
-            )
-            return SkillReviewResponse(findings=None, error="llm_request_failed")
-        except httpx.RequestError as exc:
-            logger.warning("Skill-review LLM request failed: %s", type(exc).__name__)
-            return SkillReviewResponse(findings=None, error="llm_request_failed")
-        except Exception:
-            logger.exception("Unexpected error calling skill-review LLM")
-            return SkillReviewResponse(findings=None, error="llm_request_failed")
+        answer = await complete_json(cred, payload, trace="skill-review")
+        if answer.data is None:
+            return SkillReviewResponse(findings=None, error=answer.error)
 
-        try:
-            content, finish_reason = message_content(data)
-        except ValueError:
-            logger.warning("Skill-review LLM response had an unexpected shape")
-            return SkillReviewResponse(findings=None, error="llm_response_malformed")
-
-        findings = _parse_findings(content)
+        findings = _parse_findings(answer.data)
         if findings is None:
-            logger.warning(
-                "Skill-review LLM returned unparseable findings JSON (finish_reason=%s, %d chars)",
-                finish_reason,
-                len(content or ""),
-            )
+            logger.warning("Skill-review LLM returned findings that are no list")
             return SkillReviewResponse(findings=None, error="llm_response_malformed")
 
         return SkillReviewResponse(findings=findings)

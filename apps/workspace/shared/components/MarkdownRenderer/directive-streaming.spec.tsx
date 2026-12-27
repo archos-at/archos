@@ -74,4 +74,29 @@ describe('holdHalfDirective', () => {
     expect(holdHalfDirective('Text\n:::cases{by=escape_level_m}')).toBe('Text\n:::cases{by=escape_level_m}')
     expect(holdHalfDirective('Um 10:30')).toBe('Um 10:30')
   })
+
+  it('holds a page element being typed until it can be drawn', () => {
+    for (const half of ['::p', '::page', '::page[Wandauf', '::page[Wandaufbau]', '::page[Wandaufbau]{href="/app/a', '::open-poi', '> ::file[Plan']) {
+      expect(holdHalfDirective(`Text\n${half}`)).toBe('Text\n')
+    }
+    expect(holdHalfDirective('Mit :person[Anna')).toBe('Mit ')
+    expect(holdHalfDirective('Mit :person[Anna]')).toBe('Mit ')
+    expect(holdHalfDirective('Mit :person[Anna]{user="us')).toBe('Mit ')
+  })
+
+  it('keeps a whole page element, and what only begins like one', () => {
+    for (const whole of ['::page[Wandaufbau]{href="/app/a"}', '::seite[x', 'std::page[x]', 'Mit :person[Anna]{user="u"}', 'Mit :person[Anna]{user="u"} und']) {
+      expect(holdHalfDirective(`Text\n${whole}`)).toBe(`Text\n${whole}`)
+    }
+  })
+
+  it('never shows the marks of a page element while it streams in', () => {
+    const page = 'Mit :person[Anna]{user="user_01"}.\n\n:::callout{tone="tip"}\nLüften.\n:::\n\n::page[Wandaufbau]{href="/app/a?doc=b"}\n\n::contents\n\nEnde'
+    const { container, rerender } = render(<MarkdownRenderer content="" isStreaming />)
+    for (let end = page.indexOf('['); end <= page.length; end++) {
+      rerender(<MarkdownRenderer content={page.slice(0, end)} isStreaming />)
+      expect(container.textContent).not.toMatch(/user|href|tone|::|\[/)
+    }
+    expect(container.textContent?.replace(/\s+/g, ' ')).toBe('Mit @Anna. Lüften. Wandaufbau Ende')
+  })
 })

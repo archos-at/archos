@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0255. ORDER: roll the frontend back first; the newer build offers
 -- the restore of an outsider's expired part, which the older guard refuses.
 --

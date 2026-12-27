@@ -22,7 +22,6 @@ vi.mock('@/lib/project-intake/service', () => ({
 }))
 vi.mock('@/lib/project-intake/proposal-service', () => ({ proposeIntakeBuilding: vi.fn() }))
 
-import { ConflictError } from '@/lib/api/errors'
 import { proposeIntakeBuilding } from '@/lib/project-intake/proposal-service'
 import { intakeNeeds, recordIntakeValues, withdrawIntakeValues } from '@/lib/project-intake/service'
 import type { InternalIntakeNeedsResponse } from '@/lib/project-intake/types'
@@ -99,22 +98,9 @@ describe('GET /api/projects/[id]/intake/reading/needs', () => {
     expect(response.status).toBe(400)
     expect(intakeNeeds).not.toHaveBeenCalled()
   })
-
-  it('answers a stale reading as a 409 with its reason', async () => {
-    vi.mocked(intakeNeeds).mockRejectedValue(new ConflictError('stale', { reason: 'stale-reading' }))
-    const response = await call(needs, `/api/projects/${PROJECT}/intake/reading/needs?jobId=${JOB}`)
-    expect(response.status).toBe(409)
-    expect(await response.json()).toMatchObject({ code: 'CONFLICT', details: { reason: 'stale-reading' } })
-  })
 })
 
 describe('POST /api/projects/[id]/intake/reading/record', () => {
-  it('records the values of the reading the body names', async () => {
-    const response = await call(record, `/api/projects/${PROJECT}/intake/reading/record`, json(RECORD))
-    expect(response.status).toBe(200)
-    expect(recordIntakeValues).toHaveBeenCalledWith(SESSION, PROJECT, JOB, RECORD.values)
-  })
-
   it('refuses more values than one call takes', async () => {
     const values = Array.from({ length: 21 }, () => RECORD.values[0])
     expect((await call(record, `/api/projects/${PROJECT}/intake/reading/record`, json({ jobId: JOB, values }))).status).toBe(400)
@@ -126,23 +112,9 @@ describe('POST /api/projects/[id]/intake/reading/record', () => {
     expect((await call(record, `/api/projects/${PROJECT}/intake/reading/record`, json({ ...RECORD, projectId: 'other' }))).status).toBe(400)
     expect(recordIntakeValues).not.toHaveBeenCalled()
   })
-
-  it('answers a stale reading as a 409', async () => {
-    vi.mocked(recordIntakeValues).mockRejectedValue(new ConflictError('stale', { reason: 'stale-reading' }))
-    const response = await call(record, `/api/projects/${PROJECT}/intake/reading/record`, json(RECORD))
-    expect(response.status).toBe(409)
-    expect(await response.json()).toMatchObject({ details: { reason: 'stale-reading' } })
-  })
 })
 
 describe('POST /api/projects/[id]/intake/reading/withdraw', () => {
-  it('withdraws the keys of the reading the body names', async () => {
-    const response = await call(withdraw, `/api/projects/${PROJECT}/intake/reading/withdraw`, json({ jobId: JOB, keys: ['project_phase'] }))
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ results: [{ key: 'project_phase', outcome: 'withdrawn' }] })
-    expect(withdrawIntakeValues).toHaveBeenCalledWith(SESSION, PROJECT, JOB, ['project_phase'])
-  })
-
   it('refuses a withdraw without keys', async () => {
     expect((await call(withdraw, `/api/projects/${PROJECT}/intake/reading/withdraw`, json({ jobId: JOB, keys: [] }))).status).toBe(400)
     expect(withdrawIntakeValues).not.toHaveBeenCalled()

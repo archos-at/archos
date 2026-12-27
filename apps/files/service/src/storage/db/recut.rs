@@ -1,5 +1,6 @@
-use super::{Db, DbError, TextWithoutNul, readable};
+use super::{Db, DbError, JsonWithoutNul, TextWithoutNul, readable};
 use crate::domain::{Cut, Document, DocumentId};
+use crate::read::understanding::Learned;
 use std::time::Duration;
 
 pub(crate) const MOST_RECUT_ATTEMPTS: i16 = 3;
@@ -13,9 +14,9 @@ pub(crate) enum NotRecut {
     Crashed,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Recut {
-    Cut { pages: i32, passages: i32 },
+    Cut { pages: i32, passages: i32, learned: Box<Learned> },
     Skipped(NotRecut),
     Later,
 }
@@ -62,10 +63,10 @@ impl Db {
         Ok(readable(rows.bind(&leased).fetch_all(&self.pool).await?))
     }
 
-    pub(crate) async fn recut(&self, document: &Document, recut: Recut) -> Result<bool, DbError> {
+    pub(crate) async fn recut(&self, document: &Document, recut: &Recut) -> Result<bool, DbError> {
         let settled = match recut {
-            Recut::Cut { pages, passages } => sqlx::query(
-                "UPDATE files.document SET pages = $3, passages = $4, shown_label = $5, shown_cut = $6, recut_skipped = NULL, recut_skipped_why = NULL,
+            Recut::Cut { pages, passages, learned } => sqlx::query(
+                "UPDATE files.document SET pages = $3, passages = $4, shown_label = $5, shown_cut = $6, learned = $7, recut_skipped = NULL, recut_skipped_why = NULL,
                      recut_attempts = 0, lease_until = NULL, revision = files.next_revision(revision), changed = now()
                  WHERE id = $1 AND claim = $2",
             )
@@ -74,7 +75,8 @@ impl Db {
             .bind(pages)
             .bind(passages)
             .bind(TextWithoutNul(&document.label()))
-            .bind(Cut::current()),
+            .bind(Cut::current())
+            .bind(JsonWithoutNul(learned)),
             Recut::Skipped(why) => sqlx::query(
                 "UPDATE files.document SET recut_skipped = $3, recut_skipped_why = $4, recut_attempts = 0, lease_until = NULL WHERE id = $1 AND claim = $2",
             )

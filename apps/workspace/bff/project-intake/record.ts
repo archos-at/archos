@@ -1,6 +1,7 @@
 import type { ProjectIntakeDefinition } from '@/lib/project-profile/intake-types'
 import { validateProfilePatchVocabulary } from '@/lib/project-profile/intake-vocabulary'
 import type { DocumentEvidence } from '@/lib/project-profile/evidence-schema'
+import { encodePointerSegment } from '@/lib/project-profile/json-pointer'
 import type { ProjectPrimitiveValue, ProjectProfile } from '@/lib/project-profile/types'
 import {
   buildingsTouchedBy,
@@ -10,16 +11,15 @@ import {
   isBuildingClassKey,
   withDerivedClass,
 } from './derivation-view'
-import { classificationInputs, setupUnpublished, type SetupScopeOptions } from './setup-scope'
+import { classificationInputs, setupUnpublished } from './setup-scope'
 import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 import {
   isMeaningfulValue,
-  pointerSegment,
-  sameProfileValue,
   suggestedAssumption,
   withAlternative,
   withEvidence,
 } from './profile-edits'
+import { fullerStatement, sameStatement } from './same-statement'
 import { computeNeeds, needOptionsFor, openedNeeds, questionForKey, recordableKey, type ComputeNeedsOptions } from './needs'
 import type {
   DismissedValue,
@@ -41,7 +41,7 @@ function outsideVocabulary(value: RecordValue, definition: ProjectIntakeDefiniti
   if (!isMeaningfulValue(value.value)) return true
   try {
     validateProfilePatchVocabulary([
-      { op: 'add', path: `/assumptions/${pointerSegment(value.key)}`, value: value.value },
+      { op: 'add', path: `/assumptions/${encodePointerSegment(value.key)}`, value: value.value },
     ])
   } catch {
     return true
@@ -57,7 +57,7 @@ function outsideVocabulary(value: RecordValue, definition: ProjectIntakeDefiniti
 export function staticRefusal(value: RecordValue, screen: RecordScreen): RecordRefusalReason | null {
   if (outsideVocabulary(value, screen.definition)) return 'vocabulary'
   const dismissed = screen.dismissed.some(
-    (entry) => entry.key === value.key && sameProfileValue(entry.value, value.value)
+    (entry) => entry.key === value.key && sameStatement(value.key, entry.value, value.value)
   )
   if (dismissed) return 'dismissed'
   if (!screen.readableFiles.has(value.evidence.fileName)) return 'unreadable-file'
@@ -90,7 +90,7 @@ function applyValue(
   if (isBuildingClassKey(key)) return { profile, result: { key, outcome: 'refused', reason: 'unknown-key' } }
   const fact = profile.facts[key]
   if (fact) {
-    const corroborates = sameProfileValue(fact.value, value)
+    const corroborates = sameStatement(key, fact.value, value)
     const next = corroborates
       ? { ...fact, evidence: withEvidence(fact.evidence, evidence) }
       : { ...fact, alternatives: withAlternative(fact.alternatives, value, evidence, now) }
@@ -103,9 +103,9 @@ function applyValue(
 
   const assumption = profile.assumptions[key]
   if (assumption) {
-    const corroborates = sameProfileValue(assumption.value, value)
+    const corroborates = sameStatement(key, assumption.value, value)
     const next = corroborates
-      ? { ...assumption, evidence: withEvidence(assumption.evidence, evidence) }
+      ? { ...assumption, value: fullerStatement(key, assumption.value, value), evidence: withEvidence(assumption.evidence, evidence) }
       : { ...assumption, alternatives: withAlternative(assumption.alternatives, value, evidence, now) }
     return {
       profile: { ...profile, assumptions: { ...profile.assumptions, [key]: next } },
@@ -126,25 +126,26 @@ export interface RecordPlan {
   opened: OpenedNeed[]
 }
 
-function withClassesDerived(
+type DeriveContext = Pick<RecordContext, 'now' | 'records' | 'lawWithheld'> & { dismissed: readonly DismissedValue[] }
+
+export function withClassesDerived(
   before: ProjectProfile,
   profile: ProjectProfile,
   definition: ProjectIntakeDefinition,
   changed: Set<string>,
-  now: string,
-  scope: Pick<SetupScopeOptions, 'records' | 'lawWithheld'>,
+  context: DeriveContext,
   everyBuilding = false
 ): ProjectProfile {
-  if (scope.lawWithheld) return profile
-  if (setupUnpublished(before, scope.records) && setupUnpublished(profile, scope.records)) return profile
+  if (context.lawWithheld) return profile
+  if (setupUnpublished(before, context.records) && setupUnpublished(profile, context.records)) return profile
   let current = profile
-  const classification = classificationFor(current, scope)
+  const classification = classificationFor(current, context)
   const all = buildingIdsOf(current, definition)
-  const moved = classificationFor(before, scope)?.rulesetId !== classification?.rulesetId
+  const moved = classificationFor(before, context)?.rulesetId !== classification?.rulesetId
   const touched =
     classification && !moved && !everyBuilding ? buildingsTouchedBy(changed, all, classificationInputs(classification)) : all
   for (const buildingId of touched) {
-    const derived = withDerivedClass(current, definition, buildingId, now, scope)
+    const derived = withDerivedClass(current, definition, buildingId, context.now, context)
     current = derived.profile
     if (derived.changed) changed.add(buildingClassKey(buildingId))
   }
@@ -172,7 +173,7 @@ export function planRecord(
     results.push(applied.result)
     if (applied.result.outcome !== 'refused') changed.add(entry.key)
   }
-  current = withClassesDerived(profile, current, definition, changed, context.now, { records: context.records, lawWithheld: context.lawWithheld })
+  current = withClassesDerived(profile, current, definition, changed, { ...context, dismissed: context.needs.dismissed })
   const opened = openedNeeds(
     computeNeeds(profile, definition, context.needs),
     computeNeeds(current, definition, context.needs)
@@ -183,11 +184,10 @@ export function planRecord(
 export function planRederive(
   profile: ProjectProfile,
   definition: ProjectIntakeDefinition,
-  context: Pick<RecordContext, 'now' | 'records' | 'lawWithheld'>
+  context: DeriveContext
 ): { profile: ProjectProfile; changedKeys: string[] } {
   const changed = new Set<string>()
-  const scope = { records: context.records, lawWithheld: context.lawWithheld }
-  const current = withClassesDerived(profile, profile, definition, changed, context.now, scope, true)
+  const current = withClassesDerived(profile, profile, definition, changed, context, true)
   return { profile: current, changedKeys: [...changed] }
 }
 
@@ -209,7 +209,7 @@ export function planWithdraw(
   profile: ProjectProfile,
   definition: ProjectIntakeDefinition,
   keys: readonly string[],
-  context: Pick<RecordContext, 'now' | 'readingId' | 'records' | 'lawWithheld'>
+  context: DeriveContext & Pick<RecordContext, 'readingId'>
 ): WithdrawPlan {
   let current = profile
   const results: WithdrawResult[] = []
@@ -226,6 +226,6 @@ export function planWithdraw(
     results.push({ key, outcome: 'withdrawn' })
     changed.add(key)
   }
-  current = withClassesDerived(profile, current, definition, changed, context.now, { records: context.records, lawWithheld: context.lawWithheld })
+  current = withClassesDerived(profile, current, definition, changed, context)
   return { results, profile: current, changedKeys: [...changed] }
 }

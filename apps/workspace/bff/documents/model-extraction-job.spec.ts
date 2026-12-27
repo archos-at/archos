@@ -53,7 +53,7 @@ vi.mock('@/lib/bim/extraction-repository', () => ({
   startBimModel: vi.fn(async () => ({ modelId: 'model-1', runId: 'run-1', replacedFiles: [] })),
   completeBimModel: vi.fn(async ({ files }: { files: { digestFileId: string } }) => {
     row.digest = files.digestFileId
-    return true
+    return { replacedFiles: [] }
   }),
   failBimModel: vi.fn(),
 }))
@@ -121,7 +121,7 @@ beforeEach(() => {
   vi.mocked(getAccessibleDocument).mockReset().mockImplementation(async () => model())
   vi.mocked(findDocumentInOrg).mockReset().mockImplementation(async () => model())
   vi.mocked(listDeclarableDocuments).mockReset().mockImplementation(async () => [
-    { document: model(), inTheBin: false, publishedFileId: null, publishedContentHash: null, digestFileId: row.digest },
+    { document: model(), inTheBin: false, publishedFileId: null, publishedContentHash: null, publishedByAgent: false, digestFileId: row.digest },
   ])
   vi.mocked(stampDeclarations).mockReset().mockResolvedValue(new Map())
   vi.mocked(files.declareMany).mockReset().mockImplementation(async (_organizationId, documents) =>

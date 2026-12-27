@@ -1,0 +1,15 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    A mail forwarded from a German Gmail now keeps the day it was written, instead of the day it was forwarded. When a
+    mail was forwarded twice, the E-Mail-Eingang names the same author as the E-Mail-Verlauf.
+  - >
+    A mail whose text could not be read is tried again for a day, so a short overload no longer leaves it unreadable
+    for good.
+  - >
+    An office with more than 500 norms under „Normen & Richtlinien“ now sees all of them, also in the chat. Until now
+    the oldest were missing.
+  - >
+    When the text of a law or guideline is replaced by a corrected one, answers no longer quote the old text beside it.

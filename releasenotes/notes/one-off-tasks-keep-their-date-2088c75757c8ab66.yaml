@@ -1,0 +1,14 @@
+---
+# area: tasks
+# date: 2026-12-22
+fixes:
+  - >
+    A one-time task no longer runs twice after you pin, rename or pause and
+    resume it. One whose date has passed can be pinned, paused and renamed
+    again.
+  - >
+    A task given only a due day is due at the end of that day in your office's
+    time zone, and is shown so. Before, the date could read as the next day.
+  - >
+    A one-time task that came due while its project was in Recently deleted runs
+    after you restore the project.

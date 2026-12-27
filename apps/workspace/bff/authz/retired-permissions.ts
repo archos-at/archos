@@ -10,7 +10,7 @@ export const RETIRED_PERMISSIONS: readonly RetiredPermission[] = [
   ...retired('ADR-0176 amendment, migration 0218, #1594: the second_reviewer role is gone', [
     'platform:knowledge:approve_as_second_reviewer',
   ]),
-  ...retired('ADR-0023 superseded by Agent Skills (220c2e153)', [
+  ...retired('ADR-0203, skills in place of workflows (220c2e153)', [
     'workflow:view',
     'workflow:run',
     'workflow:manage',

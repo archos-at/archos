@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   hits: new Map<string, Array<Record<string, unknown>>>(),
   siblingRows: new Map<string, Array<Record<string, unknown>>>(),
   failing: new Set<string>(),
+  refused: new Set<string>(),
   cleared: new Map<string, string[]>(),
   recorded: [] as Array<{ projectIds: readonly string[]; folderIds: readonly string[] }>,
   recordedFor: [] as string[],
@@ -38,7 +39,7 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('./audience-reach', () => ({
-  audienceReach: vi.fn(async () => ({ projects: state.reachable, restrictedFolders: state.restrictedFolders, version: 7, ownProjectId: null })),
+  audienceReach: vi.fn(async () => ({ projects: state.reachable, restrictedFolders: state.restrictedFolders, version: 7 })),
 }))
 vi.mock('@/lib/conversations/cross-project-use', () => ({
   recordCrossProjectHandOut: vi.fn(
@@ -94,7 +95,11 @@ vi.mock('@/lib/documents/semantic-search', async (importOriginal) => {
     projectsWithinCollectionCap: actual.projectsWithinCollectionCap,
     planProjectSearch: vi.fn(async (_session: unknown, projectId: string) => {
       state.planned.push(projectId)
-      if (state.failing.has(projectId)) throw new Error('access withdrawn')
+      if (state.failing.has(projectId)) throw new Error('directory unreachable')
+      if (state.refused.has(projectId)) {
+        const { NotFoundError } = await import('@/lib/api/errors')
+        throw new NotFoundError()
+      }
       const found = projectOf(projectId)
       if (!found) throw new Error('not found')
       const restricted = [
@@ -188,6 +193,7 @@ beforeEach(() => {
   state.hits = new Map()
   state.siblingRows = new Map()
   state.failing = new Set()
+  state.refused = new Set()
   state.cleared = new Map()
   state.hydrated = []
   state.recorded = []
@@ -298,21 +304,6 @@ describe('searchAcrossProjects in one grouped query (ADR-0116)', () => {
     expect(result.hits.map((found) => found.filename)).toEqual(['plan.pdf'])
   })
 
-  it('records the restricted folder a passage came from, and drops one whose folder cannot be named', async () => {
-    const [one] = state.reachable
-    state.folders.set('proj_1_rabcdef012345', 'folder-honorare')
-    state.hits.set(one.id, [
-      hit('honorar', 0.9, { collectionName: 'proj_1_rabcdef012345' }),
-      hit('unnamed', 0.8, { collectionName: 'proj_1_r999999999999' }),
-      hit('plan', 0.7),
-    ])
-
-    const result = await searchAcrossProjects(caller(), search({}))
-
-    expect(result.hits.map((found) => found.filename)).toEqual(['honorar.pdf', 'plan.pdf'])
-    expect(state.recorded).toEqual([{ projectIds: [one.id, one.id], folderIds: ['folder-honorare'] }])
-  })
-
   it('leaves out a project whose access went between listing and search, and keeps the others', async () => {
     const [one, two] = state.reachable
     state.hits.set(one.id, [hit('a', 0.9)])
@@ -323,6 +314,30 @@ describe('searchAcrossProjects in one grouped query (ADR-0116)', () => {
 
     expect(state.groupedCalls[0].collections).not.toContain('proj_1')
     expect(result.hits.map((found) => found.filename)).toEqual(['b.pdf'])
+  })
+
+  it('counts a project it could not read as not searched, looks up nothing in it, and does not page back to it', async () => {
+    const [one, two, three] = state.reachable
+    state.failing.add(one.id)
+
+    const result = await searchAcrossProjects(caller(), search({}))
+
+    expect(result).toMatchObject({ projectsInScope: 3, projectsSearched: 2, nextOffset: null })
+    expect(state.decisionScopes.map((scope) => scope.projectId)).toEqual([two.id, three.id])
+    expect(state.permitScopes.map((scope) => scope.projectId)).toEqual([two.id, three.id])
+  })
+
+  it('names the projects it could not read, and none it was refused', async () => {
+    const [one, two] = state.reachable
+    state.failing.add(one.id)
+    state.refused.add(two.id)
+
+    const result = await searchAcrossProjects(caller(), search({}))
+
+    expect(result.projectsUnread).toEqual([one.name])
+    expect(result.projectsSearched).toBe(1)
+    expect(state.recorded.at(-1)?.projectIds).toContain(one.id)
+    expect(state.recorded.at(-1)?.projectIds).not.toContain(two.id)
   })
 
   it('reports a page no project of which could be authorized as an upstream error, not as searched and empty', async () => {
@@ -377,7 +392,7 @@ describe('searchAcrossProjects in one grouped query (ADR-0116)', () => {
   it('lifts projects like the current one by its fingerprint and the one set of similarity weights', async () => {
     const current = project(7, {
       profile: {
-        facts: { federal_state: { value: 'vienna', source: 'user_confirmed' }, construction_method: { value: ['timber'], source: 'user_confirmed' } },
+        facts: { federal_state: { value: 'vienna', source: 'user_confirmed' }, 'construction_method@bldg1': { value: ['timber'], source: 'user_confirmed' } },
         goals: {},
         unknowns: [],
         assumptions: {},

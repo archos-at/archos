@@ -9,6 +9,7 @@ from typing import Literal
 from typing import get_args
 
 from agent.common import decisions
+from agent.common.pdfium import open_pdf
 from agent.drawings.sheet_types import inert
 from agent.knowledge import revision_crops as crops
 from agent.knowledge import revision_geometry
@@ -64,6 +65,11 @@ def mark(mark_id: str, page: int, x: float, y: float, w: float, h: float, text: 
     return Mark(mark_id, page, (cx - half_w, cy - half_h, cx + half_w, cy + half_h), inert(text, MAX_NOTE))
 
 
+def place_on(page: int, box: Share) -> dict[str, Any]:
+    x0, y0, x1, y1 = box
+    return {"page": page, **{key: round(value, 5) for key, value in zip("xywh", (x0, y0, x1 - x0, y1 - y0))}}
+
+
 def answer(
     found: Mark,
     *,
@@ -72,13 +78,9 @@ def answer(
     verdict: Verdict | None = None,
     reason: Reason | None = None,
 ) -> dict[str, Any]:
-    where = None
-    if placed is not None:
-        x0, y0, x1, y1 = placed
-        where = {"page": found.page, **{k: round(v, 5) for k, v in zip("xywh", (x0, y0, x1 - x0, y1 - y0))}}
     return {
         "id": found.id,
-        "placed": where,
+        "placed": None if placed is None else place_on(found.page, placed),
         "changed": changed,
         "verdict": verdict,
         "sure": None,
@@ -94,13 +96,13 @@ def on_sheet(box: Share) -> Share | None:
     return max(0.0, x0), max(0.0, y0), min(1.0, x1), min(1.0, y1)
 
 
-def _meets(a: Share, b: Share) -> bool:
+def meets(a: Share, b: Share) -> bool:
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
 def changes_at(box: Share, regions: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     drawn = [region for region in regions if not (region.get("change") or {}).get("markup")]
-    return [region for region in drawn if _meets(box, crops.bounds(region))]
+    return [region for region in drawn if meets(box, crops.bounds(region))]
 
 
 def geometric(found: Mark, changes: revision_geometry.GeometricChanges) -> dict[str, Any]:
@@ -134,11 +136,11 @@ def _overlap(a: Share, b: Share) -> float:
 
 
 def moved_from(where: Share, moves: Sequence[revision_geometry.Moved]) -> revision_geometry.Moved | None:
-    at = [move for move in moves if _meets(where, move.before)]
+    at = [move for move in moves if meets(where, move.before)]
     return max(at, key=lambda move: _overlap(where, move.before), default=None)
 
 
-def _shifted(box: Share, move: revision_geometry.Moved) -> Share:
+def shifted(box: Share, move: revision_geometry.Moved) -> Share:
     dx, dy = move.after[0] - move.before[0], move.after[1] - move.before[1]
     return box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy
 
@@ -175,7 +177,7 @@ def _state(
     said = f"The note, as written on the older revision: {note}\nRead from the files there: {read}"
     now, shown = where, where
     if move is not None:
-        now = _shifted(where, move)
+        now = shifted(where, move)
         shown = _union(where, now)
         said += (
             "\nMeasured from the files: the linework drawn at the note's place on the older revision is taken away "
@@ -238,12 +240,13 @@ async def _placed(
     marks: Sequence[Mark],
     answers: list[dict[str, Any]],
     pages: dict[int, revision_geometry.GeometricChanges],
+    organization_id: str | None,
 ) -> list[dict[str, Any]]:
     lost = [index for index, found in enumerate(answers) if _lost(found)]
     if not lost:
         return answers
     searches = [search_for(marks[index], pages.get(marks[index].page)) for index in lost]
-    found = await revision_place.place(*pdfs, searches)
+    found = await revision_place.place(*pdfs, searches, organization_id=organization_id)
     out = list(answers)
     for index, where in zip(lost, found, strict=True):
         if where is not None:
@@ -259,6 +262,7 @@ async def _looked(
     marks: Sequence[Mark],
     answers: list[dict[str, Any]],
     pages: dict[int, revision_geometry.GeometricChanges],
+    organization_id: str | None,
 ) -> list[dict[str, Any]]:
     asked: dict[int, list[int]] = {}
     for index, found in enumerate(answers):
@@ -272,7 +276,9 @@ async def _looked(
         order.extend(zip(indices, entries, strict=True))
     if not shown:
         return answers
-    decided = await decisions.decide_many(shown, QUESTIONS, slot=SLOT, timeout=TIMEOUT_S)
+    decided = await decisions.decide_many(
+        shown, QUESTIONS, slot=SLOT, timeout=TIMEOUT_S, organization_id=organization_id
+    )
     out = list(answers)
     for (index, entry), decision in zip(order, decided, strict=True):
         out[index] = _followed(judged(out[index], decision), entry)
@@ -281,21 +287,15 @@ async def _looked(
 
 def _followed(found: dict[str, Any], entry: Asked) -> dict[str, Any]:
     mark_, where, _, move = entry
-    now = None if move is None else on_sheet(_shifted(where, move))
+    now = None if move is None else on_sheet(shifted(where, move))
     if now is None:
         return found
     return {**found, "placed": answer(mark_, placed=now)["placed"]}
 
 
 def page_counts(older_pdf: bytes, newer_pdf: bytes) -> tuple[int, int]:
-    import pypdfium2 as pdfium
-
-    older, newer = pdfium.PdfDocument(older_pdf), pdfium.PdfDocument(newer_pdf)
-    try:
+    with open_pdf(older_pdf) as older, open_pdf(newer_pdf) as newer:
         return len(older), len(newer)
-    finally:
-        older.close()
-        newer.close()
 
 
 async def _compared(older_pdf: bytes, newer_pdf: bytes, page: int) -> revision_geometry.GeometricChanges | None:
@@ -317,7 +317,9 @@ def _first(found: Mark, read: set[int], last: int, pages: dict[int, Any]) -> dic
     return answer(found, reason="not_aligned") if changes is None else geometric(found, changes)
 
 
-async def recheck(older_pdf: bytes, newer_pdf: bytes, marks: Sequence[Mark], *, look: bool) -> list[dict[str, Any]]:
+async def recheck(
+    older_pdf: bytes, newer_pdf: bytes, marks: Sequence[Mark], *, look: bool, organization_id: str | None
+) -> list[dict[str, Any]]:
     try:
         last = min(await asyncio.to_thread(page_counts, older_pdf, newer_pdf))
     except Exception:  # noqa: BLE001 - a file pdfium cannot open is no drawing to recheck on
@@ -330,11 +332,11 @@ async def recheck(older_pdf: bytes, newer_pdf: bytes, marks: Sequence[Mark], *, 
     if not look:
         return answers
     try:
-        answers = await _placed((older_pdf, newer_pdf), marks, answers, pages)
+        answers = await _placed((older_pdf, newer_pdf), marks, answers, pages, organization_id)
     except Exception:  # noqa: BLE001 - a mark the model could not find again keeps what geometry said
         logger.info("The decision model did not place the marks geometry lost", exc_info=True)
     try:
-        return await _looked((older_pdf, newer_pdf), marks, answers, pages)
+        return await _looked((older_pdf, newer_pdf), marks, answers, pages, organization_id)
     except Exception:  # noqa: BLE001 - a place the model did not look at stays "changed, check it"
         logger.info("The decision model did not look at the rechecked marks", exc_info=True)
         return answers

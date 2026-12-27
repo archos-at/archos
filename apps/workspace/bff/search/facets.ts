@@ -1,12 +1,15 @@
 import { createHash } from 'node:crypto'
 import type { NewDocumentSearchFacetsRow, SearchFacetChange, SearchFacetFact, SearchFacetParty } from '@/lib/db/schema/document-search'
 import type { DocumentMetadata } from '@/lib/documents/reconcile-status'
+import { DOSSIER_FACT_KEYS, DOSSIER_MAX_CHANGES, type DossierFact } from '@/lib/documents/dossier'
 import { squashDrawingNumber } from '@/lib/documents/findings'
+import { withoutThousandsSeparators } from '@/lib/documents/profile-contradictions'
 
 export interface FacetSubject {
   documentId: string
   organizationId: string
   superseded: boolean
+  replacedFacts?: readonly DossierFact[]
 }
 
 export const SEARCH_TEXT_MAX = 20_000
@@ -20,7 +23,7 @@ export function referenceToken(kind: string, key: string): string {
 }
 
 export function foldFactValue(key: string, value: string): string {
-  let text = collapse(value).toLowerCase().replace(/,/g, '.')
+  let text = withoutThousandsSeparators(collapse(value).toLowerCase()).replace(/,/g, '.')
   if (key === 'building_class') {
     const words = text.split(' ')
     const last = words.at(-1) ?? text
@@ -38,6 +41,28 @@ export function factNumber(key: string, value: string): number | null {
   if (!match) return null
   const number = Number(match[0])
   return Number.isFinite(number) ? number : null
+}
+
+function firstPerKey(facts: readonly DossierFact[]): Map<string, DossierFact> {
+  return new Map(facts.toReversed().map((fact) => [fact.key, fact]))
+}
+
+function saysTheSame(before: DossierFact, after: DossierFact): boolean {
+  if (foldFactValue(before.key, before.value) !== foldFactValue(after.key, after.value)) return false
+  return !before.unit || !after.unit || before.unit.toLowerCase() === after.unit.toLowerCase()
+}
+
+const withUnit = ({ value, unit }: DossierFact): string => (unit ? `${value} ${unit}` : value)
+
+export function factChanges(before: readonly DossierFact[], after: readonly DossierFact[]): SearchFacetChange[] {
+  if (before.length === 0 || after.length === 0) return []
+  const [stated, states] = [firstPerKey(before), firstPerKey(after)]
+  const changes = DOSSIER_FACT_KEYS.flatMap((key) => {
+    const [was, is] = [stated.get(key), states.get(key)]
+    if ((!was && !is) || (was && is && saysTheSame(was, is))) return []
+    return [{ key, before: was ? withUnit(was) : null, after: is ? withUnit(is) : null, page: is?.page ?? null }]
+  })
+  return changes.slice(0, DOSSIER_MAX_CHANGES)
 }
 
 function documentDateOf(metadata: DocumentMetadata): string | null {
@@ -117,12 +142,7 @@ export function toSearchFacets(
     const token = referenceToken(reference.kind, reference.key)
     if (!(token in referenceLabels)) referenceLabels[token] = reference.label
   }
-  const changedFacts: SearchFacetChange[] = (dossier?.changes ?? []).map((change) => ({
-    key: change.key,
-    before: change.before,
-    after: change.after,
-    page: change.page,
-  }))
+  const changedFacts = factChanges(subject.replacedFacts ?? [], dossier?.facts ?? [])
   const capture = metadata.capture ?? null
   const base = {
     documentId: subject.documentId,

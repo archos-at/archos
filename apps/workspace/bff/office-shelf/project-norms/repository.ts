@@ -1,8 +1,9 @@
 import 'server-only'
-import { and, desc, eq, inArray, isNull, not } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documents } from '@/lib/db/schema/documents'
 import { officeShelfNormKeeps, officeShelfReferences, type OfficeShelfReference } from '@/lib/db/schema/office-shelf-references'
+import { isNotTrue } from '@/lib/db/predicates'
 import { withTenant } from '@/lib/db/tenant-context'
 import type { DocumentReader } from '@/lib/documents/document-reader'
 import { outsideTheBin } from '@/lib/documents/shelf'
@@ -94,7 +95,7 @@ export async function binnedOfficeDocuments(organizationId: string, documentIds:
           eq(documents.organizationId, organizationId),
           eq(documents.scope, 'office_shelf'),
           inArray(documents.id, [...documentIds]),
-          not(outsideTheBin())
+          isNotTrue(outsideTheBin())
         )
       )
   )

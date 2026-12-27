@@ -1,6 +1,6 @@
 import type { FindingState } from './finding'
 
-/** The match key of "the same finding" (docs/architecture/document-annotations.md#set-aside-not-raised-again). */
+/** The match key of "the same finding". */
 export interface FindingKey {
   finding: FindingState
   subject: string | null

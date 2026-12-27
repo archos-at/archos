@@ -1,11 +1,12 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { NotFoundError } from '@/lib/api/errors'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Conversation } from '@/lib/db/schema/conversations'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { CONVERSATION_TAG_KEYS, normalizeConversationTags } from './tags'
-import { updateConversationMetaInOrg, updateConversationTitleInOrg } from './repository'
+import { findConversationInOrg, updateConversationMetaInOrg, updateConversationTitleInOrg } from './repository'
 import { screenedInputs } from './message-screening'
 
 const GENERATE_TITLE_TIMEOUT_MS = 35_000
@@ -55,9 +56,12 @@ export async function generateConversationTitle(
     return { title: '', tags: [] }
   }
 
+  const before = await findConversationInOrg(conversationId, session.organizationId)
+  if (!before) throw new NotFoundError()
+
   let backendRes: Response
   try {
-    backendRes = await fetch(`${getBackendUrl()}/v1/generate-conversation-title`, {
+    backendRes = await agentHostFetch(`${getBackendUrl()}/v1/generate-conversation-title`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -95,12 +99,15 @@ export async function generateConversationTitle(
   const cleanTitle = (title ?? '').trim()
   const cleanTags = normalizeConversationTags(tags ?? [])
 
-  if (cleanTitle) {
-    await updateConversationMetaInOrg(conversationId, session.organizationId, {
-      title: cleanTitle,
-      tags: cleanTags,
-    })
-  }
+  if (!cleanTitle) return { title: '', tags: cleanTags }
 
-  return { title: cleanTitle, tags: cleanTags }
+  const written = await updateConversationMetaInOrg(conversationId, session.organizationId, {
+    title: cleanTitle,
+    tags: cleanTags,
+    replacing: before.title,
+  })
+  if (written) return { title: cleanTitle, tags: cleanTags }
+
+  const renamed = await findConversationInOrg(conversationId, session.organizationId)
+  return { title: renamed?.title ?? '', tags: renamed?.tags ?? [] }
 }

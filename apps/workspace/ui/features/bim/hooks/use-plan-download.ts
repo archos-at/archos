@@ -1,16 +1,8 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
+import { saveBlob } from '@/lib/browser-download'
 import { planFilename, type PlanExport, type PlanFormat } from '../lib/plan-export'
-
-function save(file: Blob, name: string): void {
-  const url = URL.createObjectURL(file)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = name
-  anchor.click()
-  URL.revokeObjectURL(url)
-}
 
 /** The menu asks, the canvas draws: a nonce between them, as the image capture has. */
 export function usePlanDownload(filename: string | null, title: string, kind: 'plan' | 'section') {
@@ -22,7 +14,7 @@ export function usePlanDownload(filename: string | null, title: string, kind: 'p
       title,
       onPlan: (file) => {
         setFailed(file === null ? asked.format : null)
-        if (file !== null) save(file, planFilename(filename, asked.format, kind))
+        if (file !== null) saveBlob(file, planFilename(filename, asked.format, kind))
       },
     }),
     [asked, filename, title, kind]

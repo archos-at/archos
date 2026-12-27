@@ -4,8 +4,7 @@
  * The search's annotation, folder and conversation providers against a REAL
  * Postgres through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/search/providers.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/search/providers.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  *
@@ -184,6 +183,14 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
     )
   }
 
+  const message = async (conversationId: string, role: string, content: string, writer = READER) => {
+    await withTenant({ organizationId: ORG, userId: writer }, () =>
+      db.execute(sql`
+        insert into messages (conversation_id, organization_id, role, content)
+        values (${conversationId}, ${ORG}, ${role}, ${content})`)
+    )
+  }
+
   const titles = (hits: ReadonlyArray<{ title: string }>) => hits.map((hit) => hit.title).sort()
 
   beforeAll(async () => {
@@ -273,8 +280,12 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
     })
     await conversation(`s_sp_legacy_${STAMP}`, { title: 'Fluchtweg alte Startseite', projectId: null })
     await conversation(`s_sp_tagged_${STAMP}`, { title: 'Stiegenhaus', tags: ['fire_safety'] })
+    await message(`s_sp_tagged_${STAMP}`, 'user', 'Wie hoch ist die Parapethöhe?')
+    await message(`s_sp_tagged_${STAMP}`, 'assistant', 'Die Parapethöhe beträgt 85 cm.')
+    await message(`s_sp_private_${STAMP}`, 'user', 'Parapethöhe im Bad', OTHER)
     const withheld = `s_sp_withheld_${STAMP}`
     await conversation(withheld, { title: 'Fluchtweg Personalakte' })
+    await message(withheld, 'user', 'Parapethöhe laut Akte')
     await inOrg(() =>
       db.execute(sql`
         insert into conversation_restricted_folders (organization_id, conversation_id, folder_id)
@@ -393,6 +404,59 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
         total: 0,
       })
     })
+
+    it('says the count stopped at the cap, and pages on to the last folder', async () => {
+      await inOrg(() =>
+        db.execute(sql`
+          insert into project_folders (organization_id, project_id, name, path)
+          select ${ORG}, ${ids.project}::uuid, 'Serie ' || n, 'Serie ' || n from generate_series(1, 1030) as n`)
+      )
+      const at = async (offset: number) => {
+        const { hits, ...counted } = await providers.searchFolders(reach, 'Serie', { limit: 100, offset })
+        return { shown: hits.length, ...counted }
+      }
+
+      expect(await at(0)).toEqual({ shown: 100, total: 1000, totalIsLowerBound: true })
+      expect(await at(900)).toEqual({ shown: 100, total: 1001, totalIsLowerBound: true })
+      expect(await at(1000)).toEqual({ shown: 30, total: 1030 })
+    })
+  })
+
+  describe('decisions', () => {
+    const decide = (statement: string, { projectId = ids.project, status = 'confirmed', internal = false, by = OTHER, reason = null, on = '2026-10-01' }: {
+      projectId?: string; status?: string; internal?: boolean; by?: string; reason?: string | null; on?: string
+    } = {}) =>
+      inOrg(() =>
+        db.execute(sql`
+          insert into project_decisions (organization_id, project_id, number, statement, status, internal, reason, decided_on, asked_user_id, confirmed_by, confirmed_at, created_by, written_by, by_agent)
+          select ${ORG}, ${projectId}::uuid, coalesce(max(number), 0) + 1, ${statement}, ${status}, ${internal}, ${reason}, ${on}::date, ${by},
+                 ${status === 'confirmed' ? by : null}, ${status === 'confirmed' ? sql`now()` : null}, ${by}, ${by}, false
+          from project_decisions where project_id = ${projectId}::uuid`)
+      )
+    const found = async (text: string, over: Partial<SearchReach> = {}) => (await providers.searchDecisions(session, { ...reach, ...over }, text, page)).hits
+
+    it('are found by any word in them, what holds first, and never those the reader may not read', async () => {
+      await decide('Flachdach extensiv begrünt')
+      await decide('Flachdach mit Kies', { status: 'unconfirmed', on: '2026-10-09' })
+      await decide('Flachdach verworfen', { status: 'not_decided' })
+      await decide('Flachdach im Fremdprojekt', { projectId: ids.outside })
+      await decide('Flachdach: Rabatt 4 %', { internal: true })
+      await decide('Flachdach: Honorar', { internal: true })
+      await decide('Flachdach intern notiert', { internal: true, by: READER, on: '2026-09-01' })
+      const hits = await found('flachDACH')
+      expect(hits.map(({ statement, standing }) => [statement, standing])).toEqual([
+        ['Flachdach extensiv begrünt', 'confirmed'],
+        ['Flachdach intern notiert', 'confirmed'],
+        ['Flachdach mit Kies', 'unconfirmed'],
+      ])
+      expect(hits[0]).toMatchObject({ projectName: 'Wohnbau', day: '2026-10-01', excerpt: null })
+    })
+
+    it('says where the word stands when the sentence does not hold it, and lies in no folder', async () => {
+      await decide('Stiege 2 bekommt einen Ausgang', { reason: 'Die Brandschutzbehörde verlangt es.' })
+      expect((await found('Stiege Brandschutzbehörde')).map(({ excerpt }) => excerpt)).toEqual(['Die Brandschutzbehörde verlangt es.'])
+      expect(await found('Stiege', { folderIds: [ids.restricted] })).toEqual([])
+    })
   })
 
   describe('conversations', () => {
@@ -404,6 +468,14 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
       expect(found.total).toBe(3)
       const tagged = await providers.searchConversations(session, reach, 'Brandschutz', page)
       expect(titles(tagged.hits)).toEqual(['Stiegenhaus'])
+    })
+
+    it('finds a chat by what was written in it, and quotes the message', async () => {
+      const found = await providers.searchConversations(session, reach, 'Parapethöhe', page)
+      expect(found.hits.map((hit) => [hit.title, hit.excerpt])).toEqual([
+        ['Stiegenhaus', 'Die Parapethöhe beträgt 85 cm.'],
+      ])
+      expect((await providers.searchConversations(session, reach, 'Pa', page)).hits).toEqual([])
     })
 
     it('does not find another person’s private conversation', async () => {

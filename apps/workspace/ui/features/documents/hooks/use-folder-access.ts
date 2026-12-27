@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { FolderItem } from '../file-types'
 import type { FileShelf, FolderAccessLevel } from '../lib/file-shelf'
 import {
@@ -29,12 +29,12 @@ export function useFolderAccess(shelf: FileShelf, folders: readonly FolderItem[]
     [accessAt]
   )
 
-  const folderNav = folderAccess
-    ? {
-        onEditFolderAccess: folderAccess.canManage ? setEditingFolderId : undefined,
-        rootAccess,
-      }
-    : {}
+  const restricted = folderAccess !== undefined
+  const canManage = folderAccess?.canManage === true
+  const folderNav = useMemo(
+    () => (restricted ? { onEditFolderAccess: canManage ? setEditingFolderId : undefined, rootAccess } : {}),
+    [restricted, canManage, rootAccess]
+  )
 
   return { mayWriteAt, documentActionsAt, folderNav, editingFolderId, setEditingFolderId }
 }

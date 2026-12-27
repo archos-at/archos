@@ -74,6 +74,16 @@ describe('coming back to the chat opens the chat worked in last (#1544)', () => 
     expect(String(replacedUrl.mock.calls.at(-1)?.[2])).toContain('session=s_worked_in')
   })
 
+  test('the address counts as settled only once the chat it means is open', () => {
+    const { result, rerender } = renderHook(({ isAuthenticated }) => useSessionUrl({ isAuthenticated }), {
+      initialProps: { isAuthenticated: false },
+    })
+    expect(result.current.addressSettled).toBe(false)
+    rerender({ isAuthenticated: true })
+    expect(result.current.addressSettled).toBe(true)
+    expect(useChatStore.getState().currentConversation).not.toBeNull()
+  })
+
   test('a chat opened on the side is remembered for it at once, not only once the side is left', () => {
     useChatStore.getState().selectConversation('s_worked_in')
 

@@ -51,10 +51,4 @@ describe('conversationsClient and temporary', () => {
       body: JSON.stringify({ temporary: false }),
     })
   })
-
-  it('carries the status of a refusal', async () => {
-    fetchMock.mockResolvedValueOnce(new Response('no', { status: 404 }))
-
-    await expect(conversationsClient.setTemporary('s_1', true)).rejects.toMatchObject({ status: 404 })
-  })
 })

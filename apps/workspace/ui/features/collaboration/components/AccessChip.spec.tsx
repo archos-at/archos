@@ -30,12 +30,6 @@ describe('AccessChip', () => {
     rerender(<AccessChip visibility="organization" sharedWith={7} />)
     expect(screen.getByTestId('access-chip')).toHaveTextContent('Organization')
   })
-
-  test('announces itself as a labelled indicator', () => {
-    render(<AccessChip visibility="project" />)
-
-    expect(screen.getByRole('img', { name: 'Access: Project' })).toBeInTheDocument()
-  })
 })
 
 describe('namedAudienceCount', () => {

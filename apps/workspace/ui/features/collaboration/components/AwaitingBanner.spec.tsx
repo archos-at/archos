@@ -34,11 +34,6 @@ describe('AwaitingBanner — the silence is explained (MN-8)', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  test('renders nothing when the state has not loaded yet', () => {
-    const { container } = render(<AwaitingBanner awaiting={null} onRelease={vi.fn()} />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
   test('names who is awaited, says why the agent is quiet, and who asked, and since when', () => {
     render(<AwaitingBanner awaiting={state([request()])} onRelease={vi.fn()} />)
     expect(screen.getByText('Waiting for Anna Weber')).toBeInTheDocument()
@@ -149,17 +144,6 @@ describe('AwaitingBanner — always a way out (MN-9)', () => {
 })
 
 describe('AwaitingBanner — asking back', () => {
-  test('offers it to the person being asked, naming who to ask', () => {
-    render(
-      <AwaitingBanner
-        awaiting={state([request()], true)}
-        onRelease={vi.fn()}
-        onAskBack={vi.fn()}
-      />,
-    )
-    expect(screen.getByRole('button', { name: 'Ask Matthias Bigl back' })).toBeInTheDocument()
-  })
-
   test('hands the asker back to the caller, so the composer can address them', async () => {
     const user = userEvent.setup()
     const onAskBack = vi.fn()

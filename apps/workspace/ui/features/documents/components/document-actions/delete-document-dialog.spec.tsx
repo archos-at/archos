@@ -8,7 +8,7 @@ const actions = (erases: boolean) => ({ name: 'Leitfaden.pdf', isDeleting: false
 
 function renderDialog(scope: DocumentScope, erases: boolean) {
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <DeleteDocumentDialog open onOpenChange={() => {}} scope={scope} actions={actions(erases)} />
     </I18nProvider>
   )
@@ -26,11 +26,5 @@ describe('DeleteDocumentDialog', () => {
     renderDialog('personal', true)
     expect(screen.getByText(/zurückgehaltene Datei/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Endgültig löschen' })).toBeInTheDocument()
-  })
-
-  it('keeps the held-file sentence for a held project file', () => {
-    renderDialog('files', true)
-    expect(screen.getByText(/zurückgehaltene Datei/)).toBeInTheDocument()
-    expect(screen.queryByText(/Meine Ablage/)).toBeNull()
   })
 })

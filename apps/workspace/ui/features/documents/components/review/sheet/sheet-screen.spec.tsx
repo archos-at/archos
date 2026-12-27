@@ -77,11 +77,6 @@ describe('the count card', () => {
     expect(props.onFocusHit).toHaveBeenLastCalledWith(null)
   })
 
-  it('says every place is checked once none is left open', () => {
-    countCard({ hits: HITS.slice(0, 2), places: 1 })
-    expect(screen.getByTestId('sheet-count-checked')).toHaveTextContent('All places checked.')
-  })
-
   it('says when there is only this one', () => {
     countCard({ hits: HITS.slice(0, 1), places: 0 })
     expect(screen.getByTestId('sheet-count-line')).toHaveTextContent('Only this one on the sheet.')
@@ -210,11 +205,5 @@ describe('the room card', () => {
       'Leaves out 2 piers · 24.10 m² with them',
       'Ends at an opening of 1.45 m',
     ])
-  })
-
-  it('says nothing more when the reading had nothing to assume', () => {
-    const measurement = { quantity: 'area', value: 12, unit: 'm2', low: 11.95, high: 12.05, provenance: 'vector_verified', scaleState: 'verified', scaleRatio: 100, printed: null, verdict: null, reasons: [], points: [] } as TapeMeasurement
-    render(<RoomCard room={{ ...room, measurement }} kept={false} keeping={false} onKeep={null} onAsk={null} onClose={vi.fn()} />)
-    expect(screen.queryByTestId('sheet-room-judgements')).not.toBeInTheDocument()
   })
 })

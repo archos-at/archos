@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { callsTo, importsOf, nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
+import { callsTo, importsOf, nodesOf, parseSource, sourcesNaming, ts } from '@/test-utils/source-ast'
 
 const PRINCIPAL = 'bff/agent-api/principal.ts'
 
@@ -43,18 +43,18 @@ function doorBranches(file: string): string[] {
 
 describe('the door answers a call by what it carries, not by which agent makes it (ADR-0225)', () => {
   it('reads no principal’s actor: read its credential, its turn or its earned grant', () => {
-    const readers = productionSources().filter((file) => readsActorOfAPrincipal(parseSource(file)))
-    expect(readers, 'docs/design/one-client.md names what each read becomes').toEqual([])
+    const readers = sourcesNaming(['actor']).filter((file) => readsActorOfAPrincipal(parseSource(file)))
+    expect(readers).toEqual([])
   })
 
   it('names the outside agent’s actor only where a credential is verified', () => {
     expect(namesOutsideAgent(parseSource(PRINCIPAL))).toBe(true)
-    const naming = productionSources().filter((file) => file !== PRINCIPAL && namesOutsideAgent(parseSource(file)))
+    const naming = sourcesNaming(['external_agent']).filter((file) => file !== PRINCIPAL && namesOutsideAgent(parseSource(file)))
     expect(naming).toEqual(['bff/agent-api/testing/platform-door-script.ts'])
   })
 
-  it('branches on the door a call came through only where docs/design/one-client.md settles it, row by row', () => {
-    const branches = productionSources().flatMap(doorBranches).sort()
+  it('branches on the door a call came through only where a listed row settles it', () => {
+    const branches = sourcesNaming([...DOOR_HELPERS, 'kindOf']).flatMap(doorBranches).sort()
     expect(branches, 'read the credential instead, or name the row that keeps the branch').toEqual(Object.keys(BRANCHES_ON_THE_DOOR).sort())
   })
 })

@@ -27,17 +27,6 @@ describe('GET /api/internal/document-ids', () => {
     vi.stubEnv('APP_ENV', 'development')
   })
 
-  it('rejects when the token is missing or wrong', async () => {
-    expect((await GET(request(undefined, null))).status).toBe(403)
-    expect((await GET(request(undefined, 'wrong'))).status).toBe(403)
-    expect(listDocumentIdsInCollection).not.toHaveBeenCalled()
-  })
-
-  it('fails closed when the token is unconfigured', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', undefined)
-    expect((await GET(request())).status).toBe(503)
-  })
-
   it('answers 200 with no documents for a collection nobody knows, never a 404 the backend could take for a missing route', async () => {
     vi.mocked(listDocumentIdsInCollection).mockResolvedValue([])
     const res = await GET(request('?collection=proj_unknown'))

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest'
 import { translatorFor } from '@/i18n/namespace'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -10,7 +11,7 @@ import {
 } from '@/test-utils/work-list-scenes'
 import { call, retrievalOf } from '@/test-utils/work-list-scene-steps'
 import { buildCitationModel, type CitedDocument } from './citations'
-import { basisLines, cardForTarget, cardName, openPoints } from './derivation-basis'
+import { basisLines, cardForTarget, cardName, locusLabel, openPoints } from './derivation-basis'
 import { workRounds } from './work-list'
 
 describe('basisLines', () => {
@@ -27,6 +28,20 @@ describe('basisLines', () => {
       text: `Einreichplan EG, ${t('thinking.node.basis.page', { page: 2 })}`,
     })
     for (const line of [...basis.law, ...basis.evidence]) expect(line.text).not.toMatch(/\[\d+\]/)
+  })
+})
+
+describe('locusLabel', () => {
+  const t = translatorFor(chatCopy, 'en')
+
+  test.each([
+    ['Pkt. 3.1 p. 5', 'Sec.\u00A03.1 · p.\u00A05', 'Sec.\u00A03.1'],
+    ['p. 5', 'p.\u00A05', ''],
+    ['figures · p. 5', 'Printed text · p.\u00A05', 'Printed text'],
+  ])('reads %s in a PDF with its page and in a text file without one', (detail, inPdf, inText) => {
+    expect(locusLabel(t, detail, 'Baubeschreibung.pdf')).toBe(inPdf)
+    expect(locusLabel(t, detail, 'Baubesprechung.md')).toBe(inText)
+    expect(locusLabel(t, detail)).toBe(inPdf)
   })
 })
 

@@ -6,23 +6,9 @@ import type { ThemeMode } from '@/features/layout/types'
 export interface UserPreferences {
   locale?: Locale
   theme?: ThemeMode
-  activeProjectId?: string
-  showReasoningSkills?: boolean
   tourWelcomeSeenAt?: string
   tourProjectSeenAt?: string
   [key: string]: unknown
-}
-
-export const SHOW_REASONING_SKILLS_DEFAULT = false
-
-export function readShowReasoningSkills(prefs: UserPreferences | null | undefined): boolean {
-  return typeof prefs?.showReasoningSkills === 'boolean'
-    ? prefs.showReasoningSkills
-    : SHOW_REASONING_SKILLS_DEFAULT
-}
-
-export async function setShowReasoningSkills(value: boolean): Promise<boolean> {
-  return patchUserPreferences({ showReasoningSkills: value })
 }
 
 export async function fetchUserPreferences(): Promise<UserPreferences> {

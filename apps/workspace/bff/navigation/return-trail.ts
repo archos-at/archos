@@ -9,7 +9,7 @@ export interface TrailEntry {
 
 export type ReturnTrail = readonly TrailEntry[]
 
-const TAB_SHELLS = new Set(['platform', 'organization', 'inbox', 'profile'])
+const TAB_SHELLS = new Set(['platform', 'organization', 'inbox'])
 
 export function navigationArea(path: string): string | null {
   const segments = path.split('?')[0].split('/').filter(Boolean)

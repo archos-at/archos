@@ -1,3 +1,4 @@
+import { heldSince } from '@/lib/cad/states/state-wire'
 import { documentStatusFacts } from '@/lib/documents/document-status'
 import { sameValue } from '@/lib/utils/same-value'
 import type { FileAssignee, FileItem } from '../components/project-file-workspace'
@@ -31,8 +32,11 @@ type OptionalWireField =
   | 'lifecycle'
   | 'sourceDeletedAt'
   | 'marks'
+  | 'modelCopy'
   | 'baseKnowledgeEntryId'
   | 'mailThread'
+  | 'pageFacts'
+  | 'editedAt'
 
 export function toFileItem(row: DocumentWireRow): FileItem {
   return {
@@ -46,6 +50,7 @@ export function toFileItem(row: DocumentWireRow): FileItem {
     originPath: row.originPath ?? null,
     contentHash: row.contentHash ?? null,
     createdAt: row.createdAt,
+    editedAt: row.editedAt ?? null,
     errorMessage: row.errorMessage ?? null,
     quarantine: row.quarantine ?? null,
     summary: row.summary ?? null,
@@ -68,11 +73,18 @@ export function toFileItem(row: DocumentWireRow): FileItem {
     lifecycle: row.lifecycle ?? 'active',
     sourceDeletedAt: row.sourceDeletedAt ?? null,
     marks: row.marks ?? null,
+    modelCopy: row.modelCopy ?? null,
     baseKnowledgeEntryId: row.baseKnowledgeEntryId ?? null,
     mailThread: row.mailThread ?? null,
+    pageFacts: row.pageFacts ?? null,
     retryable: row.retryable ?? true,
   }
 }
+
+/** Since when a file holds what it holds: a model that is copied by itself is as old as its last copy. */
+export const contentSince = (file: Pick<FileItem, 'createdAt' | 'modelCopy'>): string => (file.modelCopy && heldSince(file.modelCopy.standing)) ?? file.createdAt
+
+export const lastEditOf = ({ editedAt, createdAt }: Pick<FileItem, 'editedAt' | 'createdAt'>): string => editedAt ?? createdAt
 
 const EMPTY_ASSIGNEES: readonly FileAssignee[] = Object.freeze([])
 

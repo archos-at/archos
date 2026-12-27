@@ -43,6 +43,7 @@ export const SHARING_ERROR_REASONS = {
   containerAccessRequired: 'container-access-required',
   organizationMembershipRequired: 'organization-membership-required',
   lastOwner: 'last-owner',
+  creatorStaysOwner: 'creator-stays-owner',
   rateLimited: 'rate-limited',
   rosterFull: 'roster-full',
   restrictedContent: 'restricted-content',
@@ -52,4 +53,6 @@ export const SHARING_ERROR_REASONS = {
   crossProjectContentSelf: 'cross-project-content-self',
   crossProjectContentProject: 'cross-project-content-project',
   personalShelfContent: 'personal-shelf-content',
+  connectorContent: 'connector-content',
+  personalShelfAndConnectorContent: 'personal-shelf-and-connector-content',
 } as const

@@ -507,8 +507,6 @@
   "/dev/similar-projects 390 target a \"Bürogebäude Tulln\"",
   "/dev/similar-projects 390 target a \"Produktionshalle Wels\"",
   "/dev/similar-projects 390 target a \"Wohnhaus Mödling\"",
-  "/dev/task-list 360 target a \"task-card-result\"",
-  "/dev/task-list 390 target a \"task-card-result\"",
   "/dev/turn-outcomes 360 target a \"Answer retracted mid-stream\"",
   "/dev/turn-outcomes 360 target a \"Choice prompt, answered\"",
   "/dev/turn-outcomes 360 target a \"File proposal, accepted\"",

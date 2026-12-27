@@ -40,14 +40,13 @@ def _settings(service: dict) -> set[str]:
     return {entry.split("=", 1)[0] for entry in environment}
 
 
-def test_the_agent_tier_reads_files_from_the_file_service_and_holds_no_object_store_key():
+def test_the_agent_tier_reads_files_from_the_file_service_and_knows_no_object_store():
     services = yaml.safe_load((COMPOSE_DIR / "docker-compose.yaml").read_text())["services"]
 
     for name in AGENT_TIER:
         settings = _settings(services[name])
         assert "FILES_URL" in settings, name
-        object_store = {s for s in settings if s.startswith("SEAWEED_")}
-        assert object_store == {"SEAWEED_ENDPOINT", "SEAWEED_PUBLIC_ENDPOINT"}, name
+        assert not {s for s in settings if s.startswith("SEAWEED_")}, name
 
 
 def test_the_object_store_has_no_identity_for_the_agent_tier():

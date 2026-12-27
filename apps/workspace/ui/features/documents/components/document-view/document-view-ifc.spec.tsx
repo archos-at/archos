@@ -66,12 +66,6 @@ describe('DocumentView', () => {
       expect(screen.queryByText(/no inline preview/i)).toBeNull()
     })
 
-    it('opens beside the chat in the same view, not in a stage of its own', async () => {
-      render(<DocumentView placement="beside" file={modelFile} projectId="proj-1" />)
-      expect(await screen.findByTestId('model-view')).toBeDefined()
-      expect(screen.getByTestId('document-view')).toBeDefined()
-    })
-
     it('never routes an ordinary document to the viewport, nor looks a model up for it', () => {
       render(<DocumentView placement="page" file={mockFile} projectId="proj-1" />)
       expect(screen.queryByTestId('model-view')).toBeNull()

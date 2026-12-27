@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { proposedChanges, type ProposedChangeRow, type ProposerKind } from '@/lib/db/schema/proposed-changes'
 import { withTenant } from '@/lib/db/tenant-context'
-import type { ProposalScope, ProposedChangeKind, ProposedChangeResult, ProposedChangeStatus } from './types'
+import { PROPOSAL_CURSOR, type ProposalScope, ProposedChangeKind, ProposedChangeResult, ProposedChangeStatus } from './types'
 
 export type { ProposedChangeRow }
 
@@ -59,6 +59,32 @@ export async function findOpenOperationProposal(
       .limit(1)
   )
   return row ?? null
+}
+
+export interface OperationCallsAbout {
+  operation: string
+  param: string
+  values: readonly string[]
+}
+
+export async function findOpenProposalsAbout({ organizationId, userId }: { organizationId: string; userId: string }, { operation, param, values }: OperationCallsAbout): Promise<string[]> {
+  if (values.length === 0) return []
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .select({ id: proposedChanges.id })
+      .from(proposedChanges)
+      .where(
+        and(
+          eq(proposedChanges.organizationId, organizationId),
+          eq(proposedChanges.onBehalfOf, userId),
+          eq(proposedChanges.kind, 'operation'),
+          eq(proposedChanges.status, 'proposed'),
+          sql`${proposedChanges.payload}->>'operation' = ${operation}`,
+          inArray(sql<string>`${proposedChanges.payload}->'input'->'params'->>${param}`, [...values])
+        )
+      )
+  )
+  return rows.map((row) => row.id)
 }
 
 function dedupedCall(input: NewProposedChange): OperationCall | null {
@@ -219,18 +245,30 @@ export async function dismissProposedChange(
 
 export type ProposalShelf = { scope: 'project'; projectId: string } | { scope: 'office_shelf' | 'organization' }
 
-const onShelf = (organizationId: string, shelf: ProposalShelf) =>
-  and(
+const onShelves = (organizationId: string, shelves: readonly ProposalShelf[]) => {
+  const projectIds = shelves.flatMap((shelf) => (shelf.scope === 'project' ? [shelf.projectId] : []))
+  const ofTheOffice = shelves.flatMap((shelf) => (shelf.scope === 'project' ? [] : [shelf.scope]))
+  return and(
     eq(proposedChanges.organizationId, organizationId),
-    eq(proposedChanges.scope, shelf.scope),
-    shelf.scope === 'project' ? eq(proposedChanges.projectId, shelf.projectId) : isNull(proposedChanges.projectId)
+    or(
+      and(eq(proposedChanges.scope, 'project'), inArray(proposedChanges.projectId, projectIds)),
+      and(inArray(proposedChanges.scope, ofTheOffice), isNull(proposedChanges.projectId))
+    )
   )
+}
 
 export const MAX_SHELF_PROPOSALS = 500
 
+const listedAt = sql`date_trunc('milliseconds', ${proposedChanges.createdAt})`
+
+function afterProposal(cursor: string) {
+  const [, at, id] = PROPOSAL_CURSOR.exec(cursor) ?? []
+  return sql`(${listedAt}, ${proposedChanges.id}) < (${at}::timestamptz, ${id}::uuid)`
+}
+
 export async function listShelfProposals(
   organizationId: string,
-  shelf: ProposalShelf,
+  shelves: readonly ProposalShelf[],
   options: {
     statuses: readonly ProposedChangeStatus[]
     kind?: ProposedChangeKind
@@ -247,16 +285,14 @@ export async function listShelfProposals(
       .from(proposedChanges)
       .where(
         and(
-          onShelf(organizationId, shelf),
+          onShelves(organizationId, shelves),
           inArray(proposedChanges.status, [...options.statuses]),
           options.kind ? eq(proposedChanges.kind, options.kind) : undefined,
           options.withoutConversation ? isNull(proposedChanges.originConversationId) : undefined,
-          options.after
-            ? sql`(${proposedChanges.createdAt}, ${proposedChanges.id}) < (select p.created_at, p.id from proposed_changes p where p.id = ${options.after}::uuid)`
-            : undefined
+          options.after ? afterProposal(options.after) : undefined
         )
       )
-      .orderBy(desc(proposedChanges.createdAt), desc(proposedChanges.id))
+      .orderBy(desc(listedAt), desc(proposedChanges.id))
       .limit(limit)
   )
 }

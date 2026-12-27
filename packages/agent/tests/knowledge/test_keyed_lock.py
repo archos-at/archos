@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import threading
-import time
 from unittest.mock import MagicMock
 
 import pytest
@@ -19,20 +18,22 @@ def _no_database(monkeypatch):
     monkeypatch.delenv("NAT_JOB_STORE_DB_URL", raising=False)
 
 
-def _run_two(first_key: str, second_key: str) -> list[str]:
+def _run_two(first_key: str, second_key: str, *, hold: float) -> list[str]:
     events: list[str] = []
     inside = threading.Event()
+    second_in = threading.Event()
 
     def holder():
         with keyed_lock(first_key):
             inside.set()
-            time.sleep(0.3)
+            second_in.wait(hold)
             events.append("first done")
 
     def waiter():
         assert inside.wait(5)
         with keyed_lock(second_key):
             events.append("second in")
+            second_in.set()
 
     threads = [threading.Thread(target=holder), threading.Thread(target=waiter)]
     for thread in threads:
@@ -43,11 +44,11 @@ def _run_two(first_key: str, second_key: str) -> list[str]:
 
 
 def test_the_same_key_waits_for_its_holder():
-    assert _run_two("reingest:proj:statik.pdf", "reingest:proj:statik.pdf") == ["first done", "second in"]
+    assert _run_two("reingest:proj:statik.pdf", "reingest:proj:statik.pdf", hold=0.3) == ["first done", "second in"]
 
 
 def test_another_key_does_not_wait():
-    assert _run_two("reingest:proj:statik.pdf", "reingest:proj:anderes.pdf") == ["second in", "first done"]
+    assert _run_two("reingest:proj:statik.pdf", "reingest:proj:anderes.pdf", hold=5) == ["second in", "first done"]
 
 
 def test_the_lock_is_released_when_the_body_raises():

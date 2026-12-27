@@ -1,10 +1,10 @@
-import { ZIP_REQUEST_FIELD, type ZipChecked, type ZipRefusal } from '@/lib/documents/zip-archive/zip-request'
+import { ZIP_REFUSALS, ZIP_REQUEST_FIELD, type ZipChecked, type ZipRefusal } from '@/lib/documents/zip-archive/zip-request'
 import type { FileShelf } from './file-shelf'
 
 export type ZipTarget = { documentIds: readonly string[]; folderIds?: readonly string[]; name: string } | { folderId: string }
 
 export interface ZipToast {
-  downloading(filename: string, files: number): void
+  downloading(checked: ZipChecked): void
   refused(reason: ZipRefusal | null): void
 }
 
@@ -28,7 +28,7 @@ export function zipRequestBody(shelf: Pick<FileShelf, 'source' | 'projectId'>, t
 
 function refusalIn(body: unknown): ZipRefusal | null {
   const reason = (body as { details?: { reason?: unknown } } | null)?.details?.reason
-  return reason === 'too-many-files' || reason === 'too-large' || reason === 'nothing-to-download' ? reason : null
+  return ZIP_REFUSALS.find((refusal) => refusal === reason) ?? null
 }
 
 function answeredIn(frame: HTMLIFrameElement): { reason: ZipRefusal | null } | null {
@@ -83,7 +83,7 @@ export async function downloadAsZip(body: Record<string, unknown>, toast: ZipToa
     if (!response.ok) return toast.refused(refusalIn(answer))
     const checked = answer as ZipChecked
     saveThroughForm(body, toast.refused)
-    toast.downloading(checked.filename, checked.files)
+    toast.downloading(checked)
   } catch {
     toast.refused(null)
   }

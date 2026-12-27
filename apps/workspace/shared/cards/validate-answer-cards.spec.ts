@@ -32,13 +32,6 @@ const PATCH = {
 }
 
 describe('a card the union knows keeps every card after it in place', () => {
-  it('validates a calculation rather than dropping it', () => {
-    const cards = validateAnswerCards([CALCULATION])
-
-    expect(cards).toHaveLength(1)
-    expect(cards[0]?.type).toBe('calculation')
-  })
-
   it('leaves the cards after a calculation at the index their marker names', () => {
     const cards = validateAnswerCards([CALCULATION, PROPOSAL, PATCH])
 

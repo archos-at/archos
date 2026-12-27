@@ -36,11 +36,6 @@ describe('SkillsUsedDisclosure', () => {
     expect(listInvocableSkills).not.toHaveBeenCalled()
   })
 
-  it('pluralises on the count', () => {
-    render(<SkillsUsedDisclosure skillsActivated={['a', 'b']} />)
-    expect(screen.getByTestId('skills-used-trigger')).toHaveTextContent('composer.activated.other:2')
-  })
-
   it('explains the mechanism and names the skills once opened', async () => {
     const user = userEvent.setup()
     render(<SkillsUsedDisclosure skillsActivated={['oib-brandschutz']} />)

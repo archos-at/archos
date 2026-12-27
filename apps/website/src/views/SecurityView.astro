@@ -4,6 +4,7 @@ import CTABand from '../components/CTABand.astro';
 import FAQ from '../components/FAQ.astro';
 import FeatureTiles from '../components/FeatureTiles.astro';
 import Hero from '../components/Hero.astro';
+import SealedField from '../components/SealedField.astro';
 import SectionIntro from '../components/SectionIntro.astro';
 import { navigation } from '../i18n/nav';
 import copy from '../i18n/pages/security';
@@ -24,6 +25,8 @@ const contact = { label: t(locale).kontakt, href: localePath('contact', locale),
 
 <BaseLayout locale={locale} title={c.title} description={c.description} faq={c.faq}>
   <Hero title={c.hero.title} text={c.hero.text} />
+
+  <SealedField label={c.hero.drawing} />
 
   <!-- The protections are the page's point: a grey band with each one as a cell of its own,
        set apart from the hero and the FAQ (owner decision, 2026-11-05). -->

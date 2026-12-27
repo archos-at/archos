@@ -3,7 +3,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 import { declaredContentLength, streamBodyTo } from '@/lib/api/bounded-body'
-import { configuredAppOrigin } from '@/lib/app-origin'
+import { appOriginOf } from '@/lib/app-origin'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { readBlob } from '@/lib/files/blobs'
 import { FilesRefusal, files } from '@/lib/files/client'
@@ -79,11 +79,7 @@ export function verifyUploadLinkToken(fileId: string, token: string | null, nowM
 }
 
 function appOrigin(request: Request): string {
-  return (
-    configuredAppOrigin() ??
-    configuredAppOrigin({ WORKOS_REDIRECT_URI: process.env.MCP_RESOURCE_URL }) ??
-    new URL(request.url).origin
-  )
+  return appOriginOf() ?? new URL(request.url).origin
 }
 
 export async function mintUploadLink(

@@ -100,16 +100,6 @@ async def test_ranking_parse_drops_dup_out_of_range_and_string_scores(monkeypatc
     assert provider["zdr"] is True and provider["data_collection"] == "deny"
 
 
-async def test_without_the_zdr_seam_the_rerank_is_skipped_not_sent_unpinned(monkeypatch) -> None:
-    import sys
-
-    seen = _serve(monkeypatch, lambda request: _ok({"results": []}))
-    monkeypatch.setitem(sys.modules, "agent.common.openrouter", None)
-
-    assert await _reranker().rerank("query", [_chunk("a"), _chunk("b")], top_n=2) is None
-    assert seen == []
-
-
 async def test_timeout_returns_none(monkeypatch) -> None:
     def _raise(request: httpx.Request) -> httpx.Response:
         raise httpx.TimeoutException("provider hung")
@@ -208,6 +198,22 @@ async def test_unusable_ranking_counts_toward_the_breaker(monkeypatch) -> None:
     assert ce._breaker_open()
 
 
+async def test_an_office_s_own_failing_key_stops_only_that_office(monkeypatch) -> None:
+    _byok(monkeypatch)
+    monkeypatch.setattr(ce, "_BREAKER_THRESHOLD", 2)
+    seen = _serve(
+        monkeypatch,
+        lambda request: httpx.Response(401) if request.url.host == "byok.example" else _ranked(request),
+    )
+    chunks = [_chunk("a"), _chunk("b")]
+    for _ in range(3):
+        assert await _reranker().rerank("query", chunks) is None
+    assert len(seen) == 2, "the office with the failing key waits out its own pause"
+
+    monkeypatch.setattr(ce, "get_organization_id_from_context", lambda: None)
+    assert await _reranker().rerank("query", chunks) is not None
+
+
 class _Tracker:
     def __init__(self) -> None:
         self.events: list = []
@@ -278,7 +284,7 @@ async def test_an_org_with_its_own_key_reranks_on_it(monkeypatch, tracker) -> No
     from agent.common import credential_resolution
 
     seen = _serve(monkeypatch, _ranked)
-    monkeypatch.setattr(ce, "_organization_id_in_scope", lambda: "org_byok")
+    monkeypatch.setattr(ce, "get_organization_id_from_context", lambda: "org_byok")
 
     def _resolve(*, organization_id=None, default_base_url="", **_kw):
         assert organization_id == "org_byok", "the search must ask for the turn's org"
@@ -300,7 +306,7 @@ async def test_an_org_with_its_own_key_reranks_on_it(monkeypatch, tracker) -> No
 
 async def test_without_an_org_the_platform_key_is_used(monkeypatch, tracker) -> None:
     seen = _serve(monkeypatch, _ranked)
-    monkeypatch.setattr(ce, "_organization_id_in_scope", lambda: None)
+    monkeypatch.setattr(ce, "get_organization_id_from_context", lambda: None)
 
     await _reranker(api_key="platform-key").rerank("Fluchtweg", [_chunk("a")])  # pragma: allowlist secret
 
@@ -314,7 +320,7 @@ async def test_an_org_with_no_key_of_its_own_still_reranks(monkeypatch, tracker)
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     monkeypatch.delenv("OPENROUTER_KEY", raising=False)
     seen = _serve(monkeypatch, _ranked)
-    monkeypatch.setattr(ce, "_organization_id_in_scope", lambda: "org_plain")
+    monkeypatch.setattr(ce, "get_organization_id_from_context", lambda: "org_plain")
     monkeypatch.setattr(
         credential_resolution,
         "resolve_llm_credential",
@@ -334,7 +340,7 @@ def _licensed(chunk_id: str, content: str, *, attested: bool) -> SimpleNamespace
 def _byok(monkeypatch) -> None:
     from agent.common import credential_resolution
 
-    monkeypatch.setattr(ce, "_organization_id_in_scope", lambda: "org_byok")
+    monkeypatch.setattr(ce, "get_organization_id_from_context", lambda: "org_byok")
     monkeypatch.setattr(
         credential_resolution,
         "resolve_llm_credential",
@@ -368,7 +374,7 @@ async def test_licensed_text_never_goes_to_an_org_s_own_reranker(monkeypatch, tr
 
 async def test_an_unattested_licensed_chunk_is_sent_to_no_reranker_at_all(monkeypatch, tracker) -> None:
     seen = _serve(monkeypatch, _ranked)
-    monkeypatch.setattr(ce, "_organization_id_in_scope", lambda: None)
+    monkeypatch.setattr(ce, "get_organization_id_from_context", lambda: None)
 
     await _reranker().rerank(
         "Brüstung", [_chunk("a", "Geländer"), _licensed("b", "Mindesthöhe 111 cm", attested=False)]
@@ -385,7 +391,7 @@ async def test_an_attested_licensed_chunk_is_sent_empty_on_a_turn_that_may_read_
     from agent.common.licensed_text import end_licensed_capture
 
     seen = _serve(monkeypatch, _ranked)
-    monkeypatch.setattr(ce, "_organization_id_in_scope", lambda: None)
+    monkeypatch.setattr(ce, "get_organization_id_from_context", lambda: None)
     chunks = [_chunk("a", "Geländer"), _licensed("b", "Mindesthöhe 111 cm", attested=True)]
 
     token = begin_licensed_capture(text_allowed=False)

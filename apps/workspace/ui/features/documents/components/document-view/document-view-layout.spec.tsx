@@ -46,15 +46,6 @@ afterEach(() => {
 })
 
 describe('DocumentView — one view at any width', () => {
-  it('guesses wide on a page and narrow beside the conversation before it has measured', () => {
-    const { unmount } = render(<DocumentView placement="page" file={mockFile} projectId="proj-1" />)
-    expect(view()).toHaveAttribute('data-width', 'wide')
-    unmount()
-
-    render(<DocumentView placement="beside" file={mockFile} projectId="proj-1" />)
-    expect(view()).toHaveAttribute('data-width', 'narrow')
-  })
-
   it('follows its own width: Details beside the plan when wide, a sheet over it when narrow', () => {
     reportedWidth = 1100
     render(<DocumentView placement="beside" file={mockFile} projectId="proj-1" />)

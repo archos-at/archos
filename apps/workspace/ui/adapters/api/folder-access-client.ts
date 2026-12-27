@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ApiRequestError } from './api-error'
+import { refusalOf } from './api-error'
 import { listProjectMembers } from './project-members-client'
 
 const FolderPersonSchema = z.object({
@@ -28,15 +28,9 @@ export type FolderAccessResult = z.infer<typeof FolderAccessResultSchema>
 const accessUrl = (projectId: string, folderId: string) =>
   `/api/projects/${encodeURIComponent(projectId)}/folders/${encodeURIComponent(folderId)}/access`
 
-async function failure(response: Response, fallback: string): Promise<ApiRequestError> {
-  const body: unknown = await response.json().catch(() => null)
-  const message = (body as { error?: { message?: unknown } } | null)?.error?.message
-  return new ApiRequestError(typeof message === 'string' && message ? message : `${fallback}: ${response.status}`, response.status)
-}
-
 export async function getFolderAccess(projectId: string, folderId: string): Promise<FolderAccessSetting> {
   const response = await fetch(accessUrl(projectId, folderId))
-  if (!response.ok) throw await failure(response, 'Failed to load folder access')
+  if (!response.ok) throw await refusalOf(response, 'Failed to load folder access')
   return FolderAccessSettingSchema.parse(await response.json())
 }
 
@@ -50,7 +44,7 @@ export async function setFolderAccess(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(access),
   })
-  if (!response.ok) throw await failure(response, 'Failed to change folder access')
+  if (!response.ok) throw await refusalOf(response, 'Failed to change folder access')
   return FolderAccessResultSchema.parse(await response.json())
 }
 

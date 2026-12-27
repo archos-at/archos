@@ -56,7 +56,7 @@ export function describeHeader({
 }
 
 function describeSole(t: Translate, sole: ProposedFile): { title: string; description: string } {
-  const { of, candidates, newer } = sole.revisionOf
+  const { of, candidates, newer, higherIndex } = sole.revisionOf
   const file = sole.file.name
   if (candidates.length > 1) {
     return { title: t('folderUpload.single.unclearTitle', { file }), description: t('folderUpload.single.unclearExplain') }
@@ -65,6 +65,12 @@ function describeSole(t: Translate, sole: ProposedFile): { title: string; descri
     return {
       title: t('folderUpload.single.unclearTitle', { file }),
       description: t('folderUpload.single.notNewerExplain', { file, name: of.name }),
+    }
+  }
+  if (!higherIndex) {
+    return {
+      title: t('folderUpload.single.unclearTitle', { file }),
+      description: t('folderUpload.single.noHigherIndexExplain', { file, name: of.name }),
     }
   }
   return {

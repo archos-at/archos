@@ -1,0 +1,7 @@
+---
+# area: tasks
+# date: 2026-12-25
+fixes:
+  - >
+    When a task has to stop its search early and write the report from what it had found, the run and the report now
+    say so. Until now such a report looked complete.

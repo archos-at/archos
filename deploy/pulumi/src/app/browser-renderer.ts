@@ -6,7 +6,7 @@ import { commonLabels } from "../platform/namespaces";
 import { hardenedContainerSecurityContext } from "../platform/security";
 import { type RolloutProfile, gracefulShutdown, surgeRollout } from "../platform/rollout";
 import { onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
-import { SCALER_COOLDOWN_SECONDS, SCALER_POLLING_SECONDS } from "./keda-scaling";
+import { installResourceScaledObject } from "./keda-scaling";
 import { cpuUtilizationTarget, scaledCpuRequest } from "../config/cpu-requests";
 
 export const BROWSER_RENDERER = {
@@ -30,11 +30,6 @@ export const BROWSER_RENDERER_ROLLOUT: RolloutProfile = {
   terminationGracePeriodSeconds: LONGEST_SESSION_SECONDS + 10,
   endpointDrainSeconds: 5,
 };
-
-export const BROWSER_RENDERER_SCALE_BEHAVIOR = {
-  scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: "Percent", value: 100, periodSeconds: 30 }] },
-  scaleDown: { stabilizationWindowSeconds: 300, policies: [{ type: "Pods", value: 1, periodSeconds: 60 }] },
-} as const;
 
 export function containerSandboxSecurityContext(): k8s.types.input.core.v1.SecurityContext {
   return { ...hardenedContainerSecurityContext(), readOnlyRootFilesystem: true };
@@ -133,25 +128,18 @@ export function installBrowserRendererScaling(
 ): k8s.apiextensions.CustomResource {
   const { name } = BROWSER_RENDERER;
   const { minReplicas, maxReplicas, cpuTargetPercent, memoryTargetPercent } = cfg.browserRenderer;
-  return new k8s.apiextensions.CustomResource(
+  return installResourceScaledObject({
     name,
-    {
-      apiVersion: "keda.sh/v1alpha1",
-      kind: "ScaledObject",
-      metadata: { name, namespace, labels: commonLabels(name) },
-      spec: {
-        scaleTargetRef: { name: renderer.deployment.metadata.name },
-        minReplicaCount: minReplicas,
-        maxReplicaCount: maxReplicas,
-        pollingInterval: SCALER_POLLING_SECONDS,
-        cooldownPeriod: SCALER_COOLDOWN_SECONDS,
-        advanced: { horizontalPodAutoscalerConfig: { behavior: BROWSER_RENDERER_SCALE_BEHAVIOR } },
-        triggers: [
-          { type: "cpu", metricType: "Utilization", metadata: { value: String(cpuUtilizationTarget(cpuTargetPercent)) } },
-          { type: "memory", metricType: "Utilization", metadata: { value: String(memoryTargetPercent) } },
-        ],
-      },
-    },
-    { provider, dependsOn: [renderer.deployment, ...dependsOn] },
-  );
+    namespace,
+    provider,
+    labels: commonLabels(name),
+    deployment: renderer.deployment,
+    minReplicas,
+    maxReplicas,
+    triggers: [
+      { type: "cpu", metricType: "Utilization", metadata: { value: String(cpuUtilizationTarget(cpuTargetPercent)) } },
+      { type: "memory", metricType: "Utilization", metadata: { value: String(memoryTargetPercent) } },
+    ],
+    dependsOn,
+  });
 }

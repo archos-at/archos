@@ -81,8 +81,7 @@ export function RevisionTimelineRow({
               </span>
             )}
           </p>
-          {/* The one visible action, on the title line: a row of its own per
-              Fassung was a fifth of the timeline's height. */}
+          {/* The one visible action, on the title line. */}
           {action && <span className="-my-0.5 flex shrink-0 items-center">{action}</span>}
           {menu.length > 0 && (
             <ActionMenu

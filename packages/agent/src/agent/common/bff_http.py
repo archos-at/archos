@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import contextvars
 import json
 import os
@@ -127,6 +128,14 @@ def _error_envelope(exc: urllib.error.HTTPError) -> dict[str, Any]:
     except Exception:  # noqa: BLE001 - the body may be empty, consumed, unreadable or not JSON
         return {}
     return payload if isinstance(payload, dict) else {}
+
+
+def on_event_loop() -> bool:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
 
 
 def send(

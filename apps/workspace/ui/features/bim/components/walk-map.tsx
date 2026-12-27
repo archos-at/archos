@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type JSX, type MouseEvent, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type JSX, type MouseEvent, type RefObject } from 'react'
 
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
@@ -54,7 +54,7 @@ export function WalkMap({
       const renderer = rendererRef.current
       if (!renderer) return
       drawnFor = feet
-      drawPlan(renderer, feet + CUT_ABOVE_FEET_METRES, hidden, openingsRef.current).then(
+      drawPlan(renderer, feet + CUT_ABOVE_FEET_METRES, { hidden }, openingsRef.current).then(
         (drawing) => alive && setMap(walkMapOf(drawing)),
         (error: unknown) => capturePosthogException(error, { source: 'ifc-viewer-walk-map' })
       )
@@ -74,7 +74,7 @@ export function WalkMap({
     }
   }, [canvasRef, rendererRef, openingsRef, hidden])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const camera = rendererRef.current?.getCamera()
     if (map && camera && markerRef.current) {
       markerRef.current.setAttribute('transform', markerTransform(map, { position: camera.getPosition(), target: camera.getTarget(), up: camera.getUp() }))

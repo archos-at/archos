@@ -7,7 +7,7 @@ import { WORK_REPORT_SCENARIOS } from '../_fixtures/work-report'
 
 const render = (ui: ReactElement) =>
   rtlRender(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {ui}
     </I18nProvider>
   )

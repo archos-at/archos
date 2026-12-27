@@ -13,6 +13,8 @@ import { DOCX_MEDIA_TYPE, renderDocx } from './docx'
 import type { AiProvenance } from '@/lib/ai-provenance'
 import { sanitizeQuoteStamps } from '@/lib/conversations/message-quote-stamps'
 import { citationStylesFor } from '@/lib/citations/style'
+import { calendarDayIn } from '@/lib/format'
+import { officeTimeZone } from '@/lib/organizations/time-zone'
 
 export interface ExportedAnswer {
   filename: string
@@ -59,8 +61,7 @@ function questionFor(history: Message[], answerIndex: number): string | null {
   return null
 }
 
-function fileNameFor(stem: string, createdAt: Date): string {
-  const day = createdAt.toISOString().slice(0, 10)
+function fileNameFor(stem: string, day: string): string {
   const slug = stem
     .normalize('NFKD')
     .replace(/ß/g, 'ss')
@@ -104,11 +105,13 @@ export async function exportAnswerDocument(
     ? await findProjectInOrg(conversation.projectId, session.organizationId)
     : null
 
-  const [t, locale, citationStyles] = await Promise.all([
+  const [t, locale, citationStyles, timeZone] = await Promise.all([
     getTranslations(answerExportCopy),
     getLocale(),
     citationStylesFor(session.organizationId),
+    officeTimeZone(session.organizationId),
   ])
+  const createdAt = new Date(answer.createdAt)
 
   const blocks = buildAnswerDocument(
     {
@@ -116,7 +119,8 @@ export async function exportAnswerDocument(
       projectName: project?.name ?? null,
       question: questionFor(history, index),
       answer: stripCardMarkers(answer.content, viewCardLabels(metadata.cards)),
-      createdAt: new Date(answer.createdAt),
+      createdAt,
+      timeZone,
       citations: metadata.citations,
       citationStyles: citationStyles ?? undefined,
       cards: metadata.cards,
@@ -129,7 +133,7 @@ export async function exportAnswerDocument(
   )
 
   return {
-    filename: fileNameFor(conversation.title?.trim() || t('fileName'), new Date(answer.createdAt)),
+    filename: fileNameFor(conversation.title?.trim() || t('fileName'), calendarDayIn(timeZone, createdAt)),
     bytes: renderDocx(blocks, { aiProvenance: answerProvenance(metadata) }),
     mediaType: DOCX_MEDIA_TYPE,
   }

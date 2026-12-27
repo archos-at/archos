@@ -5,18 +5,16 @@ from pathlib import Path
 import pytest
 import yaml
 
-from agent.common.knowledge_context import corpus_country_allowed
+from agent.common.knowledge_context import law_tools_allowed
 from agent.common.knowledge_context import parse_knowledge_context
 from agent.common.knowledge_context import set_turn_knowledge_context
 from agent.common.law_gate import jurisdiction_note
 from agent.common.law_gate import law_sources_withheld
 from agent.common.law_gate import turn_building_law_block
-from agent.common.project_facts import facts_from_project_context
 
 CASES_FILE = Path(__file__).resolve().parents[4] / "evals" / "base-knowledge" / "edge_cases.yaml"
 CASES = {case["id"]: case for case in yaml.safe_load(CASES_FILE.read_text(encoding="utf-8"))["cases"]}
 
-VIENNA_TEXT = "PROJECT_CONTEXT v1\n\nconfirmed:\n- country=at\n- federal_state=vienna\n- building_class=4\n"
 CHAIN = "Building law at this site, from the platform's reviewed records."
 
 AGENT = {
@@ -58,5 +56,4 @@ def test_the_agent_follows_the_context_alone(case_id: str):
     else:
         assert note is not None and note.startswith("## Building law: ") and heading in note
     assert ("ris" not in law_sources_withheld()) is ris_runs
-    assert corpus_country_allowed("AT") is reads_austria
-    assert facts_from_project_context(VIENNA_TEXT)["federal_state"] == "vienna"
+    assert law_tools_allowed("AT") is reads_austria

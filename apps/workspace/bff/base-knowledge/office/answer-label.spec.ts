@@ -1,3 +1,5 @@
+// @vitest-environment node
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 import { describe, expect, it } from 'vitest'
 import type { BaseKnowledgeEntry } from '../wire'
 import { officeAnswerLabel } from './answer-label'

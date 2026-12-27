@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { PERSONAL_SIDE, sideOffRoute, sideOfLastPlace, sideOfPath } from './shell-side'
 

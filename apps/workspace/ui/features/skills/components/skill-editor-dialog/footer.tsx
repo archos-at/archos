@@ -1,4 +1,5 @@
 import type { JSX, ReactNode } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { DialogFooter } from '@/components/ui/dialog'
@@ -32,11 +33,13 @@ export function SkillEditorFooter({
   const t = useTranslations(skillsCopy)
   return (
     <div className="border-border bg-popover shrink-0 border-t px-6 py-4">
-      {formError && (
-        <Alert variant="destructive" className="mb-3">
-          <AlertDescription>{formError}</AlertDescription>
-        </Alert>
-      )}
+      <Arrival>
+        {formError && (
+          <Alert variant="destructive" className="mb-3">
+            <AlertDescription>{formError}</AlertDescription>
+          </Alert>
+        )}
+      </Arrival>
       {/* Back / Weiter, and Speichern only on the last step — the task
           builder's nav, because this is the same kind of form.
           „Weiter" never validates: a stepped form that refuses to move

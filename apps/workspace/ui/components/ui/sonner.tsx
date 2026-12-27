@@ -5,6 +5,11 @@ import { Toaster as Sonner, type ToasterProps } from 'sonner'
 
 const TOAST_DURATION_MS = 4000
 
+function moveOverList(event: React.FocusEvent, type: 'mousemove' | 'mouseout'): void {
+  const list = event.target.closest('[data-sonner-toaster]')
+  if (list && !list.contains(event.relatedTarget)) list.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget: document.body }))
+}
+
 function Toaster({ ...props }: ToasterProps) {
   const [theme, setTheme] = React.useState<'light' | 'dark'>('light')
 
@@ -24,6 +29,7 @@ function Toaster({ ...props }: ToasterProps) {
   }, [])
 
   return (
+    <div className="contents" onFocus={(event) => moveOverList(event, 'mousemove')} onBlur={(event) => moveOverList(event, 'mouseout')}>
     <Sonner
       theme={theme}
       position="top-right"
@@ -44,6 +50,7 @@ function Toaster({ ...props }: ToasterProps) {
       }}
       {...props}
     />
+    </div>
   )
 }
 

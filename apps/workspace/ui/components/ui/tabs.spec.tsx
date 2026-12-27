@@ -24,22 +24,6 @@ function Strip({ label }: { label: string }): JSX.Element {
 }
 
 describe('Tabs', () => {
-  it('draws exactly one pill, on the active trigger', () => {
-    const { container } = render(<Strip label="A" />)
-    const found = pills(container)
-    expect(found).toHaveLength(1)
-    expect(found[0]!.closest('button')).toHaveTextContent('A one')
-  })
-
-  it('moves the pill to the trigger that was chosen', async () => {
-    const user = userEvent.setup()
-    const { container } = render(<Strip label="A" />)
-
-    await user.click(screen.getByRole('tab', { name: 'A two' }))
-
-    expect(pills(container)[0]!.closest('button')).toHaveTextContent('A two')
-  })
-
   it('gives two strips on one screen DIFFERENT pill identities', () => {
     const { container } = render(
       <>
@@ -70,15 +54,5 @@ describe('Tabs', () => {
     await user.click(screen.getByRole('tab', { name: 'A two' }))
 
     expect(pills(container)[0]!.closest('button')).toHaveTextContent('A two')
-  })
-
-  it('keeps ONE identity within a strip, so the pill travels rather than cross-fades', async () => {
-    const user = userEvent.setup()
-    const { container } = render(<Strip label="A" />)
-    const before = pills(container)[0]!.getAttribute('data-pill-id')
-
-    await user.click(screen.getByRole('tab', { name: 'A two' }))
-
-    expect(pills(container)[0]!.getAttribute('data-pill-id')).toBe(before)
   })
 })

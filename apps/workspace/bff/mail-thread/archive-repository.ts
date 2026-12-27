@@ -28,18 +28,6 @@ export async function findEntryWithMessageId(
   return row ?? null
 }
 
-export async function findArchiveEntry(
-  projectId: string,
-  entryId: string
-): Promise<{ id: string; threadId: string } | null> {
-  const [row] = await getDb()
-    .select({ id: mailThreadEntries.id, threadId: mailThreadEntries.threadId })
-    .from(mailThreadEntries)
-    .where(and(eq(mailThreadEntries.projectId, projectId), eq(mailThreadEntries.id, entryId)))
-    .limit(1)
-  return row ?? null
-}
-
 export async function importWroteInto(
   threadId: string,
   importId: string,

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { answerExportCopy } from '@/i18n/namespaces/answer-export'
 import { cardBlocks, cardsBlocks } from './cards'
@@ -116,7 +117,6 @@ describe('a surface in the export', () => {
     expect(printed).not.toContain('Unerreichbar.')
   })
 
-  const PLACEHOLDER = 'Als Grafik dargestellt.'
   const mermaidTab = {
     type: 'surface',
     components: [
@@ -129,10 +129,9 @@ describe('a surface in the export', () => {
     ],
   }
 
-  it('prints a diagram in a Text tab as the format asks, like one in the prose', () => {
-    const printed = text(cardsBlocks([mermaidTab], t, { diagramPlaceholder: PLACEHOLDER }))
-    expect(printed).toContain(PLACEHOLDER)
-    expect(printed).not.toContain('flowchart TD')
-    expect(text(cardsBlocks([mermaidTab], t))).toContain('flowchart TD')
+  it('prints a diagram in a Text tab like one in the prose', () => {
+    const printed = text(cardsBlocks([mermaidTab], t))
+    expect(printed).toContain(t('diagramSource'))
+    expect(printed).toContain('flowchart TD')
   })
 })

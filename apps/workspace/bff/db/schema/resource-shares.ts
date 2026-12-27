@@ -4,7 +4,6 @@ import type { ResourceRole, ShareableResourceType } from '@/lib/sharing/sharing-
 
 export {
   RESOURCE_ROLES,
-  RESOURCE_VISIBILITIES,
   SHAREABLE_RESOURCE_TYPES,
   type ResourceRole,
   type ResourceVisibility,

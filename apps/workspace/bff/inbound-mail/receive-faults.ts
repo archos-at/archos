@@ -1,11 +1,11 @@
 import 'server-only'
 import type { InboundMailRow } from '@/lib/db/schema/inbound-mail'
 import { databaseUnavailableCode } from '@/lib/db/errors'
-import { FilesRefusal, FilesUnreachable } from '@/lib/files/client'
+import { FilesRefusal, transportCode } from '@/lib/files/client'
 import { filesUnreachable } from '@/lib/files/refusal'
 import { loadOrganizationDirectoryStrict } from '@/lib/sharing/directory'
-import { asciiLower } from './address'
-import { MailReadRefusedError, readMail, unreadableRead, type MailRead } from './read-client'
+import { asciiLower } from './mail-domain'
+import { isReaderFault, MailReadRefusedError, readMail, unreadableRead, type MailRead } from './read-client'
 import { claimsMemberName } from './sender-risk'
 
 export const RECEIVE_DEPENDENCIES = ['directory', 'write_check', 'dkim_dns', 'reader', 'file_service', 'database'] as const
@@ -64,38 +64,9 @@ export async function fromFileService<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-const NETWORK_ERROR_CODES = new Set([
-  'ECONNRESET',
-  'ECONNREFUSED',
-  'ECONNABORTED',
-  'ETIMEDOUT',
-  'ESOCKETTIMEDOUT',
-  'EPIPE',
-  'ENOTFOUND',
-  'EAI_AGAIN',
-  'EHOSTUNREACH',
-  'ENETUNREACH',
-  'ENETDOWN',
-  'UND_ERR_SOCKET',
-  'UND_ERR_CLOSED',
-  'UND_ERR_CONNECT_TIMEOUT',
-  'UND_ERR_HEADERS_TIMEOUT',
-  'UND_ERR_BODY_TIMEOUT',
-])
-
-const TIMEOUT_ERROR_NAMES = new Set(['TimeoutError', 'RequestTimeout', 'RequestTimeoutException'])
-
 export function isFileServiceFault(error: unknown): boolean {
-  let current: unknown = error
-  for (let depth = 0; depth < 4 && typeof current === 'object' && current !== null; depth += 1) {
-    if (current instanceof FilesUnreachable) return true
-    if (current instanceof FilesRefusal) return current.status >= 500 || current.status === 408 || current.status === 429
-    const candidate = current as { name?: unknown; code?: unknown; cause?: unknown }
-    if (typeof candidate.code === 'string' && NETWORK_ERROR_CODES.has(candidate.code)) return true
-    if (typeof candidate.name === 'string' && TIMEOUT_ERROR_NAMES.has(candidate.name)) return true
-    current = candidate.cause
-  }
-  return false
+  if (error instanceof FilesRefusal) return error.status >= 500 || error.status === 408 || error.status === 429
+  return filesUnreachable(error) !== undefined || transportCode(error) !== undefined
 }
 
 export interface SenderIdentity {
@@ -128,15 +99,13 @@ export async function senderIdentityFor(
   return { memberUserId: null, claimsMemberName: claimsMemberName(fromName, names), unchecked: false }
 }
 
-const READER_FAULT_REASONS: ReadonlySet<MailRead['unreadableReasons'][number]> = new Set(['timeout', 'failed'])
-
 export async function readHeldText(
   mail: Pick<InboundMailRow, 'id' | 'organizationId' | 'rawFileId'>,
   degraded: boolean,
 ): Promise<{ read: MailRead; readerFault: boolean }> {
   try {
     const read = await readMail({ organizationId: mail.organizationId, fileId: mail.rawFileId as string })
-    return { read, readerFault: read.unreadableReasons.some((reason) => READER_FAULT_REASONS.has(reason)) }
+    return { read, readerFault: isReaderFault(read) }
   } catch (error) {
     if (error instanceof MailReadRefusedError) {
       console.error(`[inbound-mail] the reader refused mail ${mail.id}; its text is held as unreadable`)

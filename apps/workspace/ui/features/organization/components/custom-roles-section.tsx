@@ -1,9 +1,10 @@
 'use client'
 
-import { type FC, type ReactNode, useState } from 'react'
+import { type FC, type ReactNode, useState, type Ref } from 'react'
 import { Info, Pencil, Plus, ShieldCheck, Trash2, UsersRound } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { PresentRows } from '@/components/motion/presence-list'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { deleteCustomRole, type OrganizationRole } from '@/adapters/api/organization-roles-client'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -93,40 +94,42 @@ export const CustomRolesSection: FC = () => {
             />
           ) : (
             <ItemList as="ul">
-              {custom.map((role) => (
-                <RoleRow
-                  key={role.slug}
-                  role={role}
-                  actions={
-                    canEdit ? (
-                      <>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={t('customRoles.editRole', { name: role.name })}
-                          title={tc('actions.edit')}
-                          onClick={() => setEditing({ mode: 'edit', role })}
-                          data-testid={`custom-role-edit-${role.slug}`}
-                          data-attr="office-role-edit"
-                        >
-                          <Pencil className="size-4" aria-hidden />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={t('customRoles.deleteRole', { name: role.name })}
-                          title={tc('actions.delete')}
-                          onClick={() => setDeleting(role)}
-                          data-testid={`custom-role-delete-${role.slug}`}
-                          data-attr="office-role-delete"
-                        >
-                          <Trash2 className="size-4" aria-hidden />
-                        </Button>
-                      </>
-                    ) : null
-                  }
-                />
-              ))}
+              <PresentRows>
+                {custom.map((role) => (
+                  <RoleRow
+                    key={role.slug}
+                    role={role}
+                    actions={
+                      canEdit ? (
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={t('customRoles.editRole', { name: role.name })}
+                            title={tc('actions.edit')}
+                            onClick={() => setEditing({ mode: 'edit', role })}
+                            data-testid={`custom-role-edit-${role.slug}`}
+                            data-attr="office-role-edit"
+                          >
+                            <Pencil className="size-4" aria-hidden />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={t('customRoles.deleteRole', { name: role.name })}
+                            title={tc('actions.delete')}
+                            onClick={() => setDeleting(role)}
+                            data-testid={`custom-role-delete-${role.slug}`}
+                            data-attr="office-role-delete"
+                          >
+                            <Trash2 className="size-4" aria-hidden />
+                          </Button>
+                        </>
+                      ) : null
+                    }
+                  />
+                ))}
+              </PresentRows>
             </ItemList>
           )}
         </section>
@@ -173,7 +176,8 @@ export const CustomRolesSection: FC = () => {
   )
 }
 
-const RoleRow: FC<{ role: OrganizationRole; compact?: boolean; actions?: ReactNode }> = ({
+const RoleRow: FC<{ ref?: Ref<HTMLElement>; role: OrganizationRole; compact?: boolean; actions?: ReactNode }> = ({
+  ref,
   role,
   compact = false,
   actions,
@@ -181,7 +185,7 @@ const RoleRow: FC<{ role: OrganizationRole; compact?: boolean; actions?: ReactNo
   const t = useTranslations(organizationCopy)
   const permissions = role.permissions ?? []
   return (
-    <Item as="li" className="flex-col items-stretch gap-1.5" data-testid={`role-row-${role.slug}`}>
+    <Item ref={ref} as="li" className="flex-col items-stretch gap-1.5" data-testid={`role-row-${role.slug}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
           <h4 className="text-sm font-medium">{role.name}</h4>

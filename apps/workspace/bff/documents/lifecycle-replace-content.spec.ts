@@ -18,7 +18,6 @@ vi.mock('./version-repository', () => ({
   insertDocumentVersion: vi.fn(),
   insertPublishedVersion: vi.fn(),
   listDocumentVersions: vi.fn(),
-  nextVersionNumber: vi.fn().mockResolvedValue(2),
   compareAndSwapVersionState: vi.fn(),
   promoteVersionToPublished: vi.fn(),
   setDocumentLifecycle: vi.fn(),
@@ -152,16 +151,6 @@ describe('replaceVersionContent', () => {
       replaceVersionContent(session, 'doc_1', 'ver_1', 'sehr lang', 'sha256:abc'),
     ).rejects.toThrow(/no room/)
     expect(recordAuditEvent).not.toHaveBeenCalled()
-  })
-
-  it('carries the machine flag into the guards, so the door is one field', async () => {
-    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft' }))
-
-    await replaceVersionContent(session, 'doc_1', 'ver_1', 'neu', 'sha256:abc', {
-      actingHuman: false,
-    })
-
-    expect(writeVersionContent).toHaveBeenCalled()
   })
 
   it('asks the restricted-folder refusal about the document’s own folder before rendering (ADR-0087)', async () => {

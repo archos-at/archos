@@ -145,7 +145,7 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
 
   const append = (mail: import('@/lib/mail-import/archive-client').ArchiveMail, options: {
     filing?: import('./archive').ArchiveFiling
-    outcomes?: readonly import('./archive').ArchiveAttachmentOutcome[]
+    outcomes?: readonly import('./archive-entry').ArchiveAttachmentOutcome[]
   } = {}) => inTenant(() => archive.appendArchiveEntry(options.filing ?? filing(), mail, { outcomes: options.outcomes ?? [], folder: null }))
 
   const render = (holder?: string) => inTenant(() => archive.renderPendingThreads(filing(holder), renderTarget()))

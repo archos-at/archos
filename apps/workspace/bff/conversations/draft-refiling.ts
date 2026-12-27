@@ -165,15 +165,16 @@ async function answer(
   }
 }
 
-async function unchangedFiling(
-  context: RefilingContext,
+export async function unchangedFiling(
+  session: AuthorizedSession,
   filed: DraftFiling,
+  draftVersion: number,
   folderNameOf: (folderId: string | null) => Promise<string | null>,
 ): Promise<RefiledDraft> {
-  const document = await getAccessibleDocument(context.session, filed.documentId)
+  const document = await getAccessibleDocument(session, filed.documentId)
   const current =
-    (await findOpenVersion(filed.documentId, context.session.organizationId)) ??
-    (await findPublishedVersion(filed.documentId, context.session.organizationId))
+    (await findOpenVersion(filed.documentId, session.organizationId)) ??
+    (await findPublishedVersion(filed.documentId, session.organizationId))
   return {
     documentId: filed.documentId,
     versionId: current?.id ?? filed.versionId,
@@ -183,7 +184,7 @@ async function unchangedFiling(
     folderName: await folderNameOf(document.folderId),
     outcome: 'unchanged',
     versionNumber: current?.versionNumber ?? null,
-    draftVersion: context.facts.version,
+    draftVersion,
     revisionOf: null,
   }
 }
@@ -197,7 +198,7 @@ export async function refile(
   const revision = filed.kind === 'revision'
   try {
     if (filed.filedAtVersion > 0 && filed.filedAtVersion >= context.facts.version) {
-      return await unchangedFiling(context, filed, folderNameOf)
+      return await unchangedFiling(context.session, filed, context.facts.version, folderNameOf)
     }
     const revised = await revise(
       context,

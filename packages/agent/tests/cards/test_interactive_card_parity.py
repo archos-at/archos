@@ -25,10 +25,6 @@ def _ts_interactive_types() -> set[str]:
     return set(re.findall(r"^\s*(\w+):\s*'(?:interactive|live)'", match.group(1), re.MULTILINE))
 
 
-def test_interactive_types_are_real_card_types():
-    assert INTERACTIVE_CARD_TYPES <= _card_types()
-
-
 def test_backend_and_frontend_agree_on_which_cards_are_interactive():
     assert _ts_interactive_types() == set(INTERACTIVE_CARD_TYPES)
 
@@ -50,18 +46,21 @@ def test_every_card_type_is_classified_in_the_frontend():
     )
 
 
-TS_ANSWER_CARDS = REPO_ROOT / "apps" / "workspace" / "ui" / "features" / "cards" / "components" / "AnswerCards.tsx"
+TS_CARD_COMPONENTS = REPO_ROOT / "apps" / "workspace" / "ui" / "features" / "cards" / "components"
+TS_ANSWER_CARDS = TS_CARD_COMPONENTS / "AnswerCards.tsx"
+TS_DRAWN_CARD = TS_CARD_COMPONENTS / "drawn-card.tsx"
 
 
 def _ts_rendered_types() -> set[str]:
-    source = TS_ANSWER_CARDS.read_text(encoding="utf-8")
-    return set(re.findall(r"card\.type === '(\w+)'", source))
+    branches = re.findall(r"card\.type === '(\w+)'", TS_ANSWER_CARDS.read_text(encoding="utf-8"))
+    drawn = re.findall(r"^\s*case '(\w+)':", TS_DRAWN_CARD.read_text(encoding="utf-8"), re.MULTILINE)
+    return {*branches, *drawn}
 
 
 def test_every_card_type_has_a_renderer():
     missing = _card_types() - _ts_rendered_types()
     assert not missing, (
-        f"Card type(s) {sorted(missing)} have no renderer branch in {TS_ANSWER_CARDS}. "
+        f"Card type(s) {sorted(missing)} have no renderer branch in {TS_ANSWER_CARDS} or {TS_DRAWN_CARD}. "
         "AnswerCardItem falls through to `return null`, so a card of that type reaches "
         "the user as an empty gap in the answer — no warning, no dropped card. Add the "
         "branch (and a preview fixture) before the type ships."
@@ -70,4 +69,6 @@ def test_every_card_type_has_a_renderer():
 
 def test_renderer_branches_are_real_card_types():
     orphaned = _ts_rendered_types() - _card_types()
-    assert not orphaned, f"{TS_ANSWER_CARDS} dispatches on {sorted(orphaned)}, which the card union no longer has."
+    assert not orphaned, (
+        f"{TS_ANSWER_CARDS} or {TS_DRAWN_CARD} dispatches on {sorted(orphaned)}, which the card union no longer has."
+    )

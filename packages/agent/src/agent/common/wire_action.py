@@ -7,7 +7,19 @@ from pydantic import Field
 
 from agent.common.wire_model import WireModel
 
+ActionFailure = Literal[
+    "unavailable", "unreachable", "busy", "unclear", "misfit", "not_open", "other_model", "not_answering"
+]
+OPEN_MODEL_NAME_MAX_CHARS = 200
+OPERATION_MAX_CHARS = 100
 ActionVerb = Literal["search", "list", "read", "look", "lookup", "law", "web", "model", "workspace", "measure"]
+
+
+class OpenModelSeen(WireModel):
+    name: str = Field(
+        min_length=1, max_length=OPEN_MODEL_NAME_MAX_CHARS, description="The model's name, as the program shows it."
+    )
+    link: Literal["other_project", "no_project"] = Field(description="It is linked to another project, or to none.")
 
 
 class ActionCounts(WireModel):
@@ -16,6 +28,7 @@ class ActionCounts(WireModel):
     searched: int | None = Field(default=None, ge=0, description="Documents searched, the denominator.")
     files: int | None = Field(default=None, ge=0, description="Files a listing showed.")
     folders: int | None = Field(default=None, ge=0, description="Folders a listing showed.")
+    items: int | None = Field(default=None, ge=0, description="Entries a workspace read answered, all of them.")
 
 
 PageShare = Annotated[float, Field(ge=0, le=1)]

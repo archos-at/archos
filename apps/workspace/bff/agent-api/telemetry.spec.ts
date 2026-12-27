@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test, vi } from 'vitest'
 
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
@@ -6,7 +7,8 @@ vi.mock('@/lib/langfuse/tool-call-trace', () => ({ recordToolCallTrace: vi.fn(as
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { recordToolCallTrace } from '@/lib/langfuse/tool-call-trace'
 import type { AgentPrincipal } from './principal'
-import { recordOperationCalled, sessionSourceOf } from './telemetry'
+import { sessionSourceOf } from './call-origin'
+import { recordOperationCalled } from './telemetry'
 
 const principal = (actor: AgentPrincipal['actor'], clientId: string | null): AgentPrincipal =>
   ({ actor, credential: actor === 'external_agent' ? 'person' : 'turn', clientId, scopes: [], session: {} }) as unknown as AgentPrincipal

@@ -4,7 +4,6 @@ import type { JSX } from 'react'
 import { useState } from 'react'
 import { FollowSwitch } from '@/features/documents'
 import { useTranslations } from '@/i18n'
-import { cn } from '@/lib/utils'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
 
 export interface FollowOfferProps {
@@ -12,11 +11,10 @@ export interface FollowOfferProps {
   onFollow: () => Promise<void>
   onUnfollow?: () => Promise<void>
   following?: boolean
-  className?: string
 }
 
 /** After a reply is filed, the switch for the Verlauf's further replies, as the Verlauf's „E-Mails“ tab shows it. */
-export function FollowOffer({ threadName, onFollow, onUnfollow, following = false, className }: FollowOfferProps): JSX.Element {
+export function FollowOffer({ threadName, onFollow, onUnfollow, following = false }: FollowOfferProps): JSX.Element {
   const t = useTranslations(inboundMailCopy)
   const [busy, setBusy] = useState(false)
 
@@ -33,7 +31,7 @@ export function FollowOffer({ threadName, onFollow, onUnfollow, following = fals
 
   return (
     <section
-      className={cn('bg-card rounded-surface flex flex-col gap-1.5 border p-3', className)}
+      className="bg-card rounded-surface flex flex-col gap-1.5 border p-3"
       data-testid="follow-offer"
       data-following={following || undefined}
       aria-label={t('follow.thread', { name: threadName })}

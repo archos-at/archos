@@ -77,16 +77,6 @@ describe('EffortDial', () => {
     expect(useEffortStore.getState().levelForSend('c2')).toBe('medium')
   })
 
-  it('carries the fill with the thumb', async () => {
-    mockOrgSettings({})
-    render(<EffortDial conversationId="c1" />)
-
-    fireEvent.click(screen.getByTestId('effort-dial-trigger'))
-    fireEvent.change(await screen.findByTestId('effort-dial-slider'), { target: { value: '3' } })
-
-    expect(screen.getByTestId('effort-dial-fill')).toHaveAttribute('data-share', '0.75')
-  })
-
   it('warns while Maximum is chosen, and only then', async () => {
     mockOrgSettings({})
     render(<EffortDial conversationId="c1" />)
@@ -117,6 +107,19 @@ describe('EffortDial', () => {
 
     await waitFor(() => expect(fetch).toHaveBeenCalled())
     expect(screen.getByTestId('effort-dial-trigger')).toHaveTextContent('Medium')
+  })
+
+  it('asks for the organization default again after a read that failed', async () => {
+    const fetchMock = vi.fn(async () => new Response('nope', { status: 500 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const first = render(<EffortDial conversationId="c1" />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    first.unmount()
+
+    mockOrgSettings({ chatReasoningEffort: 'low' })
+    render(<EffortDial conversationId="c1" />)
+
+    await waitFor(() => expect(screen.getByTestId('effort-dial-trigger')).toHaveAccessibleName(expect.stringContaining('Low')))
   })
 
   it('hands the focus to the field it is given when it hides while focused', async () => {

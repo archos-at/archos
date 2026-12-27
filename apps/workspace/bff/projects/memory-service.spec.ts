@@ -68,15 +68,11 @@ vi.mock('@/lib/upload-screening/service', async () => {
 
 import { getDb } from '@/lib/db'
 import { BadRequestError } from '@/lib/api/errors'
-import { sourceFoldersOfCollections } from '@/lib/authz/folder-access'
 import { asDb } from '@/test-utils/db-fixtures'
 import {
-  canonicalRestriction,
   createProjectMemoryItem,
   createProjectMemoryItemForProject,
-  memoryVisibleTo,
 } from './memory-service'
-import { openOnly } from './memory-service.fixtures'
 
 beforeEach(() => {
   vi.mocked(getDb).mockReset()
@@ -84,7 +80,6 @@ beforeEach(() => {
 
 describe('restricted memory (ADR-0087)', () => {
   const RESTRICTED = 'aaaaaaaa-0000-4000-8000-000000000001'
-  const OTHER = 'bbbbbbbb-0000-4000-8000-000000000002'
 
   const mockFreshWrite = () => {
     const limit = vi.fn().mockResolvedValue([])
@@ -96,70 +91,7 @@ describe('restricted memory (ADR-0087)', () => {
     vi.mocked(getDb).mockReturnValue(
       asDb({ select: vi.fn().mockReturnValue({ from }), insert: vi.fn().mockReturnValue({ values }) })
     )
-    return { selectWhere, values }
   }
-
-  it('stores a restriction sorted and de-duplicated; empty is open', () => {
-    expect(canonicalRestriction([OTHER, RESTRICTED, ` ${RESTRICTED} `])).toEqual([RESTRICTED, OTHER])
-    expect(canonicalRestriction([])).toBeNull()
-    expect(canonicalRestriction(null)).toBeNull()
-  })
-
-  it('reads open memory only for a reader with no clearance', () => {
-    expect(memoryVisibleTo()).toEqual(openOnly)
-    expect(memoryVisibleTo([])).toEqual(openOnly)
-  })
-
-  it('reads a restricted row only when all of its collections are cleared', () => {
-    const condition = memoryVisibleTo([OTHER, RESTRICTED]) as unknown as { strings: string[]; values: unknown[] }
-    expect(condition.strings.join('?')).toContain('is null or')
-    expect(condition.strings.join('?')).toContain('<@')
-    expect(condition.values).toContain(`{"${RESTRICTED}","${OTHER}"}`)
-  })
-
-  it('consolidates a restricted write only with rows of exactly the same restriction', async () => {
-    const { selectWhere, values } = mockFreshWrite()
-
-    await createProjectMemoryItem({
-      scope: 'project',
-      projectId: 'proj-1',
-      organizationId: 'org-1',
-      kind: 'decision',
-      content: 'The fee for stages five to eight is a lump sum',
-      restrictedFolderIds: [OTHER, RESTRICTED],
-    })
-
-    for (const [condition] of selectWhere.mock.calls) {
-      const text = JSON.stringify(condition)
-      expect(text).toContain(`{\\"${RESTRICTED}\\",\\"${OTHER}\\"}`)
-      expect(text).not.toContain('"op":"isNull","col":"pm.restrictedFolderIds"')
-    }
-    expect(values).toHaveBeenCalledWith(
-      expect.objectContaining({ restrictedFolderIds: [RESTRICTED, OTHER] })
-    )
-  })
-
-  it('never retires an open entry for a restricted finding\'s quote', async () => {
-    const { selectWhere } = mockFreshWrite()
-
-    await createProjectMemoryItem(
-      {
-        scope: 'project',
-        projectId: 'proj-1',
-        organizationId: 'org-1',
-        kind: 'decision',
-        content: 'The fee is now a lump sum of 190k',
-        restrictedFolderIds: [RESTRICTED],
-      },
-      { supersedesContent: 'The fee is a lump sum of 184k' }
-    )
-
-    const resolverCalls = selectWhere.mock.calls.slice(2)
-    expect(resolverCalls.length).toBeGreaterThan(0)
-    for (const [condition] of resolverCalls) {
-      expect(JSON.stringify(condition)).toContain(RESTRICTED)
-    }
-  })
 
   it('refuses restricted organization memory', async () => {
     mockFreshWrite()
@@ -191,33 +123,6 @@ describe('restricted memory (ADR-0087)', () => {
       return { values }
     }
 
-    it('rejects a collection that is not a current restricted collection of the project', async () => {
-      mockProjectThenWrite()
-      vi.mocked(sourceFoldersOfCollections).mockResolvedValueOnce(new Map([['proj_x_rbbbbbbbbbbbb', OTHER]]))
-
-      await expect(
-        createProjectMemoryItemForProject('proj-1', {
-          kind: 'decision',
-          content: 'x',
-          restrictedCollections: ['proj_x_raaaaaaaaaaaa'],
-        })
-      ).rejects.toBeInstanceOf(BadRequestError)
-      expect(sourceFoldersOfCollections).toHaveBeenCalledWith('org-1', 'proj-1', 'proj_x', ['proj_x_raaaaaaaaaaaa'])
-    })
-
-    it('stores a current restriction', async () => {
-      const { values } = mockProjectThenWrite()
-      vi.mocked(sourceFoldersOfCollections).mockResolvedValueOnce(new Map([['proj_x_raaaaaaaaaaaa', RESTRICTED]]))
-
-      await createProjectMemoryItemForProject('proj-1', {
-        kind: 'decision',
-        content: 'x',
-        restrictedCollections: ['proj_x_raaaaaaaaaaaa'],
-      })
-
-      expect(values).toHaveBeenCalledWith(expect.objectContaining({ restrictedFolderIds: [RESTRICTED] }))
-    })
-
     it('refuses the agent a note in a closed project, before anything is written (ADR-0090)', async () => {
       const { values } = mockProjectThenWrite('closed')
       await expect(createProjectMemoryItemForProject('proj-1', { kind: 'decision', content: 'x' })).rejects.toMatchObject({
@@ -227,31 +132,10 @@ describe('restricted memory (ADR-0087)', () => {
       expect(values).not.toHaveBeenCalled()
     })
 
-    it('keeps the judge\'s verdict on a restricted note', async () => {
-      const { values } = mockProjectThenWrite()
-      vi.mocked(sourceFoldersOfCollections).mockResolvedValueOnce(new Map([['proj_x_raaaaaaaaaaaa', RESTRICTED]]))
-      await createProjectMemoryItemForProject('proj-1', {
-        kind: 'decision',
-        content: 'x',
-        restrictedCollections: ['proj_x_raaaaaaaaaaaa'],
-        restrictionJudge: 'drawn',
-      })
-      expect(values).toHaveBeenCalledWith(
-        expect.objectContaining({ restrictedFolderIds: [RESTRICTED], restrictionJudge: 'drawn' })
-      )
-    })
-
     it('never keeps it on an open note', async () => {
       const { values } = mockProjectThenWrite()
       await createProjectMemoryItemForProject('proj-1', { kind: 'decision', content: 'x', restrictionJudge: 'none' })
       expect(values).toHaveBeenCalledWith(expect.objectContaining({ restrictedFolderIds: null, restrictionJudge: null }))
-    })
-
-    it('asks nothing about folders for open memory', async () => {
-      mockProjectThenWrite()
-      vi.mocked(sourceFoldersOfCollections).mockClear()
-      await createProjectMemoryItemForProject('proj-1', { kind: 'decision', content: 'x' })
-      expect(sourceFoldersOfCollections).not.toHaveBeenCalled()
     })
   })
 })

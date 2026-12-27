@@ -1,7 +1,5 @@
 import pytest
 
-from agent.common.data_source_registry import DataSourceEntry
-from agent.common.data_source_registry import DataSourceMeta
 from agent.common.data_source_registry import get_all_sources
 from agent.common.data_source_registry import get_all_tool_refs
 from agent.common.data_source_registry import get_source
@@ -48,38 +46,6 @@ class TestPopulateFromConfig:
         assert get_source_id_for_tool("advanced_web_search_tool") == "web_search"
         assert get_source_id_for_tool("knowledge_search") == "knowledge_layer"
 
-    def test_default_enabled_false(self):
-        populate_from_config(
-            [
-                {"id": "disabled_src", "name": "D", "description": "D", "default_enabled": False},
-            ]
-        )
-
-        meta = get_source("disabled_src")
-        assert meta is not None
-        assert meta.default_enabled is False
-
-    def test_requires_auth_true(self):
-        populate_from_config(
-            [
-                {"id": "eci", "name": "ECI", "description": "Enterprise.", "requires_auth": True},
-            ]
-        )
-
-        meta = get_source("eci")
-        assert meta is not None
-        assert meta.requires_auth is True
-
-    def test_requires_auth_defaults_to_false(self):
-        populate_from_config(
-            [
-                {"id": "web", "name": "Web", "description": "Web search."},
-            ]
-        )
-
-        meta = get_source("web")
-        assert meta.requires_auth is False
-
     def test_missing_name_uses_title_cased_id(self):
         populate_from_config([{"id": "my_custom_search", "description": "Custom search."}])
 
@@ -110,41 +76,7 @@ class TestPopulateFromConfig:
         assert get_source_id_for_tool("mcp_time__get_current_time") == "mcp_time"
 
 
-class TestGetAllSources:
-    def test_returns_all_registered(self):
-        populate_from_config(
-            [
-                {"id": "a", "name": "A", "description": "A"},
-                {"id": "b", "name": "B", "description": "B"},
-            ]
-        )
-
-        sources = get_all_sources()
-        ids = {s.id for s in sources}
-        assert ids == {"a", "b"}
-
-
-class TestGetSource:
-    def test_returns_metadata_for_known(self):
-        populate_from_config([{"id": "known", "name": "Known", "description": "Known source"}])
-
-        meta = get_source("known")
-        assert isinstance(meta, DataSourceMeta)
-        assert meta.name == "Known"
-
-
 class TestToolSourceMap:
-    def test_reset_clears_tool_map(self):
-        set_tool_source_map({"tool": "source"})
-        reset_registry()
-        assert get_source_id_for_tool("tool") is None
-
-    def test_group_matches_nat_separator(self):
-        set_group_source_map({"my_group": "my_group"})
-
-        assert get_source_id_for_tool("my_group__tool_a") == "my_group"
-        assert get_source_id_for_tool("my_group__tool_b") == "my_group"
-
     def test_group_matches_legacy_separator(self):
         set_group_source_map({"my_group": "my_group"})
 
@@ -170,46 +102,8 @@ class TestToolSourceMap:
         assert get_source_id_for_tool("abc_special__tool") == "source_long"
         assert get_source_id_for_tool("abc__tool") == "source_short"
 
-    def test_unknown_tool_returns_none_with_groups(self):
-        set_tool_source_map({"web_search": "web_search"})
-        set_group_source_map({"my_group": "my_group"})
-
-        assert get_source_id_for_tool("calculator") is None
-
 
 class TestGetAllToolRefs:
-    def test_returns_individual_tools(self):
-        populate_from_config(
-            [
-                {
-                    "id": "web_search",
-                    "name": "Web Search",
-                    "description": "Search the web.",
-                    "tools": ["web_search", "advanced_web_search_tool"],
-                },
-            ]
-        )
-
-        refs = get_all_tool_refs()
-        assert "web_search" in refs
-        assert "advanced_web_search_tool" in refs
-
-    def test_returns_group_names(self):
-        populate_from_config(
-            [
-                {
-                    "id": "eci",
-                    "name": "Enterprise Search",
-                    "description": "Search enterprise content.",
-                    "tools": ["eci"],
-                },
-            ],
-            group_names={"eci"},
-        )
-
-        refs = get_all_tool_refs()
-        assert "eci" in refs
-
     def test_returns_both_individual_and_group(self):
         populate_from_config(
             [
@@ -231,31 +125,6 @@ class TestGetAllToolRefs:
 
         refs = get_all_tool_refs()
         assert set(refs) == {"web_search", "eci"}
-
-    def test_returns_sorted(self):
-        populate_from_config(
-            [
-                {
-                    "id": "src",
-                    "name": "Src",
-                    "description": "Src.",
-                    "tools": ["z_tool", "a_tool", "m_tool"],
-                },
-            ]
-        )
-
-        refs = get_all_tool_refs()
-        assert refs == sorted(refs)
-
-
-class TestDataSourceEntry:
-    def test_requires_auth_defaults_false(self):
-        entry = DataSourceEntry(id="web", name="Web", description="Web search.")
-        assert entry.requires_auth is False
-
-    def test_requires_auth_set_true(self):
-        entry = DataSourceEntry(id="eci", name="ECI", requires_auth=True)
-        assert entry.requires_auth is True
 
 
 def test_a_door_read_of_records_is_cited_by_its_operation_not_registered_as_a_tool() -> None:

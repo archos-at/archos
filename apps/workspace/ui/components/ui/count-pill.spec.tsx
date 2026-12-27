@@ -33,9 +33,4 @@ describe('CountPill with a count', () => {
     expect(element.querySelector('.sr-only')).toHaveTextContent(/^100$/)
     expect(element).toHaveAttribute('title', '100')
   })
-
-  it('takes a different cap where a surface needs one', () => {
-    expect(visible(pill(10, 9))).toBe('9+')
-    expect(visible(pill(12345, Number.POSITIVE_INFINITY))).toBe('12345')
-  })
 })

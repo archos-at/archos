@@ -6,7 +6,6 @@ import { BusyButton } from '@/components/ui/busy-button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useTranslations } from '@/i18n'
 import { INBOUND_MAIL_RESTORE_DAYS } from '@/lib/inbound-mail/inbound-mail-vocabulary'
-import { cn } from '@/lib/utils'
 import { FactLine, PinnedBar } from './inbound-mail-atoms'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
 
@@ -16,7 +15,6 @@ export interface ClaimedMailBarProps {
   onConfirmOpenChange: (open: boolean) => void
   onDismiss: () => void
   dismissing: boolean
-  className?: string
 }
 
 export function ClaimedMailBar({
@@ -25,11 +23,10 @@ export function ClaimedMailBar({
   onConfirmOpenChange,
   onDismiss,
   dismissing,
-  className,
 }: ClaimedMailBarProps): JSX.Element {
   const t = useTranslations(inboundMailCopy)
   return (
-    <PinnedBar data-testid="claimed-mail-bar" className={cn('sm:flex-row sm:items-center sm:justify-between', className)}>
+    <PinnedBar data-testid="claimed-mail-bar" className="sm:flex-row sm:items-center sm:justify-between">
       <FactLine icon={Lock} tone="default" testId="claimed-mail-line">
         {t('bar.claimed.line', { name: member.name })}
       </FactLine>

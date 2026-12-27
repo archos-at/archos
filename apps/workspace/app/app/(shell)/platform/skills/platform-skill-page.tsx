@@ -5,13 +5,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { AlertCircle, Download, FileArchive, Lock, RotateCw, Save } from 'lucide-react'
 import { toast } from 'sonner'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { LoadError } from '@/components/ui/load-error'
 import { PageHeader } from '@/components/ui/page-header'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useLeaveGuard } from '@/components/ui/use-leave-guard'
 import { SectionCard } from '@/features/platform/components/section-card'
 import { usePlatformCan } from '@/features/platform/platform-access'
 import { useTranslations } from '@/i18n'
@@ -47,7 +50,6 @@ import {
   sortFiles,
   type DraftFile,
 } from './skill-folder'
-import { useLeaveGuard } from './use-leave-guard'
 
 type Meta = Pick<PlatformSkillItem, 'name' | 'published' | 'delivery' | 'categoryId'> & { revision: string }
 
@@ -64,6 +66,7 @@ export function PlatformSkillPage({ skillId }: { skillId: string }): JSX.Element
   const [draft, setDraft] = useState<DraftFile[]>([])
   const [selected, setSelected] = useState(SKILL_MD)
   const [categories, setCategories] = useState<SkillCategoryListItem[]>([])
+  const [categoriesFailed, setCategoriesFailed] = useState(false)
   const [problems, setProblems] = useState<PlatformSkillFolderProblem[] | null>(null)
   const [stale, setStale] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -77,6 +80,15 @@ export function PlatformSkillPage({ skillId }: { skillId: string }): JSX.Element
 
   const dirty = isDirty(saved, draft)
   const leaveGuard = useLeaveGuard(dirty)
+
+  const loadCategories = useCallback(async () => {
+    try {
+      setCategories(await listPlatformSkillCategories())
+      setCategoriesFailed(false)
+    } catch {
+      setCategoriesFailed(true)
+    }
+  }, [])
 
   const reload = useCallback(() => {
     setLoad({ state: 'loading' })
@@ -100,10 +112,8 @@ export function PlatformSkillPage({ skillId }: { skillId: string }): JSX.Element
       .catch((error: unknown) =>
         setLoad({ state: 'error', notFound: error instanceof SkillApiError && error.status === 404 })
       )
-    listPlatformSkillCategories()
-      .then(setCategories)
-      .catch(() => setCategories([]))
-  }, [skillId])
+    void loadCategories()
+  }, [skillId, loadCategories])
 
   useEffect(() => {
     reload()
@@ -241,12 +251,14 @@ export function PlatformSkillPage({ skillId }: { skillId: string }): JSX.Element
     <div className="flex flex-col gap-6" data-testid="platform-skill-page">
       <PageHeader crumb={crumb} title={<span className="font-mono">{meta.name}</span>} action={actions} />
 
-      {!canEdit ? (
-        <Alert>
-          <Lock aria-hidden />
-          <AlertDescription>{t('skills.page.readOnly')}</AlertDescription>
-        </Alert>
-      ) : null}
+      <Arrival>
+        {!canEdit ? (
+          <Alert>
+            <Lock aria-hidden />
+            <AlertDescription>{t('skills.page.readOnly')}</AlertDescription>
+          </Alert>
+        ) : null}
+      </Arrival>
 
       <section className="bg-sheet shadow-sm grid gap-6 rounded-lg p-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
         <div className="flex min-w-0 flex-col gap-2">
@@ -277,23 +289,27 @@ export function PlatformSkillPage({ skillId }: { skillId: string }): JSX.Element
           <label className="text-meta text-muted-foreground font-medium" htmlFor="skill-category">
             {t('skills.page.categoryLabel')}
           </label>
-          <Select
-            value={meta.categoryId ?? NO_CATEGORY}
-            disabled={!canEdit || metaBusy}
-            onValueChange={(next) => void patchMeta({ categoryId: next === NO_CATEGORY ? null : next })}
-          >
-            <SelectTrigger id="skill-category" className="w-full max-w-64">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_CATEGORY}>{t('skills.page.noCategory')}</SelectItem>
-              {categories.map((category) => (
-                <SelectItem key={category.id} value={category.id}>
-                  {category.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {categoriesFailed ? (
+            <LoadError title={t('skills.page.categoriesError')} onRetry={loadCategories} />
+          ) : (
+            <Select
+              value={meta.categoryId ?? NO_CATEGORY}
+              disabled={!canEdit || metaBusy}
+              onValueChange={(next) => void patchMeta({ categoryId: next === NO_CATEGORY ? null : next })}
+            >
+              <SelectTrigger id="skill-category" className="w-full max-w-64">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_CATEGORY}>{t('skills.page.noCategory')}</SelectItem>
+                {categories.map((category) => (
+                  <SelectItem key={category.id} value={category.id}>
+                    {category.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         </div>
         <div className="flex flex-col gap-2">
           <span className="text-meta text-muted-foreground font-medium">{t('skills.publishLabel')}</span>
@@ -309,25 +325,29 @@ export function PlatformSkillPage({ skillId }: { skillId: string }): JSX.Element
         </div>
       </section>
 
-      {stale ? (
-        <Alert variant="destructive" data-testid="skill-stale">
-          <AlertCircle aria-hidden />
-          <AlertTitle>{t('skills.page.staleTitle')}</AlertTitle>
-          <AlertDescription className="flex flex-col items-start gap-3">
-            {t('skills.page.staleDescription')}
-            <Button size="sm" variant="secondary" onClick={reload} data-testid="platform-skill-reload">
-              <RotateCw aria-hidden />
-              {t('skills.page.reload')}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      <Arrival>
+        {stale ? (
+          <Alert variant="destructive" data-testid="skill-stale">
+            <AlertCircle aria-hidden />
+            <AlertTitle>{t('skills.page.staleTitle')}</AlertTitle>
+            <AlertDescription className="flex flex-col items-start gap-3">
+              {t('skills.page.staleDescription')}
+              <Button size="sm" variant="secondary" onClick={reload} data-testid="platform-skill-reload">
+                <RotateCw aria-hidden />
+                {t('skills.page.reload')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+      </Arrival>
 
-      {problems ? (
-        <p className="text-name text-error" role="alert" data-testid="skill-invalid">
-          {t('skills.page.invalid', { count: problems.length })}
-        </p>
-      ) : null}
+      <Arrival>
+        {problems ? (
+          <p className="text-name text-error" role="alert" data-testid="skill-invalid">
+            {t('skills.page.invalid', { count: problems.length })}
+          </p>
+        ) : null}
+      </Arrival>
       <SkillFileProblems
         problems={folderWide.map(({ path, message }) => (path ? `${path}: ${message}` : message))}
         testId="skill-folder-problems"

@@ -36,7 +36,7 @@ def wire_json_schema() -> dict[str, Any]:
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "title": "Chat wire v2",
         "description": (
-            "Generated from packages/agent/src/agent/common/wire_v2.py by scripts/generate_wire_schema.py. "
+            "Generated from packages/agent/src/agent/common/wire_v2.py by scripts/generate/wire_schema.py. "
             "Do not edit by hand; packages/agent/tests/common/test_wire_v2.py fails when it is stale."
         ),
         "$defs": dict(sorted(defs.items())),

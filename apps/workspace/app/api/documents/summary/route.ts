@@ -9,9 +9,9 @@ import { shelfOf } from '@/lib/documents/shelf-scope'
 
 export const GET = apiRoute(
   async ({ session, request }) => {
-    const { scope, projectId, authoredBy, includeArchived } = parseQuery(request, documentSummaryQuerySchema)
+    const { scope, projectId, authoredBy, includeArchived, includeOlder } = parseQuery(request, documentSummaryQuerySchema)
     const shelf = shelfOf({ scope, projectId }, request, session)
-    const options = { authoredBy, includeArchived: includeArchived === 'true' }
+    const options = { authoredBy, includeArchived: includeArchived === 'true', includeOlder: includeOlder === 'true' }
     switch (shelf.kind) {
       case 'project':
         return summarizeProjectDocuments(session, shelf.projectId, options)

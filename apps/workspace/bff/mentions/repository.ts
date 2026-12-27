@@ -115,26 +115,6 @@ export async function voidOpenRequestsForResource(
     .returning()
 }
 
-export async function listOpenRequestsByAsker(
-  organizationId: string,
-  requestedBy: string,
-  limit = OPEN_REQUEST_LIMIT,
-): Promise<MentionRequest[]> {
-  const db = getDb()
-  return db
-    .select()
-    .from(mentionRequests)
-    .where(
-      and(
-        eq(mentionRequests.organizationId, organizationId),
-        eq(mentionRequests.requestedBy, requestedBy),
-        eq(mentionRequests.status, 'open'),
-      ),
-    )
-    .orderBy(asc(mentionRequests.createdAt))
-    .limit(limit)
-}
-
 export async function findRequestById(requestId: string): Promise<MentionRequest | null> {
   const db = getDb()
   const [row] = await db.select().from(mentionRequests).where(eq(mentionRequests.id, requestId)).limit(1)

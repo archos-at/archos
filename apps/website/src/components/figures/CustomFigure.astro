@@ -1,0 +1,33 @@
+---
+/**
+ * A figure built for one post: an editor picks it by name and may give it a title and a caption,
+ * everything inside it is code of this site, in the post's language. A new one is a component
+ * that takes `locale`, its id in src/lib/custom-figures.ts and in the CMS's choices, and its line
+ * below. Rules: packages/brand/docs/components/CustomFigure.md.
+ */
+import type { Locale } from '../../i18n/paths';
+import type { CustomFigureId } from '../../lib/custom-figures';
+import PostFigure from './PostFigure.astro';
+import ThreeHousesDecisions from './ThreeHousesDecisions.astro';
+import ThreeHousesFindings from './ThreeHousesFindings.astro';
+import ThreeHousesPlan from './ThreeHousesPlan.astro';
+
+interface Props {
+  figure: CustomFigureId;
+  title?: string;
+  caption?: string;
+  locale?: Locale;
+}
+
+const { figure, title, caption, locale = Astro.currentLocale as Locale } = Astro.props;
+const FIGURES = {
+  'three-houses-plan': ThreeHousesPlan,
+  'three-houses-decisions': ThreeHousesDecisions,
+  'three-houses-findings': ThreeHousesFindings,
+} satisfies Record<CustomFigureId, (props: { locale: Locale }) => unknown>;
+const Figure = FIGURES[figure];
+---
+
+<PostFigure title={title} caption={caption}>
+  <Figure locale={locale} />
+</PostFigure>

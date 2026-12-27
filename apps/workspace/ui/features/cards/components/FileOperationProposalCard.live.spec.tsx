@@ -127,14 +127,6 @@ describe('FileOperationProposalCard with a proposal_id — what it shows', () =>
     expect(screen.getAllByTestId('file-operation-row')).toHaveLength(2)
   })
 
-  it('leaves the new-folder line and the reason out of a move into a folder that exists', async () => {
-    serve(proposal())
-    render(card)
-    expect(await screen.findByRole('button', { name: 'Apply' })).toBeInTheDocument()
-    expect(screen.queryByTestId('file-operation-new-folder')).toBeNull()
-    expect(screen.queryByTestId('file-operation-row-reason')).toBeNull()
-  })
-
   it('still shows the new folder and the reasons once the move is decided', async () => {
     serve(
       proposal({
@@ -231,9 +223,10 @@ describe('FileOperationProposalCard with a proposal_id — deciding', () => {
 
   it('keeps focus on the pressed button while it works and ignores a second press', async () => {
     serve(proposal())
+    const looked = Promise.withResolvers<void>()
     server.use(
       http.post(`/api/proposals/${PROPOSAL_ID}/apply`, async () => {
-        await new Promise((resolve) => setTimeout(resolve, 60))
+        await looked.promise
         return HttpResponse.json({
           proposal: proposal(decidedByAnna('applied', [{ label: 'a', ok: true }, { label: 'b', ok: true }])),
         })
@@ -250,6 +243,7 @@ describe('FileOperationProposalCard with a proposal_id — deciding', () => {
     expect(busy).toHaveAttribute('aria-disabled', 'true')
     expect(busy).toHaveFocus()
     await user.keyboard('{Enter}')
+    looked.resolve()
     await screen.findByText('2 files moved.')
     expect(requests.filter((line) => line.startsWith('POST'))).toHaveLength(1)
   })

@@ -14,6 +14,7 @@ export interface FileSearch {
   clear: () => void
   canSearch: boolean
   semantic: SemanticSearchState
+  suggestion?: string | null
 }
 
 export function useFileSearch(scope?: SearchScope, folderId: string | null = null): FileSearch {

@@ -31,6 +31,7 @@ def _parser() -> etree.XMLParser:
 class Akn(Engine):
     name = "akn"
     config_model = AknConfig
+    opens_as_page = False
 
     def document(self, body: bytes, *, url: str = "") -> ParsedDocument:
         try:

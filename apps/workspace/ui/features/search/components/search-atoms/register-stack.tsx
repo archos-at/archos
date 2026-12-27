@@ -11,7 +11,7 @@ import { ACTIVE_ROW, ROW_ACTIONS_ROOM, RowActions } from './result-list'
 
 export function RegisterStack({ children, label, testId, id }: { children: ReactNode; label: string; testId?: string; id?: string }): JSX.Element {
   return (
-    <ul id={id} role="listbox" className="flex min-w-0 flex-col divide-y divide-border/70 border-y border-border/70" aria-label={label} data-testid={testId}>
+    <ul id={id} role="grid" className="flex min-w-0 flex-col divide-y divide-border/70 border-y border-border/70" aria-label={label} data-testid={testId}>
       {children}
     </ul>
   )
@@ -45,18 +45,15 @@ export function RegisterStackRow({
     if (active) ref.current?.scrollIntoView({ block: 'nearest' })
   }, [active])
   return (
-    <li role="none" className="relative list-none">
+    <li id={id} role="row" aria-selected={active} className={cn('relative list-none', ACTIVE_ROW)}>
+      <div role="gridcell" className="min-w-0">
       <Link
         ref={ref}
-        id={id}
         href={href}
-        role="option"
-        aria-selected={active}
         data-testid={testId}
         className={cn(
           'flex min-w-0 flex-col gap-0.5 px-1 py-2.5 pointer-coarse:min-h-11 pointer-coarse:justify-center transition-colors duration-snap ease-out hover:bg-hover motion-reduce:transition-none',
           FOCUS_RING_INSET,
-          ACTIVE_ROW,
           actions && ROW_ACTIONS_ROOM
         )}
       >
@@ -72,6 +69,7 @@ export function RegisterStackRow({
         ) : null}
         {where ? <span className="flex min-w-0 pt-0.5 text-xs">{where}</span> : null}
       </Link>
+      </div>
       {actions ? <RowActions>{actions}</RowActions> : null}
     </li>
   )

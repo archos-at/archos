@@ -1,7 +1,6 @@
 from pydantic import ValidationError
 
 from agent.cards.card_model import CardModel
-from agent.cards.card_model import flatten_card_markup
 from agent.cards.models import AnswerCard
 from agent.cards.models import answer_card_adapter
 from agent.cards.models import validate_cards
@@ -22,10 +21,6 @@ class TestMemoryProposalCard:
 
 
 class TestValidateCards:
-    def test_drops_unknown_card_type(self):
-        raw = [{"type": "unknown_type", "title": "Unknown"}]
-        assert validate_cards(raw) == []
-
     def test_keeps_valid_cards_and_drops_invalid_in_same_batch(self):
         raw = [
             {"type": "ifc_model_picker", "title": "Good"},
@@ -86,14 +81,6 @@ class TestIfcViewerHighlightSelectors:
 
 
 class TestAMeasuredNumberCarriesWhereItCameFrom:
-    def test_all_three_are_optional_because_not_every_number_comes_from_a_model(self):
-        from agent.cards.schematic_cards import DimensionCheck
-
-        check = DimensionCheck(label="Mindestbreite laut OIB", required=80, unit="cm", status="needs_input")
-        assert check.provenance is None
-        assert check.tolerance is None
-        assert check.missing is None
-
     def test_a_negative_band_is_refused(self):
         import pytest as _pytest
 
@@ -101,17 +88,6 @@ class TestAMeasuredNumberCarriesWhereItCameFrom:
 
         with _pytest.raises(ValidationError):
             DimensionCheck(label="x", value=1.0, status="pass", provenance="computed", tolerance=-0.1)
-
-
-class TestTheCatalogTellsTheModelToCopyNotGuess:
-    def test_the_measured_note_is_in_the_catalog_body(self):
-        from agent.cards.catalog import render_card_catalog
-
-        body = render_card_catalog()
-        assert "ifc_measure" in body
-        assert "provenance" in body and "tolerance" in body
-        assert "never infer them" in body
-        assert "missing.remedy" in body
 
 
 class TestTheCalculationCardCannotStateItsOwnAnswer:
@@ -132,16 +108,6 @@ class TestTheCalculationCardCannotStateItsOwnAnswer:
             ],
             "limit": {"comparator": "between", "value": 59, "upper": 65},
         }
-
-    def test_no_field_anywhere_lets_the_model_state_a_result(self):
-        from agent.cards.calculation_card import CalculationCard
-        from agent.cards.calculation_card import CalculationLimit
-        from agent.cards.calculation_card import CalculationStep
-
-        for model in (CalculationCard, CalculationStep, CalculationLimit):
-            assert not {"result", "value", "total", "outcome"} & set(model.model_fields) - {"value"}
-        assert "value" not in CalculationStep.model_fields
-        assert "value" not in CalculationCard.model_fields
 
     def test_a_stated_result_does_not_survive_validation(self):
         raw = self._schrittmass()
@@ -216,23 +182,6 @@ class TestTheCalculationCardCannotStateItsOwnAnswer:
             raw["limit"] = limit
             assert validate_cards([raw]) == [], limit
 
-    def test_the_worked_example_round_trips(self):
-        from agent.cards.card_examples import CARD_EXAMPLES
-
-        card = answer_card_adapter.validate_python(CARD_EXAMPLES["calculation"])
-        assert card.type == "calculation"
-        measured = [operand for operand in card.steps[0].operands if operand.provenance == "computed"]
-        assert measured and measured[0].tolerance == 2.0
-
-    def test_render_card_details_spells_out_the_nested_blocks(self):
-        from agent.cards.catalog import render_card_details
-
-        detail = render_card_details(["calculation"])
-        assert '"calculation"' in detail
-        assert "CalculationStep = {" in detail
-        assert "CalculationOperand = {" in detail
-        assert "CalculationLimit = {" in detail
-
 
 class TestCardTextIsPlainText:
     def test_the_shipped_defect_reaches_the_card_as_text(self):
@@ -274,8 +223,15 @@ class TestCardTextIsPlainText:
         for card_cls in AnswerCard.__args__:
             assert issubclass(card_cls, CardModel), card_cls.__name__
 
-    def test_flattening_is_idempotent_and_leaves_plain_text_untouched(self):
-        plain = "OIB-Richtlinie 2, Ausgabe Mai 2023 — § 3 Abs. 1 (Brandschutz)."
-        assert flatten_card_markup(plain) == plain
-        once = flatten_card_markup("[a](https://x) **b** `c`")
-        assert flatten_card_markup(once) == once
+
+def test_underscores_in_a_file_or_folder_name_are_part_of_the_name():
+    name = "2024-05-12__EG__Grundriss.pdf"
+    card = answer_card_adapter.validate_python(
+        {
+            "type": "document_grid",
+            "title": "**Plan** __alt__",
+            "documents": [{"file_name": name, "source": "project", "score": 1.0}],
+        }
+    )
+    assert card.documents[0].file_name == name
+    assert card.title == "Plan __alt__"

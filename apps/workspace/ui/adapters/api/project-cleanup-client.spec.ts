@@ -7,8 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiRequestError } from './api-error'
-import { CleanupRequestError, requestCleanupProposal, runCleanup } from './project-cleanup-client'
+import { CleanupRequestError, runCleanup } from './project-cleanup-client'
 
 const fetchMock = vi.fn()
 
@@ -22,29 +21,6 @@ afterEach(() => {
 })
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
-
-describe('requestCleanupProposal', () => {
-  it('POSTs the locale and answers the proposal', async () => {
-    const proposal = { aiUsed: true, items: [] }
-    fetchMock.mockResolvedValueOnce(Response.json(proposal))
-
-    await expect(requestCleanupProposal('p-1', 'en')).resolves.toEqual(proposal)
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/p-1/cleanup/proposal', {
-      method: 'POST',
-      headers: JSON_HEADERS,
-      body: JSON.stringify({ locale: 'en' }),
-    })
-  })
-
-  it('throws the typed error with the status when the proposal fails', async () => {
-    fetchMock.mockResolvedValueOnce(new Response('nope', { status: 502 }))
-
-    const failure = await requestCleanupProposal('p-1', 'de').catch((error: unknown) => error)
-
-    expect(failure).toBeInstanceOf(ApiRequestError)
-    expect(failure).toMatchObject({ status: 502 })
-  })
-})
 
 describe('runCleanup', () => {
   it('POSTs the chosen documents with the proposal they came from', async () => {

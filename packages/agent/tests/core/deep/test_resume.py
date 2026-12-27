@@ -13,6 +13,7 @@ from langchain_core.messages import HumanMessage
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Interrupt
 from langgraph.types import interrupt
 
 from agent.core.deep.middleware.resume import FollowUpAfterUnansweredMiddleware
@@ -21,6 +22,7 @@ from agent.core.deep.resume import Reply
 from agent.core.deep.resume import awaiting_input
 from agent.core.deep.resume import bind_reply
 from agent.core.deep.resume import reset_reply
+from agent.core.deep.resume import resume_value
 from agent.core.deep.resume import turn_input
 
 
@@ -149,3 +151,17 @@ async def _resolve(graph: Any, text: str, reply: Reply | None) -> Any:
         return await turn_input(graph, CONFIG, [HumanMessage(content=text)])
     finally:
         reset_reply(token)
+
+
+@pytest.mark.parametrize(("clicked", "label"), [("1", "2"), ("2", "3"), ("3", "4")])
+def test_a_click_on_a_number_answers_that_number_and_not_the_place_it_stands_in(clicked: str, label: str) -> None:
+    asked = Interrupt(value={"question": "Wie viele Geschosse?", "options": ["2", "3", "4"]})
+
+    assert resume_value(asked, Reply("ask-1", clicked)) == label
+
+
+@pytest.mark.parametrize(("typed", "answer"), [("2", "2"), ("4", "4"), ("1", "1"), (" sechs ", "sechs")])
+def test_a_typed_number_is_the_answer_and_never_the_place_of_an_option(typed: str, answer: str) -> None:
+    asked = Interrupt(value={"question": "Wie viele Geschosse?", "options": ["2", "3", "4"]})
+
+    assert resume_value(asked, Reply("ask-1", typed, typed=True)) == answer

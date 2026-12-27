@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { lawMapOf } from './law-map'
 import { reviewUnitsOf, verdictCalls, VERDICTS_PER_CALL } from './law-map-review'

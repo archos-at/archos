@@ -13,8 +13,6 @@ export const WHATS_NEW_FIXTURE: LocalizedReleaseNoteList = {
   weeks: [
     {
       id: '2026-W45',
-      kind: 'week',
-      version: null,
       date: '2026-11-02',
       dateEnd: '2026-11-08',
       summary: null,
@@ -26,8 +24,6 @@ export const WHATS_NEW_FIXTURE: LocalizedReleaseNoteList = {
     },
     {
       id: '2026-W44',
-      kind: 'week',
-      version: null,
       date: '2026-10-26',
       dateEnd: '2026-11-01',
       summary: 'Ctrl+K now searches everything your office holds, by name, by kind and by what a document says.',

@@ -9,11 +9,19 @@ import { cn, twMerge } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { useSheetPull } from '@/components/ui/sheet-pull'
+import { ClosingContent, WindowOpenProvider, useOpenWithin, useWindowOpen } from '@/components/ui/closing-content'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { OVERLAY_MOTION } from '@/components/ui/overlay-motion'
-import { focusPanelUnderFinger } from '@/components/ui/overlay-focus'
+import { focusPanelUnderFinger, openerOfOverlay, returnLostFocus, type TouchFocus } from '@/components/ui/overlay-focus'
 
-const Dialog = DialogPrimitive.Root
+const Dialog = (props: React.ComponentProps<typeof DialogPrimitive.Root>) => {
+  const open = useOpenWithin(props.open)
+  return (
+    <WindowOpenProvider open={open}>
+      <DialogPrimitive.Root {...props} open={open} />
+    </WindowOpenProvider>
+  )
+}
 
 const DialogTrigger = DialogPrimitive.Trigger
 
@@ -169,6 +177,7 @@ const DialogContent = React.forwardRef<
     fullScreenOnMobile?: boolean
     closeLabel?: string
     instant?: boolean
+    touchFocus?: TouchFocus
   }
 >(
   (
@@ -180,12 +189,16 @@ const DialogContent = React.forwardRef<
       fullScreenOnMobile = false,
       closeLabel,
       instant = false,
+      touchFocus,
       onOpenAutoFocus,
+      onCloseAutoFocus,
       ...props
     },
     ref
   ) => {
     const t = useTranslations(commonCopy)
+    const open = useWindowOpen()
+    const opener = React.useRef<HTMLElement | null>(null)
     const closeName = closeLabel ?? t('actions.close')
     const closeRef = React.useRef<HTMLButtonElement>(null)
     const dismiss = React.useCallback(() => closeRef.current?.click(), [])
@@ -207,11 +220,17 @@ const DialogContent = React.forwardRef<
         <DialogPrimitive.Content
           ref={ref}
           data-slot="dialog-content"
+          inert={!open}
           data-mobile-presentation={presentation}
           data-instant={instant || undefined}
           onOpenAutoFocus={(event) => {
+            opener.current = openerOfOverlay()
             onOpenAutoFocus?.(event)
-            focusPanelUnderFinger(event)
+            focusPanelUnderFinger(event, touchFocus)
+          }}
+          onCloseAutoFocus={(event) => {
+            onCloseAutoFocus?.(event)
+            if (!event.defaultPrevented) returnLostFocus(opener.current)
           }}
           className={cn(
             'bg-popover text-popover-foreground fixed left-[50%] top-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] grid-cols-1 gap-4 overflow-y-auto overscroll-contain rounded-overlay p-6 shadow-lg sm:max-w-lg',
@@ -221,7 +240,7 @@ const DialogContent = React.forwardRef<
           )}
           {...props}
         >
-          {children}
+          <ClosingContent open={open}>{children}</ClosingContent>
           {(grabber || showCloseButton) && (
             <div
               data-slot="dialog-chrome"
@@ -246,7 +265,7 @@ const DialogContent = React.forwardRef<
                   ref={closeRef}
                   data-slot="dialog-close"
                   className={cn(
-                    'text-muted-foreground duration-quick hover:bg-hover hover:text-foreground pointer-coarse:size-11 pointer-coarse:top-2.5 pointer-coarse:right-2.5 absolute right-4 top-4 inline-flex size-8 items-center justify-center rounded-control outline-none transition-colors ease-out disabled:pointer-events-none disabled:opacity-50',
+                    'text-muted-foreground duration-quick hover:bg-hover hover:text-foreground pointer-coarse:size-11 pointer-coarse:top-2.5 pointer-coarse:right-2.5 absolute right-4 top-4 inline-flex size-8 items-center justify-center rounded-control transition-colors ease-out disabled:pointer-events-none disabled:opacity-50',
                     presentation === 'fullscreen' &&
                       'phone:top-[calc(env(safe-area-inset-top)+0.625rem)] phone:pointer-coarse:top-[max(0.625rem,calc(env(safe-area-inset-top)-0.875rem))] phone:right-[calc(env(safe-area-inset-right)+0.625rem)] phone:pointer-coarse:right-[calc(env(safe-area-inset-right)+0.625rem)]',
                     FOCUS_RING
@@ -275,11 +294,15 @@ function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
   )
 }
 
-function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+const PINNED_ON_A_DESK =
+  'sm:sticky sm:-bottom-(--window-pad,1.5rem) sm:z-[1] sm:-mx-(--window-pad,1.5rem) sm:-mt-1 sm:-mb-(--window-pad,1.5rem) ' +
+  'sm:bg-popover sm:scroll-edge-bottom sm:px-(--window-pad,1.5rem) sm:pt-3 sm:pb-(--window-pad,1.5rem)'
+
+function DialogFooter({ className, pinned = false, ...props }: React.HTMLAttributes<HTMLDivElement> & { pinned?: boolean }) {
   return (
     <div
       data-slot="dialog-footer"
-      className={cn('flex flex-col gap-2 sm:flex-row sm:justify-end', className)}
+      className={cn('flex flex-col gap-2 sm:flex-row sm:justify-end', className, pinned && PINNED_ON_A_DESK)}
       {...props}
     />
   )

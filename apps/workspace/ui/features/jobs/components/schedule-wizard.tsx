@@ -10,6 +10,10 @@ import { FieldShell, useAppForm } from '@/components/form'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { AnimatePresence } from '@/components/motion'
+import { HeightArrival } from '@/components/motion/height-arrival'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { Stepper } from '@/components/ui/stepper'
 import { Advanced, StepHeading } from '@/components/ui/step-form'
 import { useLocale, useTranslations } from '@/i18n'
@@ -24,6 +28,9 @@ import {
   type Job,
 } from '@/adapters/api/jobs-client'
 import { SkillPromptField } from '@/features/skills/components/SkillPromptField'
+import { EMPTY_GROUNDING, GroundingBlock } from './grounding-block'
+import { tasksCopy } from '@/i18n/namespaces/tasks'
+import { normalizeGrounding, type TaskGrounding } from '@/lib/tasks/grounding'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import {
   buildCron,
@@ -39,10 +46,12 @@ import {
 } from '../lib/schedule'
 import type { ScheduleDraft } from '../lib/schedule-draft'
 import { suggestName } from '../lib/suggest-job-name'
+import { basisScope } from '../lib/basis-scope'
 import { SCHEDULE_STEP, STEP_KEYS, type StepKey, type WizardValues } from '../lib/wizard-state'
 import { ReviewStep } from './schedule-wizard/review-step'
 import { ScheduleStep } from './schedule-wizard/schedule-step'
 import { WizardNav } from './schedule-wizard/wizard-nav'
+import { skillDisplayName } from '@/lib/skills/display-name'
 
 export { suggestName }
 
@@ -52,7 +61,7 @@ interface ScheduleWizardProps {
   projectId: string
   job: Job | null
   draft?: ScheduleDraft | null
-  onSaved: () => void
+  onSaved: (job: Job) => void
   onCancel: () => void
 }
 
@@ -64,7 +73,23 @@ export function ScheduleWizard({
   onCancel,
 }: ScheduleWizardProps): JSX.Element {
   const t = useTranslations(jobsCopy)
+  const tTasks = useTranslations(tasksCopy)
   const { locale } = useLocale()
+  const template = job ? null : (draft?.template ?? null)
+  const linkedName = job?.template?.name ?? template?.name ?? null
+  const promptLink = linkedName
+    ? tTasks(job?.template && !job.template.follows ? 'origin.promptCustomized' : 'origin.promptFollows', { name: linkedName })
+    : null
+  const [grounding, setGrounding] = useState<TaskGrounding>(() =>
+    job?.grounding
+      ? {
+          documents: job.grounding.documents.map(({ documentId, name }) => ({ documentId, name })),
+          guidelines: job.grounding.guidelines,
+        }
+      : (draft?.grounding ?? EMPTY_GROUNDING),
+  )
+
+  const hiddenDocuments = job?.grounding?.hiddenDocuments ?? 0
 
   const [stepIndex, setStepIndex] = useState(0)
   const [furthest, setFurthest] = useState(0)
@@ -77,7 +102,7 @@ export function ScheduleWizard({
 
   const [enabled, setEnabled] = useState<boolean>(job?.enabled ?? true)
   const [cadence, setCadence] = useState<Cadence>(() =>
-    job ? cadenceOf(job) : 'recurring',
+    job ? cadenceOf(job) : (draft?.cadence ?? 'recurring'),
   )
   const [dueAtLocal, setDueAtLocal] = useState<string>(() =>
     toDateTimeLocal(job?.dueAt ? new Date(job.dueAt) : defaultDueAt()),
@@ -86,9 +111,11 @@ export function ScheduleWizard({
     Boolean(job?.scheduleCron) && parseCronParts(job?.scheduleCron) === null,
   )
   const [parts, setParts] = useState<CronParts>(
-    () => parseCronParts(job?.scheduleCron) ?? DEFAULT_CRON_PARTS,
+    () => parseCronParts(job?.scheduleCron ?? draft?.scheduleCron) ?? DEFAULT_CRON_PARTS,
   )
-  const [cron, setCron] = useState<string>(job?.scheduleCron ?? buildCron(DEFAULT_CRON_PARTS))
+  const [cron, setCron] = useState<string>(
+    job?.scheduleCron ?? draft?.scheduleCron ?? buildCron(DEFAULT_CRON_PARTS),
+  )
   const [timezone, setTimezone] = useState<string>(job?.scheduleTimezone ?? browserTimezone())
   const [scheduleError, setScheduleError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
@@ -110,11 +137,32 @@ export function ScheduleWizard({
     [projectId, t],
   )
 
+  const documentDetails = useMemo(
+    () =>
+      Object.fromEntries(
+        (job?.grounding?.documents ?? []).map((doc) => [
+          doc.documentId,
+          { folder: null, version: doc.current?.versionLabel ?? null },
+        ]),
+      ),
+    [job],
+  )
+  const minDocuments = template?.minDocuments ?? 0
+  const missingDocuments = Math.max(0, minDocuments - grounding.documents.length - hiddenDocuments)
+  const missingGuideline = template?.guidelineNeed === 'required' && grounding.guidelines.length + hiddenDocuments === 0
+  const groundingBlocked =
+    missingDocuments > 0
+      ? tTasks('grounding.needsMore', { count: missingDocuments })
+      : missingGuideline
+        ? tTasks('grounding.needsGuideline')
+        : null
+
   const effectiveDueAt = useMemo(() => {
     if (cadence !== 'once' || !dueAtLocal) return null
     const parsed = new Date(dueAtLocal)
     return Number.isNaN(parsed.getTime()) ? null : parsed
   }, [cadence, dueAtLocal])
+  const dueBlocked = cadence === 'once' && !effectiveDueAt ? t('builder.dueAtRequired') : null
 
   useEffect(() => {
     const controller = new AbortController()
@@ -154,6 +202,8 @@ export function ScheduleWizard({
     onSubmit: async ({ value }) => {
       setFormError(null)
       setScheduleError(null)
+      const runNow = runAfterSaveRef.current
+      runAfterSaveRef.current = false
 
       if (effectiveCron && !isPlausibleCron(effectiveCron)) {
         setScheduleError(t('builder.cronInvalid'))
@@ -166,6 +216,8 @@ export function ScheduleWizard({
         prompt: value.prompt.trim(),
         skillName: null,
         dataSources: selectedSources.size > 0 ? Array.from(selectedSources) : null,
+        grounding: normalizeGrounding(grounding),
+        ...(template ? { templateId: template.id } : {}),
         enabled,
         scheduleCron: effectiveCron,
         scheduleTimezone: timezone,
@@ -179,19 +231,19 @@ export function ScheduleWizard({
           cadence,
           enabled,
         }
-        const runNow = runAfterSaveRef.current
+        let saved: Job
         if (job) {
-          await updateJob(projectId, job.id, payload)
+          saved = await updateJob(projectId, job.id, payload)
           capturePosthog('job_updated', analytics)
           if (runNow) await runOnce(job.id)
           toast.success(t('builder.updateSuccess'))
         } else {
-          const created = await createJob(projectId, payload)
-          if (runNow) await runOnce(created.id)
+          saved = await createJob(projectId, payload)
+          if (runNow) await runOnce(saved.id)
           capturePosthog('job_created', analytics)
           toast.success(t('builder.createSuccess'))
         }
-        onSaved()
+        onSaved(saved)
       } catch (err) {
         if (err instanceof JobApiError && (err.status === 400 || err.status === 422)) {
           const message = err.serverMessage ?? t('builder.saveError')
@@ -205,14 +257,22 @@ export function ScheduleWizard({
           setFormError(t('builder.saveError'))
         }
         toast.error(t('builder.saveError'))
-      } finally {
-        runAfterSaveRef.current = false
       }
     },
   })
 
   const steps = STEP_KEYS.map((key) => ({ key, label: t(`builder.steps.${key}`) }))
   const step: StepKey = STEP_KEYS[stepIndex]
+  const blockedReason = {
+    task: groundingBlocked,
+    schedule: dueBlocked,
+    review: groundingBlocked ?? dueBlocked,
+  }[step]
+  const stepFrameRef = useRef<HTMLDivElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => headingRef.current?.focus(), [step])
+  useSwapFade(stepFrameRef, step)
+  useHeightGlide(stepFrameRef, step)
 
   const goTo = useCallback(
     (index: number) => {
@@ -242,11 +302,28 @@ export function ScheduleWizard({
       onSubmit={(event) => {
         event.preventDefault()
         event.stopPropagation()
-        void form.handleSubmit()
+        // Enter in a text field submits the form on every step.
+        if (step === 'review') void form.handleSubmit()
       }}
       className="mx-auto flex w-full max-w-2xl flex-col gap-6"
       data-testid="schedule-wizard"
     >
+      {template && (
+        <p className="text-meta text-muted-foreground" data-testid="wizard-template">
+          {tTasks('recommended.fromTemplate', {
+            name: template.name,
+            source:
+              template.source === 'builtin'
+                ? tTasks('recommended.sourceBuiltin')
+                : tTasks('recommended.sourceOffice'),
+            skill: template.skillName
+              ? tTasks('recommended.skill', { name: skillDisplayName(template.skillName) })
+              : tTasks('recommended.noSkill'),
+          })}
+          <br />
+          {tTasks('recommended.linkScope')}
+        </p>
+      )}
       <Stepper
         steps={steps}
         current={stepIndex}
@@ -259,36 +336,25 @@ export function ScheduleWizard({
         })}
       />
 
-      <div className="min-h-[22rem]">
+      <div ref={stepFrameRef} className="min-h-[22rem]">
         {/* Step 1 is rendered here rather than extracted, because it is the
             only step that binds form FIELDS and `form.AppField` has to be
             reached from the form it belongs to. */}
         {step === 'task' && (
           <section data-testid="wizard-step-task">
-            <StepHeading title={t('builder.steps.taskTitle')} hint={t('builder.steps.taskHint')} />
-            {/* The prompt is the only required answer in the whole wizard, so
-                it gets the page: eight rows, first, and nothing above it to
-                read past.
-
-                And it is the CHAT INPUT, `/` and all. A task that should run a
-                playbook names it here the way a person would name it in a
-                message — the model reads the name and decides. The advanced
-                section used to hold a one-or-none `<Select>` instead, whose
-                body the fire prompt then pasted in front of the model: the
-                last mechanism in the product that could impose a skill on a
-                turn, which ADR-0060 says nothing may do, "not the request, not
-                the deployment, not a job". */}
+            <StepHeading ref={headingRef} title={t('builder.steps.taskTitle')} hint={t('builder.steps.taskHint')} />
             <form.AppField name="prompt">
               {(field) => (
                 <FieldShell
                   label={t('builder.promptLabel')}
-                  description={t('builder.promptHint')}
+                  description={promptLink ?? t('builder.promptHint')}
                   required
                   htmlFor="wizard-prompt"
                   errors={field.state.meta.isTouched ? field.state.meta.errors : []}
                 >
                   <SkillPromptField
                     id="wizard-prompt"
+                    projectId={projectId}
                     value={field.state.value}
                     onChange={(next) => field.handleChange(next)}
                     onBlur={field.handleBlur}
@@ -321,6 +387,20 @@ export function ScheduleWizard({
               )}
             </form.Subscribe>
 
+            <div className="mt-6">
+              <GroundingBlock
+                projectId={projectId}
+                value={grounding}
+                onChange={setGrounding}
+                suggestedGuidelines={template?.suggestedGuidelines}
+                minDocuments={template?.minDocuments}
+                guidelineNeed={template?.guidelineNeed}
+                details={documentDetails}
+                hiddenDocuments={hiddenDocuments}
+              />
+            </div>
+
+            {basisScope({ ...grounding, hiddenDocuments }) === 'project' && !groundingBlocked && (
             <Advanced
               label={t('builder.advancedSources')}
               summary={
@@ -329,8 +409,6 @@ export function ScheduleWizard({
                   : null
               }
             >
-              {/* No skill picker: a task that should run a playbook NAMES it in
-            the prompt above, with the same `/` a chat message uses. */}
               <div>
           {/* The knowledge layer is server-guaranteed on every run, so it is a
               pinned row and never a checkbox — an unchecked box you cannot
@@ -386,6 +464,7 @@ export function ScheduleWizard({
           )}
         </div>
             </Advanced>
+            )}
           </section>
         )}
 
@@ -424,6 +503,7 @@ export function ScheduleWizard({
             effectiveCron={effectiveCron}
             error={scheduleError}
             locale={locale}
+            headingRef={headingRef}
           />
         )}
 
@@ -432,6 +512,9 @@ export function ScheduleWizard({
             {(values) => (
               <ReviewStep
                 values={values}
+                grounding={grounding}
+                hiddenDocuments={hiddenDocuments}
+                skillName={template?.skillName ?? null}
                 sourceCount={selectedSources.size}
                 cadence={cadence}
                 effectiveCron={effectiveCron}
@@ -440,17 +523,22 @@ export function ScheduleWizard({
                 enabled={enabled}
                 onEnabledChange={setEnabled}
                 locale={locale}
+                headingRef={headingRef}
               />
             )}
           </form.Subscribe>
         )}
       </div>
 
-      {formError && (
-        <Alert variant="destructive">
-          <AlertDescription>{formError}</AlertDescription>
-        </Alert>
-      )}
+      <AnimatePresence initial={false}>
+        {formError && (
+          <HeightArrival key="form-error">
+            <Alert variant="destructive">
+              <AlertDescription>{formError}</AlertDescription>
+            </Alert>
+          </HeightArrival>
+        )}
+      </AnimatePresence>
 
       <form.Subscribe
         selector={(state) =>
@@ -461,7 +549,8 @@ export function ScheduleWizard({
           <WizardNav
             step={step}
             stepIndex={stepIndex}
-            blocked={step === 'task' && values.prompt.trim().length === 0}
+            blocked={(step === 'task' && values.prompt.trim().length === 0) || blockedReason !== null}
+            blockedReason={blockedReason}
             isSubmitting={isSubmitting}
             canSubmit={canSubmit}
             onBack={() => (stepIndex === 0 ? onCancel() : goTo(stepIndex - 1))}

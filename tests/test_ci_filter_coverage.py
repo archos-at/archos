@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from repo_files import repo_files
 from wcmatch import glob
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,6 +31,11 @@ UNFILTERED = {
     "ci/**": "CI scripts, tested by `be:test:harness`; data a tier reads is in that tier",
     ".github/workflows/*.yml": "workflows other than ci.yml, tested by `be:test:harness`",
     ".github/filters.yml": "this file's subject; tested here, in `be:test:harness`",
+    "apps/archicad-addon/**": "built and tested by archicad-addon.yml, which filters on it",
+    "apps/cad-connector/**": "linted, tested and frozen by archicad-addon.yml, which filters on it",
+    "contracts/cad-addon-pipe.json": "read by both of them, under archicad-addon.yml",
+    "contracts/cad-machine-policy.json": "read by the connector, the add-on and the updater, under archicad-addon.yml",
+    "contracts/cad-machine-update.json": "read by the connector and the updater, under archicad-addon.yml",
     "taskfiles/repo.yml": "the Repo checks job's own tasks",
     ".pre-commit-config.yaml": "the hooks Repo checks runs on every pull request",
     ".gitleaks.toml": "gitleaks, run by Repo checks",
@@ -45,6 +51,7 @@ UNFILTERED = {
     ".gitignore": "git configuration",
     ".devcontainer/**": "editor container",
     ".claude/**": "the cloud-session hook and settings for Claude Code",
+    ".tool-versions": "the toolchains mise and asdf pick in a checkout; held to the CI pins by be:test:harness",
 }
 
 
@@ -58,8 +65,7 @@ def _tier_patterns() -> list[str]:
 
 
 def _tracked() -> list[str]:
-    out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    return [path for path in out.split("\0") if path]
+    return repo_files(ROOT)
 
 
 def _matcher(patterns: list[str] | str) -> Callable[[str], bool]:

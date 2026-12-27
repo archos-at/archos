@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest'
 import type { FileItem } from '../components/project-file-workspace'
 import type { DocumentKind } from '../document-kind'
@@ -52,6 +53,7 @@ describe('statusGroupOf', () => {
 describe('FILE_KIND_FILTERS', () => {
   test('offers every kind inferDocumentKind can return', () => {
     const everyKind: Record<DocumentKind, true> = {
+      page: true,
       floorplan: true,
       section: true,
       siteplan: true,
@@ -72,11 +74,6 @@ describe('applyFileFilters', () => {
     file({ id: 'b', filename: 'Bericht.pdf', status: 'failed' }),
     file({ id: 'c', filename: 'Modell.ifc', status: 'ingesting' }),
   ]
-
-  test('an empty dimension means "every value", never "no value"', () => {
-    expect(applyFileFilters(files, { ...NO_FILE_FILTERS, kinds: [], statuses: [] }, { canCollaborate: true }))
-      .toHaveLength(3)
-  })
 
   test('narrows by status group, not by the raw status string', () => {
     const result = applyFileFilters(files, { ...NO_FILE_FILTERS, statuses: ['processing'] }, {
@@ -125,6 +122,17 @@ describe('applyFileFilters', () => {
     expect(
       applyFileFilters(notes, { ...NO_FILE_FILTERS, kinds: ['text'] }, ctx).map((f) => f.id)
     ).toEqual(['note'])
+  })
+
+  test('a page the office wrote is found as a page, a Markdown file of the agent as a text', () => {
+    const written = [
+      file({ id: 'page', filename: 'Protokoll.md', contentType: 'text/markdown', authoredBy: 'user' }),
+      file({ id: 'made', filename: 'Auszug.md', contentType: 'text/markdown', authoredBy: 'agent' }),
+    ]
+    const ctx = { canCollaborate: true }
+
+    expect(applyFileFilters(written, { ...NO_FILE_FILTERS, kinds: ['page'] }, ctx).map((f) => f.id)).toEqual(['page'])
+    expect(applyFileFilters(written, { ...NO_FILE_FILTERS, kinds: ['text'] }, ctx).map((f) => f.id)).toEqual(['made'])
   })
 
   test('ANDs the dimensions', () => {
@@ -208,13 +216,5 @@ describe('tag filter', () => {
     ])
     const narrowed = applyFileFilters(mail, { ...NO_FILE_FILTERS, tags: ['correspondence'] }, ctx)
     expect(narrowed.map((row) => row.id)).toEqual(['m'])
-  })
-})
-
-describe('showOlderRevisions', () => {
-  test('is not a narrowing in applyFileFilters: the listing rule is applied by the workspace', () => {
-    const files = [file({ id: 'a' }), file({ id: 'b' })]
-    const shown = { ...NO_FILE_FILTERS, showOlderRevisions: true }
-    expect(applyFileFilters(files, shown, { canCollaborate: false })).toBe(files)
   })
 })

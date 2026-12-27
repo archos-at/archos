@@ -3,8 +3,7 @@ import { NotFoundError } from '@/lib/api/errors'
 import { offsetPageOf, pageOfList } from '@/lib/api/offset-page'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
-import { listComparisons } from '@/lib/drawing-reviews/comparisons-repository'
-import { comparedCounts } from '@/lib/drawing-reviews/current-comparisons'
+import { countDifferencesByVersion } from '@/lib/drawing-reviews/comparisons-repository'
 import { listReviews, type ReviewRecord } from '@/lib/drawing-reviews/repository'
 import { reviewView } from '@/lib/drawing-reviews/service'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
@@ -12,7 +11,7 @@ import { getAccessibleDocument } from './access'
 import { deliveredFilename } from './agent-namespace'
 import { uploadDocument } from './shelf-upload'
 import { currentTitleBlock, stampedReading } from './revision-title-block'
-import { asOfRevision, broughtBy, itemsOfRevision, revisionSpans, spanAt, type ChangeCount, type RevisionSpan } from './sheet-revision-facts'
+import { asOfRevision, broughtBy, issuedAt, itemsOfRevision, revisionSpans, spanAt, type ChangeCount, type RevisionSpan } from './sheet-revision-facts'
 import { listIssuedRevisions, listRevisionItems, type RevisionRow } from './sheet-revisions-repository'
 import type {
   NextRevisionUploaded,
@@ -47,16 +46,15 @@ interface Sheet {
 
 async function readSheet(session: AuthorizedSession, documentId: string): Promise<Sheet> {
   const doc = await getAccessibleDocument(session, documentId, 'read')
-  const [listed, items, comparisons, reviews, names] = await Promise.all([
+  const [listed, items, changes, reviews, names] = await Promise.all([
     listIssuedRevisions(session.organizationId, doc.id),
     listRevisionItems(session.organizationId, doc.id),
-    listComparisons(session.organizationId, doc.id),
+    countDifferencesByVersion(session.organizationId, doc.id),
     listReviews(session.organizationId, doc.id),
     loadOrganizationDirectory(session.organizationId),
   ])
   const { row: current } = await currentTitleBlock(session, doc, listed)
   const rows = current ? listed.map((row) => (row.id === current.id ? current : row)) : listed
-  const changes = comparedCounts(comparisons, rows.map((row) => row.id))
   return { doc, rows, spans: revisionSpans(rows), reviews, items, changes, names, currentId: current?.id ?? null }
 }
 
@@ -71,7 +69,7 @@ function revisionOf(sheet: Sheet, row: RevisionRow, brought: ReadonlyMap<string,
     uploadedBy: row.createdBy,
     uploadedByName: sheet.names.get(row.createdBy)?.name ?? null,
     uploadedAt: row.createdAt.toISOString(),
-    currentFrom: (row.publishedAt ?? row.createdAt).toISOString(),
+    currentFrom: issuedAt(row).toISOString(),
     note: row.changeNote?.trim() || null,
     review: review ? { id: review.id, dueOn: review.dueOn, closedAt: review.closedAt ? review.closedAt.toISOString() : null } : null,
     brought: brought.get(row.id) ?? NOTHING_BROUGHT,

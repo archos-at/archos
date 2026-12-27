@@ -12,16 +12,7 @@ import type {
   RulesetPurpose,
 } from '@/lib/base-knowledge/wire/vocab'
 
-export {
-  KNOWLEDGE_CHECK_RESULTS,
-  KNOWLEDGE_RECORD_TYPES,
-  KNOWLEDGE_WORK_KINDS,
-  LICENCE_CLASSES,
-  type KnowledgeCheckResult,
-  type KnowledgeRecordType,
-  type KnowledgeWorkKind,
-  type LicenceClass,
-} from '@/lib/base-knowledge/wire/vocab'
+export type { KnowledgeCheckResult, KnowledgeRecordType, LicenceClass }
 
 export interface KnowledgeAddressee {
   name: string

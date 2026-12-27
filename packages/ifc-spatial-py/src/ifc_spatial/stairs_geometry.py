@@ -49,7 +49,7 @@ def stair_geometry(model: SpatialModel, global_id: str) -> Answer[dict[str, Any]
     refusals = [reason for _, body in readings for reason in body.refusals]
     measured_landings = sum(body.landings for _, body in readings)
 
-    count, count_on = _declared_count(model, schedule_sources)
+    count, count_on = _declared_count(model, subject, flights)
     riser_declared, riser_on = _declared_length(model, schedule_sources, _RISER_HEIGHT_NAMES)
     tread_declared, tread_on = _declared_length(model, schedule_sources, _TREAD_LENGTH_NAMES)
     width_declared, width_on = _declared_length(model, schedule_sources, _FLIGHT_WIDTH_NAMES)
@@ -109,7 +109,7 @@ def stair_geometry(model: SpatialModel, global_id: str) -> Answer[dict[str, Any]
                 "value": count,
                 "measured": None,
                 "declared": count,
-                "declaredAs": None if count_on is None else "Pset_Stair(Flight)Common.NumberOfRiser",
+                "declaredAs": None if count is None else "Pset_Stair(Flight)Common.NumberOfRiser",
                 "agreement": None,
             },
             "riserHeight": _declared_block(riser_declared),
@@ -126,7 +126,7 @@ def stair_geometry(model: SpatialModel, global_id: str) -> Answer[dict[str, Any]
         return declared(
             value,
             unit="m",
-            from_=_sources(global_id, *[e for e in (count_on, riser_on, tread_on, width_on) if e]),
+            from_=_sources(global_id, *count_on, riser_on, tread_on, width_on),
             method=method,
             caveat=" ".join(
                 [
@@ -200,7 +200,7 @@ def stair_geometry(model: SpatialModel, global_id: str) -> Answer[dict[str, Any]
         "value": count if count is not None else measured_count,
         "measured": measured_count,
         "declared": count,
-        "declaredAs": None if count_on is None else "Pset_Stair(Flight)Common.NumberOfRiser",
+        "declaredAs": None if count is None else "Pset_Stair(Flight)Common.NumberOfRiser",
         "agreement": None if count is None else ("agree" if count == measured_count else "disagree"),
     }
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
 import { fitInFreeSpan, freeSpanOf, presetScreenRight, screenRightOf, snugForDrawing } from './free-span'

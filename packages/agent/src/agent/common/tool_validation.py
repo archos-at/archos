@@ -1,11 +1,6 @@
 import logging
-import os
 import re
 from typing import Any
-
-from agent.common.canned_replies import NO_SOURCES_MESSAGE
-from agent.common.canned_replies import SCOPED_NO_SOURCES_MESSAGE
-from agent.common.canned_replies import TOOLS_UNAVAILABLE_MESSAGE
 
 logger = logging.getLogger(__name__)
 
@@ -57,50 +52,3 @@ def validate_tool_availability(
         )
 
     return available_tools_count > 0, available_tools_count, unavailable_tools
-
-
-def format_tool_unavailability_error(
-    research_type: str,
-    unavailable_tools: list[str],
-) -> str:
-    unavailable_info = ""
-    if unavailable_tools:
-        unavailable_info = f"\nUnavailable tools: {', '.join(unavailable_tools)}.\n"
-
-    error_msg = (
-        f"Cannot start {research_type}: No tools are available."
-        f" At least one tool must be configured and available.{unavailable_info}\n"
-    )
-    return error_msg
-
-
-def format_user_facing_tool_error(
-    research_type: str,
-    unavailable_tools: list[str],
-    available_count: int = 0,
-) -> str:
-    if available_count == 0:
-        detailed = format_tool_unavailability_error(research_type, unavailable_tools)
-    else:
-        tool_list = ", ".join(unavailable_tools)
-        detailed = f"Research did not return any results. Unavailable tools: {tool_list}.\n"
-
-    logger.warning(detailed.strip())
-
-    dev_env = os.environ.get("DEV_ENV", "")
-    if dev_env == "cli":
-        return detailed
-
-    return TOOLS_UNAVAILABLE_MESSAGE
-
-
-def format_no_sources_message(
-    research_type: str,
-    unavailable_tools: list[str],
-    available_count: int = 0,
-    *,
-    scoped: bool = False,
-) -> str:
-    if unavailable_tools:
-        return format_user_facing_tool_error(research_type, unavailable_tools, available_count)
-    return SCOPED_NO_SOURCES_MESSAGE if scoped else NO_SOURCES_MESSAGE

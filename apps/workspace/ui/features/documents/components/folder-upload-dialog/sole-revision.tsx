@@ -34,11 +34,11 @@ export function SoleFooter({
   onAnswer: (asRevision: boolean) => void
 }): JSX.Element {
   const t = useTranslations(filesCopy)
-  const { chosen, newer, candidates } = file.revisionOf
+  const { chosen, newer, higherIndex, candidates } = file.revisionOf
   const needsPick = candidates.length > 1 && !chosen
   const revisionBlocked = needsPick || (!canChange && !chosen)
   const separateBlocked = !canChange && chosen
-  const leadWithRevision = newer
+  const leadWithRevision = newer && higherIndex
   return (
     <>
       <Button

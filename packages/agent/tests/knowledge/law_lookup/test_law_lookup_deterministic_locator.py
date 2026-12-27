@@ -42,13 +42,6 @@ async def test_a_pasted_source_url_is_an_address_and_needs_no_search():
     assert "\n[1] § 63" in output
 
 
-async def test_a_list_of_provisions_comes_back_whole_in_one_call():
-    output, _ = await _ask(instrument="Building Code", provisions=["§ 63", "§ 64"])
-
-    assert "\n[1] § 63" in output and "\n[2] § 64" in output
-    assert "A hearing is held" in output
-
-
 async def test_a_list_in_one_citation_is_expanded_too():
     output, _ = await _ask(instrument="Building Code", provisions=["§§ 63 and 64"])
 

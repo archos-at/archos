@@ -108,7 +108,7 @@ async function holdsProjectPermission(
     if (CLOSED_PROJECT_OPEN_TO_ORGANIZATION.has(permission)) return true
   }
 
-  if (await rolesHoldPermission(session.organizationId, membership.roles, ORG_PERMISSIONS.projectsAdminister)) {
+  if (await rolesHoldPermission(session.organizationId, membership.roles, ORG_PERMISSIONS.projectsAdminister, { strict })) {
     return true
   }
 
@@ -122,6 +122,12 @@ async function holdsProjectPermission(
     { strict }
   )
   return held.has(permission)
+}
+
+/** Their office role opens every project, whatever project role they hold. */
+export async function opensEveryProject(organizationId: string, userId: string): Promise<boolean> {
+  const membership = await resolveSubjectMembership(organizationId, userId)
+  return membership !== null && rolesHoldPermission(organizationId, membership.roles, ORG_PERMISSIONS.projectsAdminister)
 }
 
 export async function filterUsersWithProjectAccess(

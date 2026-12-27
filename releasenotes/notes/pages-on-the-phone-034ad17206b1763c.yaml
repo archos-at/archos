@@ -1,0 +1,11 @@
+---
+# area: documents
+# date: 2026-12-23
+improvements:
+  - >
+    On the phone the bar for headings, lists and links stands above the keyboard
+    and is big enough for a finger.
+fixes:
+  - >
+    Ticking a to-do no longer jumps to the top of the page, and the keyboard
+    stays closed.

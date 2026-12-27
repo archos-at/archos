@@ -15,7 +15,7 @@ describe('the SQL predicates behind the filters', () => {
     return vi.importActual<typeof import('./repository')>('./repository')
   }
 
-  it('the pending filter keeps unresolved actionable requests but drops read informational ones', async () => {
+  it('the pending filter is what waits: open requests, read or not, and no news', async () => {
     let condition: unknown
     const limit = vi.fn().mockResolvedValue([])
     const orderBy = vi.fn(() => ({ limit }))
@@ -34,12 +34,9 @@ describe('the SQL predicates behind the filters', () => {
 
     expect(sql).toContain('"inbox_items"."organization_id" = $1')
     expect(sql).toContain('"inbox_items"."recipient_user_id" = $2')
-    expect(sql).toContain('"inbox_items"."archived_at" is null')
-    expect(sql).toContain('"inbox_items"."inert_at" is null')
-    expect(sql).toContain(
-      '"inbox_items"."read_at" is null or ("inbox_items"."actionable" = $3 and "inbox_items"."resolved_at" is null)',
-    )
-    expect(params).toEqual(['org_1', 'user_1', true])
+    expect(sql).toContain("end) = 'todo')")
+    expect(sql).not.toContain('"inbox_items"."read_at"')
+    expect(params).toEqual(['org_1', 'user_1'])
   })
 
   it('resolves a settled request for ITS recipient only, never a colleague sharing the group key', async () => {

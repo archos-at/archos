@@ -1,21 +1,6 @@
+import { REGISTER_COLUMNS, type RegisterColumn } from '@/lib/search/saved-search-wire'
 import type { SearchSort } from '@/lib/search/search-wire'
 import type { SearchUrlState, SortDirection } from './search-url'
-
-export const REGISTER_COLUMNS = [
-  'planNumber',
-  'planIndex',
-  'title',
-  'planDate',
-  'scale',
-  'documentType',
-  'author',
-  'project',
-  'folder',
-  'uploaded',
-  'pages',
-  'status',
-] as const
-export type RegisterColumn = (typeof REGISTER_COLUMNS)[number]
 
 export const DEFAULT_REGISTER_COLUMNS: readonly RegisterColumn[] = [
   'planNumber',

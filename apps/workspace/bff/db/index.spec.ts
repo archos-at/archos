@@ -3,13 +3,28 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-
 const driver = vi.hoisted(() => {
-  const calls: { options?: Record<string, unknown>; url?: string; transactions: string[][] } = { transactions: [] }
+  const calls: { options?: Record<string, unknown>; url?: string; transactions: string[][]; refuse?: string } = { transactions: [] }
   const connection = {
-    unsafe: vi.fn(async (query: string) => {
-      calls.transactions[calls.transactions.length - 1].push(query)
-      return []
+    // Like the driver's query: sent once, when it is executed or awaited.
+    unsafe: vi.fn((query: string) => {
+      let answer: Promise<unknown[]> | undefined
+      const send = () => {
+        if (!answer) {
+          calls.transactions[calls.transactions.length - 1].push(query)
+          answer = calls.refuse && query.startsWith('SET LOCAL') ? Promise.reject(new Error(calls.refuse)) : Promise.resolve([])
+        }
+        return answer
+      }
+      const pending = {
+        execute: () => {
+          send().catch(() => undefined)
+          return pending
+        },
+        values: () => pending,
+        then: (resolve?: (rows: unknown[]) => unknown, reject?: (error: unknown) => unknown) => send().then(resolve, reject),
+      }
+      return pending
     }),
   }
   const client = {
@@ -42,11 +57,6 @@ describe('resolveDbPoolMax', () => {
   it('defaults to 10 when DB_POOL_MAX is unset', () => {
     vi.stubEnv('DB_POOL_MAX', '')
     expect(resolveDbPoolMax()).toBe(10)
-  })
-
-  it('honours a valid positive override', () => {
-    vi.stubEnv('DB_POOL_MAX', '25')
-    expect(resolveDbPoolMax()).toBe(25)
   })
 
   it('floors a fractional value to an integer connection count', () => {
@@ -135,6 +145,17 @@ describe('the BFF client behind a transaction pooler', () => {
         'select 1',
       ],
     ])
+  })
+
+  it('fails a statement whose context Postgres refuses', async () => {
+    const db = createDb()
+    driver.calls.refuse = 'permission denied to set role'
+
+    try {
+      await expect(withPlatformAccess('test', () => db.$client.unsafe('select 1', []))).rejects.toThrow('permission denied to set role')
+    } finally {
+      driver.calls.refuse = undefined
+    }
   })
 
   it('does the same for a platform statement', async () => {

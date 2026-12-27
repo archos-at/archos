@@ -18,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 
 import { memberReader } from '@/lib/documents/document-reader'
+import { READING_KEY } from '@/lib/files/state-mapping'
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_photo_${Date.now()}`
@@ -94,6 +95,15 @@ describe.skipIf(!url)('site photos on marks against Postgres', () => {
     const photos = await as(ORG, () => repo.listMarkSitePhotos(ORG, [ids.first], SCOPE))
     expect(photos).toMatchObject([{ annotationId: ids.first, photoDocumentId: ids.photo, name: 'Site 2026-12-01.jpg', verdict: 'fixed' }])
     expect(await as(ORG, () => repo.marksWithSitePhotos(ORG, [ids.first]))).toBe(true)
+  })
+
+  it('dates the photo by when it was taken, and by its upload as long as nobody read that', async () => {
+    const takenAt = async () => (await as(ORG, () => repo.listMarkSitePhotos(ORG, [ids.first], SCOPE)))[0].takenAt.toISOString()
+    expect((await takenAt()).slice(0, 10)).not.toBe('2026-08-27')
+
+    const read = JSON.stringify({ [READING_KEY]: { capture: { capturedAt: '2026-08-27T10:15:30+02:00' } } })
+    await as(ORG, () => db.execute(sql`UPDATE documents SET metadata = ${read}::text::jsonb WHERE id = ${ids.photo}::uuid`))
+    expect(await takenAt()).toBe('2026-08-27T08:15:30.000Z')
   })
 
   it('forgets a mark a full check no longer found', async () => {

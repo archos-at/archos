@@ -4,6 +4,7 @@ import path from 'node:path'
 import { closeDb } from '@/lib/db'
 import { parseManifest } from '@/lib/base-knowledge/platform/carry-manifest'
 import { runCarry } from '@/lib/base-knowledge/platform/carry'
+import { startsSettled } from '@/lib/jobs-queue/enqueue'
 import { rederiveBuildingClasses } from '@/lib/project-intake/rederive'
 
 const DIR = path.resolve(process.env.KNOWLEDGE_CARRY_DIR ?? path.join(process.cwd(), 'config', 'knowledge-releases'))
@@ -42,6 +43,7 @@ try {
 } catch (error) {
   log('failed', { error: error instanceof Error ? `${error.name}: ${error.message}` : String(error) })
 } finally {
+  await startsSettled()
   await closeDb().catch(() => undefined)
 }
 process.exit(code)

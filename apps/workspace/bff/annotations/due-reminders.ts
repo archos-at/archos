@@ -9,7 +9,10 @@ import { inboxGroupKey } from '@/lib/inbox/registry'
 import { readGroupPayloads } from '@/lib/inbox/repository'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { emptyDueReminderCounts, type AnnotationDueRemindersPayload, type JobSliceResult } from '@/lib/jobs-queue/types'
-import { onMarkDue, remindedFor, type DueReminder } from './attention'
+import { remindOfDueIssues } from '@/lib/project-issues/due'
+import { listOrganizationsWithDueIssues } from '@/lib/project-issues/repository'
+import { onMarkDue, remindedFor } from './attention'
+import { reminderOn } from './due-day'
 import { listDueMarksPage, listOrganizationsWithDueMarks, type DueMark, type DueWindow } from './due-repository'
 
 export const DUE_REMINDER_PAGE = 100
@@ -22,10 +25,7 @@ export function dueWindowOn(day: string): DueWindow {
   return { from: addCalendarDays(day, -DUE_REMINDER_OVERDUE_DAYS), through: addCalendarDays(day, 1) }
 }
 
-export function reminderOn(dueOn: string, today: string): DueReminder | null {
-  if (dueOn < today) return 'overdue'
-  return dueOn <= addCalendarDays(today, 1) ? 'due_soon' : null
-}
+export { reminderOn }
 
 export function dueReminderJobId(organizationId: string, day: string): string {
   return uuidv5(`grid:annotation-due:${organizationId}:${day}`, uuidv5.URL)
@@ -40,7 +40,11 @@ export interface DueReminderSweep {
 
 export async function enqueueDueReminders(now: Date = new Date()): Promise<DueReminderSweep> {
   const day = calendarDayIn(OFFICE_TIME_ZONE, now)
-  const organizations = await listOrganizationsWithDueMarks(dueWindowOn(day), day, DUE_REMINDER_MAX_ORGANIZATIONS)
+  const [withMarks, withIssues] = await Promise.all([
+    listOrganizationsWithDueMarks(dueWindowOn(day), day, DUE_REMINDER_MAX_ORGANIZATIONS),
+    listOrganizationsWithDueIssues(dueWindowOn(day), DUE_REMINDER_MAX_ORGANIZATIONS),
+  ])
+  const organizations = [...new Set([...withMarks, ...withIssues])].slice(0, DUE_REMINDER_MAX_ORGANIZATIONS)
   if (organizations.length >= DUE_REMINDER_MAX_ORGANIZATIONS) {
     console.warn(
       `[annotations] due reminders for ${day}: the cap of ${DUE_REMINDER_MAX_ORGANIZATIONS} organizations was reached; ` +
@@ -139,6 +143,7 @@ export async function runDueRemindersSlice(
   const next: AnnotationDueRemindersPayload = { day: payload.day, cursor: page.at(-1)?.id ?? payload.cursor, counts }
   const done = page.length < DUE_REMINDER_PAGE
   if (done) {
+    await remindOfDueIssues(organizationId, payload.day, dueWindowOn(payload.day), counts)
     captureServer({
       event: 'annotation_due_reminders_sent',
       distinctId: null,

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { back } from '@/features/documents'
 import { modelViewOf, type ModelViewFacts } from './model-view-state'
@@ -12,9 +13,6 @@ const resting: ModelViewFacts = {
 }
 
 describe('the model view state', () => {
-  it('has nothing to close at rest', () => {
-    expect(modelViewOf(resting)).toEqual({ tool: null, wait: null, layers: [] })
-  })
 
   it('steps back from the measure tool first, then the open panels, then the selection', () => {
     const state = modelViewOf({

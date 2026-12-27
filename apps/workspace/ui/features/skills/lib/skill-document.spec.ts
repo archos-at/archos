@@ -1,4 +1,6 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
+import { parse as parseYaml } from 'yaml'
 import { parseSkillDocument, renderSkillDocument, renderSkillDocumentParts } from './skill-document'
 
 describe('renderSkillDocument', () => {
@@ -87,6 +89,25 @@ describe('parseSkillDocument', () => {
       metadata: { 'grid-execution': 'chat', 'grid-cards': 'calculation,stair_diagram' },
     }
     expect(ok(renderSkillDocument(input))).toEqual({ ...input, ignoredKeys: [] })
+  })
+
+  it.each([
+    ['a short description of two lines', 'Prüft den Plan.\nNur vor der Einreichung.'],
+    [
+      'a long description with paragraphs and an indented list',
+      'Prüft Bauteile und Fluchtwege gegen die Richtlinie, bevor jemand einreicht.\n\nEinsetzen:\n  - vor der Einreichung\n---\nSonst nicht.',
+    ],
+  ])('round-trips %s', (_label, description) => {
+    const input = { name: 'x', description, body: 'b', metadata: { note: 'eins\nzwei: \\n "drei"' } }
+    const document = renderSkillDocument(input)
+    expect(ok(document)).toEqual({ ...input, ignoredKeys: [] })
+    const [, frontmatter] = /^---\n([\s\S]*?)\n---$/m.exec(document)!
+    expect(parseYaml(frontmatter)).toEqual({ name: 'x', description, metadata: input.metadata })
+  })
+
+  it('reads an empty line in a folded block as a line break', () => {
+    const value = ok(['---', 'name: x', 'description: >-', '  one', '  two', '', '  three', '---'].join('\n'))
+    expect(value.description).toBe('one two\nthree')
   })
 
   it('reads a hand-written document: quotes, folded blocks and a body with fences', () => {

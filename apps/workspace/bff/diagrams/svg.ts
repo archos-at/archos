@@ -1,67 +1,10 @@
-/**
- * Reading an SVG that arrived from a browser, and writing back one we made.
- *
- * ## Why bytes from a client are parsed rather than trusted
- *
- * Diagrams are laid out in the BROWSER and filed by the BFF. That split is
- * forced: mermaid and excalidraw both need a DOM to lay out a graph, and there
- * is no browser in this deployment — `playwright-core` is a devDependency and
- * putting Chromium into the production image is a deployment decision nobody
- * has made. So the client produces the SVG and the server admits it.
- *
- * The trust posture is the same one every upload already has: an authenticated
- * user's browser sent bytes, and the server stores them under that user's
- * authority. Saying so explicitly matters because it is easy to read "the
- * client rendered it" as "the server rendered it", and they are not the same
- * claim — nothing here can assert the SVG is a faithful drawing of the source
- * text beside it. What it CAN assert is that the file is inert.
- *
- * That assertion is worth making twice, because a stored SVG is served back to
- * browsers: an unvalidated one is stored XSS with a `documents` row and a
- * preview pane. So this module does both halves:
- *
- *   1. **Reject**, by name, anything a diagram has no business containing —
- *      `<script>`, `<foreignObject>`, `<style>`, `on*` handlers, and any
- *      reference that points outside the file. Named, because a caller and a
- *      test both need to know WHICH rule refused, and because a client that
- *      gets `unsupported-element` back can fix its renderer config.
- *   2. **Re-serialise from the parsed tree**, so what is stored is written by
- *      this file out of an allow-list, not copied from the request. Rule 1 is
- *      a deny-list and deny-lists are only ever as complete as the day they
- *      were written; rule 2 is what holds when rule 1 has a gap. Neither is
- *      redundant: without (1) a broken client fails silently and half-drawn,
- *      without (2) a spelling nobody thought of reaches the file.
- *   3. **Write the marking into what it serialises**, because this module is
- *      the only thing that produces the bytes a `.svg` is stored as, and a
- *      machine-drawn file that leaves the product has to say so in its own
- *      bytes — see {@link withDiagramMarking}.
- *
- * ## Why there is no XML library here
- *
- * There is no DOMParser in the Node runtime this route executes in, and adding
- * a parser dependency to read a file format we are about to narrow to twenty
- * elements is the wrong trade — a general parser's job is to accept, and this
- * one's job is to refuse. The scanner below therefore refuses everything it
- * does not explicitly understand, including DOCTYPE and entity declarations,
- * which is also what makes XXE and billion-laughs unrepresentable rather than
- * mitigated: there is no construct to declare an entity with.
- *
- * ## Why `<style>` is refused rather than sanitised
- *
- * A CSS parser would be a second place external references can hide (`@import`,
- * `url()`, `image-set()`), and the server would have to become a CSS engine to
- * know whether a rule is safe. It also would not help the PDF, which cannot
- * apply CSS at all. So the producer flattens computed styles onto presentation
- * attributes before it posts — `ui/features/diagrams/render-mermaid.ts` — and
- * a `<style>` block arriving here means the producer skipped that step. Failing
- * loudly at that point is the whole value: the alternative is a filed diagram
- * that renders correctly in the preview pane and blank in the PDF.
- */
+/** The bytes come from a browser and go back to browsers, so they are not trusted: what a diagram has no business containing is refused by name, and what is stored is written anew from the allow-list. */
+// A `<style>` element is refused because the PDF applies no CSS: `flattenComputedStyles` (`ui/features/diagrams/render-diagram.ts`) puts the styles onto attributes first.
 
 import {
-  DIAGRAM_SOURCE_FACTS,
   MAX_DIAGRAM_SVG_BYTES,
   MAX_DIAGRAM_SVG_DEPTH,
+  MAX_SOURCE_BYTES_BY_KIND,
   type DiagramSourceKind,
 } from './diagram-sources'
 
@@ -213,7 +156,6 @@ const ELEMENT_GEOMETRY: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 
 const METADATA_ELEMENT = 'metadata'
 const METADATA_KIND_ATTRIBUTE = 'data-diagram-source'
-export const STORED_METADATA_KIND_ATTRIBUTE = 'data-grid-diagram-source'
 
 const MARKING_TITLE_ELEMENT = 'title'
 const MARKING_DESC_ELEMENT = 'desc'
@@ -398,26 +340,7 @@ function parseElement(scanner: Scanner, depth: number): SvgElement {
   }
 }
 
-/**
- * Turn a `style="fill:#eee;stroke-width:2"` attribute into real attributes.
- *
- * The `<style>` ELEMENT is refused (see the module header: selectors, the
- * cascade and `@import` would make this a CSS engine). A style ATTRIBUTE is a
- * different object — a flat list of declarations on one element, with no
- * selector to resolve and no document to reach out of — so it is read rather
- * than dropped, and the reason is fidelity: mermaid puts real paint in there,
- * and dropping it files a diagram that previews grey and prints blank.
- *
- * Only declarations this module already allows as attributes survive, and each
- * value goes through the same refusal the attribute form does, so `fill:
- * url(https://…)` is refused in both spellings rather than in one.
- *
- * A declaration that collides with a real attribute on the same element wins,
- * because the serialiser keeps the LAST value for a name and these are appended
- * where the `style` attribute stood. That is CSS's own precedence — a style
- * declaration beats a presentation attribute — and it is the only piece of the
- * cascade implemented here, deliberately.
- */
+/** A declaration stands where the `style` attribute stood, and the last value of a name is the one kept: it beats an attribute before it. */
 function flattenStyleAttribute(elementName: string, style: string): SvgAttribute[] {
   const attributes: SvgAttribute[] = []
   for (const declaration of style.split(';')) {
@@ -547,7 +470,7 @@ function escapeAttribute(value: string): string {
 
 function keptAttributes(element: SvgElement): readonly SvgAttribute[] {
   if (element.name === METADATA_ELEMENT) {
-    const kind = diagramKindOf(element)
+    const kind = attributeOf(element, METADATA_KIND_ATTRIBUTE)
     return kind === undefined ? [] : [{ name: METADATA_KIND_ATTRIBUTE, value: kind }]
   }
   const geometry = ELEMENT_GEOMETRY.get(element.name)
@@ -632,24 +555,6 @@ export function withDiagramMarking(root: SvgElement, marking: DiagramMarking): S
   }
 }
 
-function diagramKindOf(metadata: SvgElement): string | undefined {
-  return (
-    attributeOf(metadata, METADATA_KIND_ATTRIBUTE) ??
-    attributeOf(metadata, STORED_METADATA_KIND_ATTRIBUTE)
-  )
-}
-
-export function diagramSourceOf(root: SvgElement): { kind: string; source: string } | null {
-  for (const child of root.children) {
-    if (child.kind !== 'element' || child.name !== METADATA_ELEMENT) continue
-    const kind = diagramKindOf(child)
-    if (!kind) continue
-    const source = child.children.map((node) => (node.kind === 'text' ? node.text : '')).join('')
-    return { kind, source }
-  }
-  return null
-}
-
 export interface DiagramSubmission {
   readonly svg: string
   readonly source: string
@@ -664,7 +569,7 @@ export interface AcceptedDiagram {
 
 export function acceptDiagram(submission: DiagramSubmission, marking: DiagramMarking): AcceptedDiagram {
   const sourceBytes = new TextEncoder().encode(submission.source).byteLength
-  const limit = DIAGRAM_SOURCE_FACTS[submission.sourceKind].maxSourceBytes
+  const limit = MAX_SOURCE_BYTES_BY_KIND[submission.sourceKind]
   if (sourceBytes > limit) {
     throw new DiagramSvgError('source-too-large', `${sourceBytes} > ${limit}`)
   }

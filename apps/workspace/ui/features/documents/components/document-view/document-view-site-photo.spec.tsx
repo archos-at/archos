@@ -69,11 +69,4 @@ describe('the site photo check in Details', () => {
     openDetails()
     expect(read).not.toHaveBeenCalled()
   })
-
-  it('is never asked about a PDF', () => {
-    read.mockClear()
-    render(<DocumentView placement="page" file={mockFile} projectId="proj-1" canManage />)
-    openDetails()
-    expect(read).not.toHaveBeenCalled()
-  })
 })

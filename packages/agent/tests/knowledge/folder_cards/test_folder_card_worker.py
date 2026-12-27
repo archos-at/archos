@@ -18,9 +18,17 @@ def quiet(monkeypatch):
     monkeypatch.setattr(queue, "QUIET_SECONDS", 0)
 
 
+DECISIONS = ("Bescheid 1.pdf", "Bescheid 2.pdf", "Bescheid 3.pdf")
+
+
 def _file(name, folder, summary="Ein Dokument."):
     factory.register_summary("proj", name, summary)
     factory.set_document_folder_path("proj", name, folder)
+
+
+def _refile(names, folder):
+    for name in names:
+        factory.set_document_folder_path("proj", name, folder)
 
 
 def _paths():
@@ -31,7 +39,7 @@ def _paths():
 def project(agent_db, bff, quiet):
     for name in ("BS-Gutachten.pdf", "Statik.pdf", "Schall.pdf"):
         _file(name, "Gutachten")
-    for name in ("Bescheid 1.pdf", "Bescheid 2.pdf", "Bescheid 3.pdf"):
+    for name in DECISIONS:
         _file(name, "Gutachten/Behörde")
     _file("Grundriss.pdf", "Pläne")
     bff.folders |= {("proj", "Gutachten"), ("proj", "Gutachten/Behörde"), ("proj", "Pläne")}
@@ -66,15 +74,6 @@ class TestHooks:
 
         assert _paths() == ["Alt"]
 
-    def test_a_folder_rewrite_marks_the_old_and_the_new_path(self, agent_db):
-        _file("Bescheid.pdf", "Alt/Sub")
-        for path in ("Alt", "Alt/Sub"):
-            queue.drop("proj", path)
-
-        factory.rewrite_document_folder_paths("proj", "Alt", "Neu")
-
-        assert _paths() == ["Alt", "Neu", "Neu/Sub"]
-
     def test_an_ingest_names_the_organization(self, agent_db, quiet):
         from agent.common.cost_tracking import BudgetSnapshot
         from agent.common.cost_tracking import track_llm_costs
@@ -94,14 +93,6 @@ class TestHooks:
 
     def test_no_known_organization_marks_nothing(self, agent_db, folder_cards_flag, monkeypatch):
         monkeypatch.setattr("agent.knowledge.folder_cards.organization_for", lambda collection: None)
-
-        _file("Bescheid.pdf", "Behörde")
-
-        assert _paths() == []
-
-    def test_the_env_var_is_no_longer_read(self, agent_db, folder_cards_flag, monkeypatch):
-        monkeypatch.setenv("FOLDER_CARDS", "on")
-        folder_cards_flag.off(ORG)
 
         _file("Bescheid.pdf", "Behörde")
 
@@ -263,6 +254,19 @@ class TestBuildCollection:
         assert [prompt.split("\n")[1] for prompt in model.calls].count("Gutachten/Behörde") == 1
         assert "Gutachten/Behörde" in _paths()
 
+    async def test_a_document_filed_after_the_run_read_the_collection_keeps_its_folder_dirty(self, project):
+        def reply(prompt):
+            if prompt.split("\n")[1] == "Gutachten/Behörde":
+                _file("Lageplan.pdf", "Gutachten")
+            return _abstracts(prompt)
+
+        model = FakeModel(reply)
+
+        await _run(model)
+
+        assert "Lageplan.pdf" not in model.calls[-1]
+        assert _paths() == ["Gutachten"]
+
 
 class TestAFailedFolder:
     @staticmethod
@@ -420,6 +424,42 @@ class TestReconcile:
         assert queue.collections_due_for_reconcile(worker.RECONCILE_EVERY_SECONDS) == []
 
 
+class TestAFailedRead:
+    @pytest.fixture
+    def unreadable(self, monkeypatch):
+        from agent.knowledge.document_metadata_store import DocumentMetadataStore
+
+        def _down(*_args):
+            raise RuntimeError("database is down")
+
+        return lambda: monkeypatch.setattr(DocumentMetadataStore, "_row_to_document", _down)
+
+    async def test_a_build_deletes_no_card(self, project, unreadable):
+        await _run(FakeModel(_abstracts))
+        cards = dict(project.cards)
+        queue.mark("proj", ["Gutachten"], ORG)
+        unreadable()
+
+        with pytest.raises(RuntimeError, match="database is down"):
+            await _run(FakeModel(_abstracts))
+
+        assert cards and project.cards == cards
+        assert "Gutachten" in _paths()
+
+    async def test_a_reconcile_marks_no_folder_for_deletion(self, project, unreadable):
+        await _run(FakeModel(_abstracts))
+        unreadable()
+
+        with pytest.raises(RuntimeError, match="database is down"):
+            worker.reconcile_collection("proj", ORG)
+
+        assert _paths() == []
+
+
+def _dropped(project) -> set[str]:
+    return {path for op, _collection, path, _detail in project.points if op == "delete"}
+
+
 class TestTheQdrantPoint:
     async def test_every_card_the_bff_accepted_gets_its_point_with_the_written_card(self, project):
         await _run(FakeModel(_abstracts))
@@ -437,6 +477,59 @@ class TestTheQdrantPoint:
         await _run(FakeModel(_abstracts))
 
         assert ("proj", "Gutachten/Behörde") not in {(c, p) for _op, c, p, _d in project.points}
+
+    async def test_a_folder_that_left_the_collection_loses_its_point_and_those_below_it(self, project):
+        await _run(FakeModel(_abstracts))
+        project.folders -= {("proj", "Gutachten"), ("proj", "Gutachten/Behörde")}
+        queue.mark("proj", ["Gutachten"], ORG)
+
+        await _run(FakeModel(_abstracts))
+
+        assert _dropped(project) == {"Gutachten", "Gutachten/Behörde"}
+        assert queue.carded_folders("proj") == set()
+
+    async def test_the_nightly_reconcile_drops_a_point_no_run_dropped(self, project):
+        await _run(FakeModel(_abstracts))
+        project.folders.discard(("proj", "Gutachten/Behörde"))
+
+        worker.reconcile_collection("proj", ORG)
+
+        assert _dropped(project) == {"Gutachten/Behörde"}
+
+    async def test_a_point_that_could_not_be_dropped_is_tried_again(self, project, monkeypatch):
+        await _run(FakeModel(_abstracts))
+        project.folders.discard(("proj", "Gutachten/Behörde"))
+        with monkeypatch.context() as down:
+            down.setattr(worker, "_drop_point", lambda collection, path: False)
+            worker.reconcile_collection("proj", ORG)
+
+        worker.reconcile_collection("proj", ORG)
+
+        assert _dropped(project) == {"Gutachten/Behörde"}
+
+    async def test_a_renamed_folder_takes_its_point_along_without_a_model_call(self, project):
+        await _run(FakeModel(_abstracts))
+        project.rename("proj", "Gutachten/Behörde", "Gutachten/Baubehörde")
+        _refile(DECISIONS, "Gutachten/Baubehörde")
+        queue.drop("proj", "Gutachten")
+        model = FakeModel(_abstracts)
+
+        await _run(model)
+
+        assert model.calls == []
+        assert _dropped(project) == {"Gutachten/Behörde"}
+        assert project.points[-1][:3] == ("put", "proj", "Gutachten/Baubehörde")
+
+    async def test_a_folder_renamed_in_case_only_keeps_the_point_both_names_share(self, project):
+        await _run(FakeModel(_abstracts))
+        project.rename("proj", "Gutachten/Behörde", "Gutachten/BEHÖRDE")
+        _refile(DECISIONS, "Gutachten/BEHÖRDE")
+        queue.drop("proj", "Gutachten")
+
+        await _run(FakeModel(_abstracts))
+
+        assert _dropped(project) == set()
+        assert project.points[-1][:3] == ("put", "proj", "Gutachten/BEHÖRDE")
 
     def test_a_point_that_cannot_be_written_never_fails_the_card(self, monkeypatch, caplog):
         from agent.knowledge import factory as knowledge_factory

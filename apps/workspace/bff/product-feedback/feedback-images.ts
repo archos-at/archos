@@ -6,11 +6,11 @@ import { unified } from 'unified'
 import { BadRequestError } from '@/lib/api/errors'
 import type { PosthogSupportConfig } from '@/lib/posthog-support/types'
 import { PRODUCT_FEEDBACK_IMAGES_MAX } from './types'
+import { isUuid } from '@/lib/ids'
 
 export const FEEDBACK_IMAGE_PATH = '/api/feedback/images/'
 export const TEAM_IMAGE_PATH = '/api/feedback/team-images/'
 
-const GUID_ONLY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const OWN_IMAGE = /^\/api\/feedback\/images\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i
 const IMAGE_LINK =
   /(?<!!)\[([^\]]*)\]\((https?:\/\/[^/\s()]+)\/api\/feedback\/images\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\)/gi
@@ -23,7 +23,7 @@ export function feedbackImagePath(mediaId: string): string {
 }
 
 export function isFeedbackImageId(value: string): boolean {
-  return GUID_ONLY.test(value)
+  return isUuid(value)
 }
 
 function parse(markdown: string): Root {

@@ -1,0 +1,14 @@
+---
+# area: general
+# date: 2026-12-22
+fixes:
+  - >
+    When your sign-in has expired while you save or upload something, the page
+    now says that you are signed out and opens the sign-in in a new tab. What
+    you typed stays, and the save goes through once you are back.
+  - >
+    When our server does not answer, a notice says so as soon as you open
+    another page. The page opens by itself once the server is back.
+  - >
+    Without a connection, a jump to the project settings, a chat or the open
+    points keeps the page you have open instead of an empty placeholder.

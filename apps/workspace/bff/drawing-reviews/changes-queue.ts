@@ -3,7 +3,8 @@ import { v5 as uuidv5 } from 'uuid'
 import type { DbExecutor } from '@/lib/db/executor'
 import type { PickedPoints } from '@/lib/db/schema/revision-comparisons'
 import { withTenant } from '@/lib/db/tenant-context'
-import { insertJobIfAbsent } from '@/lib/jobs-queue/repository'
+import { enqueueJobIfAbsent } from '@/lib/jobs-queue/enqueue'
+import type { insertJobIfAbsent } from '@/lib/jobs-queue/repository'
 import { BFF_JOB_PRIORITY, type RevisionChangesPayload, type RevisionTell } from '@/lib/jobs-queue/types'
 
 export interface RevisionChangesRequest {
@@ -17,7 +18,7 @@ export interface RevisionChangesRequest {
   tell?: RevisionTell
 }
 
-export type RevisionChangesJob = Parameters<typeof insertJobIfAbsent>[0]
+export type RevisionChangesJob = Parameters<typeof enqueueJobIfAbsent>[0]
 
 export interface PickedPage {
   page: number
@@ -45,18 +46,14 @@ export function planRevisionChanges(request: RevisionChangesRequest, picked: Pic
   return {
     kind: 'revision_changes',
     organizationId: request.organizationId,
-    priority: BFF_JOB_PRIORITY.bulk,
+    priority: picked ? BFF_JOB_PRIORITY.interactive : BFF_JOB_PRIORITY.bulk,
     jobId: revisionChangesJobId(payload, picked),
     payload,
   }
 }
 
-export function insertRevisionChanges(job: RevisionChangesJob, executor: DbExecutor): Promise<boolean> {
-  return insertJobIfAbsent(job, executor)
-}
-
-export async function queueRevisionChanges(job: RevisionChangesJob): Promise<boolean> {
-  return withTenant({ organizationId: job.organizationId }, () => insertJobIfAbsent(job))
+export async function queueRevisionChanges(job: RevisionChangesJob, executor?: DbExecutor): Promise<boolean> {
+  return withTenant({ organizationId: job.organizationId }, () => enqueueJobIfAbsent(job, executor))
 }
 
 export const TOLD_WITHOUT_NUMBERS_AFTER_MS = 10 * 60_000

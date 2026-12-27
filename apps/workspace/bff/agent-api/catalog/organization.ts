@@ -10,19 +10,22 @@ import {
   modelSearchQuerySchema,
   orgInstructionsSchema,
   orgSettingsPutSchema,
-  patchOrgMemorySchema,
   usageNoticeQuerySchema,
   usageQuerySchema,
   webSearchPutSchema,
   zdrPutSchema,
 } from '@/lib/organizations/organization-wire'
-import { listOrganizationMemoryQuerySchema } from '@/lib/projects/project-memory-wire'
+import { listOrganizationMemoryQuerySchema, patchMemorySchema } from '@/lib/projects/project-memory-wire'
 import { decideConventionBodySchema } from '@/lib/office-conventions/office-conventions-wire'
 import { createRoleSchema, updateRoleSchema } from '@/lib/authz/role-wire'
 import { createCredentialSchema, providerModeSchema } from '@/lib/llm-credentials/credential-wire'
 import { uploadScreeningPolicySchema } from '@/lib/upload-screening/policy'
 import type { AgentOperation } from '../operation'
-import { PRODUCT_NAME } from '@/lib/brand'
+import { organizationCadReports } from './organization-cad-reports'
+import { organizationCadUpdates } from './organization-cad-updates'
+import { organizationComputers } from './organization-computers'
+import { organizationModelSharing } from './organization-model-sharing'
+import { CONTACT_EMAIL, PRODUCT_NAME } from '@/lib/brand'
 
 const memoryParams = z.object({
   itemId: z.string().describe('The organization memory item id, from memory-get `scope: organization`.'),
@@ -52,7 +55,7 @@ export const organizationOperations = [
     summary: 'List the organization’s members',
     description:
       'Every active member of the organization with user id, email and display name, read from the identity provider. ' +
-      'Organization admins only. Use the user ids for the userId filter of organization-get `view: download-log`.',
+      'Organization and budget admins only. Use the user ids for the userId filter of organization-get `view: download-log`.',
     method: 'GET',
     path: '/api/organization/members',
     load: () => import('@/app/api/organization/members/route'),
@@ -174,6 +177,7 @@ export const organizationOperations = [
       'Needs org:settings:manage. The block applies to every member’s answers, so read the current text with ' +
       'organization-settings-get `view: instructions` and edit it rather than overwriting it blindly.',
     method: 'PUT',
+    destructive: true,
     path: '/api/organization/instructions',
     body: orgInstructionsSchema,
     load: () => import('@/app/api/organization/instructions/route'),
@@ -231,7 +235,7 @@ export const organizationOperations = [
     method: 'PATCH',
     path: '/api/organization/memory/[itemId]',
     params: memoryParams,
-    body: patchOrgMemorySchema,
+    body: patchMemorySchema,
     idempotent: true,
     load: () => import('@/app/api/organization/memory/[itemId]/route'),
   },
@@ -408,7 +412,7 @@ export const organizationOperations = [
     summary: 'Read the LLM budgets',
     description:
       'Daily and monthly limits (credits, or tokens for an organization on its own key) for the organization and the ' +
-      'caller; budget admins also get every member and project limit. Change with organization-change `act: budget-set`, remove a ' +
+      'caller; budget admins also get every member and project limit, and the id and name of each project a limit can be set for. Change with organization-change `act: budget-set`, remove a ' +
       'member or project limit with organization-change `act: budget-remove`.',
     method: 'GET',
     path: '/api/organization/budgets',
@@ -472,8 +476,8 @@ export const organizationOperations = [
     domain: 'organization',
     summary: 'Read storage usage and quota',
     description:
-      'How much storage the organization uses against its quota. Any member may read; the quota itself is set by the ' +
-      'platform operator and cannot be changed here. Read this when an upload is refused.',
+      'How much storage the organization uses against its quota. Any member may read; the quota itself is set by ' +
+      `the provider of the office’s workspace (${CONTACT_EMAIL}) and cannot be changed here. Read this when an upload is refused.`,
     method: 'GET',
     path: '/api/organization/storage',
     load: () => import('@/app/api/organization/storage/route'),
@@ -528,6 +532,10 @@ export const organizationOperations = [
     sensitivity: 'control',
     load: () => import('@/app/api/organization/confidential-release/route'),
   },
+  ...organizationModelSharing,
+  ...organizationComputers,
+  ...organizationCadUpdates,
+  ...organizationCadReports,
   {
     name: 'organization-deleted-folder-content-get',
     domain: 'organization',
@@ -558,7 +566,7 @@ export const organizationOperations = [
     domain: 'organization',
     summary: 'Read the download log',
     description:
-      'Who took which document out, newest first, filtered by user, document, kind and day range (UTC, YYYY-MM-DD), ' +
+      'Who took which document out, newest first, filtered by user, document, kind and day range (YYYY-MM-DD, days where the office is), ' +
       'paged by cursor (pass the cursor of the previous page). Needs org:downloads:view. Every read is recorded in the ' +
       'audit trail. Rows in folders the caller may not read come without document and folder names. User ids come ' +
       'from people-list `of: organization`.',

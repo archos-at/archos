@@ -133,16 +133,17 @@ async def run_law_lookup_from_turn(case: Case, upstream: Upstream) -> Result:
 async def run_law_lookup(
     case: Case, upstream: Upstream, turn_record: dict[str, Any] | None = None, uses: tuple = ()
 ) -> Result:
+    from public_sources.client import SourceClient
+
     from agent.knowledge.law_lookup import LawLookupToolConfig
     from agent.knowledge.law_lookup import law_lookup
-    from agent.knowledge.law_lookup.client import SourceClient
     from nat.builder.function import LambdaFunction  # noqa: TID251
 
     config = LawLookupToolConfig(source="at-ris", tool_name=TOOL_NAME, ingest_into_knowledge=False)
     transport = upstream.transport()
 
-    def _client(law, **kwargs):
-        return SourceClient(law, **kwargs, transport=transport, max_retries=1)
+    def _client(source, **kwargs):
+        return SourceClient(source, **kwargs, transport=transport, max_retries=1)
 
     _reset_shared_cache()
     upstream.requested.clear()

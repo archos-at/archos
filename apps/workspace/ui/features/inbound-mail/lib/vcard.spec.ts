@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { contactCard } from './vcard'
 import { PRODUCT_NAME } from '@/lib/brand'

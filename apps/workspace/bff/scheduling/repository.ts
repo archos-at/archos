@@ -3,6 +3,7 @@ import { and, eq, isNull, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withPlatformAccess } from '@/lib/db/tenant-context'
 import { taskDefinitions, type TaskDefinition } from '@/lib/db/schema/task-model'
+import { atInstant } from '@/lib/db/predicates'
 
 export interface DueAdvance {
   nextRunAt: Date | null
@@ -26,7 +27,7 @@ export async function advanceDueDefinition(
           eq(taskDefinitions.id, definitionId),
           eq(taskDefinitions.organizationId, organizationId),
           eq(taskDefinitions.enabled, true),
-          sql`date_trunc('milliseconds', ${taskDefinitions.nextRunAt}) = date_trunc('milliseconds', ${dueAt.toISOString()}::timestamptz)`,
+          atInstant(taskDefinitions.nextRunAt, dueAt),
         ),
       )
       .limit(1)

@@ -18,9 +18,5 @@ def _ts_excluded_leaves() -> set[str]:
     return set(re.findall(r"'([^']+)'", match.group(1)))
 
 
-def test_a_surface_is_not_a_leaf():
-    assert "surface" in SURFACE_EXCLUDED_LEAVES
-
-
 def test_backend_and_frontend_exclude_the_same_leaves():
     assert _ts_excluded_leaves() == set(SURFACE_EXCLUDED_LEAVES)

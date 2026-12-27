@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { FOLD_COUNT_PX, layOutChangeLabels, TOUCH_PX, type LabelLayout, type LabelSpot, type MarkToLay, type PxBox } from './change-mark-layout'
 

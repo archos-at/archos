@@ -2,48 +2,21 @@
 
 import type { JSX } from 'react'
 import { Lock, LockOpen, PauseCircle, PlayCircle } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import { projectsCopy } from '@/i18n/namespaces/projects'
-import type { ProjectLifecycleView } from '@/lib/projects/project-status'
-import { useCurrentProject } from '../lib/current-project'
+import { useCurrentProject, type CurrentProject } from '../lib/current-project'
 import { useProjectLifecycle } from '../lib/use-project-lifecycle'
 
-export function ProjectStatusBanner(): JSX.Element | null {
+export function ProjectStatusBanner(): JSX.Element {
   const project = useCurrentProject()
-  if (!project || project.status === 'active') return null
-  const lifecycle: ProjectLifecycleView = project.lifecycle ?? {
-    status: project.status,
-    pausedAt: null,
-    closedAt: project.closedAt,
-    closedOutcome: null,
-    suggestedOutcome: null,
-    endedOn: null,
-    startedOn: null,
-    suggestedEndedOn: null,
-  }
-  return (
-    <StatusBanner
-      projectId={project.id}
-      lifecycle={lifecycle}
-      readsBecauseClosed={project.readsBecauseClosed}
-      canChangeStatus={project.canChangeStatus ?? false}
-    />
-  )
+  return <Arrival>{project && project.status !== 'active' && <StatusBanner project={project} />}</Arrival>
 }
 
-function StatusBanner({
-  projectId,
-  lifecycle,
-  readsBecauseClosed,
-  canChangeStatus,
-}: {
-  projectId: string
-  lifecycle: ProjectLifecycleView
-  readsBecauseClosed: boolean
-  canChangeStatus: boolean
-}): JSX.Element {
+function StatusBanner({ project }: { project: CurrentProject }): JSX.Element {
+  const { id: projectId, lifecycle, readsBecauseClosed, canChangeStatus } = project
   const t = useTranslations(projectsCopy)
   const { locale } = useLocale()
   const controls = useProjectLifecycle({ projectId, lifecycle })

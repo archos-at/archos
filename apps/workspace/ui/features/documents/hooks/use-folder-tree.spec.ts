@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@/test-utils'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
-import type { FileItem, FolderItem } from '../file-types'
+import type { FolderItem } from '../file-types'
 import { useFolderTree } from './use-folder-tree'
 
 const toastSuccess = vi.fn()
@@ -24,9 +24,9 @@ describe.each([
   const onSelectFolder = vi.fn()
   const calls: Array<{ method: string; path: string; body: unknown }> = []
 
-  const render = (files: readonly FileItem[] = []) =>
+  const render = () =>
     renderHook(() =>
-      useFolderTree({ foldersUrl, files, selectedFolderId: null, onSelectFolder, reloadFiles })
+      useFolderTree({ foldersUrl, selectedFolderId: null, onSelectFolder, reloadFiles })
     )
 
   const record = async (request: Request) => {
@@ -203,6 +203,30 @@ describe.each([
     expect(toastError).toHaveBeenLastCalledWith('“Planung” already has a folder named “Bestand”.')
   })
 
+  it('says a create, a rename, a description or a delete failed when the network is down, and changes nothing', async () => {
+    server.use(
+      http.post(foldersUrl, () => HttpResponse.error()),
+      http.patch(`${foldersUrl}/:id`, () => HttpResponse.error()),
+      http.delete(`${foldersUrl}/:id`, () => HttpResponse.error())
+    )
+    const { result } = render()
+    await waitFor(() => expect(result.current.folders).toHaveLength(2))
+
+    await act(async () => {
+      expect(await result.current.create('Neu')).toBe(false)
+      expect(await result.current.rename('f-2', 'Bestand')).toBe(false)
+      expect(await result.current.describe('f-2', 'Nur Bestand')).toBe(false)
+    })
+    expect((await removeAnswering(result, 'f-1', true)).removed).toBe(false)
+    expect(toastError.mock.calls.flat()).toEqual([
+      expect.stringMatching(/not create folder/),
+      expect.stringMatching(/could not be renamed/),
+      expect.stringMatching(/description could not be saved/),
+      expect.stringMatching(/could not be deleted/),
+    ])
+    expect(result.current.folders).toEqual(FOLDERS)
+  })
+
   it('says a folder only readable is why, not „please try again"', async () => {
     server.use(http.patch(`${foldersUrl}/:id`, () => HttpResponse.json({ error: 'Forbidden' }, { status: 403 })))
     const { result } = render()
@@ -253,8 +277,7 @@ describe.each([
   })
 
   it('asks before deleting, and says the documents are re-filed rather than deleted', async () => {
-    const inside = { id: 'd-1', folderId: 'f-1' } as FileItem
-    const { result } = render([inside])
+    const { result } = render()
     await waitFor(() => expect(result.current.folders).toHaveLength(2))
 
     const { question, removed } = await removeAnswering(result, 'f-1', true)
@@ -298,7 +321,7 @@ describe('useFolderTree over a shelf with a Papierkorb', () => {
   const reloadFiles = vi.fn().mockResolvedValue(undefined)
   const render = () =>
     renderHook(() =>
-      useFolderTree({ foldersUrl, files: [], selectedFolderId: null, onSelectFolder: vi.fn(), reloadFiles, binHref })
+      useFolderTree({ foldersUrl, selectedFolderId: null, onSelectFolder: vi.fn(), reloadFiles, binHref })
     )
 
   beforeEach(() => {

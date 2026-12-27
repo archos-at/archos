@@ -23,18 +23,7 @@ import type {
   CitationReasonTotal,
 } from './citation-types'
 
-export type {
-  CitationDailyPoint,
-  CitationDefectSample,
-  CitationExportBundle,
-  CitationExportTurn,
-  CitationFinding,
-  CitationFindingId,
-  CitationHealthSnapshot,
-  CitationKindTotal,
-  CitationOrganizationTotal,
-  CitationReasonTotal,
-} from './citation-types'
+export type { CitationKindTotal, CitationOrganizationTotal, CitationReasonTotal } from './citation-types'
 export { buildFindings, findOrganizationOutlier } from './citation-findings'
 
 export async function recordCitationEvents(events: NewCitationEvent[]): Promise<number> {

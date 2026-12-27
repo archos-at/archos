@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { getCached, setCached } from '@/lib/cache'
+import { incrementCounter } from '@/lib/cache'
 import { CHAT_TURN_DEADLINE_SECONDS } from '../agent-asks/ask-wire'
 import type { AgentPrincipal } from './principal'
 
@@ -17,7 +17,7 @@ export const LOOK_WINDOW_MS = 5 * 60 * 1000
 
 export const TURN_LOOKS_KEPT_MS = CHAT_TURN_DEADLINE_SECONDS * 1000
 
-const NOTHING_SPENT: LooksSpent = { looks: 0, pages: 0, sheets: 0, regions: 0 }
+const COUNTED = ['looks', 'pages', 'sheets', 'regions'] as const satisfies readonly (keyof LooksSpent)[]
 
 export function lookBudgetKey(principal: AgentPrincipal, now: number = Date.now()): string {
   const organizationId = principal.session.organizationId
@@ -46,14 +46,29 @@ export function looksKeptMsOf(principal: AgentPrincipal): number {
   return lookPeriodOf(principal) === 'turn' ? TURN_LOOKS_KEPT_MS : LOOK_WINDOW_MS
 }
 
-export async function looksSpent(principal: AgentPrincipal, now: number): Promise<LooksSpent & { readonly period: LookPeriod }> {
-  const spent = await getCached(lookBudgetKey(principal, now), looksKeptMsOf(principal), async () => NOTHING_SPENT)
-  return { ...spent, period: lookPeriodOf(principal) }
+export interface TakenLook {
+  readonly key: string
+  readonly keptMs: number
+  readonly before: LooksSpent & { readonly period: LookPeriod }
 }
 
-export async function keepLooksSpent(principal: AgentPrincipal, now: number, body: unknown): Promise<void> {
-  const spent = spentOf(body)
-  if (spent) await setCached(lookBudgetKey(principal, now), spent, looksKeptMsOf(principal))
+export async function takeLook(principal: AgentPrincipal, now: number): Promise<TakenLook> {
+  const key = lookBudgetKey(principal, now)
+  const keptMs = looksKeptMsOf(principal)
+  const [looks, pages, sheets, regions] = await Promise.all(
+    COUNTED.map(async (name) => (await incrementCounter(`${key}:${name}`, name === 'looks' ? 1 : 0, keptMs)) ?? 0),
+  )
+  return { key, keptMs, before: { looks: Math.max(0, looks - 1), pages, sheets, regions, period: lookPeriodOf(principal) } }
+}
+
+export async function settleLook({ key, keptMs, before }: TakenLook, body: unknown): Promise<void> {
+  const after = spentOf(body) ?? before
+  await Promise.all(
+    COUNTED.map(async (name) => {
+      const more = after[name] - before[name] - (name === 'looks' ? 1 : 0)
+      if (more !== 0) await incrementCounter(`${key}:${name}`, more, keptMs)
+    }),
+  )
 }
 
 const SPAN_KEYS: Readonly<Record<string, string>> = {

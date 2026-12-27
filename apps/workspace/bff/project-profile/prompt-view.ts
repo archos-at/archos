@@ -1,12 +1,6 @@
-import { findProjectProfile, findProjectProfileInOrg, findProjectPromptView } from '@/lib/projects/repository'
-import { contextForPage } from '@/lib/base-knowledge/context/service'
-import { profileAsTheLawShows } from '@/lib/project-intake/derivation-view'
-import { projectIntakeDefinitionV1 } from './intake-definition'
-import { loadDocumentRolesPromptSection } from '@/lib/document-roles/prompt-loader'
-import { loadUnreadableDocumentsSection } from './unreadable-section'
+import { findProjectProfile } from '@/lib/projects/repository'
 import { getCached, invalidateCached } from '@/lib/cache'
 import { buildProjectBriefView } from './brief-view'
-import { normalizeLegacyProfile, normalizeLegacyPromptView } from './legacy-names'
 import { isValidFederalStateToken } from './intake-conditions'
 import { ProjectProfileSchema } from './types'
 import type {
@@ -28,39 +22,12 @@ const promptViewCacheKey = (projectId: string, organizationId: string | null | u
 const federalStateCacheKey = (projectId: string, organizationId: string | null | undefined) =>
   `federal-state:${organizationId ?? ANONYMOUS_TENANT}:${projectId}`
 
-export async function loadProjectPromptView(
-  projectId: string | undefined,
-  organizationId: string | null | undefined
+export function cachedProjectPromptView(
+  projectId: string,
+  organizationId: string | null | undefined,
+  build: () => Promise<string | null>
 ): Promise<string | null> {
-  if (!projectId) return null
-
-  const build = async (): Promise<string | null> => {
-    const [stored, documents] = await Promise.all([
-      storedViewAsTheLawShows(projectId, organizationId),
-      loadDocumentRolesPromptSection(projectId, organizationId),
-    ])
-    const combined = [stored ? normalizeLegacyPromptView(stored).trim() : null, documents]
-      .filter(Boolean)
-      .join('\n\n')
-      .trim()
-    return combined || null
-  }
-
-  const [view, unreadable] = await Promise.all([
-    getCached(promptViewCacheKey(projectId, organizationId), PROMPT_VIEW_CACHE_TTL_MS, build),
-    loadUnreadableDocumentsSection(projectId, organizationId),
-  ])
-  return [view, unreadable].filter(Boolean).join('\n\n') || null
-}
-
-async function storedViewAsTheLawShows(projectId: string, organizationId: string | null | undefined): Promise<string | null> {
-  const stored = await findProjectPromptView(projectId, organizationId)
-  if (!organizationId || !stored) return stored
-  const [{ gate }, state] = await Promise.all([contextForPage(organizationId, projectId), findProjectProfileInOrg(projectId, organizationId)])
-  if (!state) return stored
-  const profile = normalizeLegacyProfile(state.profile) as ProjectProfile
-  const shown = profileAsTheLawShows(profile, projectIntakeDefinitionV1, gate.state)
-  return shown === profile ? stored : buildProjectPromptView(shown)
+  return getCached(promptViewCacheKey(projectId, organizationId), PROMPT_VIEW_CACHE_TTL_MS, build)
 }
 
 export async function invalidateProjectPromptViewCache(
@@ -203,10 +170,11 @@ function contestedLines(profile: ProjectProfile): string[] {
     ...Object.entries(profile.assumptions).map(([key, assumption]) => ({ key, ...assumption })),
   ]
   return entries
-    .filter((entry) => (entry.alternatives?.length ?? 0) > 0)
+    .map((entry) => ({ ...entry, alternatives: entry.alternatives ?? [] }))
+    .filter((entry) => entry.alternatives.length > 0)
     .sort((a, b) => a.key.localeCompare(b.key))
     .map((entry) => {
-      const alternatives = (entry.alternatives ?? []).map((alternative) => {
+      const alternatives = entry.alternatives.map((alternative) => {
         const source = documentSource(alternative.evidence)
         return ` | alternativ: ${formatPromptValue(alternative.value)}${source ? ` (${source})` : ''}`
       })

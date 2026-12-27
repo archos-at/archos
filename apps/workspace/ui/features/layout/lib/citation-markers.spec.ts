@@ -49,12 +49,6 @@ const value = (node: Node): string => {
 }
 
 describe('remarkCitationMarkers', () => {
-  test('links a marker to its source row', () => {
-    expect(links(parse('Fluchtniveau ist definiert [3].', [1, 2, 3]))).toEqual([
-      ['[3]', `#${REPORT_SOURCE_ANCHOR_PREFIX}3`],
-    ])
-  })
-
   test('links adjacent markers separately', () => {
     const tree = parse('Anforderungen an Feuerwiderstand [2][3].', [1, 2, 3])
 

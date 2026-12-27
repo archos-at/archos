@@ -46,8 +46,6 @@ export const startBinEntryRunSchema = z
   })
 export type StartBinEntryRun = z.input<typeof startBinEntryRunSchema>
 
-export const binEntryRunParamsSchema = z.object({ runId: z.guid() })
-
 const refusalSchema = z.object({ folderId: z.string(), reason: z.enum(BIN_ENTRY_REFUSALS) })
 
 export const binEntryRunSchema = z.object({

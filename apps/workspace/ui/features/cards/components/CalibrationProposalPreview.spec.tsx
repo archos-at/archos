@@ -60,7 +60,7 @@ vi.mock('@/features/chat/store', () => {
   useChatStore.getState = () => state
   return { useChatStore }
 })
-vi.mock('@/features/chat/hooks/use-project-facts', () => ({
+vi.mock('@/hooks/use-project-facts', () => ({
   invalidateProjectFacts: vi.fn(),
   useProjectFacts: () => null,
 }))

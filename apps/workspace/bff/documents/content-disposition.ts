@@ -3,6 +3,7 @@ function sanitizeFilename(raw: string): string {
     .replace(/[\r\n"]/g, '')
     .trim()
     .slice(0, 255)
+    .replace(/[\uD800-\uDBFF]$/, '')
   return cleaned || 'download'
 }
 

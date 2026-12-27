@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { foldForScreening, screenUploadName } from './name-screen'
 import {

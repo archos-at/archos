@@ -69,7 +69,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
 
 export default function SkillEditorPreviewPage(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main
         data-testid="skill-editor-preview"
         className="text-foreground mx-auto flex w-full max-w-[680px] flex-col gap-8 p-6"

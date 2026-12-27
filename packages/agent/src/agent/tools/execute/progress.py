@@ -28,7 +28,7 @@ SLOT_PREFIX = "file-run:"
 
 HELD_PLAN = "execute_plan"
 
-INPUT_PREFIX = f"{WORKSPACE}in/"
+READ_ONLY_PREFIXES = tuple(f"{WORKSPACE}{mount}/" for mount in ("in", "skills", "design"))
 
 MAX_NAME_CHARS = 120
 
@@ -51,6 +51,8 @@ REASON_NOT_WRITTEN = "not_written"
 _READ_CALL = re.compile(r"readFile\w*\(\s*$")
 
 _WRITE_CALL = re.compile(r"(?:writeFile|appendFile)\w*\(\s*$")
+
+_SAVED_NAME = re.compile(r"""\.save\(\s*(["'`])([^"'`$\n/]+\.[A-Za-z0-9]{1,5})\1""")
 
 _ASSIGNED = re.compile(r"(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*$")
 
@@ -103,9 +105,13 @@ def _named_paths(code: str) -> list[tuple[str, str]]:
     template = [
         (match.start(), _TEMPLATE_PART.sub(UNNAMED_PART, match.group(1))) for match in _TEMPLATE_PATH.finditer(code)
     ]
-    return [
-        (path, _role(code, start)) for start, path in sorted(literal + template) if not path.startswith(INPUT_PREFIX)
+    saved = [(match.start(), f"{WORKSPACE}{match.group(2)}", WRITE) for match in _SAVED_NAME.finditer(code)]
+    pathed = [
+        (start, path, _role(code, start))
+        for start, path in literal + template
+        if not path.startswith(READ_ONLY_PREFIXES)
     ]
+    return [(path, role) for _, path, role in sorted(pathed + saved)]
 
 
 def plan_run(code: str, existing: Container[str]) -> RunPlan:

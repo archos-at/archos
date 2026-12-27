@@ -5,7 +5,7 @@ import { INTAKE_READY } from '@/app/dev/_fixtures/project-intake'
 import type { ProjectIntakeClient } from '@/lib/project-intake/client'
 import { useSetupProgressStore } from '@/components/shell/setup-progress'
 import type { IntakeSetupSessionProps } from './intake-setup'
-import { ProjectSetupSheet } from './setup-sheet'
+import { ProjectSetupWindow } from './setup-sheet'
 import type { SetupStepId, SetupStepProps } from './steps/types'
 
 const address = vi.hoisted(() => {
@@ -52,7 +52,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf',
       acceptedMimeTypes: ['application/pdf'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -102,7 +101,7 @@ const client = {
 }
 
 const sheet = () => (
-  <ProjectSetupSheet
+  <ProjectSetupWindow
     projectId="p1"
     projectName="Haus am See"
     collectionName="proj_1"
@@ -112,7 +111,7 @@ const sheet = () => (
   />
 )
 
-const kept = () => useSetupProgressStore.getState().shown?.progress.step
+const kept = () => useSetupProgressStore.getState().published.p1?.step
 const rail = () => screen.getByRole('navigation', { name: 'Steps of the setup' })
 
 let pushState: ReturnType<typeof vi.spyOn>
@@ -125,8 +124,8 @@ beforeEach(() => {
     push(...args)
     address.notify()
   })
-  useSetupProgressStore.setState({ shown: null })
-  client.get.mockResolvedValue({ ...INTAKE_READY, setupStep: 'questions' })
+  useSetupProgressStore.setState({ published: {} })
+  client.get.mockResolvedValue({ ...INTAKE_READY, mode: 'closing', setupStep: 'questions' })
   client.saveStep.mockImplementation(async (_project, step) => step)
 })
 

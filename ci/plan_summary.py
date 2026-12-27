@@ -4,7 +4,7 @@ import json
 import os
 import sys
 
-TIER_ORDER = ("backend", "workspace", "site", "infra", "packages", "sast")
+TIER_ORDER = ("backend", "workspace", "site", "cms", "infra", "packages", "files", "files_memory", "runner_e2e", "sast")
 
 
 def _short(sha: str) -> str:
@@ -15,6 +15,7 @@ def render(env: dict[str, str]) -> str:
     event = env.get("EVENT", "")
     reused = env.get("REUSED") == "true"
     tiers = json.loads(env.get("TIERS") or "{}")
+    touched = json.loads(env.get("TOUCHED") or "{}")
     build = {entry["name"] for entry in json.loads(env.get("BUILD") or "[]")}
     images = json.loads(env.get("IMAGES") or "[]")
     pins = json.loads(env.get("PINS") or "[]")
@@ -22,20 +23,14 @@ def render(env: dict[str, str]) -> str:
     lines = ["## Plan", ""]
     if env.get("DEPTH") == "light":
         lines += [
-            f"**Light run** ({env.get('DEPTH_REASON')}). The test shards, suites and image "
-            "builds run on the push to develop. Label the pull request `ci:full`, then push or use "
+            f"**Light run** ({env.get('DEPTH_REASON')}). The image builds and the agent-to-engine tests "
+            "run on the push to develop. Label the pull request `ci:full`, then push or use "
             "Re-run all jobs, to run them here.",
             "",
         ]
-        if tiers.get("backend") == "true" and env.get("PY_MODE") == "full":
-            lines += [
-                "**No Python tests in this run:** testmon could not select tests for this change. "
-                "Label it `ci:full` to run the backend suite before the merge.",
-                "",
-            ]
     if event == "pull_request":
         base = _short(env.get("BASE", ""))
-        lines.append(f"Diffed against the pull request's base, {base}: the whole PR, every push.")
+        lines.append(f"Diffed against the pull request's base, {base}. What passed on the same files is not run again.")
     else:
         reason = env.get("BASE_REASON") or "no reason recorded"
         lines.append(f"Diffed against {_short(env.get('BASE', ''))}: {reason}.")
@@ -43,12 +38,14 @@ def render(env: dict[str, str]) -> str:
 
     if reused:
         lines.append(
-            "**Reused.** A green pull request run already tested this exact tree on a green parent, "
-            "so every check skips."
+            "**Reused.** The pull request passed on this exact tree, "
+            "so only the whole isolation suite and the engine tests run."
         )
     else:
         lines += ["| Tier | Runs |", "|---|---|"]
-        lines += [f"| {tier} | {'yes' if tiers.get(tier) == 'true' else 'no'} |" for tier in TIER_ORDER]
+        for tier in TIER_ORDER:
+            skipped = "passed before on these files" if touched.get(tier) == "true" else "not touched"
+            lines.append(f"| {tier} | {'yes' if tiers.get(tier) == 'true' else skipped} |")
     lines.append("")
 
     if images:

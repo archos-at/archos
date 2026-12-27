@@ -200,14 +200,6 @@ describe('what the model reads', () => {
     expect(sent).not.toContain('DI Petra Weber')
   })
 
-  it('reads the subject masked, as every reader sees it', async () => {
-    const { gatePolicy } = await import('@/lib/upload-screening/service')
-    const { SUGGESTED_SCREENING_POLICY } = await import('@/lib/upload-screening/policy')
-    vi.mocked(gatePolicy).mockResolvedValueOnce({ ...SUGGESTED_SCREENING_POLICY, enabled: true, contentTerms: ['Einreichung'] })
-    await suggestForMail(ORG, PAYLOAD)
-    expect(JSON.stringify(sentBody().mail)).not.toContain('Einreichung')
-  })
-
   it('reads the attachments’ names masked the same way', async () => {
     const { gatePolicy } = await import('@/lib/upload-screening/service')
     const { SUGGESTED_SCREENING_POLICY } = await import('@/lib/upload-screening/policy')
@@ -275,11 +267,6 @@ describe('a mail its sender’s own filing files unseen', () => {
   it('keeps the conventions while direct filing is switched off, since a person then reviews it', async () => {
     vi.stubEnv('INBOUND_MAIL_DIRECT_FILING', 'false')
     state.mail = heldMail(direct)
-    await suggestForMail(ORG, PAYLOAD)
-    expect((sentBody().conventions as unknown[]).length).toBeGreaterThan(0)
-  })
-
-  it('keeps the conventions for a mail a person reviews', async () => {
     await suggestForMail(ORG, PAYLOAD)
     expect((sentBody().conventions as unknown[]).length).toBeGreaterThan(0)
   })

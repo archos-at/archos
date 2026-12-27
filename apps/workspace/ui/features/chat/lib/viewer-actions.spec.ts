@@ -264,4 +264,19 @@ describe('the fold’s actions and a citation’s', () => {
     expect(citationViewerAction({ ...cited, passage: 'a'.repeat(1000) }).args.passage).toHaveLength(MAX_VIEWER_PASSAGE_CHARS)
     expect(citationViewerAction(cited).tool_call_name).toBe('open_document')
   })
+
+  it('opens a cited text file at all its cited words and names no page, for a page of text means nothing to a reader', () => {
+    const cited = { documentId: 'doc-1', documentName: 'Protokoll.md', contentType: 'text/markdown', page: 2 }
+    const passage = `**Frist** ${'a'.repeat(MAX_VIEWER_PASSAGE_CHARS)}`
+    expect(citationViewerAction({ ...cited, passage, regions: [{ box: [0, 0, 1, 1] }] })).toMatchObject({
+      tool_call_name: 'highlight_passage',
+      args: { page: null, passage, region: null },
+    })
+    expect(citationViewerAction(cited)).toMatchObject({ tool_call_name: 'open_document', args: { page: null } })
+  })
+
+  it('does not send words without a page to a PDF', () => {
+    const cited = { documentId: 'doc-1', documentName: 'Plan.pdf', contentType: 'application/pdf', page: null }
+    expect(citationViewerAction({ ...cited, passage: 'Fluchtweg' }).tool_call_name).toBe('open_document')
+  })
 })

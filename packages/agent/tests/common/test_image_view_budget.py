@@ -3,13 +3,17 @@ from __future__ import annotations
 import asyncio
 import contextvars
 
+import pytest
+
 from agent.common.image_view_budget import MAX_CONTACT_SHEETS_PER_TURN
 from agent.common.image_view_budget import MAX_IMAGE_VIEWS_PER_TURN
 from agent.common.image_view_budget import MAX_OVERVIEW_VIEWS_PER_TURN
+from agent.common.image_view_budget import LooksSpent
 from agent.common.image_view_budget import begin_image_view_budget
 from agent.common.image_view_budget import end_image_view_budget
 from agent.common.image_view_budget import get_image_view_budget
 from agent.common.image_view_budget import remaining_views_text
+from agent.common.image_view_budget import spent_text
 from agent.common.image_view_budget import try_consume_image_view
 
 
@@ -90,5 +94,32 @@ def test_a_deck_is_seen_whole_looked_into_and_seen_whole_again_in_one_turn():
         spent = ["contact_sheet", "region", "region", "region", "contact_sheet"]
         assert all(try_consume_image_view(kind) for kind in spent)
         assert get_image_view_budget().remaining == MAX_IMAGE_VIEWS_PER_TURN - len(spent)
+    finally:
+        end_image_view_budget(token)
+
+
+@pytest.mark.parametrize(
+    ("period", "span"), [("turn", "per turn"), ("five_minutes", "in 5 minutes")], ids=["turn", "five_minutes"]
+)
+def test_a_spent_budget_is_told_in_the_period_it_is_counted_in(period, span):
+    def told(kind, spent: LooksSpent) -> str:
+        token = begin_image_view_budget(spent=spent, period=period)
+        try:
+            return spent_text("look", kind)
+        finally:
+            end_image_view_budget(token)
+
+    pages = LooksSpent(looks=MAX_OVERVIEW_VIEWS_PER_TURN, pages=MAX_OVERVIEW_VIEWS_PER_TURN)
+    sheets = LooksSpent(looks=MAX_CONTACT_SHEETS_PER_TURN, sheets=MAX_CONTACT_SHEETS_PER_TURN)
+    looks = LooksSpent(looks=MAX_IMAGE_VIEWS_PER_TURN)
+    assert f"at most {MAX_OVERVIEW_VIEWS_PER_TURN} whole pages {span}." in told("overview", pages)
+    assert f"at most {MAX_CONTACT_SHEETS_PER_TURN} contact sheets {span}." in told("contact_sheet", sheets)
+    assert f"at most {MAX_IMAGE_VIEWS_PER_TURN} looks {span}." in told("region", looks)
+
+
+def test_a_client_counted_by_the_minute_is_told_it_may_look_again():
+    token = begin_image_view_budget(spent=LooksSpent(looks=MAX_IMAGE_VIEWS_PER_TURN), period="five_minutes")
+    try:
+        assert "look again" in spent_text("look", "region")
     finally:
         end_image_view_budget(token)

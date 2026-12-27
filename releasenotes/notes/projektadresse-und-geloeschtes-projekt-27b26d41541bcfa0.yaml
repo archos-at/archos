@@ -1,0 +1,13 @@
+---
+# area: projects
+# date: 2026-12-25
+fixes:
+  - >
+    When you pick an address from the register for a new project, you are now
+    told if a project at that address already exists.
+  - >
+    Overwriting a picked address no longer leaves its country and Bundesland
+    behind, so a project is not saved with the state of the previous address.
+  - >
+    Closing the project overview after deleting a project no longer opens the
+    deleted project.

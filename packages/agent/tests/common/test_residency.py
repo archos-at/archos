@@ -219,6 +219,17 @@ class TestTheOrganization:
         with pytest.raises(ResidencyViolation):
             openrouter.data_policy_for("org_elsewhere")
 
+    async def test_a_decision_named_for_an_org_of_another_cell_is_never_asked(self, cell, monkeypatch):
+        from agent.common import decisions
+        from agent.common import model_overrides as M
+
+        M.reset_overrides_cache()
+        elsewhere = ProcessingPolicy(residency_cell="de-de-1")
+        monkeypatch.setattr(M, "_fetch_org_config", lambda org: ({}, True, elsewhere))
+        monkeypatch.setenv(decisions.ENABLED_ENV, "true")
+        monkeypatch.setenv(decisions.DEDICATED_ENV, "k")
+        assert await decisions._endpoint("org_elsewhere") == (None, decisions.SKIPPED_RESIDENCY)
+
     def test_an_org_placed_in_this_cell_is_served(self, cell, monkeypatch):
         from agent.common import model_overrides as M
 
@@ -228,19 +239,21 @@ class TestTheOrganization:
         assert openrouter.data_policy_for("org_here") is ZERO_DATA_RETENTION
 
     def test_byok_on_openrouter_is_held_to_the_zone(self, cell, monkeypatch):
+        from agent.common import bff_http
         from agent.common import llm_credentials
 
-        class Reply:
-            def raise_for_status(self):
-                return None
+        stored = {"id": "c", "provider": "openrouter", "baseUrl": GLOBAL_BASE, "apiKey": "k"}
+        asked = []
 
-            def json(self):
-                return {"credential": {"id": "c", "provider": "openrouter", "baseUrl": GLOBAL_BASE, "apiKey": "k"}}
+        def get_json(path, *, query, timeout):
+            asked.append((path, query))
+            return {"credential": stored}
 
         monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
-        monkeypatch.setattr("httpx.get", lambda *a, **k: Reply())
+        monkeypatch.setattr(bff_http, "get_json", get_json)
         credential = llm_credentials._fetch_credential("org_byok")
         assert credential.base_url == EU_BASE
+        assert asked == [("/api/internal/llm-credential", {"organizationId": "org_byok"})]
 
 
 class TestPolicy:

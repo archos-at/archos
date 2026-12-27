@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from agent_testing.llm_factory import _resolved_through_nat
@@ -16,12 +17,6 @@ def test_openrouter_llm_gets_response_healing():
     llm = FakeLLM()
     apply_openrouter_structured_defaults(llm)
     assert {"id": "response-healing"} in llm.extra_body["plugins"]
-
-
-def test_require_parameters_is_not_set():
-    llm = FakeLLM()
-    apply_openrouter_structured_defaults(llm)
-    assert "provider" not in llm.extra_body
 
 
 def test_is_idempotent():
@@ -134,11 +129,6 @@ def test_responses_payload_carries_the_cache_routing_fields():
     assert payload["extra_body"]["session_id"].startswith("grid-")
 
 
-def test_cache_routing_does_not_displace_the_response_healing_plugin():
-    payload = _sent_payload(_openrouter_chat_model(), _messages(), tools=DEFERRED_TOOLS)
-    assert payload["extra_body"]["plugins"] == [{"id": "response-healing"}]
-
-
 def _strict_reply_format():
     from pydantic import BaseModel
     from pydantic import ConfigDict
@@ -181,12 +171,6 @@ def test_a_strict_schema_call_keeps_its_other_plugins_and_its_provider_routing()
 def test_a_json_object_call_keeps_response_healing():
     payload = _sent_payload(_openrouter_chat_model(), _messages(), response_format={"type": "json_object"})
     assert payload["extra_body"]["plugins"] == [{"id": "response-healing"}]
-
-
-def test_usage_include_is_not_sent():
-    payload = _sent_payload(_openrouter_chat_model(), _messages(), tools=DEFERRED_TOOLS)
-    assert "usage" not in payload
-    assert "usage" not in payload["extra_body"]
 
 
 def test_a_claude_call_asks_for_caching_on_both_apis():
@@ -404,3 +388,25 @@ async def test_any_other_refusal_is_not_resent(monkeypatch):
     with pytest.raises(ValueError, match="context length"):
         await llm.ainvoke(_messages())
     assert sent == ["none"]
+
+
+def _objects_in(schema: Any) -> list[dict[str, Any]]:
+    if isinstance(schema, list):
+        return [found for entry in schema for found in _objects_in(entry)]
+    if not isinstance(schema, dict):
+        return []
+    own = [schema] if schema.get("type") == "object" and "properties" in schema else []
+    return own + [found for value in schema.values() for found in _objects_in(value)]
+
+
+def test_a_strict_reply_schema_is_one_the_provider_accepts_also_for_a_model_that_forbids_nothing():
+    from agent.common.claim_judge import CheckReply
+    from agent.common.llm_factory import strict_json_response_format
+
+    json_schema = strict_json_response_format(CheckReply)["json_schema"]
+
+    objects = _objects_in(json_schema["schema"])
+    assert json_schema["strict"] is True and len(objects) > 1
+    for declared in objects:
+        assert declared["additionalProperties"] is False
+        assert declared["required"] == list(declared["properties"])

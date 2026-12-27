@@ -4,8 +4,7 @@
  * The platform's base knowledge against a REAL Postgres (migration 0205,
  * ADR-0165), through the restricted runtime role for every office read:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/base-knowledge/platform/platform.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/platform/platform.integration.spec.ts
  *
  * The outcomes S7 is measured by, each with its positive control:
  * - a rollback round trip: publish, publish over it, roll back twice, and each
@@ -143,9 +142,8 @@ describe.skipIf(!url)('platform base knowledge against Postgres', () => {
     expect(secondHead).not.toBe(firstHead)
 
     await expect(release.rollbackChangeRequest(first, 'wrong order', ACTOR)).rejects.toThrow(/released again/)
-    expect(await release.rollbackChangeRequest(second, 'title was right', ACTOR)).toEqual({ restored: 1, unreleasedFiles: [] })
+    expect(await release.rollbackChangeRequest(second, 'title was right', ACTOR)).toEqual({ restored: 1, unreleasedFiles: [], indexRuns: [] })
     expect(await head(workId)).toBe(firstHead)
-    expect(await officeRead.PLATFORM_RECORDS_KNOWLEDGE.isReleased(ORG, secondHead!)).toBe(true)
 
     expect(await release.rollbackChangeRequest(first, 'not yet', ACTOR)).toMatchObject({ restored: 2 })
     expect(await head(workId)).toBeNull()
@@ -154,6 +152,15 @@ describe.skipIf(!url)('platform base knowledge against Postgres', () => {
     )
     expect(moves.map((move) => move.action)).toEqual(['publish', 'publish', 'rollback', 'rollback'])
     await published('ÖNORM B 5371 listed again', listing())
+  })
+
+  it('reads one change request past a full page of two hundred, so the list says that more follow', async () => {
+    await withPlatformAccess('pbk spec page', () =>
+      db.execute(sql`
+        INSERT INTO knowledge_change_requests (id, title, country_id, created_by)
+        SELECT gen_random_uuid(), 'Page ' || n, 'XP', ${AUTHOR} FROM generate_series(1, 201) AS n`),
+    )
+    expect(await store.listChangeRequests({ countryId: 'XP' }, { offset: 0, limit: 201 })).toHaveLength(201)
   })
 
   it('a second office reads the platform’s records once entitled to Austria, and is told of no norm listed without text', async () => {

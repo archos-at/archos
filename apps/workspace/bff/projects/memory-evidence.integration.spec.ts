@@ -5,8 +5,7 @@
  * them now (`memory-evidence.ts`), against a REAL Postgres through the
  * restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/projects/memory-evidence.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/projects/memory-evidence.integration.spec.ts
  *
  * What it proves, each a claim about SQL a mocked handle cannot disagree with:
  * a decision drafted while its files were open keeps citing one only while
@@ -58,9 +57,7 @@ describe.skipIf(!url)('memory evidence names against live Postgres', () => {
   const inserted = (statement: ReturnType<typeof sql>) => inOrg(() => db.execute<{ id: string }>(statement))
   const idOf = (rows: Iterable<{ id: unknown }>) => String(Array.from(rows)[0]?.id)
 
-  let keys = 0
   async function document(filename: string, extra: { status?: string; outcome?: string; createdBy?: string } = {}): Promise<string> {
-    keys += 1
     return idOf(
       await inserted(sql`
         insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,

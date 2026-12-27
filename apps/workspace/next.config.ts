@@ -2,8 +2,12 @@ import type { NextConfig } from 'next'
 import { PHASE_DEVELOPMENT_SERVER } from 'next/constants'
 import { AVATAR_IMAGE_PATTERNS } from './bff/images/avatar-hosts'
 import { LOCAL_IMAGE_PATTERNS } from './bff/images/optimizable'
-import { APP_PAGE_POLICY, HTML_VIEW_ROUTES, VIEW_LIBRARIES_ROUTE } from './bff/html-views/routes'
+import { ANY_VIEW_LIBRARY_VERSION, APP_PAGE_POLICY, HTML_VIEW_ROUTES, VIEW_LIBRARIES_ROUTE } from './bff/html-views/routes'
 import { requestBodyLimitBytes } from './shared/config/request-body-limit'
+
+function workspaceShellPreview(env: NodeJS.ProcessEnv): boolean {
+  return env.NODE_ENV === 'development' && env.WORKSPACE_SHELL_PREVIEW === '1'
+}
 
 const requestBodyLimitMB = Math.ceil(requestBodyLimitBytes(process.env) / (1024 * 1024))
 
@@ -14,10 +18,13 @@ export const nextConfig: NextConfig = {
 
   agentRules: false,
 
+  allowedDevOrigins: ['127.0.0.1'],
+
   async redirects() {
     return [
       { source: '/app/archiv', destination: '/app/office-shelf', permanent: true },
       { source: '/app/archiv/:path*', destination: '/app/office-shelf/:path*', permanent: true },
+      { source: '/app/projects/:id/files/open-points', destination: '/app/projects/:id/open-points', permanent: true },
       { source: '/app/platform/norms', destination: '/app/platform/countries', permanent: true },
       { source: '/app/platform/knowledge', destination: '/app/platform/maintenance', permanent: true },
     ]
@@ -48,6 +55,7 @@ export const nextConfig: NextConfig = {
     agentUpgrade: false,
     imgOptSafeMode: true,
     requestInsights: true,
+    useOffline: true,
     turbopackSeedCacheFromWorktree: true,
     serverActions: {
       bodySizeLimit: `${requestBodyLimitMB}mb`,
@@ -64,10 +72,20 @@ export const nextConfig: NextConfig = {
   },
 
   async rewrites() {
-    return [
-      { source: '/api/archiv/:path*', destination: '/api/office-shelf/:path*' },
-      { source: '/g/:token', destination: '/api/guest/enter/:token' },
-    ]
+    return {
+      beforeFiles: workspaceShellPreview(process.env)
+        ? [
+            { source: '/app', destination: '/dev/workspace' },
+            { source: '/app/:path*', destination: '/dev/workspace/:path*' },
+          ]
+        : [],
+      afterFiles: [
+        { source: '/api/archiv/:path*', destination: '/api/office-shelf/:path*' },
+        { source: '/g/:token', destination: '/api/guest/enter/:token' },
+        ANY_VIEW_LIBRARY_VERSION,
+      ],
+      fallback: [],
+    }
   },
 
   async headers() {

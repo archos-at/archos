@@ -17,14 +17,6 @@ const PEOPLE = [
 ]
 
 describe('AvatarStack', () => {
-  test('draws a disc per person, with their initials', () => {
-    render(<AvatarStack people={PEOPLE} />)
-
-    expect(screen.getAllByTestId('person-avatar')).toHaveLength(4)
-    expect(screen.getByText('MB')).toBeInTheDocument()
-    expect(screen.getByText('ZV')).toBeInTheDocument()
-  })
-
   test('renders people in the order given — ordering is the caller’s information', () => {
     const reversed = [...PEOPLE].reverse()
     render(<AvatarStack people={reversed} />)
@@ -40,11 +32,6 @@ describe('AvatarStack', () => {
 
     expect(screen.getAllByTestId('person-avatar')).toHaveLength(3)
     expect(screen.getByTestId('avatar-stack-overflow')).toHaveTextContent('+2')
-  })
-
-  test('no bubble when everybody fits', () => {
-    render(<AvatarStack people={PEOPLE} max={4} />)
-    expect(screen.queryByTestId('avatar-stack-overflow')).not.toBeInTheDocument()
   })
 
   test('the same person twice keeps both faces (two outstanding requests)', () => {

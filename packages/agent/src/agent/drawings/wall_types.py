@@ -15,6 +15,8 @@ from shapely.geometry import LineString
 from shapely.geometry import Polygon
 from shapely.strtree import STRtree
 
+from agent.drawings.grouping import joined
+
 MIN_T = 0.06
 MAX_T = 0.9
 MAX_FILLED_T = 2.0
@@ -73,8 +75,18 @@ def same_pen(first: float, second: float) -> bool:
     return abs(first - second) <= PEN_SLACK + PEN_TOLERANCE * max(first, second)
 
 
+def of_one_pen(pens: np.ndarray, pen: float) -> np.ndarray:
+    if math.isinf(pen):
+        return np.isinf(pens)
+    return np.isfinite(pens) & (np.abs(pens - pen) <= PEN_SLACK + PEN_TOLERANCE * np.maximum(pens, pen))
+
+
+def lightest_as_heavy_as(floor: float) -> float:
+    return floor if math.isinf(floor) else floor - (PEN_SLACK + PEN_TOLERANCE * floor)
+
+
 def at_least(pen: float, floor: float) -> bool:
-    return math.isinf(pen) or pen >= floor - (PEN_SLACK + PEN_TOLERANCE * floor if not math.isinf(floor) else 0)
+    return pen >= lightest_as_heavy_as(floor)
 
 
 def union_length(spans: Iterable[tuple[float, float]]) -> float:
@@ -85,10 +97,6 @@ def union_length(spans: Iterable[tuple[float, float]]) -> float:
             total += stop - start
         end = max(end, stop)
     return total
-
-
-def unit(vector: np.ndarray) -> np.ndarray:
-    return vector / max(float(np.linalg.norm(vector)), 1e-12)
 
 
 def degrees_apart(first: float, second: float) -> float:
@@ -112,20 +120,7 @@ def on_one_line(first: Wall, second: Wall) -> bool:
 
 
 def lines_of(walls: Sequence[Wall]) -> list[list[int]]:
-    parent = list(range(len(walls)))
-    for k, m in _pairs_on_one_line(walls):
-        parent[_root(parent, m)] = _root(parent, k)
-    groups: dict[int, list[int]] = {}
-    for k in range(len(walls)):
-        groups.setdefault(_root(parent, k), []).append(k)
-    return list(groups.values())
-
-
-def _root(parent: list[int], k: int) -> int:
-    while parent[k] != k:
-        parent[k] = parent[parent[k]]
-        k = parent[k]
-    return k
+    return joined(len(walls), _pairs_on_one_line(walls))
 
 
 def _pairs_on_one_line(walls: Sequence[Wall]) -> list[tuple[int, int]]:

@@ -90,9 +90,10 @@ vi.mock('@/lib/mentions/repository', () => ({
 vi.mock('@/lib/inbox/repository', () => ({
   INBOX_LIST_LIMIT: 50,
   archiveInboxItem: vi.fn(),
-  countPendingInboxItems: vi.fn(),
+  findInboxItemForRecipient: vi.fn(async () => null),
+  countInboxBadge: vi.fn(),
   listInboxItems: vi.fn(),
-  countInboxFilters: vi.fn(async () => ({ requests: 0, unread: 0 })),
+  countInboxFilters: vi.fn(async () => ({ requests: 0, news: 0, unread: 0 })),
   markAnchorItemsRead: vi.fn(),
   markInboxItemsUnread: vi.fn(),
   unarchiveInboxItem: vi.fn(),
@@ -145,11 +146,11 @@ import { getDb } from '@/lib/db'
 import type { InboxItem } from '@/lib/db/schema/inbox'
 import type { MentionRequest } from '@/lib/db/schema/mention-requests'
 import type { Message } from '@/lib/db/schema/messages'
-import { SHAREABLE_RESOURCE_TYPES, type ResourceRole, type ResourceVisibility, type ShareableResourceType } from '@/lib/db/schema/resource-shares'
+import type { ResourceRole, ResourceVisibility, ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import { publishToUsers } from '@/lib/events/bus'
 import {
   archiveInboxItem,
-  countPendingInboxItems,
+  countInboxBadge,
   listInboxItems,
   upsertInboxItems,
 } from '@/lib/inbox/repository'
@@ -168,7 +169,7 @@ import {
 } from '@/lib/mentions/service'
 import { resolveResourceAccess } from '@/lib/sharing/access'
 import { loadOrganizationDirectory, resolvePeople } from '@/lib/sharing/directory'
-import { SHAREABLE_REGISTRY, describeResource } from '@/lib/sharing/registry'
+import { describeResource } from '@/lib/sharing/registry'
 import { MENTION_LIMIT, consumeLimit } from '@/lib/limits'
 import { allowedDecision } from '@/test-utils/limit-fixtures'
 import {
@@ -287,6 +288,9 @@ function inboxRow(overrides: Partial<InboxItem> = {}): InboxItem {
     anchorId: 'msg_1',
     actorUserId: 'user_other',
     groupKey: 'mention.requested:conversation:conv_1:msg_1',
+    matterKey: null,
+    askedBy: null,
+    askedAt: null,
     actionable: true,
     count: 1,
     payload: { subject: 'Brandschutz Halle 3', excerpt: 'Ist das Atrium OIB 2.3?' },
@@ -296,6 +300,7 @@ function inboxRow(overrides: Partial<InboxItem> = {}): InboxItem {
     resolvedAt: null,
     archivedAt: null,
     inertAt: null,
+    snoozedUntil: null,
     ...overrides,
   }
 }
@@ -322,7 +327,7 @@ beforeEach(() => {
   stubMyGrant(null)
   vi.mocked(listGrantsForResource).mockResolvedValue([])
   vi.mocked(countGrantsForResource).mockResolvedValue(0)
-  vi.mocked(countPendingInboxItems).mockResolvedValue(0)
+  vi.mocked(countInboxBadge).mockResolvedValue({ pending: 0, unread: 0 })
   vi.mocked(listInboxItems).mockResolvedValue([])
   vi.mocked(listOpenRequestsForResource).mockResolvedValue([])
   vi.mocked(listOpenRequestsForSubject).mockResolvedValue([])
@@ -546,10 +551,6 @@ describe('an unregistered resource type (matrix F37)', () => {
     expect(findConversationTenancy).not.toHaveBeenCalled()
     expect(listGrantsForResource).not.toHaveBeenCalled()
   })
-
-  it('registers every declared shareable type, so the list cannot silently drift', async () => {
-    expect(Object.keys(SHAREABLE_REGISTRY).sort()).toEqual([...SHAREABLE_RESOURCE_TYPES].sort())
-  })
 })
 
 describe('the container precondition fails CLOSED (matrix F38, spec SH-5)', () => {
@@ -638,7 +639,7 @@ describe('a notification never outlives the access it describes (matrix F39, spe
 })
 
 describe('a single-player user cannot notice this feature exists (matrix F40, spec NF-8)', () => {
-  it('emits no events and no inbox items for a private conversation with no grants', async () => {
+  it('tells nobody but themselves, and files no inbox items, for a private conversation with no grants', async () => {
     stubConversation({ visibility: 'private', createdBy: session.userId })
     vi.mocked(countGrantsForResource).mockResolvedValue(0)
 
@@ -647,7 +648,10 @@ describe('a single-player user cannot notice this feature exists (matrix F40, sp
       { id: 'msg_2', role: 'assistant', content: 'Antwort' },
     ])
 
-    expect(publishToUsers).not.toHaveBeenCalled()
+    expect(vi.mocked(publishToUsers).mock.calls.map(([recipients, event]) => [recipients, event.kind])).toEqual([
+      [[session.userId], 'conversation.message'],
+      [[session.userId], 'conversation.message'],
+    ])
     expect(upsertInboxItems).not.toHaveBeenCalled()
     expect(listGrantsForResource).not.toHaveBeenCalled()
   })

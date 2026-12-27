@@ -130,5 +130,8 @@ export const QUESTION: RevisionQuestion = {
   older: { id: 'doc-older', filename: 'EG_Index_A.pdf' },
   basis: 'title_block',
   reason: 'Gleiche Plannummer',
+  doubts: [],
+  reversible: false,
+  series: [{ number: '201', title: 'Grundriss EG', count: 2, newest: { id: 'doc-1', filename: 'EG_Index_B.pdf', index: 'B' } }],
   sheets: [{ newerId: 'doc-1', olderId: 'doc-older' }],
 }

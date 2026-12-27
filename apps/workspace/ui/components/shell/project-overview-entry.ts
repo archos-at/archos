@@ -5,6 +5,7 @@ import { create } from 'zustand'
 
 import { NEW_PROJECT_PATH, isOverviewPath } from './landing'
 import type { PaletteSummon } from './shell-overlays'
+import { isPlainClick } from '@/shared/utils/plain-click'
 
 interface ProjectOverviewState {
   open: boolean
@@ -46,11 +47,8 @@ export function openOverviewFor(href: string, summon: PaletteSummon = 'pointer')
   return true
 }
 
-const opensInPlace = (event: MouseEvent): boolean =>
-  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !event.defaultPrevented
-
 export function overviewLinkClick(href: string, event: MouseEvent): void {
-  if (!isOverviewHref(href) || !opensInPlace(event)) return
+  if (!isOverviewHref(href) || !isPlainClick(event) || event.defaultPrevented) return
   event.preventDefault()
   openOverviewFor(href, event.detail === 0 ? 'keyboard' : 'pointer')
 }

@@ -6,7 +6,7 @@ import { commonLabels } from "../platform/namespaces";
 import { installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
 import { hardenedJobSecurityContext } from "../platform/security";
 import { scrapeAnnotations } from "../platform/scrape";
-import { cnpgClusterSpec, installBackupSecret, installCnpgScheduledBackup } from "./cnpg";
+import { cnpgClusterSpec, installBackupSecret, installCnpgScheduledBackup, installBasicAuthSecret } from "./cnpg";
 import { moveVolumesToConfigured } from "./volume-move";
 import { APP_DB, CHECKPOINTS_DB, JOBS_DB, RUNTIME_ROLE, installPostgresRename, installRlsRoleRename } from "./postgres-rename";
 export { APP_DB, CHECKPOINTS_DB, JOBS_DB, RUNTIME_ROLE };
@@ -37,7 +37,6 @@ export interface PgDsnOptions {
 }
 
 export interface Postgres {
-  operator: k8s.helm.v3.Release;
   cluster: k8s.apiextensions.CustomResource;
   ready: pulumi.Resource[];
   initJob: k8s.batch.v1.Job;
@@ -130,94 +129,26 @@ export function installPostgres(
     { provider, dependsOn: operator },
   );
 
-  const appSecret = new k8s.core.v1.Secret(
-    "pg-app-credentials",
-    {
-      metadata: { name: `${CLUSTER_NAME}-app-credentials`, namespace },
-      type: "kubernetes.io/basic-auth",
-      stringData: {
-        username: cfg.postgres.appUser,
-        password: cfg.postgres.appPassword,
-      },
-    },
-    { provider },
-  );
+  const credentials = (logical: string, suffix: string, user: pulumi.Input<string>, password: pulumi.Input<string>) =>
+    installBasicAuthSecret(logical, { name: `${CLUSTER_NAME}-${suffix}`, namespace }, user, password, { provider });
 
-  const runtimeCredentials = new k8s.core.v1.Secret(
-    "pg-runtime-credentials",
-    {
-      metadata: { name: `${CLUSTER_NAME}-runtime-credentials`, namespace },
-      type: "kubernetes.io/basic-auth",
-      stringData: {
-        username: RUNTIME_ROLE,
-        password: cfg.postgres.runtimePassword,
-      },
-    },
-    { provider },
-  );
-
-  const scalerCredentials = new k8s.core.v1.Secret(
-    "pg-keda-scaler-credentials",
-    {
-      metadata: { name: `${CLUSTER_NAME}-keda-scaler-credentials`, namespace },
-      type: "kubernetes.io/basic-auth",
-      stringData: { username: KEDA_SCALER_ROLE, password: cfg.postgres.scalerPassword },
-    },
-    { provider },
-  );
+  const appSecret = credentials("pg-app-credentials", "app-credentials", cfg.postgres.appUser, cfg.postgres.appPassword);
+  const runtimeCredentials = credentials("pg-runtime-credentials", "runtime-credentials", RUNTIME_ROLE, cfg.postgres.runtimePassword);
+  const scalerCredentials = credentials("pg-keda-scaler-credentials", "keda-scaler-credentials", KEDA_SCALER_ROLE, cfg.postgres.scalerPassword);
 
   const filerStoreEnabled =
     cfg.seaweedfs.topology === "split" && cfg.seaweedfs.filerStore === "postgres";
 
   const filerCredentials = filerStoreEnabled
-    ? new k8s.core.v1.Secret(
-        "pg-seaweedfs-filer-credentials",
-        {
-          metadata: { name: `${CLUSTER_NAME}-seaweedfs-filer-credentials`, namespace },
-          type: "kubernetes.io/basic-auth",
-          stringData: {
-            username: cfg.seaweedfs.filerDatabaseUser,
-            password: cfg.seaweedfs.filerDatabasePassword,
-          },
-        },
-        { provider },
-      )
+    ? credentials("pg-seaweedfs-filer-credentials", "seaweedfs-filer-credentials", cfg.seaweedfs.filerDatabaseUser, cfg.seaweedfs.filerDatabasePassword)
     : undefined;
 
   const langfuseCredentials = cfg.langfuse.enabled
-    ? new k8s.core.v1.Secret(
-        "pg-langfuse-credentials",
-        {
-          metadata: { name: `${CLUSTER_NAME}-langfuse-credentials`, namespace },
-          type: "kubernetes.io/basic-auth",
-          stringData: {
-            username: LANGFUSE.databaseUser,
-            password: cfg.langfuse.databasePassword,
-          },
-        },
-        { provider },
-      )
+    ? credentials("pg-langfuse-credentials", "langfuse-credentials", LANGFUSE.databaseUser, cfg.langfuse.databasePassword)
     : undefined;
 
-  const filesCredentials = new k8s.core.v1.Secret(
-    "pg-files-credentials",
-    {
-      metadata: { name: `${CLUSTER_NAME}-files-credentials`, namespace },
-      type: "kubernetes.io/basic-auth",
-      stringData: { username: FILES_ROLE, password: cfg.postgres.filesPassword },
-    },
-    { provider },
-  );
-
-  const filesRuntimeCredentials = new k8s.core.v1.Secret(
-    "pg-files-runtime-credentials",
-    {
-      metadata: { name: `${CLUSTER_NAME}-files-runtime-credentials`, namespace },
-      type: "kubernetes.io/basic-auth",
-      stringData: { username: FILES_RUNTIME_ROLE, password: cfg.postgres.filesRuntimePassword },
-    },
-    { provider },
-  );
+  const filesCredentials = credentials("pg-files-credentials", "files-credentials", FILES_ROLE, cfg.postgres.filesPassword);
+  const filesRuntimeCredentials = credentials("pg-files-runtime-credentials", "files-runtime-credentials", FILES_RUNTIME_ROLE, cfg.postgres.filesRuntimePassword);
 
   const backupSecretName = objectName("pgBackupSecret"); // pragma: allowlist secret
   const backupSecret = cfg.postgres.backups.enabled
@@ -329,68 +260,25 @@ export function installPostgres(
     installPdb(POSTGRES_POOLER.name, namespace, provider, poolerPods, [pooler]);
   }
 
-  const filerDatabase = filerCredentials
-    ? new k8s.apiextensions.CustomResource(
-        "pg-seaweedfs-filer-db",
-        {
-          apiVersion: "postgresql.cnpg.io/v1",
-          kind: "Database",
-          metadata: {
-            name: cfg.seaweedfs.filerDatabase.replace(/_/g, "-"),
-            namespace,
-            labels: commonLabels("postgres"),
-          },
-          spec: {
-            cluster: { name: CLUSTER_NAME },
-            name: cfg.seaweedfs.filerDatabase,
-            owner: cfg.seaweedfs.filerDatabaseUser,
-            ensure: "present",
-            databaseReclaimPolicy: "retain",
-          },
-        },
-        { provider, dependsOn: ready, protect: cfg.protectDataResources },
-      )
-    : undefined;
-
-  const langfuseDatabase = langfuseCredentials
-    ? new k8s.apiextensions.CustomResource(
-        "pg-langfuse-db",
-        {
-          apiVersion: "postgresql.cnpg.io/v1",
-          kind: "Database",
-          metadata: {
-            name: LANGFUSE.database.replace(/_/g, "-"),
-            namespace,
-            labels: commonLabels("postgres"),
-          },
-          spec: {
-            cluster: { name: CLUSTER_NAME },
-            name: LANGFUSE.database,
-            owner: LANGFUSE.databaseUser,
-            ensure: "present",
-            databaseReclaimPolicy: "retain",
-          },
-        },
-        { provider, dependsOn: ready, protect: cfg.protectDataResources },
-      )
-    : undefined;
-
-  const filesDatabase = new k8s.apiextensions.CustomResource(
-    "pg-files-db",
-    {
-      apiVersion: "postgresql.cnpg.io/v1",
-      kind: "Database",
-      metadata: { name: FILES_DB, namespace, labels: commonLabels("postgres") },
-      spec: {
-        cluster: { name: CLUSTER_NAME },
-        name: FILES_DB,
-        owner: FILES_ROLE,
-        ensure: "present",
-        databaseReclaimPolicy: "retain",
+  const database = (logical: string, name: string, owner: pulumi.Input<string>) =>
+    new k8s.apiextensions.CustomResource(
+      logical,
+      {
+        apiVersion: "postgresql.cnpg.io/v1",
+        kind: "Database",
+        metadata: { name: name.replace(/_/g, "-"), namespace, labels: commonLabels("postgres") },
+        spec: { cluster: { name: CLUSTER_NAME }, name, owner, ensure: "present", databaseReclaimPolicy: "retain" },
       },
-    },
-    { provider, dependsOn: ready, protect: cfg.protectDataResources },
-  );
+      { provider, dependsOn: ready, protect: cfg.protectDataResources },
+    );
+
+  const filerDatabase = filerCredentials
+    ? database("pg-seaweedfs-filer-db", cfg.seaweedfs.filerDatabase, cfg.seaweedfs.filerDatabaseUser)
+    : undefined;
+  const langfuseDatabase = langfuseCredentials
+    ? database("pg-langfuse-db", LANGFUSE.database, LANGFUSE.databaseUser)
+    : undefined;
+  const filesDatabase = database("pg-files-db", FILES_DB, FILES_ROLE);
 
   const appUser = encodeURIComponent(cfg.postgres.appUser);
   const dsn = (opts: PgDsnOptions): pulumi.Output<string> => {
@@ -472,7 +360,7 @@ export function installPostgres(
         template: {
           metadata: { labels: commonLabels("pg-init") },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             restartPolicy: "OnFailure",
             ...onNodeGroup(cfg.nodeGroups.app),
             containers: [
@@ -525,7 +413,6 @@ export function installPostgres(
   const langfuseStoreDeps: pulumi.Resource[] = langfuseDatabase ? [langfuseDatabase] : [];
 
   return {
-    operator,
     cluster,
     ready,
     initJob,

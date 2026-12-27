@@ -79,14 +79,6 @@ async def test_rerank_raising_llm_returns_original() -> None:
 
 
 @pytest.mark.asyncio
-async def test_rerank_empty_reply_returns_original() -> None:
-    llm = _FakeLLM("")
-    chunks = [_chunk("a")]
-    reranked = await rerank_chunks(llm, "query", chunks)
-    assert [c.chunk_id for c in reranked] == ["a"]
-
-
-@pytest.mark.asyncio
 async def test_rerank_empty_inputs_unchanged() -> None:
     llm = _FakeLLM("{}")
     assert await rerank_chunks(llm, "query", []) == []

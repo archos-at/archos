@@ -1,11 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { typing } from '@/components/ui/typing-target'
 
 const PEEK_KEY = 'b'
-
-const typing = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 
 /** While B is held the sheet shows the revision before in place; letting go shows the new one again (v15). */
 export function useHoldToPeek(enabled: boolean): boolean {

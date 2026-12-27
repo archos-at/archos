@@ -185,11 +185,6 @@ describe('/api/organization/model-config', () => {
     expect(createAndActivateVersion).not.toHaveBeenCalled()
   })
 
-  it('PUT accepts a provider-native id shape but still requires catalog membership (422)', async () => {
-    const res = await PUT(put({ overrides: { small: { model: 'gpt-4o' } } }))
-    expect(res.status).toBe(422)
-  })
-
   it('PUT validates against the org BYOK catalog in relaxed mode', async () => {
     const { getCatalogForOrg } = await import('@/lib/model-config/org-catalog')
     vi.mocked(getCatalogForOrg).mockResolvedValueOnce({
@@ -228,6 +223,15 @@ describe('/api/organization/model-config', () => {
     expect(body.zdrOnly).toBe(false)
     expect(body.zdrCoverage).toBeNull()
     expect(getZdrCoverage).not.toHaveBeenCalled()
+  })
+
+  it('GET names each model in use as a person reads it: from the catalogue, else from its id', async () => {
+    vi.mocked(getOrgModelConfig).mockResolvedValueOnce({
+      activeVersion: { id: 'v1', version: 1, overrides: { vision: { model: 'vendor/capable' } }, comment: null, createdBy: 'u', createdAt: new Date() },
+      updatedBy: null,
+      updatedAt: null,
+    } as Awaited<ReturnType<typeof getOrgModelConfig>>)
+    expect((await (await GET(get())).json()).modelNames).toEqual({ 'deepseek/deepseek-v4-flash': 'DeepSeek V4 Flash', 'vendor/capable': 'Capable' })
   })
 
   it('GET marks ZDR not applicable for a BYOK key on another provider, keeping the stored value', async () => {

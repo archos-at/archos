@@ -253,7 +253,6 @@ export const QDRANT = {
   snapshotJob: "qdrant-snapshot",
   snapshotsPath: "/qdrant/snapshots",
   aliasesPrefix: "aliases/",
-  alertRules: "qdrant-alert-rules",
   opsLabel: "qdrant-ops",
   dashboard: {
     routeName: objectName("qdrantDashboardRoute"),

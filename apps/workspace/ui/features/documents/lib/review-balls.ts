@@ -1,8 +1,11 @@
 import { isAgentKind } from '@/lib/agent-kind'
 import { sitePhotoProposalOf } from '@/lib/annotations/site-photo-verdicts'
 import { isLive, isMeasurement, type AnnotationView } from '@/lib/annotations/types'
+import { holderOf, raiserOf } from '@/lib/drawing-reviews/holder'
 import type { ReviewRole } from '@/lib/drawing-reviews/roles'
 import { isGuestId, type ReviewPersonView } from '@/lib/drawing-reviews/wire'
+
+export { holderOf, raiserOf }
 
 export type BallKey = 'you' | 'note' | 'office' | 'unassigned' | 'closed' | `person:${string}`
 
@@ -45,20 +48,10 @@ type Held = Pick<AnnotationView, 'status' | 'shape' | 'assigneeUserId'> &
 
 export const looksFixedOnPhoto = (annotation: Held) => sitePhotoProposalOf({ status: annotation.status, canEdit: true, sitePhotos: annotation.sitePhotos })
 
-export const raiserOf = (annotation: { authorKind?: AnnotationView['authorKind']; createdBy?: string; acceptedBy?: string | null }): string | null =>
-  annotation.authorKind && isAgentKind(annotation.authorKind) ? (annotation.acceptedBy ?? null) : (annotation.createdBy ?? null)
-
 export const isChange = (annotation: Partial<Pick<AnnotationView, 'kind'>>): boolean => annotation.kind === 'change'
 
 export const hasNoted = (annotation: Partial<Pick<AnnotationView, 'notedBy'>>, personId: string | null): boolean =>
   personId !== null && (annotation.notedBy ?? []).some((note) => note.personId === personId)
-
-export function holderOf(annotation: Held): string | null {
-  if (annotation.status !== 'open' || isChange(annotation)) return null
-  if (annotation.sentAt) return raiserOf(annotation)
-  if (looksFixedOnPhoto(annotation)) return raiserOf(annotation) ?? annotation.assigneeUserId
-  return annotation.assigneeUserId
-}
 
 export function ballOf(annotation: Held, reader: BallReader): BallKey | null {
   if (isMeasurement(annotation)) return null

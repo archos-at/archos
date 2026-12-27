@@ -47,17 +47,13 @@ function detailOf(result: { structuredContent?: unknown }): unknown {
   return (result.structuredContent as { problem?: { detail?: unknown } } | undefined)?.problem?.detail
 }
 
-const SEND = /^Send: call-operation (\{.*\})$/m
+const SEND = /^Send: (?:read|change|delete)-operation (\{.*\})$/m
 
 beforeEach(() => {
   ran.length = 0
 })
 
 describe('a wrong call is refused and comes back corrected', () => {
-  it('covers the kinds of wrong guesses that were measured', () => {
-    expect(WRONG_CALLS.length).toBeGreaterThanOrEqual(60)
-  })
-
   it.each(WRONG_CALLS.map((call): [string, WrongCall] => [call.label, call]))('%s', async (_label, { send, right, names }) => {
     const refused = await callOperationTool(ctx, send)
     expect(refused.isError).toBe(true)

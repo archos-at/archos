@@ -8,7 +8,7 @@
  * decide once the facts it named are answered.
  */
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import jsonLogic from 'json-logic-js'
 import { describe, expect, it } from 'vitest'
 import {
@@ -57,8 +57,8 @@ function completed(facts: Record<string, unknown>, filler: Record<string, unknow
 }
 
 describe('the decision table evaluator', () => {
-  it('on complete facts, picks the row the first-hit reference picks', () => {
-    fc.assert(
+  it('on complete facts, picks the row the first-hit reference picks', async () => {
+    await fc.assert(
       fc.property(table, knownFacts, (decision, facts) => {
         const result = evaluateDecisionTable(decision, facts)
         const expected = reference(decision, facts)
@@ -70,12 +70,12 @@ describe('the decision table evaluator', () => {
     )
   })
 
-  it('on partial facts, decides only what every completion decides, and offers every row a completion picks', () => {
-    fc.assert(
+  it('on partial facts, decides only what every completion decides, and offers every row a completion picks', async () => {
+    await fc.assert(
       fc.property(
         table,
         partialFacts,
-        fc.infiniteStream(knownFacts),
+        fc.iterator(knownFacts),
         (decision, facts, fillers) => {
           const result = evaluateDecisionTable(decision, facts)
           for (const filler of fillers.take(8)) {
@@ -91,8 +91,8 @@ describe('the decision table evaluator', () => {
     )
   })
 
-  it('names only unknown facts, in input order, and answering exactly those decides the table', () => {
-    fc.assert(
+  it('names only unknown facts, in input order, and answering exactly those decides the table', async () => {
+    await fc.assert(
       fc.property(table, partialFacts, fc.gen(), (decision, facts, generate) => {
         const result = evaluateDecisionTable(decision, facts)
         if (result.status !== 'undetermined' || result.reason !== 'unknown_inputs') return

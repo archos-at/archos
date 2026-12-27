@@ -9,11 +9,13 @@ import { SettingsSectionIntro } from '@/components/settings/settings-panel'
 export interface MembersSettingsProps {
   projectId: string
   currentMembershipId: string | null
+  canInvite?: boolean
 }
 
 export function MembersSettings({
   projectId,
   currentMembershipId,
+  canInvite = false,
 }: MembersSettingsProps): JSX.Element {
   const t = useTranslations(settingsCopy)
 
@@ -26,6 +28,7 @@ export function MembersSettings({
       <ProjectMembersForm
         projectId={projectId}
         canManage
+        canInvite={canInvite}
         currentMembershipId={currentMembershipId}
       />
     </div>

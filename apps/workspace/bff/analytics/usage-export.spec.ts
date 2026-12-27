@@ -41,6 +41,7 @@ vi.mock('@/lib/db/tenant-context', () => ({
   withPlatformAccess: async (_reason: string, run: () => unknown) => await run(),
 }))
 
+import { isUuid } from '@/lib/ids'
 import type { UsageHourRow, UsageOutcomeRow } from './usage-export-repository'
 import {
   BACKFILL_DAYS,
@@ -246,6 +247,36 @@ describe('exportUsageToPosthog', () => {
     expect(repo.advanceCursor).not.toHaveBeenCalled()
     expect(repo.releaseCursor).toHaveBeenCalledWith('posthog_usage_hourly', now)
     expect(batch.close).toHaveBeenCalled()
+  })
+
+  it('sends a window again under the same event ids, so PostHog counts each row once', async () => {
+    const eventIds = () => batch.capture.mock.calls.map((call) => call[0]?.uuid)
+    const sendAll = async (at: Date) => {
+      repo.claimCursor.mockResolvedValue(new Date('2026-10-20T06:00:00Z'))
+      batch.capture.mockClear()
+      await exportUsageToPosthog(at)
+      return eventIds()
+    }
+    repo.sumUsageByHour.mockImplementation(async () => [
+      row(),
+      row({ hour: new Date('2026-10-20T07:00:00Z') }),
+      row({ userId: 'user_2' }),
+      row({ userId: null, projectId: 'user_1' }),
+      row({ ownKey: true }),
+    ])
+    repo.sumUsageByOutcome.mockImplementation(async () => [outcomeRow(), outcomeRow({ messageId: null, jobId: 'msg_1' })])
+    repo.listSnapshotOrganizations.mockResolvedValue(['org_1'])
+    budgets.getOrgBudget.mockResolvedValue({ dailyLimit: null, monthlyLimit: null, explicit: false })
+    budgets.getSpendSummary.mockResolvedValue(window({ credits: 0, tokens: 0, events: 0, costUsd: 0, priceUsd: 0 }))
+    budgets.getBudgetStatus.mockResolvedValue({ blocked: false, blockedScope: null })
+
+    const first = await sendAll(now)
+    const second = await sendAll(new Date(now.getTime() + 5 * 60_000))
+
+    expect(first).toHaveLength(8)
+    expect(new Set(first).size).toBe(8)
+    expect(first.every((id) => isUuid(id))).toBe(true)
+    expect(second).toEqual(first)
   })
 
   it('sends nothing for a stream another run holds', async () => {

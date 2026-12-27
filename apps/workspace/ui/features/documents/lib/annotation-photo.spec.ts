@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { MAX_ANNOTATION_PHOTO_BYTES, MAX_ANNOTATION_THUMBNAIL_BYTES } from '@/lib/annotation-photos/wire'
 import { fitWithin, photoFilesOf, preparePhoto, type Reencode } from './annotation-photo'

@@ -16,7 +16,8 @@ from agent.common.source_kinds import Shelf
 from agent.common.stored_file import AmbiguousDocumentName
 from agent.common.stored_file import StoredFile
 from agent.knowledge import AvailableDocument
-from agent.knowledge.inventory import set_turn_documents
+from agent.knowledge.turn_inventory import set_turn_documents
+from agent.tools.canvas.calls import Refused
 from agent.tools.look import resolve
 from agent.tools.look.register import run_look
 
@@ -211,3 +212,28 @@ class TestALegacyRowWithoutAnId:
             set_turn_documents(None)
 
         assert isinstance(answer, str) and answer.startswith("Ambiguous: more than one document")
+
+
+class TestAnIdOfAnotherProject:
+    @pytest.fixture
+    def refused_with(self, monkeypatch):
+        def refuse(code: str) -> None:
+            async def list_marks(_target):
+                raise Refused("You may not write in this document.", code)
+
+            monkeypatch.setattr(resolve, "envelope", lambda: None)
+            monkeypatch.setattr(resolve, "list_marks", list_marks)
+
+        return refuse
+
+    async def test_says_that_a_projects_file_needs_its_project(self, refused_with) -> None:
+        refused_with("forbidden")
+        answer = await resolve.resolve_document(BESTAND)
+
+        assert isinstance(answer, str)
+        assert BESTAND in answer and "`projectId`" in answer
+
+    async def test_keeps_every_other_refusal(self, refused_with) -> None:
+        refused_with("unreachable")
+        with pytest.raises(Refused):
+            await resolve.resolve_document(BESTAND)

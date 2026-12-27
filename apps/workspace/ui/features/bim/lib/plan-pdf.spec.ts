@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { Drawing2D } from '@ifc-lite/drawing-2d'
 import { PDFDocument } from 'pdf-lib'

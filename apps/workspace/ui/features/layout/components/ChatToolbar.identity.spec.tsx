@@ -3,13 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
 import { ChatToolbar } from './ChatToolbar'
 
+const chat = vi.hoisted(() => ({ shared: false }))
 vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ isAuthenticated: true }) }))
 vi.mock('@/shared/hooks/use-connection-presence', () => ({ useConnectionPresence: () => 'connected' }))
-vi.mock('../store', () => ({ useLayoutStore: (selector: (s: { toggleSessionsPanel: () => void }) => unknown) => selector({ toggleSessionsPanel: vi.fn() }) }))
 vi.mock('@/features/chat/store', () => ({
   useChatStore: (selector: (s: unknown) => unknown) =>
     selector({
-      currentConversation: { id: 'session-1', messages: [], updatedAt: new Date('2026-11-18T09:00:00Z') },
+      currentConversation: { id: 'session-1', messages: [], shared: chat.shared, updatedAt: new Date('2026-11-18T09:00:00Z') },
       updateConversationTitle: vi.fn(),
     }),
 }))
@@ -75,6 +75,16 @@ describe('what the header says about the chat', () => {
     expect(await screen.findByTestId('chat-audience-statement')).toHaveTextContent('Only you see this chat until you share it.')
   })
 
+  test('a chat shared before the office lost collaboration never says „Only you“ to the people in it', () => {
+    chat.shared = true
+    try {
+      render(<ChatToolbar sessionTitle="My Session" />)
+      expect(screen.queryByTestId('chat-audience')).not.toBeInTheDocument()
+    } finally {
+      chat.shared = false
+    }
+  })
+
   test('in the 301px chat column beside a document the date gives way, „Only you“ is its lock and Share waits behind ⋯, so nothing runs under anything', async () => {
     const user = userEvent.setup()
     render(<ChatToolbar sessionTitle="Stellplatznachweis Tiefgarage" isCollaborationEnabled conversationId="session-1" currentUserId="u-me" />)
@@ -92,14 +102,6 @@ describe('what the header says about the chat', () => {
     screen.getByTestId('share-open').style.display = 'none'
     await user.click(screen.getByTestId('thread-menu'))
     expect(await screen.findByTestId('share-button')).not.toHaveClass('sm:hidden')
-  })
-
-  test('the menu leaves Share to the header while the header shows it', async () => {
-    const user = userEvent.setup()
-    render(<ChatToolbar sessionTitle="Stellplatznachweis Tiefgarage" isCollaborationEnabled conversationId="session-1" currentUserId="u-me" />)
-
-    await user.click(screen.getByTestId('thread-menu'))
-    expect(await screen.findByTestId('share-button')).toHaveClass('sm:hidden')
   })
 
   test('at 280px with touch the title keeps at least 4rem: its pill keeps a floor that fits under the room it leaves for who can read, and the unseen „temporary“ mark gives its room back', () => {

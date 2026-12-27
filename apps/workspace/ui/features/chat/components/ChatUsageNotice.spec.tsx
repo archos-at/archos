@@ -54,13 +54,16 @@ describe('ChatUsageNotice', () => {
     render(<ChatUsageNotice isAuthenticated />)
     expect(await screen.findByTestId('usage-notice')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/organization/usage/notice?projectId=proj-1', expect.anything())
-    expect(capturePosthog).toHaveBeenCalledWith('usage_notice_shown', {
-      level: 'warning',
-      scope: 'organization',
-      window: 'day',
-      unit: 'credit',
-      can_change: false,
-    })
+    await waitFor(() =>
+      expect(capturePosthog).toHaveBeenCalledWith('usage_notice_shown', {
+        level: 'warning',
+        scope: 'organization',
+        window: 'day',
+        unit: 'credit',
+        can_change: false,
+      }),
+    )
+    expect(capturePosthog).toHaveBeenCalledTimes(1)
   })
 
   test('re-reads a moment after a turn ends, when its spend has landed', async () => {

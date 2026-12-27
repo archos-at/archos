@@ -4,8 +4,7 @@
  * The in-product agent's workspace reads in a conversation, against a REAL Postgres through
  * the restricted runtime role (ADR-0093, ADR-0094, ADR-0122):
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/agent-api/read-gate.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/agent-api/read-gate.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  *

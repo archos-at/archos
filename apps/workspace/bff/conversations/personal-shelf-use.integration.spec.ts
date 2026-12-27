@@ -4,8 +4,7 @@
  * Admitting a read of the owner's own shelf (ADR-0193 rule 5, migration 0265)
  * against a REAL Postgres, through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/conversations/personal-shelf-use.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/conversations/personal-shelf-use.integration.spec.ts
  *
  * What it proves: only the owner's collection is admitted, only under a
  * decision that allows it, only while the chat is the owner's alone; an
@@ -35,6 +34,7 @@ describe.skipIf(!url)('personal shelf use against Postgres (migration 0265)', ()
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let use: typeof import('./personal-shelf-use')
+  let personalUse: typeof import('./personal-use').personalUse
   let record: typeof import('@/lib/conversation-context/record')
   let conversations: typeof import('@/lib/db/schema/conversations').conversations
   let answerContexts: typeof import('@/lib/db/schema/answer-contexts').answerContexts
@@ -45,6 +45,7 @@ describe.skipIf(!url)('personal shelf use against Postgres (migration 0265)', ()
     withTenant = (await import('@/lib/db/tenant-context')).withTenant
     db = (await import('@/lib/db')).getDb()
     use = await import('./personal-shelf-use')
+    personalUse = (await import('./personal-use')).personalUse
     record = await import('@/lib/conversation-context/record')
     conversations = (await import('@/lib/db/schema/conversations')).conversations
     answerContexts = (await import('@/lib/db/schema/answer-contexts')).answerContexts
@@ -88,7 +89,7 @@ describe.skipIf(!url)('personal shelf use against Postgres (migration 0265)', ()
 
     expect(admitted).toEqual([own])
     expect(await usedAt(conversationId)).not.toBeNull()
-    expect(await asOwner(() => use.personalShelfUsed(ORG, conversationId))).toBe(true)
+    expect(await asOwner(() => personalUse(ORG, conversationId))).toEqual({ shelf: true, connectors: false })
     const [row] = await asOwner(() =>
       db
         .select({ read: answerContexts.readPersonalShelf })

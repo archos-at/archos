@@ -1,5 +1,6 @@
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { userHoldsAnyProjectPermission } from '@/lib/authz/any-project-permission'
 import { filterUsersWhoMayReadFolder, filterUsersWhoMayWriteFolder } from '@/lib/authz/folder-access'
 import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access-rule'
 import { rolesHoldPermission } from '@/lib/authz/org-role-permissions'
@@ -10,8 +11,10 @@ import {
   userHoldsProjectPermission,
 } from '@/lib/authz/project-membership'
 import type { Document } from '@/lib/db/schema/documents'
+import { areOfficePages } from '@/lib/office-shelf/office-pages'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { hasPassedScreening } from './document-reader'
+import type { ShelvedDocument } from './shelved-document'
 import { isQuarantineReviewer } from './quarantine-reviewers'
 import { inPool } from '@/lib/utils/in-pool'
 
@@ -62,7 +65,7 @@ async function mayOpenOnItsShelf(
 
 export async function mayWriteDocument(
   tenant: Pick<AuthorizedSession, 'organizationId'>,
-  doc: OpenableDocument,
+  doc: OpenableDocument & ShelvedDocument,
   userIds: readonly string[]
 ): Promise<Set<string>> {
   const asked = [...new Set(userIds)]
@@ -70,6 +73,7 @@ export async function mayWriteDocument(
   if (people.length === 0) return new Set()
   const { organizationId } = tenant
   if (doc.scope === 'office_shelf') {
+    if (await areOfficePages([doc])) return mayOpenOnItsShelf(organizationId, doc, people)
     const curators = await inPool(people, PERMISSION_CHECKS_AT_ONCE, async (userId) => {
       const membership = await resolveSubjectMembership(organizationId, userId)
       if (!membership) return null
@@ -79,12 +83,9 @@ export async function mayWriteDocument(
   }
   if (doc.scope !== 'project' || !doc.projectId) return new Set()
   const projectId = doc.projectId
-  const writers = await inPool(people, PERMISSION_CHECKS_AT_ONCE, async (userId) => {
-    for (const permission of DOCUMENT_WRITE_PERMISSIONS) {
-      if (await userHoldsProjectPermission({ organizationId }, projectId, userId, permission)) return userId
-    }
-    return null
-  })
+  const writers = await inPool(people, PERMISSION_CHECKS_AT_ONCE, async (userId) =>
+    (await userHoldsAnyProjectPermission({ organizationId }, projectId, userId, DOCUMENT_WRITE_PERMISSIONS)) ? userId : null
+  )
   return filterUsersWhoMayWriteFolder(
     organizationId,
     projectId,

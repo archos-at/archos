@@ -34,8 +34,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-run_pg "'$PGBIN/initdb' -D '$PGDATA' -U postgres --auth=trust" >/dev/null
-run_pg "'$PGBIN/pg_ctl' -D '$PGDATA' -o '-p $PORT -k $WORKDIR -c listen_addresses=127.0.0.1' -l '$PGDATA/server.log' -w start" >/dev/null
+run_pg "'$PGBIN/initdb' --no-sync -D '$PGDATA' -U postgres --auth=trust" >/dev/null
+run_pg "'$PGBIN/pg_ctl' -D '$PGDATA' -o '-p $PORT -k $WORKDIR -c listen_addresses=127.0.0.1 -c fsync=off -c synchronous_commit=off -c full_page_writes=off' -l '$PGDATA/server.log' -w start" >/dev/null
 "$PGBIN/psql" -h "$WORKDIR" -p "$PORT" -U postgres -q -v ON_ERROR_STOP=1 \
   -c "CREATE ROLE cms LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD 'cms';" \
   -c "CREATE DATABASE cms OWNER cms;"
@@ -59,7 +59,7 @@ before="$(ls src/migrations)"
 cp src/migrations/index.ts "$WORKDIR/migrations-index.ts"
 npx --no-install cross-env NODE_OPTIONS=--no-deprecation payload migrate:create drift --skip-empty </dev/null >/dev/null
 if [ "$(ls src/migrations)" != "$before" ]; then
-  echo "error: the Payload config differs from src/migrations. Run \`bun run test:db -- payload migrate:create <name>\` locally and commit it." >&2
+  echo "error: the Payload config differs from src/migrations. Run \`bash scripts/test-db.sh -- npx --no-install payload migrate:create <name>\` locally and commit it." >&2
   rm -f src/migrations/*_drift.ts src/migrations/*_drift.json
   cp "$WORKDIR/migrations-index.ts" src/migrations/index.ts
   exit 1

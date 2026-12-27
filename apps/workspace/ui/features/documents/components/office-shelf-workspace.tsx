@@ -8,7 +8,7 @@ import { ShelfHead } from '@/components/shell/shelf-head'
 import { useTranslations } from '@/i18n'
 import { officeShelfCopy } from '@/i18n/namespaces/office-shelf'
 import { createDocumentNameProbeClient } from '@/lib/documents/name-probe-client'
-import { useOfficeShelfDocuments, type StoredUpload } from '../hooks/use-office-shelf-documents'
+import { useDocumentUpload, type StoredUpload } from '../hooks/use-document-upload'
 import { usePhoneLayout } from '../hooks/use-phone-layout'
 import { OFFICE_SHELF_ENDPOINTS, type FileShelf } from '../lib/file-shelf'
 import { FileWorkspace } from './file-workspace'
@@ -58,7 +58,8 @@ export function OfficeShelfWorkspace({
     canManage,
     canCollaborate: false,
     useUpload: ({ collectionName, folderId, onComplete }) =>
-      useOfficeShelfDocuments({
+      useDocumentUpload({
+        officeShelf: true,
         collectionName: canManage ? collectionName : undefined,
         folderId,
         onComplete,

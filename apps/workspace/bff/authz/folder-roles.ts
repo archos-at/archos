@@ -58,7 +58,8 @@ async function folderIdsWith(
 export async function heldFolderLevels(
   organizationId: string,
   organizationMembershipId: string,
-  projectId: string
+  projectId: string,
+  options: { strict?: boolean } = {}
 ): Promise<Record<string, FolderGrantLevel>> {
   const load = async (): Promise<Record<string, FolderGrantLevel>> => {
     const [readable, writable] = await Promise.all([
@@ -80,6 +81,7 @@ export async function heldFolderLevels(
       load
     )
   } catch (error) {
+    if (options.strict) throw error
     console.warn(`[authz] folder roles of ${organizationMembershipId} in project ${projectId} could not be read:`, error)
     return {}
   }

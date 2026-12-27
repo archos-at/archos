@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { documentInFolderHref, filesUnderFolder, folderSubtreeIds } from './search-scope'
 

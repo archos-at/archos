@@ -9,11 +9,9 @@ from typing import Final
 from typing import Literal
 
 from agent.common.wire_v2 import CardBody
-from agent.common.wire_v2 import InteractionRequestBody
 from agent.common.wire_v2 import MastheadBody
 from agent.common.wire_v2 import StateSnapshotBody
 from agent.common.wire_v2 import StepStartedBody
-from agent.common.wire_v2 import SubagentStartedBody
 from agent.common.wire_v2 import TextMessageContentBody
 from agent.common.wire_v2 import ViewerActionBody
 from agent.observability import posthog_client
@@ -24,7 +22,6 @@ OUTCOME_OF_FINISHED: Final = {
     "answered": "ok",
     "cancelled": "aborted",
     "refused": "refused",
-    "handed_off": "handed_off",
     "awaiting_input": "awaiting_input",
 }
 
@@ -80,11 +77,9 @@ SIGNS_OF_WORK: Final = (
     StepStartedBody,
     TextMessageContentBody,
     StateSnapshotBody,
-    SubagentStartedBody,
     MastheadBody,
     CardBody,
     ViewerActionBody,
-    InteractionRequestBody,
 )
 
 

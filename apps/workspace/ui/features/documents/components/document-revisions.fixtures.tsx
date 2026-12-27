@@ -126,7 +126,7 @@ export const reviewer = { permissions: ['project:view', 'project:edit'] as const
 export const viewOnly = { permissions: ['project:view'] as const, userId: 'user_x' }
 
 export const section = (props: Partial<DocumentRevisionsProps> & { file?: FileItem }): ReactElement => (
-  <I18nProvider initialLocale="de" fixedLocale>
+  <I18nProvider initialLocale="de">
     <DocumentRevisions file={props.file ?? fileFixture()} canManage={false} {...props} />
   </I18nProvider>
 )

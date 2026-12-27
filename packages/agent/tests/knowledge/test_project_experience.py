@@ -172,12 +172,6 @@ def test_a_value_without_a_quote_is_dropped():
     assert extract_fingerprint("Text", VOCABULARY, [], llm) == []
 
 
-def test_a_value_without_evidence_is_dropped():
-    llm = FakeLLM({"values": [{"key": "building_class", "value": "4", "evidence": []}]})
-
-    assert extract_fingerprint("Text", VOCABULARY, [], llm) == []
-
-
 def test_a_key_the_vocabulary_does_not_have_is_dropped():
     llm = FakeLLM({"values": [{"key": "erfunden", "value": "x", "evidence": [_ev("b.pdf", "x")]}]})
 
@@ -258,7 +252,6 @@ def _decision(content: str = "Brandsperre je Geschoß.", quote: str = "Brandsper
     return {
         "kind": "decision",
         "content": content,
-        "outcome": "accepted",
         "evidence": [_ev("bescheid.pdf", quote, "3")],
     }
 
@@ -269,12 +262,6 @@ def test_a_decision_without_evidence_is_dropped():
     decisions = draft_decisions("Text", [], llm)
 
     assert [decision.content for decision in decisions] == ["Fluchttreppe außen."]
-
-
-def test_a_decision_whose_quote_is_blank_is_dropped():
-    llm = FakeLLM({"decisions": [_decision(quote="  ")]})
-
-    assert draft_decisions("Text", [], llm) == []
 
 
 def test_evidence_without_a_file_name_is_no_evidence():
@@ -354,7 +341,6 @@ def test_a_closed_project_is_read_end_to_end_and_each_value_names_its_file():
                 {
                     "kind": "constraint",
                     "content": "Stahltür als Brandabschluss, weil die Auflage es verlangt.",
-                    "outcome": "auflage",
                     "evidence": [_ev("Baubeschreibung.pdf", "Stahltür", "5")],
                 }
             ]
@@ -375,7 +361,7 @@ def test_a_closed_project_is_read_end_to_end_and_each_value_names_its_file():
     assert response.documents_read == ["Baubeschreibung.pdf"]
     assert [(value.key, value.value) for value in response.fingerprint] == [("building_class", "4")]
     assert response.fingerprint[0].evidence[0].file_name == "Baubeschreibung.pdf"
-    assert response.decisions[0].outcome == "condition"
+    assert response.decisions[0].kind == "constraint"
 
 
 def test_evidence_that_names_a_file_nobody_read_is_dropped_and_the_value_with_only_such_is_too():

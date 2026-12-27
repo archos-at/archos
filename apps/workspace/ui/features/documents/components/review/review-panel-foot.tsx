@@ -69,7 +69,7 @@ export function ReviewPanelFoot({ review, meeting = {} }: { review: DocumentRevi
           </Button>
         ))}
         {failed && (
-          <span role="alert" className="text-destructive text-xs">
+          <span role="alert" className="arrives text-destructive text-xs">
             {t('review.foot.sendFailed')}
           </span>
         )}

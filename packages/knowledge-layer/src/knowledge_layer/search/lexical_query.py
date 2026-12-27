@@ -1,6 +1,8 @@
 import logging
 from collections.abc import Sequence
 
+from agent.common.legal_terms import extract_exact_terms
+
 logger = logging.getLogger(__name__)
 
 _EXACT_TERM_DF_CACHE_MAX = 512
@@ -13,10 +15,9 @@ def lexical_inputs(
     from knowledge_layer.vector_store import bm25_candidates as qdrant_bm25_candidates
     from knowledge_layer.vector_store import term_frequencies as qdrant_term_frequencies
 
-    from .hybrid import extract_exact_terms
     from .hybrid import selective_terms
 
-    exact = extract_exact_terms(query) if extract_exact_terms is not None else []
+    exact = extract_exact_terms(query)
     candidates = qdrant_bm25_candidates(query, extra_terms=expansion_terms(query))
     try:
         if len(df_cache) >= _EXACT_TERM_DF_CACHE_MAX:

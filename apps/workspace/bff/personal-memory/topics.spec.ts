@@ -200,7 +200,7 @@ describe('a restated personal note takes the topic it names when it has none', (
       topic: 'brandschutz',
     })
 
-    expect(touchPersonalMemory).toHaveBeenCalledWith(OWNER, existing.id, 'Brandschutz')
+    expect(touchPersonalMemory).toHaveBeenCalledWith(OWNER, existing.id, 'Brandschutz', {})
     expect(updatePersonalMemory).not.toHaveBeenCalled()
     expect(result).toEqual({ item: { ...existing, topic: 'Brandschutz' }, created: false })
   })
@@ -212,6 +212,6 @@ describe('a restated personal note takes the topic it names when it has none', (
     await createPersonalMemoryItem(OWNER, { kind: 'profile', content: existing.content, provenanceType: 'agent' })
 
     expect(updatePersonalMemory).not.toHaveBeenCalled()
-    expect(touchPersonalMemory).toHaveBeenCalledWith(OWNER, existing.id, null)
+    expect(touchPersonalMemory).toHaveBeenCalledWith(OWNER, existing.id, null, {})
   })
 })

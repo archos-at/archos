@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { blogEntries } from './blog-sitemap';
 import { assetUrl, authorization, cmsSettings, fetchCmsPosts, postsUrl, swrCache } from './cms';
 import { previewRequestUrl } from './cms-preview';
-import { fromCms, type CmsPost, type Post } from './post-model';
+import { draftFromCms, fromCms, type CmsPost, type Post } from './post-model';
 
 const HOOK = join(import.meta.dir, '../../../cms/src/hooks/revalidate-website.ts');
 const ROUTE = join(import.meta.dir, '../pages/api/cms/revalidate.ts');
@@ -65,6 +65,20 @@ describe('a CMS post', () => {
     expect(fromCms({ ...CMS_POST, coverType: 'image', coverImage: 9, coverAlt: { de: 'Ein Plan' } }, 'de')).toBeUndefined();
     const image = fromCms({ ...CMS_POST, coverType: 'image', coverImage: file, coverAlt: { de: 'Ein Plan' } }, 'de');
     expect(image?.cover).toEqual({ kind: 'image', file, alt: 'Ein Plan', aiGenerated: true });
+  });
+
+  test('names no twin the site would not show', () => {
+    expect(fromCms({ ...CMS_POST, description: { de: 'Ein Rundgang.', en: null } }, 'de')?.translationSlug).toBeUndefined();
+    expect(fromCms({ ...CMS_POST, body: { de: CMS_POST.body?.de, en: null } }, 'de')?.translationSlug).toBeUndefined();
+  });
+
+  test('is previewed from its first word on, with what is missing named', () => {
+    const begun = draftFromCms({ id: 9, title: { de: 'Ein Anfang' }, coverType: 'drawing' }, 'de');
+    expect(begun.missing).toEqual(['description', 'body', 'slug', 'category', 'cover']);
+    expect([begun.title, begun.published, begun.body.kind]).toEqual(['Ein Anfang', false, 'rich-text']);
+    expect(begun.pubDate.valueOf()).not.toBeNaN();
+    const done = draftFromCms({ ...CMS_POST, _status: 'published' }, 'de');
+    expect([done.missing, done.published]).toEqual([[], true]);
   });
 });
 
@@ -145,6 +159,32 @@ describe('the posts cache', () => {
     expect(await cache.get()).toBe(2);
     await new Promise((r) => setTimeout(r, 0));
     expect(await cache.get()).toBe(2);
+  });
+
+  test('shows a published post to the first reader after it, whatever was loading before', async () => {
+    let published = 'old';
+    const waiting: (() => void)[] = [];
+    let slow = false;
+    const cache = swrCache(async () => {
+      const read = published;
+      if (slow) await new Promise<void>((resolve) => waiting.push(resolve));
+      return read;
+    }, 60, () => clock);
+    let clock = 0;
+    expect(await cache.get()).toBe('old');
+    clock = 61;
+    slow = true;
+    expect(await cache.get()).toBe('old');
+    slow = false;
+    published = 'new';
+    cache.invalidate();
+    expect(await cache.get()).toBe('new');
+    waiting.forEach((resolve) => resolve());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(await cache.get()).toBe('new');
+    clock = 200;
+    published = 'newer';
+    expect(await cache.get({ current: true })).toBe('newer');
   });
 });
 

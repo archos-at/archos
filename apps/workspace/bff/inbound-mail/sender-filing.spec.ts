@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { DOCUMENT_ID, FILE_PART_ID, filePart, FOLDER_ID, MAIL_ID, PROJECT_ID, TEXT_PART_ID, textPart, THREAD_ID } from './__fixtures__/review'
 import type { InboundMailPartView, InboundMailThreadCandidateView, InboundMailView } from './inbound-mail-wire'
@@ -58,6 +59,7 @@ function view(parts: InboundMailPartView[], overrides: Partial<InboundMailView> 
     ifMatch: 'if-1',
     subject: 'AW: Statik Einreichung',
     sender: { name: 'Anna', address: 'anna@buero.at', domain: 'buero.at', signerDomain: 'buero.at', trust: 'member_verified', reason: 'dkim_pass', flags: [] },
+    senderParty: null,
     participants: [],
     sentAt: null,
     receivedAt: '2026-11-03T08:00:00.000Z',

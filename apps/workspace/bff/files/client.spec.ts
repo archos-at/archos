@@ -20,7 +20,7 @@ function answering(status: number, body: unknown) {
 describe('the file service client', () => {
   beforeEach(() => {
     vi.stubEnv('FILES_URL', 'http://files.internal:8700/')
-    vi.stubEnv('FILES_TOKEN', 'token-one')
+    vi.stubEnv('FILES_SIGNING_KEY', SIGNING_KEY)
   })
 
   afterEach(() => {
@@ -28,7 +28,7 @@ describe('the file service client', () => {
     vi.unstubAllEnvs()
   })
 
-  it('sends an upload to the route the contract names, as the organisation, with the internal token', async () => {
+  it('sends an upload to the route the contract names', async () => {
     const fetched = answering(201, stored)
 
     const file = await files.upload(ORGANIZATION, FILE, { home: 'project.one', limit: 10, contentType: 'application/pdf', body: 'abc', length: 3 })
@@ -36,31 +36,27 @@ describe('the file service client', () => {
     const [url, init] = fetched.mock.calls[0]
     expect(url).toBe(`http://files.internal:8700/v1/files/${FILE}?home=project.one&limit=10`)
     expect(init.method).toBe('PUT')
-    expect(init.headers).toMatchObject({
-      'x-internal-token': 'token-one',
-      'x-organization-id': ORGANIZATION,
-      'content-type': 'application/pdf',
-      'content-length': '3',
-    })
+    expect(init.headers).toMatchObject({ 'content-type': 'application/pdf', 'content-length': '3' })
     expect(file).toEqual(stored)
   })
 
-  it('proves the organisation by a token it signs for the call, beside the retiring token while that is set', async () => {
-    vi.stubEnv('FILES_SIGNING_KEY', SIGNING_KEY)
+  it('proves the organisation by a token it signs for the call', async () => {
     const fetched = answering(200, stored)
 
     await files.file(ORGANIZATION, FILE)
-    vi.stubEnv('FILES_TOKEN', '')
-    await files.file(ORGANIZATION, FILE)
 
-    const [both, only] = fetched.mock.calls.map(([, init]) => init.headers as Record<string, string>)
-    expect(both).toMatchObject({ 'x-internal-token': 'token-one', 'x-organization-id': ORGANIZATION })
-    expect(only).not.toHaveProperty('x-internal-token')
-    expect(only).not.toHaveProperty('x-organization-id')
-    for (const sent of [both, only]) {
-      const { payload } = await jwtVerify(sent.authorization.replace(/^Bearer /, ''), await importJWK(VERIFYING_KEY, 'EdDSA'), { audience: 'files' })
-      expect(payload).toMatchObject({ org: ORGANIZATION, actor: 'web' })
-    }
+    const sent = fetched.mock.calls[0][1].headers as Record<string, string>
+    expect(Object.keys(sent)).toEqual(['authorization'])
+    const { payload } = await jwtVerify(sent.authorization.replace(/^Bearer /, ''), await importJWK(VERIFYING_KEY, 'EdDSA'), { audience: 'files' })
+    expect(payload).toMatchObject({ org: ORGANIZATION, actor: 'web' })
+  })
+
+  it('asks nothing without the key it signs with', async () => {
+    vi.stubEnv('FILES_SIGNING_KEY', '')
+    const fetched = answering(200, stored)
+
+    await expect(files.file(ORGANIZATION, FILE)).rejects.toMatchObject({ reason: 'token_missing' })
+    expect(fetched).not.toHaveBeenCalled()
   })
 
   it('answers null for a file the service does not hold', async () => {
@@ -159,15 +155,17 @@ describe('the file service client', () => {
 
   it('gives up on a service that does not answer, as unreachable', async () => {
     vi.useFakeTimers()
+    const sent = Promise.withResolvers<void>()
     vi.stubGlobal(
       'fetch',
-      vi.fn(
-        (_url: string, init: RequestInit) =>
-          new Promise<Response>((_, reject) => init.signal?.addEventListener('abort', () => reject(init.signal?.reason)))
-      )
+      vi.fn((_url: string, init: RequestInit) => {
+        sent.resolve()
+        return new Promise<Response>((_, reject) => init.signal?.addEventListener('abort', () => reject(init.signal?.reason)))
+      })
     )
 
     const asked = files.states(ORGANIZATION, ['doc-1']).catch((error: unknown) => error)
+    await sent.promise
     await vi.advanceTimersByTimeAsync(FILES_PATIENCE_MS.states)
     const refusal = await asked
     vi.useRealTimers()

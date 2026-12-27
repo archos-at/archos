@@ -9,8 +9,8 @@ import { axisSpacings, hiddenBehind, visibleSegment, type AxisLine } from '../li
 import { formatMetresIn } from '../lib/format-value'
 import { looksLevel } from '../lib/elevation-marks'
 import type { Vec3 } from '../lib/viewpoint'
-import type { RendererLike } from './ifc-viewer-canvas-helpers'
 import { freeSpanAround } from '../hooks/use-ifc-viewer-camera'
+import type { IfcViewerFrame } from '../hooks/use-ifc-viewer-frame'
 
 const BUBBLE_RADIUS = 10
 const SETTLE_MS = 160
@@ -22,10 +22,10 @@ interface PlanAxesProps {
   canvasRef: RefObject<HTMLCanvasElement | null>
   axes: readonly AxisLine[]
   bubblesOnly?: boolean
-  rendererRef?: RefObject<Pick<RendererLike, 'raycastScene'> | null>
+  raycastAt?: IfcViewerFrame['raycastAt']
 }
 
-export function PlanAxes({ canvasRef, axes, bubblesOnly = false, rendererRef }: PlanAxesProps): JSX.Element | null {
+export function PlanAxes({ canvasRef, axes, bubblesOnly = false, raycastAt }: PlanAxesProps): JSX.Element | null {
   const svgRef = useRef<SVGSVGElement | null>(null)
   const { locale } = useLocale()
   const spacings = useMemo(() => (bubblesOnly ? [] : axisSpacings(axes)), [axes, bubblesOnly])
@@ -88,17 +88,19 @@ export function PlanAxes({ canvasRef, axes, bubblesOnly = false, rendererRef }: 
         label.setAttribute('y', String(at.y + ((toward.y - at.y) / reach) * SPACING_INSET_PX))
       })
       clearTimeout(settle)
-      const renderer = rendererRef?.current
-      if (renderer) settle = setTimeout(() => anchors.forEach(({ bubble, point, at }) => {
-        const hit = renderer.raycastScene(at.x, at.y)?.intersection.point ?? null
-        bubble.setAttribute('opacity', hiddenBehind(frame.position, point, hit) ? '0.25' : '1')
-      }), SETTLE_MS)
+      if (raycastAt) settle = setTimeout(() => {
+        const stage = canvas.getBoundingClientRect()
+        anchors.forEach(({ bubble, point, at }) => {
+          const hit = raycastAt(stage.left + at.x, stage.top + at.y)?.intersection.point ?? null
+          bubble.setAttribute('opacity', hiddenBehind(frame.position, point, hit) ? '0.25' : '1')
+        })
+      }, SETTLE_MS)
     })
     return () => {
       clearTimeout(settle)
       stop()
     }
-  }, [canvasRef, axes, bubblesOnly, rendererRef, spacings])
+  }, [canvasRef, axes, bubblesOnly, raycastAt, spacings])
 
   if (axes.length === 0) return null
   return (

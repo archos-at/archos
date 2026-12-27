@@ -7,27 +7,12 @@ from . import accessibility as acc
 from . import circulation as circ
 from . import clearance as clr
 from . import daylight as dl
+from . import door_passage as dp
 from . import operators as op
 from . import relations as extra
 from . import stairs as st
 from .envelope import Answer
 from .model import SpatialModel
-
-RELATIONS: tuple[str, ...] = (
-    "hostedIn",
-    "hosts",
-    "fillerOf",
-    "bounds",
-    "enclosedBy",
-    "opensTo",
-    "connects",
-    "contains",
-    "containerOf",
-    "adjacentSpaces",
-    "elementsOfStorey",
-    "above",
-    "below",
-)
 
 RELATION_FN: dict[str, Callable[[SpatialModel, str], Answer[Any]]] = {
     "hostedIn": op.hosted_in,
@@ -45,6 +30,8 @@ RELATION_FN: dict[str, Callable[[SpatialModel, str], Answer[Any]]] = {
     "below": dl.below,
 }
 
+RELATIONS: tuple[str, ...] = tuple(RELATION_FN)
+
 GEOMETRIC_RELATIONS = frozenset(
     {
         "bounds",
@@ -54,29 +41,6 @@ GEOMETRIC_RELATIONS = frozenset(
         "above",
         "below",
     }
-)
-
-MEASURES: tuple[str, ...] = (
-    "extent",
-    "floorArea",
-    "sillAndHead",
-    "elevation",
-    "clearHeight",
-    "azimuth",
-    "lightEntryArea",
-    "egressPath",
-    "reachableFrom",
-    "clearWidth",
-    "orientedExtent",
-    "roomDepth",
-    "stairGeometry",
-    "rampSlope",
-    "headroom",
-    "stepsOf",
-    "turningCircle",
-    "thresholdHeight",
-    "balustrade",
-    "clearApproach",
 )
 
 MEASURE_FN: dict[str, Callable[[SpatialModel, str], Answer[Any]]] = {
@@ -89,7 +53,8 @@ MEASURE_FN: dict[str, Callable[[SpatialModel, str], Answer[Any]]] = {
     "lightEntryArea": op.light_entry_area,
     "egressPath": circ.egress_path,
     "reachableFrom": circ.reachable_from,
-    "clearWidth": clr.clear_opening_width,
+    "openingWidth": clr.opening_width,
+    "passageWidth": dp.passage_width,
     "orientedExtent": clr.oriented_extent,
     "roomDepth": dl.room_depth,
     "stairGeometry": st.stair_geometry,
@@ -101,6 +66,8 @@ MEASURE_FN: dict[str, Callable[[SpatialModel, str], Answer[Any]]] = {
     "balustrade": acc.balustrade_check,
     "clearApproach": acc.clear_approach,
 }
+
+MEASURES: tuple[str, ...] = tuple(MEASURE_FN)
 
 MEASURE_SUBJECT: dict[str, tuple[str, ...]] = {
     "extent": (),
@@ -115,14 +82,15 @@ MEASURE_SUBJECT: dict[str, tuple[str, ...]] = {
     "turningCircle": ("IfcSpace",),
     "balustrade": ("IfcSpace",),
     "sillAndHead": ("IfcWindow", "IfcDoor"),
-    "clearWidth": ("IfcOpeningElement", "IfcDoor", "IfcWindow"),
+    "openingWidth": ("IfcOpeningElement", "IfcDoor", "IfcWindow"),
+    "passageWidth": ("IfcDoor",),
     "azimuth": ("IfcWall", "IfcWallStandardCase", "IfcCurtainWall", "IfcPlate", "IfcWindow", "IfcDoor"),
     "thresholdHeight": ("IfcDoor",),
     "clearApproach": ("IfcDoor",),
     "stairGeometry": ("IfcStair", "IfcStairFlight"),
     "rampSlope": ("IfcRamp", "IfcRampFlight"),
     "headroom": ("IfcStair", "IfcStairFlight", "IfcRamp", "IfcRampFlight"),
-    "stepsOf": ("IfcStair", "IfcStairFlight", "IfcRamp", "IfcRampFlight"),
+    "stepsOf": ("IfcStair", "IfcRamp"),
 }
 
 MEASURE_EXPENSIVE: frozenset[str] = frozenset({"egressPath", "reachableFrom", "turningCircle", "clearApproach"})
@@ -131,7 +99,8 @@ MEASURE_SLOW_PER_ELEMENT: frozenset[str] = frozenset({"balustrade", "headroom", 
 SLOW_DEFAULT_LIMIT = 12
 
 MEASURE_HEADLINE: dict[str, str] = {
-    "clearWidth": "width",
+    "openingWidth": "width",
+    "passageWidth": "width",
     "turningCircle": "diameter",
     "lightEntryArea": "percent",
     "headroom": "headroom",
@@ -139,7 +108,7 @@ MEASURE_HEADLINE: dict[str, str] = {
     "roomDepth": "depth",
     "thresholdHeight": "threshold",
     "azimuth": "degrees",
-    "rampSlope": "percent",
+    "rampSlope": "slopePercent",
     "elevation": "heightAboveStorey",
     "egressPath": "length",
 }

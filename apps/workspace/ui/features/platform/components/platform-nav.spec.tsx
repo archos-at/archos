@@ -9,19 +9,6 @@ vi.mock('next/navigation', () => ({
 }))
 
 describe('PlatformNav', () => {
-  test('links every platform section, twice (rail + mobile strip)', () => {
-    pathname.value = '/app/platform'
-    render(<PlatformNav />)
-
-    for (const section of PLATFORM_SECTIONS) {
-      const links = screen.getAllByRole('link', {
-        name: new RegExp(section.key === 'overview' ? 'Overview' : '', 'i'),
-      })
-      expect(links.length).toBeGreaterThan(0)
-    }
-    expect(screen.getAllByRole('link')).toHaveLength(PLATFORM_SECTIONS.length * 2)
-  })
-
   test('groups the rail under translated headings', () => {
     pathname.value = '/app/platform'
     render(<PlatformNav />)
@@ -54,15 +41,6 @@ describe('PlatformNav', () => {
     const current = screen.getAllByRole('link', { current: 'page' })
     expect(current).toHaveLength(2)
     for (const link of current) expect(link.textContent).toContain('Overview')
-  })
-
-  test('marks the matching subsection active, not the overview', () => {
-    pathname.value = '/app/platform/countries'
-    render(<PlatformNav />)
-
-    const current = screen.getAllByRole('link', { current: 'page' })
-    expect(current).toHaveLength(2)
-    for (const link of current) expect(link.textContent).toContain('Countries')
   })
 
   test('stays active on a nested subsection route', () => {

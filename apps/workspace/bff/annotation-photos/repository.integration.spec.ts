@@ -92,7 +92,7 @@ describe.skipIf(!url)('photos on annotations against Postgres', () => {
 
     expect(await repo.countOwnDrafts(ORG, ids.plan, MIRIAM, [photo.id])).toBe(0)
     expect(await attachTo(MIRIAM, [photo.id], null)).toBe(0)
-    expect(await repo.findPhotoWithItem(ORG, ids.plan, photo.id)).toMatchObject({ photo: { annotationId: null }, sharedWith: null })
+    expect(await repo.findPhotoWithItem(ORG, ids.plan, photo.id)).toMatchObject({ photo: { annotationId: null }, item: null })
   })
 
   it('puts a reply’s photo on that reply, and the views show it under the reply and not the annotation', async () => {
@@ -107,7 +107,7 @@ describe.skipIf(!url)('photos on annotations against Postgres', () => {
     expect(attach.messagePhotos(rows, null).map((photo) => photo.id)).toEqual([onAnnotation.id])
     expect(await repo.findPhotoWithItem(ORG, ids.plan, onReply.id)).toMatchObject({
       photo: { annotationId: ids.annotation, replyId: ids.reply },
-      sharedWith: [LENA],
+      item: { sharedWith: [LENA] },
     })
   })
 

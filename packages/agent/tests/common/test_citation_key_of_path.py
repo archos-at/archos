@@ -7,6 +7,7 @@ from agent.citations.citation_keys import parse_citation_ref
 from agent.citations.entries import SourceEntry
 from agent.citations.registry import SourceRegistry
 from agent.citations.verification import verify_citations
+from agent.common.source_kinds import SHELF_QUALIFIERS
 from agent.common.source_kinds import Shelf
 
 
@@ -23,7 +24,7 @@ class TestThePath:
             ["Brandschutzkonzept.pdf", "Brandschutzkonzept.pdf.md"],
             Shelf.PROJECT,
         )
-        assert citation_key_of_path("/law/oib/oib-rl_2.pdf.md")[1] is Shelf.BASE
+        assert citation_key_of_path("/law/oib/oib-rl_2.pdf.md")[1] == Shelf.BASE
         assert citation_key_of_path("/office/Notiz.md") == (["Notiz.md", "Notiz"], Shelf.OFFICE_SHELF)
 
     def test_no_path_no_mapping(self):
@@ -51,6 +52,23 @@ class TestTheRegistry:
         assert registry.has_citation_key(cited)
         assert registry.entry_for_citation_key(cited).citation_key == stored
 
+    @pytest.mark.parametrize("shelf", list(SHELF_QUALIFIERS), ids=str)
+    def test_a_file_name_two_shelves_hold_is_told_apart_by_the_shelf_s_label(self, shelf):
+        other = Shelf.PROJECT if shelf != Shelf.PROJECT else Shelf.OFFICE_SHELF
+        registry = SourceRegistry()
+        for held in (shelf, other):
+            registry.add(
+                SourceEntry(
+                    citation_key="Plan.pdf, p.3",
+                    source_type="knowledge",
+                    tool_name="read_file",
+                    shelf=held,
+                    document_id=f"document-{held}",
+                )
+            )
+        cited = registry.entry_for_citation_key(f"Plan.pdf ({SHELF_QUALIFIERS[shelf]}), p.3")
+        assert cited is not None and cited.document_id == f"document-{shelf}"
+
     def test_another_file_does_not_match(self):
         assert not _registry("Brandschutzkonzept.pdf, p.3").has_citation_key("/project/Anderes.pdf.md, p.3")
 
@@ -63,6 +81,7 @@ class TestTheRegistry:
                 "[1] Bescheid, Stand 2024.pdf, p.3",
             ),
             ("Plan.pdf, p.3", "[1] /project/Einreichung/Plan.pdf.md S. 3", "[1] Plan.pdf S. 3"),
+            ("Plan.pdf, p.3", "[1] /personal/Plan.pdf.md S. 3", "[1] Plan.pdf S. 3"),
             ("Plan.pdf, p.3", "[1] /project/A/Plan.pdf.md, p.3 – Abschnitt 2", "[1] Plan.pdf, p.3 – Abschnitt 2"),
             ("Plan.pdf, p.3", "[1] Plan.pdf, p.3 (siehe /project/A/Plan.pdf.md)", "[1] Plan.pdf, p.3 (siehe Plan.pdf)"),
         ],

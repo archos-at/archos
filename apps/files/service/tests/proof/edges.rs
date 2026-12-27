@@ -1,4 +1,4 @@
-use crate::world::{Fallible, HOME, Proof, Service, Settings, WEB, World, searchable};
+use crate::world::{Fallible, HOME, Proof, Service, Settings, World, searchable};
 use reqwest::StatusCode;
 use serde_json::Value;
 use std::time::{Duration, Instant};
@@ -17,10 +17,10 @@ fn upload_path(file: Uuid) -> String {
     format!("/v1/files/{file}?home={HOME}")
 }
 
-async fn refused(world: &World, service: &Service, headers: &[(&str, &str)]) -> Fallible<(StatusCode, Option<String>)> {
+async fn refused(world: &World, service: &Service, token: Option<&str>) -> Fallible<(StatusCode, Option<String>)> {
     let mut request = world.http.put(format!("{}{}", service.base, upload_path(Uuid::new_v4()))).body("%PDF-1.7");
-    for (name, value) in headers {
-        request = request.header(*name, *value);
+    if let Some(token) = token {
+        request = request.bearer_auth(token);
     }
     let answer = request.send().await?;
     let status = answer.status();
@@ -62,8 +62,9 @@ async fn uploads_that_must_not_be_kept_leave_nothing_behind() -> Proof {
 
     let mut wire = TcpStream::connect(service.base.trim_start_matches("http://")).await?;
     let head = format!(
-        "PUT {} HTTP/1.1\r\nhost: proof\r\nx-internal-token: {WEB}\r\nx-organization-id: {OFFICE}\r\ncontent-length: {CUT_OFF_LENGTH}\r\n\r\n",
-        upload_path(Uuid::new_v4())
+        "PUT {} HTTP/1.1\r\nhost: proof\r\nauthorization: Bearer {}\r\ncontent-length: {CUT_OFF_LENGTH}\r\n\r\n",
+        upload_path(Uuid::new_v4()),
+        testing::caller_token(OFFICE, "web")
     );
     wire.write_all(head.as_bytes()).await?;
     wire.write_all(&vec![0; CUT_AFTER]).await?;
@@ -79,14 +80,11 @@ async fn uploads_that_must_not_be_kept_leave_nothing_behind() -> Proof {
     assert_eq!(unnamed.0, StatusCode::UNPROCESSABLE_ENTITY, "a document without a name breaks its schema");
     assert_eq!(world.documents().await?.len(), 0, "a refused declaration leaves no row");
 
-    let both = [("x-internal-token", WEB), ("x-organization-id", OFFICE)];
-    assert_eq!(
-        refused(&world, &service, &[("x-internal-token", "wrong"), ("x-organization-id", OFFICE)]).await?,
-        (StatusCode::UNAUTHORIZED, Some("not_allowed".to_owned()))
-    );
-    assert_eq!(refused(&world, &service, &[("x-organization-id", OFFICE)]).await?, (StatusCode::UNAUTHORIZED, Some("not_allowed".to_owned())));
-    assert_eq!(refused(&world, &service, &[("x-internal-token", WEB)]).await?, (StatusCode::BAD_REQUEST, Some("bad_request".to_owned())));
-    assert_eq!(refused(&world, &service, &both).await?.0, StatusCode::CREATED, "the same request with both headers is accepted");
+    let not_allowed = (StatusCode::UNAUTHORIZED, Some("not_allowed".to_owned()));
+    assert_eq!(refused(&world, &service, Some("wrong")).await?, not_allowed);
+    assert_eq!(refused(&world, &service, None).await?, not_allowed);
+    let signed = testing::caller_token(OFFICE, "web");
+    assert_eq!(refused(&world, &service, Some(&signed)).await?.0, StatusCode::CREATED, "the same request with a signed token is accepted");
     let stranger = world.desk(&service, STRANGER);
     assert_eq!(stranger.file(id).await?.0, StatusCode::NOT_FOUND, "another organisation does not see the file");
     assert_eq!(stranger.forget(id).await?, StatusCode::NOT_FOUND, "another organisation cannot remove the file");

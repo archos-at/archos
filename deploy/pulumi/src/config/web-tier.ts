@@ -1,22 +1,8 @@
 import * as pulumi from "@pulumi/pulumi";
 import { num } from "./readers";
-import type { ResourceSpec } from "./resources";
+import type { CpuScaledTier } from "./resources";
 
-export interface FrontendConfig {
-  resources: ResourceSpec;
-  minReplicas: number;
-  maxReplicas: number;
-  hpaCpuTargetPercent: number;
-}
-
-export interface WebConfig {
-  resources: ResourceSpec;
-  minReplicas: number;
-  maxReplicas: number;
-  hpaCpuTargetPercent: number;
-}
-
-export function loadWebTier(cfg: pulumi.Config): { frontend: FrontendConfig; web: WebConfig } {
+export function loadWebTier(cfg: pulumi.Config): { frontend: CpuScaledTier; web: CpuScaledTier } {
   const webMinReplicas = num(cfg, "webMinReplicas", 2);
   if (webMinReplicas < 2) {
     throw new Error(

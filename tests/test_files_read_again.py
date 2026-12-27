@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "files_read_again.py"
+SCRIPT = ROOT / "scripts" / "maintenance" / "files_read_again.py"
 ROUTE = "/api/internal/maintenance/read-again"
 TOKEN = "read-again-test-token"  # pragma: allowlist secret
 FAILED = "aaaaaaaa-0000-4000-8000-000000000001"

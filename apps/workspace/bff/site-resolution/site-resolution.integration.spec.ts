@@ -1,4 +1,4 @@
-// @disk-inputs: tests/fixtures/address-register/bev/*.csv
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json, tests/fixtures/address-register/bev/*.csv
 /**
  * @vitest-environment node
  *
@@ -6,8 +6,7 @@
  * importer writes the BEV fixture as a release, and the resolver reads it as
  * the restricted runtime role, under row-level security, as the route does.
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/site-resolution/site-resolution.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/site-resolution/site-resolution.integration.spec.ts
  *
  * What S12 is measured by, each with its control:
  * - before any import, a typed address resolves `unverified: no_register`, and
@@ -26,6 +25,7 @@ import { join } from 'node:path'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { insertOfficeRuleset } from '@/lib/base-knowledge/store/testing/office-ruleset'
 import { AT_FACT_DEFINITIONS_VALUES, BEV_ADDRESS_REGISTER } from '@/lib/project-intake/at-setup.fixtures'
 
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: async () => true }))
@@ -135,8 +135,7 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
   }
 
   async function grazCompetence(): Promise<void> {
-    const rulesets = await import('@/lib/base-knowledge/store/rulesets')
-    await rulesets.insertOfficeRuleset(
+    await insertOfficeRuleset(
       ORG,
       {
         purpose: 'competence',
@@ -195,7 +194,6 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
       ),
     )
     projectId = String(created.id)
-    const { insertOfficeRuleset } = await import('@/lib/base-knowledge/store/rulesets')
     await insertOfficeRuleset(ORG, AT_FACT_DEFINITIONS_VALUES, { createdBy: USER, provenance: { proposedBy: 'person' }, inForce: true })
   })
 
@@ -413,6 +411,41 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
     expect(await service.resolveSite(session, 'Waldweg 28 Stiege 2 Top 5, 2020 Hollabrunn', now)).toMatchObject({
       site: { label: 'Waldweg Hollabrunn 28 Stiege 2 Top 5, 2020 Hollabrunn' },
     })
+    expect(await service.resolveSite(session, 'Waldweg28-2, 2020 Hollabrunn', now)).toMatchObject({
+      status: 'verified',
+      site: { label: 'Waldweg Hollabrunn 28/2, 2020 Hollabrunn', unit: '/2' },
+    })
+  })
+
+  it('finds something for a door behind a hyphen, a missing space, a typo or a number the register lacks', async () => {
+    for (const typed of ['Waldweg 28-2', 'Waldweg28-2', 'waldweg28 top 2 hollabrunn', 'Waldwek 28/2, 2020 Hollabrunn', 'Waldweg 28/2 Holabrunn', 'Waldweg 28/2, 2020-Hollabrunn']) {
+      const { suggestions } = await search.searchSites(session, typed, now, { widely: true })
+      expect(suggestions[0], typed).toMatchObject({ kind: 'address', site: { addressId: 'at-bev:wald-28', label: expect.stringContaining('2, 2020 Hollabrunn') } })
+    }
+    const { suggestions } = await search.searchSites(session, 'Waldweg 99, 2020 Hollabrunn', now, { widely: true })
+    expect(suggestions[0]).toMatchObject({ kind: 'street', street: { fill: 'Waldweg Hollabrunn 99, 2020 Hollabrunn', caret: 21 } })
+  })
+
+  it('answers a place or a postcode alone with the place, then its streets', async () => {
+    for (const typed of ['2020 Hollabrunn', 'Hollabrunn', '2020 Holla', '2020-Hollabrunn', 'Holabrunn', '2020-Hollabunnen']) {
+      const { suggestions } = await search.searchSites(session, typed, now, { widely: true })
+      expect(suggestions[0], typed).toMatchObject({ kind: 'place', place: { fill: '2020 Hollabrunn', municipality: 'Hollabrunn' } })
+      expect(suggestions, typed).toContainEqual(expect.objectContaining({ kind: 'street', street: expect.objectContaining({ streetName: 'Waldweg Hollabrunn' }) }))
+    }
+    const { suggestions } = await search.searchSites(session, '2020', now, { widely: true })
+    expect(suggestions).toContainEqual(expect.objectContaining({ kind: 'place', place: expect.objectContaining({ fill: '2020 Hollabrunn' }) }))
+    for (const typed of ['qqqqqqq', 'Hauptplatz 1, 80331 München']) expect((await search.searchSites(session, typed, now, { widely: true })).suggestions, typed).toEqual([])
+  })
+
+  it('looks no further once the caller has gone', async () => {
+    const signal = AbortSignal.abort()
+    expect((await search.searchSites(session, 'Holabrunn', now, { widely: true, signal })).suggestions).toEqual([])
+  })
+
+  it('keeps to streets and addresses as typed when it does not search widely', async () => {
+    for (const typed of ['2020', 'Holabrunn', 'Waldwek 28, 2020 Hollabrunn']) expect((await search.searchSites(session, typed, now)).suggestions, typed).toEqual([])
+    const { suggestions } = await search.searchSites(session, 'Waldweg 28/2 Hollabrunn', now)
+    expect(suggestions[0]).toMatchObject({ kind: 'address', site: { addressId: 'at-bev:wald-28' } })
   })
 
   it('lets a tenant read the register but not write it', async () => {

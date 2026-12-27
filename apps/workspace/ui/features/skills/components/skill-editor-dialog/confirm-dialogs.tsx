@@ -2,7 +2,6 @@ import type { Dispatch, JSX, SetStateAction } from 'react'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useTranslations } from '@/i18n'
 import { skillsCopy } from '@/i18n/namespaces/skills'
-import type { SkillPersistence } from '../../lib/skill-persistence'
 
 interface SkillEditorConfirmDialogsProps {
   discardOpen: boolean
@@ -12,7 +11,6 @@ interface SkillEditorConfirmDialogsProps {
   setConfirmOpen: Dispatch<SetStateAction<boolean>>
   deleting: boolean
   skillName: string
-  persistence?: SkillPersistence
   onConfirmDelete: () => void
 }
 
@@ -24,7 +22,6 @@ export function SkillEditorConfirmDialogs({
   setConfirmOpen,
   deleting,
   skillName,
-  persistence,
   onConfirmDelete,
 }: SkillEditorConfirmDialogsProps): JSX.Element {
   const t = useTranslations(skillsCopy)
@@ -50,12 +47,9 @@ export function SkillEditorConfirmDialogs({
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         tone="destructive"
-        title={persistence?.deleteCopy?.title ?? t('editor.deleteTitle')}
-        description={
-          persistence?.deleteCopy?.description ??
-          t('editor.deleteDescription', { name: skillName })
-        }
-        confirmLabel={persistence?.deleteCopy?.confirm ?? t('editor.deleteConfirm')}
+        title={t('editor.deleteTitle')}
+        description={t('editor.deleteDescription', { name: skillName })}
+        confirmLabel={t('editor.deleteConfirm')}
         cancelLabel={t('editor.cancel')}
         pending={deleting}
         onConfirm={onConfirmDelete}

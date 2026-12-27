@@ -13,7 +13,6 @@ from agent.citations.trailer_values import drop_ungrounded_trailer_values
 from agent.common.answer_envelope import MASTHEAD_FIELDS
 from agent.common.envelope_gates import gate_answer_meta
 
-from .answer_check import prose_without_references
 from .answer_pipeline import SettledStream
 from .answer_pipeline import settle_streamed_citations
 from .envelope_cards import _CARD_MARKER_NUMBER_RE
@@ -28,7 +27,7 @@ class LiveAnswer:
         self._tool_cards: list[dict[str, Any]] | None = None
         self._ids = StreamedIds(registry)
 
-    def masthead(self, fields: dict[str, Any], prose: str = "") -> dict[str, Any] | None:
+    def masthead(self, fields: dict[str, Any]) -> dict[str, Any] | None:
         from agent.common.answer_markdown import answer_meta_from_fields
 
         meta = answer_meta_from_fields({key: value for key, value in fields.items() if key in MASTHEAD_FIELDS})
@@ -36,8 +35,6 @@ class LiveAnswer:
             return None
         gated = gate_answer_meta(
             meta,
-            prose_chars=len(prose),
-            prose=prose,
             agent_authored_documents=agent_authored_document_names(self._registry),
             record=False,
         )
@@ -56,7 +53,7 @@ class LiveAnswer:
         )
         if settled is None:
             return None
-        meta = self.masthead(fields, prose_without_references(settled.content)) if fields else None
+        meta = self.masthead(fields) if fields else None
         self._settled = replace(settled, answer_meta=meta)
         return self._settled
 

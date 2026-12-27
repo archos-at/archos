@@ -23,7 +23,9 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { getAccessibleDocument } from './access'
 import { renderRevisionFile, reviseWithAgentWork, type ReviseWithAgentWorkInput } from './agent-file-revision'
-import { DOCX, ooxml } from './agent-file.fixtures'
+import { AgentFileRefusedError } from './agent-file-check'
+import { DOCX, ooxml, png } from './agent-file.fixtures'
+import { contentDigest } from './content-digest'
 import { generatedDocumentMarking } from './generated'
 import { replaceVersionFile, transitionDocumentVersion } from './lifecycle'
 import { openDraftForRevision } from './revision'
@@ -267,5 +269,15 @@ describe('renderRevisionFile', () => {
   it('marks the bytes as made by AI, also for a Fassung of a person’s document', () => {
     const rendered = renderRevisionFile(uploaded, version({ contentType: DOCX }), work.file)
     expect(markingIsInBytes(rendered.bytes, generatedDocumentMarking('agent_file', 'doc_up'))).toBe(true)
+  })
+
+  it('marks a file the agent filed with its own ref and hashes what is stored', () => {
+    const rendered = renderRevisionFile(filed, version({ contentType: DOCX }), work.file)
+    expect(markingIsInBytes(rendered.bytes, generatedDocumentMarking('agent_file', 'conv_1-raumbuch'))).toBe(true)
+    expect(rendered).toMatchObject({ contentHash: contentDigest(rendered.bytes), contentType: DOCX })
+  })
+
+  it('refuses to change the type of the document', () => {
+    expect(() => renderRevisionFile(filed, version({ contentType: DOCX }), { contentType: 'image/png', bytes: png() })).toThrow(AgentFileRefusedError)
   })
 })

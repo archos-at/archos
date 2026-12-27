@@ -83,13 +83,15 @@ const LineRow: FC<LineRowProps> = ({ view, busy, onDecide }) => {
   )
 }
 
-export const OfficeConventionsCard: FC = () => {
+export const OfficeConventionsCard: FC<{ initial?: OfficeConventionsView }> = ({ initial }) => {
   const t = useTranslations(organizationCopy)
-  const [view, setView] = useState<OfficeConventionsView | null>(null)
+  const [view, setView] = useState<OfficeConventionsView | null>(initial ?? null)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
 
+  const known = initial !== undefined
   useEffect(() => {
+    if (known) return
     let cancelled = false
     getOfficeConventions()
       .then((body) => {
@@ -101,7 +103,7 @@ export const OfficeConventionsCard: FC = () => {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [known])
 
   const decide = useCallback(
     async (lineKey: string, decision: 'confirmed' | 'declined' | 'undecided') => {

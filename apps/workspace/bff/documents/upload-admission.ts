@@ -10,29 +10,32 @@ interface AdmittedFile {
   filename: string
   size: number
   copiesStoredFile?: boolean
+  projectId?: string | null
 }
 
 interface UploadAdmissionInput extends AdmittedFile {
   originPath: string | null
   folderPath?: string | null
-  projectId?: string | null
   screeningRelease: boolean
+  keepsStoredName?: boolean
 }
 
 export async function admitUpload(session: AuthorizedSession, input: UploadAdmissionInput): Promise<NameGateResult> {
-  const nameGate = await assertUploadNameAllowed(
-    session.organizationId,
-    { filename: input.filename, originPath: input.originPath, folderPath: input.folderPath },
-    input.screeningRelease,
-    input.projectId,
-  )
+  const nameGate = input.keepsStoredName
+    ? { overridden: [] }
+    : await assertUploadNameAllowed(
+        session.organizationId,
+        { filename: input.filename, originPath: input.originPath, folderPath: input.folderPath },
+        input.screeningRelease,
+        input.projectId,
+      )
   await admitFileBeforeReading(session, input)
   await assertWithinStorageQuota(session.organizationId, input.size)
   return nameGate
 }
 
 export async function admitFileBeforeReading(session: AuthorizedSession, file: AdmittedFile): Promise<void> {
-  await assertUploadTypeAllowed(session, file.filename)
+  await assertUploadTypeAllowed(session, file.filename, file.projectId)
   if (file.size === 0 && !file.copiesStoredFile) throw new EmptyFileError(file.filename)
   await assertFileSizeAllowed(session.organizationId, file.size, file.filename)
 }

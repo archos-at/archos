@@ -6,7 +6,6 @@ import { CircleAlert, X } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
-import { cn } from '@/lib/utils'
 import type { IncompleteReason } from '@/lib/inbound-mail/inbound-mail-wire'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
 
@@ -17,15 +16,13 @@ export interface SelectionBarProps {
   fileCount?: number
   block: BulkBlock
   max: number
-  filing: boolean
   dismissing: boolean
   onFile: () => void
   onDismiss: () => void
   onClear: () => void
-  className?: string
 }
 
-export function SelectionBar({ count, fileCount = count, block, max, filing, dismissing, onFile, onDismiss, onClear, className }: SelectionBarProps): JSX.Element {
+export function SelectionBar({ count, fileCount = count, block, max, dismissing, onFile, onDismiss, onClear }: SelectionBarProps): JSX.Element {
   const t = useTranslations(inboundMailCopy)
   const whyId = useId()
   const reason = block ? t(`bulk.blocked.${block.reason}`, { count: block.count, max }) : null
@@ -34,20 +31,16 @@ export function SelectionBar({ count, fileCount = count, block, max, filing, dis
       role="toolbar"
       aria-label={t('bulk.selected', { count })}
       data-testid="inbound-mail-selection-bar"
-      className={cn(
-        'flex flex-col gap-1.5',
-        'animate-in fade-in-0 slide-in-from-bottom-1 duration-base ease-entrance motion-reduce:animate-none',
-        className
-      )}
+      className="flex flex-col gap-1.5 animate-in fade-in-0 slide-in-from-bottom-1 duration-base ease-entrance motion-reduce:animate-none"
     >
-      {/* Two rows on purpose: the list is 22rem, and the count, the reason and both actions in one row wrapped one button alone. */}
+      {/* Two rows on purpose: in the list's width the count, the reason and both actions in one row wrap a button alone. */}
       <div className="flex items-center gap-1">
         <Button type="button" variant="ghost" size="icon" className="-ml-2 size-8" aria-label={t('bulk.clear')} onClick={onClear} data-testid="selection-clear">
           <X className="size-4" aria-hidden />
         </Button>
         <span className="text-sm font-medium tabular-nums">{t('bulk.selected', { count })}</span>
       </div>
-      {/* Why „Ablegen“ is off is said in words under the count: behind a 16px ⓘ a finger never found it. */}
+      {/* Why „Ablegen“ is off is said in words under the count, not behind an ⓘ a finger has to find. */}
       {reason && (
         <p className="text-muted-foreground flex items-start gap-1.5 text-xs text-pretty" id={whyId} data-testid="selection-why">
           <CircleAlert className="text-warning mt-px size-3.5 shrink-0" aria-hidden />
@@ -62,27 +55,23 @@ export function SelectionBar({ count, fileCount = count, block, max, filing, dis
           variant="secondary"
           busy={dismissing}
           busyLabel={t('bar.dismissBusy')}
-          blocked={filing}
           disabled={count === 0}
           onClick={onDismiss}
           data-testid="selection-dismiss"
         >
           {t('bulk.dismiss')}
         </BusyButton>
-        <BusyButton
+        <Button
           type="button"
           size="sm"
-          busy={filing}
-          busyLabel={t('bulk.fileSuggestedBusy')}
-          blocked={dismissing}
-          disabled={count === 0 || block !== null}
+          disabled={count === 0 || block !== null || dismissing}
           aria-describedby={reason ? whyId : undefined}
           onClick={onFile}
           className="min-w-0 flex-1"
           data-testid="selection-file"
         >
           {fileCount < count ? t('bulk.fileSome', { count: fileCount }) : t('bulk.fileSuggested')}
-        </BusyButton>
+        </Button>
       </div>
     </div>
   )

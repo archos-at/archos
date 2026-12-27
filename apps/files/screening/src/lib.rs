@@ -100,22 +100,6 @@ pub struct Rules {
     patterns: Vec<Vec<Vec<char>>>,
 }
 
-#[cfg(test)]
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Finding {
-    kind: Found,
-    term: Option<String>,
-    count: u32,
-    sample: Option<String>,
-}
-
-#[cfg(test)]
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Masked {
-    text: String,
-    findings: Vec<Finding>,
-}
-
 fn spaced(term: &str) -> String {
     let signs: Vec<char> = term.chars().collect();
     reading::split_words(&signs).iter().map(|word| word.iter().collect::<String>()).collect::<Vec<_>>().join(" ")
@@ -194,39 +178,6 @@ impl Rules {
     fn term(&self, span: &Span) -> Option<&str> {
         span.term.and_then(|at| self.terms.get(at)).map(String::as_str)
     }
-
-    fn mask(&self, text: &str) -> Masked {
-        let mut current: Vec<char> = text.chars().collect();
-        let mut found: Vec<Span> = Vec::new();
-        loop {
-            let spans = self.found(&current);
-            if spans.is_empty() {
-                break;
-            }
-            current = replaced(&current, &spans);
-            found.extend(spans);
-        }
-        Masked { text: current.into_iter().collect(), findings: self.findings(&found) }
-    }
-
-    fn order(&self) -> impl Iterator<Item = (Found, Option<usize>)> + '_ {
-        let terms = (0..self.terms.len()).map(|at| (Found::Term, Some(at)));
-        terms.chain(self.detectors.iter().map(|detector| (found_by(*detector), None)))
-    }
-
-    fn findings(&self, spans: &[Span]) -> Vec<Finding> {
-        let of = |(kind, term): (Found, Option<usize>)| {
-            let matched: Vec<&Span> = spans.iter().filter(|span| span.kind == kind && span.term == term).collect();
-            let first = matched.first()?;
-            Some(Finding {
-                kind,
-                term: self.term(first).map(str::to_owned),
-                count: u32::try_from(matched.len()).unwrap_or(u32::MAX),
-                sample: first.sample.clone(),
-            })
-        };
-        self.order().filter_map(of).collect()
-    }
 }
 
 fn found_by(detector: Detector) -> Found {
@@ -263,33 +214,6 @@ fn outside_ibans(spans: Vec<Span>) -> Vec<Span> {
         after.checked_sub(1).and_then(|at| ibans.get(at)).is_some_and(|(_, end)| span.end <= *end)
     };
     spans.iter().filter(|span| !NUMBER_KINDS.contains(&span.kind) || !inside(span)).cloned().collect()
-}
-
-#[cfg(test)]
-fn merged(spans: &[Span]) -> Vec<Span> {
-    let mut ordered: Vec<Span> = spans.to_vec();
-    ordered.sort_by(|a, b| a.start.cmp(&b.start).then(b.end.cmp(&a.end)));
-    let mut out: Vec<Span> = Vec::with_capacity(ordered.len());
-    for span in ordered {
-        match out.last_mut().filter(|last| span.start < last.end) {
-            Some(last) => last.end = last.end.max(span.end),
-            None => out.push(span),
-        }
-    }
-    out
-}
-
-#[cfg(test)]
-fn replaced(text: &[char], spans: &[Span]) -> Vec<char> {
-    let mut out = Vec::with_capacity(text.len());
-    let mut cursor = 0;
-    for span in merged(spans) {
-        out.extend(text.get(cursor..span.start).unwrap_or_default());
-        out.extend(placeholder(span.kind).chars());
-        cursor = span.end;
-    }
-    out.extend(text.get(cursor..).unwrap_or_default());
-    out
 }
 
 pub fn releases(released: &str, sha256: impl AsRef<[u8]>) -> bool {

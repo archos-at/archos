@@ -52,7 +52,7 @@ describe('runAgentWakeStop', () => {
     const request = sentRequest()
     expect(request).toMatchObject({ url: 'ws://aiq-agent:8000/websocket', conversationId: THREAD, turnId: WAKE_ID })
     expect(request.headers['x-chat-mode']).toBe('headless')
-    expect(request.headers['x-user-id']).toBe('user_anna')
+    expect(request.headers['x-organization-id']).toBe('org_1')
     expect(request.headers).not.toHaveProperty('authorization')
   })
 
@@ -79,6 +79,14 @@ describe('runAgentWakeStop', () => {
 
   it('still stops the turn of a wake whose row is gone with a deleted mark', async () => {
     vi.mocked(findWake).mockResolvedValue(null)
+
+    await runAgentWakeStop('org_1', PAYLOAD, NOT_LAST)
+
+    expect(cancelHeadlessTurn).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops the turn of a wake that was taken back while it was starting', async () => {
+    vi.mocked(findWake).mockResolvedValue(wake('suppressed'))
 
     await runAgentWakeStop('org_1', PAYLOAD, NOT_LAST)
 

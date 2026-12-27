@@ -1,0 +1,14 @@
+---
+# area: collaboration
+# date: 2026-12-22
+features:
+  - >
+    A new annotation takes photos while you write it, from the camera or from
+    your library, and sends them together with the text.
+improvements:
+  - >
+    A photo that does not upload stays in the draft with a button to try again.
+    Closing a draft can be undone, and leaving the document keeps it.
+  - >
+    On a phone you can type at once in the search and in a new annotation,
+    without tapping the field first.

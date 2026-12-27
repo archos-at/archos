@@ -3,11 +3,9 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import logging
+from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC
-from datetime import datetime
 from urllib.parse import parse_qs
-from urllib.parse import urlparse
 
 from agent.citations.citation_keys import ParsedURL
 from agent.citations.citation_keys import entry_shelf
@@ -16,7 +14,10 @@ from agent.citations.citation_keys import parse_citation_key
 from agent.citations.citation_keys import parse_citation_ref
 from agent.citations.entries import SourceEntry
 from agent.citations.entries import normalize_url
+from agent.citations.entries import split_url
+from agent.citations.handed_links import HandedLinks
 from agent.common.grounding_block import SourceRegion
+from agent.common.office_day import office_today
 from agent.common.source_kinds import TOOL_RESULT_SOURCE_TYPE
 
 logger = logging.getLogger(__name__)
@@ -113,6 +114,7 @@ def bare_file_name(entry: SourceEntry) -> str:
 
 class SourceRegistry:
     def __init__(self) -> None:
+        self.handed_links = HandedLinks()
         self._urls: dict[str, SourceEntry] = {}
         self._parsed_urls: dict[str, ParsedURL] = {}
         self._citation_keys: list[SourceEntry] = []
@@ -164,13 +166,13 @@ class SourceRegistry:
         held_by_url: SourceEntry | None = None
         held_by_key: SourceEntry | None = None
         if entry.retrieved_at is None and (entry.url or entry.public_url):
-            entry.retrieved_at = datetime.now(UTC).date().isoformat()
+            entry.retrieved_at = office_today().isoformat()
         if entry.url:
             raw = entry.url
             normalized = normalize_url(raw)
             if normalized not in self._urls:
                 self._urls[normalized] = entry
-                parsed = urlparse(normalized)
+                parsed = split_url(normalized)
                 self._parsed_urls[normalized] = ParsedURL(
                     host=parsed.netloc,
                     path=parsed.path,
@@ -220,6 +222,10 @@ class SourceRegistry:
             held = self.add(_snapshot(entry))
         if held is not None:
             self._keep_passage(Passage(passage_id, entry, held), key)
+
+    def continue_after(self, passage_ids: Iterable[str]) -> None:
+        numbers = (passage_id.strip().upper().removeprefix(PASSAGE_ID_PREFIX) for passage_id in passage_ids)
+        self._last_passage = max([self._last_passage, *(int(number) for number in numbers if number.isdigit())])
 
     def _keep_passage(self, passage: Passage, key: tuple[str | None, ...]) -> None:
         number = passage.id.removeprefix(PASSAGE_ID_PREFIX)
@@ -283,7 +289,7 @@ class SourceRegistry:
         if result:
             return result
 
-        parsed = urlparse(normalized)
+        parsed = split_url(normalized)
         host, path = parsed.netloc, parsed.path
         same_host = [p for p in self._parsed_urls.values() if p.host == host]
 
@@ -364,17 +370,6 @@ class SourceRegistry:
 
     def all_sources(self) -> list[SourceEntry]:
         return list(self._all)
-
-    def clear(self) -> None:
-        self._urls.clear()
-        self._parsed_urls.clear()
-        self._citation_keys.clear()
-        self._by_name.clear()
-        self._by_document.clear()
-        self._all.clear()
-        self._passages.clear()
-        self._passage_keys.clear()
-        self._last_passage = 0
 
 
 def _page_distance(entry: SourceEntry, target_page: int) -> tuple[bool, int]:

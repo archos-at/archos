@@ -250,6 +250,17 @@ describe('a sequence', () => {
     expect(await parseMermaid(source)).toBeNull()
   }, PARSE_BUDGET)
 
+  it.each([
+    ['either way', 'alt vollständig\n  B-->>A: Bescheid\n  else unvollständig\n  B-->>A: Verbesserungsauftrag\n  end'],
+    ['only sometimes', 'opt bei Nachbarn\n  B->>A: Parteiengehör\n  end'],
+    ['at the same time', 'par Statik\n  B-->>A: Prüfung\n  and Brandschutz\n  B-->>A: Gutachten\n  end'],
+    ['in one stroke at the same time', 'par_over beide\n  B-->>A: Prüfung\n  end'],
+    ['with a way out', 'critical Frist\n  B-->>A: Bescheid\n  option versäumt\n  B-->>A: Säumnis\n  end'],
+    ['up to a break', 'break Antrag zurückgezogen\n  B-->>A: Einstellung\n  end'],
+  ])('leaves hand-overs that happen %s to mermaid rather than list them as one course', async (_, block) => {
+    expect(await parseMermaid(`sequenceDiagram\n  A->>B: Antrag\n  ${block}`)).toBeNull()
+  }, PARSE_BUDGET)
+
   it('reads the hand-overs inside a loop and skips its markers', async () => {
     const model = await parseMermaid('sequenceDiagram\n  A->>B: Antrag\n  loop jede Woche\n  B-->>A: Stand\n  end')
     expect(model?.kind === 'handoff' && model.steps.map((step) => [step.from, step.to, step.label])).toEqual([

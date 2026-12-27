@@ -21,15 +21,26 @@ vi.mock('@/lib/db', () => ({
 }))
 vi.mock('@/lib/knowledge/service', () => ({}))
 
-const { enqueueIndexRuns } = await import('./indexing')
+const { enqueueDeindex, enqueueIndexRuns } = await import('./indexing')
+
+beforeEach(() => {
+  seen.length = 0
+  enqueueJob.mockClear()
+  update.mockClear()
+})
+
+describe('enqueueDeindex', () => {
+  it("enqueues in the platform organization's tenant scope when the caller has none, and counts what was not taken", async () => {
+    await expect(enqueueDeindex('org_platform', ['a.pdf'])).resolves.toBe(0)
+    expect(seen).toEqual([{ kind: 'tenant', organizationId: 'org_platform', userId: null }])
+
+    vi.spyOn(console, 'error').mockImplementationOnce(() => undefined)
+    enqueueJob.mockRejectedValueOnce(new Error('the queue is down'))
+    await expect(enqueueDeindex('org_platform', ['a.pdf', 'b.pdf'])).resolves.toBe(1)
+  })
+})
 
 describe('enqueueIndexRuns', () => {
-  beforeEach(() => {
-    seen.length = 0
-    enqueueJob.mockClear()
-    update.mockClear()
-  })
-
   it("enqueues in the platform organization's tenant scope when the caller has none", async () => {
     await expect(enqueueIndexRuns('org_platform', ['run-1', 'run-2'])).resolves.toEqual({ enqueued: 2, failed: 0 })
     expect(seen).toEqual([

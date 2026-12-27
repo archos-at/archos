@@ -1,0 +1,80 @@
+diff --git a/errors.cjs b/errors.cjs
+index b593f0da263a7ad7904f44e89f1c0992c39c4aad..cfcb61f546cd6cbe997d62df9a8f781a8536da2e 100644
+--- a/errors.cjs
++++ b/errors.cjs
+@@ -34,7 +34,8 @@ class DrizzleError extends Error {
+ }
+ class DrizzleQueryError extends Error {
+   constructor(query, params, cause) {
+-    super(`Failed query: ${query}
++    super(`Failed query: ${cause instanceof Error ? `${cause.message}
++query: ` : ""}${query}
+ params: ${params}`);
+     this.query = query;
+     this.params = params;
+diff --git a/errors.js b/errors.js
+index 6db8b6365e30f239bf2738504937ed81733e82dd..df60fad9cf5c2f06304aa9ff7481118ef460ba8e 100644
+--- a/errors.js
++++ b/errors.js
+@@ -9,7 +9,8 @@ class DrizzleError extends Error {
+ }
+ class DrizzleQueryError extends Error {
+   constructor(query, params, cause) {
+-    super(`Failed query: ${query}
++    super(`Failed query: ${cause instanceof Error ? `${cause.message}
++query: ` : ""}${query}
+ params: ${params}`);
+     this.query = query;
+     this.params = params;
+diff --git a/pg-core/dialect.cjs b/pg-core/dialect.cjs
+index b2c2a77086503f751985bc6928d398c62cf79762..1a2fc863652b38cc66a9fc39a84ef9e42978479f 100644
+--- a/pg-core/dialect.cjs
++++ b/pg-core/dialect.cjs
+@@ -149,20 +149,7 @@ class PgDialect {
+         chunk.push(import_sql2.sql.identifier(field.fieldAlias));
+       } else if ((0, import_entity.is)(field, import_sql2.SQL.Aliased) || (0, import_entity.is)(field, import_sql2.SQL)) {
+         const query = (0, import_entity.is)(field, import_sql2.SQL.Aliased) ? field.sql : field;
+-        if (isSingleTable) {
+-          chunk.push(
+-            new import_sql2.SQL(
+-              query.queryChunks.map((c) => {
+-                if ((0, import_entity.is)(c, import_columns.PgColumn)) {
+-                  return import_sql2.sql.identifier(this.casing.getColumnCasing(c));
+-                }
+-                return c;
+-              })
+-            )
+-          );
+-        } else {
+-          chunk.push(query);
+-        }
++        chunk.push(query);
+         if ((0, import_entity.is)(field, import_sql2.SQL.Aliased)) {
+           chunk.push(import_sql2.sql` as ${import_sql2.sql.identifier(field.fieldAlias)}`);
+         }
+diff --git a/pg-core/dialect.js b/pg-core/dialect.js
+index 31a019cc0a6bc67303a745fdf9ad613e8fbdcb5f..e725568ed5dcfde5678f8d41671ac53062474158 100644
+--- a/pg-core/dialect.js
++++ b/pg-core/dialect.js
+@@ -147,20 +147,7 @@ class PgDialect {
+         chunk.push(sql.identifier(field.fieldAlias));
+       } else if (is(field, SQL.Aliased) || is(field, SQL)) {
+         const query = is(field, SQL.Aliased) ? field.sql : field;
+-        if (isSingleTable) {
+-          chunk.push(
+-            new SQL(
+-              query.queryChunks.map((c) => {
+-                if (is(c, PgColumn)) {
+-                  return sql.identifier(this.casing.getColumnCasing(c));
+-                }
+-                return c;
+-              })
+-            )
+-          );
+-        } else {
+-          chunk.push(query);
+-        }
++        chunk.push(query);
+         if (is(field, SQL.Aliased)) {
+           chunk.push(sql` as ${sql.identifier(field.fieldAlias)}`);
+         }

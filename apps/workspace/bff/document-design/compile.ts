@@ -1,6 +1,5 @@
 import 'server-only'
 import {
-  BUILD,
   DesignSystemRefused,
   MANIFEST,
   compile as compileSystem,
@@ -73,7 +72,28 @@ export function fallbackOf(folder: DesignFolder): { design: DesignJson; files: R
   return { design: JSON.parse(Buffer.from(design).toString('utf8')) as DesignJson, files: folder.files }
 }
 
-export function compileDesignSystem(source: DesignSource, scope: CompiledScope, fallback: DesignFolder): CompileOutcome {
+const LOGO_PIXELS = { width: 1200, height: 600 }
+const POINTS_PER_INCH = 72
+const MAX_DENSITY = 2400
+
+/** The logo as a PNG, for an Office that draws no SVG; null where there is none or it cannot be drawn, and the SVG stands alone. */
+export async function logoPicture({ design, files }: DesignSource): Promise<Uint8Array | null> {
+  const path = (design.assets as { logo?: unknown } | undefined)?.logo
+  const svg = design.language !== undefined && typeof path === 'string' ? files.get(path) : undefined
+  if (!svg) return null
+  try {
+    const { default: sharp } = await import('sharp')
+    const { width, height } = await sharp(svg).metadata()
+    if (!width || !height) return null
+    const density = Math.min(MAX_DENSITY, Math.max(1, POINTS_PER_INCH * Math.min(LOGO_PIXELS.width / width, LOGO_PIXELS.height / height)))
+    return new Uint8Array(await sharp(svg, { density }).resize({ ...LOGO_PIXELS, fit: 'inside' }).timeout({ seconds: 5 }).png().toBuffer())
+  } catch {
+    return null
+  }
+}
+
+export async function compileDesignSystem(source: DesignSource, scope: CompiledScope, fallback: DesignFolder): Promise<CompileOutcome> {
+  const logoPng = (await logoPicture(source)) ?? undefined
   try {
     const { files, manifest } = compileSystem({
       design: source.design,
@@ -81,6 +101,7 @@ export function compileDesignSystem(source: DesignSource, scope: CompiledScope, 
       files: filesInUse(source.design, source.files),
       scope,
       fallback: fallbackOf(fallback),
+      logoPng,
     }) as { files: Map<string, string | Uint8Array>; manifest: { revision: string; lifted: unknown[] } }
     const compiled = new Map([...files].map(([path, content]): [string, Uint8Array] => [path, asBytes(content)]))
     return { ok: true, compiled: { revision: manifest.revision, files: compiled }, lifted: manifest.lifted }
@@ -89,5 +110,3 @@ export function compileDesignSystem(source: DesignSource, scope: CompiledScope, 
     throw error
   }
 }
-
-export const COMPILED_FILES: readonly string[] = [MANIFEST, ...Object.values(BUILD as Record<string, string>)]

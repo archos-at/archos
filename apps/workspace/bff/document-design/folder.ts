@@ -24,6 +24,8 @@ export interface DesignFolder {
   readonly manifest: DesignManifest
   readonly files: ReadonlyMap<string, Uint8Array>
   readonly projectId?: string | null
+  /** The office's own words, which the rules in `README.md` are made of. */
+  readonly words?: string
 }
 
 export interface LocalisedDesignSystem {
@@ -35,6 +37,7 @@ export interface LocalisedDesignSystem {
   readonly locale: string
   readonly manifest: DesignManifest & { readonly locale: string }
   readonly files: ReadonlyMap<string, Uint8Array>
+  readonly words?: string
 }
 
 export interface ServedDesignSystem {
@@ -78,7 +81,7 @@ export function localised(folder: DesignFolder, locale: string): LocalisedDesign
       ])
       .sort(([a], [b]) => (a < b ? -1 : 1)),
   )
-  return { id: folder.id, projectId: folder.projectId ?? null, name, scope, revision, locale, manifest, files }
+  return { id: folder.id, projectId: folder.projectId ?? null, name, scope, revision, locale, manifest, files, words: folder.words }
 }
 
 export function served(system: LocalisedDesignSystem): ServedDesignSystem {

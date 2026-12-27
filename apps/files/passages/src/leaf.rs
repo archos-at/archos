@@ -71,7 +71,6 @@ pub(super) struct LooseTable<'a> {
 #[derive(Debug)]
 pub(super) struct Leaf<'a> {
     pub(super) number: u32,
-    pub(super) text: String,
     pub(super) lines: Vec<Line<'a>>,
     pub(super) captioned: Vec<Fragment>,
     pub(super) loose: Vec<LooseTable<'a>>,
@@ -101,10 +100,6 @@ impl Leaf<'_> {
     }
 }
 
-pub(super) fn matches(pattern: &Regex, text: &str) -> bool {
-    pattern.is_match(text)
-}
-
 pub(super) fn leaves(pages: &[Page]) -> Vec<Leaf<'_>> {
     let mut leaves: Vec<Leaf<'_>> = Vec::with_capacity(pages.len());
     for page in pages {
@@ -121,14 +116,12 @@ fn leaf<'a>(page: &'a Page, continued: Option<&Fragment>) -> Leaf<'a> {
     for block in &page.blocks {
         match block {
             Block::Text(text) => {
-                let kept: Vec<&reader::Line> =
-                    text.lines.iter().filter(|line| !line.text.trim().is_empty() && !matches(&WATERMARK, line.text.trim())).collect();
+                let kept: Vec<&reader::Line> = text.lines.iter().filter(|line| !line.text.trim().is_empty() && !WATERMARK.is_match(line.text.trim())).collect();
                 blocks.extend((!kept.is_empty()).then_some(kept));
             }
             Block::Table(table) => tables.push((blocks.len(), table)),
         }
     }
-    let text = blocks.iter().map(|block| block.iter().map(|line| line.text.trim()).collect::<Vec<_>>().join("\n")).collect::<Vec<_>>().join("\n\n");
     let placed: Vec<&reader::Line> = blocks.iter().flatten().copied().collect();
     let mut captioned: Vec<Fragment> = Vec::new();
     let mut loose = Vec::new();
@@ -152,7 +145,7 @@ fn leaf<'a>(page: &'a Page, continued: Option<&Fragment>) -> Leaf<'a> {
         trimmed: line.text.len() - line.text.trim_start().len(),
     };
     let lines = blocks.iter().enumerate().flat_map(|(block, lines)| lines.iter().map(move |one| line(block, one))).collect();
-    Leaf { number: page.number, text, lines, captioned, loose }
+    Leaf { number: page.number, lines, captioned, loose }
 }
 
 fn tenths(size: f32) -> Option<u32> {
@@ -223,10 +216,6 @@ impl Flow {
         let inside = self.starts.iter().filter(|(start, _)| span.contains(start)).map(|(start, page)| (start - span.start + shift, *page));
         let tints = reader::tints_within(&self.tints, &span, shift);
         Under { text, starts: std::iter::once((0, opening)).chain(inside).collect(), tints }
-    }
-
-    pub(super) fn whole(self) -> Under {
-        Under { text: self.text, starts: self.starts, tints: self.tints }
     }
 }
 

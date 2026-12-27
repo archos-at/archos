@@ -10,7 +10,7 @@ COMPOSE_DIR = Path(__file__).resolve().parents[1] / "deploy" / "compose"
 FILES = ["docker-compose.yaml"]
 
 POOLED = ("NAT_JOB_STORE_DB_URL", "CHECKPOINT_DB", "SUMMARY_DB")
-DIRECT = ("LISTEN_DB_URL", "LOCK_DB_URL")
+DIRECT = ("LOCK_DB_URL",)
 
 
 def _services(name: str) -> dict:

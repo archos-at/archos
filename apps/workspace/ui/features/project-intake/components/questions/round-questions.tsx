@@ -4,18 +4,17 @@ import type { JSX, ReactNode } from 'react'
 import { useMemo, useState } from 'react'
 import { FileWarning } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import type { DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
 import { QuestionControl } from '@/features/projects/components/intake-question-field'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { intakeQuestionsStepCopy } from '@/i18n/namespaces/intake-questions-step'
 import { isIntakeAnswerProvided } from '@/lib/project-profile/intake-conditions'
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
-import type { DocumentRequest, IntakeDecision, Need, ProfileEvidence, Suggestion } from '@/lib/project-intake/types'
+import type { IntakeDecision, Need, Suggestion } from '@/lib/project-intake/types'
 import { cn } from '@/lib/utils'
 import { usePressed } from '../../hooks/use-pressed'
 import { displayValue, questionOfNeed } from '../../lib/display'
-import { EvidenceChips } from '../evidence-chips'
+import { choiceDecision, ContradictionChoice, optionsOf } from './contradiction-choice'
 import { HandInRow } from './hand-in-row'
 import { QuestionShell, type QuestionPosition, type RoundFooter } from './question-shell'
 
@@ -37,12 +36,10 @@ function NeedControl({
   need,
   value,
   onChange,
-  labelled,
 }: {
   need: Need
   value: ProjectPrimitiveValue
   onChange: (value: ProjectPrimitiveValue) => void
-  labelled: boolean
 }): JSX.Element {
   const question = useMemo(() => {
     const { why: _why, ...rest } = questionOfNeed(need)
@@ -54,7 +51,7 @@ function NeedControl({
       className={cn(
         '[&_[aria-pressed]]:min-h-12 [&_[aria-pressed]]:min-w-[120px] [&_[aria-pressed]]:text-[15px]',
         'max-md:[&_[aria-pressed]]:flex-1 max-md:[&_[role=group]]:w-full',
-        !labelled && '[&>div>div:first-child]:sr-only'
+        '[&>div>div:first-child]:sr-only'
       )}
     >
       <QuestionControl
@@ -101,6 +98,7 @@ function UnreadableSources({ sources }: { sources: NonNullable<Need['unreadable'
 
 export function NeedQuestion({ need, ...props }: RoundQuestionProps & { need: Need }): JSX.Element {
   const t = useTranslations(intakeQuestionsStepCopy)
+  const { locale } = useLocale()
   const documentsOf = useSourceDocuments()
   const documents = documentsOf(need)
   const ask = documents ? t('handIn.ask', { documents, purpose: props.position.why }) : null
@@ -124,7 +122,7 @@ export function NeedQuestion({ need, ...props }: RoundQuestionProps & { need: Ne
         submitting,
         onSubmit: () =>
           submit(async () => {
-            if (await onDecide([{ key: need.key, action: 'answer', value: draft }])) onDone(displayValue(need.key, draft))
+            if (await onDecide([{ key: need.key, action: 'answer', value: draft }])) onDone(displayValue(need.key, draft, locale))
           }),
         skipLabel: t('card.unknown'),
         skipBusyLabel: t('card.unknownBusy'),
@@ -153,110 +151,16 @@ export function NeedQuestion({ need, ...props }: RoundQuestionProps & { need: Ne
         ) : undefined
       }
     >
-      <NeedControl need={need} value={draft} onChange={setDraft} labelled={false} />
+      <NeedControl need={need} value={draft} onChange={setDraft} />
     </QuestionShell>
   )
-}
-
-export function RequestQuestion({
-  request,
-  ...props
-}: RoundQuestionProps & { request: DocumentRequest }): JSX.Element {
-  const t = useTranslations(intakeQuestionsStepCopy)
-  const [drafts, setDrafts] = useState<Readonly<Record<string, ProjectPrimitiveValue>>>({})
-  const [submitting, submit] = usePressed()
-  const [skipping, skip] = usePressed()
-  const { onDecide, onDone, onFiles, onPutOff } = props
-  const needs = request.needs
-  const draftOf = (need: Need): ProjectPrimitiveValue => drafts[need.key] ?? emptyDraft(need)
-  const given = needs.filter((need) => isIntakeAnswerProvided(draftOf(need)))
-  const sources = request.sources.map((source) => source.title).join(' · ')
-  return (
-    <QuestionShell
-      testId={`document-request-${request.determinant}`}
-      position={props.position}
-      title={request.document}
-      description={request.reason}
-      meta={sources ? t('request.sources', { sources }) : undefined}
-      footer={props.footer}
-      after={props.after}
-      actions={{
-        canDecide: props.canDecide,
-        busy: props.busy,
-        canSubmit: given.length > 0,
-        submitting,
-        onSubmit: () =>
-          submit(async () => {
-            const ok = await onDecide(given.map((need) => ({ key: need.key, action: 'answer', value: draftOf(need) })))
-            if (ok && given.length === needs.length) {
-              onDone(given.map((need) => displayValue(need.key, draftOf(need))).join(' · '))
-            }
-          }),
-        skipLabel: t('card.unknown'),
-        skipBusyLabel: t('card.unknownBusy'),
-        skipAria: t('request.unknownAria', { label: request.label }),
-        skipping,
-        onSkip: () => {
-          if (needs.length === 0) return onPutOff()
-          skip(async () => {
-            if (await onDecide(needs.map((need) => ({ key: need.key, action: 'unknown' })))) onDone(t('value.unknown'))
-          })
-        },
-      }}
-      handIn={
-        onFiles && (
-          <HandInRow
-            where={request.document}
-            label={request.label}
-            onFiles={onFiles}
-            onHandedIn={() => onDone(t('value.handedIn'))}
-            disabled={!props.canDecide}
-          />
-        )
-      }
-    >
-      {needs.length > 0 ? (
-        <div className="space-y-5">
-          {needs.map((need) => (
-            <NeedControl
-              key={need.key}
-              need={need}
-              value={draftOf(need)}
-              onChange={(value) => setDrafts((previous) => ({ ...previous, [need.key]: value }))}
-              labelled
-            />
-          ))}
-        </div>
-      ) : (
-        <p className="text-muted-foreground text-sm">{t('request.documentOnly')}</p>
-      )}
-    </QuestionShell>
-  )
-}
-
-interface ContradictionOption {
-  id: string
-  display: string
-  evidence: readonly ProfileEvidence[]
-  alternativeIndex?: number
-}
-
-function optionsOf(item: Suggestion): ContradictionOption[] {
-  return [
-    { id: 'current', display: item.display, evidence: item.evidence },
-    ...item.alternatives.map((alternative, alternativeIndex) => ({
-      id: String(alternativeIndex),
-      display: displayValue(item.key, alternative.value),
-      evidence: alternative.evidence,
-      alternativeIndex,
-    })),
-  ]
 }
 
 export function useContradictionTitle(): (item: Suggestion) => string {
   const t = useTranslations(intakeQuestionsStepCopy)
+  const { locale } = useLocale()
   return (item) => {
-    const values = optionsOf(item).map((option) => option.display)
+    const values = optionsOf(item, locale).map((option) => option.display)
     const last = values.pop() ?? ''
     const choice = values.length > 0 ? `${values.join(', ')} ${t('or')} ${last}` : last
     return t('contradiction.title', { label: item.label, values: choice })
@@ -268,8 +172,9 @@ export function ContradictionQuestion({
   ...props
 }: RoundQuestionProps & { item: Suggestion }): JSX.Element {
   const t = useTranslations(intakeQuestionsStepCopy)
+  const { locale } = useLocale()
   const title = useContradictionTitle()
-  const options = optionsOf(item)
+  const options = optionsOf(item, locale)
   const [picked, setPicked] = useState<string>('')
   const [submitting, submit] = usePressed()
   const { onDecide, onDone, onPutOff } = props
@@ -290,12 +195,7 @@ export function ContradictionQuestion({
         onSubmit: () =>
           submit(async () => {
             if (!chosen) return
-            const decision: IntakeDecision = {
-              key: item.key,
-              action: 'confirm',
-              ...(chosen.alternativeIndex === undefined ? {} : { alternativeIndex: chosen.alternativeIndex }),
-            }
-            if (await onDecide([decision])) onDone(chosen.display)
+            if (await onDecide([choiceDecision(item, chosen)])) onDone(chosen.display)
           }),
         skipLabel: t('card.later'),
         skipBusyLabel: t('card.later'),
@@ -304,38 +204,13 @@ export function ContradictionQuestion({
         onSkip: onPutOff,
       }}
     >
-      <RadioGroup
-        value={picked}
-        onValueChange={setPicked}
-        aria-label={t('contradiction.choose')}
-        className="gap-2.5"
+      <ContradictionChoice
+        item={item}
+        picked={picked}
+        onPick={setPicked}
         disabled={!props.canDecide}
-      >
-        {options.map((option) => {
-          const id = `${item.key}-${option.id}`
-          return (
-            <div
-              key={option.id}
-              className={cn(
-                'border-border bg-card flex min-h-12 items-start gap-3 rounded-[8px] border px-4 py-3',
-                'transition-colors duration-quick ease-out motion-reduce:transition-none',
-                picked === option.id && 'border-primary ring-primary ring-1'
-              )}
-            >
-              <RadioGroupItem value={option.id} id={id} className="mt-1" />
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <label htmlFor={id} className="block cursor-pointer text-[15px] font-medium">
-                  {option.display}
-                  <span className="text-muted-foreground ml-2 text-xs font-normal">
-                    {option.alternativeIndex === undefined ? t('contradiction.current') : t('contradiction.found')}
-                  </span>
-                </label>
-                <EvidenceChips evidence={option.evidence} />
-              </div>
-            </div>
-          )
-        })}
-      </RadioGroup>
+        label={t('contradiction.choose')}
+      />
     </QuestionShell>
   )
 }

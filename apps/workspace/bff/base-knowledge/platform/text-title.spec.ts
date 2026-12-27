@@ -1,13 +1,8 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { releasedTextTitle } from './text-title'
 
 describe('releasedTextTitle', () => {
-  it('names the work by its designation and the edition by its label', () => {
-    expect(releasedTextTitle('OIB-Richtlinie 4', 'Nutzungssicherheit und Barrierefreiheit', 'Ausgabe Mai 2023')).toBe(
-      'OIB-Richtlinie 4, Ausgabe Mai 2023',
-    )
-  })
-
   it('falls back to the work title when the work has no designation', () => {
     expect(releasedTextTitle(null, 'Begriffsbestimmungen', 'Ausgabe September 2025')).toBe('Begriffsbestimmungen, Ausgabe September 2025')
   })

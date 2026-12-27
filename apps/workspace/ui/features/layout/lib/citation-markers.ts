@@ -1,4 +1,4 @@
-import type { Link, Parent, PhrasingContent, Root, Text } from 'mdast'
+import type { Link, Parent, PhrasingContent, Root } from 'mdast'
 import { REPORT_SOURCE_ANCHOR_PREFIX } from './report-citations'
 
 export interface CitationMarkerOptions {
@@ -17,16 +17,18 @@ export const remarkCitationMarkers =
   }: CitationMarkerOptions) =>
   (tree: Root): void => {
     if (numbers.size === 0 && !pending) return
-    linkMarkers(tree, { numbers, anchorPrefix, pending })
+    linkText(tree, (value) =>
+      findMarkers(value)
+        .filter((marker) => pending || numbers.has(marker.number))
+        .map(({ start, end, number }) => ({
+          start,
+          end,
+          link: citationLink(number, numbers.has(number) ? anchorPrefix : PENDING_CITATION_ANCHOR_PREFIX),
+        }))
+    )
   }
 
-interface LinkOptions {
-  numbers: ReadonlySet<number>
-  anchorPrefix: string
-  pending: boolean
-}
-
-export const OPAQUE_TO_MARKERS: ReadonlySet<string> = new Set([
+const OPAQUE_TO_MARKERS: ReadonlySet<string> = new Set([
   'link',
   'linkReference',
   'image',
@@ -36,20 +38,26 @@ export const OPAQUE_TO_MARKERS: ReadonlySet<string> = new Set([
   'footnoteDefinition',
 ])
 
-const linkMarkers = (parent: Parent, options: LinkOptions): void => {
+interface TextLink {
+  start: number
+  end: number
+  link: Link
+}
+
+export const linkText = (parent: Parent, linksIn: (value: string) => TextLink[]): void => {
   const rewritten: PhrasingContent[] = []
   let changed = false
 
   for (const child of parent.children) {
     if (child.type === 'text') {
-      const parts = splitMarkers(child, options)
-      if (parts) {
-        rewritten.push(...parts)
+      const links = linksIn(child.value)
+      if (links.length > 0) {
+        rewritten.push(...spliceLinks(child.value, links))
         changed = true
         continue
       }
     } else if ('children' in child && !OPAQUE_TO_MARKERS.has(child.type)) {
-      linkMarkers(child, options)
+      linkText(child, linksIn)
     }
     rewritten.push(child as PhrasingContent)
   }
@@ -57,30 +65,15 @@ const linkMarkers = (parent: Parent, options: LinkOptions): void => {
   if (changed) parent.children = rewritten as Parent['children']
 }
 
-const splitMarkers = (
-  node: Text,
-  { numbers, anchorPrefix, pending }: LinkOptions
-): PhrasingContent[] | null => {
-  const markers = findMarkers(node.value).filter((marker) => pending || numbers.has(marker.number))
-  if (markers.length === 0) return null
-
+const spliceLinks = (value: string, links: readonly TextLink[]): PhrasingContent[] => {
   const parts: PhrasingContent[] = []
   let cursor = 0
-  for (const marker of markers) {
-    if (marker.start > cursor) {
-      parts.push({ type: 'text', value: node.value.slice(cursor, marker.start) })
-    }
-    parts.push(
-      citationLink(
-        marker.number,
-        numbers.has(marker.number) ? anchorPrefix : PENDING_CITATION_ANCHOR_PREFIX
-      )
-    )
-    cursor = marker.end
+  for (const { start, end, link } of links) {
+    if (start > cursor) parts.push({ type: 'text', value: value.slice(cursor, start) })
+    parts.push(link)
+    cursor = end
   }
-  if (cursor < node.value.length) {
-    parts.push({ type: 'text', value: node.value.slice(cursor) })
-  }
+  if (cursor < value.length) parts.push({ type: 'text', value: value.slice(cursor) })
   return parts
 }
 

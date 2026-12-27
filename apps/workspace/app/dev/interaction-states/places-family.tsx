@@ -8,7 +8,7 @@ import { Family, Forced, type StateRowSpec } from './state-table'
 
 const FILES: readonly SectionNavItem[] = [
   { key: 'files', href: '/p/files', icon: FolderOpen, label: 'Ordner' },
-  { key: 'mail', href: '/p/files/mail', icon: Mail, label: 'E-Mail-Eingang', count: 9, countLabel: '9 warten' },
+  { key: 'mail', href: '/p/files/mail', icon: Mail, label: 'E-Mail-Eingang' },
   { key: 'points', href: '/p/files/points', icon: ListTodo, label: 'Offene Punkte' },
   { key: 'bin', href: '/p/files/bin', icon: Trash2, label: 'Papierkorb' },
 ]

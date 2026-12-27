@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const sent = vi.hoisted(() => ({ bodies: [] as FormData[], refusal: null as null | { status: number; body: unknown } }))
@@ -41,18 +42,18 @@ function context(shelf: UploadTrackedFileContext['shelf'], asNorm?: boolean): Up
     asksAboutConflicts: false,
     ...(asNorm === undefined ? {} : { asNorm }),
     screeningReleased: () => false,
-    abortControllers: new Map(),
     failureCopy: {} as UploadTrackedFileContext['failureCopy'],
     outcome: { unchangedCount: 0, uploadedTypes: [], serverStopped: [], heldReplaced: [], nameConflicts: [] },
     updateTrackedFile: vi.fn(),
     setUploadProgress: vi.fn(),
     removeRecentlyDeletedIds: vi.fn(),
     dismissTrackedFiles: vi.fn(),
+    deleteStored: vi.fn(),
   }
 }
 
 const upload = (shelf: UploadTrackedFileContext['shelf'], asNorm?: boolean) =>
-  uploadTrackedFile({ file, tracked: { id: 'tracked-1' } as TrackedFile }, context(shelf, asNorm))
+  uploadTrackedFile({ file, tracked: { id: 'tracked-1' } as TrackedFile, controller: new AbortController() }, context(shelf, asNorm))
 
 beforeEach(() => {
   sent.bodies = []
@@ -64,6 +65,17 @@ describe('the upload request', () => {
     await upload('office_shelf', true)
     expect(sent.bodies[0].get('asNorm')).toBe('true')
     expect(sent.bodies[0].get('scope')).toBe('office_shelf')
+  })
+
+  it('says that the project may see an e-mail, and says it of nothing else', async () => {
+    const released = { ...context('project'), mailReleased: () => true }
+    const send = (sentFile: File, given: UploadTrackedFileContext) =>
+      uploadTrackedFile({ file: sentFile, tracked: { id: 'tracked-1' } as TrackedFile, controller: new AbortController() }, given)
+    const mail = new File(['x'], 'Anfrage.eml')
+    await send(mail, released)
+    await send(file, released)
+    await send(mail, context('project'))
+    expect(sent.bodies.map((body) => body.get('mailRelease'))).toEqual(['project', null, null])
   })
 
   it('says nothing of it for an Ordner upload or a project', async () => {
@@ -94,8 +106,8 @@ describe('a name the target folder already holds', () => {
 
   it('sends the answer the reader gave for it, and none on a shelf without folders', async () => {
     const keepBoth = { ...context('project'), onConflictOf: () => 'keep_both' as const }
-    await uploadTrackedFile({ file, tracked: { id: 't-1' } as TrackedFile }, keepBoth)
-    await uploadTrackedFile({ file, tracked: { id: 't-2' } as TrackedFile }, { ...context('session'), onConflictOf: () => 'replace' as const })
+    await uploadTrackedFile({ file, tracked: { id: 't-1' } as TrackedFile, controller: new AbortController() }, keepBoth)
+    await uploadTrackedFile({ file, tracked: { id: 't-2' } as TrackedFile, controller: new AbortController() }, { ...context('session'), onConflictOf: () => 'replace' as const })
     await upload('project')
     expect(sent.bodies.map((body) => body.get('onConflict'))).toEqual(['keep_both', null, null])
   })
@@ -103,7 +115,7 @@ describe('a name the target folder already holds', () => {
   it('hands the refusal back to be asked about, when the caller asks, and drops the row', async () => {
     sent.refusal = { status: 409, body: { error: 'taken', code: 'CONFLICT', details: conflict } }
     const asking = { ...context('project'), asksAboutConflicts: true }
-    await uploadTrackedFile({ file, tracked: { id: 't-1' } as TrackedFile }, asking)
+    await uploadTrackedFile({ file, tracked: { id: 't-1' } as TrackedFile, controller: new AbortController() }, asking)
 
     expect(asking.outcome.nameConflicts).toEqual([{ file, conflict }])
     expect(asking.dismissTrackedFiles).toHaveBeenCalledWith(['t-1'])
@@ -113,7 +125,7 @@ describe('a name the target folder already holds', () => {
   it('fails the row in words, never as a silent replacement, when nobody can be asked', async () => {
     sent.refusal = { status: 409, body: { error: 'taken', code: 'CONFLICT', details: conflict } }
     const quiet = { ...context('project'), failureCopy: { nameConflict: (name: string) => `taken: ${name}` } as UploadTrackedFileContext['failureCopy'] }
-    await expect(uploadTrackedFile({ file, tracked: { id: 't-1' } as TrackedFile }, quiet)).rejects.toThrow('taken: Brandschutzkonzept.pdf')
+    await expect(uploadTrackedFile({ file, tracked: { id: 't-1' } as TrackedFile, controller: new AbortController() }, quiet)).rejects.toThrow('taken: Brandschutzkonzept.pdf')
     expect(quiet.updateTrackedFile).toHaveBeenCalledWith('t-1', expect.objectContaining({ status: 'failed', retryable: false }))
   })
 })

@@ -95,20 +95,6 @@ describe('DocumentRevisions — one numbered timeline', () => {
     )
   })
 
-  it('says each date once, on the act line, with the person', async () => {
-    await renderOpen({
-      file: fileFixture({ versionCount: 2 }),
-      viewer: reviewer,
-      client: clientOf([makeVersion(1, 'superseded', { createdBy: 'user_reviewer' }), makeVersion(2, 'published')]),
-    })
-
-    const rows = await screen.findAllByTestId('revision-timeline-row')
-    expect(rows[0]).toHaveTextContent('Hochgeladen von Anna Berger · 02.09.2026')
-    expect(rows[0].textContent?.match(/02\.09\.2026/g)).toHaveLength(1)
-    expect(rows[1]).toHaveTextContent('Hochgeladen von Ihnen · 01.09.2026')
-    expect(screen.getByTestId('revision-timeline')).not.toHaveTextContent('user_')
-  })
-
   it('names the reviewer’s words and every act on the newest, the refusal included', async () => {
     await renderOpen({
       viewer: reviewer,

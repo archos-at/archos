@@ -2,7 +2,7 @@ import { render, screen } from '@/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { FlowModel, ScheduleModel, SharesModel } from '../model'
-import { FlowDiagram, ScheduleDiagram, SharesDiagram } from './diagram-views'
+import { FlowDiagram, ScheduleDiagram, SharesDiagram, flowNodeWidth } from './diagram-views'
 
 const FLOW: FlowModel = {
   kind: 'flow',
@@ -30,6 +30,17 @@ describe('the flow outline', () => {
     expect(steps.slice(2).sort()).toEqual(['Bewilligt', 'REI 90 ausführen'])
     const branches = [...outline.querySelectorAll('ul > li')].map((el) => el.textContent)
     expect(branches).toEqual(expect.arrayContaining(['ja: Bewilligt', 'nein: REI 90 ausführen']))
+  })
+})
+
+describe('the boxes of a flow', () => {
+  it.each([
+    ['three from left to right', 708, 3, 40],
+    ['two beside each other', 420, 2, 28],
+  ])('fill the width and stay inside it: %s', (_, width, across, gap) => {
+    const drawn = flowNodeWidth({ width, across, gap, longestWord: 11 }) * across + gap * (across - 1)
+    expect(drawn).toBeLessThanOrEqual(width - 16)
+    expect(drawn).toBeGreaterThan(width - 16 - across)
   })
 })
 

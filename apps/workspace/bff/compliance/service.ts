@@ -4,6 +4,7 @@ import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DeletionEntityType } from '@/lib/db/schema/deletion-queue'
 import type { LegalHold } from '@/lib/db/schema/legal-holds'
+import { requireHeldEntity } from './held-entity'
 import {
   insertHold,
   listOpenHoldsInOrg,
@@ -27,8 +28,10 @@ export async function createHold(
   input: CreateHoldInput,
   request: Request,
 ): Promise<LegalHold> {
+  const entityId = await requireHeldEntity(session.organizationId, input.entityType, input.entityId)
   const hold = await insertHold({
     ...input,
+    entityId,
     organizationId: session.organizationId,
     createdBy: session.userId,
   })
@@ -39,7 +42,7 @@ export async function createHold(
     action: 'compliance.hold.created',
     targetType: 'legal_hold',
     targetId: hold.id,
-    metadata: { entityType: input.entityType, entityId: input.entityId },
+    metadata: { entityType: input.entityType, entityId },
     request,
   })
 

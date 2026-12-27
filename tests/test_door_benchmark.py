@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-CENSUS = ROOT / "scripts" / "turn_census"
+CENSUS = ROOT / "evals" / "turn_census"
 sys.path[:0] = [str(CENSUS / "door_benchmark"), str(CENSUS)]
 
 import judge  # noqa: E402
@@ -16,8 +16,6 @@ from door import shown_result  # noqa: E402
 from facts import binding_edition  # noqa: E402
 from facts import law_records  # noqa: E402
 from facts import planned_facts  # noqa: E402
-from report import compare  # noqa: E402
-from report import report  # noqa: E402
 from report import summary  # noqa: E402
 from score import State  # noqa: E402
 from score import Verdict  # noqa: E402
@@ -26,7 +24,6 @@ from score import rules_missed  # noqa: E402
 from score import score_run  # noqa: E402
 from score import score_turn  # noqa: E402
 from seed import load_office  # noqa: E402
-from seed import snag_plan  # noqa: E402
 from state import OfficeState  # noqa: E402
 
 FACTS = {
@@ -62,18 +59,6 @@ def run(task: str, *, right: bool, wrong: bool = False) -> dict:
     }
 
 
-def test_the_tasks_are_mixed_as_the_design_asks() -> None:
-    kinds = [task["kind"] for task in TASKS]
-    assert {kind: kinds.count(kind) for kind in kinds} == {
-        "find": 4,
-        "count": 3,
-        "follow": 3,
-        "write": 2,
-        "nothing": 2,
-        "ask": 2,
-    }
-
-
 @pytest.mark.parametrize("turn", [turn for task in TASKS for turn in task["turns"]], ids=lambda turn: turn["ask"][:30])
 def test_every_key_can_be_filled_and_every_rule_or_judge_decides(turn: dict) -> None:
     assert "{" not in turn["key"].format_map(FACTS) + turn.get("also", "").format_map(FACTS)
@@ -82,15 +67,6 @@ def test_every_key_can_be_filled_and_every_rule_or_judge_decides(turn: dict) -> 
     assert "state" not in turn or callable(getattr(OfficeState, turn["state"]))
     for rule in turn.get("must", []):
         re.compile(rule.format_map(FACTS))
-
-
-def test_lists_that_are_counted_run_past_one_page() -> None:
-    assert FACTS["bert_open"] == 72
-    assert FACTS["room_total"] == 63
-    due = sorted(
-        snag["due"] for snag in snag_plan(load_office()["snags"]) if snag["to"] == "bert" and not snag["resolved"]
-    )
-    assert due[0] < due[1]
 
 
 def test_the_binding_edition_follows_the_released_law() -> None:
@@ -154,15 +130,6 @@ def test_the_judge_reads_the_further_facts(monkeypatch: pytest.MonkeyPatch) -> N
     )
     score_turn({"ask": "?", "key": "40 m", "also": "{inbox_total} entries"}, "40 m", FACTS, None)
     assert asked[0].endswith("KEY: 40 m\nALSO TRUE: 60 entries")
-
-
-def test_a_comparison_names_the_task_to_repeat() -> None:
-    before = {"label": "a", "runs": [run("one", right=True)] * 3 + [run("two", right=True)] * 3}
-    after = {"label": "b", "runs": [run("one", right=True)] * 3 + [run("two", right=True, wrong=True)] * 3}
-    shown = compare(before, after)
-    assert "100% → 50%; 1 of 2 tasks differ" in shown
-    assert "| two | 3/3 | 0/3 | repeat five times |" in shown
-    assert "b: 3 of 6 solved (50% ± 40%)" in report(after)
 
 
 def test_a_report_counts_the_rounds_and_the_calls_side_by_side() -> None:

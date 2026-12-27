@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: ../../tests/fixtures/findings/wire_payload.json
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -75,15 +76,6 @@ describe('sanitizeFindings', () => {
       open: 0,
       not_applicable: 0,
     })
-  })
-
-  it('reads the German spellings a row stored before the rename still carries', () => {
-    const findings = sanitizeFindings({
-      items: [{ requirement: 'A', status: 'nicht_erfuellt', grounding: 'abgeleitet' }],
-    })
-    expect(findings?.items).toEqual([
-      { requirement: 'A', status: 'not_met', grounding: 'derived', citations: [] },
-    ])
   })
 
   it('is null for nothing usable, never an empty table', () => {

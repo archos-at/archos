@@ -1,12 +1,16 @@
+import type { NewestRevision } from '@/lib/documents/revision-links'
 import { z } from 'zod'
+import { ME } from '@/lib/auth/me'
+import { dayBoundSchema } from '@/lib/day-bound'
 import { ANNOTATION_KINDS, ANNOTATION_STATUSES } from '@/lib/annotations/types'
 import { DOSSIER_DOCUMENT_TYPES, DOSSIER_FACT_KEYS, DOSSIER_PARTY_ROLES } from '@/lib/documents/dossier'
 import { ALLOWED_TAGS } from '@/lib/documents/tag-vocabulary'
+import type { DecisionStanding } from '@/lib/project-decisions/vocabulary'
 import type { SearchSyntaxPart } from './query-syntax'
 
 export type { SearchSyntaxPart, SearchSyntaxPartKind } from './query-syntax'
 
-export const SEARCH_KINDS = ['document', 'annotation', 'folder', 'project', 'conversation'] as const
+export const SEARCH_KINDS = ['document', 'decision', 'annotation', 'folder', 'project', 'conversation'] as const
 export type SearchKind = (typeof SEARCH_KINDS)[number]
 
 export const SEARCH_READ_STATES = ['readable', 'reading', 'failed', 'held', 'unindexed'] as const
@@ -34,7 +38,6 @@ export const SEARCH_LIMIT_MAX = 100
 export const SEARCH_SECTION_PREVIEW = 5
 export const SEARCH_OFFSET_MAX = 5000
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const FACT_KEYS: ReadonlySet<string> = new Set(DOSSIER_FACT_KEYS)
 const factKeyName = z
   .string()
@@ -63,8 +66,8 @@ export const partyFilterSchema = z
   .refine((party) => party.role !== undefined || party.name !== undefined, { message: 'A party filter needs role or name' })
 
 const dateRange = z
-  .object({ from: isoDate.optional(), to: isoDate.optional() })
-  .describe('YYYY-MM-DD bounds, inclusive.')
+  .object({ from: dayBoundSchema.optional(), to: dayBoundSchema.optional() })
+  .describe('Inclusive days, each YYYY-MM-DD or days back from today such as -7d.')
   .refine((range) => range.from !== undefined || range.to !== undefined, { message: 'A date range needs from or to' })
 
 export const documentFiltersSchema = z.object({
@@ -94,7 +97,7 @@ export const documentFiltersSchema = z.object({
   documentDate: dateRange.optional(),
   uploaded: dateRange.optional(),
   photographed: dateRange.optional(),
-  uploadedBy: z.array(z.string().max(100)).max(20).optional().describe('Uploader user ids.'),
+  uploadedBy: z.array(z.string().max(100)).max(20).optional().describe(`Uploader user ids; \`${ME}\` is the caller.`),
   states: z.array(z.enum(SEARCH_READ_STATES)).max(5).optional(),
   incompleteRead: z.boolean().optional().describe('Has unread pages.'),
   factsChanged: z.boolean().optional().describe('States facts differently from the revision it replaced.'),
@@ -108,6 +111,10 @@ export const documentFiltersSchema = z.object({
   includeArchived: z.boolean().optional(),
 })
 export type DocumentFilters = z.infer<typeof documentFiltersSchema>
+
+export const DAY_RANGE_FILTERS = ['planDate', 'documentDate', 'uploaded', 'photographed'] as const satisfies readonly (keyof DocumentFilters)[]
+export type DayRange = z.infer<typeof dateRange>
+export type DayRangeFilters = Partial<Record<(typeof DAY_RANGE_FILTERS)[number], DayRange>>
 
 export const annotationFiltersSchema = z.object({
   statuses: z.array(z.enum(ANNOTATION_STATUSES)).max(4).optional().describe('Default: open and proposed.'),
@@ -124,7 +131,7 @@ export const searchBodySchema = z.object({
     .max(500)
     .optional()
     .describe(
-      'Matches names, what documents are and say (with the page), annotations, folders, projects, conversations. Write it in the language of the documents. ' +
+      'Matches names, what documents are and say (with the page), decisions of a project, annotations, folders, projects, conversations. Write it in the language of the documents. ' +
         'Every word must be in a name for it to count as a name match. Understood syntax: `*.ifc`, `.pdf` or `typ:dwg` (file type), ' +
         '`*` inside a word (wildcard on names, e.g. `EP-0*`), `"exact phrase"`, `-word` (leave out), `projekt:Name` (project), ' +
         '`von Name` (uploaded by a member of the office). The answer’s `understood` names what was read as syntax.'
@@ -132,6 +139,10 @@ export const searchBodySchema = z.object({
   kinds: z.array(z.enum(SEARCH_KINDS)).min(1).max(SEARCH_KINDS.length).optional().describe('Default: every kind.'),
   filters: documentFiltersSchema.optional().describe('Narrow documents and their annotations; other kinds are then set aside (`setAside`).'),
   annotationFilters: annotationFiltersSchema.optional().describe('Narrow annotations; other kinds are then set aside.'),
+  nearProjectId: z
+    .guid()
+    .optional()
+    .describe('Among equally good matches, this project’s come first. The scope stays as it is.'),
   sort: z.enum(SEARCH_SORTS).optional().describe('Default: relevance with text, else added.'),
   dir: z.enum(['asc', 'desc']).optional(),
   limit: z.number().int().min(1).max(SEARCH_LIMIT_MAX).optional(),
@@ -140,7 +151,7 @@ export const searchBodySchema = z.object({
 })
 export type SearchBody = z.infer<typeof searchBodySchema>
 
-export const SEARCH_SCOPES = ['office', 'project', 'office_shelf', 'personal'] as const
+export const SEARCH_SCOPES = ['office', 'project', 'office_shelf', 'personal', 'office_and_own'] as const
 
 export type SearchShelf = 'project' | 'office_shelf' | 'personal'
 
@@ -151,14 +162,14 @@ export const searchScopeQuerySchema = z.object({
   scope: z
     .enum(SEARCH_SCOPES)
     .optional()
-    .describe('Default `office`: every shared shelf. `personal`: the caller’s own.'),
+    .describe('Default `office`: every shared shelf. `personal`: the caller’s own. `office_and_own`: both.'),
   projectId: z.guid().optional(),
   folderId: z.guid().optional().describe('A folder of the project or the office shelf, its subfolders included.'),
 })
 export type SearchScopeQuery = z.infer<typeof searchScopeQuerySchema>
 
 export type SearchScope =
-  | { kind: 'office' }
+  | { kind: 'office'; withOwn?: true }
   | { kind: 'project'; projectId: string; folderId?: string }
   | { kind: 'office_shelf'; folderId?: string }
   | { kind: 'personal'; folderId?: string }
@@ -193,11 +204,30 @@ export interface DocumentHit {
   pageCount: number | null
   pagesNotRead: number | null
   superseded: boolean
+  /** A newer state of the same sheet nobody confirmed yet: the hit is listed as current, and says so. */
+  newest?: NewestRevision | null
   changedFacts: Array<{ key: string; before: string | null; after: string | null; page: number | null }>
   municipality: string | null
   author: string | null
   matchedOn: Array<'name' | 'reading' | 'content' | 'meaning'>
   passage: SearchPassage | null
+  /** Whether the office writes in it. */
+  isPage: boolean
+  pageIcon?: string
+}
+
+export interface DecisionHit {
+  kind: 'decision'
+  id: string
+  projectId: string
+  projectName: string
+  number: number
+  statement: string
+  standing: DecisionStanding
+  folder: string | null
+  appliesTo: string | null
+  day: string
+  excerpt: string | null
 }
 
 export interface AnnotationHit {
@@ -237,12 +267,13 @@ export interface ConversationHit {
   kind: 'conversation'
   id: string
   title: string
+  excerpt: string | null
   projectId: string | null
   projectName: string | null
   updatedAt: string
 }
 
-export type SearchHit = DocumentHit | AnnotationHit | FolderHit | ProjectHit | ConversationHit
+export type SearchHit = DocumentHit | DecisionHit | AnnotationHit | FolderHit | ProjectHit | ConversationHit
 
 export interface SearchSection<T extends SearchHit = SearchHit> {
   hits: T[]
@@ -250,6 +281,7 @@ export interface SearchSection<T extends SearchHit = SearchHit> {
   totalIsLowerBound: boolean
   nextCursor: string | null
   similar?: number
+  olderHidden?: boolean
 }
 
 export interface SearchUnderstood {
@@ -282,7 +314,7 @@ export type SetAsideReason = 'document_filters' | 'annotation_filters'
 export function narrowsDocuments(filters: DocumentFilters | undefined): boolean {
   if (!filters) return false
   return Object.entries(filters).some(([key, value]) => {
-    if (key === 'projectIds' || key === 'includeArchived') return false
+    if (key === 'projectIds' || key === 'includeArchived' || key === 'currentOnly') return false
     if (Array.isArray(value)) return value.length > 0
     if (value !== null && typeof value === 'object') return Object.values(value).some((bound) => bound !== undefined)
     return value !== undefined && value !== false
@@ -320,46 +352,46 @@ export interface SearchResponse {
   setAside: Partial<Record<SearchKind, SetAsideReason>>
   sections: {
     document?: SearchSection<DocumentHit>
+    decision?: SearchSection<DecisionHit>
     annotation?: SearchSection<AnnotationHit>
     folder?: SearchSection<FolderHit>
     project?: SearchSection<ProjectHit>
     conversation?: SearchSection<ConversationHit>
   }
   facets: Partial<Record<SearchFacetDimension, FacetCount[]>> | null
-  unread: number | null
+  withoutDetails: number | null
+  stillReading: number | null
+  suggestion?: string
+  planNumbersKnown?: boolean
   building: string[]
   contentPartial: boolean
+  contentFailed?: boolean
   understood?: SearchUnderstood
+  days?: DayRangeFilters
 }
 
 export const searchExportQuerySchema = searchScopeQuerySchema.extend({
   format: z.enum(['csv', 'xlsx']).describe('csv for a spreadsheet in a German locale (semicolon), xlsx for Excel.'),
 })
 
-export const searchBodyInputSchema = z
-  .record(z.string(), z.unknown())
-  .transform((value, ctx) => {
-    const parsed = searchBodySchema.safeParse(value)
+export const openRecordOf = <Schema extends z.ZodType>(schema: Schema) =>
+  z.record(z.string(), z.unknown()).transform((value, ctx): z.output<Schema> => {
+    const parsed = schema.safeParse(value)
     if (parsed.success) return parsed.data
     for (const issue of parsed.error.issues) ctx.addIssue({ ...issue })
     return z.NEVER
   })
-  .describe('The question: the body of workspace-search (text, kinds, filters, sort, dir); kinds and paging are ignored.')
+
+export const searchBodyInputSchema = openRecordOf(searchBodySchema).describe(
+  'The question: the body of workspace-search (text, kinds, filters, sort, dir); kinds and paging are ignored.'
+)
 
 export const SUGGEST_DIMENSIONS = ['party', 'place', 'cites', 'scale', 'planNumber', 'planIndex', 'fact'] as const
 export type SuggestDimension = (typeof SUGGEST_DIMENSIONS)[number]
 
 export const SUGGEST_LIMIT = 10
 
-export const documentFiltersInputSchema = z
-  .record(z.string(), z.unknown())
-  .transform((value, ctx) => {
-    const parsed = documentFiltersSchema.safeParse(value)
-    if (parsed.success) return parsed.data
-    for (const issue of parsed.error.issues) ctx.addIssue({ ...issue })
-    return z.NEVER
-  })
-  .describe('workspace-search filters; the dimension’s own is ignored.')
+export const documentFiltersInputSchema = openRecordOf(documentFiltersSchema).describe('workspace-search filters; the dimension’s own is ignored.')
 
 export const suggestBodySchema = z
   .object({

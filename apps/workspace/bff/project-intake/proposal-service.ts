@@ -4,7 +4,6 @@ import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { ProjectIntakeRow } from '@/lib/db/schema/project-intakes'
 import { recordDecisionScore } from '@/lib/langfuse/decision-score'
-import { normalizeProfileKey, normalizeProfileValue } from '@/lib/project-profile/legacy-names'
 import { buildingsOf } from './buildings'
 import { lawWithheldAt } from './classification'
 import { documentEvidence, reasonFromEvidence } from './evidence'
@@ -16,13 +15,14 @@ import {
   proposalValueRefusal,
   type ScreenedProposalValue,
 } from './proposals'
+import { readableDocuments } from './filed-documents'
+import { isBeingRead } from './reading-state'
 import { findIntakeProposals, replaceIntakeProposals, type ProposalsChange } from './repository'
 import {
   buildingRefused,
   definition,
   loadProfile,
   MAX_WRITE_ATTEMPTS,
-  readableDocuments,
   requireCurrentReading,
   requireProfileWriter,
   staleReading,
@@ -150,11 +150,7 @@ export async function proposeIntakeBuilding(
   input: { name: string; evidence: RecordValue['evidence']; values: readonly RecordValue[] }
 ): Promise<InternalIntakeProposeResponse> {
   const { organizationId } = session
-  const values = input.values.map((value) => ({
-    ...value,
-    key: normalizeProfileKey(value.key),
-    value: normalizeProfileValue(value.key, value.value),
-  }))
+  const values = input.values
   await requireCurrentReading(session, projectId, jobId)
   const [documents, profile] = await Promise.all([readableDocuments(organizationId, projectId), loadProfile(organizationId, projectId)])
   const readableFiles = new Set(documents.map((document) => document.fileName))
@@ -168,7 +164,7 @@ export async function proposeIntakeBuilding(
   const buildings = buildingsOf(profile, definition)
   const planned: { result?: InternalIntakeProposeResponse } = {}
   await changeProposals(organizationId, projectId, (row) => {
-    if (row.status !== 'reading' || row.jobId !== jobId) throw staleReading()
+    if (!isBeingRead(row) || row.jobId !== jobId) throw staleReading()
     const plan = planProposal(row.proposedBuildings, buildings, row.dismissed, { name: input.name, evidence, values: screened }, {
       readingId: jobId,
       newId: () => `proposal-${randomUUID()}`,

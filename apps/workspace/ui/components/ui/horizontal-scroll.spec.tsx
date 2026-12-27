@@ -37,6 +37,21 @@ describe('HorizontalScroll', () => {
   })
 })
 
+describe('HorizontalScroll, scrolled away from its start', () => {
+  it('fades the start edge by a width its content can set to nothing, for a column pinned there', () => {
+    layout(900, 300)
+    vi.spyOn(HTMLElement.prototype, 'scrollLeft', 'get').mockReturnValue(120)
+    render(
+      <HorizontalScroll aria-label="Tabelle, seitlich scrollbar">
+        <table />
+      </HorizontalScroll>
+    )
+    const region = screen.getByRole('region', { name: 'Tabelle, seitlich scrollbar' })
+    expect(region).toHaveAttribute('data-overflow-start')
+    expect(region.style.maskImage).toContain('var(--scroll-fade-start, 28px)')
+  })
+})
+
 describe('HorizontalScroll, when its content is replaced', () => {
   it('notices a wider child that arrives after mount', () => {
     const observed: Element[] = []

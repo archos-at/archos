@@ -11,10 +11,9 @@ vi.mock('@/lib/drawing-calibrations/service', () => ({
   setCalibration: vi.fn(),
   withdrawCalibration: vi.fn(),
 }))
-import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
 import { RegionOverlapsError } from '@/lib/drawing-calibrations/errors'
-import { listCalibrations, setCalibration } from '@/lib/drawing-calibrations/service'
-import { GET, POST } from './route'
+import { setCalibration } from '@/lib/drawing-calibrations/service'
+import { POST } from './route'
 
 const DOC_ID = '11111111-1111-4111-8111-111111111111'
 const CALIBRATION_ID = '33333333-3333-4333-8333-333333333333'
@@ -36,16 +35,6 @@ const post = (body: unknown) =>
 
 beforeEach(() => {
   vi.clearAllMocks()
-})
-
-describe('GET /api/documents/[id]/calibrations', () => {
-  it('answers the feature-disabled problem (403) when the entitlement is off', async () => {
-    vi.mocked(listCalibrations).mockRejectedValue(new FeatureDisabledError('drawing-measure'))
-    const res = await GET(new Request(url()), context({ id: DOC_ID }))
-    expect(res.status).toBe(403)
-    expect(res.headers.get('Content-Type')).toContain('application/problem+json')
-    expect(await res.json()).toMatchObject({ code: 'feature_disabled', feature: 'drawing-measure' })
-  })
 })
 
 describe('POST /api/documents/[id]/calibrations', () => {

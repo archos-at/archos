@@ -26,7 +26,7 @@ class ModelFacts:
 
 _lock = threading.Lock()
 _catalog: dict[str, ModelFacts] = {}
-_catalog_read_at = 0.0
+_catalog_read_at: float | None = None
 _catalog_failed_at: float | None = None
 
 _turn_model: contextvars.ContextVar[str | None] = contextvars.ContextVar("turn_chat_model", default=None)
@@ -98,7 +98,7 @@ def _refreshed_catalog() -> dict[str, ModelFacts]:
     global _catalog, _catalog_read_at, _catalog_failed_at
     now = time.monotonic()
     with _lock:
-        fresh = _catalog and now - _catalog_read_at < _CATALOG_TTL_SECONDS
+        fresh = _catalog and _catalog_read_at is not None and now - _catalog_read_at < _CATALOG_TTL_SECONDS
         backing_off = _catalog_failed_at is not None and now - _catalog_failed_at < _FAILURE_TTL_SECONDS
         if fresh or backing_off:
             return _catalog
@@ -133,4 +133,4 @@ def turn_model_accepts_images() -> bool | None:
 def reset_catalog_cache() -> None:
     global _catalog, _catalog_read_at, _catalog_failed_at
     with _lock:
-        _catalog, _catalog_read_at, _catalog_failed_at = {}, 0.0, None
+        _catalog, _catalog_read_at, _catalog_failed_at = {}, None, None

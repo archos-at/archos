@@ -6,7 +6,7 @@
  *
  *   TEST_RELEASE_SOURCE_DATABASE_URL=postgres://app_rw@host:port/<the source copy> \
  *   TEST_RELEASE_TARGET_DATABASE_URL=postgres://app_rw@host:port/<the target copy> \
- *     npx vitest run bff/base-knowledge/platform/release-transfer.integration.spec.ts
+ *     bun run test:specs ./bff/base-knowledge/platform/release-transfer.integration.spec.ts
  *
  * On the source, the synthetic union XB and country XA (whose territory lies in XB) are reviewed and published to
  * stable. Exported, XA's bundle is refused by the empty target while XB is not released there; XB imported,

@@ -137,7 +137,7 @@ describe('a code-mode value is the operation’s property, honoured on every doo
       expect(codeRunOf({ principal }, { [CODE_RUN_META_KEY]: 'yes' }).codeRun).toBeUndefined()
       expect(problemCode(await callOperationTool(marked, args))).toBeUndefined()
       expect(callOperation).toHaveBeenCalledTimes(1)
-      expect(problemCode(await callOperationTool({ principal }, { name: 'document-list', input: { view: 'documents', shelf: 'p1', query: {} } }))).toBeUndefined()
+      expect(problemCode(await callOperationTool({ principal }, { name: 'document-list', input: { view: 'documents', shelf: 'office_shelf', query: {} } }))).toBeUndefined()
     })
 
     it('the catalog and the capability list stay on the common values', () => {
@@ -150,7 +150,7 @@ describe('a code-mode value is the operation’s property, honoured on every doo
 
   it('every path answers the same for both credentials', async () => {
     const [own, outside] = [turn, person].map((principal) => ({
-      search: hits(principal, { query: 'project-reindex' }).find((hit) => hit.name === 'document-reingest'),
+      search: { ...hits(principal, { query: 'project-reindex' }).find((hit) => hit.name === 'document-reingest'), callWith: undefined },
       describe: described(principal, { name: 'document-reingest', variant: 'reindex-project' }).runsFrom,
     }))
     expect(own).toEqual(outside)

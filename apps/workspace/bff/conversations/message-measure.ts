@@ -1,3 +1,6 @@
+import { isRecord } from '@/lib/agent-api/json-record'
+import { oneOf } from './metadata-values'
+
 export const MEASURE_QUANTITIES = ['clearance', 'distance', 'path', 'area'] as const
 export const MEASURE_BASES = ['confirmed', 'estimated', 'printed'] as const
 
@@ -11,14 +14,6 @@ export interface StoredMeasure {
 }
 
 const MAX_POINTS = 60
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | undefined =>
-  typeof value === 'string' && (allowed as readonly string[]).includes(value)
-    ? (value as T)
-    : undefined
 
 const isShare = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1

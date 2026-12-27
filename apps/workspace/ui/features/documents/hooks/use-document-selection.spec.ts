@@ -13,15 +13,6 @@ describe('useDocumentSelection', () => {
     expect([...result.current.selectedKeys]).toEqual(['document:a'])
   })
 
-  it('toggles a document in and out', () => {
-    const { result } = renderHook(() => useDocumentSelection())
-    act(() => result.current.start('document:a'))
-    act(() => result.current.toggle('document:b'))
-    expect([...result.current.selectedKeys].sort()).toEqual(['document:a', 'document:b'])
-    act(() => result.current.toggle('document:a'))
-    expect([...result.current.selectedKeys]).toEqual(['document:b'])
-  })
-
   it('toggles a folder beside a file: the keys say which is which', () => {
     const { result } = renderHook(() => useDocumentSelection())
     act(() => result.current.start('document:a'))

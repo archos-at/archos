@@ -19,6 +19,7 @@ import {
   updateSupportTicketStatus,
 } from './client'
 import {
+  kindTicketTag,
   PosthogSupportUnavailableError,
   SUPPORT_TICKET_STATUSES,
   type PosthogSupportConfig,
@@ -252,12 +253,16 @@ describe('countFeedbackTicketsByStatus', () => {
     for (const call of calls) expect(new URL(call.url).searchParams.get('limit')).toBe('1')
   })
 
-  test('counts one assignee’s tickets when asked', async () => {
+  test('counts one kind of one assignee’s tickets when asked', async () => {
     const { impl, calls } = fakeFetch(() => json(200, { count: 0, results: [] }))
 
-    await countFeedbackTicketsByStatus(config, impl, { assignee: 'unassigned' })
+    await countFeedbackTicketsByStatus(config, impl, { kind: 'idea', assignee: 'unassigned' })
 
-    for (const call of calls) expect(new URL(call.url).searchParams.get('assignee')).toBe('unassigned')
+    for (const call of calls) {
+      const asked = new URL(call.url).searchParams
+      expect(asked.get('assignee')).toBe('unassigned')
+      expect(JSON.parse(asked.get('tags_all') ?? '[]')).toContain(kindTicketTag('idea'))
+    }
   })
 })
 

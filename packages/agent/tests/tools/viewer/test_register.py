@@ -156,7 +156,7 @@ class TestAModelElement:
 
     async def test_an_element_of_a_model_is_proposed(self, monkeypatch, calls, lookups, sent) -> None:
         from agent.knowledge import AvailableDocument
-        from agent.knowledge.inventory import set_turn_documents
+        from agent.knowledge.turn_inventory import set_turn_documents
 
         set_turn_documents([AvailableDocument(file_name="Haus A.ifc", shelf="project", collection="proj_1")])
         answering(monkeypatch, calls, LIST_BODY)
@@ -224,7 +224,7 @@ class TestAChatAttachment:
         self, monkeypatch, calls, lookups, sent
     ) -> None:
         from agent.knowledge import AvailableDocument
-        from agent.knowledge.inventory import set_turn_documents
+        from agent.knowledge.turn_inventory import set_turn_documents
 
         set_turn_documents([AvailableDocument(file_name="Skizze.pdf", shelf="session", collection="s_conv_1")])
         answering(monkeypatch, calls, LIST_BODY)

@@ -302,5 +302,66 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
         traceConversationIds: [CHAT],
       })
     })
+
+    it('finds what a chat without a project and a chat of another project drew on the folder, whoever wrote there', async () => {
+      const chats = { office: `${CHAT}_office`, elsewhere: `${CHAT}_elsewhere` }
+      const written = await withPlatformAccess('test seed: chats beside the project', async () => {
+        const [otherProject] = ids(
+          await db.execute<{ id: string }>(sql`
+            INSERT INTO projects (organization_id, name, created_by, collection_name)
+            VALUES (${ORG}, 'Nachbarprojekt', 'user_colleague', ${`${COLLECTION}_elsewhere`}) RETURNING id`)
+        )
+        const answerIn = async (conversationId: string, project: string | null, sources: Array<Record<string, string>>) => {
+          await db.execute(sql`INSERT INTO conversations (id, organization_id, created_by, project_id, title)
+                               VALUES (${conversationId}, ${ORG}, 'user_colleague', ${project}::uuid, 'Vergleich') ON CONFLICT DO NOTHING`)
+          const [id] = ids(
+            await db.execute<{ id: string }>(sql`
+              INSERT INTO messages (conversation_id, organization_id, role, content, metadata)
+              VALUES (${conversationId}, ${ORG}, 'assistant', 'Laut Plan …', ${JSON.stringify({ citations: { v: 1, sources } })}::jsonb) RETURNING id`)
+          )
+          return id
+        }
+        const [note] = ids(
+          await db.execute<{ id: string }>(sql`
+            INSERT INTO project_memory (scope, project_id, organization_id, kind, content, source_conversation_id)
+            VALUES ('project', ${otherProject}::uuid, ${ORG}, 'decision', 'aus dem Vergleich', ${chats.elsewhere}) RETURNING id`)
+        )
+        return {
+          office: await answerIn(chats.office, null, [{ document_id: doc.plan, file_name: 'Plan.pdf' }]),
+          elsewhere: await answerIn(chats.elsewhere, otherProject, [{ collection: COLLECTION, file_name: 'Plan.pdf' }]),
+          namesake: await answerIn(chats.elsewhere, otherProject, [{ file_name: 'Plan.pdf' }]),
+          note,
+        }
+      })
+      await bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
+
+      const result = await bin.purgeFolderFromBinNow(manager, { shelf: projectShelf(projectId), folderId: folder.plans }, new Request('http://test'))
+
+      expect(result.counts).toMatchObject({ answers: 2, conversations: 2, memoryNotes: 1 })
+      expect([...result.traceConversationIds].sort()).toEqual([chats.elsewhere, chats.office])
+      const left = await withPlatformAccess('test: read the answers', () =>
+        db.execute<{ id: string; content: string }>(sql`SELECT id, content FROM messages WHERE organization_id = ${ORG}`)
+      )
+      expect(Object.fromEntries(Array.from(left).map((row) => [row.id, row.content]))).toEqual({
+        [written.office]: 'Inhalt entfernt: Quelle gelöscht',
+        [written.elsewhere]: 'Inhalt entfernt: Quelle gelöscht',
+        [written.namesake]: 'Laut Plan …',
+      })
+      expect(ids(await withPlatformAccess('test: read the notes', () => db.execute<{ id: string }>(sql`SELECT id FROM project_memory WHERE organization_id = ${ORG}`)))).not.toContain(written.note)
+    })
+
+    it('leaves the chat, its notes and its traces alone while a legal hold is on it', async () => {
+      const answer = await insertAnswer('Laut Plan.pdf …', [{ document_id: doc.plan, file_name: 'Plan.pdf' }])
+      const note = await insertNote('im Chat gelernt', null, CHAT)
+      await hold('conversation', CHAT)
+      await bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
+
+      const result = await bin.purgeFolderFromBinNow(manager, { shelf: projectShelf(projectId), folderId: folder.plans }, new Request('http://test'))
+
+      expect(result).toMatchObject({ counts: { answers: 0, memoryNotes: 0 }, traceConversationIds: [] })
+      const [left] = await inOrg(() => db.execute<{ content: string }>(sql`SELECT content FROM messages WHERE id = ${answer}::uuid`))
+      expect(left.content).toBe('Laut Plan.pdf …')
+      expect(ids(await inOrg(() => db.execute<{ id: string }>(sql`SELECT id FROM project_memory WHERE organization_id = ${ORG}`)))).toEqual([note])
+    })
   })
 })

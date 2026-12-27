@@ -2,7 +2,7 @@ import 'server-only'
 import { sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
-import type { ListedEdition, PlatformDirective, PlatformKnowledge } from '../platform'
+import type { ListedEdition, PlatformDirective } from '../platform'
 import { calendarDayIn } from '@/lib/format'
 import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { competentAuthorities } from '@/lib/site-resolution/competence'
@@ -105,21 +105,10 @@ async function directivesFor(organizationId: string, territoryId: string | null)
   })
 }
 
-export const PLATFORM_RECORDS_KNOWLEDGE: PlatformKnowledge = {
-  async listedNotHeld(organizationId, held) {
+export const PLATFORM_RECORDS_KNOWLEDGE = {
+  async listedNotHeld(organizationId: string, held: readonly string[]): Promise<ListedEdition[]> {
     const holds = new Set(held.map(designationKey))
     return (await listedFor(organizationId)).filter((listed) => !holds.has(designationKey(listed.designation)))
   },
-  async isReleased(organizationId, revisionId) {
-    const rows = await withTenant({ organizationId }, () =>
-      getDb().execute(sql`
-        SELECT 1 FROM knowledge_revisions
-        WHERE revision_id = ${revisionId} AND organization_id IS NULL AND knowledge_revision_released(revision_id)
-          AND EXISTS (SELECT 1 FROM knowledge_records r WHERE r.id = record_id AND ${recordReadable('r', organizationId)})`),
-    )
-    return rows.length > 0
-  },
-  async directivesFor(organizationId, territoryId) {
-    return directivesFor(organizationId, territoryId)
-  },
+  directivesFor,
 }

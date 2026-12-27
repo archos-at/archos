@@ -229,7 +229,7 @@ export default function AgentProfilerDevPage(): JSX.Element {
       : (params.get('conversation') ?? CONVERSATIONS[0].conversationId)
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-8">
         <h1 className="text-xl font-semibold">Antwortqualität · Laufzeit</h1>
         <Suspense>

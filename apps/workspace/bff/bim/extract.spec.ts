@@ -15,8 +15,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { extractIfcModel, IfcExtractionError, looksLikeStepIfc } from './extract'
 import { buildStoredRuleInputs, readStoredRuleInputs } from './rule-inputs'
-import { SETTLED_BASES } from './rule-basis.fixtures'
-import { runBimRules } from './rules'
+import { readBimSubjects } from './readings'
+import { subjectOf } from './readings.fixtures'
 import { createZip } from './zip'
 import type { BimModelIndex } from './types'
 
@@ -34,15 +34,6 @@ async function model(): Promise<BimModelIndex> {
 }
 
 describe('looksLikeStepIfc', () => {
-  it('accepts a STEP physical file', () => {
-    expect(looksLikeStepIfc(fixtureBuffer())).toBe(true)
-  })
-
-  it('rejects arbitrary bytes wearing an .ifc name', () => {
-    const bytes = new TextEncoder().encode('%PDF-1.7\nnot an ifc file at all')
-    expect(looksLikeStepIfc(bytes.buffer as ArrayBuffer)).toBe(false)
-  })
-
   it('accepts a file that starts with a byte-order mark', () => {
     const bytes = new TextEncoder().encode('\ufeffISO-10303-21;\nHEADER;')
     expect(looksLikeStepIfc(bytes.buffer as ArrayBuffer)).toBe(true)
@@ -156,6 +147,31 @@ describe('extractIfcModel', () => {
     expect(index.elements.every((element) => element.globalId.length > 0)).toBe(true)
   })
 
+  it('puts the parts of a contained element in its container, and a zone and its furniture on their storey', async () => {
+    const step = readFileSync(FIXTURE, 'latin1').replace(
+      'ENDSEC;\nEND-ISO-10303-21;',
+      `#201=IFCSTAIRFLIGHT('0PartFixture00Flight01',#5,'Lauf 1',$,$,$,$,$,$,$,$,$,.STRAIGHT.);
+#202=IFCRELAGGREGATES('0PartFixture00Agg00006',#5,$,$,#33,(#201));
+#203=IFCSPATIALZONE('0PartFixture00Zone0001',#5,'Brandabschnitt 1',$,$,$,$,$,.FIRESAFETY.);
+#204=IFCRELAGGREGATES('0PartFixture00Agg00007',#5,$,$,#17,(#203));
+#205=IFCFURNITURE('0PartFixture00Furn0001',#5,'Tisch',$,$,$,$,$,$);
+#206=IFCRELCONTAINEDINSPATIALSTRUCTURE('0PartFixture00Cont0003',#5,$,$,(#205),#203);
+ENDSEC;
+END-ISO-10303-21;`
+    )
+    const index = await extractIfcModel(new TextEncoder().encode(step).buffer as ArrayBuffer, 'parts.ifc')
+    const placeOf = (name: string) => {
+      const element = index.elements.find((candidate) => candidate.name === name)
+      return [element?.containerKind, element?.containerName, element?.storeyName]
+    }
+
+    expect(placeOf('Lauf 1')).toEqual(['storey', 'Erdgeschoss', 'Erdgeschoss'])
+    expect(placeOf('Brandabschnitt 1')).toEqual(['storey', 'Obergeschoss', 'Obergeschoss'])
+    expect(placeOf('Tisch')).toEqual(['space', 'Brandabschnitt 1', 'Obergeschoss'])
+    expect(index.spatial?.children[0].children[0].children[1].children.map((node) => node.ifcType)).toContain('IfcSpatialZone')
+    expect(index.health?.issues.map((issue) => issue.rule)).not.toContain('spatial-orphan-elements')
+  })
+
   it('merges type property sets under the element occurrence', async () => {
     const index = await model()
     const wall = index.elements.find((element) => element.name === 'Aussenwand Nord')
@@ -236,43 +252,47 @@ describe('extractIfcModel', () => {
   })
 })
 
-describe('IsExternal, from the file to the verdict', () => {
+describe('IsExternal, from the file to the reading', () => {
+  const UNSTATED = 'nicht angegeben, ob das Bauteil außen liegt'
   const EXTERNAL_WALL_FLAG = "#44=IFCPROPERTYSINGLEVALUE('IsExternal',$,IFCBOOLEAN(.T.),$);"
 
-  async function envelopeRule(edit: (step: string) => string) {
+  async function envelope(edit: (step: string) => string) {
     const step = edit(readFileSync(FIXTURE, 'latin1'))
     const bytes = new TextEncoder().encode(step)
     const index = await extractIfcModel(bytes.buffer as ArrayBuffer, 'sample-building.ifc')
     const stored = readStoredRuleInputs(buildStoredRuleInputs(index.elements, false))
-    const results = runBimRules(stored?.elements ?? [], { bases: SETTLED_BASES, mainUse: 'residential' })
-    return results.find((result) => result.ruleId === 'oib6-u-value-external-wall')
+    return subjectOf(readBimSubjects(stored?.elements ?? [], {}), 'oib6-u-value-external-wall')
   }
 
-  it('judges the flagged walls on the value the file publishes', async () => {
-    const rule = await envelopeRule((step) => step)
+  it('reads the flagged walls with the value the file publishes', async () => {
+    const walls = await envelope((step) => step)
 
-    expect([rule?.passed, rule?.undecidable]).toEqual([3, 0])
+    expect([walls.read, walls.unread]).toEqual([3, 0])
+    expect(walls.readings.some(({ reading }) => reading.includes(UNSTATED))).toBe(false)
   })
 
   it('reads a flag the exporter wrote as a label', async () => {
-    const rule = await envelopeRule((step) =>
+    const walls = await envelope((step) =>
       step.replace(EXTERNAL_WALL_FLAG, "#44=IFCPROPERTYSINGLEVALUE('IsExternal',$,IFCLABEL('TRUE'),$);")
     )
 
-    expect([rule?.passed, rule?.undecidable]).toEqual([3, 0])
+    expect([walls.read, walls.unread]).toEqual([3, 0])
+    expect(walls.readings.some(({ reading }) => reading.includes(UNSTATED))).toBe(false)
   })
 
-  it('leaves the walls undecidable when the file drops the flag', async () => {
-    const rule = await envelopeRule((step) => step.replace('(#44,#45,#46,#47)', '(#45,#46,#47)'))
+  it('says so when the file drops the flag', async () => {
+    const walls = await envelope((step) => step.replace('(#44,#45,#46,#47)', '(#45,#46,#47)'))
 
-    expect([rule?.passed, rule?.undecidable]).toEqual([0, 3])
+    expect(walls.read).toBe(3)
+    expect(walls.readings.every(({ reading }) => reading.includes(UNSTATED))).toBe(true)
   })
 
-  it('leaves the walls undecidable when the file says it does not know', async () => {
-    const rule = await envelopeRule((step) =>
+  it('says so when the file says it does not know', async () => {
+    const walls = await envelope((step) =>
       step.replace(EXTERNAL_WALL_FLAG, "#44=IFCPROPERTYSINGLEVALUE('IsExternal',$,IFCLOGICAL(.U.),$);")
     )
 
-    expect([rule?.passed, rule?.undecidable]).toEqual([0, 3])
+    expect(walls.read).toBe(3)
+    expect(walls.readings.every(({ reading }) => reading.includes(UNSTATED))).toBe(true)
   })
 })

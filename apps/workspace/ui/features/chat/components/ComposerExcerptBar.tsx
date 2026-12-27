@@ -31,7 +31,7 @@ export function ComposerExcerptBar({
               type="button"
               onClick={onClear}
               aria-label={t('answerExcerpt.clear')}
-              className="focus-visible:ring-ring/60 text-muted-foreground hover:text-foreground duration-quick pointer-coarse:inline-flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center pointer-coarse:p-0 shrink-0 rounded-control p-1 transition-colors ease-out focus-visible:ring-2 focus-visible:outline-none"
+              className="focus-visible:ring-ring/60 text-muted-foreground hover:text-foreground duration-quick pointer-coarse:inline-flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center pointer-coarse:p-0 shrink-0 rounded-control p-1 transition-colors ease-out focus-visible:ring-2"
             >
               <X className="size-3.5" aria-hidden="true" />
             </button>

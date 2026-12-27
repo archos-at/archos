@@ -1,0 +1,11 @@
+---
+# area: answers
+# date: 2026-12-22
+fixes:
+  - >
+    A reopened answer shows its sources as they were when it was written: the
+    note about a project in another federal state and which documents a search
+    round found for the first time no longer disappear on a reload.
+  - >
+    Choosing sources before the first message no longer creates an empty chat.
+    The choice applies to the chat your first message starts.

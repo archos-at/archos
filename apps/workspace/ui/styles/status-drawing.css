@@ -71,10 +71,10 @@
   .status-drawing [style*='--step'] { animation-delay: calc(var(--step) * var(--ds-duration-quick)); }
 }
 
-/* A pointer resting on the drawing moves an open door a little, as a draught would. */
+/* A pointer resting on the drawing moves the open door a little, as a draught would. */
 @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
   .status-drawing .leaf > * { transition: transform var(--ds-duration-slow) var(--ds-ease-settle); }
-  .status-drawing:hover .leaf.is-open > * { transform: rotate(-14deg); }
+  .status-drawing:hover .leaf > * { transform: rotate(-14deg); }
 }
 
 @keyframes status-draw {
@@ -86,7 +86,7 @@
 }
 /* The leaf is not there until its wall is: it appears as it starts to turn. */
 @keyframes status-swing {
-  0% { transform: rotate(var(--swing-from, -90deg)); opacity: 0; }
+  0% { transform: rotate(-90deg); opacity: 0; }
   10% { opacity: 1; }
 }
 @keyframes status-level {

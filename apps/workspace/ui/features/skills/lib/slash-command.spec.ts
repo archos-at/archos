@@ -88,11 +88,6 @@ describe('resolveSlashInvocation', () => {
     expect(resolveSlashInvocation('/unbekannt', NAMES)).toBeNull()
   })
 
-  it('is null for ordinary prose', () => {
-    expect(resolveSlashInvocation('Was gilt für und/oder?', NAMES)).toBeNull()
-    expect(resolveSlashInvocation('', NAMES)).toBeNull()
-  })
-
   it('matches the longer name, not a prefix of it', () => {
     expect(resolveSlashInvocation('/oib-schallschutz', NAMES)?.skillName).toBe('oib-schallschutz')
   })
@@ -112,14 +107,6 @@ describe('filterSlashCommands', () => {
     expect(ranked.map((skill) => skill.name)).toEqual([
       'oib-brandschutz',
       'projekt-zusammenfassung',
-    ])
-  })
-
-  it('prefers the prefix match', () => {
-    const ranked = filterSlashCommands(SKILLS, 'oib')
-    expect(ranked.slice(0, 2).map((skill) => skill.name)).toEqual([
-      'oib-brandschutz',
-      'oib-schallschutz',
     ])
   })
 

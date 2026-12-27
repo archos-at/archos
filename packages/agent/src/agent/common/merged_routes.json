@@ -12,6 +12,7 @@
         "revoke": "sharing-grant-revoke",
         "visibility": "sharing-visibility-set",
         "folder-access": "project-folder-access-set",
+        "invite": "organization-colleague-invite",
         "role-create": "organization-role-create",
         "role-update": "organization-role-update",
         "role-delete": "organization-role-delete",
@@ -32,7 +33,8 @@
       "defaultValue": null,
       "routes": {
         "add": "assignment-add",
-        "remove": "assignment-remove"
+        "remove": "assignment-remove",
+        "remind": "inbox-waiting-on-remind"
       }
     },
     "base-knowledge-change": {
@@ -90,7 +92,35 @@
       "routes": {
         "list": "bim-model-list",
         "one": "bim-model-get",
-        "source": "bim-model-source-get"
+        "source": "bim-model-source-get",
+        "shape": "bim-model-shape-get"
+      }
+    },
+    "cad-change": {
+      "discriminator": "act",
+      "defaultValue": null,
+      "routes": {
+        "preview": "cad-change-preview",
+        "apply": "cad-change-apply",
+        "revert": "cad-change-revert",
+        "withdraw": "cad-change-withdraw",
+        "check": "cad-check",
+        "show": "cad-show",
+        "publish": "cad-publish",
+        "link": "cad-link",
+        "unlink": "cad-unlink",
+        "sharing": "cad-sharing",
+        "copies-delete": "cad-copies-delete"
+      }
+    },
+    "connector-setup-change": {
+      "discriminator": "act",
+      "defaultValue": null,
+      "routes": {
+        "add": "connector-add",
+        "sign-in": "connector-sign-in",
+        "tool-setting": "connector-setting-set",
+        "chat-switch": "connector-chat-set"
       }
     },
     "control-change": {
@@ -105,7 +135,9 @@
         "upload-screening": "organization-upload-screening-set",
         "project-upload-screening": "project-upload-screening-set",
         "confidential-release": "organization-confidential-release-set",
+        "member-connectors": "organization-member-connectors-set",
         "deleted-folder-content": "organization-deleted-folder-content-set",
+        "model-sharing": "organization-model-sharing-set",
         "download-log-retention": "organization-download-log-retention-set",
         "web-search": "organization-web-search-set"
       }
@@ -177,6 +209,7 @@
         "one": "design-system-get",
         "check": "design-system-check",
         "preview": "design-system-preview",
+        "draft-preview": "design-system-draft-preview",
         "import": "design-system-import"
       }
     },
@@ -188,6 +221,7 @@
         "name-match": "document-name-match",
         "revision-candidates": "document-revision-candidates",
         "similar-passage": "passage-similar-search",
+        "quotes": "passage-check",
         "suggest": "workspace-search-suggest",
         "export": "workspace-search-export"
       }
@@ -201,6 +235,8 @@
         "download": "document-download",
         "preview": "document-preview-get",
         "file": "document-file-get",
+        "page-picture": "document-page-picture-get",
+        "page-rendition": "wiki-rendition-get",
         "thumbnail": "document-thumbnail-get",
         "quarantine": "document-quarantine-get",
         "run-file": "run-file-rendition-get"
@@ -215,6 +251,7 @@
         "sheets": "project-sheet-list",
         "uploads": "project-upload-list",
         "upload-batch": "upload-batch-get",
+        "arriving": "upload-arriving-get",
         "quarantine": "quarantine-list",
         "deletions": "deletion-list"
       }
@@ -224,6 +261,8 @@
       "defaultValue": null,
       "routes": {
         "text": "document-text-get",
+        "page": "wiki-read",
+        "page-sources": "wiki-sources-get",
         "visual": "document-visual-details-get",
         "model": "document-model-get",
         "rooms": "document-rooms-list",
@@ -249,6 +288,7 @@
         "link": "document-revision-link-set",
         "answer": "document-revision-question-answer",
         "align": "revision-change-align",
+        "compare-again": "revision-compare-again",
         "seen": "revision-change-note"
       }
     },
@@ -269,6 +309,7 @@
       "routes": {
         "rename": "document-rename",
         "move": "document-move",
+        "arrange-page": "wiki-arrange",
         "tags": "document-tags-update",
         "archive": "document-archive",
         "unarchive": "document-unarchive",
@@ -286,6 +327,8 @@
       "defaultValue": "file",
       "routes": {
         "file": "document-upload",
+        "page": "wiki-add",
+        "page-copy": "wiki-duplicate",
         "conversation": "session-document-upload",
         "revision": "document-revision-upload",
         "draft": "document-version-file-replace",
@@ -310,6 +353,7 @@
         "fork": "document-version-fork",
         "restore": "document-version-restore",
         "edit": "document-version-content-replace",
+        "edit-page": "wiki-edit",
         "submit": "document-version-submit",
         "withdraw": "document-version-withdraw",
         "publish": "document-version-publish",
@@ -477,7 +521,12 @@
         "address-create": "inbound-mail-address-create",
         "address-forwards": "inbound-mail-address-forwards-set",
         "address-rotate": "inbound-mail-address-rotate",
-        "address-delete": "inbound-mail-address-delete"
+        "address-delete": "inbound-mail-address-delete",
+        "party-create": "project-party-create",
+        "party-update": "project-party-update",
+        "party-delete": "project-party-delete",
+        "party-address-create": "project-party-address-create",
+        "party-address-delete": "project-party-address-delete"
       }
     },
     "inbox-change": {
@@ -486,6 +535,8 @@
       "routes": {
         "archive": "inbox-item-archive",
         "restore": "inbox-item-restore",
+        "snooze": "inbox-item-snooze",
+        "unsnooze": "inbox-item-unsnooze",
         "archive-all": "inbox-archive-all",
         "restore-all": "inbox-restore-all",
         "mark-read": "inbox-item-mark-read",
@@ -497,7 +548,8 @@
       "defaultValue": "list",
       "routes": {
         "list": "inbox-list",
-        "summary": "inbox-summary-get"
+        "summary": "inbox-summary-get",
+        "waiting-on": "inbox-waiting-on-get"
       }
     },
     "issue-change": {
@@ -511,7 +563,8 @@
         "remind": "annotation-remind",
         "send-done": "annotation-send-done",
         "site-photo-check": "site-photo-check",
-        "site-photo-decide": "site-photo-proposal-decide"
+        "site-photo-decide": "site-photo-proposal-decide",
+        "project-update": "project-issue-update"
       }
     },
     "issue-comment-change": {
@@ -522,7 +575,8 @@
         "reword": "annotation-reply-update",
         "take-back": "annotation-reply-delete",
         "photo-add": "annotation-photo-upload",
-        "photo-remove": "annotation-photo-delete"
+        "photo-remove": "annotation-photo-delete",
+        "project-add": "project-issue-reply-create"
       }
     },
     "issue-file-get": {
@@ -547,7 +601,9 @@
         "recheck": "annotation-recheck",
         "site-photo-check": "site-photo-check-get",
         "answer-draft": "answer-annotation-draft",
-        "unread-anchors": "inbox-unread-anchor-list"
+        "unread-anchors": "inbox-unread-anchor-list",
+        "project-one": "project-issue-get",
+        "project-chat": "project-issue-chat-list"
       }
     },
     "issue-import": {
@@ -556,7 +612,8 @@
       "routes": {
         "list": "annotation-batch-create",
         "bcf": "model-marks-bcf-import",
-        "answer": "answer-annotation-create"
+        "answer": "answer-annotation-create",
+        "answer-to-project": "project-issue-create"
       }
     },
     "knowledge-get": {
@@ -589,7 +646,8 @@
         "thread": "mail-thread-get",
         "thread-original": "mail-thread-entry-original-get",
         "imports": "mail-import-list",
-        "import": "mail-import-get"
+        "import": "mail-import-get",
+        "parties": "project-parties-get"
       }
     },
     "mail-thread-change": {
@@ -604,6 +662,33 @@
         "import-cancel": "mail-import-cancel"
       }
     },
+    "mail-topic-change": {
+      "discriminator": "act",
+      "defaultValue": null,
+      "routes": {
+        "create": "project-topic-create",
+        "update": "project-topic-update",
+        "delete": "project-topic-delete",
+        "merge": "project-topic-merge",
+        "split": "project-topic-split",
+        "thread-add": "project-topic-thread-add",
+        "thread-detach": "project-topic-thread-remove",
+        "mail-add": "project-topic-mail-add",
+        "mail-detach": "project-topic-mail-remove",
+        "agreement-propose": "project-topic-agreement-propose",
+        "agreement-confirm": "project-topic-agreement-confirm",
+        "agreement-revoke": "project-topic-agreement-revoke"
+      }
+    },
+    "mail-topic-get": {
+      "discriminator": "view",
+      "defaultValue": null,
+      "routes": {
+        "topics": "project-topics-get",
+        "topic": "project-topic-get",
+        "mail-text": "project-topic-mail-text-get"
+      }
+    },
     "memory-change": {
       "discriminator": "act",
       "defaultValue": null,
@@ -614,7 +699,13 @@
         "project-topic-rename": "project-memory-topic-rename",
         "organization-update": "organization-memory-update",
         "organization-delete": "organization-memory-delete",
-        "extract-experience": "project-experience-extract"
+        "extract-experience": "project-experience-extract",
+        "decision-record": "project-decision-record",
+        "decision-correct": "project-decision-correct",
+        "decision-decide": "project-decision-decide",
+        "decision-replaces": "project-decision-replaces-set",
+        "decision-answer": "project-decision-answer",
+        "decision-attach": "project-decision-attachments-set"
       }
     },
     "memory-get": {
@@ -623,7 +714,8 @@
       "routes": {
         "project": "project-memory-list",
         "personal": "personal-memory-list",
-        "organization": "organization-memory-list"
+        "organization": "organization-memory-list",
+        "decision-folders": "project-decision-folders"
       }
     },
     "norm-sort": {
@@ -647,7 +739,10 @@
         "settings": "organization-settings-update",
         "instructions": "organization-instructions-set",
         "model-config": "organization-model-config-set",
-        "model-config-activate": "organization-model-config-version-activate"
+        "model-config-activate": "organization-model-config-version-activate",
+        "computer-end": "organization-computer-end",
+        "cad-updates": "organization-cad-updates-set",
+        "cad-reports": "organization-cad-reports-set"
       }
     },
     "organization-get": {
@@ -659,6 +754,10 @@
         "download-log": "organization-download-log-list",
         "conventions": "office-conventions-list",
         "holds": "hold-list",
+        "computers": "organization-computers-get",
+        "model-copies": "organization-model-copies-get",
+        "cad-updates": "organization-cad-updates-get",
+        "cad-reports": "organization-cad-reports-get",
         "usage": "organization-usage-get",
         "usage-notice": "organization-usage-notice-get",
         "budgets": "organization-budget-get"
@@ -688,7 +787,9 @@
         "upload-screening": "organization-upload-screening-get",
         "project-upload-screening": "project-upload-screening-get",
         "confidential-release": "organization-confidential-release-get",
+        "member-connectors": "organization-member-connectors-get",
         "deleted-folder-content": "organization-deleted-folder-content-get",
+        "model-sharing": "organization-model-sharing-get",
         "widget-token": "widget-token-get"
       }
     },
@@ -704,9 +805,11 @@
         "assignee-candidates": "assignment-candidate-list",
         "mention-candidates": "conversation-mention-candidate-list",
         "organization": "organization-member-list",
+        "invitations": "organization-invitation-list",
         "roles": "organization-role-list",
         "reviewers": "document-version-reviewer-list",
-        "review-guests": "review-guest-link-list"
+        "review-guests": "review-guest-link-list",
+        "issue-assignees": "project-issue-assignee-list"
       }
     },
     "personal-memory-change": {
@@ -721,6 +824,15 @@
         "clear": "personal-memory-clear"
       }
     },
+    "platform-cad-release": {
+      "discriminator": "act",
+      "defaultValue": "get",
+      "routes": {
+        "get": "platform-cad-releases-get",
+        "rollout": "platform-cad-release-rollout-set",
+        "withdraw": "platform-cad-release-withdraw"
+      }
+    },
     "preference-change": {
       "discriminator": "act",
       "defaultValue": null,
@@ -732,7 +844,11 @@
         "push": "push-preference-update",
         "push-device-remove": "push-device-remove",
         "release-notice": "release-summary-notice-set",
-        "release-seen": "release-summary-seen-mark"
+        "release-seen": "release-summary-seen-mark",
+        "connector-call": "connector-call",
+        "connector-tools-refresh": "connector-tools-refresh",
+        "connector-sign-out": "connector-sign-out",
+        "connector-remove": "connector-remove"
       }
     },
     "preference-get": {
@@ -741,11 +857,17 @@
       "routes": {
         "saved-searches": "saved-search-list",
         "release-notes": "release-note-list",
+        "help": "help-get",
         "user": "user-preference-get",
         "push": "push-preference-get",
         "push-devices": "push-device-list",
         "release-notice": "release-summary-notice-get",
-        "release-unseen": "release-summary-unseen-get"
+        "release-unseen": "release-summary-unseen-get",
+        "connectors": "connector-overview-get",
+        "connector": "connector-get",
+        "connector-chat": "connector-chat-get",
+        "connector-tools": "connector-tool-find",
+        "connector-directory": "connector-directory-search"
       }
     },
     "project-check": {
@@ -771,7 +893,9 @@
         "base": "project-base-get",
         "findings": "project-document-findings",
         "document-roles": "document-role-list",
-        "brief": "cross-project-brief"
+        "brief": "cross-project-brief",
+        "decisions": "project-decision-list",
+        "decision": "project-decision-get"
       }
     },
     "project-intake-change": {
@@ -811,7 +935,8 @@
         "person-erase": "project-person-delete",
         "base-confirm": "project-base-confirm",
         "delete": "project-delete",
-        "restore": "project-restore"
+        "restore": "project-restore",
+        "decision-folder": "project-decision-folder-rename"
       }
     },
     "proposal-change": {
@@ -893,9 +1018,10 @@
         "delete": "task-delete",
         "run": "task-run-start",
         "run-cancel": "task-run-cancel",
-        "run-add-document": "task-run-document-add",
-        "run-write-now": "task-run-write-now",
-        "run-review": "task-run-review"
+        "run-review": "task-run-review",
+        "template-save": "task-template-save",
+        "template-update": "task-template-update",
+        "template-delete": "task-template-delete"
       }
     },
     "task-get": {
@@ -905,16 +1031,17 @@
         "list": "task-list",
         "one": "task-get",
         "runs": "project-task-run-list",
-        "run": "task-run-get"
+        "run": "task-run-get",
+        "templates": "task-template-list"
       }
     }
   },
   "places": {
     "classification-evaluate": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "cross-project-brief": {
       "body": true
@@ -926,114 +1053,197 @@
       "body": true
     },
     "project-base-confirm": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-base-get": {
-      "params": [
-        "id"
-      ],
       "query": [
         "asOf"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-cleanup-confirm": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-cleanup-propose": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-consistency-check": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-create": {
       "body": true
     },
-    "project-delete": {
+    "project-decision-answer": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-attachments-set": {
       "params": [
-        "id"
+        "decisionId"
       ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-correct": {
+      "params": [
+        "decisionId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-decide": {
+      "params": [
+        "decisionId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-folder-rename": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-folders": {
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-get": {
+      "params": [
+        "decisionId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-list": {
+      "query": [
+        "standing",
+        "folder",
+        "query",
+        "forEverybody",
+        "waitingForMe",
+        "nearTo",
+        "asFiles",
+        "limit",
+        "cursor"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-record": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-replaces-set": {
+      "params": [
+        "decisionId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-delete": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-experience-extract": {
-      "params": [
-        "id"
-      ]
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-get": {
-      "params": [
-        "id"
-      ]
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-intake-building": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-intake-complete": {
-      "params": [
-        "id"
-      ]
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-intake-decide": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-intake-definition-get": {
-      "params": [
-        "id"
-      ]
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-intake-get": {
-      "params": [
-        "id"
-      ]
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-intake-reading-needs": {
-      "params": [
-        "id"
-      ],
       "query": [
         "jobId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-intake-reading-propose": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-intake-reading-record": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-intake-reading-withdraw": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-intake-start": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-list": {
       "query": [
@@ -1042,125 +1252,138 @@
       ]
     },
     "project-member-add": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-member-list": {
-      "params": [
-        "id"
-      ],
       "query": [
         "scope",
         "limit",
         "cursor"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-member-remove": {
       "params": [
-        "id",
         "assignmentId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-memory-delete": {
       "params": [
-        "id",
         "itemId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-memory-list": {
-      "params": [
-        "id"
-      ],
       "query": [
         "includeArchived",
         "conversationId",
         "topic",
         "limit",
         "cursor"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-memory-topic-rename": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-memory-update": {
       "params": [
-        "id",
         "itemId"
       ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-overview-get": {
-      "params": [
-        "id"
-      ]
+      "query": [
+        "include"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-period-set": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-person-add": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-person-delete": {
       "params": [
-        "id",
         "personId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-person-update": {
       "params": [
-        "id",
         "personId"
       ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-profile-get": {
-      "params": [
-        "id"
-      ]
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-profile-patch": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-profile-replace": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-record-get": {
-      "params": [
-        "id"
-      ]
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-reindex": {
-      "params": [
-        "id"
-      ]
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-rename": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-restore": {
-      "params": [
-        "id"
-      ]
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-same-address-list": {
       "query": [
@@ -1170,33 +1393,33 @@
       ]
     },
     "project-site-set": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-status-set": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-summary-generate": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-upload-screening-get": {
-      "params": [
-        "id"
-      ]
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-upload-screening-set": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "deletion-list": {},
     "document-archive": {
@@ -1266,7 +1489,8 @@
       ],
       "query": [
         "versionId",
-        "download"
+        "download",
+        "form"
       ]
     },
     "document-get": {
@@ -1290,6 +1514,7 @@
         "dir",
         "q",
         "state",
+        "since",
         "limit",
         "scope",
         "projectId",
@@ -1329,6 +1554,15 @@
     "document-name-match": {
       "body": true
     },
+    "document-page-picture-get": {
+      "params": [
+        "id",
+        "page"
+      ],
+      "query": [
+        "longSide"
+      ]
+    },
     "document-preview-get": {
       "params": [
         "id"
@@ -1352,20 +1586,22 @@
     },
     "document-role-clear": {
       "params": [
-        "id",
         "bindingId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "document-role-declare": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "document-role-list": {
-      "params": [
-        "id"
-      ]
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "document-status": {
       "params": [
@@ -1376,6 +1612,7 @@
       "query": [
         "authoredBy",
         "includeArchived",
+        "includeOlder",
         "scope",
         "projectId"
       ]
@@ -1422,31 +1659,32 @@
       ]
     },
     "project-document-findings": {
-      "params": [
-        "id"
-      ],
       "query": [
         "documentId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-sheet-list": {
-      "params": [
-        "id"
-      ],
       "query": [
         "kind",
         "drawingNumber",
         "limit",
         "cursor"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-upload-list": {
-      "params": [
-        "id"
-      ],
       "query": [
-        "cursor"
-      ]
+        "cursor",
+        "since"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "quarantine-list": {},
     "run-file-rendition-get": {
@@ -1477,6 +1715,7 @@
     "session-document-upload": {
       "body": true
     },
+    "upload-arriving-get": {},
     "upload-batch-get": {
       "params": [
         "id"
@@ -1491,13 +1730,48 @@
       ],
       "body": true
     },
+    "wiki-add": {
+      "body": true
+    },
+    "wiki-arrange": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "wiki-duplicate": {
+      "params": [
+        "id"
+      ]
+    },
+    "wiki-read": {
+      "params": [
+        "id"
+      ]
+    },
+    "wiki-rendition-get": {
+      "params": [
+        "id"
+      ],
+      "query": [
+        "versionId"
+      ]
+    },
+    "wiki-sources-get": {
+      "params": [
+        "id"
+      ]
+    },
     "workspace-search": {
       "query": [
         "scope",
         "projectId",
         "folderId"
       ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "query": "body.text"
+      }
     },
     "workspace-search-export": {
       "query": [
@@ -1624,82 +1898,94 @@
     },
     "project-folder-access-get": {
       "params": [
-        "id",
         "folderId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-folder-access-set": {
       "params": [
-        "id",
         "folderId"
       ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-folder-bin-list": {
-      "params": [
-        "id"
-      ],
       "query": [
         "limit",
         "cursor"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-folder-bin-purge": {
       "params": [
-        "id",
         "folderId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-folder-create": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-folder-delete": {
       "params": [
-        "id",
         "folderId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-folder-ensure": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-folder-list": {
-      "params": [
-        "id"
-      ],
       "query": [
         "counts",
         "limit",
         "cursor"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-folder-restore": {
       "params": [
-        "id",
         "folderId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-folder-update": {
       "params": [
-        "id",
         "folderId"
       ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-root-sort-get": {
-      "params": [
-        "id"
-      ]
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-root-sort-start": {
-      "params": [
-        "id"
-      ]
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "root-sort-run-apply": {
       "params": [
@@ -1723,178 +2009,377 @@
       ]
     },
     "inbound-mail-address-create": {
-      "params": [
-        "id"
-      ]
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "inbound-mail-address-delete": {
-      "params": [
-        "id"
-      ]
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "inbound-mail-address-forwards-set": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "inbound-mail-address-get": {
-      "params": [
-        "id"
-      ]
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "inbound-mail-address-rotate": {
-      "params": [
-        "id"
-      ]
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "inbound-mail-dismiss": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "inbound-mail-file": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "inbound-mail-get": {
       "params": [
-        "id",
         "mailId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "inbound-mail-list": {
-      "params": [
-        "id"
-      ],
       "query": [
         "status",
         "outcome",
         "limit",
         "cursor"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "inbound-mail-original-get": {
       "params": [
-        "id",
         "mailId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "inbound-mail-part-content-get": {
       "params": [
-        "id",
         "mailId",
         "partId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "inbound-mail-report": {
       "params": [
-        "id",
         "mailId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "inbound-mail-restore": {
       "params": [
-        "id",
         "mailId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "inbound-mail-text-get": {
       "params": [
-        "id",
         "mailId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "mail-import-cancel": {
       "params": [
-        "id",
         "importId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "mail-import-complete": {
       "params": [
-        "id",
         "importId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "mail-import-get": {
       "params": [
-        "id",
         "importId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "mail-import-list": {
-      "params": [
-        "id"
-      ],
       "query": [
         "limit",
         "cursor"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "mail-import-part-upload": {
       "params": [
-        "id",
         "importId",
         "partNumber"
       ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "mail-import-start": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "mail-thread-entry-detach": {
       "params": [
-        "id",
         "threadId",
         "entryId"
       ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "mail-thread-entry-original-get": {
       "params": [
-        "id",
         "threadId",
         "entryId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "mail-thread-follow": {
       "params": [
-        "id",
         "threadId"
       ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "mail-thread-get": {
       "params": [
-        "id",
         "threadId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "mail-thread-list": {
-      "params": [
-        "id"
-      ],
       "query": [
         "documentId",
         "limit",
         "cursor"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "mail-thread-unfollow": {
       "params": [
-        "id",
         "threadId"
       ],
       "query": [
         "userId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-parties-get": {
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-party-address-create": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-party-address-delete": {
+      "params": [
+        "ruleId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-party-create": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-party-delete": {
+      "params": [
+        "partyId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-party-update": {
+      "params": [
+        "partyId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-agreement-confirm": {
+      "params": [
+        "topicId",
+        "agreementId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-agreement-propose": {
+      "params": [
+        "topicId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-agreement-revoke": {
+      "params": [
+        "topicId",
+        "agreementId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-create": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-delete": {
+      "params": [
+        "topicId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-get": {
+      "params": [
+        "topicId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-mail-add": {
+      "params": [
+        "topicId",
+        "entryId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-mail-remove": {
+      "params": [
+        "topicId",
+        "entryId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-mail-text-get": {
+      "params": [
+        "topicId",
+        "entryId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-merge": {
+      "params": [
+        "topicId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-split": {
+      "params": [
+        "topicId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-thread-add": {
+      "params": [
+        "topicId",
+        "threadId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-thread-remove": {
+      "params": [
+        "topicId",
+        "threadId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topic-update": {
+      "params": [
+        "topicId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-topics-get": {
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "annotation-batch-create": {
       "params": [
@@ -2298,29 +2783,71 @@
       "body": true
     },
     "project-annotation-list": {
-      "params": [
-        "id"
-      ],
       "query": [
         "status",
         "assignee",
         "due",
         "order",
+        "anchor",
+        "projectId",
+        "since",
         "limit",
         "cursor"
       ]
     },
     "project-annotations-export": {
-      "params": [
-        "id"
-      ],
       "query": [
         "status",
         "assignee",
         "due",
         "order",
         "format"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-issue-chat-list": {
+      "query": [
+        "conversationId",
+        "limit",
+        "cursor"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-issue-create": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-issue-get": {
+      "params": [
+        "issueId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-issue-reply-create": {
+      "params": [
+        "issueId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-issue-update": {
+      "params": [
+        "issueId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "quarantine-decide": {
       "body": true
@@ -2420,6 +2947,11 @@
         "id"
       ]
     },
+    "revision-compare-again": {
+      "params": [
+        "id"
+      ]
+    },
     "site-photo-check": {
       "params": [
         "id"
@@ -2434,6 +2966,12 @@
       "params": [
         "id",
         "annotationId"
+      ],
+      "body": true
+    },
+    "wiki-edit": {
+      "params": [
+        "id"
       ],
       "body": true
     },
@@ -2648,6 +3186,9 @@
       ],
       "body": true
     },
+    "passage-check": {
+      "body": true
+    },
     "passage-similar-search": {
       "body": true
     },
@@ -2716,11 +3257,23 @@
         "id"
       ]
     },
+    "inbox-item-snooze": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "inbox-item-unsnooze": {
+      "params": [
+        "id"
+      ]
+    },
     "inbox-list": {
       "query": [
         "filter",
         "type",
         "projectId",
+        "since",
         "limit",
         "cursor"
       ]
@@ -2734,6 +3287,13 @@
         "resourceType",
         "resourceId"
       ]
+    },
+    "inbox-waiting-on-get": {},
+    "inbox-waiting-on-remind": {
+      "params": [
+        "id"
+      ],
+      "body": true
     },
     "memory-note-create": {
       "body": true
@@ -2771,6 +3331,15 @@
         "itemId"
       ],
       "body": true
+    },
+    "project-issue-assignee-list": {
+      "query": [
+        "limit",
+        "cursor"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "proposal-apply": {
       "params": [
@@ -2865,98 +3434,135 @@
       "body": true
     },
     "project-task-run-list": {
-      "params": [
-        "id"
-      ],
       "query": [
         "limit",
         "cursor",
         "taskId",
         "kind",
         "status",
-        "review"
-      ]
+        "review",
+        "since"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "task-create": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "task-delegate": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "task-delete": {
       "params": [
-        "id",
         "taskId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "task-get": {
       "params": [
-        "id",
         "taskId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "task-list": {
-      "params": [
-        "id"
-      ],
       "query": [
         "limit",
         "cursor"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "task-run-cancel": {
       "params": [
-        "id",
-        "runId"
-      ]
-    },
-    "task-run-document-add": {
-      "params": [
-        "id",
         "runId"
       ],
-      "body": true
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "task-run-get": {
       "params": [
-        "id",
         "runId"
       ],
       "query": [
         "include"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "task-run-review": {
       "params": [
-        "id",
         "runId"
       ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "task-run-start": {
       "params": [
-        "id",
         "taskId"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
-    "task-run-write-now": {
+    "task-template-delete": {
       "params": [
-        "id",
-        "runId"
-      ]
+        "templateId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "task-template-list": {
+      "query": [
+        "limit",
+        "cursor"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "task-template-save": {
+      "params": [
+        "taskId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "task-template-update": {
+      "params": [
+        "templateId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "task-update": {
       "params": [
-        "id",
         "taskId"
       ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "skill-category-create": {
       "body": true
@@ -3153,20 +3759,20 @@
       ]
     },
     "project-norm-list": {
-      "params": [
-        "id"
-      ],
       "query": [
         "folderId",
         "limit",
         "cursor"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-norm-place": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "site-resolve": {
       "query": [
@@ -3201,32 +3807,30 @@
       }
     },
     "bim-check-confirm": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "bim-check-list": {
-      "params": [
-        "id"
-      ]
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "bim-check-withdraw": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "bim-checks-export": {
-      "params": [
-        "id"
-      ],
       "query": [
         "modelId",
-        "model",
-        "buildingClass",
-        "mainUse"
-      ]
+        "model"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "bim-model-get": {
       "params": [
@@ -3234,14 +3838,14 @@
       ]
     },
     "bim-model-list": {
-      "params": [
-        "id"
-      ],
       "query": [
         "detail",
         "limit",
         "cursor"
-      ]
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "bim-model-query": {
       "params": [
@@ -3249,16 +3853,103 @@
       ],
       "body": true
     },
+    "bim-model-shape-get": {
+      "params": [
+        "modelId"
+      ],
+      "query": [
+        "part"
+      ]
+    },
     "bim-model-source-get": {
       "params": [
         "modelId"
       ]
     },
-    "diagram-file": {
+    "cad-change-apply": {
       "params": [
-        "id"
+        "changeId"
       ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-change-preview": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-change-revert": {
+      "params": [
+        "changeId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-change-withdraw": {
+      "params": [
+        "changeId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-check": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-copies-delete": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-link": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-publish": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-read": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-sharing": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-show": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-unlink": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "diagram-file": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "model-marks-bcf-export": {
       "params": [
@@ -3275,6 +3966,73 @@
       ],
       "body": true
     },
+    "connector-add": {
+      "body": true
+    },
+    "connector-call": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "connector-chat-get": {
+      "params": [
+        "id"
+      ]
+    },
+    "connector-chat-set": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "connector-directory-search": {
+      "query": [
+        "query",
+        "offset",
+        "limit"
+      ]
+    },
+    "connector-get": {
+      "params": [
+        "id"
+      ]
+    },
+    "connector-overview-get": {},
+    "connector-remove": {
+      "params": [
+        "id"
+      ]
+    },
+    "connector-setting-set": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "connector-sign-in": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "connector-sign-out": {
+      "params": [
+        "id"
+      ]
+    },
+    "connector-tool-find": {
+      "query": [
+        "query",
+        "connectorId",
+        "limit"
+      ]
+    },
+    "connector-tools-refresh": {
+      "params": [
+        "id"
+      ]
+    },
     "design-system-check": {
       "body": true
     },
@@ -3285,6 +4043,9 @@
       "params": [
         "id"
       ]
+    },
+    "design-system-draft-preview": {
+      "body": true
     },
     "design-system-file-delete": {
       "params": [
@@ -3304,7 +4065,8 @@
         "id"
       ],
       "query": [
-        "path"
+        "path",
+        "documentId"
       ]
     },
     "design-system-import": {
@@ -3333,6 +4095,14 @@
       ],
       "body": true
     },
+    "help-get": {
+      "query": [
+        "page",
+        "query",
+        "projectId",
+        "locale"
+      ]
+    },
     "office-conventions-decide": {
       "body": true
     },
@@ -3345,6 +4115,23 @@
     "organization-budget-set": {
       "body": true
     },
+    "organization-cad-reports-get": {},
+    "organization-cad-reports-set": {
+      "body": true
+    },
+    "organization-cad-updates-get": {},
+    "organization-cad-updates-set": {
+      "body": true
+    },
+    "organization-colleague-invite": {
+      "body": true
+    },
+    "organization-computer-end": {
+      "params": [
+        "deviceId"
+      ]
+    },
+    "organization-computers-get": {},
     "organization-confidential-release-get": {},
     "organization-confidential-release-set": {
       "body": true
@@ -3373,6 +4160,7 @@
     "organization-instructions-set": {
       "body": true
     },
+    "organization-invitation-list": {},
     "organization-llm-credential-create": {
       "body": true
     },
@@ -3388,6 +4176,10 @@
       ]
     },
     "organization-llm-provider-mode-set": {
+      "body": true
+    },
+    "organization-member-connectors-get": {},
+    "organization-member-connectors-set": {
       "body": true
     },
     "organization-member-list": {},
@@ -3421,11 +4213,16 @@
       ]
     },
     "organization-model-config-version-list": {},
+    "organization-model-copies-get": {},
     "organization-model-search": {
       "query": [
         "group",
         "q"
       ]
+    },
+    "organization-model-sharing-get": {},
+    "organization-model-sharing-set": {
+      "body": true
     },
     "organization-role-create": {
       "body": true
@@ -3469,10 +4266,10 @@
       "body": true
     },
     "project-design-system-set": {
-      "params": [
-        "id"
-      ],
-      "body": true
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "release-note-list": {
       "query": [
@@ -3563,6 +4360,19 @@
       ]
     },
     "platform-audit-portal-link": {},
+    "platform-cad-release-rollout-set": {
+      "params": [
+        "version"
+      ],
+      "body": true
+    },
+    "platform-cad-release-withdraw": {
+      "params": [
+        "version"
+      ],
+      "body": true
+    },
+    "platform-cad-releases-get": {},
     "platform-card-list": {},
     "platform-citation-health-export": {
       "query": [
@@ -3828,9 +4638,6 @@
       ]
     },
     "platform-norm-registry-get": {},
-    "platform-norm-registry-update": {
-      "body": true
-    },
     "platform-norm-verify": {
       "body": true
     },
@@ -3986,5 +4793,309 @@
       "body": true
     },
     "platform-vectors-reconcile": {}
-  }
+  },
+  "reads": [
+    "address-search",
+    "agent-ask-get",
+    "annotation-get",
+    "annotation-list",
+    "annotation-photo-get",
+    "annotation-recheck",
+    "annotation-viewpoint-get",
+    "annotation-viewpoint-snapshot-get",
+    "answer-annotation-draft",
+    "answer-feedback-list",
+    "assignment-candidate-list",
+    "assignment-list",
+    "base-knowledge-edition-as-of",
+    "base-knowledge-folder-list",
+    "base-knowledge-get",
+    "base-knowledge-list",
+    "base-knowledge-work-list",
+    "bim-check-list",
+    "bim-checks-export",
+    "bim-model-get",
+    "bim-model-list",
+    "bim-model-query",
+    "bim-model-shape-get",
+    "bim-model-source-get",
+    "bin-entry-run-get",
+    "cad-change-preview",
+    "cad-change-withdraw",
+    "cad-check",
+    "cad-read",
+    "cad-show",
+    "citation-format",
+    "citation-style-get",
+    "classification-evaluate",
+    "connector-chat-get",
+    "connector-directory-search",
+    "connector-get",
+    "connector-overview-get",
+    "connector-tool-find",
+    "conversation-answer-trail-list",
+    "conversation-awaiting-get",
+    "conversation-draft-download",
+    "conversation-draft-get",
+    "conversation-draft-rendition-get",
+    "conversation-get",
+    "conversation-list",
+    "conversation-mention-candidate-list",
+    "conversation-message-changes",
+    "conversation-message-export",
+    "conversation-message-list",
+    "conversation-message-usage",
+    "coverage-get",
+    "cross-project-brief",
+    "cross-project-projects",
+    "cross-project-search",
+    "deletion-list",
+    "design-system-check",
+    "design-system-draft-preview",
+    "design-system-get",
+    "design-system-import",
+    "design-system-list",
+    "design-system-preview",
+    "design-system-resolve",
+    "document-annotations-export",
+    "document-bin-run-get",
+    "document-bin-terms-get",
+    "document-by-name-resolve",
+    "document-copy-run-get",
+    "document-download",
+    "document-file-get",
+    "document-get",
+    "document-list",
+    "document-look",
+    "document-measure",
+    "document-model-get",
+    "document-move-run-get",
+    "document-name-match",
+    "document-page-picture-get",
+    "document-preview-get",
+    "document-quarantine-get",
+    "document-review-list",
+    "document-revision-candidates",
+    "document-revision-compare",
+    "document-revision-list",
+    "document-revision-question-get",
+    "document-revision-state-get",
+    "document-role-list",
+    "document-rooms-export",
+    "document-rooms-list",
+    "document-status",
+    "document-summary-get",
+    "document-text-get",
+    "document-thumbnail-get",
+    "document-version-content-get",
+    "document-version-diff",
+    "document-version-list",
+    "document-version-reviewer-list",
+    "document-version-state-get",
+    "document-visual-details-get",
+    "drawing-calibration-list",
+    "drawing-measure",
+    "drawing-review-get",
+    "dxf-measure",
+    "feedback-office-report-list",
+    "feedback-report-list",
+    "feedback-thread-get",
+    "files-browse",
+    "help-get",
+    "hold-list",
+    "ifc-measure",
+    "inbound-mail-address-get",
+    "inbound-mail-get",
+    "inbound-mail-list",
+    "inbound-mail-original-get",
+    "inbound-mail-part-content-get",
+    "inbound-mail-text-get",
+    "inbox-list",
+    "inbox-summary-get",
+    "inbox-unread-anchor-list",
+    "inbox-waiting-on-get",
+    "knowledge-base-get",
+    "knowledge-document-get",
+    "knowledge-search",
+    "law-lookup",
+    "mail-import-get",
+    "mail-import-list",
+    "mail-thread-entry-original-get",
+    "mail-thread-get",
+    "mail-thread-list",
+    "model-marks-bcf-export",
+    "norm-list",
+    "office-conventions-list",
+    "office-shelf-folder-bin-list",
+    "office-shelf-folder-list",
+    "office-shelf-folder-norms-list",
+    "office-shelf-root-sort-get",
+    "organization-budget-get",
+    "organization-cad-reports-get",
+    "organization-cad-updates-get",
+    "organization-computers-get",
+    "organization-confidential-release-get",
+    "organization-countries-get",
+    "organization-deleted-folder-content-get",
+    "organization-download-log-list",
+    "organization-instructions-get",
+    "organization-invitation-list",
+    "organization-llm-credential-list",
+    "organization-member-connectors-get",
+    "organization-member-list",
+    "organization-memory-list",
+    "organization-model-config-get",
+    "organization-model-config-version-list",
+    "organization-model-copies-get",
+    "organization-model-search",
+    "organization-model-sharing-get",
+    "organization-role-list",
+    "organization-settings-get",
+    "organization-storage-get",
+    "organization-upload-screening-get",
+    "organization-usage-get",
+    "organization-usage-notice-get",
+    "passage-check",
+    "passage-read",
+    "passage-similar-search",
+    "personal-memory-list",
+    "personal-shelf-folder-bin-list",
+    "personal-shelf-folder-list",
+    "platform-answer-feedback-digest-get",
+    "platform-answer-feedback-export",
+    "platform-answer-feedback-get",
+    "platform-answer-feedback-options-get",
+    "platform-cad-releases-get",
+    "platform-card-list",
+    "platform-citation-health-export",
+    "platform-citation-health-get",
+    "platform-feedback-get",
+    "platform-feedback-list",
+    "platform-knowledge-base-get",
+    "platform-knowledge-change-request-get",
+    "platform-knowledge-change-request-list",
+    "platform-knowledge-document-get",
+    "platform-knowledge-golden-run-get",
+    "platform-knowledge-index-status",
+    "platform-knowledge-overview-get",
+    "platform-knowledge-release-export",
+    "platform-knowledge-schema-get",
+    "platform-knowledge-source-status",
+    "platform-knowledge-source-test",
+    "platform-knowledge-text-get",
+    "platform-knowledge-text-list",
+    "platform-knowledge-validate",
+    "platform-knowledge-work-list",
+    "platform-lesson-get",
+    "platform-lesson-list",
+    "platform-model-defaults-get",
+    "platform-model-search",
+    "platform-norm-registry-get",
+    "platform-norm-verify",
+    "platform-org-budget-get",
+    "platform-org-countries-list",
+    "platform-org-storage-get",
+    "platform-org-usage-get",
+    "platform-overview-get",
+    "platform-pricing-get",
+    "platform-profiler-conversation-get",
+    "platform-profiler-conversation-list",
+    "platform-quality-scope-options",
+    "platform-reasoning-efforts-get",
+    "platform-retrieval-settings-get",
+    "platform-skill-category-list",
+    "platform-skill-export",
+    "platform-skill-get",
+    "platform-skill-list",
+    "platform-storage-overview",
+    "project-annotation-list",
+    "project-annotations-export",
+    "project-base-get",
+    "project-cleanup-propose",
+    "project-consistency-check",
+    "project-decision-folders",
+    "project-decision-get",
+    "project-decision-list",
+    "project-document-findings",
+    "project-folder-access-get",
+    "project-folder-bin-list",
+    "project-folder-list",
+    "project-get",
+    "project-intake-definition-get",
+    "project-intake-get",
+    "project-intake-reading-needs",
+    "project-issue-assignee-list",
+    "project-issue-chat-list",
+    "project-issue-get",
+    "project-list",
+    "project-member-list",
+    "project-memory-list",
+    "project-norm-list",
+    "project-overview-get",
+    "project-parties-get",
+    "project-profile-get",
+    "project-record-get",
+    "project-root-sort-get",
+    "project-same-address-list",
+    "project-sheet-list",
+    "project-task-run-list",
+    "project-topic-get",
+    "project-topic-mail-text-get",
+    "project-topics-get",
+    "project-upload-list",
+    "project-upload-screening-get",
+    "proposal-get",
+    "proposal-list",
+    "push-device-list",
+    "push-preference-get",
+    "quarantine-list",
+    "release-note-list",
+    "release-summary-notice-get",
+    "release-summary-unseen-get",
+    "review-guest-link-list",
+    "review-meeting-get",
+    "review-meeting-proposal-get",
+    "review-minutes-bcf",
+    "review-minutes-draft-get",
+    "review-minutes-get",
+    "revision-changes-get",
+    "root-sort-run-get",
+    "run-file-rendition-get",
+    "saved-search-list",
+    "session-document-list",
+    "sharing-candidate-list",
+    "sharing-get",
+    "site-photo-check-get",
+    "site-resolve",
+    "skill-category-list",
+    "skill-get",
+    "skill-invocable-list",
+    "skill-list",
+    "skill-review",
+    "skill-search",
+    "task-get",
+    "task-list",
+    "task-run-get",
+    "task-template-list",
+    "upload-arriving-get",
+    "upload-batch-get",
+    "user-preference-get",
+    "widget-token-get",
+    "wiki-read",
+    "wiki-rendition-get",
+    "wiki-sources-get",
+    "workspace-search",
+    "workspace-search-export",
+    "workspace-search-suggest"
+  ],
+  "startsModel": [
+    "annotation-recheck",
+    "document-look",
+    "document-revision-compare",
+    "drawing-measure",
+    "platform-answer-feedback-digest-get",
+    "project-cleanup-propose",
+    "project-consistency-check",
+    "skill-review"
+  ]
 }

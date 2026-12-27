@@ -1,0 +1,8 @@
+---
+# area: general
+# date: 2026-12-22
+fixes:
+  - >
+    A tap on a link while a new chat is still loading now opens that page.
+    On a phone the chat often stayed open instead, for example after a tap on
+    the open points at a project's start.

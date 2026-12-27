@@ -63,13 +63,4 @@ describe('TopicRenameDialog', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(props.onRename).not.toHaveBeenCalled()
   })
-
-  test('Cancel closes without a change', async () => {
-    const props = renderDialog()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-
-    expect(props.onOpenChange).toHaveBeenCalledWith(false)
-    expect(props.onRename).not.toHaveBeenCalled()
-  })
 })

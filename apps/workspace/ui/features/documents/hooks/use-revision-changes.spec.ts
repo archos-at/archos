@@ -2,15 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import type { RevisionChangesResponse } from '@/lib/drawing-reviews/changes-wire'
 import { changeRow, changesResponse, comparisonRow } from '../lib/revision-change-list.fixtures'
-import { PENDING_READ_MS, PENDING_WAIT_MS, useRevisionChanges } from './use-revision-changes'
+import { ENDING_READ_MS, PENDING_READ_MS, PENDING_WAIT_MS, useRevisionChanges } from './use-revision-changes'
 
 const served = vi.hoisted(() => ({
   reads: 0,
+  again: 0,
   next: null as RevisionChangesResponse | null,
   of: {} as Record<string, () => Promise<RevisionChangesResponse>>,
 }))
 vi.mock('@/lib/drawing-reviews/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/drawing-reviews/client')>()),
+  compareAgain: async () => {
+    served.again += 1
+    return { queued: true }
+  },
   readRevisionChanges: async (documentId: string) => {
     served.reads += 1
     const own = served.of[documentId]
@@ -103,5 +108,55 @@ describe('a read for a plan the view no longer shows', () => {
       await refreshA()
     })
     expect(result.current.changes).toBe(forB)
+  })
+})
+
+describe('a plan that opens while its new revision is read', () => {
+  const said = (status: RevisionChangesResponse['status'], pages = 0) =>
+    changesResponse(Array.from({ length: pages }, (_, at) => comparisonRow(at + 1)), [], { status })
+  const opened = async () => {
+    const hook = renderHook(() => useRevisionChanges({ documentId: 'doc-1', enabled: true, room }))
+    await settle()
+    return hook
+  }
+
+  it('asks on without giving up while it is read, over the gap before the comparison, to its end', async () => {
+    served.next = said('reading')
+    const { result } = await opened()
+    expect(result.current).toMatchObject({ reading: true, awaiting: true })
+    await wait(PENDING_WAIT_MS * 2)
+    expect(result.current.overdue).toBe(false)
+
+    served.next = said('none')
+    await wait(PENDING_READ_MS)
+    expect(result.current).toMatchObject({ reading: false, awaiting: true })
+
+    served.next = said('comparing', 1)
+    await wait(PENDING_READ_MS)
+    expect(result.current.state).toBe('pending')
+
+    served.next = said('compared', 1)
+    await wait(ENDING_READ_MS)
+    expect(result.current.state).toBe('aligned')
+    const { reads } = served
+    await wait(60_000)
+    expect(served.reads).toBe(reads)
+  })
+
+  it('waits for nothing on a first revision', async () => {
+    served.next = said('none')
+    const { result } = await opened()
+    await wait(60_000)
+    expect(result.current.awaiting).toBe(false)
+    expect(served.reads).toBe(1)
+  })
+
+  it('waits again once the comparison is asked for again', async () => {
+    served.next = changesResponse([comparisonRow(1, { state: 'failed' })], [])
+    const { result } = await opened()
+    served.next = said('comparing', 1)
+    await act(() => result.current.compareAgain())
+    expect(served.again).toBe(1)
+    expect(result.current.state).toBe('pending')
   })
 })

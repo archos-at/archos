@@ -13,8 +13,8 @@ from agent.citations.entries import normalize_url
 from agent.citations.markdown_code import code_spans
 from agent.citations.markdown_code import inside
 from agent.citations.references import INLINE_CITATION_RE
-from agent.citations.references import REFERENCE_HEADING_LINE_RE
-from agent.citations.registry import Passage
+from agent.citations.references import MAX_CITATION_RANGE
+from agent.citations.references import without_reference_sections
 from agent.citations.registry import SourceRegistry
 from agent.citations.report_layout import format_registry_reference
 from agent.common.quoted_lines import passage_labels
@@ -24,8 +24,14 @@ UNKNOWN_PASSAGE_REASON = "unknown_passage_id"
 STRAY_NUMBER_REASON = "number_beside_passage_ids"
 
 _ID = r"S\d{1,5}"
-PASSAGE_CITATION_RE = re.compile(rf"[^\S\n]*\[({_ID}(?:[^\S\n]*[,;][^\S\n]*{_ID})*)\](?!\()", re.IGNORECASE)
+_RANGE = rf"{_ID}(?:[^\S\n]*[–-][^\S\n]*{_ID})?"
+_PLACE = r"(?:Seiten?|S\.|pp?\.|pages?|Pkt\.?|Punkt|Abs\.?|Abschnitt|Kapitel|Tab\.?|Tabelle|§)"
+_LOCATOR = rf"[^\S\n]*[,:]?[^\S\n]*{_PLACE}[^\[\]\n;]{{0,60}}"
+_JOIN = r"[^\S\n]*(?:[,;&/]|und|and)[^\S\n]*"
+PASSAGE_CITATION_RE = re.compile(rf"[^\S\n]*\[\^?({_RANGE}(?:{_JOIN}{_RANGE})*(?:{_LOCATOR})?)\](?!\()", re.IGNORECASE)
+_RANGE_RE = re.compile(rf"({_ID})[^\S\n]*[–-][^\S\n]*({_ID})", re.IGNORECASE)
 _ID_RE = re.compile(_ID, re.IGNORECASE)
+_PLAUSIBLE_LABEL_RE = re.compile(r"\[(S\d{1,4})\]")
 _STRAY_NUMBER_RE = re.compile(r"[^\S\n]*" + INLINE_CITATION_RE.pattern)
 MIN_LANGUAGE_CONFIDENCE = 0.5
 _WEB_RECORD_RE = re.compile(r'^<Document href="([^"\n]*)">$', re.MULTILINE)
@@ -34,6 +40,10 @@ _WEB_RECORD_RE = re.compile(r'^<Document href="([^"\n]*)">$', re.MULTILINE)
 def cites_passage_ids(text: str) -> bool:
     code = code_spans(text)
     return any(not inside(match.start(1), code) for match in PASSAGE_CITATION_RE.finditer(text))
+
+
+def passage_ids_in(content: str) -> list[str]:
+    return _PLAUSIBLE_LABEL_RE.findall(content)
 
 
 def label_passages(content: str, labelled: Sequence[tuple[SourceEntry, str | None]]) -> str:
@@ -68,8 +78,18 @@ def _label(entry: SourceEntry) -> str:
     return entry.citation_key or entry.url or entry.title or entry.tool_name or "result"
 
 
+def cited_ids(cited: str) -> list[str]:
+    def spelled_out(match: re.Match[str]) -> str:
+        first, last = (int(match.group(part)[1:]) for part in (1, 2))
+        if not first < last <= first + MAX_CITATION_RANGE:
+            return match.group(0)
+        return ",".join(f"S{number}" for number in range(first, last + 1))
+
+    return [token.upper() for token in _ID_RE.findall(_RANGE_RE.sub(spelled_out, cited))]
+
+
 def _replace_ids(match: re.Match[str], number_for: Callable[[str], int | None]) -> str:
-    numbers = [n for token in _ID_RE.findall(match.group(1)) if (n := number_for(token.upper())) is not None]
+    numbers = [n for token in cited_ids(match.group(1)) if (n := number_for(token)) is not None]
     whole = match.group(0)
     lead = whole[: len(whole) - len(whole.lstrip())]
     return lead + "".join(f"[{n}]" for n in dict.fromkeys(numbers)) if numbers else ""
@@ -111,7 +131,7 @@ class IdBinding:
 def bind_passage_ids(text: str, registry: SourceRegistry, *, german: bool | None = None) -> IdBinding | None:
     if not cites_passage_ids(text):
         return None
-    body = _without_written_sources(text).rstrip()
+    body = without_reference_sections(text, code_spans(text)).rstrip()
     code = code_spans(body)
     stray: list[int] = []
 
@@ -138,7 +158,7 @@ def bind_passage_ids(text: str, registry: SourceRegistry, *, german: bool | None
     code = code_spans(body)
     body = PASSAGE_CITATION_RE.sub(number, body)
     bound = {n: passage_id for passage_id, n in numbers.items()}
-    section = render_sources(bound, registry, german=_german(body) if german is None else german)
+    section = render_sources(bound, registry, german=reads_german(body) if german is None else german)
     return IdBinding(
         text=f"{body}\n\n{section}" if section else body,
         bound=bound,
@@ -159,21 +179,7 @@ def render_sources(bound: dict[int, str], registry: SourceRegistry, *, german: b
     return ("## Quellen" if german else "## Sources") + "\n" + "\n".join(lines)
 
 
-def bound_passages(bound: dict[int, str], registry: SourceRegistry) -> dict[int, Passage]:
-    return {number: passage for number, passage_id in bound.items() if (passage := registry.passage(passage_id))}
-
-
-def _without_written_sources(text: str) -> str:
-    code = code_spans(text)
-    offset = 0
-    for line in text.splitlines(keepends=True):
-        if not inside(offset, code) and REFERENCE_HEADING_LINE_RE.fullmatch(line.rstrip()):
-            return text[:offset]
-        offset += len(line)
-    return text
-
-
-def _german(text: str) -> bool:
+def reads_german(text: str) -> bool:
     from agent.common.question_language import detect
 
     language = detect(PASSAGE_CITATION_RE.sub(" ", text))

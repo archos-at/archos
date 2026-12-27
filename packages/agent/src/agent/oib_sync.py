@@ -279,25 +279,8 @@ def declare_mark(name: str) -> bool:
     return True
 
 
-def backfill_legacy_marks() -> int:
-    names = corpus_store.legacy_unmarked()
-    mark = corpus_store.FileMark(country_id=corpus_store.LEGACY_CORPUS_COUNTRY, released=True)
-    for name in names:
-        corpus_store.set_mark(name, mark)
-    corpus_store.record_legacy_backfill()
-    for name in names:
-        try:
-            declare_mark(name)
-        except file_service.FileServiceError:
-            logger.warning("The country of %s reaches the index with its next declaration", name, exc_info=True)
-    if names:
-        logger.info("Marked %d base-corpus file(s) from before the country field as %s", len(names), mark.country_id)
-    return len(names)
-
-
 def sync() -> SyncResult:
     with keyed_lock(SYNC_LOCK_KEY):
-        backfill_legacy_marks()
         rows = _forget_everything_if_the_index_was_reset(corpus_store.list_files())
         settled = settle(rows)
         failed = sum(1 for state in settled.progress.values() if state == JobProgress.FAILED)

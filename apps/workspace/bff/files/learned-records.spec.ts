@@ -24,7 +24,9 @@ function read(extra: Partial<FilesLearned>): Extract<FilesDocument, { state: 'se
 const typedAs = (tag: FilesTypeTag) => read({ document: learned(documentFacts('Ein Dokument', tag)).document })
 
 describe('storePermitRecordOf', () => {
-  beforeEach(() => vi.mocked(storePermitRecord).mockClear())
+  beforeEach(() => {
+    vi.mocked(storePermitRecord).mockClear()
+  })
 
   it('stores the permit reading found, in the table the search reads', async () => {
     await storePermitRecordOf('org_1', read({

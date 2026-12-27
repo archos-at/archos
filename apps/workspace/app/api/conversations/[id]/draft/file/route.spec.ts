@@ -162,7 +162,7 @@ describe('POST /api/conversations/[id]/draft/file', () => {
     expect(init.headers['x-internal-token']).toBe('test-token')
     expect(vi.mocked(fileAgentDocumentDraft).mock.calls[0][0]).toMatchObject({
       projectId: PROJECT,
-      ref: 'conv-1-aktenvermerk',
+      ref: filingReference('conv-1', PATH),
       title: TITLE,
       content: '# Aktenvermerk\n',
       originConversationId: 'conv-1',
@@ -431,12 +431,8 @@ describe('POST /api/conversations/[id]/draft/file', () => {
 })
 
 describe('filingReference', () => {
-  it('spells the reference the way earlier filings did', () => {
-    expect(filingReference('conv-1', '/entwuerfe/Aktenvermerk Fluchtweg.md')).toBe(
-      'conv-1-aktenvermerk-fluchtweg',
-    )
-    expect(filingReference('conv-1', '/entwuerfe/Fluchtweglänge.md')).toBe('conv-1-fluchtwegl-nge')
-    expect(filingReference('conv-1', 'notiz')).toBe('conv-1-notiz')
-    expect(filingReference('conv-1', '/entwuerfe/---.md')).toBe('conv-1-draft')
+  it('names the chat, the file and the whole path', () => {
+    expect(filingReference('conv-1', '/entwuerfe/Aktenvermerk Fluchtweg.md')).toMatch(/^conv-1-aktenvermerk-fluchtweg-[0-9a-f]{8}$/)
+    expect(filingReference('conv-1', '/entwuerfe/---.md')).toMatch(/^conv-1-draft-[0-9a-f]{8}$/)
   })
 })

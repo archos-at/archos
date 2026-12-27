@@ -123,4 +123,3 @@ export const proposedChanges = pgTable(
 )
 
 export type ProposedChangeRow = typeof proposedChanges.$inferSelect
-export type NewProposedChangeRow = typeof proposedChanges.$inferInsert

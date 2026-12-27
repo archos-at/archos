@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-import inspect
-import json
+from dataclasses import fields
 
-from agent_host.jobs.agent_job import run_agent_job
+from agent_host.jobs.agent_job import JobRequest
 from agent_host.jobs.submit import _build_run_agent_payload
 
 
@@ -17,34 +16,17 @@ def _sample_payload():
         input_text="research this",
         agent_type="researcher",
         parent_trace_context=("span", "fn", "fname", "run", 123, "conv", {"tag": "v"}),
-        available_documents=[{"file_name": "d.pdf", "summary": "s"}],
         data_sources=["web"],
-        auth_token="tok",
-        platform_lessons='PLATFORM_LESSONS v1\n- [inaccurate | 2x] "Maße nie schätzen."',
         project_context="ctx",
         project_memory="PROJECT_MEMORY v1\n- Atrium ist OIB 2.3",
         model_overrides={"group": "model"},
         usage_context={"identity": {"organization_id": "org"}},
-        user_info={"name": "n"},
-        clarifier_result="clar",
-        memory_reflection_enabled=True,
-        memory_reflection_llm="card_llm",
         run_id="run-1",
     )
 
 
-def test_payload_keys_match_run_agent_job_signature():
-    payload = _sample_payload()
-    params = set(inspect.signature(run_agent_job).parameters)
-    assert set(payload.keys()) == params
-
-
-def test_payload_is_json_serializable():
-    payload = _sample_payload()
-    restored = json.loads(json.dumps(payload))
-    assert restored["job_id"] == "job-1"
-    assert restored["parent_workflow_trace_id"] == 123
-    assert restored["available_documents"] == [{"file_name": "d.pdf", "summary": "s"}]
+def test_the_payload_carries_exactly_the_fields_of_a_job_and_the_log_settings():
+    assert _sample_payload().keys() == {"configure_logging", "log_level", *(field.name for field in fields(JobRequest))}
 
 
 def test_a_job_s_project_collection_comes_from_the_signed_envelope_alone(monkeypatch):

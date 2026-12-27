@@ -5,25 +5,30 @@ import { assertNoActiveHold } from '@/lib/compliance/holds'
 import { getDb } from '@/lib/db'
 import type { Document } from '@/lib/db/schema/documents'
 import { withTenant } from '@/lib/db/tenant-context'
-import { findDocumentForSession } from '@/lib/documents/access'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { findDocumentForSession, getAccessibleDocument } from '@/lib/documents/access'
+import { documentDisplayName, documentTitle, nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
 import { documentShelf, type DocumentShelf } from '@/lib/documents/shelf'
 import { FOLDER_NAME_TAKEN } from '@/lib/documents/shelf-folders'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
+import { areOfficePages } from '@/lib/office-shelf/office-pages'
+import { isPage } from '@/lib/pages/page-document'
+import { PAGE_CHANGED } from '@/lib/pages/page-wire'
+import { workingCopyOf } from '@/lib/pages/working-copy'
 import { binPolicyOf } from './bin-shelf'
 import { deleteEmptyCreatedFolder } from './cleanup-repository'
 import { moveFolderToBin, restoreFolderFromBin } from './folder-bin'
-import { findActiveBinEntry, findFolderInOrg, type FolderBinPayload } from './folder-bin-repository'
+import { findActiveBinEntry, findFolderInOrg, type FolderBinPayload, type FolderQueueRow } from './folder-bin-repository'
 import {
   BINNED_WITH_FOLDER_REASON,
+  BINNED_WITH_PAGE_REASON,
   DOCUMENT_HAS_NO_BIN_REASON,
+  DOCUMENT_NOT_IN_BIN_REASON,
   type DocumentBinResult,
   type DocumentRestoreResult,
 } from './folder-bin-wire'
 import { normalizeFolderName, validateFolderName } from './folders'
-
-export const DOCUMENT_NOT_IN_BIN_REASON = 'document-not-in-bin'
+import { planSubpages, planToLeaveSubpages, unlessRefused, type SubpagePlan } from './subpage-bin'
 
 const HOLDER_NAME_MAX = 110
 
@@ -51,14 +56,30 @@ function holderName(documentName: string, attempt: number): string {
   return checked.ok && checked.name ? checked.name : `${attempt}`
 }
 
-async function makeHolder(session: AuthorizedSession, shelf: DocumentShelf, parentId: string | null, documentName: string) {
+async function makeHolder(session: AuthorizedSession, shelf: DocumentShelf, doc: Document) {
   const policy = binPolicyOf(shelf)
   for (let attempt = 1; attempt <= 20; attempt++) {
-    const created = await policy.createHolder(session, parentId, holderName(documentName, attempt))
+    const created = await policy.createHolder(session, doc, holderName(documentTitle(doc), attempt))
     if (created.ok) return created.folder
     if (created.error !== FOLDER_NAME_TAKEN) throw new BadRequestError(created.error)
   }
   throw new ConflictError('Could not name the folder that takes the document to the bin.')
+}
+
+type DocumentBinEntry = Pick<FolderQueueRow, 'requestedBy' | 'requestedAt' | 'purgeAfter'> & { documentId: string }
+
+async function documentEntryOf(organizationId: string, rootId: string): Promise<DocumentBinEntry | null> {
+  const entry = await withTenant({ organizationId }, () => findActiveBinEntry(getDb(), organizationId, rootId))
+  const documentId = (entry?.payload as Partial<FolderBinPayload> | null)?.documentId
+  return entry && documentId ? { ...entry, documentId } : null
+}
+
+/** The document entry of the bin this one lies in: its own, or that of the page it went along with. */
+export async function binEntryHolding(session: AuthorizedSession, documentId: string): Promise<DocumentBinEntry | null> {
+  const doc = await findDocumentForSession(session, documentId)
+  const shelf = doc && documentShelf(doc)
+  const holder = shelf ? await folderOf(session.organizationId, shelf, doc.folderId) : null
+  return holder?.deletedAt ? documentEntryOf(session.organizationId, holder.binRootId ?? holder.id) : null
 }
 
 export async function assertMayBinDocument(
@@ -73,24 +94,66 @@ export async function assertMayBinDocument(
   return { doc, shelf }
 }
 
+export interface BinDocumentOptions {
+  /** The pages inside stay on their shelf: inside the page that takes this one's place, or one level up. */
+  leaveSubpages?: { replacedBy: string | null }
+  ifMatch?: string
+}
+
+async function assertStillAsRead(session: AuthorizedSession, documentId: string, ifMatch: string | undefined): Promise<void> {
+  if (ifMatch === undefined) return
+  const doc = await findDocumentForSession(session, documentId)
+  if (doc && (await workingCopyOf(doc)).contentHash === ifMatch) return
+  throw new ConflictError('The text changed since you read it', { reason: PAGE_CHANGED })
+}
+
+function subpagePlan(session: AuthorizedSession, doc: Document, shelf: DocumentShelf, { leaveSubpages }: BinDocumentOptions): Promise<SubpagePlan> {
+  return leaveSubpages
+    ? planToLeaveSubpages(session.organizationId, shelf, doc.id, leaveSubpages.replacedBy)
+    : planSubpages(session.organizationId, shelf, doc.id, (subpageId) => assertMayBinSubpage(session, subpageId))
+}
+
+async function assertMayBinSubpage(session: AuthorizedSession, subpageId: string): Promise<void> {
+  const { doc } = await assertMayBinDocument(session, subpageId)
+  if (doc.status === 'quarantined') throw new ConflictError('A file that is held for review does not go to the bin.')
+}
+
+/** The pages that stay, as far as the person may see them. */
+async function seenTitles(session: AuthorizedSession, documentIds: ReadonlySet<string>): Promise<DocumentBinResult['stayed']> {
+  const seen = await Promise.all([...documentIds].map((id) => unlessRefused(() => getAccessibleDocument(session, id))))
+  return seen.flatMap((doc) => (doc ? [{ id: doc.id, title: nameWithoutMarkdownEnding(documentDisplayName(doc)) }] : []))
+}
+
 export async function moveDocumentToBin(
   session: AuthorizedSession,
   documentId: string,
-  request?: Request
+  request?: Request,
+  options: BinDocumentOptions = {}
 ): Promise<DocumentBinResult> {
   const { doc, shelf } = await assertMayBinDocument(session, documentId)
+  await assertStillAsRead(session, documentId, options.ifMatch)
+  const subpages = isPage(doc) ? await subpagePlan(session, doc, shelf, options) : undefined
+  const stayed = subpages && !options.leaveSubpages ? await seenTitles(session, subpages.staying) : []
 
-  const holder = await makeHolder(session, shelf, doc.folderId, documentDisplayName(doc))
+  const holder = await makeHolder(session, shelf, doc)
   let moved = false
   try {
     const into = await moveDocumentToFolder({ documentId, folderId: holder.id, expectedFolderId: doc.folderId }, session)
     if (!into.ok) throw new BadRequestError(into.error)
     moved = true
+    await assertStillAsRead(session, documentId, options.ifMatch)
     const binned = await moveFolderToBin(session, { shelf, folderId: holder.id }, request, {
       onlyDocuments: [documentId],
-      documentId,
+      document: doc,
+      ...(subpages ? { subpages } : {}),
     })
-    return { documentId, binEntryId: holder.id, purgeAfter: binned.purgeAfter.toISOString() }
+    return {
+      documentId,
+      binEntryId: holder.id,
+      purgeAfter: binned.purgeAfter.toISOString(),
+      subpages: binned.subpagesBinned ?? 0,
+      stayed,
+    }
   } catch (error) {
     await undoBin(session, shelf, documentId, doc.folderId, holder.id, moved)
     throw error
@@ -129,19 +192,22 @@ export async function restoreDocumentFromBin(
     throw new ConflictError('This document is not in the bin.', { reason: DOCUMENT_NOT_IN_BIN_REASON })
   }
   const rootId = holder.binRootId ?? holder.id
-  const entry = await withTenant({ organizationId: session.organizationId }, () =>
-    findActiveBinEntry(getDb(), session.organizationId, rootId)
-  )
-  const payload = (entry?.payload ?? null) as Partial<FolderBinPayload> | null
-  if (rootId !== holder.id || payload?.documentId !== documentId) {
+  const withDocumentId = (await documentEntryOf(session.organizationId, rootId))?.documentId
+  if (rootId !== holder.id && withDocumentId) {
+    throw new ConflictError('This page went to the bin with the page it lies in; restore that page instead.', {
+      reason: BINNED_WITH_PAGE_REASON,
+      documentId: withDocumentId,
+    })
+  }
+  if (rootId !== holder.id || withDocumentId !== documentId) {
     throw new ConflictError('This document went to the bin with its folder; restore the folder instead.', {
       reason: BINNED_WITH_FOLDER_REASON,
       folderId: rootId,
     })
   }
 
-  const { restoredTo } = await restoreFolderFromBin(session, { shelf, folderId: holder.id }, request)
-  const target = restoredTo === 'root' ? null : holder.parentId
+  const { restoredTo, subpages = 0 } = await restoreFolderFromBin(session, { shelf, folderId: holder.id }, request, { isPage: await areOfficePages([doc]) })
+  const target = restoredTo === 'root' ? null : ((await folderOf(session.organizationId, shelf, holder.id))?.parentId ?? null)
   const back = await moveDocumentToFolder(
     { documentId, folderId: target, expectedFolderId: holder.id, onConflict: 'keep_both' },
     session
@@ -150,5 +216,5 @@ export async function restoreDocumentFromBin(
   if (await deleteEmptyCreatedFolder(session.organizationId, shelf, holder.id)) {
     publishShelfChanged(session.organizationId, shelf, { folders: true })
   }
-  return { documentId, folderId: target, restoredTo }
+  return { documentId, folderId: target, restoredTo, subpages }
 }

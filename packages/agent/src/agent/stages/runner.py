@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-import time
 import weakref
 from collections import OrderedDict
 from collections.abc import Mapping
@@ -66,9 +65,10 @@ def resolve_group_llm(base: Any, agent_group: AgentGroup, *, label: str) -> Any:
     from agent.common import apply_model_override
     from agent.common import apply_org_credential
     from agent.common import apply_zdr_routing
+    from agent.common import get_org_llm_credential_from_context
 
     try:
-        return apply_model_override(apply_org_credential(base), agent_group)
+        return apply_model_override(apply_org_credential(base, get_org_llm_credential_from_context()), agent_group)
     except Exception:
         logger.warning("%s: model override/credential swap failed; using the configured model", label)
     try:
@@ -129,11 +129,8 @@ def _schedule_one(
     llms: Mapping[str, Any] | None,
 ) -> asyncio.Task | None:
     outcome = _pre_run_outcome(spec, facts)
-    llm: Any = None
-    if outcome is None and spec.agent_group is not None:
-        llm = _resolve_llm(spec, llms)
-        if llm is None:
-            outcome = StageOutcome(stage_id=spec.id, status="disabled", reason="no_llm")
+    if outcome is None and spec.agent_group is not None and (llms or {}).get(spec.id) is None:
+        outcome = _no_llm(spec)
     if outcome is None and len(_handler_tasks) >= _MAX_PENDING:
         outcome = StageOutcome(stage_id=spec.id, status="skipped", reason="pending_cap")
     if outcome is None and not _claim(spec, facts):
@@ -142,7 +139,20 @@ def _schedule_one(
     if outcome is not None:
         return _track(loop.create_task(_record_only(spec, facts, outcome)), handler=False)
 
-    return _track(loop.create_task(_run_stage(spec, StageContext(facts=facts, llm=llm))), handler=True)
+    return _track(loop.create_task(_resolve_and_run(spec, facts, llms)), handler=True)
+
+
+def _no_llm(spec: StageSpec) -> StageOutcome:
+    return StageOutcome(stage_id=spec.id, status="disabled", reason="no_llm")
+
+
+async def _resolve_and_run(spec: StageSpec, facts: TurnFacts, llms: Mapping[str, Any] | None) -> StageOutcome:
+    llm: Any = None
+    if spec.agent_group is not None:
+        llm = await asyncio.to_thread(_resolve_llm, spec, llms)
+        if llm is None:
+            return await _record_only(spec, facts, _no_llm(spec))
+    return await _run_stage(spec, StageContext(facts=facts, llm=llm))
 
 
 def _track(task: asyncio.Task, *, handler: bool) -> asyncio.Task:
@@ -184,7 +194,6 @@ async def _emit_span(spec: StageSpec, facts: TurnFacts, outcome: StageOutcome) -
 
 async def _run_stage(spec: StageSpec, ctx: StageContext) -> StageOutcome:
     facts = ctx.facts
-    started = time.monotonic()
     payload: dict[str, Any] | None = None
     status = "failed"
     reason: str | None = "unknown"
@@ -236,7 +245,6 @@ async def _run_stage(spec: StageSpec, ctx: StageContext) -> StageOutcome:
         status=status,  # type: ignore[arg-type]
         reason=reason if status in {"skipped", "failed", "disabled", "empty"} else None,
         payload=payload if status == "ready" else None,
-        duration_ms=max(0, round((time.monotonic() - started) * 1000)),
     )
     if spec.delivery == "frame" and status in {"ready", "empty", "failed", "timeout"}:
         await deliver_stage_frame(facts.conversation_id, facts.ws_parent_id, stage_value(spec, outcome))

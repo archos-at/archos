@@ -1,5 +1,6 @@
 import type { AgentOperation } from '../operation'
 import { platformBaseCorpusOperations } from './platform-base-corpus'
+import { platformCadReleaseOperations } from './platform-cad-releases'
 import { platformCardListOperations } from './platform-card-list'
 import { platformFleetSettingsOperations } from './platform-fleet-settings'
 import { platformLessonOperations } from './platform-lessons'
@@ -21,4 +22,5 @@ export const platformOperations = [
   ...platformCardListOperations,
   ...platformBaseCorpusOperations,
   ...platformMaintenanceOperations,
+  ...platformCadReleaseOperations,
 ] as const satisfies readonly AgentOperation[]

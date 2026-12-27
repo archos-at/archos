@@ -1,14 +1,17 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, Ref } from 'react'
 import { useState } from 'react'
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { PresentRows } from '@/components/motion/presence-list'
 import { Badge } from '@/components/ui/badge'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
-import { useTranslations } from '@/i18n'
+import { passageInWords } from '@/lib/documents/passage-in-words'
+import { pageForReader } from '@/lib/documents/text-file-name'
+import { useLocale, useTranslations } from '@/i18n'
 import { intakeProfileStepCopy } from '@/i18n/namespaces/intake-profile-step'
 import {
   MAX_BUILDING_NAME_LENGTH,
@@ -71,27 +74,29 @@ export function BuildingsCard({ buildings, proposals, derivations, canDecide, bu
         )}
       </header>
       <ul>
-        {buildings.map((building) => (
-          <BuildingRow
-            key={building.id}
-            building={building}
-            derivation={derivations.find((candidate) => candidate.buildingId === building.id) ?? null}
-            editing={editing === building.id}
-            canDecide={canDecide}
-            busy={busy}
-            onEdit={(open) => setEditing(open ? building.id : null)}
-            onRename={(name) => onChangeBuilding({ action: 'rename', buildingId: building.id, name })}
-            onRemove={
-              removable
-                ? () => {
-                    setRemoving(building)
-                    setAsking(true)
-                  }
-                : undefined
-            }
-            onAnswer={onAnswer}
-          />
-        ))}
+        <PresentRows>
+          {buildings.map((building) => (
+            <BuildingRow
+              key={building.id}
+              building={building}
+              derivation={derivations.find((candidate) => candidate.buildingId === building.id) ?? null}
+              editing={editing === building.id}
+              canDecide={canDecide}
+              busy={busy}
+              onEdit={(open) => setEditing(open ? building.id : null)}
+              onRename={(name) => onChangeBuilding({ action: 'rename', buildingId: building.id, name })}
+              onRemove={
+                removable
+                  ? () => {
+                      setRemoving(building)
+                      setAsking(true)
+                    }
+                  : undefined
+              }
+              onAnswer={onAnswer}
+            />
+          ))}
+        </PresentRows>
       </ul>
       {proposals.length > 0 && (
         <ProposedBuildings proposals={proposals} canDecide={canDecide} busy={busy} onChangeBuilding={onChangeBuilding} />
@@ -143,10 +148,11 @@ function ProposalRow({
   const [confirming, confirm] = usePressed()
   const [dismissing, dismiss] = usePressed()
   const { evidence } = proposal
+  const page = pageForReader(evidence.fileName, evidence.page)
   const source =
-    evidence.page === null
+    page === undefined
       ? t('buildings.proposed.sourceNoPage', { name: evidence.fileName })
-      : t('buildings.proposed.source', { name: evidence.fileName, page: evidence.page })
+      : t('buildings.proposed.source', { name: evidence.fileName, page })
   return (
     <li
       className="border-border flex flex-col gap-2 rounded-[8px] border border-dashed px-3 py-2.5 md:flex-row md:items-start md:gap-3.5"
@@ -154,7 +160,7 @@ function ProposalRow({
     >
       <div className="min-w-0 flex-1">
         <span className="text-[15px] font-medium md:text-sm">{proposal.name}</span>
-        <blockquote className="text-muted-foreground mt-1 text-[13px] italic">„{evidence.quote}“</blockquote>
+        <blockquote className="text-muted-foreground mt-1 text-[13px] italic">„{passageInWords(evidence.fileName, evidence.quote)}“</blockquote>
         <p className="text-muted-foreground mt-0.5 text-xs">
           {source}
           {proposal.values > 0 && <> · {t('buildings.proposed.values', { count: proposal.values })}</>}
@@ -197,6 +203,7 @@ function ProposalRow({
 
 function BuildingFacts({ derivation, onAnswer }: { derivation: DerivationReview | null; onAnswer?: () => void }): JSX.Element | null {
   const t = useTranslations(intakeProfileStepCopy)
+  const { locale } = useLocale()
   if (!derivation) return null
   const escapeLevel = derivation.inputs.find((input) => input.key.startsWith('escape_level_m@'))
   const open = derivation.value === null && !derivation.highRise
@@ -204,7 +211,7 @@ function BuildingFacts({ derivation, onAnswer }: { derivation: DerivationReview 
     <span className="flex flex-wrap items-center gap-1.5">
       {escapeLevel && (
         <Badge variant="outline">
-          {t('class.reason.escapeLevel', { value: displayValue(escapeLevel.key, escapeLevel.value) })}
+          {t('class.reason.escapeLevel', { value: displayValue(escapeLevel.key, escapeLevel.value, locale) })}
         </Badge>
       )}
       {derivation.highRise && <Badge variant="secondary">{t('class.highRise')}</Badge>}
@@ -220,6 +227,7 @@ function BuildingFacts({ derivation, onAnswer }: { derivation: DerivationReview 
 }
 
 interface BuildingRowProps {
+  ref?: Ref<HTMLLIElement>
   building: IntakeBuilding
   derivation: DerivationReview | null
   editing: boolean
@@ -231,10 +239,11 @@ interface BuildingRowProps {
   onAnswer: () => void
 }
 
-function BuildingRow({ building, derivation, editing, canDecide, busy, onEdit, onRename, onRemove, onAnswer }: BuildingRowProps): JSX.Element {
+function BuildingRow({ ref, building, derivation, editing, canDecide, busy, onEdit, onRename, onRemove, onAnswer }: BuildingRowProps): JSX.Element {
   const t = useTranslations(intakeProfileStepCopy)
   return (
     <li
+      ref={ref}
       className="border-border/60 flex flex-col gap-2 border-t px-4 py-3 md:min-h-[46px] md:flex-row md:items-center md:gap-3.5 md:px-[18px] md:py-2"
       data-testid={`profile-building-${building.id}`}
     >

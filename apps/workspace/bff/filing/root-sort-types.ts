@@ -64,7 +64,7 @@ export interface NewFolders {
   traceId: string | null
 }
 
-export type { ApplyRootSortRequest, KeptMove } from './root-sort-wire'
+export type { KeptMove } from './root-sort-wire'
 
 export const ROOT_SORT_RUN_STATUSES = [
   'judging',

@@ -4,15 +4,13 @@ import type {
   AnswerMetaTakeaway,
   AnswerMetaWork,
 } from '@/lib/conversations/message-answer-meta'
-import type { NormReferenceData } from '@/shared/cards/schemas'
+import { proposalIdOf } from '@/lib/turns/stopped-answer'
+import type { AnswerCard, NormReferenceData } from '@/shared/cards/schemas'
 
 export interface AnatomyVerdict {
-  type: 'verdict_header'
   verdict: string
   subject: string
   reference: NormReferenceData | null
-  confidence: 'low' | 'medium' | 'high' | null
-  confidence_reason: string | null
 }
 
 export interface AnatomyCallout {
@@ -51,7 +49,6 @@ export function answerMetaToAnatomy(meta: AnswerMeta | undefined): AnswerAnatomy
 
   const verdict: AnatomyVerdict | undefined = meta.verdict
     ? {
-        type: 'verdict_header',
         verdict: meta.verdict.value,
         subject: meta.verdict.subject,
         reference: meta.verdict.reference
@@ -62,8 +59,6 @@ export function answerMetaToAnatomy(meta: AnswerMeta | undefined): AnswerAnatomy
               excerpt: null,
             }
           : null,
-        confidence: null,
-        confidence_reason: null,
       }
     : undefined
 
@@ -99,6 +94,38 @@ export function answerMetaToAnatomy(meta: AnswerMeta | undefined): AnswerAnatomy
   if (callout) below.push(callout)
   if (takeaways) below.push(takeaways)
   return { summary, topic, context, verdict, callout, takeaways, work, below }
+}
+
+export function workBeyondProposals(work: AnatomyWork, shownProposals: ReadonlySet<string>): AnatomyWork | null {
+  const left = (items: AnswerMetaWork['proposed']) => items?.filter((item) => !item.ref || !shownProposals.has(item.ref))
+  const rest = {
+    ...work,
+    done: left(work.done),
+    proposed: left(work.proposed),
+    blocked: left(work.blocked),
+    next: left(work.next),
+  }
+  return [rest.done, rest.proposed, rest.blocked, rest.next].some((items) => items?.length) ? rest : null
+}
+
+export function anatomyBesideCards(
+  anatomy: AnswerAnatomy | null,
+  shown: {
+    cards: readonly (AnswerCard | null | undefined)[] | undefined
+    decidedProposals: Readonly<Record<string, unknown>>
+    calloutPlaced: boolean
+  }
+): AnatomyShape[] {
+  const proposals = new Set([
+    ...(shown.cards ?? []).flatMap((card) => proposalIdOf(card) ?? []),
+    ...Object.keys(shown.decidedProposals),
+  ])
+  return (anatomy?.below ?? []).flatMap((shape): AnatomyShape[] => {
+    if (shape.type === 'callout' && shown.calloutPlaced) return []
+    if (shape.type !== 'work_report') return [shape]
+    const work = workBeyondProposals(shape, proposals)
+    return work ? [work] : []
+  })
 }
 
 export function summaryDuplicatesBody(

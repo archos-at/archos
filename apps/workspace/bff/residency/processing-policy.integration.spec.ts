@@ -4,8 +4,7 @@
  * The processing policy against a REAL Postgres (migration 0203, ADR-0167),
  * through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/residency/processing-policy.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/residency/processing-policy.integration.spec.ts
  *
  * Proves what the agent tier relies on: no row reads as the default purposes;
  * an office's row is its own and no other organization reads it; `service` can

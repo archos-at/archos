@@ -1,7 +1,7 @@
 import 'server-only'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { documentAnnotationReplies, type DocumentAnnotationReplyRow } from '@/lib/db/schema/document-annotations'
+import { annotationItemReplies, type DocumentAnnotationReplyRow } from '@/lib/db/schema/document-annotations'
 import { annotationNotes } from '@/lib/db/schema/drawing-reviews'
 import { withTenant } from '@/lib/db/tenant-context'
 import { MAX_REPLIES_PER_ANNOTATION } from './types'
@@ -12,14 +12,14 @@ export async function listReplies(organizationId: string, annotationIds: readonl
   const rows = await withTenant({ organizationId }, () =>
     db
       .select()
-      .from(documentAnnotationReplies)
+      .from(annotationItemReplies)
       .where(
         and(
-          eq(documentAnnotationReplies.organizationId, organizationId),
-          inArray(documentAnnotationReplies.annotationId, [...annotationIds])
+          eq(annotationItemReplies.organizationId, organizationId),
+          inArray(annotationItemReplies.annotationId, [...annotationIds])
         )
       )
-      .orderBy(asc(documentAnnotationReplies.createdAt))
+      .orderBy(asc(annotationItemReplies.createdAt))
       .limit(annotationIds.length * MAX_REPLIES_PER_ANNOTATION)
   )
   const byAnnotation = new Map<string, DocumentAnnotationReplyRow[]>()

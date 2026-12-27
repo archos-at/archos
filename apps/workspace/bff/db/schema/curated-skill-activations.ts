@@ -17,4 +17,3 @@ export const curatedSkillActivations = pgTable(
 )
 
 export type CuratedSkillActivation = typeof curatedSkillActivations.$inferSelect
-export type NewCuratedSkillActivation = typeof curatedSkillActivations.$inferInsert

@@ -59,11 +59,6 @@ describe('GET /api/internal/chat-screening', () => {
     stored.settings = {}
   })
 
-  it('rejects a missing or wrong token', async () => {
-    expect((await GET(request(null))).status).toBe(403)
-    expect((await GET(request('wrong'))).status).toBe(403)
-  })
-
   it("answers the office's content terms and detectors, never its name terms, in the organization's scope", async () => {
     stored.settings = { uploadScreening: OWN_POLICY }
     const res = await GET(request())

@@ -76,18 +76,12 @@ def _one_land(territory: str, binding: list[EditionBindings], day: str, when: st
 
 
 def _every_land(
-    own: tuple[EditionBindings, ...], family: tuple[EditionBindings, ...], day: str, assumed: str
+    own: tuple[EditionBindings, ...], family: tuple[EditionBindings, ...], day: str, national: bool
 ) -> list[str]:
     name = family_name(family)
     on = f" on {day}" if day else ""
-    note = (
-        f"No jurisdiction was named or assumed, so every Land is listed{on}."
-        if not assumed
-        else (
-            f"No jurisdiction argument was passed, so every Land is listed{on}; "
-            f"the site this turn assumes is {assumed}."
-        )
-    )
+    named = "The whole country was named" if national else "No jurisdiction was named or assumed"
+    note = f"{named}, so every Land is listed{on}."
     rows = by_land(own)
     table = [f"{name}:", *rows] if rows else [f"The binding data holds no record of {name} in any Land{on}."]
     recorded = {binding.territory for edition in family for binding in (*edition.bindings, *edition.periods)}
@@ -97,7 +91,9 @@ def _every_land(
     return [note, *table, *deviation_calls(own, day), *gap]
 
 
-def edition_answer(instrument: str, territory: str = "", as_of: str = "") -> EditionAnswer | str:
+def edition_answer(
+    instrument: str, territory: str = "", as_of: str = "", *, national: bool = False
+) -> EditionAnswer | str:
     editions = editions_in_reach()
     family = family_for(instrument, editions)
     if not family:
@@ -127,5 +123,5 @@ def edition_answer(instrument: str, territory: str = "", as_of: str = "") -> Edi
             *history_lines(family, land),
         ]
         return EditionAnswer(text="\n".join(lines), laws=())
-    lines = [BINDING_SOURCE, *_every_land(own, family, as_of, "")]
+    lines = [BINDING_SOURCE, *_every_land(own, family, as_of, national)]
     return EditionAnswer(text="\n".join(lines), laws=_laws(own, ""))

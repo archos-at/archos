@@ -3,14 +3,9 @@
  */
 
 import { describe, expect, test } from 'vitest'
-import { summaryDuplicatesBody } from './answer-meta-cards'
+import { summaryDuplicatesBody, workBeyondProposals } from './answer-meta-cards'
 
 describe('summaryDuplicatesBody', () => {
-  test('a verbatim restatement of the opening duplicates it', () => {
-    expect(
-      summaryDuplicatesBody('In GK 4 gilt REI 60.', 'In GK 4 gilt REI 60.\n\nMaßgeblich ist das Fluchtniveau.')
-    ).toBe(true)
-  })
 
   test('a citation-suffixed restatement still duplicates the opening', () => {
     expect(summaryDuplicatesBody('In GK 4 gilt REI 60. [1]', 'In GK 4 gilt REI 60.')).toBe(true)
@@ -52,5 +47,23 @@ describe('summaryDuplicatesBody', () => {
     expect(summaryDuplicatesBody('', 'In GK 4 gilt REI 60.')).toBe(false)
     expect(summaryDuplicatesBody('   ', 'In GK 4 gilt REI 60.')).toBe(false)
     expect(summaryDuplicatesBody('In GK 4 gilt REI 60.', '')).toBe(false)
+  })
+})
+
+describe('workBeyondProposals', () => {
+  const filed = { text: 'File the model', ref: 'p-1' }
+  const shown = new Set(['p-1'])
+
+  test('nothing is left of a report that only repeats a proposal shown as a card', () => {
+    expect(workBeyondProposals({ type: 'work_report', proposed: [filed] }, shown)).toBeNull()
+  })
+
+  test('what no card says stays: another proposal, a blocked step, a line without a reference', () => {
+    const other = { text: 'Rename the folder', ref: 'p-2' }
+    const blocked = { text: 'Wait for the survey' }
+    expect(workBeyondProposals({ type: 'work_report', proposed: [filed, other], blocked: [blocked] }, shown)).toMatchObject({
+      proposed: [other],
+      blocked: [blocked],
+    })
   })
 })

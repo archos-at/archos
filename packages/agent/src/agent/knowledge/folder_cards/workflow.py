@@ -151,11 +151,10 @@ def serve(lifespan: Callable[[], AbstractAsyncContextManager[Any]], also: Sequen
     client = orchestrator_client.client()
     orchestrator_tracing.instrument(getattr(client, "config", None))
     declared = [*workflows(), *also]
-    orchestrator_client.register_workflows(declared)
 
     async def worker_lifespan():
         async with lifespan() as built:
             yield built
 
     slots = worker_slots()
-    client.worker(WORKER_NAME, slots=slots, durable_slots=slots, workflows=declared, lifespan=worker_lifespan).start()
+    orchestrator_client.start_worker(WORKER_NAME, declared, slots=slots, durable_slots=slots, lifespan=worker_lifespan)

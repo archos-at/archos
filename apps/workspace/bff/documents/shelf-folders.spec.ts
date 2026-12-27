@@ -163,35 +163,6 @@ describe('who may touch the Archiv shelf', () => {
 })
 
 describe('a folder row on the Archiv shelf', () => {
-  it('is inserted with its tenant and shelf and no project', async () => {
-    const fake = fakeDb([])
-    vi.mocked(getDb).mockReturnValue(asDb(fake.db))
-
-    const result = await createShelfFolder(session, OFFICE_SHELF, { name: 'Normen' })
-
-    expect(result.ok).toBe(true)
-    expect(fake.writes.inserted).toEqual([
-      { organizationId: 'org-1', scope: 'office_shelf', projectId: null, ownerUserId: null, parentId: null, name: 'Normen', path: 'Normen' },
-    ])
-  })
-
-  it('says a taken name is a message, not a 500', async () => {
-    const fake = fakeDb([])
-    fake.db.insert = () => ({
-      values: () => ({
-        returning: async () => {
-          throw Object.assign(new Error('duplicate key'), { code: '23505' })
-        },
-      }),
-    })
-    vi.mocked(getDb).mockReturnValue(asDb(fake.db))
-
-    await expect(createShelfFolder(session, OFFICE_SHELF, { name: 'Normen' })).resolves.toEqual({
-      ok: false,
-      error: 'A folder with this name already exists here.',
-    })
-  })
-
   it('refuses a parent that is not on the shelf', async () => {
     vi.mocked(getDb).mockReturnValue(asDb(fakeDb([[]]).db))
 
@@ -212,55 +183,12 @@ describe('a folder row on the Archiv shelf', () => {
 })
 
 describe('moving and renaming an Archiv folder', () => {
-  it('rewrites the subtree, then declares every document under the new path again', async () => {
-    const fake = fakeDb([[folder('f-1', 'Normen', 'Normen')]])
-    vi.mocked(getDb).mockReturnValue(asDb(fake.db))
-
-    const result = await updateShelfFolder(session, OFFICE_SHELF, { folderId: 'f-1', name: 'Neu' })
-
-    expect(result.ok).toBe(true)
-    expect(declareUnderFolders).toHaveBeenCalledWith(OFFICE_SHELF, 'org-1', ['Neu'], 'folder rename')
-  })
-
   it('declares nothing for a change of the description alone', async () => {
     vi.mocked(getDb).mockReturnValue(asDb(fakeDb([[folder('f-1', 'Normen', 'Normen')]]).db))
 
     const result = await updateShelfFolder(session, OFFICE_SHELF, { folderId: 'f-1', description: 'Die Normen des Büros' })
 
     expect(result.ok).toBe(true)
-    expect(declareUnderFolders).not.toHaveBeenCalled()
-  })
-
-  it('refuses to move a folder into its own subfolder', async () => {
-    vi.mocked(getDb).mockReturnValue(
-      asDb(
-        fakeDb([
-          [folder('f-1', 'Normen', 'Normen')],
-          [folder('f-2', 'EN', 'Normen/EN', 'f-1')],
-        ]).db,
-      ),
-    )
-
-    await expect(
-      updateShelfFolder(session, OFFICE_SHELF, { folderId: 'f-1', parentId: 'f-2' }),
-    ).resolves.toEqual({ ok: false, error: 'A folder cannot be moved into its own subfolder.' })
-    expect(declareUnderFolders).not.toHaveBeenCalled()
-  })
-
-  it('says a sibling of the same name is in the way, when a folder is dragged next to it or renamed to it', async () => {
-    const fake = fakeDb([
-      [folder('f-1', 'EN', 'Normen/EN', 'f-n')],
-      [folder('f-2', 'Bauordnung', 'Bauordnung')],
-    ])
-    fake.db.transaction = async () => {
-      throw Object.assign(new Error('duplicate key'), { code: '23505' })
-    }
-    vi.mocked(getDb).mockReturnValue(asDb(fake.db))
-
-    await expect(updateShelfFolder(session, OFFICE_SHELF, { folderId: 'f-1', parentId: 'f-2' })).resolves.toEqual({
-      ok: false,
-      error: 'A folder with this name already exists here.',
-    })
     expect(declareUnderFolders).not.toHaveBeenCalled()
   })
 

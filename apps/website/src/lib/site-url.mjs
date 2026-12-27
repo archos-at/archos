@@ -9,8 +9,7 @@
  *   3. otherwise the brand's domain (`identity.json`), e.g. a build context with no repository.
  *
  * The brand's domain is the brand's address in copy and e-mail. The site's URLs follow where it
- * is actually served, so before the domain move they name the live host
- * (docs/deployment/domain-cutover.md).
+ * is actually served.
  */
 import { existsSync, readFileSync } from 'node:fs'
 

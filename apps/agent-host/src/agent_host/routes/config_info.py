@@ -1,24 +1,13 @@
-import hmac
 import logging
-import os
 from collections.abc import Mapping
 from typing import Any
 
 from fastapi import APIRouter
-from fastapi import HTTPException
-from fastapi import Request
+from fastapi import Depends
 
-from agent_host.routes.internal_auth import _TOKEN_HEADERS
+from agent_host.routes.internal_auth import _require_internal_token
 
 logger = logging.getLogger(__name__)
-
-
-def _token_ok(request: Request) -> bool:
-    expected = os.environ.get("INTERNAL_API_TOKEN")
-    if not expected:
-        return True
-    matched = [hmac.compare_digest(request.headers.get(name) or "", expected) for name in _TOKEN_HEADERS]
-    return any(matched)
 
 
 def add_config_info_routes(router: APIRouter, llm_configs: Mapping[str, Any]) -> None:
@@ -43,8 +32,6 @@ def add_config_info_routes(router: APIRouter, llm_configs: Mapping[str, Any]) ->
     except Exception:  # pragma: no cover - display-only; never block the endpoint
         logger.warning("Could not resolve VLM default model for llm-defaults", exc_info=True)
 
-    @router.get("/v1/config/llm-defaults")
-    async def llm_defaults(request: Request) -> dict[str, Any]:
-        if not _token_ok(request):
-            raise HTTPException(status_code=403, detail="Forbidden")
+    @router.get("/v1/config/llm-defaults", dependencies=[Depends(_require_internal_token)])
+    async def llm_defaults() -> dict[str, Any]:
         return {"llms": defaults, "baseUrls": base_urls, "reasoningEfforts": reasoning_efforts}

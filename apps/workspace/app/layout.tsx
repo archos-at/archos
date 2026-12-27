@@ -4,6 +4,8 @@ import localFont from 'next/font/local'
 import { connection } from 'next/server'
 import { ChunkReloadGuard } from './chunk-reload-guard'
 import { THEME_BOOT_SCRIPT, THEME_COLOR } from './theme-boot'
+import { PageBehind } from '@/components/ui/page-behind'
+import { SIDEBAR_BOOT_SCRIPT } from '@/components/ui/sidebar-memory'
 import { Providers } from './providers'
 import { NavigationTrail } from '@/components/shell/navigation-trail'
 import type { AppConfig } from '@/shared/context'
@@ -116,11 +118,13 @@ const getPosthogIdentity = async (
 }
 
 const getAppConfig = async (locale: string): Promise<AppConfig> => {
-  const [imageUploadEnabled, vlmAvailable, ifcUploadEnabled, maxFileSizeBytes] = await Promise.all([
+  const [imageUploadEnabled, vlmAvailable, ifcUploadEnabled, maxFileSizeBytes, connectorsEnabled, projectFormats] = await Promise.all([
     isImageUploadEnabled(),
     isVlmConfigured(),
     isIfcUploadEnabled(),
     getSessionMaxUploadBytes(),
+    isSessionFlagEnabled(FEATURE_FLAGS.connectors),
+    isSessionFlagEnabled(FEATURE_FLAGS.projectSetupWindow),
   ])
   const posthog = postHogConfigFromEnv(process.env)
   return {
@@ -130,10 +134,12 @@ const getAppConfig = async (locale: string): Promise<AppConfig> => {
       vlmAvailable,
       ifcUploadEnabled,
       maxFileSizeBytes,
+      projectFormats,
     }),
     posthog,
     posthogIdentity: await getPosthogIdentity(posthog, locale),
     publicSiteUrl: configuredPublicSiteOrigin(),
+    connectorsEnabled,
   }
 }
 
@@ -155,11 +161,12 @@ const RootLayout = async ({ children }: RootLayoutProps): Promise<ReactNode> => 
       suppressHydrationWarning
     >
       <head>
-        {/* Blocking on purpose: it sets `.dark` while <head> is parsed, so the
-            first paint is already in the reader's theme (theme-boot.ts). The
+        {/* Blocking on purpose: it sets `.dark` and the sidebar's kept width while
+            <head> is parsed, so the first paint is already in the reader's theme
+            (theme-boot.ts) and at the reader's width (sidebar-memory.ts). The
             app sends no Content-Security-Policy for documents yet; the day it
             does, this script needs the request nonce like Next's own. */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: `${THEME_BOOT_SCRIPT};${SIDEBAR_BOOT_SCRIPT}` }} />
       </head>
       {/* `overscroll-none` on html and body: inside the app the document never
           scrolls (the shell is one viewport tall and scrolls inside), so all a
@@ -179,7 +186,7 @@ const RootLayout = async ({ children }: RootLayoutProps): Promise<ReactNode> => 
           {/* Records where the reader has been, so the pages outside the project
               shell can offer a back control that actually goes back. */}
           <NavigationTrail />
-          {children}
+          <PageBehind>{children}</PageBehind>
         </Providers>
       </body>
     </html>

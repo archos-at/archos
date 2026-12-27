@@ -1,0 +1,13 @@
+---
+# area: bim
+# date: 2026-12-25
+fixes:
+  - >
+    A door's clear passage width is no longer taken from its wall opening. The
+    building model answers both by name, and a door-width check compares the
+    passage width; where the model cannot give it, the opening counts only as an
+    upper bound and the check stays open instead of passing.
+improvements:
+  - >
+    For models uploaded from now on, the compliance check works out a swing
+    door's passage width from its lining.

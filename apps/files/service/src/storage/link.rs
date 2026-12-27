@@ -1,7 +1,6 @@
-use crate::storage::store::{Bucket, StoreError};
+use crate::storage::store::{Bucket, StoreError, at};
 use axum::http::Method;
 use object_store::aws::{AmazonS3, AmazonS3Builder};
-use object_store::path::Path;
 use object_store::signer::{SignedUrlOptions, Signer as _};
 use reqwest::Url;
 use std::sync::Arc;
@@ -46,7 +45,7 @@ impl Signer {
             ("response-content-type", served.media.to_owned()),
         ]);
         let lifetime = Duration::from_secs(u64::from(served.seconds));
-        Ok(self.reached_by_browsers.signed_url_opts(Method::GET, &Path::from(served.key), lifetime, &answered).await?)
+        Ok(self.reached_by_browsers.signed_url_opts(Method::GET, &at(served.key)?, lifetime, &answered).await?)
     }
 }
 
@@ -110,6 +109,14 @@ mod tests {
         assert_eq!(asked.get("X-Amz-Expires").map(String::as_str), Some("600"));
         assert!(asked.get("X-Amz-Credential").is_some_and(|credential| credential.starts_with("key/")), "{link}");
         assert!(asked.contains_key("X-Amz-Signature"), "{link}");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_link_reaches_a_key_with_an_umlaut_by_its_very_characters() -> Outcome {
+        let served = Served { key: "org/org_1/02 Pläne/Grundriss Ä-B.pdf", name: "Grundriss Ä-B.pdf", inline: true, media: "application/pdf", seconds: 600 };
+        let link = signer("http://files.example:8333")?.link(served).await?;
+        assert_eq!(link.path(), "/grid-documents/org/org_1/02%20Pl%C3%A4ne/Grundriss%20%C3%84-B.pdf");
         Ok(())
     }
 

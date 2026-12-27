@@ -43,6 +43,17 @@ describe('drizzle migration journal', () => {
     expect(empty).toEqual([])
   })
 
+  it('stops a guarded down migration at its refusal, however psql runs it', () => {
+    const carriesOn = fs
+      .readdirSync(DRIZZLE_DIR)
+      .filter((name) => name.endsWith('.down.sql'))
+      .filter((name) => {
+        const text = fs.readFileSync(path.join(DRIZZLE_DIR, name), 'utf8')
+        return text.includes('RAISE EXCEPTION') && !text.startsWith('\\set ON_ERROR_STOP on\n')
+      })
+    expect(carriesOn, 'Start these with `\\set ON_ERROR_STOP on`: psql runs the drops after a refused guard').toEqual([])
+  })
+
   it('numbers migrations uniquely and without gaps', () => {
     const prefixes = migrationFiles.map((tag) => tag.slice(0, 4))
     const shared = prefixes.filter((prefix, index) => prefixes.indexOf(prefix) !== index)

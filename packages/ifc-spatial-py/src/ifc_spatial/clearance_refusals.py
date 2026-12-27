@@ -16,11 +16,11 @@ def _same_element(a_global_id: str, method: str) -> Answer[dict[str, Any]]:
         method=method,
         provenance="computed",
         missing=MissingFact(
-            what="clearWidth() hat zweimal dasselbe Bauteil bekommen",
+            what="clearance() hat zweimal dasselbe Bauteil bekommen",
             remedy=(
                 "Ein lichtes Maß braucht zwei verschiedene Bauteile — die beiden Laibungen einer "
                 "Öffnung, zwei Wände eines Gangs, Handlauf und Wand. Für das lichte Maß EINER Öffnung "
-                "ist clearOpeningWidth() der richtige Aufruf, für die Höhe eines Raums clearHeight()."
+                "ist openingWidth bzw. passageWidth der richtige Aufruf, für die Höhe eines Raums clearHeight()."
             ),
             elements=[a_global_id],
         ),
@@ -132,7 +132,7 @@ def _no_footprint(model: SpatialModel, subject: Any, global_id: str, method: str
                 "Bauteil hat keinen: sein Körper ist eine senkrechte Fläche ohne Dicke oder eine Linie "
                 "(eine Achse, eine Annotation). Für ein flächiges Bauteil den Export mit echter "
                 "Körpergeometrie wiederholen; für eine senkrechte Öffnungsfläche ist "
-                "clearOpeningWidth() das passende Maß."
+                "openingWidth bzw. passageWidth das passende Maß."
             ),
             elements=[global_id],
         ),

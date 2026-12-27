@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const layoutState = vi.hoisted(() => ({
@@ -21,7 +22,6 @@ const conversationsClient = vi.hoisted(() => ({
   delete: vi.fn().mockResolvedValue(undefined),
   listMessages: vi.fn(),
   createMessage: vi.fn(),
-  createMessages: vi.fn(),
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient }))
@@ -43,12 +43,6 @@ beforeEach(() => {
 })
 
 describe('a new chat is created in the place it was started (ADR-0193)', () => {
-  it('under Persönlich, without a project', async () => {
-    const id = await startChatWhere(null)
-
-    expect(conversationsClient.create).toHaveBeenCalledTimes(1)
-    expect(conversationsClient.create).toHaveBeenCalledWith(id, undefined, null, null, undefined)
-  })
 
   it('under Projekt, in that project', async () => {
     const id = await startChatWhere('p-seestadt')

@@ -40,7 +40,7 @@ function member(overrides: Partial<OrganizationMemberWithRole> = {}): Organizati
     id: 'user_admin',
     email: 'admin@tenant.test',
     name: 'Ada Admin',
-    roleSlug: 'admin',
+    roles: ['admin'],
     status: 'active',
     ...overrides,
   }
@@ -204,9 +204,9 @@ describe('recovering and re-crossing alerts again', () => {
 describe('recipient resolution', () => {
   it('notifies holders of org:settings:manage, via the role catalog', async () => {
     vi.mocked(listOrganizationMembersWithRoles).mockResolvedValue([
-      member({ id: 'user_admin', roleSlug: 'admin' }),
-      member({ id: 'user_auditor', roleSlug: 'org-auditor' }),
-      member({ id: 'user_member', roleSlug: 'member' }),
+      member({ id: 'user_admin', roles: ['admin'] }),
+      member({ id: 'user_auditor', roles: ['org-auditor'] }),
+      member({ id: 'user_member', roles: ['member'] }),
     ])
 
     expect(await findStorageAlertRecipients('org_1')).toEqual(['user_admin'])
@@ -223,15 +223,15 @@ describe('recipient resolution', () => {
 
   it('does not assume an unknown role holds the permission', async () => {
     vi.mocked(listOrganizationMembersWithRoles).mockResolvedValue([
-      member({ id: 'user_custom', roleSlug: 'some-deployment-specific-role' }),
-      member({ id: 'user_roleless', roleSlug: null }),
+      member({ id: 'user_custom', roles: ['some-deployment-specific-role'] }),
+      member({ id: 'user_roleless', roles: [] }),
     ])
 
     expect(await findStorageAlertRecipients('org_1')).toEqual([])
   })
 
   it('logs and does not throw when nobody can act on it', async () => {
-    vi.mocked(listOrganizationMembersWithRoles).mockResolvedValue([member({ roleSlug: 'member' })])
+    vi.mocked(listOrganizationMembersWithRoles).mockResolvedValue([member({ roles: ['member'] })])
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     const outcome = await evaluateStorageAlert('org_1', gb(82), { thresholdPercent: 80 })

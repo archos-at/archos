@@ -1,0 +1,24 @@
+---
+# area: answers
+# date: 2026-12-22
+fixes:
+  - >
+    When you click an answer that is a number, ARCHOS now takes that number.
+    It could take the option next to it.
+  - >
+    When the connection breaks off, a connected AI client can send the same call
+    again and gets the first result. A change is not proposed to you twice.
+  - >
+    A heading like "Referenzen" in the middle of an answer no longer cuts off
+    the text below it.
+  - >
+    After ARCHOS asks you something back, the finished answer keeps the
+    tables and sources from before the question.
+  - >
+    The derivation of an answer shows a failed step even when a similar step
+    worked.
+  - >
+    When you edit a file while ARCHOS is computing with it, your version stays.
+  - >
+    A connected AI client asks you before it undoes a copy, because that
+    deletes the copied files for good. It also finds the right action more often.

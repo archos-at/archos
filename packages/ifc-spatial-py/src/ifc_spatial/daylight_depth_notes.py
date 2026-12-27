@@ -24,23 +24,22 @@ def _no_facade(
             f"Dieser Raum wird von {len(candidates)} Außenwand/Außenwänden begrenzt, aber keine davon trägt "
             "eine messbare, nach außen gerichtete Öffnung. Entweder hat der Raum kein Fenster — dann gibt es "
             "keine Belichtungsfassade und keine Raumtiefe zu ihr — oder der Export hat die Öffnungen ohne "
-            "Geometrie geschrieben. Abhilfe: mit Öffnungen und Füllungen neu exportieren, oder roomDepth() "
-            "mit der gewünschten Fassade als zweitem Argument aufrufen."
+            "Geometrie geschrieben. Abhilfe: mit Öffnungen und Füllungen neu exportieren. Länge und Breite des "
+            "Raums nennt orientedExtent() auch ohne Fassade."
         )
     else:
-        what = "keine als außenliegend deklarierte Wand begrenzt diesen Raum"
+        what = "keine außenliegende Wand begrenzt diesen Raum"
         remedy = (
             "Die Belichtungsfassade wird unter den Außenwänden des Raums gesucht, und außen heißt hier: "
-            "Pset_WallCommon.IsExternal ist an der Wand gesetzt. In diesem Modell ist das für keine "
-            "begrenzende Wand der Fall. Abhilfe: IsExternal an den Außenwänden setzen und neu exportieren, "
-            "oder roomDepth() mit der gewünschten Fassade als zweitem Argument aufrufen."
+            "Pset_WallCommon.IsExternal sagt es, oder, wo die Angabe fehlt, die Wand begrenzt nur auf einer Seite "
+            "Räume. Beides trifft auf keine begrenzende Wand zu. Abhilfe: IsExternal an den Außenwänden setzen "
+            "und neu exportieren. Länge und Breite des Raums nennt orientedExtent() auch ohne Fassade."
         )
     if curtain_wall:
         remedy += (
             f" Hinweis: {len(curtain_wall)} Bauteil(e) einer Vorhangfassade (IfcPlate/IfcMember) begrenzen "
             "diesen Raum. Vorhangfassaden tragen ihre Verglasung ohne IfcOpeningElement und werden hier "
-            "nicht als Öffnung gezählt — sie sind aber eine Belichtungsfassade und können ausdrücklich "
-            "übergeben werden."
+            "nicht als Öffnung gezählt, obwohl sie den Raum belichten können."
         )
     return undecidable(
         from_=[space_global_id, *[c["globalId"] for c in candidates]],
@@ -100,8 +99,9 @@ def _depth_caveat(
         parts.append(
             f"{len(curtain_wall)} Bauteil(e) einer Vorhangfassade ({names}) begrenzen diesen Raum und sind in "
             "der Fassadenwahl NICHT enthalten: Vorhangfassaden tragen ihre Verglasung als IfcPlate/IfcMember "
-            "ohne IfcOpeningElement, ihre Öffnungsfläche ist mit demselben Maß nicht messbar. Wenn die "
-            "Belichtung über die Glasfassade läuft, roomDepth() mit einem ihrer Bauteile als Fassade aufrufen."
+            "ohne IfcOpeningElement, ihre Öffnungsfläche ist mit demselben Maß nicht messbar. Steht "
+            "die Glasfassade parallel zur gewählten Wand, gilt diese Tiefe auch für sie; im rechten Winkel dazu "
+            "ist die hier genannte Breite ihre Raumtiefe."
         )
 
     if bounding.provenance == "computed" and bounding.caveat:
@@ -141,8 +141,8 @@ def _choice_notes(
     if share >= CORNER_ROOM_SHARE:
         parts.append(
             f"Die zweitgrößte Fassade trägt {share * 100:.0f} % der Öffnungsfläche der gewählten — das ist "
-            "ein Eckraum, und die Wahl ist keine deutliche. Für die andere Richtung roomDepth() mit "
-            f"facade={second['globalId']} aufrufen."
+            "ein Eckraum, und die Wahl ist keine deutliche. Steht die andere Fassade "
+            f"({second['globalId']}) im rechten Winkel zur gewählten, ist die hier genannte Breite ihre Raumtiefe."
         )
     return parts
 

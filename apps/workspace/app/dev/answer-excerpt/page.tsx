@@ -89,7 +89,7 @@ export default function AnswerExcerptPreviewPage() {
     notFound()
   }
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Suspense fallback={null}>
         <Preview />
       </Suspense>

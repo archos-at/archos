@@ -1,7 +1,6 @@
 import 'server-only'
 import { sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { normalizeProfileToken } from '@/lib/project-profile/legacy-names'
 import { executeRows } from '@/lib/db/execute-rows'
 import type { AnswerFeedbackReason, AnswerFeedbackVerdict } from '@/lib/db/schema/answer-feedback'
 import type { PlatformLessonStatus } from '@/lib/db/schema/platform-lessons'
@@ -157,7 +156,7 @@ export async function listFeedbackExportRows(
     select
       sel.*,
       p.name                                       as project_name,
-      coalesce(p.profile->'facts'->'federal_state'->>'value', p.profile->'facts'->'bundesland'->>'value') as bundesland,
+      p.profile->'facts'->'federal_state'->>'value' as bundesland,
       usage.llm_calls,
       usage.models,
       usage.tokens_total,
@@ -295,9 +294,6 @@ export async function getProjectNames(projectIds: readonly string[]): Promise<Ma
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value : null)
 
-const federalStateToken = (value: string | null): string | null =>
-  value === null ? null : normalizeProfileToken('federal_state', value)
-
 const numberOrNull = (value: unknown): number | null => {
   if (value === null || value === undefined || value === '') return null
   const parsed = Number(value)
@@ -328,7 +324,7 @@ function toExportRow(row: Record<string, unknown>): FeedbackExportRow {
     organizationId: String(row.organization_id),
     projectId: text(row.project_id),
     projectName: text(row.project_name),
-    bundesland: federalStateToken(text(row.bundesland)),
+    bundesland: text(row.bundesland),
     conversationId: text(row.conversation_id),
     conversationFound: row.conversation_found === true,
     conversationTitle: text(row.conversation_title),

@@ -22,7 +22,7 @@ vi.mock('@/lib/session-documents/cleanup', () => ({
 }))
 vi.mock('@/lib/compliance/holds', () => ({ assertNoActiveHold: vi.fn() }))
 vi.mock('@/lib/collaboration/cleanup', () => ({ purgeConversationCollaboration: vi.fn() }))
-vi.mock('./working-directory', () => ({ discardConversationDrafts: vi.fn() }))
+vi.mock('./working-directory', () => ({ discardConversationDrafts: vi.fn(async () => true) }))
 vi.mock('@/lib/jobs-queue/enqueue', () => ({ enqueueJob: vi.fn() }))
 vi.mock('@/lib/db/tenant-context', () => ({
   withTenant: vi.fn((_scope: unknown, run: () => unknown) => run()),

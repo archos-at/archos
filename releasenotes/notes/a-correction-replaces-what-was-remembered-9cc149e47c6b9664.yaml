@@ -1,0 +1,15 @@
+---
+# area: answers
+# date: 2026-12-25
+fixes:
+  - >
+    An answer whose search found nothing now always says that it is not backed by a source. Until now that note was
+    missing as soon as an earlier question in the same conversation had found one.
+  - >
+    A corrected note in your personal memory now takes the place of the old one. Until now both could stay, and a
+    correction that only shortened a note, in your memory or a project's, was dropped.
+  - >
+    A note is remembered in full, up to 2,000 characters. Until now it was cut after 500 without a word.
+  - >
+    When the language model cannot be reached, a question now ends with an error after three attempts. Until now it
+    could keep you waiting for up to 18 minutes.

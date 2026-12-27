@@ -19,7 +19,10 @@ from agent.drawings.sheet_types import Figure
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
 from agent.drawings.sheet_types import StoredRegion
+from agent.drawings.sheet_types import contains
+from agent.drawings.sheet_types import distance_to_segment
 from agent.drawings.sheet_types import inert
+from agent.drawings.sheet_types import page_box
 
 State = Literal["verified", "estimated", "uncalibrated"]
 Source = Literal["calibration", "stored_region", "scale_note", "none"]
@@ -135,14 +138,6 @@ def display_ratio(metres_per_point: float) -> float:
     return metres_per_point * 1000 * 72 / 25.4
 
 
-def page_box(sheet: Sheet) -> Box:
-    return (0.0, 0.0, sheet.width_pt, sheet.height_pt)
-
-
-def contains(box: Box, point: Point) -> bool:
-    return box[0] <= point[0] <= box[2] and box[1] <= point[1] <= box[3]
-
-
 def _area(box: Box) -> float:
     return (box[2] - box[0]) * (box[3] - box[1])
 
@@ -221,9 +216,8 @@ def _terminators(sheet: Sheet, index: int, reach: float) -> list[tuple[float, fr
     length = math.hypot(bx - ax, by - ay)
     unit = ((bx - ax) / length, (by - ay) / length)
     found: list[tuple[float, float]] = []
-    for other in index_of(sheet).near_line((ax, ay), (bx, by)):
-        if other == index:
-            continue
+    near = index_of(sheet).near_line((ax, ay), (bx, by)) - {index}
+    for other in index_of(sheet).touching(near, (ax, ay), unit, length, 2 * _ON_LINE_PT):
         ends = table.ends(other)
         along = _meeting(ends, bool(table.flags[other] & 2), (ax, ay), unit, length, reach)
         if along is not None:
@@ -292,7 +286,8 @@ def _line_candidates(sheet: Sheet, figure: Figure) -> list[tuple[float, int, flo
     dx, dy = figure.direction
     limit = math.sin(math.radians(_PARALLEL_DEGREES))
     found: list[tuple[float, int, float]] = []
-    for index in index_of(sheet).near_box(cx - reach, cy - reach, cx + reach, cy + reach):
+    near = index_of(sheet).near_box(cx - reach, cy - reach, cx + reach, cy + reach)
+    for index in index_of(sheet).touching(near, (cx, cy), (dx, dy), 0.0, reach):
         ax, ay, bx, by = table.ends(index)
         length = math.hypot(bx - ax, by - ay)
         if length < figure.height or abs((bx - ax) * dy - (by - ay) * dx) > limit * length:
@@ -340,17 +335,15 @@ def _between_marks(
 
 def _dimension_ends(sheet: Sheet, figure: Figure) -> tuple[Point, Point] | None:
     table = sheet.segments
-    found: list[tuple[float, tuple[Point, Point]]] = []
-    for off, index, along in _line_candidates(sheet, figure):
+    for _, index, along in _line_candidates(sheet, figure):
         ax, ay, bx, by = table.ends(index)
         length = math.hypot(bx - ax, by - ay)
         stretch = _between_marks(_terminators(sheet, index, _TERMINATOR_REACH * figure.height), along, length)
         if stretch is None:
             continue
         ux, uy = (bx - ax) / length, (by - ay) / length
-        ends = ((ax + stretch[0] * ux, ay + stretch[0] * uy), (ax + stretch[1] * ux, ay + stretch[1] * uy))
-        found.append((off, ends))
-    return min(found, key=lambda item: item[0])[1] if found else None
+        return (ax + stretch[0] * ux, ay + stretch[0] * uy), (ax + stretch[1] * ux, ay + stretch[1] * uy)
+    return None
 
 
 def corroborate(sheet: Sheet, hint: Hint) -> Corroboration:
@@ -379,14 +372,6 @@ def _corroborate(sheet: Sheet, hint: Hint) -> Corroboration:
     return Corroboration(hint, convention, tuple(checks))
 
 
-def _to_span(point: Point, ends: tuple[Point, Point]) -> float:
-    (ax, ay), (bx, by) = ends
-    length_squared = (bx - ax) ** 2 + (by - ay) ** 2
-    share = 0.0 if length_squared == 0 else ((point[0] - ax) * (bx - ax) + (point[1] - ay) * (by - ay)) / length_squared
-    share = min(max(share, 0.0), 1.0)
-    return math.dist((ax + share * (bx - ax), ay + share * (by - ay)), point)
-
-
 def _runs_past(check: FigureCheck, point: Point) -> bool:
     (ax, ay), (bx, by) = check.ends
     length = math.dist(*check.ends)
@@ -407,7 +392,7 @@ def _cross(first: int, second: int) -> bool:
 
 
 def why_not_here(found: Corroboration, point: Point) -> str:
-    nearest = min(found.checks, key=lambda check: _to_span(point, check.ends))
+    nearest = min(found.checks, key=lambda check: distance_to_segment(point, *check.ends))
     if not nearest.agrees:
         return f"the dimension figure nearest this place ({inert(nearest.figure.text)}) does not agree with it"
     past = {_bearing(check) for check in found.checks if check.agrees and _runs_past(check, point)}

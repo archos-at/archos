@@ -40,20 +40,8 @@ class DimensionCheck(CardModel):
                 "the OIB limit. If `value` is unknown, leave it null and set status\n"
                 "'needs_input'.\n"
                 "\n"
-                "## Why a number here carries where it came from\n"
-                "\n"
-                "This block used to be `label / value / required / unit / comparator /\n"
-                "status` and nothing else, and that made the card the least honest surface in\n"
-                "the product. `ifc_measure` answers „gemessen: 2.47 m (±5 mm) — aus der\n"
-                "Geometrie berechnet, nicht deklariert“, the assistant repeats that in the\n"
-                "prose, and the card beside it drew **2.47 m ✓** — indistinguishable from a\n"
-                "figure the architect had stated in their own file. The card is the part a\n"
-                "reviewer screenshots into a submission, so the surface that dropped the\n"
-                "qualifier was the surface most likely to be forwarded without it.\n"
-                "\n"
-                "Three fields close that, and all three are OPTIONAL: a card built from the\n"
-                "Bestimmung alone (a limit with no model behind it) has nothing to put in\n"
-                'them, and a null here means "not stated", never "declared".'
+                "Say where a measured `value` came from (`provenance`, and `tolerance` for a\n"
+                "computed one); null means 'not stated', never 'declared'."
             )
         }
     )
@@ -93,6 +81,13 @@ class DimensionCheck(CardModel):
             "turns a finding about the export into a blank the reader reads as a fact about the building."
         ),
     )
+
+
+def _read_in(unit: str, card: CardModel, *checks: str) -> None:
+    for name in checks:
+        check: DimensionCheck | None = getattr(card, name)
+        if check is not None and "unit" not in check.model_fields_set:
+            setattr(card, name, check.model_copy(update={"unit": unit}))
 
 
 class SectionStorey(CardModel):
@@ -166,8 +161,8 @@ class StairDiagramCard(CardModel):
                 "\n"
                 "Emit for stair questions (e.g. 'does a flight of 17 steps with 18 cm\n"
                 "Steigung, 27 cm Auftritt and 100 cm width fit?'). Draws the step profile to\n"
-                "scale and checks riser/going/width and the comfort rule (2×Steigung +\n"
-                "Auftritt ≈ 59–65 cm) against OIB 4."
+                "scale and checks riser, going, width and the Schrittmaß (2×Steigung +\n"
+                "Auftritt) against the limits you looked up for this kind of stair."
             )
         }
     )
@@ -175,8 +170,8 @@ class StairDiagramCard(CardModel):
     type: Literal["stair_diagram"]
     title: str = Field(min_length=1, description="Title, e.g. 'Treppenlauf – Steigungsverhältnis'")
     riser_count: int = Field(gt=0, description="Number of steps in the flight (drawn)")
-    riser_height: DimensionCheck = Field(description="Steigung (rise) per step; typical limit <= 18 cm")
-    tread_depth: DimensionCheck = Field(description="Auftritt (going) per step; typical limit >= 28 cm")
+    riser_height: DimensionCheck = Field(description="Steigung (rise) per step; `required` from the passage")
+    tread_depth: DimensionCheck = Field(description="Auftritt (going) per step; `required` from the passage")
     width: DimensionCheck = Field(description="Usable flight width; limit depends on Gebäudeklasse")
     comfort_note: str | None = Field(default=None, description="Result of the 2×Steigung + Auftritt comfort check")
     reference: NormReference = Field(description="Source of the step-geometry limits")
@@ -192,9 +187,8 @@ class DimensionDiagramCard(CardModel):
                 "corridor width, threshold, a barrier-free lift cabin). The renderer picks a\n"
                 "prebuilt template for `shape` and draws each dimension arrow where it is\n"
                 "measured, coloured by status — preventing the Stocklichte-vs-Durchgangslichte\n"
-                "misread. `lift_cabin` took over the cabin half of the retired\n"
-                "`elevator_requirement` card: Kabinenbreite, Kabinentiefe and lichte\n"
-                "Türbreite, drawn on a cabin plan."
+                "misread. `lift_cabin` draws Kabinenbreite, Kabinentiefe and lichte Türbreite\n"
+                "on a cabin plan."
             )
         }
     )
@@ -225,7 +219,7 @@ class SetbackPlanCard(CardModel):
                 "`coverage` or `density` is given — a readout of Bebauungsgrad (built area /\n"
                 "parcel) and GFZ (BGF / parcel) against the Bebauungsplan's limits. The\n"
                 "renderer computes the ratios from the areas; the model supplies areas and\n"
-                "limits only. The readout took over the retired `density_check` card."
+                "limits only."
             )
         }
     )
@@ -278,10 +272,8 @@ class SetbackPlanCard(CardModel):
 
     @model_validator(mode="after")
     def _ratio_units(self) -> SetbackPlanCard:
-        if self.coverage is not None and "unit" not in self.coverage.model_fields_set:
-            self.coverage = self.coverage.model_copy(update={"unit": "%"})
-        if self.density is not None and "unit" not in self.density.model_fields_set:
-            self.density = self.density.model_copy(update={"unit": ""})
+        _read_in("%", self, "coverage")
+        _read_in("", self, "density")
         return self
 
 
@@ -293,7 +285,7 @@ class EgressDiagramCard(CardModel):
                 "\n"
                 "Emit for escape-route-length questions ('is a Fluchtweg of 12 m + 26 m\n"
                 "permitted?'). Draws the path segment-by-segment from the worst-case point to\n"
-                "the exit and checks the total against the OIB 2 limit (typically 40 m)."
+                "the exit and checks the total against the limit you looked up."
             )
         }
     )
@@ -301,10 +293,15 @@ class EgressDiagramCard(CardModel):
     type: Literal["egress_diagram"]
     title: str = Field(min_length=1, description="Title, e.g. 'Fluchtweg – Gehweglänge'")
     segments: list[EgressSegment] = Field(description="Path runs from the worst-case point to the exit, in order")
-    total_length: DimensionCheck = Field(description="Sum of segment lengths vs the OIB limit (e.g. <= 40 m)")
+    total_length: DimensionCheck = Field(description="Sum of segment lengths vs the limit you looked up")
     start_label: str | None = Field(default="ungünstigster Punkt", description="Label for the path start")
     exit_label: str | None = Field(default="Treppenhaus", description="Label for the path end/exit")
     reference: NormReference = Field(description="Source of the escape-length limit (OIB 2)")
+
+    @model_validator(mode="after")
+    def _units(self) -> EgressDiagramCard:
+        _read_in("m", self, "total_length")
+        return self
 
 
 class Obstruction(CardModel):
@@ -334,12 +331,17 @@ class DaylightIncidenceCard(CardModel):
     type: Literal["daylight_incidence"]
     title: str = Field(min_length=1, description="Title, e.g. 'Belichtung – freier Lichteinfall'")
     room_floor_area_m2: float | None = Field(default=None, description="Aufenthaltsraum floor area in m²")
-    glass_area: DimensionCheck = Field(description="Lichteintrittsfläche (m²) vs the ≥10% requirement")
+    glass_area: DimensionCheck = Field(description="Lichteintrittsfläche (m²) vs the share the passage requires")
     window_sill_height_m: float | None = Field(default=None, description="Sill (Parapet) height in metres")
     window_head_height_m: float | None = Field(default=None, description="Window head (Sturz) height in metres")
     obstruction: Obstruction | None = Field(default=None, description="Any object intruding into the 45° light cone")
     reference: NormReference = Field(description="Source of the daylight requirement (OIB 3)")
     note: str | None = Field(default=None, description="Optional clarification")
+
+    @model_validator(mode="after")
+    def _units(self) -> DaylightIncidenceCard:
+        _read_in("m²", self, "glass_area")
+        return self
 
 
 class GuardrailCheckCard(CardModel):
@@ -349,8 +351,8 @@ class GuardrailCheckCard(CardModel):
                 "An Absturzsicherung (guardrail) elevation with the interacting limits.\n"
                 "\n"
                 "Emit for guardrail/railing questions (OIB 4). Draws the railing to scale and\n"
-                "checks height (>=100 cm, >=110 cm where Absturzhöhe > 12 m), max opening\n"
-                "(<=12 cm cube), bottom gap, and shades the no-climb zone."
+                "checks height, max opening and bottom gap against the limits you looked up\n"
+                "for its Absturzhöhe, and shades the no-climb zone."
             )
         }
     )
@@ -360,11 +362,16 @@ class GuardrailCheckCard(CardModel):
     context: Literal["balcony", "loggia", "staircase", "window", "roof_terrace"] = Field(description="Railing location")
     fall_height: DimensionCheck = Field(description="Absturzhöhe (m) — decides which height limit applies")
     rail_height: DimensionCheck = Field(description="Geländerhöhe (cm) vs the required minimum")
-    max_opening: DimensionCheck = Field(description="Largest opening (cm) vs the <=12 cm cube rule")
+    max_opening: DimensionCheck = Field(description="Largest opening (cm) vs the permitted cube")
     bottom_gap: DimensionCheck | None = Field(default=None, description="Gap at the base (cm)")
     has_horizontal_elements_in_climb_zone: bool | None = Field(default=None, description="Climbable horizontals?")
     reference: NormReference = Field(description="Source of the guardrail limits (OIB 4)")
     note: str | None = Field(default=None, description="Optional clarification")
+
+    @model_validator(mode="after")
+    def _units(self) -> GuardrailCheckCard:
+        _read_in("m", self, "fall_height")
+        return self
 
 
 class StagingAreaPlan(CardModel):
@@ -373,6 +380,11 @@ class StagingAreaPlan(CardModel):
     width: DimensionCheck = Field(description="Aufstellfläche width (m)")
     length: DimensionCheck = Field(description="Aufstellfläche length (m)")
     distance_to_facade: DimensionCheck | None = Field(default=None, description="Distance to the facade (m)")
+
+    @model_validator(mode="after")
+    def _units(self) -> StagingAreaPlan:
+        _read_in("m", self, "width", "length", "distance_to_facade")
+        return self
 
 
 class FireAccessPlanCard(CardModel):
@@ -383,8 +395,8 @@ class FireAccessPlanCard(CardModel):
                 "\n"
                 "Emit for fire-access questions (OIB 2 / TRVB). Top-down plan: access route\n"
                 "from the road, the Aufstellfläche beside the facade, and the reach distance\n"
-                "from the Aufstellfläche to the farthest necessary entrance (typically\n"
-                "<=80 m). Numeric minimums vary by Land — always corpus-grounded per check."
+                "from the Aufstellfläche to the farthest necessary entrance. The\n"
+                "minimums vary by Land: take each from a passage you read."
             )
         }
     )
@@ -398,7 +410,12 @@ class FireAccessPlanCard(CardModel):
     route_width: DimensionCheck = Field(description="Zufahrt clear width (m) vs the minimum")
     gate_clearance_height: DimensionCheck | None = Field(default=None, description="Durchfahrt clear height (m)")
     staging_area: StagingAreaPlan = Field(description="The fire-brigade standing-area geometry")
-    walk_distance_to_entrance: DimensionCheck = Field(description="Reach to farthest entrance (m), e.g. <=80")
+    walk_distance_to_entrance: DimensionCheck = Field(description="Reach to farthest entrance (m)")
     building_class: str | None = Field(default=None, description="The building's Gebäudeklasse (drives the limit)")
     reference: NormReference = Field(description="Source of the access requirements (OIB 2 / TRVB)")
     note: str | None = Field(default=None, description="Optional clarification")
+
+    @model_validator(mode="after")
+    def _units(self) -> FireAccessPlanCard:
+        _read_in("m", self, "route_width", "gate_clearance_height", "walk_distance_to_entrance")
+        return self

@@ -74,13 +74,18 @@ describe('previousVisit', () => {
       ),
     ).toEqual({ path: '/app/projects/p1/chat' })
   })
+
+  test('leads from a page opened on the profile back to the profile', () => {
+    const trail = recordVisit(recordVisit(visits('/app/projects/p1/chat'), '/app/profile'), '/app/profile/connectors')
+    expect(previousVisit(trail, '/app/profile/connectors')).toEqual({ path: '/app/profile' })
+  })
 })
 
 describe('backReaches', () => {
   const FILES = '/app/projects/p1/files'
 
   test('is true when the page one step back is the target', () => {
-    expect(backReaches(visits('/app/projects/p1/files/open-points', FILES), FILES, '/app/projects/p1/files/open-points')).toBe(true)
+    expect(backReaches(visits('/app/projects/p1/open-points', FILES), FILES, '/app/projects/p1/open-points')).toBe(true)
     expect(backReaches(visits('/app/projects', '/app/inbox', FILES), FILES, '/app/inbox')).toBe(true)
   })
 

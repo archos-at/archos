@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type JSX } from 'react'
 import { useRouter } from 'next/navigation'
 import { MessageSquarePlus, MessagesSquare } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { FramedRegion } from '@/features/chat/ask-frame'
@@ -123,11 +124,13 @@ export function ChangeCard({
               </Button>
             </div>
           )}
-          {resolving === 'failed' && (
-            <p role="alert" className="text-feedback-danger text-xs">
-              {t('card.resolveFailed')}
-            </p>
-          )}
+          <Arrival>
+            {resolving === 'failed' && (
+              <p role="alert" className="text-feedback-danger text-xs">
+                {t('card.resolveFailed')}
+              </p>
+            )}
+          </Arrival>
         </div>
       )}
       <div className="flex flex-wrap gap-3">

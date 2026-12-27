@@ -10,6 +10,7 @@ from shapely.geometry import LineString
 from shapely.geometry import Polygon
 from shapely.strtree import STRtree
 
+from agent.drawings.grouping import joined
 from agent.drawings.wall_bands import Band
 from agent.drawings.wall_bands import hatch_count
 from agent.drawings.wall_types import EPS
@@ -57,7 +58,7 @@ def styled(kept: list[Band], work: Linework) -> list[Wall]:
 
 def _hatched_drawings(walls: list[Wall], hatched: list[bool], metres: float) -> Polygon | None:
     hulls = []
-    for members in _connected(walls, metres):
+    for members in joined(len(walls), touching(walls, metres)):
         long = [k for k in members if walls[k].length_m >= LONG_WALL_M and walls[k].thickness_m >= THICK_WALL_M]
         total = sum(walls[k].length_m for k in long)
         if total < MIN_DRAWING_M:
@@ -67,24 +68,10 @@ def _hatched_drawings(walls: list[Wall], hatched: list[bool], metres: float) -> 
     return shapely.unary_union(hulls) if hulls else None
 
 
-def _connected(walls: list[Wall], metres: float) -> list[list[int]]:
+def touching(walls: list[Wall], metres: float) -> list[tuple[int, int]]:
     grown = [wall.strip.buffer(EPS / metres) for wall in walls]
     tree = STRtree(grown)
-    parent = list(range(len(walls)))
-
-    def root(k: int) -> int:
-        while parent[k] != k:
-            parent[k] = parent[parent[k]]
-            k = parent[k]
-        return k
-
-    for k, strip in enumerate(grown):
-        for other in tree.query(strip, predicate="intersects"):
-            parent[root(int(other))] = root(k)
-    groups: dict[int, list[int]] = {}
-    for k in range(len(walls)):
-        groups.setdefault(root(k), []).append(k)
-    return list(groups.values())
+    return [(k, int(other)) for k, strip in enumerate(grown) for other in tree.query(strip, predicate="intersects")]
 
 
 def _spanning_partitions(walls: list[Wall], hatched: list[bool], pens: list[float], work: Linework) -> set[int]:

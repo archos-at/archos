@@ -1,3 +1,4 @@
+// @disk-inputs: ../../tests/fixtures/files_eval/mail/parking-thread.facts.json, ../../tests/fixtures/files_eval/mail/parking-thread.json, ../../tests/fixtures/files_eval/mail/parking-thread.md
 /**
  * @vitest-environment node
  */

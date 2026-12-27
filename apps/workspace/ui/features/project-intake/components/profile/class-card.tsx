@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { SectionLabel } from '@/components/ui/section-label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { useLocale, useTranslations, type Translator } from '@/i18n'
+import { useLocale, useTranslations, type Locale, type Translator } from '@/i18n'
 import { intakeProfileStepCopy } from '@/i18n/namespaces/intake-profile-step'
 import { projectIntakeCopy } from '@/i18n/namespaces/project-intake'
 import type { CrossedLimit as CrossedLimitView, DerivationReview, IntakeBuilding } from '@/lib/project-intake/types'
@@ -119,9 +119,9 @@ function raisedFrom(derivation: DerivationReview): number | null {
   return derivation.shift?.existing.value ?? null
 }
 
-function inputLabel(t: Translator, key: string): string {
+function inputLabel(t: Translator, locale: Locale, key: string): string {
   const id = CLASS_INPUT_IDS[baseKeyOf(key)]
-  return id ? t(`class.input.${id}`) : shortLabel(keyLabel(key))
+  return id ? t(`class.input.${id}`) : shortLabel(keyLabel(key, locale))
 }
 
 const CHANGE_SLOT = '\u0000'
@@ -131,7 +131,7 @@ function CrossedLimit({ limit: { key, existing, planned, limit } }: { limit: Cro
   const { locale } = useLocale()
   const shown = (value: CrossedLimitView['limit']): string => classInputValue(t, locale, key, value)
   const [before, after = ''] = t('class.shift.crossed', {
-    input: inputLabel(t, key),
+    input: inputLabel(t, locale, key),
     change: CHANGE_SLOT,
     limit: shown(limit),
   }).split(CHANGE_SLOT)
@@ -173,7 +173,7 @@ function useReason(derivation: DerivationReview): ReactNode {
   if (crossed.length > 0) return joined(crossed)
   if (derivation.value === null) {
     if (derivation.missing.length === 0) return t('class.none')
-    return t('class.missing', { inputs: derivation.missing.map((key) => inputLabel(t, key)).join(', ') })
+    return t('class.missing', { inputs: derivation.missing.map((key) => inputLabel(t, locale, key)).join(', ') })
   }
   return reasonInputs(derivation)
     .map(({ base, key, value }) => {
@@ -269,7 +269,7 @@ function ClassResult({
           <ul className="space-y-1">
             {derivation.inputs.map((input) => (
               <li key={input.key} className="flex items-baseline justify-between gap-3">
-                <span className="text-muted-foreground min-w-0 truncate">{inputLabel(t, input.key)}</span>
+                <span className="text-muted-foreground min-w-0 truncate">{inputLabel(t, locale, input.key)}</span>
                 <span className="shrink-0 font-medium">
                   {classInputValue(t, locale, input.key, input.value)}
                   {input.suggested && (

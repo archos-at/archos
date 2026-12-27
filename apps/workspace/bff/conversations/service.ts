@@ -15,6 +15,7 @@ import { resolvePeople } from '@/lib/sharing/directory'
 import { resolveRequestsOnReply } from '@/lib/mentions/service'
 import { isAgentMentionId } from '@/lib/mentions/types'
 import { markResourceItemsReadFor } from '@/lib/inbox/service'
+import { bestEffort } from '@/lib/best-effort'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { normalizeAgentAnswerMetadata } from './agent-answer-metadata'
 import { recordPersistedAnswers } from './answer-records'
@@ -26,11 +27,15 @@ import {
 } from './engagement'
 import { sanitizeProvenance } from './message-provenance'
 import { answerMessageId, cutStoppedRow } from './stopped-cut'
+import { listFirstQuestions, listLastSaid } from './attention-repository'
+import { chatAttentionOf, stillCalls, type ChatAttention } from './chat-attention'
+import { provisionalTitle } from './provisional-title'
 import { sanitizeStages } from './message-stages'
 import { restrictingOtherProjects, type RestrictingOtherProject } from './cross-project-use'
+import { requireSavableConversation } from './savable-conversation'
 import { lockedConversationIds } from './restricted-use'
 import { readerCut } from './reader-cut'
-import { hidesShelfChatFromAgent } from './shelf-titles'
+import { hidesPersonalUseFromAgent } from './shelf-titles'
 import {
   findConversationInOrg,
   findConversationRead,
@@ -47,7 +52,7 @@ import {
 import type { z } from 'zod'
 import { CONVERSATION_PAGE_MAX, MESSAGE_PAGE_MAX, type createConversationSchema } from './conversation-wire'
 import { parseMessageIncludes, toMessageView, type MessageListResponse } from './message-view'
-import { fanOutMessageActivity } from './message-activity'
+import { announceChangedMessage, fanOutMessageActivity } from './message-activity'
 import { screenedInputs, screenedPromptState } from './message-screening'
 import {
   NOBODY_ADDRESSED,
@@ -65,7 +70,6 @@ export {
   retryConversationErasure,
 } from './conversation-erasure'
 export { generateConversationTitle, updateConversationTitle } from './conversation-title'
-export type { ConversationTitleMessageInput, GenerateConversationTitleResult } from './conversation-title'
 export type { CreateMessageInput, PersistedMessage } from './message-insert'
 
 export type CreateConversationInput = z.infer<typeof createConversationSchema>
@@ -116,21 +120,32 @@ export async function listConversations(
     ),
     resourceIdsWithGrants(session.organizationId, 'conversation', rows.map((row) => row.id)),
   ])
-  const listed = (row: Conversation): ListedConversation => ({
-    ...(locked.has(row.id) || hidesShelfChatFromAgent(row, session.userId)
-      ? withheldConversation(row)
-      : { ...row, contentLocked: false }),
-    shared: isShared(row.visibility, granted.has(row.id) ? 1 : 0),
-  })
+  const readable = rows.filter((row) => !locked.has(row.id) && !hidesPersonalUseFromAgent(row, session.userId))
+  const readableIds = new Set(readable.map((row) => row.id))
+  const [lastSaid, firstQuestions] = await Promise.all([
+    listLastSaid(session.organizationId, session.userId, readable.filter((row) => stillCalls(row.updatedAt)).map((row) => row.id)),
+    listFirstQuestions(session.organizationId, readable.filter((row) => !row.title?.trim()).map((row) => row.id)),
+  ])
+  const listed = (row: Conversation): ListedConversation => {
+    const last = lastSaid.get(row.id)
+    const question = firstQuestions.get(row.id)
+    return {
+      ...(readableIds.has(row.id)
+        ? { ...row, title: question === undefined ? row.title : provisionalTitle(question) || row.title, contentLocked: false }
+        : withheldConversation(row)),
+      shared: isShared(row.visibility, granted.has(row.id) ? 1 : 0),
+      attention: last ? chatAttentionOf(last, session.userId) : null,
+    }
+  }
   return {
     conversations: rows.map(listed),
     nextCursor: hasMore ? (rows.at(-1)?.id ?? null) : null,
   }
 }
 
-export type ListedConversation = Conversation & { contentLocked: boolean; shared: boolean }
+export type ListedConversation = Conversation & { contentLocked: boolean; shared: boolean; attention: ChatAttention | null }
 
-function withheldConversation(row: Conversation): Omit<ListedConversation, 'shared'> {
+function withheldConversation(row: Conversation): Omit<ListedConversation, 'shared' | 'attention'> {
   return { ...row, title: null, tags: [], subjectResourceType: null, subjectResourceId: null, contentLocked: true }
 }
 
@@ -250,7 +265,7 @@ export async function updateMessageDetail(
     stages?: unknown
   }
 ): Promise<Message> {
-  await requireResourceAccess(session, 'conversation', conversationId, 'collaborator')
+  const access = await requireResourceAccess(session, 'conversation', conversationId, 'collaborator')
 
   const metadata: Record<string, unknown> = {}
   const deepMergeKeys: string[] = []
@@ -286,6 +301,15 @@ export async function updateMessageDetail(
 
   const row = await mergeMessageMetadata(conversationId, messageId, metadata, deepMergeKeys)
   if (!row) throw new NotFoundError()
+  if (metadata.promptState) {
+    await announceChangedMessage({
+      organizationId: session.organizationId,
+      conversationId,
+      visibility: access.visibility,
+      ownerUserId: session.userId,
+      row,
+    })
+  }
   return row
 }
 
@@ -370,6 +394,13 @@ export async function createConversationMessages(
 
   const humanMessages = persisted.filter((message) => message.role === 'user')
 
+  const lastWritten = humanMessages.at(-1)
+  if (lastWritten) {
+    await bestEffort('keeping how far the writer has read', () =>
+      upsertConversationRead({ conversationId, userId: session.userId, lastReadMessageId: lastWritten.id })
+    )
+  }
+
   if (humanMessages.length > 0) {
     try {
       await resolveRequestsOnReply({
@@ -392,6 +423,7 @@ export async function createConversationMessages(
     conversationId,
     visibility: access.visibility,
     actorUserId: session.userId,
+    ownerUserId: session.userId,
     rows: persisted,
     turnStartedFor: humanMessages
       .filter((message) => message.addressees.agent)
@@ -431,8 +463,7 @@ export async function persistInternalConversationMessages(
   conversationId: string,
   inputs: CreateMessageInput[]
 ): Promise<Message[]> {
-  const conversation = await findConversationInOrg(conversationId, organizationId)
-  if (!conversation) throw new NotFoundError()
+  const conversation = await requireSavableConversation(organizationId, conversationId)
   const screened = await screenedInputs(organizationId, inputs)
 
   const rows = await insertMessages(
@@ -455,6 +486,7 @@ export async function persistInternalConversationMessages(
     conversationId,
     visibility: conversation.visibility,
     actorUserId: null,
+    ownerUserId: conversation.createdBy,
     rows,
     turnStartedFor: [],
     emitAmbient: false,

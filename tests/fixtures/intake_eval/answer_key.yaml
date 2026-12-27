@@ -1,5 +1,5 @@
 # What the documents in project.yaml state for the project, per profile key, and the traps planted in them.
-# Read by scripts/intake_eval/scoring.py; change it together with project.yaml.
+# Read by evals/intake/scoring.py; change it together with project.yaml.
 #
 # The key set is every key `computeNeeds` lists once the stated values are on the profile (the wizard's
 # questions for an Austrian Wohngebäude in Bestand, one Bauwerk), so a value the agent records under any

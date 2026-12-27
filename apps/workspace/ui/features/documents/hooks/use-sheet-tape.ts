@@ -4,7 +4,8 @@
 // and only the engine's measurement (asked when the shape is finished) becomes the reading shown at the line.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MeasureShape, PagePoint } from '@/lib/annotations/measure-shapes'
-import { measureOnSheet, TapeRequestError } from '@/lib/drawing-tape/client'
+import { RequestError } from '@/lib/api/json-client'
+import { measureOnSheet } from '@/lib/drawing-tape/client'
 import type {
   MeasureRequest,
   MeasureResponse,
@@ -48,6 +49,8 @@ const placesFree = (mode: TapeMode): boolean => mode === 'room' || mode === 'cou
 const inDoubt = (reading: TapeMeasurement): boolean =>
   reading.provenance !== 'printed_figure' && reading.scaleState !== 'verified'
 const SNAP_RADIUS_PX = 12
+type SheetPages = ReadonlyMap<number, { targets: SnapTargets; index: SnapIndex }>
+const NO_PAGES: SheetPages = new Map()
 const CLOSE_RADIUS_PX = 10
 
 export type TapePhase = 'placing' | 'measuring' | 'measured' | 'refused' | 'failed'
@@ -100,6 +103,7 @@ export interface SheetTape {
   kindsOf: (page: number) => PageKinds | null
   readKinds: (page: number) => void
   load: (page: number) => void
+  snap: (page: number, raw: PagePoint, size: PageSize, free?: boolean) => { at: PagePoint; kind: SnapKind }
   pointer: (page: number, raw: PagePoint | null, size: PageSize, free?: boolean) => void
   add: (page: number, raw: PagePoint, size: PageSize, free?: boolean) => void
   stretch: (page: number, from: PagePoint, to: PagePoint, size: PageSize, free: boolean, done: boolean) => void
@@ -141,6 +145,7 @@ export const IDLE_TAPE: SheetTape = {
   kindsOf: () => null,
   readKinds: () => undefined,
   load: () => undefined,
+  snap: (_page, raw) => ({ at: raw, kind: 'free' }),
   pointer: () => undefined,
   add: () => undefined,
   stretch: () => undefined,
@@ -175,10 +180,10 @@ export function useSheetTape({
     refusal: TapeNoNumber | null
     count: TapeCount | null
   }>(NO_ANSWER)
-  const [loaded, setLoaded] = useState<
-    ReadonlyMap<number, { targets: SnapTargets; index: SnapIndex }>
-  >(new Map())
-  const asked = useRef(new Set<number>())
+  const [held, setHeld] = useState<{ documentId: string; pages: SheetPages }>({ documentId, pages: NO_PAGES })
+  const loaded = held.documentId === documentId ? held.pages : NO_PAGES
+  // Replaced with every sheet and every refresh, so that an answer to an earlier one is dropped.
+  const asked = useRef({ documentId, pages: new Set<number>() })
   const ticket = useRef(0)
   const [pageKinds, setPageKinds] = useState<ReadonlyMap<string, PageKinds>>(new Map())
   const kindsHeld = useRef<ReadonlyMap<string, PageKinds>>(new Map())
@@ -194,8 +199,6 @@ export function useSheetTape({
   }, [])
 
   useEffect(() => {
-    asked.current = new Set()
-    setLoaded(new Map())
     kindsHeld.current = new Map()
     setPageKinds(kindsHeld.current)
     clear()
@@ -221,24 +224,32 @@ export function useSheetTape({
 
   const load = useCallback(
     (page: number) => {
-      if (asked.current.has(page)) return
-      asked.current.add(page)
+      if (asked.current.documentId !== documentId) asked.current = { documentId, pages: new Set() }
+      const asks = asked.current
+      if (asks.pages.has(page)) return
+      asks.pages.add(page)
       targets(documentId, page)
-        .then((found) =>
-          setLoaded((current) =>
-            new Map(current).set(page, { targets: found, index: buildSnapIndex(found) })
-          )
-        )
-        .catch(() => asked.current.delete(page))
+        .then((found) => {
+          if (asked.current !== asks) return
+          setHeld((was) => ({
+            documentId,
+            pages: new Map(was.documentId === documentId ? was.pages : NO_PAGES).set(page, {
+              targets: found,
+              index: buildSnapIndex(found),
+            }),
+          }))
+        })
+        .catch(() => asks.pages.delete(page))
     },
     [documentId, targets]
   )
 
   const refresh = useCallback(() => {
-    const pages = [...asked.current]
-    asked.current = new Set()
+    if (asked.current.documentId !== documentId) return
+    const pages = [...asked.current.pages]
+    asked.current = { documentId, pages: new Set() }
     pages.forEach(load)
-  }, [load])
+  }, [documentId, load])
 
   const snap = useCallback(
     (
@@ -311,7 +322,7 @@ export function useSheetTape({
       } catch (error) {
         if (ticket.current !== mine) return
         setAnswer(NO_ANSWER)
-        setPhase(error instanceof TapeRequestError && error.status === 422 ? 'refused' : 'failed')
+        setPhase(error instanceof RequestError && error.status === 422 ? 'refused' : 'failed')
       }
     },
     [documentId, measure, holdKinds, sheetOnly]
@@ -497,6 +508,7 @@ export function useSheetTape({
       kindsOf,
       readKinds,
       load,
+      snap,
       pointer,
       add,
       stretch,
@@ -528,6 +540,7 @@ export function useSheetTape({
       kindsOf,
       readKinds,
       load,
+      snap,
       pointer,
       add,
       stretch,

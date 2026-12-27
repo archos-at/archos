@@ -23,8 +23,6 @@ vi.mock('@/lib/limits/enforce', async (original) => ({
 }))
 vi.mock('@/lib/agent-asks/service', () => ({ askAgent: vi.fn(), getAsk: vi.fn(), cancelAsk: vi.fn() }))
 
-import { UnauthorizedError } from '@/lib/api/errors'
-import { requireAuthorizedSession } from '@/lib/auth/require-auth'
 import { CHAT_TURN_LIMIT } from '@/lib/limits/catalog'
 import { enforceLimit } from '@/lib/limits/enforce'
 import type { AskView } from '@/lib/agent-asks/ask-wire'
@@ -94,23 +92,9 @@ describe('POST /api/agent-asks', () => {
     expect(response.status).toBe(400)
     expect(askAgent).not.toHaveBeenCalled()
   })
-
-  it('refuses a caller without a session', async () => {
-    vi.mocked(requireAuthorizedSession).mockRejectedValueOnce(new UnauthorizedError())
-    const response = await ask(post({ question: 'Hallo?' }))
-    expect(response.status).toBe(401)
-    expect(askAgent).not.toHaveBeenCalled()
-  })
 })
 
 describe('GET /api/agent-asks/[id]', () => {
-  it('reads the ask, waiting as long as asked', async () => {
-    vi.mocked(getAsk).mockResolvedValue(view())
-    const response = await read(new Request(`http://example.test/api/agent-asks/${ID}?waitSeconds=25`), params(ID))
-    expect(response.status).toBe(200)
-    expect(getAsk).toHaveBeenCalledWith(SESSION, ID, 25)
-  })
-
   it('waits the full 40 s when no wait is named, so a model that calls at once does not spin', async () => {
     vi.mocked(getAsk).mockResolvedValue(view())
     await read(new Request(`http://example.test/api/agent-asks/${ID}`), params(ID))

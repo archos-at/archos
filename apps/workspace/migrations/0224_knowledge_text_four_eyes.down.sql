@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0224. ORDER: roll the frontend back first; the newer build writes
 -- `source_origin` on every fetched capture and tells a reviewer that an
 -- uploaded text, or anything fetched through an unreviewed source, needs

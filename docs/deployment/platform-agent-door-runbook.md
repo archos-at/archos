@@ -1,9 +1,5 @@
 # Platform agent door runbook
 
-For platform operators who want their own agent (Claude, Cursor) to work
-the operator console. The decision is ADR-0126; the mechanics are in
-[`../architecture/agent-surface.md`](../architecture/agent-surface.md#the-platform-door-a-second-server).
-
 ## Switch it on, once per environment
 
 1. In the WorkOS dashboard, register `https://<app-host>/api/platform/mcp` as a
@@ -27,30 +23,3 @@ refused with 403.
 ```bash
 claude mcp add --transport http workspace-platform https://<app-host>/api/platform/mcp
 ```
-
-Cursor and Claude Desktop take the same URL as the office door does
-([`../user-guides/connect-your-agent.md`](../user-guides/connect-your-agent.md)).
-To work an office and the console from one client, add both servers; each signs
-in on its own.
-
-## What it can do
-
-The console's operations only (`platform-*`), as the person who signed in. Each
-runs its console route, so the permission decides as in the browser: Platform
-Support's agent reads and its writes come back 403. Fleet-wide writes (models,
-reasoning, retrieval, prices, the norm registry, re-ingest, the kill switch,
-deletes) are marked destructive, so the client asks before each one.
-
-## When it refuses
-
-| Answer | Cause |
-|---|---|
-| 401 `invalid_token` | No token, an expired one, or a token for an office door (`/api/mcp`, `/api/a2a`). Sign in again to this URL |
-| 403 "not a member of the GRID Platform organization" | The person has no platform membership. The organization picked at sign-in does not matter (ADR-0126, amended 2026-11-05) |
-| 403 "not enabled" | `platform-agent-mcp` is off for the GRID Platform organization |
-| 403 "no platform permission" | The person holds no platform role |
-| 503 | WorkOS did not answer, or the platform organization is not provisioned. Retry; then check `PLATFORM_ORG_EXTERNAL_ID` |
-| 429 | The person's agent budget (`mcp-request`), shared with their office door |
-
-Every call is in PostHog (`agent_operation_called`, `door: platform`) and in
-Langfuse (`agent-tool-call`, tag `door:platform`).

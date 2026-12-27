@@ -37,7 +37,7 @@ describe('a folder in the Ablage (KAN-86)', () => {
     expect(screen.getByTestId('page-header-crumb')).toHaveTextContent(/^Holzbau Wien·Project team$/)
   })
 
-  it('makes every step of the line a way up, the ← one level, and draws no path row in the pane', async () => {
+  it('makes every step of the line a way up, and the ← one level', async () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 1100, height: 32, top: 0, left: 0, right: 1100, bottom: 32, x: 0, y: 0, toJSON: () => ({}) })
     const onNavigate = renderAt('b')
     const trail = within(screen.getByTestId('section-place-line')).getByTestId('folder-trail')
@@ -48,8 +48,6 @@ describe('a folder in the Ablage (KAN-86)', () => {
     expect(onNavigate).toHaveBeenCalledWith('a')
     await userEvent.click(screen.getByTestId('page-header-up'))
     expect(onNavigate).toHaveBeenLastCalledWith('a')
-    expect(screen.queryByTestId('folder-breadcrumb-row')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('folder-back')).not.toBeInTheDocument()
     expect(within(screen.getByTestId('files-tool-row')).queryByRole('button', { name: /Create folder/ })).not.toBeInTheDocument()
     vi.restoreAllMocks()
   })

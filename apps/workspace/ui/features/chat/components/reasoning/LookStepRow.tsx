@@ -6,8 +6,6 @@ import { lookStepGroups, type LookStepGroup } from '../../lib/look-steps'
 import { lookGroupRow } from '../../lib/work-list'
 import { WorkRowView } from './WorkList'
 
-export { LookStrip } from './LookStrip'
-
 export const LookStepRow: FC<{ group: LookStepGroup; eager?: boolean }> = ({ group, eager }) => (
   <WorkRowView row={lookGroupRow(group)} eager={eager} />
 )

@@ -13,7 +13,6 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import { cn } from '@/lib/utils'
 import { useDraftFiling } from '../hooks/use-draft-filing'
-import { fetchConversationDraft } from '../lib/document-draft-preview'
 import { CARD_SHELL } from './card-chrome'
 import { ClampedText } from './ClampedText'
 import { DocumentDraftPreviewDialog } from './DocumentDraftPreviewDialog'
@@ -44,7 +43,7 @@ interface DocumentDraftCardProps {
   decisionsMustPersist?: boolean
 }
 
-const CARD_CONTROLS = 'a, button, input, textarea, [role="menu"], [role="menuitem"], [role="dialog"], [role="alertdialog"]'
+const CARD_CONTROLS = 'a, button, input, textarea'
 
 export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
   const { title, path, bytes, version } = props
@@ -57,32 +56,9 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
   const openLabel = filing.personal ? t('cards.documentDraft.personal.open') : t('cards.documentDraft.open')
   const [previewOpen, setPreviewOpen] = useState(false)
   const [saveOpen, setSaveOpen] = useState(false)
-  const [previewContent, setPreviewContent] = useState<string | null>(null)
-  const [previewLoading, setPreviewLoading] = useState(false)
-  const [previewFailed, setPreviewFailed] = useState(false)
-
-  const loadPreview = async () => {
-    if (!conversationId) return
-    setPreviewLoading(true)
-    setPreviewFailed(false)
-    try {
-      const draft = await fetchConversationDraft(conversationId, path)
-      setPreviewContent(draft.content ?? null)
-    } catch {
-      setPreviewFailed(true)
-      setPreviewContent(null)
-    } finally {
-      setPreviewLoading(false)
-    }
-  }
-
-  const openPreview = () => {
-    setPreviewOpen(true)
-    void loadPreview()
-  }
 
   const openFromCard = (event: MouseEvent<HTMLDivElement>) => {
-    if (!(event.target instanceof Element)) return
+    if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return
     if (event.target.closest(CARD_CONTROLS)) return
     if (window.getSelection()?.toString()) return
     if (shownFiled && href && shownDocumentId && projectId) {
@@ -90,7 +66,7 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
     } else if (shownFiled && href) {
       window.location.assign(href)
     } else if (!filing.filedKnown && conversationId) {
-      openPreview()
+      setPreviewOpen(true)
     }
   }
 
@@ -112,8 +88,8 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
     )
   }
 
-  return (
-    <Card data-testid="document-draft-card" onClick={openFromCard} className={cn(CARD_SHELL, 'relative cursor-pointer gap-2 p-5')}>
+  const head = (
+    <>
       <DraftMenu life={life} name={title} filed={shownFiled} onRemoved={() => {}} className="absolute right-2 top-2" />
       <SectionLabel>{t('cards.documentDraft.eyebrow')}</SectionLabel>
 
@@ -122,6 +98,23 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
         <ClampedText className="card-caption font-mono text-muted-foreground">{path}</ClampedText>
         <AuthorshipLine authoredBy="agent" className="mt-0.5" />
       </div>
+    </>
+  )
+
+  if (life.superseded) {
+    return (
+      <Card data-testid="document-draft-card" className={cn(CARD_SHELL, 'relative gap-2 p-5')}>
+        {head}
+        <p className="card-caption text-muted-foreground" data-testid="document-draft-superseded">
+          {t('cards.fileDraft.superseded')}
+        </p>
+      </Card>
+    )
+  }
+
+  return (
+    <Card data-testid="document-draft-card" onClick={openFromCard} className={cn(CARD_SHELL, 'relative cursor-pointer gap-2 p-5')}>
+      {head}
 
       <p className="card-caption flex flex-wrap items-center gap-x-3 text-muted-foreground">
         <AnimatePresence mode="wait" initial={false}>
@@ -137,7 +130,7 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
         </AnimatePresence>
 
         {!filing.filedKnown && conversationId && (
-          <button type="button" className={DRAFT_ACTION} onClick={openPreview}>
+          <button type="button" className={DRAFT_ACTION} onClick={() => setPreviewOpen(true)}>
             {t('cards.documentDraft.preview')}
           </button>
         )}
@@ -218,10 +211,7 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
           path={path}
           version={version}
           bytes={bytes}
-          content={previewContent}
-          loading={previewLoading}
-          failed={previewFailed}
-          onRetry={() => void loadPreview()}
+          conversationId={conversationId}
         />
       )}
     </Card>

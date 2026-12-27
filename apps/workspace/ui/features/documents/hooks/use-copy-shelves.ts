@@ -11,20 +11,28 @@ import type { FolderCreate } from '../components/folder-picker-create'
 import { shelfFoldersUrl } from '../lib/copy-shelf'
 import { shelfRefusalOf } from '../lib/move-refusal'
 
-export function useCopyTargets(enabled: boolean): { targets: readonly CopyTargetOption[] | null } {
+export interface CopyTargets {
+  targets: readonly CopyTargetOption[] | null
+  failed: boolean
+  retry: () => void
+}
+
+export function useCopyTargets(enabled: boolean): CopyTargets {
   const [targets, setTargets] = useState<readonly CopyTargetOption[] | null>(null)
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled || failed) return
     let live = true
     fetchCopyTargets().then(
       (list) => live && setTargets(list.targets),
-      () => live && setTargets([])
+      () => live && setFailed(true)
     )
     return () => {
       live = false
     }
-  }, [enabled])
-  return { targets }
+  }, [enabled, failed])
+  const retry = useCallback(() => setFailed(false), [])
+  return { targets, failed, retry }
 }
 
 export interface ShelfFolders {
@@ -67,10 +75,10 @@ export function useShelfFolders(target: CopyTarget | null): ShelfFolders | null 
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, ...(parentId ? { parentId } : {}) }),
-      })
-      if (!response.ok) {
+      }).catch(() => null)
+      if (!response?.ok) {
         const parent = parentId ? (state.folders.find((folder) => folder.id === parentId)?.name ?? '') : t('folders.allFiles')
-        toast.error((await shelfRefusalOf(response)) === 'nameTaken' ? t('folders.nameTaken', { name, parent }) : t('workspace.createFolderError'))
+        toast.error(response && (await shelfRefusalOf(response)) === 'nameTaken' ? t('folders.nameTaken', { name, parent }) : t('workspace.createFolderError'))
         return null
       }
       const { folder } = (await response.json()) as { folder: FolderItem }

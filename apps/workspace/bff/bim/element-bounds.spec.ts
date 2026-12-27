@@ -1,5 +1,5 @@
-// @disk-inputs: tests/fixtures/ifc/sample-building-geometry.ifc
 /** @vitest-environment node */
+// @disk-inputs: tests/fixtures/ifc/sample-building-geometry.ifc
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'

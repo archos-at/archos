@@ -12,7 +12,7 @@ import {
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ArrowLeft, FolderOpen, ListTodo, Mail } from 'lucide-react'
+import { ArrowLeft, FolderOpen, Mail, Milestone } from 'lucide-react'
 
 import { PageHeader } from '@/components/ui/page-header'
 import { useTranslations } from '@/i18n'
@@ -21,7 +21,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { useInboundMailWaitingShown } from '@/hooks/use-inbound-mail-waiting'
 import { PHONE_QUERY } from '@/hooks/use-is-mobile'
 import { useMediaQuery } from '@/hooks/use-media-query'
-import { phoneBackTarget } from './phone-back'
+import { PhoneBarActions } from './phone-bar-actions'
 import { SectionNav, type SectionNavItem } from './section-nav'
 import { SECTION_CONTENT_WIDTH, SECTION_HEADER_CLASS } from './section-layout'
 import { SectionToolRowScope } from './section-tool-row'
@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils'
 
 const PROJECT_SECTION_KEYS = [
   'files',
+  'open-points',
   'automation',
   'referenzen',
   'settings',
@@ -46,15 +47,28 @@ type ProjectChromeSection = (typeof PROJECT_SECTION_KEYS)[number]
 
 const PROJECT_SECTION_KEY_SET: ReadonlySet<string> = new Set(PROJECT_SECTION_KEYS)
 
-const FILL_SECTIONS: ReadonlySet<ProjectChromeSection> = new Set(['files', 'automation'])
+const FILL_SECTIONS: ReadonlySet<ProjectChromeSection> = new Set(['files', 'open-points', 'automation'])
+
+/** Sections whose head is a shelf's: one tool row under the title, for the search and the page's actions. */
+const SHELF_SECTIONS: ReadonlySet<string> = new Set(['files', 'open-points'])
+
+/** Sections with places of their own (`ProjectSectionTabs`): the slot holds their height before they arrive. */
+const TABBED_SECTIONS: ReadonlyMap<string, string> = new Map([
+  ['automation', 'min-h-10 pointer-coarse:min-h-11'],
+  ['settings', 'min-h-10 pointer-coarse:min-h-14'],
+])
 
 const SUBTITLE_SECTIONS: ReadonlySet<ProjectChromeSection> = new Set(['knowledge', 'intake', 'setup'])
 
 const BARE_SECTIONS: ReadonlySet<string> = new Set(['setup', 'checks'])
 
-const RETURN_TARGET_SECTIONS: ReadonlySet<ProjectChromeSection> = new Set(['members', 'model'])
+/** Sections whose title is not a project section's own: the team and the model are named as the menu names them. */
+const TITLED_APART: ReadonlyMap<ProjectChromeSection, string> = new Map([
+  ['members', 'projectTeam'],
+  ['model', 'sections.model'],
+])
 
-const SUBPAGES = ['files/mail', 'files/open-points'] as const
+const SUBPAGES = ['files/mail', 'files/decisions'] as const
 type Subpage = (typeof SUBPAGES)[number]
 const SUBPAGE_SET: ReadonlySet<string> = new Set(SUBPAGES)
 
@@ -63,8 +77,6 @@ function subpageOf(pathname: string): Subpage | null {
   const key = `${parts[3] ?? ''}/${parts[4] ?? ''}`
   return SUBPAGE_SET.has(key) ? (key as Subpage) : null
 }
-
-export { SECTION_CONTENT_WIDTH, SECTION_HEADER_CLASS, SECTION_READING_COLUMN } from './section-layout'
 
 const ActionsContext = createContext<(node: ReactNode, onTitleLine?: boolean) => void>(() => {})
 
@@ -91,10 +103,6 @@ export {
 
 function isProjectChromeSection(segment: string): segment is ProjectChromeSection {
   return PROJECT_SECTION_KEY_SET.has(segment)
-}
-
-export function framesProjectPage(pathname: string, projectId: string): boolean {
-  return !isProjectChatPath(pathname, projectId) && !BARE_SECTIONS.has(projectSectionSegment(pathname))
 }
 
 function isProjectChatPath(pathname: string, projectId: string): boolean {
@@ -144,18 +152,7 @@ export function ProjectSectionBack({ href, to }: SectionBack): null {
 
 
 
-export function SectionActionsInline({ children }: { children: ReactNode }): JSX.Element {
-  const [actions, setActionsNode] = useState<ReactNode>(null)
-  const setActions = useCallback((node: ReactNode) => setActionsNode(node), [])
-  return (
-    <ActionsContext.Provider value={setActions}>
-      {actions && <div data-testid="section-actions-inline">{actions}</div>}
-      {children}
-    </ActionsContext.Provider>
-  )
-}
-
-function FilesTabs({ projectId, inboundMail, pathname }: { projectId: string; inboundMail: boolean; pathname: string }): JSX.Element {
+function FilesTabs({ projectId, inboundMail, decisions, pathname }: { projectId: string; inboundMail: boolean; decisions: boolean; pathname: string }): JSX.Element {
   const t = useTranslations(navCopy)
   const tFiles = useTranslations(filesCopy)
   const waiting = useInboundMailWaitingShown(inboundMail ? projectId : null)
@@ -175,7 +172,7 @@ function FilesTabs({ projectId, inboundMail, pathname }: { projectId: string; in
           },
         ]
       : []),
-    { key: 'open-points', href: `${base}/open-points`, icon: ListTodo, label: t('subpages.files/open-points.title') },
+    ...(decisions ? [{ key: 'decisions', href: `${base}/decisions`, icon: Milestone, label: t('subpages.files/decisions.title') }] : []),
   ]
   return (
     <SectionNav
@@ -186,7 +183,7 @@ function FilesTabs({ projectId, inboundMail, pathname }: { projectId: string; in
       orientation="tabs"
       pathname={pathname}
       words
-      compactOnPhone
+      wordsOnPhone
       data-testid="files-tabs"
     />
   )
@@ -198,12 +195,14 @@ export function ProjectSectionFrame({
   children,
   pathname: pathnameOverride,
   inboundMail = false,
+  decisions = false,
 }: {
   projectId: string
   projectName: string
   children: ReactNode
   pathname?: string
   inboundMail?: boolean
+  decisions?: boolean
 }): JSX.Element {
   const currentPathname = usePathname()
   const pathname = pathnameOverride ?? currentPathname ?? ''
@@ -221,30 +220,27 @@ export function ProjectSectionFrame({
 
   const segment = projectSectionSegment(pathname)
   if (BARE_SECTIONS.has(segment)) {
-    return <div className="h-full min-h-0">{children}</div>
+    return <div className="page-slot h-full min-h-0">{children}</div>
   }
   const known = isProjectChromeSection(segment)
   const sectionLabel = !known
     ? projectName
-    : RETURN_TARGET_SECTIONS.has(segment)
-      ? t(`returnTargets.${segment}`)
-      : t(`sections.${segment}`)
+    : t(TITLED_APART.get(segment) ?? `sections.${segment}`)
   const files = segment === 'files'
+  const shelf = SHELF_SECTIONS.has(segment)
   const sectionSubtitle = known && SUBTITLE_SECTIONS.has(segment) ? t(`sectionSubtitles.${segment}`) : undefined
   const fill = known && FILL_SECTIONS.has(segment)
   const subpage = subpageOf(pathname)
-  const shellBack = phoneBackTarget(pathname, projectId)
-  const back = pageBack ?? (shellBack && { href: shellBack.href, to: t(`sections.${shellBack.sectionKey}`) })
   const allFiles = files && (subpage ?? 'files/all') === 'files/all'
+  const hasFolders = allFiles || subpage === 'files/decisions'
   const opened = files && pathname.split('/').filter(Boolean).length > 5
   const projectStep = <span className="max-w-[16rem] shrink-0 truncate" title={projectName}>{projectName}</span>
-  const backClassName = pageBack ? 'hidden phone:flex' : 'md:hidden'
-  const backLink = back && (
+  const backLink = pageBack && (
     <Link
-      href={back.href}
-      aria-label={t('backTo', { label: back.to })}
+      href={pageBack.href}
+      aria-label={t('backTo', { label: pageBack.to })}
       data-testid="page-header-back"
-      className={cn('text-foreground active:bg-desk -ml-3 -mr-2 flex size-11 items-center justify-center rounded-control', pageBack ? 'phone:flex hidden' : 'md:hidden')}
+      className={cn('text-foreground active:bg-desk -ml-3 -mr-2 flex size-11 items-center justify-center rounded-control phone:flex hidden')}
     >
       <ArrowLeft className="size-4" aria-hidden />
     </Link>
@@ -252,45 +248,42 @@ export function ProjectSectionFrame({
 
   return (
     <BackContext.Provider value={setPageBack}>
-    <PlaceContext.Provider value={allFiles ? setPlace : null}>
+    <PlaceContext.Provider value={hasFolders ? setPlace : null}>
     <ActionsContext.Provider value={setActions}>
     <TabsSlotContext.Provider value={tabsSlot}>
-    <SectionToolRowScope enabled={files && !phone}>
+    <SectionToolRowScope enabled={shelf && !phone}>
       <div className="@container/section flex h-full min-h-0 flex-col">
-        {/* Every section's head is the design system's content container (1280px, 32px margins, `listing-container`),
-            centred with it from a 1440px section, and so is every section's page: the title stands on the content's
-            left edge on every page. Only Dateien had it; the Übersicht's title stood at the screen's edge over a page
-            centred at 1152px (review of 2026-11-11). The band and its rule run the section's width. */}
-        {files ? (
+        {/* One content container for every section's head and page, so the title stands on the content's left edge. */}
+        {shelf ? (
           <ShelfHead
             crumb={[projectName, t('projectTeam')]}
-            title={phone && opened && subpage ? t(`subpages.${subpage}.title`) : t('sections.files')}
-            place={allFiles ? placeState : null}
+            title={phone && opened && subpage ? t(`subpages.${subpage}.title`) : sectionLabel}
+            place={hasFolders ? placeState : null}
             phone={phone}
             tools={actions}
             toolsPending={allFiles}
             toolsAtEnd={actionsOnTitle}
-            places={<FilesTabs projectId={projectId} inboundMail={inboundMail} pathname={pathname} />}
+            places={files && (inboundMail || decisions) ? <FilesTabs projectId={projectId} inboundMail={inboundMail} decisions={decisions} pathname={pathname} /> : undefined}
             placesOnPhone={!opened}
             titleStart={backLink}
-            titleStartClassName={backClassName}
           />
         ) : (
-        <div className={cn(SECTION_HEADER_CLASS, 'phone:pt-3', SECTION_CONTENT_WIDTH)}>
+        <div data-titled-above="" className={cn(SECTION_HEADER_CLASS, SECTION_CONTENT_WIDTH)}>
           <PageHeader
             title={sectionLabel}
             crumb={known && !phone ? projectStep : undefined}
             crumbClassName={phone ? 'text-[13px] leading-5' : 'max-md:hidden'}
             subtitle={sectionSubtitle}
-            titleStartClassName={backClassName}
             titleStart={backLink}
-            action={actions}
+            titleOnPhone={pageBack !== null}
+            action={phone ? undefined : actions}
           />
+          {phone && actions && <PhoneBarActions>{actions}</PhoneBarActions>}
           {/* Another section's own places (`ProjectSectionTabs`), where Dateien's stand; nothing where it has none. */}
-          <div ref={setTabsSlot} className="-mb-2 mt-6 min-w-0 empty:hidden phone:mt-4" data-testid="section-tabs-slot" />
+          <div ref={setTabsSlot} className={cn('-mb-2 mt-6 min-w-0 max-md:mt-0', TABBED_SECTIONS.get(segment) ?? 'empty:hidden')} data-testid="section-tabs-slot" />
         </div>
         )}
-        <div className={cn('min-h-0 flex-1', fill ? 'overflow-hidden pt-px' : 'overflow-y-auto')}>{children}</div>
+        <div className={cn('page-slot min-h-0 flex-1', fill ? 'overflow-hidden pt-px' : 'overflow-y-auto')}>{children}</div>
       </div>
     </SectionToolRowScope>
     </TabsSlotContext.Provider>

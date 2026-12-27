@@ -4,8 +4,7 @@
  * One operator alone on dev (migration 0233, `./single-operator.ts`) against a
  * REAL Postgres, through the service the route and the door both call:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/base-knowledge/platform/single-operator.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/platform/single-operator.integration.spec.ts
  *
  * Unset (prod, the default) the author of a request citing a page they pasted
  * is refused twice, as before: their own verdict (four eyes) and their approval
@@ -115,7 +114,9 @@ describe.skipIf(!url)('one operator alone on a deployment that says so (migratio
     wire = await import('./wire')
   })
 
-  beforeEach(() => audit.record.mockClear())
+  beforeEach(() => {
+    audit.record.mockClear()
+  })
   afterEach(() => vi.unstubAllEnvs())
 
   it('unset, refuses the author’s own verdict and their approval alone, as before (prod)', async () => {

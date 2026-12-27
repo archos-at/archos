@@ -135,70 +135,52 @@ function BrowserWrittenMemoryCard({
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
-      {/* NOTHING TO PRESS when the answer could not be kept (`canDecide`): the
-          proposal still reads — this is what the run wants remembered — but a
-          Yes here would write the note and then forget it had. The write
-          de-duplicates (`createProjectMemoryItem` refreshes an existing note
-          instead of adding a second), so a repeat is not a second row, but the
-          card would still ask again after a reload. It is asked again where
-          the answer has a home, which is the thread. */}
+      {/* Nothing to press where the answer could not be kept. */}
       {canDecide && (
-        <>
-          {/* BUSY, NOT DISABLED, while a save is in flight. `disabled` on the
-              button the reader just pressed dropped their focus to <body> and
-              dimmed the whole row; `aria-disabled` keeps the focus where it
-              is, the handlers ignore a second press, and the pressed button
-              says what it is doing in a label slot as wide as either label
-              (`StackedLabel`), so nothing beside it moves.
-
-              One decision row (card-chrome `DECISION_ROW`): the org-wide Yes
-              first, then the project-only way in when a project is in scope,
-              then No. */}
-          <div className={DECISION_ROW}>
-            <p className="text-sm text-muted-foreground sm:mr-auto">{t('memoryProposal.prompt')}</p>
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleSaveOrg}
-              aria-disabled={isSubmitting || undefined}
-              aria-busy={(isSubmitting && savingTo === 'org') || undefined}
-              className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default')}
-            >
-              <StackedLabel
-                busy={isSubmitting && savingTo === 'org'}
-                idle={t('memoryProposal.yes')}
-                working={t('memoryProposal.saving')}
-              />
-            </Button>
-            {projectId && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={handleSaveProject}
-                aria-disabled={isSubmitting || undefined}
-                aria-busy={(isSubmitting && savingTo === 'project') || undefined}
-                className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default')}
-              >
-                <StackedLabel
-                  busy={isSubmitting && savingTo === 'project'}
-                  idle={t('memoryProposal.saveToProject')}
-                  working={t('memoryProposal.saving')}
-                />
-              </Button>
-            )}
+        <div className={DECISION_ROW}>
+          <p className="text-sm text-muted-foreground sm:mr-auto">{t('memoryProposal.prompt')}</p>
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleSaveOrg}
+            aria-disabled={isSubmitting || undefined}
+            aria-busy={(isSubmitting && savingTo === 'org') || undefined}
+            className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default')}
+          >
+            <StackedLabel
+              busy={isSubmitting && savingTo === 'org'}
+              idle={t('memoryProposal.yes')}
+              working={t('memoryProposal.saving')}
+            />
+          </Button>
+          {projectId && (
             <Button
               type="button"
               variant="secondary"
               size="sm"
-              onClick={handleDismiss}
+              onClick={handleSaveProject}
               aria-disabled={isSubmitting || undefined}
-              className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default aria-disabled:opacity-50')}
+              aria-busy={(isSubmitting && savingTo === 'project') || undefined}
+              className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default')}
             >
-              {t('memoryProposal.no')}
+              <StackedLabel
+                busy={isSubmitting && savingTo === 'project'}
+                idle={t('memoryProposal.saveToProject')}
+                working={t('memoryProposal.saving')}
+              />
             </Button>
-          </div>
-        </>
+          )}
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={handleDismiss}
+            aria-disabled={isSubmitting || undefined}
+            className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default aria-disabled:opacity-50')}
+          >
+            {t('memoryProposal.no')}
+          </Button>
+        </div>
       )}
     </ProposalShell>
   )

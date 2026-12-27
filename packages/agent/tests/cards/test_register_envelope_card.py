@@ -10,7 +10,6 @@ from jsonschema import Draft202012Validator
 from jsonschema import FormatChecker
 
 import agent.project_context as pc
-from agent.cards.catalog import render_card_details
 from agent.cards.model_cards import REFUSED_CONFINED
 from agent.cards.model_cards import register_answer_card
 from agent.cards.model_cards import validate_model_card
@@ -36,7 +35,7 @@ PATCH = {
     "type": "project_profile_patch",
     "title": "Projektkontext aktualisieren: Gebäudeklasse",
     "rationale": "Laut Einreichplan ist das Gebäude GK4.",
-    "patch": [{"op": "add", "path": "/facts/gebaeudeklasse", "value": "GK4"}],
+    "patch": [{"op": "add", "path": "/facts/building_class@bldg1", "value": 4}],
     "preview": [{"label": "Gebäudeklasse", "before": "GK3", "after": "GK4"}],
 }
 SECOND_PATCH = {
@@ -220,6 +219,3 @@ class TestTheIdIsNeverTheModels:
 
         (card,) = registry.snapshot()
         assert "proposal_id" not in card
-
-    def test_the_shape_the_model_is_taught_has_no_such_field(self):
-        assert "proposal_id" not in render_card_details(["project_profile_patch"])

@@ -23,7 +23,6 @@ describe('File Upload Configuration', () => {
     test('uses default max size when env var not set', () => {
       const config = buildFileUploadConfig()
 
-      expect(config.maxTotalSizeMB).toBe(100)
       expect(config.maxFileSize).toBe(100 * 1_000_000)
       expect(config.maxTotalSize).toBe(100 * 1_000_000)
     })
@@ -32,12 +31,6 @@ describe('File Upload Configuration', () => {
       const config = buildFileUploadConfig()
 
       expect(config.maxFileCount).toBe(10)
-    })
-
-    test('uses default file expiration check interval (0) when env var not set', () => {
-      const config = buildFileUploadConfig()
-
-      expect(config.fileExpirationCheckIntervalHours).toBe(0)
     })
 
     test('builds correct MIME types from default extensions', () => {
@@ -172,7 +165,6 @@ describe('File Upload Configuration', () => {
 
       const config = buildFileUploadConfig()
 
-      expect(config.maxTotalSizeMB).toBe(50)
       expect(config.maxFileSize).toBe(50 * 1_000_000)
       expect(config.maxTotalSize).toBe(50 * 1_000_000)
     })
@@ -185,14 +177,6 @@ describe('File Upload Configuration', () => {
       expect(config.maxFileCount).toBe(5)
     })
 
-    test('FILE_EXPIRATION_CHECK_INTERVAL_HOURS overrides default', () => {
-      vi.stubEnv('FILE_EXPIRATION_CHECK_INTERVAL_HOURS', '12')
-
-      const config = buildFileUploadConfig()
-
-      expect(config.fileExpirationCheckIntervalHours).toBe(12)
-    })
-
     test('all env vars can be set together', () => {
       vi.stubEnv('FILE_UPLOAD_ACCEPTED_TYPES', '.pdf,.txt')
       vi.stubEnv('FILE_UPLOAD_MAX_SIZE_MB', '25')
@@ -201,7 +185,6 @@ describe('File Upload Configuration', () => {
       const config = buildFileUploadConfig()
 
       expect(config.acceptedTypes).toBe('.pdf,.txt,.ifc,.ifczip,.bcfzip,.bcf')
-      expect(config.maxTotalSizeMB).toBe(25)
       expect(config.maxFileSize).toBe(25 * 1_000_000)
       expect(config.maxFileCount).toBe(3)
       expect(config.acceptedMimeTypes).toContain('application/pdf')
@@ -227,7 +210,7 @@ describe('File Upload Configuration', () => {
 
       const config = buildFileUploadConfig()
 
-      expect(config.maxTotalSizeMB).toBe(100) // Default
+      expect(config.maxTotalSize).toBe(100 * 1_000_000) // Default
     })
 
     test('handles invalid number for max file count (falls back to default)', () => {
@@ -279,7 +262,6 @@ describe('an organization upload limit', () => {
     const config = getFileUploadConfigFromEnv({}, { maxFileSizeBytes: 200 * 1_000_000 })
     expect(config.maxFileSize).toBe(200 * 1_000_000)
     expect(config.maxTotalSize).toBe(200 * 1_000_000)
-    expect(config.maxTotalSizeMB).toBe(200)
   })
 
   test('leaves the IFC ceiling alone', () => {

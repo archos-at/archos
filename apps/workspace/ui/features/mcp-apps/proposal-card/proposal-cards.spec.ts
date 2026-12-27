@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import { AGENT_KIND } from '@/lib/agent-kind'
@@ -34,5 +35,9 @@ describe('cardOfProposal', () => {
     expect(cardOfProposal(operation('drawing-calibration-set'), TITLES)).toEqual({
       kind: 'not-drawn',
     })
+  })
+
+  it('leaves a call to a connector to the workspace, whose card shows where it goes and what is sent', () => {
+    expect(cardOfProposal(operation('connector-call'), TITLES)).toEqual({ kind: 'connector-call' })
   })
 })

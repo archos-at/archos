@@ -233,9 +233,9 @@ SCORE_DEFINITIONS: tuple[ScoreDefinition, ...] = (
     ScoreDefinition(
         "confidence-judged-level",
         "CATEGORICAL",
-        "The level the answer check derived from its findings (ADR-0197): low with a contradicted finding, "
-        "medium with any other, high with none; before the quote gate, the law gate and the self-report. Not "
-        "written when the check was unavailable or the answer graded nothing.",
+        "The level the answer check derived from its findings (ADR-0197): low with a contradicted finding, medium "
+        "with an unproven one, high when what was checked held; before the quote gate, the law gate and the "
+        "self-report. Not written when the check was unavailable or found nothing it could hold against a source.",
         categories=("low", "medium", "high"),
     ),
     ScoreDefinition(
@@ -259,6 +259,20 @@ SCORE_DEFINITIONS: tuple[ScoreDefinition, ...] = (
         "How many statements of what a regulation requires, allows or forbids the answer made without a "
         "citation and with no passage in the evidence stating it (ADR-0197). Written with "
         "confidence-judged-level.",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "confidence-findings-uncovered",
+        "NUMERIC",
+        "How many statements that something is absent or complete the answer made although what was read does not "
+        "cover them: a document that was not opened, a call that did not run. Holds the level at medium.",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "confidence-findings-omitted",
+        "NUMERIC",
+        "How many statements hold but leave out a condition their passage sets. A note beside the level, which it "
+        "does not lower.",
         min_value=0,
     ),
     ScoreDefinition(
@@ -442,18 +456,16 @@ def work_report_scores(result: Any) -> list[RuntimeScore]:
 def answer_check_scores(
     level: str | None, open_points: Sequence[str] = (), findings: Sequence[tuple[str, str]] = ()
 ) -> list[RuntimeScore]:
-    if level is None:
-        return [_boolean("confidence-judge-unavailable", True)]
     named = RuntimeScore(
         "confidence-open-points", float(len(open_points)), comment="; ".join(open_points)[:500] or None
     )
     counts = []
-    for kind in ("contradicted", "source_silent", "law_uncited"):
+    for kind in ("contradicted", "source_silent", "law_uncited", "uncovered", "omitted"):
         statements = [statement for found, statement in findings if found == kind]
         name = f"confidence-findings-{kind.replace('_', '-')}"
         counts.append(RuntimeScore(name, float(len(statements)), comment="; ".join(statements)[:500] or None))
-    judged = RuntimeScore("confidence-judged-level", level)
-    return [_boolean("confidence-judge-unavailable", False), judged, named, *counts]
+    judged = [RuntimeScore("confidence-judged-level", level)] if level is not None else []
+    return [_boolean("confidence-judge-unavailable", False), *judged, named, *counts]
 
 
 def answer_check_unavailable_scores(reason: dict[str, Any]) -> list[RuntimeScore]:
@@ -467,7 +479,10 @@ def answer_check_unavailable_scores(reason: dict[str, Any]) -> list[RuntimeScore
     ]
     comment = "; ".join(fact for fact in facts if fact) or None
     metadata = {key: value for key, value in reason.items() if key != "cause"}
-    return [RuntimeScore("confidence-judge-unavailable-reason", reason["cause"], comment=comment, metadata=metadata)]
+    return [
+        _boolean("confidence-judge-unavailable", True),
+        RuntimeScore("confidence-judge-unavailable-reason", reason["cause"], comment=comment, metadata=metadata),
+    ]
 
 
 def dropped_citation_scores(dropped: int) -> list[RuntimeScore]:
@@ -528,10 +543,6 @@ def _credentials() -> tuple[str, str, str] | None:
     if not (host and public_key and secret_key):
         return None
     return host, public_key, secret_key
-
-
-def scores_enabled() -> bool:
-    return _credentials() is not None
 
 
 def score_body(score: RuntimeScore, *, trace_id: str, writer: str, environment: str | None) -> dict[str, Any]:

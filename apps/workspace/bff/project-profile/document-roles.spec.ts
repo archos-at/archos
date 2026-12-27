@@ -1,36 +1,15 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
   DOCUMENT_ROLES,
-  canonicalDocumentRole,
   DOCUMENT_ROLE_DEFINITIONS,
-  isDocumentRole,
   isScopeInstanceValid,
-  LEGACY_DOCUMENT_ROLES,
   recommendedRoles,
 } from './document-roles'
-
-describe('roles written before the English names', () => {
-  it('maps every legacy role onto a role of the vocabulary and leaves the rest alone', () => {
-    for (const [legacy, mapped] of Object.entries(LEGACY_DOCUMENT_ROLES)) {
-      expect(isDocumentRole(mapped), legacy).toBe(true)
-      expect(canonicalDocumentRole(legacy)).toBe(mapped)
-    }
-    expect(Object.keys(LEGACY_DOCUMENT_ROLES)).toHaveLength(DOCUMENT_ROLES.length)
-    expect(canonicalDocumentRole('site_plan')).toBe('site_plan')
-    expect(canonicalDocumentRole('nonsense')).toBe('nonsense')
-    expect(canonicalDocumentRole(7)).toBe(7)
-  })
-})
 
 describe('the role registry', () => {
   it('covers exactly the declared vocabulary, in the same order', () => {
     expect(DOCUMENT_ROLE_DEFINITIONS.map((d) => d.role)).toEqual([...DOCUMENT_ROLES])
-  })
-
-  it('gives every role a non-empty German label', () => {
-    for (const definition of DOCUMENT_ROLE_DEFINITIONS) {
-      expect(definition.label.trim(), definition.role).not.toBe('')
-    }
   })
 })
 

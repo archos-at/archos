@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: bff/inbound-mail/__fixtures__/forwards/15-outlook-forward-as-attachment-rfc822.eml
 
 import { readFileSync } from 'node:fs'

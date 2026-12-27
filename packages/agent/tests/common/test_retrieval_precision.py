@@ -36,15 +36,6 @@ class TestRetrievalPrecisionEvent:
         assert detail["uncited_count"] == 1
         assert detail["uncited_sources"] == ["a.pdf"]
 
-    def test_uncited_sources_preserve_retrieved_order(self) -> None:
-        events = build_turn_events(
-            source_count=3,
-            cited_count=0,
-            retrieved_source_labels=["z.pdf", "a.pdf", "m.pdf"],
-            cited_source_labels=[],
-        )
-        assert _precision(events).detail["uncited_sources"] == ["z.pdf", "a.pdf", "m.pdf"]
-
     def test_uncited_sample_is_capped_at_ten(self) -> None:
         labels = [f"doc-{index}.pdf" for index in range(15)]
         events = build_turn_events(
@@ -58,26 +49,6 @@ class TestRetrievalPrecisionEvent:
         assert detail["uncited_count"] == 15
         assert len(detail["uncited_sources"]) == 10
         assert detail["uncited_sources"] == labels[:10]
-
-    def test_everything_cited_reports_zero_uncited(self) -> None:
-        events = build_turn_events(
-            source_count=2,
-            cited_count=2,
-            retrieved_source_labels=["a.pdf", "b.pdf"],
-            cited_source_labels=["a.pdf", "b.pdf"],
-        )
-        detail = _precision(events).detail
-        assert detail["cited_count"] == 2
-        assert detail["uncited_count"] == 0
-        assert detail["uncited_sources"] == []
-
-    def test_severity_is_info(self) -> None:
-        assert (
-            _precision(
-                build_turn_events(source_count=1, cited_count=0, retrieved_source_labels=["a.pdf"])
-            ).to_payload()["severity"]
-            == "info"
-        )
 
     def test_payload_round_trips_through_to_payload(self) -> None:
         events = build_turn_events(

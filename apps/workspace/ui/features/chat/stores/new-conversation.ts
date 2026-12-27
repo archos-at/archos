@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from 'uuid'
 import type { Conversation } from '../types'
-import { markConversationMinted } from '../lib/conversation-on-server'
+import { markConversationMinted } from '../conversation-on-server'
 
 const mintConversationId = (): string => {
   const id = `s_${uuidv4().replace(/-/g, '_')}`

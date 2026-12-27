@@ -1,6 +1,6 @@
 import type { CmsPost, MediaFile } from './post-model';
 
-export const FRESH_MS = 60_000;
+export const FRESH_MS = 10_000;
 const TIMEOUT_MS = 5_000;
 
 export interface CmsSettings {
@@ -41,30 +41,42 @@ export async function fetchCmsPosts(settings: CmsSettings, fetchImpl: typeof fet
   return body.docs;
 }
 
+/** Answers with its copy and loads the next behind it; `current` and `invalidate` wait for the load, a failed one keeps the copy. */
 export function swrCache<T>(load: () => Promise<T>, freshMs: number, now: () => number = Date.now) {
   let value: { data: T; at: number } | undefined;
   let pending: Promise<T> | undefined;
+  let invalidated = false;
   const refresh = () => {
-    pending ??= load()
+    if (pending) return pending;
+    const loading: Promise<T> = load()
       .then((data) => {
-        value = { data, at: now() };
+        if (pending === loading) value = { data, at: now() };
         return data;
       })
       .finally(() => {
-        pending = undefined;
+        if (pending === loading) pending = undefined;
       });
-    return pending;
+    pending = loading;
+    return loading;
   };
   return {
-    async get(): Promise<T> {
+    async get({ current = false } = {}): Promise<T> {
       if (!value) return refresh();
-      if (now() - value.at >= freshMs) {
-        refresh().catch((error: unknown) => console.error(`cms: refresh failed, serving the last good copy: ${String(error)}`));
-      }
-      return value.data;
+      const { data, at } = value;
+      if (!invalidated && now() - at < freshMs) return data;
+      const wait = current || invalidated;
+      const next = refresh().catch((error: unknown) => {
+        console.error(`cms: refresh failed, serving the last good copy: ${String(error)}`);
+        return data;
+      });
+      if (!wait) return data;
+      const latest = await next;
+      invalidated = false;
+      return latest;
     },
     invalidate() {
-      if (value) value = { ...value, at: Number.NEGATIVE_INFINITY };
+      invalidated = true;
+      pending = undefined;
     },
   };
 }
@@ -72,13 +84,13 @@ export function swrCache<T>(load: () => Promise<T>, freshMs: number, now: () => 
 let cache: ReturnType<typeof swrCache<CmsPost[]>> | undefined;
 let cachedFor: string | undefined;
 
-export function getCmsPosts(settings: CmsSettings): Promise<CmsPost[]> {
+export function getCmsPosts(settings: CmsSettings, options?: { current?: boolean }): Promise<CmsPost[]> {
   const key = `${settings.url}|${settings.apiKey}`;
   if (!cache || cachedFor !== key) {
     cache = swrCache(() => fetchCmsPosts(settings), FRESH_MS);
     cachedFor = key;
   }
-  return cache.get();
+  return cache.get(options);
 }
 
 export function invalidateCmsPosts(): void {

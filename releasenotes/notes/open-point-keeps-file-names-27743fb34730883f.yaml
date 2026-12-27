@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-22
+fixes:
+  - >
+    When you hand an answer over as an open point, file names such as
+    Floor_Plan_GF_Index_B.pdf keep their underscores in the prefilled text.
+    Only the answer's bold, italics and code marks are dropped.

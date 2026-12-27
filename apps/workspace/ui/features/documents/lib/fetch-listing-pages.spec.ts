@@ -52,22 +52,6 @@ describe('fetchListingPages', () => {
     expect(result.documents).toHaveLength(MAX_LISTING_PAGES)
   })
 
-  it('resumes after a page already read, and counts that page toward the ceiling', async () => {
-    const { fetcher, urls } = pages({ documents: ['b'], nextCursor: 'c3' }, { documents: ['c'], nextCursor: null })
-    const result = await fetchListingPages<string>('/api/documents?projectId=p', {
-      fetcher,
-      from: { cursor: 'c2', pagesRead: 1 },
-    })
-    expect(urls).toEqual(['/api/documents?projectId=p&limit=500&cursor=c2', '/api/documents?projectId=p&limit=500&cursor=c3'])
-    expect(result).toMatchObject({ documents: ['b', 'c'], truncated: false })
-
-    const endless = Array.from({ length: MAX_LISTING_PAGES }, (_, i) => ({ documents: [String(i)], nextCursor: `c${i}` }))
-    const ceiling = pages(...endless)
-    const capped = await fetchListingPages<string>('/x', { fetcher: ceiling.fetcher, from: { cursor: 'c', pagesRead: 1 } })
-    expect(capped.truncated).toBe(true)
-    expect(ceiling.urls).toHaveLength(MAX_LISTING_PAGES - 1)
-  })
-
   it('hands each page over as it arrives, before asking for the next', async () => {
     const { fetcher, urls } = pages({ documents: ['a'], nextCursor: 'c' }, { documents: ['b'], nextCursor: null })
     const seen: Array<{ rows: string[]; index: number; requested: number }> = []

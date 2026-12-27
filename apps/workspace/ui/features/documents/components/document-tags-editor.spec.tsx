@@ -33,6 +33,20 @@ describe('DocumentTagsEditor', () => {
     })
   })
 
+  it('drops what was typed on Escape, even when it stands for one tag', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(okResponse)
+
+    render(<DocumentTagsEditor fileId="doc-1" initialTags={['Grundriss']} />)
+
+    const input = screen.getByRole('textbox', { name: /add tag/i })
+    await user.type(input, 'schall{Escape}')
+
+    expect(input).not.toHaveFocus()
+    expect(input).toHaveValue('')
+    expect(tagsCall(fetchMock)).toBeUndefined()
+  })
+
   it('offers vocabulary suggestions while typing and adds one on click', async () => {
     const user = userEvent.setup()
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(okResponse)

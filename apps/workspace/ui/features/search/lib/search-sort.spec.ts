@@ -3,16 +3,15 @@
  */
 import { describe, expect, it } from 'vitest'
 
+import { REGISTER_COLUMNS, type RegisterColumn } from '@/lib/search/saved-search-wire'
 import { SEARCH_SORTS, type SearchSort } from '@/lib/search/search-wire'
 import {
   COLUMN_SORT,
   columnSortState,
   effectiveSort,
-  REGISTER_COLUMNS,
   sortByColumn,
   toggleRegisterColumn,
   visibleRegisterColumns,
-  type RegisterColumn,
 } from './search-sort'
 import { EMPTY_SEARCH_STATE } from './search-url'
 

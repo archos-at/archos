@@ -13,9 +13,9 @@
     "mermaid": "12.4.1",
     "source-code-pro": "2.42.0",
     "source-sans": "3.52.0",
-    "ws": "8.23.1"
+    "ws": "8.23.3"
   },
   "devDependencies": {
-    "devtools-protocol": "0.0.1765323"
+    "devtools-protocol": "0.0.1777173"
   }
 }

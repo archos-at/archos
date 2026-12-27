@@ -19,7 +19,7 @@ import { CURSOR_TIMESTAMP_FORMAT } from '@/lib/documents/list-cursor'
 import { documentVisibleTo, internalRead, SCREENED_ONLY } from '@/lib/documents/visibility'
 import { OPEN_PART_STATES, partInState } from './waiting-count-repository'
 
-export { countWaitingMailsByProject, OPEN_PART_STATES } from './waiting-count-repository'
+export { OPEN_PART_STATES } from './waiting-count-repository'
 
 export interface MailListPosition {
   receivedAt: string
@@ -120,7 +120,7 @@ export interface ThreadDocument {
 }
 
 export async function findThreadDocuments(projectId: string, threadIds: readonly string[]): Promise<ThreadDocument[]> {
-  const ids = [...new Set(threadIds)].slice(0, 100)
+  const ids = [...new Set(threadIds)]
   if (ids.length === 0) return []
   const rows = await getDb()
     .select({
@@ -171,7 +171,7 @@ export interface CandidateDocument {
 }
 
 export async function findCandidateDocuments(projectId: string, documentIds: readonly string[]): Promise<CandidateDocument[]> {
-  const ids = [...new Set(documentIds)].slice(0, 200)
+  const ids = [...new Set(documentIds)]
   if (ids.length === 0) return []
   const rows = await getDb()
     .select({
@@ -205,7 +205,7 @@ export async function findCandidateDocuments(projectId: string, documentIds: rea
 }
 
 export async function findVersionNumbers(projectId: string, versionIds: readonly string[]): Promise<Map<string, number>> {
-  const ids = [...new Set(versionIds)].slice(0, 200)
+  const ids = [...new Set(versionIds)]
   if (ids.length === 0) return new Map()
   const rows = await getDb()
     .select({ id: documentVersions.id, versionNumber: documentVersions.versionNumber })
@@ -226,7 +226,7 @@ export async function findDocumentIdByStoredName(projectId: string, storedName: 
 }
 
 export async function findLiveFolders(projectId: string, folderIds: readonly string[]): Promise<Map<string, string>> {
-  const ids = [...new Set(folderIds)].slice(0, 200)
+  const ids = [...new Set(folderIds)]
   if (ids.length === 0) return new Map()
   const rows = await getDb()
     .select({ id: projectFolders.id, path: projectFolders.path })

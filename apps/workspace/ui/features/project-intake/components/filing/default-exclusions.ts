@@ -1,3 +1,5 @@
+import { transliterateGerman } from '@/lib/text/latinize'
+
 export type ExclusionReason = 'backup' | 'old' | 'temp' | 'system'
 
 const SYSTEM_NAMES = new Set([
@@ -23,17 +25,8 @@ const TEMP_TOKENS = new Set(['temp', 'tmp', 'temporaer', 'cache'])
 
 const NOT_A_BACKUP = ['absicherung', 'versicherung', 'qualitaetssicherung', 'qualitatssicherung', 'beweissicherung']
 
-const UMLAUTS: ReadonlyArray<readonly [RegExp, string]> = [
-  [/ä/g, 'ae'],
-  [/ö/g, 'oe'],
-  [/ü/g, 'ue'],
-  [/ß/g, 'ss'],
-]
-
 function fold(name: string): string {
-  let folded = name.normalize('NFC').toLocaleLowerCase('de').trim()
-  for (const [pattern, replacement] of UMLAUTS) folded = folded.replace(pattern, replacement)
-  return folded
+  return transliterateGerman(name).toLocaleLowerCase('de').trim()
 }
 
 function tokens(folded: string): string[] {

@@ -13,6 +13,7 @@ import { AGENT_KIND, isAgentKind } from '@/lib/agent-kind'
 export interface AnnotationActor {
   kind: AnnotationAuthor
   peerId?: string | null
+  fromBcfFile?: boolean
 }
 
 export const PERSON: AnnotationActor = { kind: 'person' }

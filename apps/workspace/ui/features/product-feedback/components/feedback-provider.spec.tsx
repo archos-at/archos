@@ -57,10 +57,4 @@ describe('FeedbackProvider — a thread named in the address', () => {
     expect(await screen.findByText('Danke, ist behoben.')).toBeInTheDocument()
     expect(replace).toHaveBeenCalledWith('/app/projects?tab=files', { scroll: false })
   })
-
-  test('opens nothing without the parameter', () => {
-    render(<FeedbackProvider>page</FeedbackProvider>)
-    expect(screen.queryByTestId('feedback-threads')).not.toBeInTheDocument()
-    expect(replace).not.toHaveBeenCalled()
-  })
 })

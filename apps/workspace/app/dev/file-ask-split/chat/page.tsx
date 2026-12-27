@@ -135,14 +135,14 @@ export default function FileAskSplitPreview(): JSX.Element {
   }, [variant])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {/* Copied from app/(shell)/layout.tsx — see the header note. */}
       <div className="bg-background text-foreground flex h-dvh flex-col overflow-hidden md:flex-row">
         <div
           className="bg-sidebar hidden w-[236px] shrink-0 border-r border-border md:block"
           aria-hidden
         />
-        <main className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto outline-none">
+        <main className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
           <div data-testid="file-ask-split-preview" data-variant={variant} className="contents">
             <FilePreviewBridge side={null}>
               {/* The REAL chat surface, not a stand-in. `MainLayout` keeps its

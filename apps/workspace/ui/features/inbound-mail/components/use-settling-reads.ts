@@ -7,14 +7,12 @@ export const SETTLE_MAX_MS = 30_000
 
 /** Reads the open mail again, each pause longer, while a scan runs or the agent still reads. */
 export function useSettlingReads({
-  mailId,
   settling,
   view,
   pollMs,
   load,
   onDecidedElsewhere,
 }: {
-  mailId: string
   settling: boolean
   view: InboundMailView | null
   pollMs: number
@@ -25,9 +23,6 @@ export function useSettlingReads({
   const [tick, setTick] = useState(0)
   const latest = useRef({ view, load, onDecidedElsewhere })
   latest.current = { view, load, onDecidedElsewhere }
-  useEffect(() => {
-    round.current = 0
-  }, [mailId])
   useEffect(() => {
     if (!settling) return
     let live = true
@@ -45,5 +40,5 @@ export function useSettlingReads({
       live = false
       clearTimeout(timer)
     }
-  }, [settling, tick, pollMs, mailId])
+  }, [settling, tick, pollMs])
 }

@@ -19,15 +19,15 @@ export default function InboundMailAddressDevPage({ searchParams }: { searchPara
   const cardClient = useMemo(() => fixtureAddressClient(ADDRESS_VARIANTS[variant]), [variant])
   const dialogClient = useMemo(() => fixtureAddressClient(ADDRESS_VARIANTS[variant]), [variant])
   return (
-    <I18nProvider initialLocale={locale} fixedLocale>
+    <I18nProvider initialLocale={locale}>
       <main className="bg-background min-h-dvh px-4 py-8 md:px-8" data-testid="inbound-mail-address-preview">
         <div className="mx-auto flex max-w-3xl flex-col gap-4">
           <InboundMailAddressCard key={variant} projectId={PROJECT_ID} projectName={PROJECT_NAME} client={cardClient} />
-          {/* Preview chrome, not product: the dialog is what Dateien › Hochladen › „Per E-Mail senden …“ opens. A press
+          {/* Preview chrome, not product: the dialog is what Dateien › Neu › „Per E-Mail senden …“ opens. A press
               of that name floating over the card read as part of it, sending something to someone unnamed. */}
           {params.chrome !== '0' && (
             <Button type="button" variant="inline" className="w-fit text-xs" onClick={() => setOpen(true)} data-testid="dev-open-address-dialog">
-              Vorschau: Dialog aus „Hochladen › Per E-Mail senden …“ öffnen
+              Vorschau: Dialog aus „Neu › Per E-Mail senden …“ öffnen
             </Button>
           )}
         </div>

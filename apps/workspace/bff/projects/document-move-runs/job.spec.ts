@@ -4,8 +4,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentMoveRun } from '@/lib/db/schema/document-move-runs'
+import type { Document } from '@/lib/db/schema/documents'
 
 vi.mock('./repository', () => ({ findDocumentMoveRun: vi.fn(), updateDocumentMoveRun: vi.fn() }))
+vi.mock('@/lib/documents/access', () => ({ findDocumentForSession: vi.fn() }))
 vi.mock('@/lib/documents/move-to-folder', () => ({ moveDocumentToFolder: vi.fn() }))
 vi.mock('@/lib/documents/shelf-folders', () => ({ FOLDER_NAME_TAKEN: 'A folder with this name already exists here.' }))
 vi.mock('@/lib/projects/folder-service', () => ({ updateProjectFolder: vi.fn() }))
@@ -15,12 +17,14 @@ vi.mock('@/lib/personal-shelf/folder-service', () => ({ updatePersonalShelfFolde
 vi.mock('@/lib/projects/collection-placement', () => ({ placeProjectDocuments: vi.fn() }))
 
 import { ForbiddenError } from '@/lib/api/errors'
+import { findDocumentForSession } from '@/lib/documents/access'
 import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
 import { assertMoveKeepsOutOfStandards } from '@/lib/office-shelf/service'
 import { updateOfficeShelfFolder } from '@/lib/office-shelf/folder-service'
 import { placeProjectDocuments } from '@/lib/projects/collection-placement'
 import { updateProjectFolder } from '@/lib/projects/folder-service'
-import { MOVE_SLICE_ITEMS, runMoveItemsSlice, runReturnMovedItemsSlice } from './job'
+import { RUN_SLICE_ITEMS } from '@/lib/projects/run-slice'
+import { runMoveItemsSlice, runReturnMovedItemsSlice } from './job'
 import { findDocumentMoveRun, updateDocumentMoveRun } from './repository'
 
 const session = {
@@ -113,7 +117,7 @@ describe('runMoveItemsSlice', () => {
 
     expect(updateProjectFolder).toHaveBeenCalledWith({ projectId: 'p1', folderId: 'plans', parentId: 'site' }, session)
     expect(moveDocumentToFolder).toHaveBeenCalledWith(
-      { documentId: 'ok', folderId: 'site', onConflict: undefined, expectedFolderId: undefined },
+      { documentId: 'ok', folderId: 'site', onConflict: undefined },
       session,
       { deferPlacement: true }
     )
@@ -141,15 +145,16 @@ describe('runMoveItemsSlice', () => {
     )
   })
 
-  it('sends an answered conflict with its choice, and keeps the new name a „keep both“ gave', async () => {
+  it('sends an answered conflict with its choice, and keeps the new name a „keep both“ gave beside the old one', async () => {
     vi.mocked(findDocumentMoveRun).mockResolvedValue(
       runRow({ cursor: 1, items: [{ kind: 'document', id: 'held', from: null }, { kind: 'document', id: 'held', from: null, choice: 'keep_both' }] })
     )
-    vi.mocked(moveDocumentToFolder).mockResolvedValue({ ok: true, document: { id: 'held', folderId: 'site', filename: 'held 2.pdf' } })
+    const renamedFrom = { filename: 'held.pdf', displayName: null }
+    vi.mocked(moveDocumentToFolder).mockResolvedValue({ ok: true, document: { id: 'held', folderId: 'site', filename: 'held 2.pdf' }, renamedFrom })
     await runMoveItemsSlice(session, payload)
     expect(moveDocumentToFolder).toHaveBeenCalledWith(expect.objectContaining({ onConflict: 'keep_both' }), session, { deferPlacement: true })
     expect(vi.mocked(updateDocumentMoveRun).mock.calls[0][3]).toMatchObject({
-      moved: [{ kind: 'document', id: 'held', from: null, filename: 'held 2.pdf' }],
+      moved: [{ kind: 'document', id: 'held', from: null, filename: 'held 2.pdf', renamedFrom }],
     })
   })
 
@@ -165,11 +170,11 @@ describe('runMoveItemsSlice', () => {
   })
 
   it('works a bounded slice and asks for the next', async () => {
-    const items = Array.from({ length: MOVE_SLICE_ITEMS + 2 }, (_, index) => ({ kind: 'document' as const, id: `d${index}`, from: null }))
+    const items = Array.from({ length: RUN_SLICE_ITEMS + 2 }, (_, index) => ({ kind: 'document' as const, id: `d${index}`, from: null }))
     vi.mocked(findDocumentMoveRun).mockResolvedValue(runRow({ items }))
     vi.mocked(moveDocumentToFolder).mockResolvedValue(movedDocument('x'))
     expect((await runMoveItemsSlice(session, payload)).done).toBe(false)
-    expect(moveDocumentToFolder).toHaveBeenCalledTimes(MOVE_SLICE_ITEMS)
+    expect(moveDocumentToFolder).toHaveBeenCalledTimes(RUN_SLICE_ITEMS)
     expect(vi.mocked(updateDocumentMoveRun).mock.calls[0][3]).not.toHaveProperty('status')
   })
 
@@ -180,6 +185,19 @@ describe('runMoveItemsSlice', () => {
     expect((await runMoveItemsSlice(session, payload)).done).toBe(true)
     expect(moveDocumentToFolder).not.toHaveBeenCalled()
     expect(updateDocumentMoveRun).not.toHaveBeenCalled()
+  })
+})
+
+describe('a folder an agent moves', () => {
+  it('is still judged as the agent’s own act when the job runs, there and back', async () => {
+    vi.clearAllMocks()
+    vi.mocked(updateProjectFolder).mockResolvedValue({ ok: true, folder: {} as never })
+    vi.mocked(findDocumentMoveRun)
+      .mockResolvedValueOnce(runRow({ items: [{ kind: 'folder', id: 'plans', from: null }] }))
+      .mockResolvedValueOnce(runRow({ status: 'returning', moved: [{ kind: 'folder', id: 'plans', from: null }] }))
+    await runMoveItemsSlice(session, { ...payload, byAgent: true })
+    await runReturnMovedItemsSlice(session, { ...payload, byAgent: true })
+    expect(vi.mocked(updateProjectFolder).mock.calls.map(([input]) => input.byAgent)).toEqual([true, true])
   })
 })
 
@@ -230,5 +248,37 @@ describe('runReturnMovedItemsSlice', () => {
       }),
       { returnCursor: 0 }
     )
+  })
+
+  it('gives a file that „keep both“ renamed its old name again, or leaves it the new one where the old is taken meanwhile', async () => {
+    const renamedFrom = { filename: 'plan.pdf', displayName: 'Plan EG' }
+    const moved = ['a', 'b'].map((id) => ({ kind: 'document' as const, id, from: 'old', filename: 'plan 2.pdf', renamedFrom }))
+    vi.mocked(findDocumentMoveRun).mockResolvedValue(runRow({ status: 'returning', moved }))
+    vi.mocked(moveDocumentToFolder).mockImplementation(async (input) =>
+      input.documentId === 'b' && input.renamed ? { ok: false, error: 'taken', conflict } : movedDocument(input.documentId)
+    )
+
+    await runReturnMovedItemsSlice(session, payload)
+
+    expect(vi.mocked(moveDocumentToFolder).mock.calls.map(([input]) => [input.documentId, input.renamed])).toEqual([
+      ['a', { from: renamedFrom, to: 'plan 2.pdf' }],
+      ['b', { from: renamedFrom, to: 'plan 2.pdf' }],
+      ['b', undefined],
+    ])
+    expect(vi.mocked(updateDocumentMoveRun).mock.calls[0][3]).toMatchObject({ returned: moved, returnFailures: [] })
+  })
+
+  it('counts a file an interrupted slice already moved back as moved back, and one moved elsewhere as gone', async () => {
+    const moved = ['back', 'elsewhere'].map((id) => ({ kind: 'document' as const, id, from: 'old' }))
+    vi.mocked(findDocumentMoveRun).mockResolvedValue(runRow({ status: 'returning', moved }))
+    vi.mocked(moveDocumentToFolder).mockResolvedValue({ ok: false, error: 'The document was moved since; it was left where it is.', movedSince: true })
+    vi.mocked(findDocumentForSession).mockImplementation(async (_session, id) => ({ id, folderId: id === 'back' ? 'old' : 'colleague' }) as Document)
+
+    await runReturnMovedItemsSlice(session, payload)
+
+    expect(vi.mocked(updateDocumentMoveRun).mock.calls[0][3]).toMatchObject({
+      returned: [moved[0]],
+      returnFailures: [{ kind: 'document', id: 'elsewhere', reason: 'gone' }],
+    })
   })
 })

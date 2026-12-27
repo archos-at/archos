@@ -1,5 +1,6 @@
 import { documentDisplayName } from '@/lib/documents/display-name'
 import type { FileItem } from '../file-types'
+import { nameWords } from './folder-query-match'
 
 function olderRevisionNames(file: FileItem): string[] {
   const facts = file.revision
@@ -8,12 +9,16 @@ function olderRevisionNames(file: FileItem): string[] {
 }
 
 export function fileMatchesQuery(file: FileItem, q: string, tagText: (tag: string) => string): boolean {
-  return (
-    documentDisplayName(file).toLowerCase().includes(q) ||
-    file.filename.toLowerCase().includes(q) ||
-    (file.summary ?? '').toLowerCase().includes(q) ||
-    (file.tags ?? []).some((tag) => tag.toLowerCase().includes(q) || tagText(tag).toLowerCase().includes(q)) ||
-    (file.topics ?? []).some((topic) => topic.toLowerCase().includes(q)) ||
-    olderRevisionNames(file).some((name) => name.toLowerCase().includes(q))
-  )
+  const words = nameWords(q)
+  if (words === '') return false
+  const tags = file.tags ?? []
+  return [
+    documentDisplayName(file),
+    file.filename,
+    file.summary ?? '',
+    ...tags,
+    ...tags.map(tagText),
+    ...(file.topics ?? []),
+    ...olderRevisionNames(file),
+  ].some((text) => nameWords(text).includes(words))
 }

@@ -1,0 +1,28 @@
+---
+# area: documents
+# date: 2026-12-23
+improvements:
+  - >
+    Deleting a page now takes the pages inside it along, and restoring it brings
+    all of them back. A page you may not delete stays and moves one level up.
+  - >
+    If somebody deletes a page you have open, you see it at once and can bring
+    it back from there.
+  - >
+    A page title keeps what you type, a slash as in "1/50" too, and the browser
+    tab shows the name of the open document.
+  - >
+    Search and the "@" menu now find the files on your own shelf. Only you see
+    them there.
+fixes:
+  - >
+    What you type right after "/Page" goes into the new page and no longer into
+    the old one.
+  - >
+    Undoing a page template takes back its title as well.
+  - >
+    The reply field of a comment stays in view while answers arrive.
+  - >
+    What lay in a folder with its own access list no longer comes back from the
+    bin to a place that everybody in the project can read. ARCHOS names the
+    folder to restore first.

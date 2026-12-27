@@ -1,7 +1,7 @@
 import 'server-only'
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { anmerkungRows, documentAnnotations } from '@/lib/db/schema/document-annotations'
+import { anmerkungRows, annotationItems } from '@/lib/db/schema/document-annotations'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 import { withTenant } from '@/lib/db/tenant-context'
 import type { AnnotationKind, AnnotationStatus } from '@/lib/annotations/types'
@@ -84,24 +84,24 @@ export function listRevisionItems(organizationId: string, documentId: string): P
   return withTenant({ organizationId }, () =>
     getDb()
       .select({
-        id: documentAnnotations.id,
-        number: documentAnnotations.number,
-        kind: documentAnnotations.kind,
-        status: documentAnnotations.status,
-        versionId: documentAnnotations.versionId,
-        createdAt: documentAnnotations.createdAt,
-        closedAt: documentAnnotations.closedAt,
-        doneAt: documentAnnotations.doneAt,
+        id: annotationItems.id,
+        number: annotationItems.number,
+        kind: annotationItems.kind,
+        status: annotationItems.status,
+        versionId: annotationItems.versionId,
+        createdAt: annotationItems.createdAt,
+        closedAt: annotationItems.closedAt,
+        doneAt: annotationItems.doneAt,
       })
-      .from(documentAnnotations)
+      .from(annotationItems)
       .where(
         and(
-          eq(documentAnnotations.organizationId, organizationId),
-          eq(documentAnnotations.documentId, documentId),
+          eq(annotationItems.organizationId, organizationId),
+          eq(annotationItems.documentId, documentId),
           anmerkungRows()
         )
       )
-      .orderBy(documentAnnotations.number)
+      .orderBy(annotationItems.number)
       .limit(MAX_ITEMS)
   )
 }

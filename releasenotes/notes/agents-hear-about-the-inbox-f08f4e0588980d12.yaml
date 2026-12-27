@@ -1,0 +1,12 @@
+---
+# area: agents
+# date: 2026-12-22
+features:
+  - >
+    A connected AI client that supports MCP Events can follow your inbox: it
+    learns of each new item, such as a mention, a request or a finished task,
+    and misses none while it is offline.
+other:
+  - >
+    AI clients can find the ARCHOS connection from the address of your
+    workspace.

@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0338: document-design, docx, xlsx, pdf, pptx and execute back
 -- to the folders seeded before 0338, on their rows. An edit made in
 -- Platform -> Skills after 0338 is overwritten.

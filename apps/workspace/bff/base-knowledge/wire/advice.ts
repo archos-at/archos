@@ -6,10 +6,9 @@ export const advicePolicySchema = z
     topics: z
       .partialRecord(z.enum(ADVICE_TOPICS), z.enum(ADVICE_MODES))
       .refine((topics) => Object.keys(topics).length > 0, 'a policy states at least one topic')
-      .describe(`Per topic, what an answer may do: ${ADVICE_MODES.join(', ')} (strictest last).`),
+      .describe(`Per topic, what an answer may do: ${ADVICE_MODES.join(', ')} (strictest last). A record only; no answer reads it yet.`),
   })
   .strict()
-export type AdvicePolicy = z.infer<typeof advicePolicySchema>
 
 export const languageTagSchema = z
   .string()
@@ -31,7 +30,7 @@ export const terminologyEntrySchema = z
   .strict()
 
 export const terminologySchema = z
-  .object({ entries: z.array(terminologyEntrySchema).min(1).max(200) })
+  .object({ entries: z.array(terminologyEntrySchema).min(1).max(200).describe('A record only; no answer reads it yet.') })
   .strict()
   .superRefine((payload, context) => {
     const seen = new Set<string>()
@@ -42,4 +41,3 @@ export const terminologySchema = z
       seen.add(key)
     })
   })
-export type Terminology = z.infer<typeof terminologySchema>

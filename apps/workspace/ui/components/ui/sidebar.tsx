@@ -2,31 +2,31 @@
 
 import * as React from 'react'
 import { Slot } from '@radix-ui/react-slot'
-import { cva, type VariantProps } from 'class-variance-authority'
 
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { cn } from '@/lib/utils'
+import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import {
+  clampWidth,
+  readSidebarMemory,
+  rememberFolded,
+  rememberWidth,
+  SIDEBAR_WIDTH,
+  SIDEBAR_WIDTH_MAX,
+  SIDEBAR_WIDTH_MIN,
+} from '@/components/ui/sidebar-memory'
+import { glideFrom, standingBeside, useSidebarFold, type SidebarFold, type StandingBeside } from '@/components/ui/sidebar-fold'
 import { useSidebarPeek } from '@/components/ui/sidebar-peek'
 import { SidebarDrawerPanel, type SidebarDrawer } from '@/components/ui/sidebar-drawer'
 
-const SIDEBAR_STORAGE_KEY = 'sidebar.collapsed'
-const SIDEBAR_WIDTH_STORAGE_KEY = 'sidebar.width'
-
-const SIDEBAR_WIDTH = 272
-const SIDEBAR_WIDTH_MIN = 200
-const SIDEBAR_WIDTH_MAX = 420
 const SIDEBAR_WIDTH_ICON = 64
 const SIDEBAR_COLLAPSE_AT = 160
 const SIDEBAR_DRAG_SLOP = 4
 const SIDEBAR_KEY_STEP = 16
 const SIDEBAR_KEY_STEP_COARSE = 64
-
-function clampWidth(value: number): number {
-  return Math.min(SIDEBAR_WIDTH_MAX, Math.max(SIDEBAR_WIDTH_MIN, Math.round(value)))
-}
 
 type SidebarStyle = React.CSSProperties & {
   '--sidebar-width'?: string
@@ -34,7 +34,7 @@ type SidebarStyle = React.CSSProperties & {
   '--skeleton-width'?: string
 }
 
-type SidebarContextValue = {
+type SidebarContextValue = SidebarFold & {
   state: 'expanded' | 'collapsed'
   open: boolean
   setOpen: (open: boolean | ((value: boolean) => boolean)) => void
@@ -44,6 +44,10 @@ type SidebarContextValue = {
   setPeek: (peek: boolean) => void
   width: number
   setWidth: (width: number) => void
+  /** The person folded, unfolded or peeked here; before that the rail stands as it was left. */
+  moved: boolean
+  /** Until this browser's choice is read, the server's open drawing stands. */
+  remembered: boolean
 }
 
 const SidebarContext = React.createContext<SidebarContextValue | null>(null)
@@ -56,67 +60,33 @@ function useSidebar(): SidebarContextValue {
   return context
 }
 
-function persistCollapsed(open: boolean): void {
-  try {
-    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(!open))
-  } catch {
-    // Storage unavailable (privacy mode) — fail soft.
-  }
-}
-
-function persistWidth(width: number): void {
-  try {
-    window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(width))
-  } catch {
-    // Storage unavailable (privacy mode) — fail soft; the rail keeps the width
-  }
-}
-
-function readStoredWidth(): number | null {
-  try {
-    const stored = window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY)
-    if (stored === null || stored.trim() === '') return null
-    const parsed = Number(stored)
-    return Number.isFinite(parsed) ? clampWidth(parsed) : null
-  } catch {
-    return null
-  }
-}
-
 function SidebarProvider({
-  defaultOpen = true,
-  open: openProp,
-  onOpenChange: setOpenProp,
   className,
   style,
   children,
   ...props
-}: React.ComponentProps<'div'> & {
-  defaultOpen?: boolean
-  open?: boolean
-  onOpenChange?: (open: boolean) => void
-}): React.JSX.Element {
+}: React.ComponentProps<'div'>): React.JSX.Element {
   const isMobile = useIsMobile()
-  const [_open, _setOpen] = React.useState(defaultOpen)
-  const open = openProp ?? _open
+  const reduceMotion = useReducedMotion()
+  const [open, _setOpen] = React.useState(true)
   const [width, _setWidth] = React.useState(SIDEBAR_WIDTH)
-  const [peeking, setPeek] = React.useState(false)
+  const [remembered, setRemembered] = React.useState(false)
+  const [peeking, _setPeek] = React.useState(false)
   const peek = peeking && !open && !isMobile
+  const [moved, setMoved] = React.useState(false)
+  const { strip, glide } = useSidebarFold(!open && !peek && !isMobile, moved)
+  const wrapper = React.useRef<HTMLDivElement>(null)
+  const before = React.useRef<StandingBeside | null>(null)
+  React.useLayoutEffect(() => {
+    glideFrom(before.current)
+    before.current = null
+  }, [open])
 
-  React.useEffect(() => {
-    if (openProp !== undefined) return
-    try {
-      const stored = window.localStorage.getItem(SIDEBAR_STORAGE_KEY)
-      if (stored === null) return
-      _setOpen(stored !== 'true')
-    } catch {
-      // Storage unavailable — keep defaultOpen.
-    }
-  }, [openProp])
-
-  React.useEffect(() => {
-    const stored = readStoredWidth()
-    if (stored !== null) _setWidth(stored)
+  React.useLayoutEffect(() => {
+    const memory = readSidebarMemory()
+    _setOpen(memory.open)
+    _setWidth(memory.width)
+    setRemembered(true)
   }, [])
 
   const setWidth = React.useCallback((value: number) => {
@@ -126,15 +96,17 @@ function SidebarProvider({
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
       const openState = typeof value === 'function' ? value(open) : value
-      if (setOpenProp) {
-        setOpenProp(openState)
-      } else {
-        _setOpen(openState)
-      }
-      persistCollapsed(openState)
+      if (openState !== open && !reduceMotion) before.current = standingBeside(wrapper.current)
+      setMoved(true)
+      _setOpen(openState)
+      rememberFolded(!openState)
     },
-    [setOpenProp, open],
+    [open, reduceMotion],
   )
+  const setPeek = React.useCallback((value: boolean): void => {
+    if (value) setMoved(true)
+    _setPeek(value)
+  }, [])
 
   const toggleSidebar = React.useCallback(() => {
     setOpen((current) => !current)
@@ -153,12 +125,16 @@ function SidebarProvider({
       setPeek,
       width,
       setWidth,
+      remembered,
+      strip,
+      glide,
+      moved,
     }),
-    [state, open, setOpen, isMobile, toggleSidebar, peek, width, setWidth],
+    [state, open, setOpen, isMobile, toggleSidebar, peek, setPeek, width, setWidth, remembered, strip, glide, moved],
   )
 
   const wrapperStyle: SidebarStyle = {
-    '--sidebar-width': `${width}px`,
+    '--sidebar-width': remembered ? `${width}px` : `var(--sidebar-width-kept, ${width}px)`,
     '--sidebar-width-icon': `${SIDEBAR_WIDTH_ICON}px`,
     ...style,
   }
@@ -169,6 +145,7 @@ function SidebarProvider({
           one timing chain, so moving from a rail icon to a toolbar button
           keeps the instant follow-up (`components/ui/tooltip.tsx`). */}
       <div
+        ref={wrapper}
         data-slot="sidebar-wrapper"
         style={wrapperStyle}
         className={cn('group/sidebar-wrapper flex min-h-0 w-full', className)}
@@ -182,68 +159,52 @@ function SidebarProvider({
 
 
 function Sidebar({
-  side = 'left',
-  collapsible = 'offcanvas',
   peekOnHover = false,
   drawer,
   className,
   children,
   ...props
 }: React.ComponentProps<'div'> & {
-  side?: 'left' | 'right'
-  collapsible?: 'offcanvas' | 'icon'
   peekOnHover?: boolean
   drawer?: SidebarDrawer
 }): React.JSX.Element | null {
-  const { state, peek, setPeek } = useSidebar()
-  const peekHandlers = useSidebarPeek(peekOnHover && collapsible === 'icon' && state === 'collapsed', peek, setPeek)
+  const { state, peek, setPeek, remembered, strip, glide, moved } = useSidebar()
+  const peekHandlers = useSidebarPeek(peekOnHover && state === 'collapsed', peek, setPeek)
 
   if (useIsMobileOnceKnown() === true) {
-    return drawer ? <SidebarDrawerPanel drawer={drawer} side={side} {...props}>{children}</SidebarDrawerPanel> : null
+    return drawer ? <SidebarDrawerPanel drawer={drawer} {...props}>{children}</SidebarDrawerPanel> : null
   }
 
   return (
     <div
       className="group peer hidden text-sidebar-foreground md:block"
       data-state={state}
-      data-collapsible={state === 'collapsed' && !peek ? collapsible : ''}
-      data-gap={state === 'collapsed' ? collapsible : ''}
+      data-collapsible={strip ? 'icon' : ''}
+      data-gap={state === 'collapsed' ? 'icon' : ''}
       data-peek={peek || undefined}
-      data-side={side}
+      data-glide={glide ?? undefined}
+      data-moved={moved || undefined}
+      data-over={(state === 'collapsed' && (!strip || glide !== null)) || undefined}
+      data-unremembered={remembered ? undefined : ''}
+      data-side="left"
       data-slot="sidebar"
     >
-      {/* Desktop gap: reserves layout width for the `fixed` rail beside it.
-          NO TRANSITION, on purpose. This is the design language's binding
-          constraint made concrete — "a panel that changes size sets its size in
-          one pass and TRANSLATES its content" — and here it was also the app's
-          single most expensive animation: an in-flow element animating `width`
-          for 200ms re-runs layout for the whole page beside it, every frame, on
-          a change the reader made once.
-
-          It was never even coherent. The rail's CONTENTS swap on the same tick
-          (`iconRail` is React state: labels unmount, the brand mark swaps, tiles
-          restyle), so the old transition animated an empty box shrinking around
-          content that had already changed. Setting both the gap and the
-          container in one pass makes the collapse a single honest layout step
-          that agrees with itself. */}
+      {/* The room the page leaves for the fixed rail. It changes in one step, so the page is laid out once, and the
+          page then glides over (`glideFrom`) in step with the rail's edge. */}
       <div
         data-slot="sidebar-gap"
         className={cn(
           'relative w-(--sidebar-width) bg-transparent',
-          'group-data-[gap=offcanvas]:w-0',
-          'group-data-[side=right]:rotate-180',
           'group-data-[gap=icon]:w-(--sidebar-width-icon)',
         )}
       />
       <div
         data-slot="sidebar-container"
         className={cn(
-          'fixed inset-y-0 z-10 hidden h-[var(--visual-viewport-bottom,100dvh)] w-(--sidebar-width) transition-transform duration-deliberate ease-entrance group-data-[collapsible=offcanvas]:ease-exit motion-reduce:transition-none md:flex',
-          side === 'left'
-            ? 'left-0 group-data-[collapsible=offcanvas]:-translate-x-full'
-            : 'right-0 group-data-[collapsible=offcanvas]:translate-x-full',
-          'group-data-[side=left]:border-r group-data-[side=right]:border-l border-sidebar-border', 'group-data-[collapsible=icon]:w-(--sidebar-width-icon)',
-          'group-data-[peek]:z-30 group-data-[peek]:animate-rail-peek motion-reduce:group-data-[peek]:animate-none',
+          'fixed inset-y-0 left-0 z-10 hidden h-[var(--visual-viewport-bottom,100dvh)] border-r border-sidebar-border md:flex',
+          state === 'collapsed' && !peek ? 'w-(--sidebar-width-icon)' : 'w-(--sidebar-width)',
+          'group-data-[glide]:transition-[width,box-shadow] group-data-[glide]:duration-base group-data-[glide]:ease-entrance has-data-[resizing]:transition-none',
+          'group-data-[over]:z-30 group-data-[peek]:shadow-md',
           className,
         )}
         {...props}
@@ -252,9 +213,9 @@ function Sidebar({
         <div
           data-sidebar="sidebar"
           data-slot="sidebar-inner"
-          className="flex h-full w-full flex-col bg-sidebar"
+          className="h-full w-full overflow-hidden bg-sidebar"
         >
-          {children}
+          <div className={cn('flex h-full flex-col', strip ? 'w-full' : 'w-[calc(var(--sidebar-width)-1px)]')}>{children}</div>
         </div>
       </div>
     </div>
@@ -264,14 +225,9 @@ function Sidebar({
 type RailDrag = {
   startX: number
   startWidth: number
-  side: 'left' | 'right'
   width: number
   moved: boolean
   collapsed: boolean
-}
-
-function railSide(element: HTMLElement): 'left' | 'right' {
-  return element.closest('[data-side]')?.getAttribute('data-side') === 'right' ? 'right' : 'left'
 }
 
 function SidebarRail({
@@ -292,7 +248,7 @@ function SidebarRail({
     const handleMove = (event: PointerEvent): void => {
       const drag = dragRef.current
       if (!drag) return
-      const delta = drag.side === 'left' ? event.clientX - drag.startX : drag.startX - event.clientX
+      const delta = event.clientX - drag.startX
       if (Math.abs(delta) > SIDEBAR_DRAG_SLOP) drag.moved = true
       if (!drag.moved) return
 
@@ -313,7 +269,7 @@ function SidebarRail({
       setResizing(false)
       if (!drag?.moved) return
       suppressClickRef.current = true
-      persistWidth(drag.width)
+      rememberWidth(drag.width)
     }
 
     window.addEventListener('pointermove', handleMove)
@@ -334,12 +290,12 @@ function SidebarRail({
 
   const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>): void => {
     onPointerDown?.(event)
+    suppressClickRef.current = false
     if (event.button !== 0 || event.defaultPrevented) return
     const startWidth = state === 'collapsed' && !peek ? SIDEBAR_WIDTH_ICON : width
     dragRef.current = {
       startX: event.clientX,
       startWidth,
-      side: railSide(event.currentTarget),
       width: state === 'collapsed' ? width : startWidth,
       moved: false,
       collapsed: state === 'collapsed',
@@ -358,11 +314,11 @@ function SidebarRail({
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>): void => {
     onKeyDown?.(event)
+    suppressClickRef.current = false
     if (event.defaultPrevented) return
 
-    const side = railSide(event.currentTarget)
-    const grows = side === 'left' ? 'ArrowRight' : 'ArrowLeft'
-    const shrinks = side === 'left' ? 'ArrowLeft' : 'ArrowRight'
+    const grows = 'ArrowRight'
+    const shrinks = 'ArrowLeft'
     if (event.key !== grows && event.key !== shrinks && event.key !== 'Home' && event.key !== 'End') {
       return
     }
@@ -385,7 +341,7 @@ function SidebarRail({
           ? SIDEBAR_WIDTH_MAX
           : clampWidth(width + (event.key === grows ? step : -step))
     setWidth(next)
-    persistWidth(next)
+    rememberWidth(next)
   }
 
   return (
@@ -405,14 +361,11 @@ function SidebarRail({
       onKeyDown={handleKeyDown}
       title={state === 'collapsed' ? 'Drag or click to expand the sidebar' : 'Drag to resize, click to collapse'}
       className={cn(
-        'absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-transform duration-quick ease-out motion-reduce:transition-none group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex',
+        'absolute inset-y-0 -right-4 z-20 hidden w-4 -translate-x-1/2 transition-transform duration-quick ease-out motion-reduce:transition-none after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex',
         'cursor-col-resize touch-none',
-        '[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize',
+        '[[data-state=collapsed]_&]:cursor-e-resize',
         'data-[resizing]:after:bg-sidebar-border',
         FOCUS_RING,
-        'group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full hover:group-data-[collapsible=offcanvas]:bg-sidebar',
-        '[[data-side=left][data-collapsible=offcanvas]_&]:-right-2',
-        '[[data-side=right][data-collapsible=offcanvas]_&]:-left-2',
         className,
       )}
       {...props}
@@ -457,27 +410,6 @@ function SidebarGroup({ className, ...props }: React.ComponentProps<'div'>): Rea
   )
 }
 
-function SidebarGroupLabel({
-  className,
-  asChild = false,
-  ...props
-}: React.ComponentProps<'div'> & { asChild?: boolean }): React.JSX.Element {
-  const Comp = asChild ? Slot : 'div'
-
-  return (
-    <Comp
-      data-slot="sidebar-group-label"
-      data-sidebar="group-label"
-      className={cn(
-        'flex h-8 shrink-0 items-center rounded-control px-2 text-xs font-medium text-muted-foreground outline-none ring-sidebar-ring transition-opacity duration-quick ease-out motion-reduce:transition-none focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0',
-        'group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0',
-        className,
-      )}
-      {...props}
-    />
-  )
-}
-
 function SidebarGroupContent({ className, ...props }: React.ComponentProps<'div'>): React.JSX.Element {
   return (
     <div
@@ -511,31 +443,12 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<'li'>): R
   )
 }
 
-const sidebarMenuButtonVariants = cva(
-  'peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-control p-2 text-left text-sm transition-colors duration-quick ease-out group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-sheet data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[state=open]:hover:bg-sidebar-accent data-[state=open]:hover:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0',
-  {
-    variants: {
-      variant: {
-        default: 'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-      },
-      size: {
-        default: 'h-8 text-sm',
-        sm: 'h-7 text-xs',
-        lg: 'h-12 text-sm group-data-[collapsible=icon]:p-0!',
-      },
-    },
-    defaultVariants: {
-      variant: 'default',
-      size: 'default',
-    },
-  },
-)
+const SIDEBAR_MENU_BUTTON =
+  'peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-control p-2 text-left text-sm h-8 transition-colors duration-quick ease-out group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-sheet data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[state=open]:hover:bg-sidebar-accent data-[state=open]:hover:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0'
 
 function SidebarMenuButton({
   asChild = false,
   isActive = false,
-  variant = 'default',
-  size = 'default',
   tooltip,
   tooltipWhenExpanded = false,
   className,
@@ -545,18 +458,17 @@ function SidebarMenuButton({
   isActive?: boolean
   tooltip?: string | React.ComponentProps<typeof TooltipContent>
   tooltipWhenExpanded?: boolean
-} & VariantProps<typeof sidebarMenuButtonVariants>): React.JSX.Element {
+}): React.JSX.Element {
   const Comp = asChild ? Slot : 'button'
-  const { isMobile, state, peek } = useSidebar()
+  const { isMobile, strip } = useSidebar()
 
   const button = (
     <Comp
       data-slot="sidebar-menu-button"
       data-sidebar="menu-button"
       data-focus-inset=""
-      data-size={size}
       data-active={isActive}
-      className={cn(sidebarMenuButtonVariants({ variant, size }), className)}
+      className={cn(SIDEBAR_MENU_BUTTON, className)}
       {...props}
     />
   )
@@ -567,7 +479,7 @@ function SidebarMenuButton({
 
   const tooltipProps = typeof tooltip === 'string' ? { children: tooltip } : tooltip
 
-  const expanded = state !== 'collapsed' || peek
+  const expanded = !strip
   return (
     <Tooltip delayDuration={expanded && tooltipWhenExpanded ? 700 : undefined}>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
@@ -587,7 +499,6 @@ export {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,

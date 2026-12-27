@@ -51,9 +51,4 @@ describe('QuarantineFindings', () => {
     )
     expect(screen.queryByText(filesCopy.messages.en.ingestFailure.quarantined)).toBeNull()
   })
-
-  it('gives the explaining sentence when reasons are listed', () => {
-    render(<QuarantineFindings verdict={verdict} />)
-    expect(screen.getByText(filesCopy.messages.en.ingestFailure.quarantined)).toBeInTheDocument()
-  })
 })

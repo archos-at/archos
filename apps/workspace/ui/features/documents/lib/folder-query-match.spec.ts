@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { foldName, foldersMatching } from './folder-query-match'
 
@@ -29,6 +30,11 @@ describe('foldersMatching', () => {
 
   it('keeps to the subtree of the folder searched in, leaving that folder out', () => {
     expect(foldersMatching(folders, 'pl', 'a').map((folder) => folder.id)).toEqual(['b'])
+  })
+
+  it('reads spaces, hyphens, underscores and dots in a name as the same break', () => {
+    const named = [{ id: 'x', parentId: null, name: '03_Pläne-Einreichung' }]
+    expect(foldersMatching(named, '03 plaene einreichung', null)).toHaveLength(1)
   })
 
   it('finds nothing for an empty query', () => {

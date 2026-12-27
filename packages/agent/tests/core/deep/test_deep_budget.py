@@ -58,9 +58,7 @@ def _spend(tracker: CostTracker, tokens: int, *, cached: int = 0) -> None:
 @pytest.fixture(autouse=True)
 def _clean_slate():
     RAN.clear()
-    turn_status._retrieval_round.set(None)
     yield
-    turn_status._retrieval_round.set(None)
 
 
 @pytest.fixture

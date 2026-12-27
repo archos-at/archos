@@ -44,7 +44,7 @@ export function FolderPlace({
       data-testid={testId}
       data-attr="files-show-in-folder"
       className={cn(
-        'block min-w-0 max-w-full rounded-inline underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-11',
+        'block min-w-0 max-w-full rounded-inline underline-offset-2 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-11',
         START_ELLIPSIS,
         className
       )}

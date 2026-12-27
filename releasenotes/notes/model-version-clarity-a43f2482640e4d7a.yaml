@@ -1,0 +1,15 @@
+---
+# area: bim
+# date: 2026-12-23
+improvements:
+  - >
+    A model from Archicad now says the same everywhere: that it is the current version, when it was last copied and
+    from whose Archicad. Several versions of one day are told apart by their time.
+  - >
+    The 3D viewer keeps what you are looking at when a newer version of the model arrives. You go to it with "Show",
+    from the same point of view.
+  - >
+    "Copy link" on files and folders now says who can open the link.
+fixes:
+  - >
+    Versions that came by themselves from Archicad are no longer shown as uploaded by a person.

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { spawnSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { installedChromium } from '../../../scripts/browser/chromium.mjs';
 
 const SITE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(SITE, 'dist');
@@ -14,9 +15,8 @@ const ONLY = arg('--only', '/');
 const SESSION = `capture-${process.pid}`;
 const CALL_MS = 60_000;
 const env = { ...process.env };
-if (!env.AGENT_BROWSER_EXECUTABLE_PATH && existsSync('/opt/pw-browsers/chromium')) {
-  env.AGENT_BROWSER_EXECUTABLE_PATH = '/opt/pw-browsers/chromium';
-}
+const chromium = env.AGENT_BROWSER_EXECUTABLE_PATH || installedChromium();
+if (chromium) env.AGENT_BROWSER_EXECUTABLE_PATH = chromium;
 
 function ab(...args) {
   const r = spawnSync('agent-browser', ['--session', SESSION, ...args], {
@@ -32,11 +32,11 @@ function routes() {
   return [...new Set(locs.map((m) => new URL(m[1]).pathname))].filter((p) => p.startsWith(ONLY)).sort();
 }
 
-const SETTLE = `(async () => {
+const settle = (width) => `(async () => {
   document.documentElement.style.scrollbarWidth = 'none';
   for (const img of document.images) img.loading = 'eager';
   await Promise.all([...document.images].map((img) => img.decode().catch(() => undefined)));
-  return JSON.stringify([document.documentElement.scrollWidth - innerWidth]);
+  return JSON.stringify([document.documentElement.scrollWidth - ${width}]);
 })()`;
 
 const nameOf = (path) => path.replace(/^\/+|\/+$/g, '').replace(/\//g, '-') || 'index';
@@ -79,7 +79,7 @@ async function main() {
           ab('set', 'viewport', String(width), '900');
           ab('open', server.base + path);
           ab('wait', '200');
-          const [overflow] = JSON.parse(JSON.parse(ab('--json', 'eval', SETTLE)).data.result);
+          const [overflow] = JSON.parse(JSON.parse(ab('--json', 'eval', settle(width))).data.result);
           if (overflow > 0) problems.push(`${name}: horizontal overflow ${overflow}px`);
           ab('screenshot', '--full', join(OUT, `${name}.png`));
           shots++;

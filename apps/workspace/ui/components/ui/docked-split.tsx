@@ -4,7 +4,7 @@ import type { JSX, ReactNode } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { usePanelRef } from 'react-resizable-panels'
-import { PanelLeft, PanelRight } from 'lucide-react'
+import { PanelRight } from 'lucide-react'
 
 import { asWebAnimation, motionDeliberateMove, usePrefersReducedMotion } from '@/components/motion'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
@@ -13,7 +13,6 @@ import { cn } from '@/lib/utils'
 
 export interface DockedSplitProps {
   id: string
-  side: 'start' | 'end'
   open: boolean
   width: number
   minWidth: number
@@ -28,15 +27,11 @@ export interface DockedSplitProps {
   resizeLabel: string
   restore?: { label: string; onRestore: () => void; testId?: string } | null
   panel: ReactNode
-  panelClassName?: string
-  pageClassName?: string
-  slide?: boolean
   children: ReactNode
 }
 
 export function DockedSplit({
   id,
-  side,
   open,
   width,
   minWidth,
@@ -50,9 +45,6 @@ export function DockedSplit({
   resizeLabel,
   restore = null,
   panel,
-  panelClassName,
-  pageClassName,
-  slide = true,
   children,
 }: DockedSplitProps): JSX.Element {
   const panelRef = usePanelRef()
@@ -105,7 +97,7 @@ export function DockedSplit({
       panel: panelElementRef.current,
       seam: seamElementRef.current,
     }
-    const glides = slide && settledRef.current && !reducedMotion && canAnimate(parts.page) && canAnimate(parts.panel)
+    const glides = settledRef.current && !reducedMotion && canAnimate(parts.page) && canAnimate(parts.panel)
     settledRef.current = true
     const midGlide = glideRef.current.length > 0
     const from = glides ? rowOf(parts, open && !midGlide) : null
@@ -118,7 +110,7 @@ export function DockedSplit({
         setLeaving(false)
         return
       }
-      const closing = glide(parts, from, side, shown, false, asWebAnimation(motionDeliberateMove))
+      const closing = glide(parts, from, shown, false, asWebAnimation(motionDeliberateMove))
       glideRef.current = closing
       if (parts.panel) parts.panel.inert = true
       void Promise.all(closing.map((motion) => motion.finished)).then(
@@ -135,7 +127,7 @@ export function DockedSplit({
     docked.resize(openingWidth(widthRef.current))
     if (!from) return
     const target = docked.getSize().inPixels || widthRef.current
-    const opening = glide(parts, from, side, target, true, asWebAnimation(motionDeliberateMove))
+    const opening = glide(parts, from, target, true, asWebAnimation(motionDeliberateMove))
     glideRef.current = opening
     void Promise.all(opening.map((motion) => motion.finished)).then(
       () => {
@@ -155,7 +147,7 @@ export function DockedSplit({
       id={`${id}-page`}
       elementRef={pageElementRef}
       minSize="40"
-      className={cn('relative min-h-0 min-w-0 overflow-hidden', pageClassName)}
+      className="relative min-h-0 min-w-0 overflow-hidden"
     >
       {children}
       {restore && (
@@ -166,27 +158,17 @@ export function DockedSplit({
           aria-label={restore.label}
           title={restore.label}
           className={cn(
-            'group/restore bg-card text-muted-foreground hover:text-foreground hover:bg-sheet-hover absolute top-1/2 z-20 flex h-16 w-6 -translate-y-1/2 items-center justify-center shadow-sm',
-            side === 'end' ? 'right-0 rounded-l-lg border-r-0' : 'left-0 rounded-r-lg border-l-0',
+            'group/restore bg-card text-muted-foreground hover:text-foreground hover:bg-sheet-hover absolute top-1/2 right-0 z-20 flex h-16 w-6 -translate-y-1/2 items-center justify-center rounded-l-lg border-r-0 shadow-sm',
             'transition-colors duration-quick ease-out motion-reduce:transition-none',
-            side === 'end'
-              ? 'animate-in fade-in-0 slide-in-from-right-2 duration-base ease-entrance motion-reduce:animate-none'
-              : 'animate-in fade-in-0 slide-in-from-left-2 duration-base ease-entrance motion-reduce:animate-none',
+            'animate-in fade-in-0 slide-in-from-right-2 duration-base ease-entrance motion-reduce:animate-none',
             FOCUS_RING,
           )}
         >
           {/* The panel's own glyph, leaning out on approach: a tab you pull. */}
-          {side === 'end' ? (
-            <PanelRight
-              className="size-3.5 transition-transform duration-quick ease-out group-hover/restore:-translate-x-px motion-reduce:transition-none"
-              aria-hidden
-            />
-          ) : (
-            <PanelLeft
-              className="size-3.5 transition-transform duration-quick ease-out group-hover/restore:translate-x-px motion-reduce:transition-none"
-              aria-hidden
-            />
-          )}
+          <PanelRight
+            className="size-3.5 transition-transform duration-quick ease-out group-hover/restore:-translate-x-px motion-reduce:transition-none"
+            aria-hidden
+          />
         </button>
       )}
     </ResizablePanel>
@@ -219,7 +201,7 @@ export function DockedSplit({
       maxSize={maxWidth}
       collapsible
       collapsedSize={0}
-      className={cn('min-h-0 min-w-0', panelClassName)}
+      className="min-h-0 min-w-0"
       groupResizeBehavior="preserve-pixel-size"
     >
       {shownPanel}
@@ -242,7 +224,7 @@ export function DockedSplit({
         onDismiss()
       }}
     >
-      {side === 'end' ? [pagePanel, seam, dockedPanel] : [dockedPanel, seam, pagePanel]}
+      {[pagePanel, seam, dockedPanel]}
     </ResizablePanelGroup>
   )
 }
@@ -273,7 +255,6 @@ function rowOf(parts: RowParts, seamArrives: boolean): RowShares {
 function glide(
   parts: RowParts,
   from: RowShares,
-  side: 'start' | 'end',
   travel: number,
   opening: boolean,
   timing: KeyframeAnimationOptions,
@@ -283,7 +264,7 @@ function glide(
   const { page, panel, seam } = parts
   if (page) motions.push(page.animate([{ flexGrow: from.page }, {}], options))
   if (panel) {
-    const anchor = { justifyContent: side === 'end' ? 'flex-start' : 'flex-end' }
+    const anchor = { justifyContent: 'flex-start' }
     motions.push(panel.animate([{ flexGrow: from.panel, ...anchor }, anchor], options))
     const content = panel.firstElementChild
     if (content instanceof HTMLElement && canAnimate(content)) {

@@ -244,10 +244,6 @@ def _restriction(collections: Iterable[str]) -> Restriction:
     return unique or None
 
 
-async def decide_restrictions(contents: Sequence[str], evidence: RestrictionEvidence, *, llm: Any) -> list[Restriction]:
-    return [decision.restriction for decision in await restriction_decisions(contents, evidence, llm=llm)]
-
-
 async def restriction_decisions(
     contents: Sequence[str], evidence: RestrictionEvidence, *, llm: Any
 ) -> list[RestrictionDecision]:
@@ -326,7 +322,3 @@ def reproduces(memory: str, note: str) -> bool:
 
 def _reproduced_collections(memory: str, notes: Sequence[RestrictedNote]) -> set[str]:
     return {collection for note in notes if reproduces(memory, note.content) for collection in note.collections}
-
-
-async def decide_restriction(content: str, evidence: RestrictionEvidence, *, llm: Any) -> Restriction:
-    return (await decide_restrictions([content], evidence, llm=llm))[0]

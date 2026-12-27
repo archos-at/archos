@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0315: the `reading-drawings` skill back to the `plan-checks` folder
 -- 0294 wrote (revision dfbf366e...), on the same row, with a `files` audit row.
 -- An edit made in Platform -> Skills after 0315 is overwritten.

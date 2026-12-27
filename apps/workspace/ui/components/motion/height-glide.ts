@@ -9,23 +9,43 @@ export function useHeightGlide(frameRef: RefObject<HTMLElement | null>, swapKey:
   const settledHeight = useRef<number | null>(null)
   const previousKey = useRef(swapKey)
   const running = useRef<AnimationPlaybackControls | null>(null)
+  const observer = useRef<ResizeObserver | null>(null)
+  const observed = useRef<HTMLElement | null>(null)
 
   useLayoutEffect(() => {
     const frame = frameRef.current
+    if (observed.current === frame) return
+    observer.current?.disconnect()
+    observer.current = null
+    observed.current = frame
     if (!frame || typeof ResizeObserver === 'undefined') return
     settledHeight.current = frame.offsetHeight
-    const observer = new ResizeObserver(() => {
+    const next = new ResizeObserver(() => {
       if (!running.current) settledHeight.current = frame.offsetHeight
     })
-    observer.observe(frame)
-    return () => observer.disconnect()
-  }, [frameRef])
+    next.observe(frame)
+    observer.current = next
+  })
+
+  useEffect(() => () => observer.current?.disconnect(), [])
 
   useLayoutEffect(() => {
+    const frame = frameRef.current
+    if (!frame) {
+      previousKey.current = swapKey
+      return
+    }
+    if (transition === motionInstant) {
+      running.current?.stop()
+      running.current = null
+      frame.style.height = ''
+      frame.style.overflow = ''
+      settledHeight.current = frame.offsetHeight
+      previousKey.current = swapKey
+      return
+    }
     if (Object.is(previousKey.current, swapKey)) return
     previousKey.current = swapKey
-    const frame = frameRef.current
-    if (!frame) return
 
     const from = running.current ? frame.getBoundingClientRect().height : settledHeight.current
     running.current?.stop()
@@ -33,7 +53,7 @@ export function useHeightGlide(frameRef: RefObject<HTMLElement | null>, swapKey:
     frame.style.height = ''
     const to = frame.offsetHeight
 
-    if (from === null || Math.abs(from - to) < 1 || transition === motionInstant) {
+    if (from === null || Math.abs(from - to) < 1) {
       frame.style.overflow = ''
       settledHeight.current = to
       return

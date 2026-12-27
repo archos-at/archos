@@ -1,7 +1,11 @@
 import type { Translator } from '@/i18n'
 import type { ActionMount, StoredAction } from '@/lib/conversations/message-provenance'
+import { isTextFileName } from '@/lib/documents/text-file-name'
 import { bindAbbreviations, nameForPerson } from './document-names'
-import { operationWording } from './workspace-operations'
+import { draftFileName, draftLinkPath } from './draft-links'
+import { formatOfFile } from './file-format'
+import { asItTurnedOut, isOpenModelCall, openModelWords } from './open-model-words'
+import { isConnectorStep, isKnownChange, operationPhrase, outcomeUnclear, pageOfStep } from './workspace-operations'
 
 export type WorkTone = 'ok' | 'running' | 'empty' | 'error' | 'interrupted' | 'incomplete'
 
@@ -12,6 +16,7 @@ export interface WorkParts {
   tone: WorkTone
   note?: string
   detail?: string
+  times?: number
 }
 
 export interface WorkFold {
@@ -19,10 +24,11 @@ export interface WorkFold {
   counts: StoredAction['counts']
 }
 
-const SHELF_KEYS: Record<string, string> = {
+export const SHELF_KEYS: Record<string, string> = {
   project: 'project',
   office: 'office',
   office_shelf: 'office',
+  personal: 'personal',
   base: 'base',
   web: 'web',
   session: 'session',
@@ -113,7 +119,7 @@ export const placeLabel = (t: Translator, place: ActionPlace): string => {
 
 const placedFolder = (t: Translator, place: ActionPlace, form: 'object' | 'in'): string =>
   t('thinking.work.place.folderIn', {
-    place: `${t(`thinking.work.place.article.${place.mount}.${form}`)} ${t(`thinking.work.place.crumb.${place.mount}`)}`,
+    place: `${t(`thinking.work.place.article.${place.mount}.${form}`)} ${t(`thinking.work.place.crumb.${place.mount}`)}`.trim(),
     folder: breadcrumb(place.folder),
   })
 
@@ -231,7 +237,9 @@ const searchedFor = (t: Translator, action: StoredAction): string | undefined =>
   SEARCHED_FOR.has(action.verb) && !action.mount ? quotedQuery(t, action.query) || undefined : undefined
 
 export const documentName = (action: Pick<StoredAction, 'title' | 'target'>): string =>
-  action.title?.trim() || nameForPerson(action.target) || ''
+  action.title?.trim() ||
+  (action.target && draftLinkPath(action.target) ? draftFileName(action.target) : nameForPerson(action.target)) ||
+  ''
 
 const placeObject = (
   t: Translator,
@@ -245,6 +253,8 @@ const placeObject = (
   if (isClause(pages))
     return t('thinking.work.object.clause', { target: name, pages: clauseLabel(pages) })
   const range = pageRange(pages)
+  if (formatOfFile(target) === 'powerpoint')
+    return t('thinking.work.object.slides', { target: name, pages: range, count: /\D/.test(range) ? 2 : 1 })
   return where
     ? t('thinking.work.object.where', { target: name, pages: range, where: regionWords(t, where) })
     : t('thinking.work.object.pages', { target: name, pages: range })
@@ -270,7 +280,7 @@ const FOLDED_KEYS: Record<WorkSentenceKind, string> = {
 }
 
 const foldedObject = (t: Translator, action: StoredAction, count: number): string =>
-  t(`thinking.work.many.${FOLDED_KEYS[sentenceKind(action)]}`, { count })
+  t(`thinking.work.many.${isOpenModelCall(action) ? 'openModelCalls' : FOLDED_KEYS[sentenceKind(action)]}`, { count })
 
 const verbAndObject = (
   t: Translator,
@@ -279,7 +289,8 @@ const verbAndObject = (
 ): { verb: string; object: string } => {
   const placed = placeVerbAndObject(t, action)
   if (placed) return placed
-  const { verb, target, pages } = action
+  const { verb, target } = action
+  const pages = isTextFileName(target) && !isClause(action.pages ?? '') ? undefined : action.pages
   const named = documentName(action)
   switch (verb) {
     case 'search':
@@ -292,14 +303,19 @@ const verbAndObject = (
       return { verb: t('thinking.work.verb.look'), object: placeObject(t, named, pages, where) }
     case 'law':
       return { verb: t('thinking.work.verb.law'), object: target ? bindAbbreviations(target) : '' }
+    case 'model':
+      return named
+        ? { verb: t('thinking.work.verb.read'), object: placeObject(t, named, pages) }
+        : { verb: t('thinking.work.verb.model'), object: '' }
     case 'lookup':
     case 'web':
-    case 'model':
       return { verb: t(`thinking.work.verb.${verb}`), object: '' }
     case 'workspace': {
-      const wording = operationWording(action)
-      return wording
-        ? { verb: '', object: t(`thinking.work.operation.${wording.phrase}.doing`) }
+      const named = openModelWords(t, action, 'doing')
+      if (named) return { verb: '', object: named }
+      const doing = operationPhrase(t, action, 'doing')
+      return doing
+        ? { verb: '', object: doing }
         : { verb: t('thinking.work.verb.workspace'), object: '' }
     }
     case 'measure':
@@ -315,7 +331,9 @@ const verbAndObject = (
 }
 
 const foundOf = (t: Translator, action: StoredAction, counts: StoredAction['counts']): string => {
-  const { hits, documents, files, folders } = counts ?? {}
+  const { hits, documents, files, folders, items } = counts ?? {}
+  if (action.verb === 'workspace' && items !== undefined)
+    return t(isOpenModelCall(action) ? 'thinking.work.found.elements' : 'thinking.work.found.items', { count: items })
   if (action.verb === 'list') {
     if (!action.query && files === 0 && !folders) return t('thinking.work.found.emptyFolder')
     if (action.mount === 'estate' && !action.query && files !== undefined && folders !== undefined)
@@ -340,31 +358,38 @@ const foundOf = (t: Translator, action: StoredAction, counts: StoredAction['coun
   return documents !== undefined ? t('thinking.work.found.documents', { count: documents }) : ''
 }
 
+const sameWords = (a: string, b: string): boolean => {
+  const bare = (text: string) => bindAbbreviations(text).replace(/["„“”]/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
+  return bare(a) === bare(b)
+}
+
 export function workParts(
   t: Translator,
-  action: StoredAction,
+  called: StoredAction,
   options: { running?: boolean; fold?: WorkFold; where?: string; reading?: string; measured?: string } = {}
 ): WorkParts {
+  const action = asItTurnedOut(called)
   const { running = false, fold, where, reading, measured } = options
   const folded = fold && fold.count > 1 ? fold : undefined
   const named = verbAndObject(t, action, where)
-  const object = folded ? foldedObject(t, action, folded.count) : named.object
+  const countedInWords = folded !== undefined && !isConnectorStep(action) && !action.proposed && !pageOfStep(action)
+  const object = countedInWords ? foldedObject(t, action, folded.count) : named.object
+  const times = folded && !countedInWords ? { times: folded.count } : {}
   const verb = folded && !FOLD_KEEPS_VERB.has(sentenceKind(action)) ? '' : named.verb
-  const detail = folded ? undefined : searchedFor(t, action)
+  const asked = folded ? undefined : searchedFor(t, action)
+  const detail = asked && sameWords(asked, object) ? undefined : asked
   const parts = {
     ...(object ? { verb, object } : { verb: '', object: t(`thinking.work.fallback.${action.verb}`) }),
     ...(detail ? { detail } : {}),
+    ...times,
   }
   if (running) return { ...parts, result: t('thinking.work.running'), tone: 'running' }
   if (action.status === 'running')
     return { ...parts, result: t('thinking.work.interrupted'), tone: 'interrupted' }
   if (action.status === 'error')
-    return {
-      ...parts,
-      result: t('thinking.work.failed'),
-      tone: 'error',
-      note: t('thinking.work.failedNote'),
-    }
+    return { ...parts, result: failedResult(t, action), tone: 'error', note: failureNote(t, action) }
+  if (action.proposed)
+    return { verb: '', object: operationName(t, action), result: t('thinking.work.proposed'), tone: 'ok', ...times }
   if (action.status === 'empty') {
     const result = emptyResult(t, action)
     if (action.incomplete) return { ...parts, ...incomplete(t, result, false) }
@@ -378,9 +403,33 @@ export function workParts(
   return { ...parts, result: found || (action.verb === 'look' ? short : '') || (measured ?? ''), tone: 'ok' }
 }
 
+
+const failedWord = (action: StoredAction): 'notOpen' | 'noReply' | 'failed' => {
+  if (action.failure === 'not_open') return 'notOpen'
+  return action.failure === 'not_answering' || outcomeUnclear(action) ? 'noReply' : 'failed'
+}
+
+const failedResult = (t: Translator, action: StoredAction): string => {
+  if (action.failure !== 'other_model') return t(`thinking.work.${failedWord(action)}`)
+  const open = action.openModel
+  return open ? t(`thinking.work.otherModel.${open.link}`, { name: open.name }) : t('thinking.work.otherModel.unnamed')
+}
+
+const failureNote = (t: Translator, action: StoredAction): string => {
+  if (outcomeUnclear(action)) return t('thinking.work.failure.unclear')
+  if (action.failure === 'other_model') return t(`thinking.work.failure.otherModel.${action.openModel?.link ?? 'other_project'}`)
+  if (!action.failure) return t(isOpenModelCall(action) ? 'thinking.work.failure.openModel' : 'thinking.work.failedNote')
+  if (action.failure === 'misfit' && isKnownChange(action)) return t('thinking.work.failure.misfitChange')
+  return t(`thinking.work.failure.${action.failure === 'unclear' ? 'unreachable' : action.failure}`)
+}
+
+export const operationName = (t: Translator, action: StoredAction): string =>
+  operationPhrase(t, action, 'name') ?? t('thinking.work.someChange')
+
 const emptyResult = (t: Translator, action: StoredAction): string => {
   if (action.missing) return t('thinking.work.notFound')
   if (action.verb === 'measure') return t('thinking.work.noNumber')
+  if (isOpenModelCall(action)) return t('thinking.work.noElement')
   if (sentenceKind(action) === 'glob') return t('thinking.work.noFile')
   if (!SEARCHING.has(action.verb)) return t('thinking.work.nothingFound')
   const searched = action.counts?.searched
@@ -399,8 +448,9 @@ const incomplete = (
 })
 
 export function settledHead(t: Translator, action: StoredAction, name?: string): string {
-  const wording = operationWording(action)
-  if (wording && !name) return t(`thinking.work.operation.${wording.phrase}.done`)
+  if (action.proposed) return t('thinking.work.proposedHead', { name: operationName(t, action) })
+  const done = operationPhrase(t, action, 'done')
+  if (done && !name) return openModelWords(t, action, 'done') ?? done
   const parts = workParts(t, action)
   const searched = SEARCHED_FOR.has(action.verb) && !action.mount
   const object = name || (parts.verb && !searched ? parts.object : '')

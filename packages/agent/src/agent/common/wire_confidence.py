@@ -9,20 +9,9 @@ from agent.common.wire_model import WireModel as _Model
 _UNKNOWN_AS_NULL = {"x-unknown-as-null": True}
 
 
-class QuoteStamp(_Model):
-    text: str = Field(description="The wording between the quote marks, as the final text writes it.")
-    status: Literal["verbatim", "not_found", "unchecked"]
-    number: int | None = Field(default=None, ge=1)
-    title: str | None = None
-    file_name: str | None = None
-    page: int | None = None
-    clause: str | None = None
-    url: str | None = None
-
-
 class ConfidenceFinding(_Model):
     statement: str = Field(max_length=300)
-    problem: Literal["unbacked", "contradicted"]
+    problem: Literal["unbacked", "contradicted", "omitted", "uncovered"]
     reason: str = Field(max_length=1000)
     source: str = Field(max_length=200)
 

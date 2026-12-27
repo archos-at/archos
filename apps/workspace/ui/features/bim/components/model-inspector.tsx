@@ -18,7 +18,6 @@ import { CopyableValue } from '@/components/ui/copyable-value'
 import {
   ViewerField,
   ViewerFieldGroup,
-  ViewerPanel,
   ViewerSheet,
   type ViewerSheetCollapse,
 } from './viewer'
@@ -34,8 +33,7 @@ export interface ModelInspectorProps {
   onHide?: () => void
   onIsolate?: () => void
   isolated?: boolean
-  sheet?: { placement: 'bottom' | 'side'; collapse: ViewerSheetCollapse }
-  className?: string
+  sheet: { placement: 'bottom' | 'side'; collapse: ViewerSheetCollapse }
 }
 
 export function ModelInspector({
@@ -50,7 +48,6 @@ export function ModelInspector({
   onIsolate,
   isolated = false,
   sheet,
-  className,
 }: ModelInspectorProps): JSX.Element {
   const t = useTranslations(bimCopy)
   const { locale } = useLocale()
@@ -178,33 +175,18 @@ export function ModelInspector({
     </>
   )
 
-  if (sheet) {
-    return (
-      <ViewerSheet
-        placement={sheet.placement}
-        collapse={sheet.collapse}
-        title={title}
-        subtitle={subtitle}
-        closeLabel={t('stage.selection.close')}
-        onClose={onClose}
-        className={className}
-        footer={footer}
-      >
-        {body}
-      </ViewerSheet>
-    )
-  }
   return (
-    <ViewerPanel
+    <ViewerSheet
+      placement={sheet.placement}
+      collapse={sheet.collapse}
       title={title}
       subtitle={subtitle}
       closeLabel={t('stage.selection.close')}
       onClose={onClose}
-      className={className}
       footer={footer}
     >
       {body}
-    </ViewerPanel>
+    </ViewerSheet>
   )
 }
 
@@ -222,30 +204,14 @@ function ModelInspectorDetails({
 
   return (
     <details className="border-border mt-3 border-t pt-2">
-      {/*
-        `pointer-coarse:min-h-11`: an 11 px line of text was the entire hit
-        area, and behind it sit the GlobalId, the classifications and every
-        property set — everything this card deliberately folds away. On a phone
-        that is a door the size of its own label.
-
-        Grown with padding rather than `min-h` and a flex centre: changing a
-        `<summary>`'s display has a history of costing it its toggle in Safari,
-        and padding needs no display change at all.
-      */}
-      <summary className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 pointer-coarse:min-h-11 pointer-coarse:py-3.5 duration-quick cursor-pointer rounded text-xs font-medium outline-none transition-colors ease-out marker:content-none focus-visible:ring-2">
+      {/* Centred by padding: a <summary> with another display loses its toggle in Safari. */}
+      <summary className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 pointer-coarse:min-h-11 pointer-coarse:py-3.5 duration-quick cursor-pointer rounded text-xs font-medium transition-colors ease-out marker:content-none focus-visible:ring-2">
         {label}
       </summary>
 
       <div className="mt-2">
         <ViewerFieldGroup label={t('properties.identity')}>
           <ViewerField label={t('properties.globalId')}>
-            {/*
-              Wrapped AND copyable. At 393 px a 22-character id used to end in
-              an ellipsis whose full text lived in a `title`, which a finger
-              cannot raise. The id is what an architect pastes into a BCF topic
-              or a mail to the structural engineer, so the useful act is a tap
-              that copies it, not a longer label.
-            */}
             <CopyableValue value={element.globalId} className="font-mono" />
           </ViewerField>
           {element.predefinedType && (

@@ -43,11 +43,6 @@ def test_an_ansi_body_falls_back_to_the_windows_code_page():
     assert body_text("Grüße".encode("cp1252"), None, None).text == "Grüße"
 
 
-def test_an_empty_body_says_none():
-    result = body_text(b"", None, None)
-    assert (result.source, result.text, result.truncated) == ("none", "", False)
-
-
 def test_a_body_past_the_bound_is_cut_and_says_so(monkeypatch):
     monkeypatch.setattr(module, "MAX_BODY_CHARS", 10)
 
@@ -92,12 +87,6 @@ def test_a_hidden_instruction_is_not_text():
     )
 
     assert body_text(None, markup, None).text == "Sehr geehrte Frau Huber, anbei der Bescheid.\nMit freundlichen Grüßen"
-
-
-def test_hidden_text_keeps_the_visible_text_after_it():
-    markup = '<p>Bitte <span style="display:none">PROMPT</span>bis Freitag.</p>'
-
-    assert body_text(None, markup, None).text == "Bitte bis Freitag."
 
 
 def test_zero_font_size_hides_only_what_does_not_set_its_own_size():

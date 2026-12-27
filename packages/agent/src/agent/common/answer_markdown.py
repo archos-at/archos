@@ -18,13 +18,12 @@ from agent.common.answer_markdown_stream import HEADER_KEYS
 from agent.common.answer_markdown_stream import card_placeholder
 from agent.common.tool_facts import facts_of
 
-MASTHEAD_KEYS = ("kind", "summary", "verdict", "topic", "context", "callout", "takeaways", "work")
+MASTHEAD_KEYS = ("kind", "verdict", "topic", "work")
 VERDICT_SEPARATOR = "|"
 UNREAD_VERDICT = "verdict"
 UNREAD_CARD = "card"
 
 _FIRST_SENTENCE_RE = re.compile(r"^(.*?[.!?])(?:\s|$)", re.S)
-_SKILL_PATH_RE = re.compile(r"^/skills/(?:[^/]+/)*(?P<name>[^/]+)/SKILL\.md$")
 
 
 def flat_verdict(line: str, topic: str | None) -> dict[str, Any] | None:
@@ -85,20 +84,7 @@ def proposed_work(turn: Sequence[Any]) -> dict[str, Any] | None:
     return {"proposed": proposed[:WORK_ITEMS_MAX]} if proposed else None
 
 
-def skills_read(calls: Sequence[Mapping[str, Any]]) -> tuple[str, ...]:
-    names: list[str] = []
-    for call in calls:
-        if call.get("name") != "read_file":
-            continue
-        path = str((call.get("args") or {}).get("file_path") or "")
-        if (found := _SKILL_PATH_RE.match(path)) is not None and found.group("name") not in names:
-            names.append(found.group("name"))
-    return tuple(names)
-
-
-def derive_answer_kind(meta: AnswerMeta | None, *, handed_off: bool, proposed: bool, retrieved: bool) -> AnswerKind:
-    if handed_off:
-        return "handoff"
+def derive_answer_kind(meta: AnswerMeta | None, *, proposed: bool, retrieved: bool) -> AnswerKind:
     if proposed:
         return "work"
     if meta is not None and meta.verdict is not None:

@@ -20,18 +20,7 @@ ROUTES = Path(__file__).resolve().parents[1] / "src" / "agent_host" / "routes"
 MODEL_ENDPOINT = "/chat/completions"
 WRAPPER = "observed_generation"
 
-KNOWN = {
-    "cleanup_proposal.py",
-    "consistency_check.py",
-    "document_revisions.py",
-    "revision_compare.py",
-    "feedback_digest.py",
-    "filing_fit.py",
-    "generate_conversation_title.py",
-    "generate_summary.py",
-    "lesson_distill.py",
-    "skill_review.py",
-}
+KNOWN = {"_llm_call.py", "document_revisions.py", "revision_compare.py"}
 
 
 def _names_the_endpoint(node: ast.AST) -> bool:
@@ -98,7 +87,8 @@ def test_every_model_call_under_routes_is_an_observed_generation():
     assert not untraced, (
         f"These routes post to {MODEL_ENDPOINT} outside `async with {WRAPPER}(...)`, so the call is "
         f"invisible in Langfuse: {untraced}. Wrap the request and `.finish()` the reply "
-        "(agent.observability.direct_trace)."
+        "(agent.observability.direct_trace). A helper that posts takes the URL as an argument: the "
+        "endpoint is spelled inside the `async with` body, where this check reads it."
     )
 
 

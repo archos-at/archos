@@ -1,7 +1,5 @@
 import { VIEW_FONTS } from './libraries'
 
-export const HTML_VIEW_KIT_VERSION = 4
-
 export const HTML_VIEW_KIT_CLASSES = ['stack', 'row', 'grid', 'panel', 'table', 'badge', 'tabs', 'primary', 'chart'] as const
 
 export const HTML_VIEW_BADGE_TONES = ['success', 'warning', 'destructive', 'info'] as const

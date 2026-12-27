@@ -1,8 +1,9 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest'
 import type { FileItem } from '../file-types'
 import type { RevisionLinks, RevisionRef } from '@/lib/documents/revision-links'
 import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
-import { revisionCount, isOlderRevision, withoutOlderRevisions } from './revision-chain'
+import { revisionCount, withoutOlderRevisions } from './revision-chain'
 
 const file = (id: string, revision: RevisionLinks | null = null): FileItem =>
   ({
@@ -28,23 +29,6 @@ const file = (id: string, revision: RevisionLinks | null = null): FileItem =>
 const ref = (id: string): RevisionRef => ({ id, filename: `${id}.pdf` })
 
 const olderThan = (newer: string): RevisionLinks => ({ ...EMPTY_REVISION_LINKS, supersededBy: ref(newer) })
-
-describe('isOlderRevision', () => {
-  test('is true when the newer Fassung it names is listed', () => {
-    const older = file('v1', olderThan('v2'))
-    expect(isOlderRevision(older, new Set(['v1', 'v2']))).toBe(true)
-  })
-
-  test('is false when the newer Fassung is not listed, so the older one stays visible', () => {
-    const older = file('v1', olderThan('v2'))
-    expect(isOlderRevision(older, new Set(['v1']))).toBe(false)
-  })
-
-  test('is false for a document nobody superseded, listed or not', () => {
-    expect(isOlderRevision(file('v2'), new Set(['v2']))).toBe(false)
-    expect(isOlderRevision(file('v2', { ...EMPTY_REVISION_LINKS, supersedes: [ref('v1')] }), new Set(['v2']))).toBe(false)
-  })
-})
 
 describe('withoutOlderRevisions', () => {
   const chain = [

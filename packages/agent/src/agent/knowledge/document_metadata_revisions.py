@@ -3,13 +3,8 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from collections.abc import Mapping
-from typing import TYPE_CHECKING
 from typing import Any
 
-if TYPE_CHECKING:
-    pass
-
-from agent.knowledge import document_metadata_store as facade
 from agent.knowledge.document_metadata_constants import TABLE_NAME
 from agent.knowledge.document_metadata_constants import DocumentRef
 from agent.knowledge.document_metadata_constants import logger
@@ -18,8 +13,8 @@ from agent.knowledge.document_metadata_helpers import _link_lock_key
 from agent.knowledge.document_metadata_helpers import _LinkRow
 from agent.knowledge.document_metadata_helpers import _match
 from agent.knowledge.document_metadata_helpers import _merged_suggestion
+from agent.knowledge.document_metadata_helpers import _reopened
 from agent.knowledge.document_metadata_helpers import _set_columns
-from agent.knowledge.document_metadata_helpers import _stamp
 from agent.knowledge.document_metadata_helpers import _with_refusal
 from agent.knowledge.document_metadata_helpers import link_rows
 from agent.knowledge.document_metadata_helpers import names_older
@@ -45,8 +40,8 @@ def set_superseded_by(
             result = conn.execute(
                 # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
                 text(
-                    f"UPDATE {TABLE_NAME} SET superseded_by_id = {linked_id}, superseded_by = :newer"
-                    f"{_stamp(document_id)} WHERE collection = :collection AND {where}"
+                    f"UPDATE {TABLE_NAME} SET superseded_by_id = {linked_id}, superseded_by = :newer "
+                    f"WHERE collection = :collection AND {where}"
                 ),
                 {"newer": newer or None, "newer_id": (newer_id or None) if newer else None, "collection": collection}
                 | keyed,
@@ -87,6 +82,20 @@ def dismiss_revision_suggestion(
     )
 
 
+def reopen_revision_suggestion(
+    store,
+    collection: str,
+    filename: str,
+    older: str,
+    *,
+    document_id: str | None = None,
+    older_id: str | None = None,
+) -> bool:
+    return store._rewrite_suggestion(
+        collection, filename, lambda stored: _reopened(stored, older, older_id), document_id=document_id
+    )
+
+
 def _rewrite_suggestion(
     store,
     collection: str,
@@ -112,8 +121,7 @@ def _rewrite_suggestion(
             conn.execute(
                 # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
                 text(
-                    f"UPDATE {TABLE_NAME} SET revision_suggestion = :value{_stamp(document_id)} "
-                    f"WHERE collection = :collection AND {where}"
+                    f"UPDATE {TABLE_NAME} SET revision_suggestion = :value WHERE collection = :collection AND {where}"
                 ),
                 {**params, "value": json.dumps(written) if written else None},
             )
@@ -128,7 +136,7 @@ def link_revision(
 ) -> LinkOutcome:
     if store._is_postgres():
         return store._link_revision_locked(collection, older, newer, older_id=older_id, newer_id=newer_id)
-    with facade.DocumentMetadataStore._link_lock:
+    with store._link_lock:
         return store._link_revision_locked(collection, older, newer, older_id=older_id, newer_id=newer_id)
 
 
@@ -221,12 +229,6 @@ def _write_link(
         )
 
 
-def get_superseded_by_batch(
-    store, collection: str, filenames: list[str], *, document_ids: list[str] | None = None
-) -> dict[str, str]:
-    return store._get_column_batch(collection, filenames, "superseded_by", document_ids=document_ids)
-
-
 def documents_linked_to(store, collection: str, newer: str, *, document_id: str | None = None) -> list[DocumentRef]:
     from sqlalchemy import text
 
@@ -244,10 +246,6 @@ def documents_linked_to(store, collection: str, newer: str, *, document_id: str 
     except Exception as e:
         logger.warning("Failed to read the files linked to %s in %s: %s", newer, collection, e)
         return []
-
-
-def files_linked_to(store, collection: str, newer: str, *, document_id: str | None = None) -> list[str]:
-    return [linked.file_name for linked in store.documents_linked_to(collection, newer, document_id=document_id)]
 
 
 def get_superseded_files(store, collection: str) -> dict[str, str]:
@@ -292,9 +290,3 @@ def get_superseded_ids(store, collection: str) -> dict[str, str]:
     except Exception as e:
         logger.warning("Failed to read the replaced documents of %s: %s", collection, e)
         return {}
-
-
-def get_revision_suggestions_batch(
-    store, collection: str, filenames: list[str], *, document_ids: list[str] | None = None
-) -> dict[str, str]:
-    return store._get_column_batch(collection, filenames, "revision_suggestion", document_ids=document_ids)

@@ -10,8 +10,10 @@ import {
   assertSafeBaseUrl,
   BaseUrlRefused,
   checkedLookup,
+  checkingLookup,
   isPublicAddress,
   pinnedLookup,
+  publicOnlyConnector,
   type BaseUrlRefusal,
   type Resolve,
 } from './base-url'
@@ -156,5 +158,44 @@ describe('a connection through the pinned lookup, which undici hands to net and 
     })
     expect(body).toBe('{"data":[]}')
     expect(reached).toEqual([`pinned.invalid:${port}`])
+  })
+})
+
+describe('a connection to an address nobody checked before', () => {
+  const target = (address: string) => {
+    const { protocol, hostname } = new URL(address)
+    return { protocol, hostname, port: '443' }
+  }
+  const outcome = (address: string) => {
+    const open = vi.fn()
+    let refused: unknown = null
+    publicOnlyConnector(open)(target(address), (...[error]) => {
+      refused = error
+    })
+    return { opened: open.mock.calls.length > 0, refused: refused instanceof BaseUrlRefused ? refused.reason : refused }
+  }
+
+  it('opens to a public name', () => {
+    expect(outcome('https://login.example.com/token')).toEqual({ opened: true, refused: null })
+  })
+
+  it.each([
+    ['https://169.254.169.254/', 'private-address'],
+    ['https://127.0.0.1/', 'private-address'],
+    ['https://[::1]/', 'private-address'],
+    ['https://workspace.archos.svc/', 'private-address'],
+    ['http://login.example.com/', 'not-https'],
+  ])('never opens to %s, wherever the address came from', (address, reason) => {
+    expect(outcome(address)).toEqual({ opened: false, refused: reason })
+  })
+
+  const looked = (resolve: Resolve) =>
+    new Promise((done) => {
+      checkingLookup(resolve)('login.example.com', { all: true }, (error, addresses) => done(error ?? addresses))
+    })
+
+  it('checks what the name resolves to and connects to exactly that', async () => {
+    expect(await looked(resolvingTo(at('93.184.216.34')))).toEqual(at('93.184.216.34'))
+    expect(await looked(resolvingTo([...at('93.184.216.34'), ...at('10.0.0.8')]))).toMatchObject({ reason: 'resolves-private' })
   })
 })

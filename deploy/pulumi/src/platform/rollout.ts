@@ -15,29 +15,14 @@ export interface RolloutProfile {
 }
 
 export const FRONTEND_DRAIN_SECONDS = 30;
-
-function assertFrontendBudgetFits(): void {
-  const p = ROLLOUT.frontend;
-  const needed = p.endpointDrainSeconds + FRONTEND_DRAIN_SECONDS;
-  if (needed >= p.terminationGracePeriodSeconds) {
-    throw new Error(
-      `Invalid frontend shutdown budget: endpointDrainSeconds (${p.endpointDrainSeconds}) + ` +
-        `FRONTEND_DRAIN_SECONDS (${FRONTEND_DRAIN_SECONDS}) = ${needed}s does not fit inside ` +
-        `terminationGracePeriodSeconds (${p.terminationGracePeriodSeconds}s). Raise the grace ` +
-        `period or shorten the drain.`,
-    );
-  }
-}
-
 export const API_DRAIN_SECONDS = 30;
 
-function assertApiBudgetFits(): void {
-  const p = ROLLOUT.api;
-  const needed = p.endpointDrainSeconds + API_DRAIN_SECONDS;
+function assertShutdownFits(workload: string, p: RolloutProfile, drainSeconds: number): void {
+  const needed = p.endpointDrainSeconds + drainSeconds;
   if (needed >= p.terminationGracePeriodSeconds) {
     throw new Error(
-      `Invalid api shutdown budget: endpointDrainSeconds (${p.endpointDrainSeconds}) + ` +
-        `API_DRAIN_SECONDS (${API_DRAIN_SECONDS}) = ${needed}s does not fit inside ` +
+      `Invalid ${workload} shutdown budget: endpointDrainSeconds (${p.endpointDrainSeconds}) + ` +
+        `drain (${drainSeconds}) = ${needed}s does not fit inside ` +
         `terminationGracePeriodSeconds (${p.terminationGracePeriodSeconds}s). Raise the grace ` +
         `period or shorten the drain.`,
     );
@@ -138,8 +123,8 @@ export const ROLLOUT = {
   },
 } as const satisfies Record<string, RolloutProfile>;
 
-assertFrontendBudgetFits();
-assertApiBudgetFits();
+assertShutdownFits("frontend", ROLLOUT.frontend, FRONTEND_DRAIN_SECONDS);
+assertShutdownFits("api", ROLLOUT.api, API_DRAIN_SECONDS);
 
 export const DRAIN_GIVE_BACK_SECONDS = 30;
 

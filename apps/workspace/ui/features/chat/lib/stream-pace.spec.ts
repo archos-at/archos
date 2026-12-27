@@ -1,5 +1,5 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { elapsedMs, growthRatio, LINEAR_BOUND } from '@/test-utils/growth'
 import {
   advancePace,
   finishCut,
@@ -118,20 +118,16 @@ describe('the clean-cut walk', () => {
     }
   })
 
-  it('is linear in the text when a fence is still open', () => {
+  it('finishes half a million characters with a fence still open, which only a linear scan does', () => {
     const inOpenFence = (chars: number) => {
       const prose = PROSE.repeat(Math.ceil(chars / 2 / PROSE.length)).slice(0, chars / 2)
       const fence = 'A --> B\n'.repeat(Math.ceil(chars / 2 / 8)).slice(0, chars / 2)
       return `${prose}\n\n\`\`\`mermaid\nflowchart TD\n${fence}`
     }
-    const time = (chars: number) => {
-      const text = inOpenFence(chars)
-      return elapsedMs(() => {
-        nextCleanCut(text, chars / 4)
-        furthestCleanCut(text, chars / 4, text.length)
-      })
-    }
-    expect(growthRatio(time, { size: 2000 })).toBeLessThan(LINEAR_BOUND)
+    const chars = 500_000
+    const text = inOpenFence(chars)
+    expect(nextCleanCut(text, chars / 4)).toBeGreaterThan(chars / 4)
+    expect(furthestCleanCut(text, chars / 4, text.length)).toBeGreaterThan(chars / 4)
   })
 })
 

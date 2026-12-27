@@ -34,19 +34,6 @@ def load_prompt(path: Path, name: str) -> str:
 
 
 def render_prompt_template(template: str, **kwargs: Any) -> str:
-    if "document_inventory" not in kwargs:
-        from agent.knowledge.inventory import get_listing_shelf
-        from agent.knowledge.inventory import in_scope_shelves_from_context
-        from agent.knowledge.inventory import render_inventory_block
-
-        docs = kwargs.get("available_documents") or []
-        scoped = in_scope_shelves_from_context()
-        kwargs["document_inventory"] = render_inventory_block(
-            docs,
-            in_scope_shelves=scoped or None,
-            focus_shelf=get_listing_shelf(),
-            in_flight=kwargs.get("in_flight_documents"),
-        )
     kwargs.setdefault("product_name", PRODUCT_NAME)
     try:
         return _compile_template(template).render(**kwargs)

@@ -11,6 +11,7 @@ import {
   type CustomRoleFields,
   type OrganizationRole,
 } from '@/adapters/api/organization-roles-client'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -206,7 +207,9 @@ const CustomRoleForm: FC<{
                   setDraft((prev) => ({ ...prev, name: event.target.value }))
                 }}
               />
-              {nameError && <FieldError data-testid="custom-role-name-error">{nameError}</FieldError>}
+              <Arrival>
+                {nameError && <FieldError data-testid="custom-role-name-error">{nameError}</FieldError>}
+              </Arrival>
               <FieldDescription id="custom-role-name-hint">
                 {role ? <code className="font-mono text-xs">{role.slug}</code> : t('customRoles.editor.nameHint')}
               </FieldDescription>

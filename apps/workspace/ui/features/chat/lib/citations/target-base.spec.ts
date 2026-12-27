@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest'
 import { buildCitationModel, resolveCitationTarget } from './index'
 import { citationFromWire } from '../wire-citation'

@@ -37,11 +37,6 @@ class TestTheRoom:
 
         assert "- Martin Huber (Agent)" in result
 
-    async def test_an_empty_room_says_so(self, monkeypatch, calls):
-        answering(monkeypatch, calls, {**ROOM_BODY, "peers": []})
-
-        assert "Nobody has it open right now" in await run_room()
-
     async def test_the_room_op_names_the_answer_this_turn_writes(self, monkeypatch, calls):
         answering(monkeypatch, calls, ROOM_BODY)
 

@@ -57,7 +57,7 @@ async function contextOf(organizationId: string, link: GuestLinkRecord, now: Dat
   }
 }
 
-/** The hash is compared even when no link has the selector, so neither the answer nor its timing says which check failed. */
+/** The hash is always compared, also when no link has the selector, and the answer is the same whichever check failed. */
 export async function openLink(token: string, now: Date = new Date()): Promise<GuestContext | null> {
   const selector = selectorOf(token)
   const organizationId = selector ? await organizationOfSelector(selector) : null

@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { ChevronRight } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
+import { onceStill } from '@/components/motion/once-still'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -10,14 +13,14 @@ import type { ChangeView } from '@/lib/drawing-reviews/changes-wire'
 import { cn } from '@/lib/utils'
 import type { FileItem } from '../../file-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
-import { askedBy, foundNoChange, POINTS_HELP, unassessed, type ChangePage } from '../../lib/revision-change-list'
+import { askedBy, foundNoChange, POINTS_HELP, unassessed, unlistedOn, type ChangePage } from '../../lib/revision-change-list'
 import { AlignByPointsDialog } from '../review/revision-changes/align-by-points-dialog'
 import { useReasonWords } from '../review/revision-changes/reason-words'
 import { openPageSource } from '../revision-compare/lib/page-source'
 import type { SourceLoader } from '../revision-compare/types'
 import { ChangeCard, type ChangeAsk } from './change-card'
 import { useHeldSources } from './held-sources'
-import { useComparedNames } from './revision-names'
+import { useComparedNames, useComparedWords } from './revision-names'
 import type { PlanChanges } from './use-plan-changes'
 import { DocumentSidePanel } from '@/components/ui/document-frame'
 
@@ -42,6 +45,7 @@ export function ChangePanel({
   loadSource?: SourceLoader
 }): JSX.Element | null {
   const t = useTranslations(documentChangesCopy)
+  const tf = useTranslations(filesCopy)
   const names = useComparedNames({ file, review, changes })
   const heldSources = useHeldSources(loadSource, changes.open)
   const panelRef = useRef<HTMLElement | null>(null)
@@ -81,6 +85,7 @@ export function ChangePanel({
             {names.older ? t('list.pending', { name: names.older }) : t('list.pendingPlain')}
           </p>
         )}
+        {summary.state === 'reading' && <p className="text-muted-foreground text-sm">{t('list.reading')}</p>}
         {summary.state === 'scan' && (
           <p className="text-muted-foreground text-sm">
             {names.newer ? t('list.scan', { name: names.newer }) : t('list.scanPlain')}
@@ -100,6 +105,18 @@ export function ChangePanel({
                 : t('list.nonePlain')}
           </p>
         )}
+        {summary.state === 'compared' && summary.changes === 0 && !summary.everythingCompared && (
+          <p className="text-muted-foreground text-sm" data-testid="change-list-none-partial">
+            {t('list.nonePartial')}
+          </p>
+        )}
+        {review.revisionChanges.changes?.pagesCut && <p className="text-muted-foreground text-xs">{t('list.pagesCut')}</p>}
+        {summary.state === 'compared' && pages.some((page) => page.comparison.notCompared.length > 0) && (
+          <p className="text-muted-foreground text-xs">{tf('review.revisionChanges.tip.notCompared')}</p>
+        )}
+        {(summary.state === 'compared' || summary.state === 'notCompared') &&
+          (summary.broke || pages.length === 0) &&
+          review.canAnnotate && <CompareAgain compareAgain={review.revisionChanges.compareAgain} />}
         {summary.state !== 'scan' &&
           pages.map((page) => (
             <PageSection
@@ -157,7 +174,7 @@ function PageSection({
   const t = useTranslations(documentChangesCopy)
   if (page.word === 'pending') return null
   if (page.word !== 'aligned') return <PageNote page={page} review={review} file={file} />
-  if (page.changes.length === 0 && page.comparison.leftOut === 0) return null
+  if (page.changes.length === 0 && unlistedOn(page) === 0) return null
   return (
     <section className="flex flex-col gap-1" data-testid="change-list-page" data-page={page.page}>
       {!lone && <h4 className="text-muted-foreground text-xs font-medium">{t('list.page', { page: page.page })}</h4>}
@@ -190,10 +207,36 @@ function PageSection({
           </ChangeRow>
         ))}
       </ul>
-      {page.comparison.leftOut > 0 && (
-        <p className="text-muted-foreground text-xs">{t('list.leftOut', { count: page.comparison.leftOut, page: page.page })}</p>
+      {unlistedOn(page) > 0 && (
+        <p className="text-muted-foreground text-xs">{t('list.leftOut', { count: unlistedOn(page), page: page.page })}</p>
       )}
     </section>
+  )
+}
+
+function CompareAgain({ compareAgain }: { compareAgain: () => Promise<void> }): JSX.Element {
+  const t = useTranslations(documentChangesCopy)
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
+  const ask = async () => {
+    setState('busy')
+    await compareAgain().then(
+      () => setState('idle'),
+      () => setState('failed')
+    )
+  }
+  return (
+    <div className="flex flex-col items-start gap-1.5">
+      <Button type="button" variant="secondary" size="sm" disabled={state === 'busy'} onClick={() => void ask()} data-attr="document-change-compare-again">
+        {t('list.again')}
+      </Button>
+      <Arrival>
+        {state === 'failed' && (
+          <p role="alert" className="text-feedback-danger text-xs">
+            {t('list.againFailed')}
+          </p>
+        )}
+      </Arrival>
+    </div>
   )
 }
 
@@ -214,50 +257,54 @@ function ChangeRow({
   const rowRef = useRef<HTMLLIElement | null>(null)
   const buttonRef = useRef<HTMLButtonElement | null>(null)
   useEffect(() => {
-    if (opened) rowRef.current?.scrollIntoView({ block: 'nearest' })
+    const row = rowRef.current
+    if (!opened || !row) return
+    return onceStill(row.parentElement ?? row, () => row.scrollIntoView({ block: 'nearest' }))
   }, [opened])
   return (
-    <li
-      ref={rowRef}
-      data-opened={opened || undefined}
-      className="border-base border-b last:border-b-0 [&:has(+li[data-opened])]:border-b-transparent"
-    >
-      <button
-        ref={buttonRef}
-        type="button"
-        aria-expanded={opened}
-        onClick={() => onPress(opened)}
-        data-testid="change-list-row"
-        data-attr="document-change-row"
-        className={cn(
-          'hover:bg-desk focus-visible:ring-ring/60 rounded-control -mx-2 flex w-[calc(100%+1rem)] items-baseline gap-2 px-2 py-2 text-left text-sm outline-none focus-visible:ring-2 pointer-coarse:min-h-11',
-          opened && 'bg-desk'
-        )}
+    <Collapsible asChild open={opened}>
+      <li
+        ref={rowRef}
+        data-opened={opened || undefined}
+        className="border-base border-b last:border-b-0 [&:has(+li[data-opened])]:border-b-transparent"
       >
-        <span aria-hidden className="text-muted-foreground shrink-0" data-testid="change-list-triangle">
-          {t('mark.short')}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="text-foreground block">{change.words}</span>
-          {unassessed(change) && (
-            <span className="text-muted-foreground block text-xs" data-testid="change-list-by-rule">
-              {t('list.fromDrawing')}
-            </span>
-          )}
-        </span>
-        {change.guard === 'fire_rating' && (
-          <span className="text-feedback-danger shrink-0 text-xs font-medium">{t('list.fireRating')}</span>
-        )}
-        <ChevronRight
-          aria-hidden
+        <button
+          ref={buttonRef}
+          type="button"
+          aria-expanded={opened}
+          onClick={() => onPress(opened)}
+          data-testid="change-list-row"
+          data-attr="document-change-row"
           className={cn(
-            'text-muted-foreground size-4 shrink-0 self-center transition-transform duration-quick ease-out motion-reduce:transition-none',
-            opened && 'rotate-90'
+            'hover:bg-desk focus-visible:ring-ring/60 rounded-control -mx-2 flex w-[calc(100%+1rem)] items-baseline gap-2 px-2 py-2 text-left text-sm focus-visible:ring-2 pointer-coarse:min-h-11',
+            opened && 'bg-desk'
           )}
-        />
-      </button>
-      {opened && children(() => buttonRef.current?.focus({ preventScroll: true }))}
-    </li>
+        >
+          <span aria-hidden className="text-muted-foreground shrink-0" data-testid="change-list-triangle">
+            {t('mark.short')}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="text-foreground block">{change.words}</span>
+            {unassessed(change) && (
+              <span className="text-muted-foreground block text-xs" data-testid="change-list-by-rule">
+                {t('list.fromDrawing')}
+              </span>
+            )}
+          </span>
+          {change.guard === 'fire_rating' && (
+            <span className="text-feedback-danger shrink-0 text-xs font-medium">{t('list.fireRating')}</span>
+          )}
+          <ChevronRight
+            aria-hidden
+            className={cn(
+              'text-muted-foreground size-4 shrink-0 self-center transition-transform duration-quick ease-out motion-reduce:transition-none',
+              opened && 'rotate-90'
+            )}
+          />
+        </button>
+        <CollapsibleContent>{children(() => buttonRef.current?.focus({ preventScroll: true }))}</CollapsibleContent>
+      </li>
+    </Collapsible>
   )
 }
 
@@ -370,11 +417,13 @@ function CarriedFoot({
           ))}
         </ul>
       )}
-      {state === 'failed' && (
-        <p role="alert" className="text-feedback-danger text-xs">
-          {t('list.undoFailed')}
-        </p>
-      )}
+      <Arrival>
+        {state === 'failed' && (
+          <p role="alert" className="text-feedback-danger text-xs">
+            {t('list.undoFailed')}
+          </p>
+        )}
+      </Arrival>
     </footer>
   )
 }
@@ -393,14 +442,10 @@ export function ChangesRow({
 }): JSX.Element | null {
   const t = useTranslations(documentChangesCopy)
   const names = useComparedNames({ file, review, changes })
+  const comparedWords = useComparedWords()
   const { summary } = changes
   if (summary.state === 'none') return null
-  const words =
-    summary.state === 'pending'
-      ? t('chip.pending')
-      : summary.state === 'scan' || summary.state === 'notCompared'
-        ? t('chip.notCompared')
-        : t('chip.changes', { count: summary.changes })
+  const words = comparedWords(summary, names.older)
   return (
     <button
       type="button"
@@ -409,7 +454,7 @@ export function ChangesRow({
       data-testid="document-changes-row"
       data-attr="document-changes-row-open"
       className={cn(
-        'hover:bg-desk focus-visible:ring-ring/60 flex w-full items-center gap-2 border-b px-3.5 py-2 text-left outline-none focus-visible:ring-2 pointer-coarse:min-h-11 @md:px-5',
+        'hover:bg-desk focus-visible:ring-ring/60 flex w-full items-center gap-2 border-b px-3.5 py-2 text-left focus-visible:ring-2 pointer-coarse:min-h-11 @md:px-5',
         className
       )}
     >

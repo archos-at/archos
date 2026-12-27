@@ -1,9 +1,9 @@
-// @disk-inputs: app/**, bff/**, shared/**, ui/**
+// @disk-inputs: app/**, bff/**, i18n/**, shared/**, types/**, ui/**, utils/**
 /**
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { parseSource, productionSources, ts } from '@/test-utils/source-ast'
+import { parseSource, sourcesNaming, ts } from '@/test-utils/source-ast'
 
 const OWNERS: Record<string, readonly string[]> = {
   'bff/best-effort.ts': ['bestEffort', 'bestEffortInBackground'],
@@ -32,7 +32,7 @@ function declaredNames(source: ts.SourceFile): string[] {
 
 describe('best-effort work', () => {
   it('goes through the shared helpers, which never swallow a missing tenant slot', () => {
-    const copies = productionSources().flatMap((file) =>
+    const copies = sourcesNaming(['ffort']).flatMap((file) =>
       declaredNames(parseSource(file))
         .filter((name) => !OWNERS[file]?.includes(name))
         .map((name) => `${file}: ${name}`)

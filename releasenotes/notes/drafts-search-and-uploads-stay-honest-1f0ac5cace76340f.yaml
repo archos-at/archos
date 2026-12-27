@@ -1,0 +1,22 @@
+---
+# area: general
+# date: 2026-12-25
+fixes:
+  - >
+    A JPEG that the agent made as a draft now says at once that it cannot be filed, and that a PNG can. Until now the
+    card offered to file it and then failed.
+  - >
+    If you file a draft from a personal chat again although nothing in it is different, the card no longer goes on
+    saying „Changed since it was filed“.
+  - >
+    When the agent searches your other projects, it no longer counts a project it could not read as searched.
+  - >
+    In the steps behind an answer, the names of the files the agent worked on stay complete after a reload.
+  - >
+    Uploading, chatting and saving no longer stop with „too many requests“ during a disturbance on our side, although
+    you had made only a few.
+security:
+  - >
+    When an office replaces its own key for an AI provider, the old key is now erased.
+  - >
+    A word search over the ratings no longer counts answers from restricted folders.

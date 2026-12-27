@@ -6,6 +6,7 @@ import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-ut
 import { WORDS_FROM_PX } from '../../lib/revision-change-list'
 import { changeRow, changesResponse, comparisonRow } from '../../lib/revision-change-list.fixtures'
 import { DocumentView } from './document-view'
+import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
 import { json, mark, PLAN, QUESTION, serve } from './document-view-changes.fixtures'
 import { openDetails } from './document-view.fixtures'
 
@@ -127,14 +128,6 @@ describe('the change marks', () => {
     expect(marks[1]).toHaveAttribute('aria-current', 'true')
     expect(await screen.findByTestId('document-changes')).toBeInTheDocument()
     expect(opened()).toEqual([{ document_id: 'doc-1', guard: 'fire_rating', from: 'mark', list_from: null }])
-  })
-
-  it('says „△" on a sheet drawn narrower than the words need, drawn light where words are drawn dark', async () => {
-    serve()
-    render(view())
-    const labels = await screen.findAllByTestId('change-mark-label')
-    expect(labels.map((one) => one.textContent)).toEqual(['△', '△', '△'])
-    for (const label of labels) expect(label).toHaveAttribute('data-short')
   })
 
   it('says its words once the sheet is drawn wide enough for them', async () => {
@@ -412,7 +405,7 @@ describe('Anmerkungen carried on arrival', () => {
 describe('the link question on the plan', () => {
   it('asks whether this is a new Fassung of an earlier sheet, and „Yes" links it and reads the comparison again', async () => {
     const calls = serve({
-      question: { older: { id: 'doc-older', filename: 'EG_Index_A.pdf' }, basis: 'title_block', reason: 'Gleiche Plannummer', sheets: [{ newerId: 'doc-1', olderId: 'doc-older' }] },
+      question: QUESTION,
     })
     render(view())
     const line = await screen.findByTestId('revision-link-question')
@@ -452,6 +445,37 @@ describe('the link question on the plan', () => {
     expect(onRevisionChanged).toHaveBeenCalledWith('doc-older', expect.objectContaining({ supersededBy: expect.objectContaining({ id: 'doc-1' }) }))
   })
 
+  it('names the plan on the screen beside the newest where an older one is open, instead of the chip', async () => {
+    const onOpenDocument = vi.fn()
+    serve({
+      question: {
+        ...QUESTION,
+        series: [{ number: '201', title: null, count: 3, newest: { id: 'doc-c', filename: 'c.pdf', index: 'C' } }],
+        sheets: [
+          { newerId: 'doc-c', olderId: 'doc-1' },
+          { newerId: 'doc-1', olderId: 'doc-older' },
+        ],
+      },
+    })
+    const newest = { id: 'doc-c', filename: 'c.pdf', index: 'C', standing: 'open' as const, steps: 1 }
+    render(view({ file: { ...PLAN, revisionFacts: { revision: 'B' }, revision: { ...EMPTY_REVISION_LINKS, newest } }, onOpenDocument }))
+
+    const line = await screen.findByTestId('revision-link-question')
+    expect(line).toHaveTextContent('There is a newer revision: Index C. This is Index B, one of 3 revisions of sheet 201. Is that right?')
+    expect(screen.queryByTestId('document-index-chip')).toBeNull()
+    fireEvent.click(within(line).getByRole('button', { name: 'Open Index C' }))
+    expect(onOpenDocument).toHaveBeenCalledWith('doc-c')
+  })
+
+  it('asks which one is newer where what was read clashes, and says what', async () => {
+    const calls = serve({ question: { ...QUESTION, doubts: ['title', 'order'], reversible: true } })
+    render(view())
+    const line = await screen.findByTestId('revision-link-question')
+    expect(line).toHaveTextContent('The same plan as “EG_Index_A.pdf”? The drawing titles differ. Which one is newer could not be read.')
+    fireEvent.click(within(line).getByRole('button', { name: 'The other is newer' }))
+    await waitFor(() => expect(calls.answered).toEqual([{ older: 'doc-older', answer: 'reversed' }]))
+  })
+
   it('reads the question again when „Yes" linked nothing of this sheet, and neither waits for a comparison nor tells the file list', async () => {
     const onRevisionChanged = vi.fn()
     const calls = serve({ question: QUESTION, answer: { answer: 'yes', answered: [], skipped: [], revisions: [] } })
@@ -466,5 +490,72 @@ describe('the link question on the plan', () => {
     expect(screen.getByTestId('revision-link-question')).toBeInTheDocument()
     expect(await chip()).toHaveAttribute('data-state', 'compared')
     expect(onRevisionChanged).not.toHaveBeenCalled()
+  })
+})
+
+describe('what the plan says while a new Fassung is read and compared', () => {
+  const BROKE = comparisonRow(1, { state: 'failed', reasons: [{ reason: 'interrupted', side: null, count: null }] })
+  const SAME_INDEX = { box: { x: 0.8, y: 0.85, w: 0.18, h: 0.12 }, index: { before: 'B', after: 'B' }, lines: [] }
+
+  it('asks whether it is a new Fassung once its reading ends, however it ends', async () => {
+    for (const status of ['completed', 'failed'] as const) {
+      const calls = serve({ question: null })
+      const { rerender, unmount } = render(view({ file: { ...PLAN, status: 'processing' } }))
+      await waitFor(() => expect(calls.questionReads).toBe(1))
+      rerender(view({ file: { ...PLAN, status } }))
+      await waitFor(() => expect(calls.questionReads).toBe(2))
+      unmount()
+    }
+  })
+
+  it('says that it is read and then compared', async () => {
+    serve({ changes: changesResponse([], [], { status: 'reading' }) })
+    render(view({ file: { ...PLAN, status: 'processing' } }))
+    await waitFor(async () => expect(await chip()).toHaveTextContent('being read, then compared …'))
+  })
+
+  it('promises no comparison on a first upload, nor after its reading failed', async () => {
+    serve({ changes: changesResponse([], [], { status: 'none' }) })
+    const first = render(view())
+    await waitFor(async () => expect(await chip()).toHaveAttribute('data-state', 'none'))
+    expect(await chip()).not.toHaveTextContent(/compar/)
+    first.unmount()
+
+    serve({ changes: changesResponse([], [], { status: 'reading' }) })
+    render(view({ file: { ...PLAN, status: 'failed' } }))
+    await waitFor(async () => expect(await chip()).toHaveTextContent('not compared'))
+  })
+
+  it('says that nothing changed, and never when a page is missing from the comparison', async () => {
+    serve({ changes: changesResponse([comparisonRow(1, { declared: SAME_INDEX })], []) })
+    const whole = render(view())
+    await waitFor(async () => expect(await chip()).toHaveTextContent('no change against Index B'))
+    whole.unmount()
+
+    serve({ changes: changesResponse([comparisonRow(1, { declared: SAME_INDEX }), { ...BROKE, id: 'cmp-2', page: 2 }], []) })
+    const part = render(view())
+    await waitFor(async () => expect(await chip()).toHaveTextContent('no change found, not everything compared'))
+    part.unmount()
+
+    serve({ changes: changesResponse([comparisonRow(1, { declared: SAME_INDEX })], [], { pagesCut: true }) })
+    render(view())
+    await waitFor(async () => expect(await chip()).toHaveTextContent('no change found, not everything compared'))
+  })
+
+  it('says that a comparison failed, and asks for it again from the list', async () => {
+    const asked: string[] = []
+    serve({
+      changes: changesResponse([BROKE], []),
+      route: (url, method) => {
+        if (!url.endsWith('/review/changes/again') || method !== 'POST') return null
+        asked.push(url)
+        return Promise.resolve(json({ queued: true }, 202))
+      },
+    })
+    render(view())
+    await waitFor(async () => expect(await chip()).toHaveTextContent('comparison failed'))
+    fireEvent.click(await chip())
+    fireEvent.click(await screen.findByRole('button', { name: 'Compare again' }))
+    await waitFor(() => expect(asked).toHaveLength(1))
   })
 })

@@ -1,6 +1,8 @@
 'use client'
 
 import { type Ref, useMemo } from 'react'
+import { useTranslations } from '@/i18n'
+import { filesCopy } from '@/i18n/namespaces/files'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
 import { mediaTypeOf } from '@/lib/documents/preview-types'
 import { PASSAGE_SOURCE_ATTRIBUTE } from '../lib/selected-passage'
@@ -26,6 +28,9 @@ export function FileTextPage({
 }) {
   const type = mediaTypeOf(contentType)
   const kind = type === 'text/csv' ? 'csv' : type === 'text/plain' ? 'plain' : 'markdown'
+  const t = useTranslations(filesCopy)
+  const table = useMemo(() => (kind === 'csv' ? parseDelimited(text) : null), [kind, text])
+  const cut = table?.truncated ? t('preview.rowsTruncated', { count: table.rows.length }) : truncated ? truncatedLabel : null
 
   return (
     <div
@@ -35,8 +40,8 @@ export function FileTextPage({
       )}
     >
       <div ref={sourceRef} className="overflow-x-auto p-4 @2xl:p-6" {...(passageSource ? { [PASSAGE_SOURCE_ATTRIBUTE]: passageSource } : {})}>
-        {kind === 'csv' ? (
-          <DelimitedTable text={text} />
+        {table ? (
+          <DelimitedTable rows={table.rows} />
         ) : kind === 'plain' ? (
           <pre className="text-foreground whitespace-pre-wrap break-words font-mono text-[13px] leading-relaxed">
             {text}
@@ -45,17 +50,16 @@ export function FileTextPage({
           <MarkdownRenderer content={text} />
         )}
       </div>
-      {truncated && (
+      {cut !== null && (
         <p className="text-muted-foreground border-hairline border-t px-6 py-2.5 text-xs leading-relaxed" /* on the sheet: a hairline, no grey band */>
-          {truncatedLabel}
+          {cut}
         </p>
       )}
     </div>
   )
 }
 
-function DelimitedTable({ text }: { text: string }) {
-  const { rows } = useMemo(() => parseDelimited(text), [text])
+function DelimitedTable({ rows }: { rows: string[][] }) {
   if (rows.length === 0) return null
 
   const [head, ...body] = rows

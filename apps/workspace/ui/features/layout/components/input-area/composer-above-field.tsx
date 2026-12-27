@@ -1,10 +1,12 @@
-import { Chip } from '@/components/ui/chip'
-import { AnimatePresence, motion } from '@/components/motion'
-import { HeightArrival } from '@/components/motion/height-arrival'
+import { AnimatePresence } from '@/components/motion'
+import { Arrival, HeightArrival } from '@/components/motion/height-arrival'
 import { FileChip } from './file-chip'
 import { UploadDestinationNote } from '../UploadDestination'
 import { ComposerSubjectBar } from '@/features/documents/components/composer-subject-bar'
 import { ComposerFrameChip } from '@/features/documents/composer-frame-chip'
+import { ConnectorApprovalPanel } from '@/features/chat/open-approval'
+import { QuestionPanel } from '@/features/chat/agent-questions'
+import { faceFamily, useOfficeLook } from '@/features/design-systems/drawing'
 import { ComposerExcerptBar } from '@/features/chat/answer-excerpt'
 import { toast } from 'sonner'
 import { openSubjectFile } from '@/features/documents/chat-card-parts'
@@ -19,9 +21,26 @@ function showSubjectFile(controller: InputAreaController): void {
   })
 }
 
+export function ComposerApproval({ controller }: { controller: InputAreaController }) {
+  if (!controller.approvalPanel) return null
+  const { id, ...panel } = controller.approvalPanel
+  return <ConnectorApprovalPanel key={id} {...panel} />
+}
+
 export function ComposerAboveField({ controller }: { controller: InputAreaController }) {
+  const { officeName } = useOfficeLook()
   return (
     <>
+      <Arrival>
+        {controller.questionPanel && !controller.cannotContribute && (
+          <QuestionPanel
+            {...controller.questionPanel}
+            acceptedFiles={controller.fileUploadConfig.acceptedTypes}
+            office={{ name: officeName, familyOf: faceFamily }}
+            onFiles={(files) => void controller.handleFilesSelected(files)}
+          />
+        )}
+      </Arrival>
       <ComposerSubjectBar
         subject={controller.composerSubject}
         projectId={controller.projectId}
@@ -84,12 +103,6 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
         )}
       </AnimatePresence>
 
-      {/* The destination of the chips above — the composer attaches to the
-                PRIVATE SESSION and cannot be told otherwise, unlike the sources
-                panel, which offers the project corpus as well. Stated in the same
-                words the panel uses (shared primitive), so a user who has seen both
-                surfaces reads one vocabulary rather than two. */}
-
       {/* The narrow card's way to the manage-files sheet: below `@sm` the file
                 count leaves the action row. Not for a viewer, for whom the count is
                 disabled too: what it opens is the write surface. */}
@@ -97,7 +110,7 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
         <button data-attr="chat-manage-files-open"
           type="button"
           onClick={() => controller.setManageFilesOpen(true)}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 touch-target mb-2 self-start rounded-sm text-xs font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none @sm:hidden"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 touch-target mb-2 self-start rounded-sm text-xs font-medium underline-offset-2 hover:underline focus-visible:ring-2 @sm:hidden"
         >
           {controller.t('inputArea.manageFilesMobile', { count: controller.attachedFilesCount })}
         </button>
@@ -111,31 +124,6 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
             : controller.t('inputArea.typeAheadHint')}
         </span>
       )}
-      {/* While the reader's own answer runs, Enter steers it: said once,
-                small, on the card's top edge, so nobody mistakes the note for a
-                question. Out of the flow: every turn starts and ends with it, and
-                in the flow it grew the composer by a row and shrank it back. */}
-      <AnimatePresence initial={false}>
-        {controller.steering && (
-          <motion.span
-            key="steer-chip"
-            className="pointer-events-none absolute top-0 left-3 z-10 -translate-y-1/2 sm:left-4"
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1, transition: controller.holdEnter }}
-            exit={{ opacity: 0, scale: 0.96, transition: controller.holdExit }}
-          >
-            <Chip
-              size="sm"
-              variant="outline"
-              className="bg-card pointer-events-auto"
-              title={controller.t('inputArea.steerHint')}
-              data-testid="composer-steer-chip"
-            >
-              {controller.t('inputArea.steerChip')}
-            </Chip>
-          </motion.span>
-        )}
-      </AnimatePresence>
     </>
   )
 }

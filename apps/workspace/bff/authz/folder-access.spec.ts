@@ -23,6 +23,7 @@ vi.mock('./resource-check', () => ({
   effectiveResourcePermissions: vi.fn(async (): Promise<ReadonlySet<string>> => new Set(['project:view'])),
 }))
 vi.mock('./project-membership', () => ({
+  lookupSubjectMembership: vi.fn(),
   resolveSubjectMembership: vi.fn(async (_org: string, userId: string) => ({
     organizationMembershipId: `om-${userId}`,
     role: 'member',
@@ -74,6 +75,8 @@ import {
   projectHasCustomOrBinnedFolders,
 } from './folder-access-repository'
 import { heldFolderLevels } from './folder-roles'
+import { rolesHoldPermission } from './org-role-permissions'
+import { lookupSubjectMembership } from './project-membership'
 import { requireProjectAccess } from './projects'
 import { effectiveResourcePermissions } from './resource-check'
 import { findProjectTenancy } from '@/lib/projects/repository'
@@ -417,7 +420,40 @@ describe('the session loaders', () => {
 
   it('clearanceOf: the levels WorkOS reports for the session’s membership in this project', async () => {
     expect(await clearanceOf(session('bh'), 'proj-1')).toEqual({ levels: levelsOf('bh'), seesEverything: false })
-    expect(heldFolderLevels).toHaveBeenCalledWith('org-1', 'om-bh', 'proj-1')
+    expect(heldFolderLevels).toHaveBeenCalledWith('org-1', 'om-bh', 'proj-1', {})
+  })
+
+  describe('a strict lookup, for a caller that must tell "unread" from "not allowed"', () => {
+    const failure = new Error('WorkOS 503')
+    const strict = { strict: true }
+
+    beforeEach(() => {
+      vi.mocked(lookupSubjectMembership).mockReset()
+      vi.mocked(lookupSubjectMembership).mockImplementation(async (_org, userId) => ({
+        organizationMembershipId: `om-${userId}`,
+        role: 'member',
+        roles: ['member'],
+      }))
+    })
+
+    it('answers as the lenient one does while WorkOS answers', async () => {
+      expect(await clearanceOf(session('bh'), 'proj-1', strict)).toEqual({ levels: levelsOf('bh'), seesEverything: false })
+      expect(await clearanceOfMember('org-1', 'bh', 'proj-1', strict)).toEqual({ levels: levelsOf('bh'), seesEverything: false })
+    })
+
+    it("does not fall back to the session's own administer permission when the roles cannot be read", async () => {
+      vi.mocked(lookupSubjectMembership).mockRejectedValue(failure)
+      await expect(clearanceOf(session('member', ['org:projects:administer']), 'proj-1', strict)).rejects.toBe(failure)
+      await expect(clearanceOfMember('org-1', 'bh', 'proj-1', strict)).rejects.toBe(failure)
+    })
+
+    it('hands the wish on to the role, project and folder lookups', async () => {
+      vi.mocked(findProjectTenancy).mockResolvedValueOnce({ organizationId: 'org-1', deletedAt: null, status: 'closed' } as never)
+      await clearanceOf(session('bh'), 'proj-1', strict)
+      expect(rolesHoldPermission).toHaveBeenLastCalledWith('org-1', ['member'], 'org:projects:administer', strict)
+      expect(effectiveResourcePermissions).toHaveBeenLastCalledWith(expect.objectContaining({ resourceExternalId: 'proj-1' }), strict)
+      expect(heldFolderLevels).toHaveBeenLastCalledWith('org-1', 'om-bh', 'proj-1', strict)
+    })
   })
 
   it("with WorkOS unreachable the admin bypass is the token's permission", async () => {
@@ -534,7 +570,7 @@ describe('the session loaders', () => {
 
     vi.mocked(resolveMembershipRoles).mockResolvedValue(['member'])
     expect(await clearanceOfMember('org-1', 'bh', 'proj-1')).toEqual({ levels: levelsOf('bh'), seesEverything: false })
-    expect(heldFolderLevels).toHaveBeenCalledWith('org-1', 'om-bh', 'proj-1')
+    expect(heldFolderLevels).toHaveBeenCalledWith('org-1', 'om-bh', 'proj-1', {})
   })
 
   it('clearanceOfMember: fails closed when the roles or the membership cannot be read', async () => {

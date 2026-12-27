@@ -139,8 +139,6 @@ def _ends_in_a_question(answer: str) -> bool:
 
 
 def _gate(facts: TurnFacts) -> GateDecision:
-    if facts.run_id:
-        return GateDecision.skip("commissioned_run")
     if facts.routing_decision == "meta":
         return GateDecision.skip("routing_meta")
     if facts.routing_decision == "error":
@@ -193,6 +191,8 @@ FOLLOW_UPS_SYSTEM_PROMPT = (
     "conversational or off-topic with no subject to go deeper into, or when it already ends by "
     "asking the reader something, because two questions competing for the same reply is how you "
     "get neither.\n\n"
+    "A chip is the reader's next message to the assistant: never ask it for what the answer or "
+    "'What this turn tried and could not do' says it cannot, nor for a fact only the reader knows.\n\n"
     "hint is optional: a half-line saying what asking this would get the reader, e.g. "
     "'Messpunkt und Bezugsebene'. It is shown only as a tooltip — never a restatement of the "
     "question in other words. Use an empty string when you have nothing to add.\n\n"
@@ -216,6 +216,10 @@ def build_user_prompt(facts: TurnFacts) -> str:
         parts.append(f"## Bundesland\n{facts.federal_state}")
     parts.append(f"## Reader's question\n{_slice(facts.query, MAX_QUERY_CHARS, ' … (gekürzt)')}")
     parts.append(f"## The answer they received\n{_slice(facts.answer, MAX_ANSWER_CHARS, ' … (Antwort gekürzt)')}")
+    if facts.refused_calls:
+        parts.append(
+            "## What this turn tried and could not do\n" + "\n".join(f"- {line}" for line in facts.refused_calls)
+        )
     return "\n\n".join(parts)
 
 

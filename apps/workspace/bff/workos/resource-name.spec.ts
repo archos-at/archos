@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { WORKOS_RESOURCE_NAME_LIMIT, workosResourceName } from './resource-name'
 

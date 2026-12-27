@@ -1,3 +1,4 @@
+import type { Locale } from '@/i18n/config'
 import type { DocumentRole } from './document-roles'
 
 
@@ -10,13 +11,10 @@ export type ProjectIntakeQuestionType =
   | 'textarea'
   | 'number_tri'
   | 'yes_no_open'
-  | 'upload'
   | 'document_role'
   | 'info_placeholder'
 
 export type IntakeAnswerMode = 'value' | 'estimated' | 'open'
-
-export type YesNoOpen = 'yes' | 'no' | 'open'
 
 export type ProjectIntakeScope = 'project' | 'plot' | 'building'
 
@@ -33,16 +31,17 @@ export interface ProjectIntakeCondition {
 
 export interface ProjectIntakeQuestion {
   id: string
+  locale?: Locale
   label: string
   type: ProjectIntakeQuestionType
   help?: string
   why?: string
   hint?: string
   unit?: string
+  format?: 'address'
   role?: DocumentRole
   group?: string
   core?: boolean
-  kernset?: boolean
   placeholder?: string
   options?: ProjectIntakeOption[]
   conditions?: ProjectIntakeCondition[]
@@ -63,7 +62,6 @@ export interface ProjectIntakeStage {
   title: string
   description?: string
   scope: ProjectIntakeScope
-  repeatable?: boolean
   questions: ProjectIntakeQuestion[]
   zoneCommon?: ProjectIntakeQuestion[]
   zoneDefinitions?: Record<string, ProjectIntakeZoneDefinition>
@@ -71,5 +69,7 @@ export interface ProjectIntakeStage {
 
 export interface ProjectIntakeDefinition {
   version: number
+  locale?: Locale
+  procedureDates?: readonly ProjectIntakeQuestion[]
   stages: ProjectIntakeStage[]
 }

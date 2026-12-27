@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { BAR_CAP, PLOT_HEIGHT, chartModel, decimalsIn, formatValue, valueScale } from './chart-model';
+import { PLOT_HEIGHT, chartModel, decimalsIn, formatValue, shownLabels, valueScale, type BarModel, type ChartModel, type LineModel } from './chart-model';
 import type { ChartBlock } from './contracts';
 
 const bar = (over: Partial<ChartBlock> = {}): ChartBlock => ({
@@ -64,52 +64,77 @@ describe('numbers', () => {
   });
 });
 
-describe('chartModel', () => {
-  test('a single series: bars no thicker than the cap, a value at each end, no legend', () => {
-    const model = chartModel(bar(), 'de');
-    expect(model.bars).toHaveLength(3);
-    for (const b of model.bars) expect(b.w).toBeLessThanOrEqual(BAR_CAP);
-    expect(model.bars[0].y + model.bars[0].h).toBe(PLOT_HEIGHT);
-    expect(model.values.map((v) => v.text)).toEqual(['14', '9', '6']);
+const bars = (chart: ChartBlock) => chartModel(chart, 'de') as ChartModel & BarModel;
+const line = (over: Partial<ChartBlock> = {}) => chartModel({ ...bar(), form: 'line', ...over }, 'de') as ChartModel & LineModel;
+const weeks = (count: number) => Array.from({ length: count }, (_, i) => `KW ${30 + i}`);
+
+describe('bars', () => {
+  test('a single series: one bar for each label from zero, its value at the end, no legend', () => {
+    const model = bars(bar());
+    expect(model.bands.map(({ label }) => label)).toEqual(['Rev. A', 'Rev. B', 'Rev. C']);
+    expect(model.bands.map(({ tracks }) => tracks.length)).toEqual([1, 1, 1]);
+    const first = model.bands[0].tracks[0];
+    expect(first.bars).toEqual([{ from: 0, span: 100, slot: 1, title: 'Rev. A: 14' }]);
+    expect(first.value).toEqual({ text: '14', at: 100, below: false });
     expect(model.legend).toEqual([]);
-    expect(model.ticks.at(-1)?.label).toBe('15');
+    expect(model.zero).toBe(0);
   });
 
-  test('stacked bars rest on each other and carry their total', () => {
-    const model = chartModel(
-      bar({ stacking: 'stacked', series: [{ name: 'A', values: [5, 7, 4] }, { name: 'B', values: [2, 0, 2] }] }),
-      'de',
-    );
-    const first = model.bars.filter((b) => b.x === model.bars[0].x);
-    expect(first).toHaveLength(2);
-    expect(first[1].y + first[1].h).toBeCloseTo(first[0].y, 5);
-    expect(model.values.map((v) => v.text)).toEqual(['7', '7', '6']);
-    expect(model.bars.some((b) => b.h === 0)).toBe(false);
+  test('stacked parts rest on each other and carry their total', () => {
+    const { bands } = bars(bar({ stacking: 'stacked', series: [{ name: 'A', values: [5, 7, 4] }, { name: 'B', values: [2, 0, 2] }] }));
+    const [low, high] = bands[0].tracks[0].bars;
+    expect(high.from).toBeCloseTo(low.from + low.span, 1);
+    expect(bands.map(({ tracks }) => tracks[0].value.text)).toEqual(['7', '7', '6']);
+    expect(bands[1].tracks[0].bars).toHaveLength(1);
   });
 
-  test('a negative bar hangs from zero and its value sits below it', () => {
-    const model = chartModel(bar({ series: [{ name: 'Δ', values: [3, -2, 1] }] }), 'de');
-    const zero = model.ticks.find((t) => t.zero)!;
-    expect(model.bars[1].y).toBeCloseTo(zero.top, 5);
-    expect(model.values[1].below).toBe(true);
-    expect(model.values[1].text).toBe('−2');
+  test('a grouped series that has no value for a label leaves its place out', () => {
+    const { bands, legend } = bars(bar({ series: [{ name: 'A', values: [5, null, 4] }, { name: 'B', values: [2, 3, 2] }] }));
+    expect(bands.map(({ tracks }) => tracks.length)).toEqual([2, 1, 2]);
+    expect(legend).toEqual([{ name: 'A', slot: 1 }, { name: 'B', slot: 2 }]);
   });
 
-  test('a line breaks at a missing value and labels its last point', () => {
-    const model = chartModel(
-      { ...bar(), form: 'line', labels: ['KW 1', 'KW 2', 'KW 3', 'KW 4'], series: [{ name: 'Offen', values: [8, null, 5, 3] }] },
-      'de',
-    );
+  test('a negative bar ends at zero and its value stands on the other side', () => {
+    const model = bars(bar({ series: [{ name: 'Δ', values: [3, -2, 1] }] }));
+    const { bars: [negative], value } = model.bands[1].tracks[0];
+    expect(negative.from + negative.span).toBeCloseTo(model.zero, 1);
+    expect(value).toEqual({ text: '−2', at: 0, below: true });
+    expect([model.startChars, model.endChars]).toEqual([2, 1]);
+  });
+});
+
+describe('lines', () => {
+  test('a line breaks at a missing value and names its last one', () => {
+    const model = line({ labels: weeks(4), series: [{ name: 'Offen', values: [8, null, 5, 3] }] });
     expect(model.lines[0].path.match(/M/g)).toHaveLength(2);
-    expect(model.values).toHaveLength(1);
-    expect(model.values[0]).toMatchObject({ text: '3', align: 'after' });
-    expect(model.endChars).toBe(1);
+    expect(model.ends.map(({ text }) => text)).toEqual(['3']);
     expect(model.dots).toHaveLength(3);
+    expect(model.named).toBe(false);
   });
 
-  test('the table holds every value, a missing one as a dash', () => {
-    const model = chartModel(bar({ unit: 'h', series: [{ name: 'Zeit', values: [1.5, null, 2] }] }), 'de');
-    expect(model.table.head).toEqual(['Zeit']);
-    expect(model.table.rows.map((r) => r.cells[0])).toEqual(['1,5 h', '–', '2,0 h']);
+  test('two ends that keep apart carry their names, two that would overlap do not', () => {
+    const labels = weeks(3);
+    expect(line({ labels, series: [{ name: 'Offen', values: [18, 12, 9] }, { name: 'Neu', values: [6, 3, 0] }] }).named).toBe(true);
+    const close = line({ labels, series: [{ name: 'Offen', values: [18, 12, 9] }, { name: 'Neu', values: [6, 3, 9] }] });
+    expect(close.named).toBe(false);
+    expect(close.ends).toHaveLength(1);
   });
+
+  test('labels thin out with the room, always keep the last one and never stand closer than their width', () => {
+    const labels = weeks(12);
+    for (const room of [480, 220]) {
+      const shown = shownLabels(labels, room).flatMap((on, i) => (on ? [i] : []));
+      expect(shown.at(-1)).toBe(11);
+      const step = room / 11;
+      for (let i = 1; i < shown.length; i += 1) expect((shown[i] - shown[i - 1]) * step).toBeGreaterThan(5 * 7.5);
+    }
+    expect(shownLabels(weeks(4), 480)).toEqual([true, true, true, true]);
+    expect(new Set(line({ labels, series: [{ name: 'Offen', values: labels.map((_, i) => i) }] }).xLabels.map(({ hidden }) => hidden))).toContain('narrow');
+  });
+});
+
+test('the table holds every value, a missing one as a dash', () => {
+  const { table } = chartModel(bar({ unit: 'h', series: [{ name: 'Zeit', values: [1.5, null, 2] }] }), 'de');
+  expect(table.head).toEqual(['Zeit']);
+  expect(table.rows.map((r) => r.cells[0])).toEqual(['1,5 h', '–', '2,0 h']);
 });

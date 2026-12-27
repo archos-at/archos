@@ -1,5 +1,7 @@
-import { byImportance, type CompareFacts, type CompareMove, type CompareOpening } from '@/lib/documents/revision-compare-types'
+import type { CompareFacts, CompareMove, CompareOpening, NumberedRegion } from '@/lib/documents/revision-compare-types'
 import type { CompareAlignment, CompareRegion, PageSize } from '../types'
+
+export { numberRegions, type NumberedRegion } from '@/lib/documents/revision-compare-types'
 
 export interface PixelBox {
   left: number
@@ -24,23 +26,6 @@ export function regionToPixels(
     width: w * size.width,
     height: h * size.height,
   }
-}
-
-export interface NumberedRegion {
-  number: number
-  region: CompareRegion
-  index: number
-}
-
-/** Numbers page by page, and on a page what matters most first, so the markers on the plan and the list agree. */
-export function numberRegions(regions: readonly CompareRegion[]): NumberedRegion[] {
-  const given = regions.map((region, index) => ({ region, index }))
-  const pages = [...new Set(regions.map((region) => region.page))].sort((a, b) => a - b)
-  return pages
-    .flatMap((page) =>
-      byImportance(given.filter((entry) => entry.region.page === page).map((entry) => ({ ...entry, triage: entry.region.triage }))),
-    )
-    .map(({ region, index }, position) => ({ number: position + 1, region, index }))
 }
 
 export function regionsOnPage(regions: readonly NumberedRegion[], page: number): NumberedRegion[] {
@@ -75,8 +60,9 @@ const sameText = (a: string, b: string): boolean => a.trim().toLowerCase() === b
 export function groupByPage(
   regions: readonly NumberedRegion[],
   sentences: ReadonlyMap<number, readonly string[]> = new Map(),
+  pageFacts: ReadonlyMap<number, readonly string[]> = new Map(),
 ): ChangeGroup[] {
-  const pages = new Set<number>([...regions.map((entry) => entry.region.page), ...sentences.keys()])
+  const pages = new Set<number>([...regions.map((entry) => entry.region.page), ...sentences.keys(), ...pageFacts.keys()])
   return [...pages]
     .sort((a, b) => a - b)
     .map((page) => {
@@ -92,23 +78,16 @@ export function groupByPage(
             const line = sentenceOf.get(entry.number) ?? ''
             return sameText(line, entry.region.label) ? { ...entry } : { ...entry, sentence: line }
           }),
-          notes: [],
+          notes: [...(pageFacts.get(page) ?? [])],
         }
       }
-      return { page, rows: onPage.map((entry) => ({ ...entry })), notes: lines.filter((line) => !repeats(line)) }
+      return { page, rows: onPage.map((entry) => ({ ...entry })), notes: [...(pageFacts.get(page) ?? []), ...lines.filter((line) => !repeats(line))] }
     })
 }
 
-interface Rect {
-  left: number
-  top: number
-  width: number
-  height: number
-}
-
 export function centeredScroll(
-  frame: Rect & { scrollLeft: number; scrollTop: number; scrollWidth: number; scrollHeight: number },
-  box: Rect,
+  frame: PixelBox & { scrollLeft: number; scrollTop: number; scrollWidth: number; scrollHeight: number },
+  box: PixelBox,
 ): { left: number; top: number } {
   const clamp = (value: number, max: number): number => Math.min(Math.max(value, 0), Math.max(max, 0))
   const left = frame.scrollLeft + (box.left - frame.left) - (frame.width - box.width) / 2

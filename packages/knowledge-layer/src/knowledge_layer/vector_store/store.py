@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import functools
 import logging
+import re
 import threading
 import time
 from collections.abc import Callable
-from collections.abc import Iterable
 from collections.abc import Iterator
 from collections.abc import Mapping
 from collections.abc import Sequence
@@ -19,16 +20,12 @@ from qdrant_client.http.exceptions import UnexpectedResponse
 from .config import REQUEST_TIMEOUT_SECONDS
 from .config import qdrant_api_key
 from .config import qdrant_url
-from .payload import ChunkRecord
-from .payload import build_payload
-from .payload import point_id
 from .schema import ALIASES
+from .schema import BM25_FOLDED_STOPWORDS
 from .schema import BM25_MODEL
 from .schema import BM25_OPTIONS
 from .schema import CHUNK_ID_FIELD
-from .schema import DENSE
 from .schema import DOCUMENT_ID_FIELD
-from .schema import LEXICAL
 from .schema import SCOPE_FIELD
 from .schema import TEXT_FIELD
 from .schema import Physical
@@ -43,7 +40,6 @@ from .scope import scope_filter
 
 logger = logging.getLogger(__name__)
 
-UPSERT_BATCH = 64
 SCROLL_PAGE = 256
 FACET_LIMIT = 100_000
 DELETE_BATCH = 1024
@@ -51,6 +47,9 @@ DELETE_BATCH = 1024
 BM25_LENGTH_TTL_SECONDS = 300.0
 
 RETRY_BACKOFF_SECONDS = (0.2, 0.8, 2.0)
+READ_RETRY_BACKOFF_SECONDS = (0.2, 0.8)
+
+_FOLDED_STOPWORD = re.compile(rf"\b(?:{'|'.join(sorted(BM25_FOLDED_STOPWORDS))})\b", re.IGNORECASE)
 
 
 def _transient(error: BaseException) -> bool:
@@ -61,24 +60,94 @@ def _transient(error: BaseException) -> bool:
     return isinstance(error, (httpx.TransportError, ConnectionError, TimeoutError))
 
 
+def _dropped_connection(error: BaseException) -> bool:
+    source = error.source if isinstance(error, ResponseHandlingException) else error
+    return isinstance(source, (httpx.NetworkError, httpx.RemoteProtocolError))
+
+
 def _sleep(seconds: float) -> None:
     time.sleep(seconds)
 
 
-def with_retry[T](label: str, work: Callable[[], T]) -> T:
-    for pause in RETRY_BACKOFF_SECONDS:
+def with_retry[T](
+    label: str,
+    work: Callable[[], T],
+    *,
+    backoff: Sequence[float] = RETRY_BACKOFF_SECONDS,
+    retries: Callable[[BaseException], bool] = _transient,
+) -> T:
+    for pause in backoff:
         try:
             return work()
         except Exception as error:
-            if not _transient(error):
+            if not retries(error):
                 raise
             logger.warning("Qdrant %s failed transiently (%s); retrying in %.1f s", label, error, pause)
             _sleep(pause)
     return work()
 
 
+def _reading_again(method: str) -> Callable[..., Any]:
+    ask = getattr(QdrantClient, method)
+
+    @functools.wraps(ask)
+    def asked(self: QdrantClient, *args: Any, **kwargs: Any) -> Any:
+        return with_retry(
+            method,
+            lambda: ask(self, *args, **kwargs),
+            backoff=READ_RETRY_BACKOFF_SECONDS,
+            retries=_dropped_connection,
+        )
+
+    return asked
+
+
+class ReadRetryingClient(QdrantClient):
+    count = _reading_again("count")
+    scroll = _reading_again("scroll")
+    facet = _reading_again("facet")
+    query_points = _reading_again("query_points")
+    get_aliases = _reading_again("get_aliases")
+    get_collection = _reading_again("get_collection")
+    collection_exists = _reading_again("collection_exists")
+
+
 def bm25(text: str, length: Mapping[str, float] | None = None) -> models.Document:
     return models.Document(text=text, model=BM25_MODEL, options={**BM25_OPTIONS, **dict(length or {})})
+
+
+def bm25_query(text: str, length: Mapping[str, float] | None = None) -> models.Document:
+    return bm25(_FOLDED_STOPWORD.sub(" ", text), length)
+
+
+def _refuse_channel(channel: models.Prefetch) -> None:
+    query = channel.query
+    if isinstance(query, (models.RrfQuery, models.FusionQuery)):
+        raise ValueError(
+            "a fusion inside a prefetch is computed per shard, so its ranks differ with the shard count: "
+            "make the fusion the main query and rescore each channel before it (boost.boosted)"
+        )
+    _refuse_analysis(query)
+    nested = channel.prefetch or []
+    for inner in nested if isinstance(nested, list) else [nested]:
+        _refuse_channel(inner)
+
+
+def _refuse_analysis(query: Any) -> None:
+    if isinstance(query, models.Document) and not BM25_OPTIONS.items() <= (query.options or {}).items():
+        raise ValueError("a query analysed differently from the documents matches nothing: build it with bm25_query")
+
+
+def _refuse_fusion(query: Any) -> None:
+    if not isinstance(query, models.RrfQuery):
+        return
+    if query.rrf.k is None:
+        raise ValueError("Qdrant's RRF k defaults to 2: set it (search.RRF_K)")
+    if any(weight < 1 for weight in query.rrf.weights or []):
+        raise ValueError(
+            "an RRF weight scales the rank, so a channel weighted below 1 still votes nearly in full: "
+            "scale the scores inside the channel instead (boost.ranking_formula)"
+        )
 
 
 class QdrantStore:
@@ -120,7 +189,7 @@ class QdrantStore:
     def _ensure_indexes(self, alias: str) -> None:
         try:
             ensure_payload_indexes(self.client, alias)
-        except Exception:  # noqa: BLE001 - see the docstring; the refusal surfaces on the query
+        except Exception:  # noqa: BLE001 - the query that needs a missing index is the one refused
             logger.error("Qdrant %s: could not create missing payload indexes", alias, exc_info=True)
 
     def bm25_length(self, scope: str) -> dict[str, float]:
@@ -144,37 +213,6 @@ class QdrantStore:
             raise RuntimeError(f"{ALIASES[physical]}: {mismatch}")
         self._verified.add(physical)
 
-    def upsert(
-        self,
-        scope: str,
-        records: Sequence[ChunkRecord],
-        enrichment: Mapping[str, Any] | None = None,
-    ) -> int:
-        usable = [record for record in records if record.embedding is not None and len(record.embedding)]
-        if not usable:
-            return 0
-        alias = self.ensure(scope, len(usable[0].embedding))
-        length = self.bm25_length(scope)
-        for start in range(0, len(usable), UPSERT_BATCH):
-            batch = usable[start : start + UPSERT_BATCH]
-            points = [self._point(scope, record, enrichment, length) for record in batch]
-            with_retry(f"upsert into {scope}", lambda: self.client.upsert(alias, points, wait=True))
-        return len(usable)
-
-    @staticmethod
-    def _point(
-        scope: str,
-        record: ChunkRecord,
-        enrichment: Mapping[str, Any] | None,
-        length: Mapping[str, float] | None = None,
-    ) -> models.PointStruct:
-        vector: dict[str, Any] = {DENSE: [float(value) for value in record.embedding]}
-        if (record.text or "").strip():
-            vector[LEXICAL] = bm25(record.text, length)
-        return models.PointStruct(
-            id=point_id(record.chunk_id), vector=vector, payload=build_payload(scope, record, enrichment)
-        )
-
     def _delete(self, scope: str, *conditions: models.Condition) -> None:
         if not self.exists(scope):
             return
@@ -189,12 +227,6 @@ class QdrantStore:
             batch = ids[start : start + DELETE_BATCH]
             self._delete(scope, models.FieldCondition(key=CHUNK_ID_FIELD, match=models.MatchAny(any=batch)))
 
-    def delete_file(self, scope: str, file_name: str, matches: Callable[[str], bool] | None = None) -> None:
-        names = {file_name}
-        if matches is not None:
-            names.update(name for name in self.file_names(scope) if matches(name))
-        self._delete(scope, models.FieldCondition(key="file_name", match=models.MatchAny(any=sorted(names))))
-
     def delete_scope(self, scope: str) -> None:
         self._delete(scope)
 
@@ -203,14 +235,6 @@ class QdrantStore:
         if len(response.hits) >= FACET_LIMIT:
             logger.warning("Qdrant %s: more than %d values of %s; the list is truncated", alias, FACET_LIMIT, key)
         return {str(hit.value): int(hit.count) for hit in response.hits}
-
-    def _facet(self, alias: str, key: str, facet_filter: models.Filter | None) -> list[str]:
-        return list(self._facet_counts(alias, key, facet_filter))
-
-    def file_names(self, scope: str) -> list[str]:
-        if not self.exists(scope):
-            return []
-        return self._facet(self.alias(scope), "file_name", scope_filter([scope]))
 
     def file_counts(self, scope: str) -> dict[str, int]:
         if not self.exists(scope):
@@ -221,35 +245,13 @@ class QdrantStore:
         if not self.exists(scope):
             return []
         unclaimed = models.IsEmptyCondition(is_empty=models.PayloadField(key=DOCUMENT_ID_FIELD))
-        return self._facet(self.alias(scope), "file_name", scope_filter([scope], None, unclaimed))
-
-    def scopes(self, physical: Physical) -> list[str]:
-        return list(self.scope_counts(physical))
+        return list(self._facet_counts(self.alias(scope), "file_name", scope_filter([scope], None, unclaimed)))
 
     def scope_counts(self, physical: Physical) -> dict[str, int]:
         alias = ALIASES[physical]
         if not any(entry.alias_name == alias for entry in self.client.get_aliases().aliases):
             return {}
         return self._facet_counts(alias, SCOPE_FIELD, kind_filter("chunk"))
-
-    def chunk_ids(self, scope: str) -> Iterable[str]:
-        if not self.exists(scope):
-            return
-        query_filter = scope_filter([scope])
-        offset: Any = None
-        while True:
-            page, offset = self.client.scroll(
-                self.alias(scope),
-                scroll_filter=query_filter,
-                limit=SCROLL_PAGE * 8,
-                offset=offset,
-                with_payload=[CHUNK_ID_FIELD],
-                with_vectors=False,
-            )
-            for record in page:
-                yield str((record.payload or {}).get(CHUNK_ID_FIELD) or record.id)
-            if offset is None:
-                return
 
     def facet_counts(
         self, scope: str, key: str, filters: dict[str, Any] | None = None, *extra: models.Condition | models.Filter
@@ -294,6 +296,30 @@ class QdrantStore:
                     return
             if offset is None:
                 return
+
+    def query(
+        self,
+        alias: str,
+        query: Any,
+        *,
+        limit: int,
+        prefetch: Sequence[models.Prefetch] | None = None,
+        with_payload: bool | Sequence[str] = True,
+        **options: Any,
+    ) -> list[models.ScoredPoint]:
+        _refuse_fusion(query)
+        _refuse_analysis(query)
+        for channel in prefetch or ():
+            _refuse_channel(channel)
+        result = self.client.query_points(
+            alias,
+            query=query,
+            prefetch=list(prefetch) if prefetch is not None else None,
+            limit=limit,
+            with_payload=with_payload if isinstance(with_payload, bool) else list(with_payload),
+            **options,
+        )
+        return list(result.points)
 
     def scroll_ordered(
         self,
@@ -341,20 +367,13 @@ class QdrantStore:
         self._sound_text.add(physical)
         return True
 
-    def health(self) -> bool:
-        try:
-            self.client.get_aliases()
-            return True
-        except Exception:  # noqa: BLE001 - a health probe reports, it does not raise
-            return False
-
 
 _store: QdrantStore | None = None
 _store_lock = threading.Lock()
 
 
 def make_client() -> QdrantClient:
-    return QdrantClient(
+    return ReadRetryingClient(
         url=qdrant_url(),
         api_key=qdrant_api_key(),
         timeout=REQUEST_TIMEOUT_SECONDS,
@@ -379,4 +398,4 @@ def reset_store() -> None:
         _store = None
 
 
-__all__ = ["QdrantStore", "bm25", "get_store", "make_client", "reset_store", "TEXT_FIELD"]
+__all__ = ["QdrantStore", "bm25", "bm25_query", "get_store", "make_client", "reset_store", "TEXT_FIELD"]

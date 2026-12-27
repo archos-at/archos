@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from agent.citations.entries import SourceEntry
 from agent.citations.passage_ids import STRAY_NUMBER_REASON
 from agent.citations.passage_ids import UNKNOWN_PASSAGE_REASON
@@ -209,3 +211,38 @@ def test_a_streamed_id_is_numbered_as_the_settle_will_and_a_partial_one_is_held(
     assert streamed("Treppen [S2], Gelaender [S9] und [S1]") == "Treppen [1], Gelaender und [2]"
     assert streamed(" wieder [S2].") == " wieder [1]."
     assert held_marker_tail("Treppen [S1") == 3 and held_marker_tail("Treppen [S1, S") == 6
+
+
+@pytest.mark.parametrize(
+    ("written", "numbered"),
+    [
+        ("[S1–S3]", "[1][2][3]"),
+        ("[S1-S3, S1]", "[1][2][3]"),
+        ("[S1, Seite 3]", "[1]"),
+        ("[S2, S. 14]", "[1]"),
+        ("[S1 und S2]", "[1][2]"),
+        ("[^S1]", "[1]"),
+        ("[S1-S900]", "[1]"),
+    ],
+)
+def test_every_way_a_model_writes_ids_reaches_the_reader_as_numbers(written, numbered):
+    registry, _, _ = _two_passages_on_one_page()
+    registry.add_passage(_passage("OIB-RL-4.pdf, p.13", "Handlauf ab 85 cm."))
+
+    verified = verify_citations(f"Treppen 2,10 m {written}.", registry)
+
+    assert verified.verified_report.startswith(f"Treppen 2,10 m {numbered}.")
+    assert StreamedIds(registry)(f"Treppen 2,10 m {written}.") == f"Treppen 2,10 m {numbered}."
+
+
+def test_text_below_a_written_source_list_stays_in_the_answer():
+    registry, _, _ = _two_passages_on_one_page()
+
+    text = (
+        "Treppen 2,10 m [S1].\n\n## Referenzen\n\nDrei Schulen.\n\n"
+        "## Quellen\n- [S1] OIB\n\n## Offen\n\nDie Breite fehlt."
+    )
+    report = verify_citations(text, registry).verified_report
+
+    assert "## Referenzen\n\nDrei Schulen." in report and "## Offen\n\nDie Breite fehlt." in report
+    assert "- [S1] OIB" not in report

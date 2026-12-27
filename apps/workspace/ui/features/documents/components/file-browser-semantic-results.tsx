@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { searchCopy } from '@/i18n/namespaces/search'
 import type { FileItem } from '../file-types'
 import type { FileSearch } from '../hooks/use-file-search'
 import { CONTENT_MAX } from './file-browser-skeleton'
@@ -36,7 +37,17 @@ export function SemanticSearchResults({
   place,
 }: SemanticSearchResultsProps): ReactNode {
   const t = useTranslations(filesCopy)
+  const tSearch = useTranslations(searchCopy)
   const { semantic } = search
+  const nothing = semantic.hits.length === 0
+  const contentNote = semantic.contentFailed ? (
+    <div className={`${CONTENT_MAX} text-muted-foreground flex flex-wrap items-center gap-x-2 px-4 pt-4 text-sm`} role="status" data-testid="semantic-content-failed">
+      <span>{tSearch('contentFailed.hits')}</span>
+      <Button variant="link" size="sm" onClick={search.run} data-testid="files-search-content-retry">
+        {t('browser.semantic.retry')}
+      </Button>
+    </div>
+  ) : null
   return (
     semantic.isSearching ? (
       view === 'list' ? (
@@ -52,13 +63,13 @@ export function SemanticSearchResults({
           </FileGrid>
         </div>
       )
-    ) : semantic.error ? (
+    ) : semantic.error || (semantic.contentFailed && nothing) ? (
       <div className="p-8">
         <EmptyState
           variant="bare"
           icon={SearchX}
-          title={t('browser.semantic.failed')}
-          description={t('browser.semantic.failedDescription')}
+          title={semantic.error ? t('browser.semantic.failed') : tSearch('contentFailed.title')}
+          description={semantic.error ? t('browser.semantic.failedDescription') : tSearch('contentFailed.empty')}
           action={
             <div className="flex flex-wrap items-center justify-center gap-2">
               {/* Retries the SAME query — offering only "show all files"
@@ -74,7 +85,7 @@ export function SemanticSearchResults({
           }
         />
       </div>
-    ) : semantic.hits.length === 0 ? (
+    ) : nothing ? (
       <div className="p-8">
         <EmptyState
           variant="bare"
@@ -89,7 +100,9 @@ export function SemanticSearchResults({
         />
       </div>
     ) : view === 'list' ? (
-      <div className={CONTENT_MAX}>
+      <>
+        {contentNote}
+        <div className={CONTENT_MAX}>
         <FileListView
           key={semantic.query ?? ''}
           semantic
@@ -101,9 +114,12 @@ export function SemanticSearchResults({
           wrapRow={wrapFileRow}
           place={place}
         />
-      </div>
+        </div>
+      </>
     ) : (
-      <div className={`${CONTENT_MAX} p-4`}>
+      <>
+        {contentNote}
+        <div className={`${CONTENT_MAX} p-4`}>
         <FileGrid>
           {semantic.hits.map((hit) => (
             <Fragment key={hit.id}>
@@ -111,7 +127,8 @@ export function SemanticSearchResults({
             </Fragment>
           ))}
         </FileGrid>
-      </div>
+        </div>
+      </>
     )
   )
 }

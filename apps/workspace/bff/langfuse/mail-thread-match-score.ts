@@ -6,7 +6,8 @@ import type { InboundMailDecisionVia } from '@/lib/inbound-mail/inbound-mail-voc
 import { threadPreselection, type SenderEvidence, type ThreadMatch, type ThreadParticipation } from '@/lib/mail-thread/mail-threading'
 import { langfuseApiConfig } from './config'
 import { type LangfuseSpan, sendIngestion, sendSpans } from './export'
-import { clientFor, deploymentTags, environment, traceAttributes } from './tool-call-trace'
+import { clientFor } from './feedback-score'
+import { deploymentTags, environment, traceAttributes } from './tool-call-trace'
 
 export const MAIL_THREAD_MATCH_SCORE_NAME = 'mail-thread-match'
 

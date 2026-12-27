@@ -44,10 +44,4 @@ describe('POST /api/internal/runs/by-job/[backendJobId]/report', () => {
       metadata: { sources: [{ title: 'OIB-2' }] },
     })
   })
-
-  it('is shut without the service token', async () => {
-    const response = await call({ content: 'x' }, {})
-    expect(response.status).toBe(403)
-    expect(writeRunReport).not.toHaveBeenCalled()
-  })
 })

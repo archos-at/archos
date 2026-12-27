@@ -12,6 +12,7 @@ from agent.project_context import PROJECT_ID_HEADER
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_HEADER
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_SIG_HEADER
 from agent.project_context import USER_ID_HEADER
+from agent.project_context import RequestContext
 
 logger = logging.getLogger(__name__)
 
@@ -50,11 +51,5 @@ def _inject_worker_headers(context_state: Any, headers: dict[str, str]) -> None:
     context_state.metadata.set(request_attrs)
 
 
-def _run_user_info(user_info: dict | None, envelope_headers: dict[str, str] | None) -> dict | None:
-    if user_info is not None or not envelope_headers:
-        return user_info
-    from agent.project_context import RequestContext
-    from agent.turn.context import user_info_for
-
-    request = RequestContext.from_headers(envelope_headers, secret=os.environ.get("INTERNAL_API_TOKEN"))
-    return user_info_for(request)
+def _signed_request(envelope_headers: dict[str, str]) -> RequestContext:
+    return RequestContext.from_headers(envelope_headers, secret=os.environ.get("INTERNAL_API_TOKEN"))

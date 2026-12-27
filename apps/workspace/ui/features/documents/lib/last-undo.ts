@@ -1,4 +1,4 @@
-export const UNDO_SHORTCUT_MS = 10_000
+import { UNDO_MS, type UndoToast } from '@/components/ui/undo-toast'
 
 interface Pending {
   run: () => void
@@ -20,8 +20,12 @@ export function undoAction(label: string, run: () => unknown, now: () => number 
     if (last?.run === once) last = null
     void run()
   }
-  last = { run: once, until: now() + UNDO_SHORTCUT_MS }
+  last = { run: once, until: now() + UNDO_MS }
   return { label, onClick: once }
+}
+
+export function undoToast(label: string, run: () => unknown): UndoToast {
+  return { duration: UNDO_MS, action: undoAction(label, run) }
 }
 
 export function takeLastUndo(now: () => number = Date.now): (() => void) | null {

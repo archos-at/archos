@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 /**
  * @vitest-environment node
  */
@@ -9,7 +10,7 @@ import { deriveTraceLanes } from '../trace-lanes'
 import { storedStep } from '@/test-utils/wire-v2-steps'
 import { buildCitationModel } from './build'
 import { citedPages, documentPages, isCited, readPages } from './model'
-import { documentTabLabel, totalHits } from './views'
+import { documentTabLabel } from './views'
 
 const lane = (overrides: Partial<TraceLaneCard>): TraceLaneCard => ({
   key: 'building_law_oib',
@@ -68,7 +69,7 @@ describe('the fan-out is the model, grouped by document', () => {
     expect(readPages(oib2)).toEqual([1, 2])
     expect(citedPages(oib2)).toEqual([])
     expect(documentPages(oib2)).toEqual([1, 2])
-    expect(totalHits(docs)).toBe(3)
+    expect(docs.flatMap((doc) => doc.loci)).toHaveLength(3)
   })
 
   test('a card carries the display name, never the raw corpus filename', () => {

@@ -1,5 +1,6 @@
 'use client'
 
+import { undoable } from '@/components/ui/undo-toast'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
@@ -31,11 +32,12 @@ import {
   type CalibrationDraft,
   type DraftEnd,
 } from '../lib/calibration-draft'
-import { useSnapSheet } from './use-snap-sheet'
-import { DECISION_UNDO_MS, type DocumentReview, type ReviewTool } from './use-document-review'
+import type { SheetTape } from './use-sheet-tape'
+import type { DocumentReview, ReviewTool } from './use-document-review'
 
 export type CalibrationHost = Pick<DocumentReview, 'documentId' | 'load' | 'me'> & {
   tool: ReviewTool | 'measure'
+  tape: Pick<SheetTape, 'load' | 'snap'>
   annotations: ReadonlyArray<
     Pick<DocumentReview['annotations'][number], 'createdBy' | 'createdByName'>
   >
@@ -55,11 +57,10 @@ export function useReviewCalibration(
   host: CalibrationHost,
   options: { client?: CalibrationClient; eager?: boolean } = {}
 ) {
-  const { documentId, tool, me, annotations } = host
+  const { documentId, tool, me, annotations, tape } = host
   const client = options.client ?? calibrationClient
   const t = useTranslations(filesCopy)
   const measuring = tool === 'measure'
-  const snapSheet = useSnapSheet(documentId, measuring)
 
   const [wanted, setWanted] = useState<string | null>(null)
   const [listed, setListed] = useState<Listed | null>(null)
@@ -292,8 +293,7 @@ export function useReviewCalibration(
           : t('review.measure.scale.removedPlain'),
         reviewToast({
           id: `calibration-removed-${entry.id}`,
-          duration: DECISION_UNDO_MS,
-          action: { label: t('review.undo'), onClick: () => void restore(entry) },
+          ...undoable(t('review.undo'), () => void restore(entry)),
         })
       )
       return true
@@ -347,8 +347,8 @@ export function useReviewCalibration(
       me,
       nameOf,
       said,
-      snap: snapSheet.snap,
-      loadSnap: snapSheet.load,
+      snap: tape.snap,
+      loadSnap: tape.load,
     }),
     [
       shown,
@@ -387,7 +387,7 @@ export function useReviewCalibration(
       me,
       nameOf,
       said,
-      snapSheet,
+      tape,
     ]
   )
 }

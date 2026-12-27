@@ -8,7 +8,7 @@ import { Clock3, MessageSquare, Settings } from 'lucide-react'
 import { switchProjectHref } from '@/components/shell/project-switch-target'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
-import { projectInitials } from '@/features/projects/lib/project-initials'
+import { projectInitials } from '@/components/shell/project-list'
 import { projectNameTail } from '@/features/projects/lib/project-name'
 import type { Project } from '@/lib/db/schema/projects'
 import { formatAbsoluteTime, formatRelativeTime } from '@/lib/format'
@@ -30,7 +30,7 @@ export function ProjectOpenLink({
       href={href}
       aria-label={t('card.open', { name: project.name })}
       className={cn(
-        'after:rounded-surface focus-visible:after:ring-ring/60 block min-w-0 after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset',
+        'after:rounded-surface focus-visible:after:ring-ring/60 block min-w-0 after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset',
         className
       )}
     >
@@ -50,7 +50,7 @@ export function ProjectOpenLink({
 }
 
 const LAYERED_LINK =
-  'relative z-10 inline-flex items-center justify-center gap-1.5 rounded-control text-muted-foreground transition-colors duration-quick ease-out hover:bg-hover hover:text-foreground focus-visible:outline-none motion-reduce:transition-none'
+  'relative z-10 inline-flex items-center justify-center gap-1.5 rounded-control text-muted-foreground transition-colors duration-quick ease-out hover:bg-hover hover:text-foreground motion-reduce:transition-none'
 
 export function ProjectSettingsLink({
   project,

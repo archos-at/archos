@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    If you change an open draft by hand between two questions, ARCHOS now answers from your text. Until now it went on
+    reading the draft as it stood at your first question.

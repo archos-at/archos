@@ -67,10 +67,12 @@ vi.mock('@/lib/upload-screening/service', async () => {
 })
 
 import { getDb } from '@/lib/db'
+import { runAsActingSession } from '@/lib/agent-api/acting-session'
+import type { AuthorizedSession } from '@/lib/auth/types'
 import { ConflictError } from '@/lib/api/errors'
 import { embedNote } from '@/lib/knowledge/embeddings'
 import { asDb, makeMemoryItem } from '@/test-utils/db-fixtures'
-import { memoryVisibleTo, updateProjectMemoryItem } from './memory-service'
+import { updateProjectMemoryItem } from './memory-service'
 import { and, eq, inArray, openOnly } from './memory-service.fixtures'
 
 beforeEach(() => {
@@ -115,24 +117,6 @@ describe('updateProjectMemoryItem tenancy guard', () => {
     expect(result).toEqual({ id: 'item-1' })
     expect(where).toHaveBeenCalledWith(
       and(eq('pm.id', 'item-1'), and(eq('pm.projectId', 'proj-1'), openOnly), inArray('pm.status', ['dismissed', 'active']))
-    )
-  })
-
-  it('reaches a restricted item only for an owner cleared for it (ADR-0087)', async () => {
-    const { where } = mockUpdateChain([{ id: 'item-1' }])
-
-    await updateProjectMemoryItem(
-      { projectId: 'proj-1', organizationId: 'org-1', readableFolderIds: ['proj_x_rbbbbbbbbbbbb', 'proj_x_raaaaaaaaaaaa'] },
-      'item-1',
-      { pinned: true }
-    )
-
-    expect(where).toHaveBeenCalledWith(
-      and(
-        eq('pm.id', 'item-1'),
-        and(eq('pm.projectId', 'proj-1'), memoryVisibleTo(['proj_x_raaaaaaaaaaaa', 'proj_x_rbbbbbbbbbbbb'])),
-        undefined
-      )
     )
   })
 })
@@ -216,6 +200,26 @@ describe('a note is stored masked (ADR-0086)', () => {
     await updateProjectMemoryItem({ organizationId: 'org-1' }, 'item-1', { pinned: true })
 
     expect(set.mock.calls[0][0]).not.toHaveProperty('content')
+  })
+})
+
+describe('a note a person words anew is theirs', () => {
+  it.each([
+    ['person', { provenanceType: 'user' }],
+    ['agent', {}],
+  ] as const)('worded by the %s', async (reader, taken) => {
+    const set = vi.fn().mockReturnValue({
+      where: vi.fn().mockReturnValue({ returning: vi.fn().mockResolvedValue([makeMemoryItem({ id: 'item-1' })]) }),
+    })
+    vi.mocked(getDb).mockReturnValue(asDb({ update: vi.fn().mockReturnValue({ set }) }))
+    const session = { userId: 'user_1', organizationId: 'org-1' } as AuthorizedSession
+
+    await runAsActingSession(session, () => updateProjectMemoryItem({ organizationId: 'org-1' }, 'item-1', { content: 'Neu' }), reader)
+    await runAsActingSession(session, () => updateProjectMemoryItem({ organizationId: 'org-1' }, 'item-1', { pinned: true }), reader)
+
+    const [reworded, pinned] = set.mock.calls.map(([patch]) => patch as object)
+    expect('provenanceType' in reworded ? { provenanceType: reworded.provenanceType } : {}).toEqual(taken)
+    expect(pinned).not.toHaveProperty('provenanceType')
   })
 })
 

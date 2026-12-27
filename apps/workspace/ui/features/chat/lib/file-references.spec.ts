@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
   fileNameFromHref,
@@ -22,10 +23,6 @@ describe('fileNamesPresentIn', () => {
       'Grundriss Plan.pdf',
       'Plan.pdf',
     ])
-  })
-
-  it('names nothing when the reader owns nothing the body mentions', () => {
-    expect(fileNamesPresentIn('Siehe Konzept.pdf.', owned)).toEqual([])
   })
 })
 

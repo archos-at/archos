@@ -161,7 +161,12 @@ export function revisionSeriesKeyOf(filename: string): string | null {
 export interface RevisionCandidate<T> {
   candidates: Array<{ item: T; label: string }>
   newer: boolean
+  higherIndex: boolean
   unambiguous: boolean
+}
+
+function hasHigherIndex(name: RevisionName, than: RevisionName): boolean {
+  return name.index !== null && name.index.kind === than.index?.kind && name.index.rank > than.index.rank
 }
 
 export const REVISION_MAX_CANDIDATES = 5
@@ -192,11 +197,13 @@ export function findRevisionCandidate<T extends { filename: string; createdAt?: 
   }
   const ranked = newestFirst<{ filename: string; createdAt?: string | null }>([...members, arrival])
   const newer = ranked[0] === arrival && signature(newest.revision) !== signature(dropped)
+  const higherIndex = hasHigherIndex(dropped, newest.revision)
   return {
     candidates: ordered
       .slice(0, REVISION_MAX_CANDIDATES)
       .map((member) => ({ item: member.item, label: revisionLabel(member.revision) })),
     newer,
-    unambiguous: newer && members.length === 1,
+    higherIndex,
+    unambiguous: newer && higherIndex && members.length === 1,
   }
 }

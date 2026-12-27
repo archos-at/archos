@@ -1,7 +1,9 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { LEGACY_AGENT_KIND } from '@/lib/legacy-agent-kind'
-import { fromOperationResult, RECORDS_META_KEY } from './discovery-results'
+import { fromOperationResult } from './discovery-results'
+import { RECORDS_META_KEY } from './records-meta'
 import { MAX_EVIDENCE_CHARS, evidenceOf } from './evidence-record'
 import type { AgentOperation } from './operation'
 
@@ -19,10 +21,29 @@ describe('the evidence record of a catalog answer', () => {
     expect(answer._meta?.[RECORDS_META_KEY]).toEqual({ evidence: JSON.stringify({ total: 4, items: [mine] }) })
   })
 
+  it('is the page of an outside service’s answer that was read, unless the service says it did not work', () => {
+    const call = { ...op, name: 'connector-call', outsideAnswer: (body: unknown) => body } as unknown as AgentOperation
+    const evidenceOn = (page: number, failed = false) => {
+      const text = `${'first\n'.repeat(5_500)}${'second\n'.repeat(1_000)}`
+      const body = { from: 'Notion', tool: 'fetch', text, failed, cut: false }
+      const answer = fromOperationResult(call, { ok: true, status: 200, body }, { idempotencyKey: 'k1' }, null, { page })
+      return (answer._meta?.[RECORDS_META_KEY] as { evidence?: string } | undefined)?.evidence
+    }
+    expect(evidenceOn(1)).toContain('> first')
+    expect(evidenceOn(1)).toHaveLength(MAX_EVIDENCE_CHARS)
+    expect(evidenceOn(2)).toContain('> second')
+    expect(evidenceOn(1, true)).toBeUndefined()
+  })
+
   it('is absent where nothing a person or the office wrote is left', () => {
-    for (const body of [{ role: 'assistant', text: 'a' }, [{ authoredBy: 'agent' }], {}, [], 'text', null]) {
+    for (const body of [{ role: 'assistant', text: 'a' }, [{ authoredBy: 'agent' }], {}, 'text', null]) {
       expect(evidenceOf(body)).toBeUndefined()
     }
+  })
+
+  it('says that a list was read and is empty', () => {
+    expect(evidenceOf([])).toBe('[]')
+    expect(evidenceOf({ items: [] })).toBe('{"items":[]}')
   })
 
   it('is no longer than the answer check reads', () => {

@@ -1,6 +1,8 @@
-import { render, screen, fireEvent } from '@/test-utils'
+import { render, screen, fireEvent, waitFor } from '@/test-utils'
 import { describe, test, expect, beforeEach, vi } from 'vitest'
 import { Sidebar, SidebarProvider, SidebarRail } from './sidebar'
+import { SIDEBAR_FOLD_MS } from './sidebar-fold'
+import { SIDEBAR_BOOT_SCRIPT, SIDEBAR_WIDTH_MAX } from './sidebar-memory'
 
 const mobile = vi.hoisted(() => ({ value: false }))
 vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => mobile.value }))
@@ -11,7 +13,7 @@ const COLLAPSED_KEY = 'sidebar.collapsed'
 function Fixture(): React.JSX.Element {
   return (
     <SidebarProvider>
-      <Sidebar collapsible="icon">
+      <Sidebar>
         <SidebarRail />
       </Sidebar>
     </SidebarProvider>
@@ -160,6 +162,22 @@ describe('SidebarRail - pointer', () => {
     expect(publishedWidth()).toBe('352px')
   })
 
+  test('takes the next press after a drag that ended off the rail', () => {
+    render(<Fixture />)
+    drag(272, 120)
+    expect(sidebarState()).toBe('collapsed')
+
+    fireEvent.pointerDown(rail(), { button: 0, clientX: 64 })
+    fireEvent.pointerUp(window, { clientX: 64 })
+    fireEvent.click(rail())
+    expect(sidebarState()).toBe('expanded')
+
+    drag(272, 900)
+    fireEvent.keyDown(rail(), { key: 'Enter' })
+    fireEvent.click(rail())
+    expect(sidebarState()).toBe('collapsed')
+  })
+
   test('releases the cursor and the selection lock it takes for the drag', () => {
     render(<Fixture />)
 
@@ -233,24 +251,6 @@ describe('SidebarRail - keyboard', () => {
     expect(publishedWidth()).toBe('200px')
   })
 
-  test('mirrors the directions on a right-hand rail', () => {
-    render(
-      <SidebarProvider>
-        <Sidebar side="right" collapsible="icon">
-          <SidebarRail />
-        </Sidebar>
-      </SidebarProvider>
-    )
-
-    fireEvent.keyDown(rail(), { key: 'ArrowLeft' })
-    expect(publishedWidth()).toBe('288px')
-
-    fireEvent.pointerDown(rail(), { button: 0, clientX: 1000 })
-    fireEvent.pointerMove(window, { clientX: 940 })
-    fireEvent.pointerUp(window, { clientX: 940 })
-    expect(publishedWidth()).toBe('348px')
-  })
-
   test('leaves keys it does not own to the page', () => {
     render(<Fixture />)
 
@@ -261,18 +261,85 @@ describe('SidebarRail - keyboard', () => {
   })
 })
 
-describe('useSidebar width', () => {
-  test('a controlled `open` still restores the dragged width', () => {
-    window.localStorage.setItem(WIDTH_KEY, '408')
+describe('the rail folds and unfolds as one movement', () => {
+  const sidebar = () => document.querySelector('[data-slot="sidebar"]')!
+  const drawnAsStrip = () => sidebar().getAttribute('data-collapsible') === 'icon'
+  const glide = () => sidebar().getAttribute('data-glide')
 
+  test('a folding rail keeps its wide drawing until it has closed, an unfolding one has it at once', async () => {
+    render(<Fixture />)
+    expect(glide()).toBeNull()
+
+    fireEvent.click(rail())
+    expect(sidebarState()).toBe('collapsed')
+    expect(glide()).toBe('closing')
+    expect(drawnAsStrip()).toBe(false)
+    await waitFor(() => expect(drawnAsStrip()).toBe(true))
+    await waitFor(() => expect(glide()).toBeNull())
+
+    fireEvent.click(rail())
+    expect(glide()).toBe('opening')
+    expect(drawnAsStrip()).toBe(false)
+    await waitFor(() => expect(glide()).toBeNull())
+  })
+
+  test('a rail left folded stands folded at once', () => {
+    window.localStorage.setItem(COLLAPSED_KEY, 'true')
+    render(<Fixture />)
+    expect(drawnAsStrip()).toBe(true)
+    expect(glide()).toBeNull()
+  })
+
+  test('the page beside it takes its width in one step and glides over with the rail’s edge', () => {
+    const animate = vi.fn()
+    const lefts = [272, 64]
     render(
-      <SidebarProvider open={false} onOpenChange={() => {}}>
-        <Sidebar collapsible="icon">
-          <SidebarRail />
-        </Sidebar>
-      </SidebarProvider>
+      <div>
+        <Fixture />
+        <main />
+      </div>
     )
+    const main = document.querySelector('main')!
+    main.animate = animate
+    document.elementFromPoint = () => null
+    vi.spyOn(main, 'getBoundingClientRect').mockImplementation(() => new DOMRect(lefts.shift(), 0, 800, 600))
 
+    fireEvent.click(rail())
+
+    expect(animate).toHaveBeenCalledExactlyOnceWith([{ translate: '208px 0' }, { translate: '0 0' }], expect.objectContaining({ duration: SIDEBAR_FOLD_MS }))
+  })
+})
+
+describe('the boot script settles the rail before the first paint', () => {
+  const boot = () => new Function(SIDEBAR_BOOT_SCRIPT)()
+  const page = document.documentElement
+  beforeEach(() => {
+    page.removeAttribute('data-sidebar-folded')
+    page.style.removeProperty('--sidebar-width-kept')
+  })
+
+  test.each([
+    [{}, false, ''],
+    [{ [COLLAPSED_KEY]: 'true' }, true, ''],
+    [{ [WIDTH_KEY]: '310' }, false, '310px'],
+    [{ [WIDTH_KEY]: '9000' }, false, `${SIDEBAR_WIDTH_MAX}px`],
+    [{ [WIDTH_KEY]: 'wide' }, false, ''],
+  ])('%o', (kept, folded, width) => {
+    for (const [key, value] of Object.entries(kept)) window.localStorage.setItem(key, value)
+    boot()
+    expect(page.hasAttribute('data-sidebar-folded')).toBe(folded)
+    expect(page.style.getPropertyValue('--sidebar-width-kept')).toBe(width)
+  })
+})
+
+describe('useSidebar width', () => {
+  test('a rail left collapsed still restores the dragged width', () => {
+    window.localStorage.setItem(WIDTH_KEY, '408')
+    window.localStorage.setItem(COLLAPSED_KEY, 'true')
+
+    render(<Fixture />)
+
+    expect(sidebarState()).toBe('collapsed')
     expect(publishedWidth()).toBe('408px')
   })
 })
@@ -283,7 +350,7 @@ describe('Sidebar - on a phone', () => {
     try {
       const { container } = render(
         <SidebarProvider>
-          <Sidebar collapsible="icon">
+          <Sidebar>
             <nav>Chat</nav>
           </Sidebar>
         </SidebarProvider>

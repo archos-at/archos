@@ -20,25 +20,6 @@ export const DOCUMENT_ROLES = [
 
 export type DocumentRole = (typeof DOCUMENT_ROLES)[number]
 
-export const LEGACY_DOCUMENT_ROLES: Readonly<Record<string, DocumentRole>> = {
-  bebauungsplan: 'development_plan',
-  flaechenwidmungsplan: 'zoning_plan',
-  grundbuchauszug: 'land_register_extract',
-  lageplan: 'site_plan',
-  bestandsplan: 'existing_plans',
-  foto_bestand: 'existing_photos',
-  gutachten_baugrund: 'expert_report_ground',
-  gutachten_laerm: 'expert_report_noise',
-  gutachten_schadstoffe: 'expert_report_pollutants',
-  vorentwurf_studie: 'preliminary_design_study',
-  behoerdenkorrespondenz: 'authority_correspondence',
-  vorbescheid: 'preliminary_decision',
-  sonstige_projektgrundlage: 'other_project_basis',
-}
-
-export const canonicalDocumentRole = (value: unknown): unknown =>
-  typeof value === 'string' ? (LEGACY_DOCUMENT_ROLES[value] ?? value) : value
-
 export type RoleCardinality = 'one' | 'many'
 
 export interface DocumentRoleDefinition {
@@ -153,22 +134,10 @@ export function isDocumentRole(value: string): value is DocumentRole {
   return DEFINITION_BY_ROLE.has(value as DocumentRole)
 }
 
-export function isRoleConfidence(value: string): value is RoleConfidence {
-  return (ROLE_CONFIDENCES as readonly string[]).includes(value)
-}
-
-export function isRoleSource(value: string): value is RoleSource {
-  return (ROLE_SOURCES as readonly string[]).includes(value)
-}
-
 export function documentRoleDefinition(role: DocumentRole): DocumentRoleDefinition {
   const definition = DEFINITION_BY_ROLE.get(role)
   if (!definition) throw new Error(`Unknown document role: ${role}`)
   return definition
-}
-
-export function documentRoleLabel(role: DocumentRole): string {
-  return documentRoleDefinition(role).label
 }
 
 export function roleRequiresScopeInstance(role: DocumentRole): boolean {

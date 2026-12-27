@@ -1,0 +1,14 @@
+---
+# area: general
+# date: 2026-12-25
+fixes:
+  - >
+    A figure such as 0.500 is read as a half again, not as five hundred.
+  - >
+    A reply by mail is filed under the person who wrote it, no longer under
+    the person it quotes.
+  - >
+    Leaving a chat no longer erases it when somebody, or another of your
+    devices, has written in it meanwhile.
+  - >
+    Two search filters chosen in quick succession now both apply.

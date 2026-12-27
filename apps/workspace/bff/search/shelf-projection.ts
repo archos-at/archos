@@ -4,6 +4,7 @@ import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { BFF_JOB_PRIORITY, type JobSliceResult, type SearchFacetsSyncPayload } from '@/lib/jobs-queue/types'
 import {
   claimShelfRefresh,
+  EMPTY_SHELF_FINGERPRINT,
   listShelfDocumentsForProjection,
   markShelfSynced,
   PROJECTION_PAGE_SIZE,
@@ -56,8 +57,8 @@ export async function refreshStaleShelves(
     for (const shelf of shelves) {
       const key = shelfKey(shelf)
       const state = stateOf.get(key)
-      const fingerprint = fingerprints.get(key) ?? '0'
-      if (!state?.syncedAt) building.push(key)
+      const fingerprint = fingerprints.get(key) ?? EMPTY_SHELF_FINGERPRINT
+      if (!state?.syncedAt && fingerprint !== EMPTY_SHELF_FINGERPRINT) building.push(key)
       if (!isStale(state, fingerprint, now) || queued >= MAX_REFRESHES_PER_SEARCH) continue
       if (!(await claimShelfRefresh(organizationId, shelf, SHELF_REFRESH_MIN_INTERVAL_MS))) continue
       queued += 1

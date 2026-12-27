@@ -30,8 +30,6 @@ const flagged: AgentPrincipal = { ...agent, session: { ...session, featureFlags:
 
 const MAX_STEPS = 6
 
-const GERMAN = /[äöüß]|\b(?:und|der|die|das|den|im|mit|es|ein|eine)\b/i
-
 function topNames(query: string): string[] {
   const result = searchOperations({ principal: flagged }, { query, limit: 3 })
   return ((result.structuredContent as { operations: { name: string }[] }).operations ?? []).map((op) => op.name)
@@ -58,21 +56,11 @@ describe('the core workflows an outside agent runs', () => {
   beforeAll(() => vi.stubEnv('REQUIRE_AUTH', 'true'))
   afterAll(() => vi.unstubAllEnvs())
 
-  it('are seven, each under its own name', () => {
-    expect(new Set(CORE_WORKFLOWS.map((workflow) => workflow.name)).size).toBe(7)
-  })
-
   it.each(CORE_WORKFLOWS)('$name takes at most six steps, none of them twice', (workflow) => {
     expect(workflow.steps.length).toBeGreaterThan(0)
     expect(workflow.steps.length).toBeLessThanOrEqual(MAX_STEPS)
     const keys = workflow.steps.map(stepKey)
     expect(new Set(keys).size).toBe(keys.length)
-  })
-
-  it.each(CORE_WORKFLOWS)('$name is asked for in English and in German', (workflow) => {
-    expect(workflow.goal.trim()).not.toBe('')
-    expect(workflow.asks.en.trim()).not.toBe('')
-    expect(workflow.asks.de).toMatch(GERMAN)
   })
 
   it.each(STEPS)('%s: %s is offered on the office door to an outside agent', (_, __, step) => {
@@ -82,6 +70,17 @@ describe('the core workflows an outside agent runs', () => {
 
   it.each(STEPS)('%s: %s is found by its ask in the first three', (_, __, step) => {
     expect(topNames(step.ask)).toContain(step.operation)
+  })
+
+  it.each([
+    'Kopier die Seite Vision aus Notion hier herüber',
+    'Nimm die Datei aus Notion und klon sie ins Projekt',
+    'copy a page from Notion',
+    'upload Notion page',
+    'Notion',
+  ])('answers „%s“ with the call that makes a page, not a file and not a copy of a page here', (query) => {
+    const { operations } = searchOperations({ principal: flagged }, { query, limit: 1 }).structuredContent as { operations: { name: string; input: string }[] }
+    expect(operations.map(({ name, input }) => [name, input.split(',')[0]])).toEqual([['document-upload', 'as: page']])
   })
 
   it('lists every workflow in the guide an outside agent reads, its operations in order', () => {

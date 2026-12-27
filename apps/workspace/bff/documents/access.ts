@@ -4,8 +4,8 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { isFolderVisibleTo, requireFolderWrite } from '@/lib/authz/folder-access'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { requireResourceAccess } from '@/lib/sharing/access'
-import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import type { Document } from '@/lib/db/schema/documents'
+import { mayWriteOfficeDocument } from '@/lib/office-shelf/office-pages'
 import { mayReviewQuarantine } from '@/lib/upload-screening/quarantine-reviewers'
 import { internalRead, memberReader } from './document-reader'
 import { requirePersonalShelfDoor } from './personal-shelf-door'
@@ -34,7 +34,7 @@ export async function getAccessibleDocument(
   switch (doc.scope) {
     case 'office_shelf': {
       if (await folderIsInBin(session.organizationId, doc.folderId)) throw new NotFoundError()
-      if (intent === 'write' && !canManageOfficeShelf(session)) throw new ForbiddenError()
+      if (intent === 'write' && !(await mayWriteOfficeDocument(session, doc))) throw new ForbiddenError()
       return doc
     }
     case 'session': {

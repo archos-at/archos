@@ -2,12 +2,8 @@
  * @vitest-environment node
  */
 import { describe, expect, it, vi } from 'vitest'
-import {
-  fetchSnapTargets,
-  SnapTargetsRequestError,
-  snapTargetsPath,
-  snapTargetsResponseSchema,
-} from './snap-wire'
+import { RequestError } from '@/lib/api/json-client'
+import { fetchSnapTargets, snapTargetsPath, snapTargetsResponseSchema } from './snap-wire'
 
 const TARGETS = {
   documentId: 'doc-1',
@@ -49,7 +45,7 @@ describe('snap-wire', () => {
   it('raises a page the engine could not read as a refusal with its reason', async () => {
     const unread = async () => Response.json({ unavailable: { reason: 'too many lines' } })
     await expect(fetchSnapTargets('d', 1, unread)).rejects.toEqual(
-      new SnapTargetsRequestError(422, 'UNAVAILABLE', 'too many lines')
+      new RequestError(422, 'UNAVAILABLE', 'too many lines')
     )
   })
 
@@ -60,8 +56,6 @@ describe('snap-wire', () => {
     expect(snapTargetsPath('d', 3)).toBe('/api/documents/d/snap-targets?page=3')
     const refuse = async () =>
       Response.json({ code: 'feature_disabled', error: 'off' }, { status: 403 })
-    await expect(fetchSnapTargets('d', 1, refuse)).rejects.toEqual(
-      new SnapTargetsRequestError(403, 'feature_disabled', 'off')
-    )
+    await expect(fetchSnapTargets('d', 1, refuse)).rejects.toMatchObject({ status: 403, code: 'feature_disabled', message: 'off' })
   })
 })

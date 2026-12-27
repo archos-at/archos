@@ -23,6 +23,10 @@ function distance(a: string, b: string): number {
   return previous[b.length] as number
 }
 
+const NEGATED = /^(?:un|de|dis|in)/
+
+const saysTheOpposite = (a: string, b: string): boolean => a.replace(NEGATED, '') === b || b.replace(NEGATED, '') === a
+
 const only = (names: readonly string[]): string | undefined => (names.length === 1 ? names[0] : undefined)
 
 const singular = (folded: string): string => folded.replace(/s$/, '')
@@ -35,5 +39,5 @@ export function nearName(given: string, names: readonly string[]): string | unde
   const plural = names.filter((name) => singular(foldedName(name)) === singular(folded))
   if (plural.length > 0) return only(plural)
   const allowed = folded.length >= 8 ? 2 : folded.length >= 4 ? 1 : 0
-  return only(names.filter((name) => allowed > 0 && distance(folded, foldedName(name)) <= allowed))
+  return only(names.filter((name) => allowed > 0 && !saysTheOpposite(folded, foldedName(name)) && distance(folded, foldedName(name)) <= allowed))
 }

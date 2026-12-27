@@ -1,7 +1,6 @@
 'use client'
 
-import { useRef, useState, type JSX } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, type JSX } from 'react'
 import { FileDown, FolderInput, MoreHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -20,8 +19,8 @@ import { capturePosthog } from '@/lib/analytics/posthog'
 import { downloadFetched } from '@/lib/browser-download'
 import { ANNOTATION_EXPORT_FORMATS, type AnnotationExportFormat } from '@/lib/annotations/export-request'
 import { projectProtocolHref, type ProjectMarksFilters } from '@/lib/annotations/project-types'
-import { documentFilesHref } from '../../lib/document-question'
-import { fileProtocol, ProtocolFilingError, protocolFilingStem } from '../../lib/protocol-filing'
+import { useProtocolFiling } from '../../hooks/use-protocol-filing'
+import { protocolFilingStem } from '../../lib/protocol-filing'
 
 export function ProjectProtocolMenu({
   projectId,
@@ -37,14 +36,14 @@ export function ProjectProtocolMenu({
   compact?: boolean
 }): JSX.Element {
   const t = useTranslations(filesCopy)
-  const router = useRouter()
-  const [busy, setBusy] = useState(false)
-  const filedHere = useRef(new Map<string, string>())
+  const [downloading, setDownloading] = useState(false)
+  const { filing: isFiling, file: fileInProject } = useProtocolFiling()
+  const busy = downloading || isFiling
 
   const download = async (format: AnnotationExportFormat): Promise<void> => {
-    setBusy(true)
+    setDownloading(true)
     const result = await downloadFetched(projectProtocolHref(projectId, filters, format), `protokoll.${format}`)
-    setBusy(false)
+    setDownloading(false)
     if (result.saved) {
       capturePosthog('report_exported', { kind: 'open_points', format })
       return
@@ -58,28 +57,12 @@ export function ProjectProtocolMenu({
     )
   }
 
-  const file = async (projectName: string): Promise<void> => {
-    setBusy(true)
-    const stem = protocolFilingStem((values) => t('openPoints.export.filedName', values), projectName)
-    try {
-      const filed = await fileProtocol((format) => projectProtocolHref(projectId, filters, format), { projectId, folderId: null }, stem)
-      const again = filedHere.current.get(filed.filename) === filed.documentId
-      filedHere.current.set(filed.filename, filed.documentId)
-      const message = filed.unchanged
-        ? t('review.export.filedUnchanged', { name: filed.filename })
-        : again
-          ? t('review.export.filedAgain', { name: filed.filename })
-          : t('review.export.filed', { name: filed.filename })
-      toast.success(message, {
-        action: { label: t('review.export.openFiled'), onClick: () => router.push(documentFilesHref(projectId, filed.documentId)) },
-      })
-    } catch (error) {
-      const taken = error instanceof ProtocolFilingError && error.reason === 'name-taken'
-      toast.error(taken ? t('review.export.fileNameTaken', { name: stem }) : t('review.export.fileFailed'))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const file = (projectName: string): Promise<void> =>
+    fileInProject(
+      (format) => projectProtocolHref(projectId, filters, format),
+      { projectId, folderId: null },
+      protocolFilingStem((values) => t('openPoints.export.filedName', values), projectName)
+    )
 
   return (
     <DropdownMenu>

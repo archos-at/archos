@@ -1,22 +1,19 @@
 // @ts-check
 /**
- * What the plain Node processes still do to `bff_job_queue` (ADR-0079, ADR-0150).
+ * What the plain Node processes still do to `bff_job_queue` (ADR-0150).
  *
  * The BFF's jobs run on Hatchet now (`bff/jobs-queue/orchestrator.ts`); the table is
  * each job's record and saved progress, written by the BFF itself
- * (`bff/jobs-queue/repository.ts`). The claim that used to live here (the fair
- * lane order, heartbeats, release on drain, reaping) is gone with the runner
- * that ran it: Hatchet dispatches, and its concurrency is the fairness.
- *
- * What stays is the purger's step and the constants both sides share. It is
- * CommonJS because the purger is a plain Node process with no build step.
+ * (`bff/jobs-queue/repository.ts`). Here are the purger's step and the constants
+ * the jobs share. It is CommonJS because the purger is a plain Node process with
+ * no build step.
  *
  * A DEAD ROW IS A TRACE, NOT A COPY OF THE JOB. A payload holds what the job was
  * asked to do: a research report, the requester's email and permissions, storage
  * keys. Once the row is dead nothing will run it, so the payload is reduced to the
  * few identifiers a sweep still matches a job by (`KEPT_PAYLOAD_KEYS`) at the
  * moment it goes dead. The row is then deleted after the retention, and with its
- * project (`eraseProject`, the purger's step) or its organization (`eraseLane`).
+ * project (`eraseProject`, the purger's step).
  */
 
 /** @typedef {import('../purger/types').Tx} Tx */
@@ -54,24 +51,9 @@ async function eraseProject(tx, lane, projectId) {
   return rows.length
 }
 
-/**
- * Erase every job of one organization. What an organization purge calls (none
- * exists yet; see `purger/index.js`).
- *
- * @param {Tx} tx
- * @param {string} lane the organization id
- * @returns {Promise<number>} how many jobs were deleted
- */
-async function eraseLane(tx, lane) {
-  const rows = await tx`DELETE FROM bff_job_queue WHERE lane = ${lane} RETURNING job_id`
-  await tx`DELETE FROM bff_job_lane_turns WHERE lane = ${lane}`
-  return rows.length
-}
-
 module.exports = {
   DEFAULT_RETRY_BACKOFF_SECONDS,
   KEPT_PAYLOAD_KEYS,
   MAX_RETRY_BACKOFF_SECONDS,
-  eraseLane,
   eraseProject,
 }

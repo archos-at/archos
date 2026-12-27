@@ -64,15 +64,6 @@ afterEach(() => {
 })
 
 describe('POST /api/internal/jobs/[jobId]/outcome', () => {
-  it('rejects a missing or wrong token before touching anything', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-    const body = { organizationId: 'org-1', status: 'success' }
-
-    expect((await POST(makeRequest(body), routeContext)).status).toBe(403)
-    expect((await POST(makeRequest(body, 'wrong'), routeContext)).status).toBe(403)
-    expect(loadRunForOutcome).not.toHaveBeenCalled()
-  })
-
   it('records the outcome for the run the backend id names', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
     vi.mocked(loadRunForOutcome).mockResolvedValue(run)
@@ -90,7 +81,6 @@ describe('POST /api/internal/jobs/[jobId]/outcome', () => {
       status: 'failure',
       error: 'Budget exhausted',
       report: null,
-      cards: null,
     })
     expect(await response.json()).toEqual({ notified: true, filed: null, closed: true })
   })

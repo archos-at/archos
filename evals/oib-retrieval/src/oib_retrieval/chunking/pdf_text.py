@@ -94,7 +94,8 @@ def _dense_page_texts(pdf_path: str, max_objects: int) -> dict[int, dict[str, An
     if max_objects <= 0:
         return {}
     import pypdfium2 as pdfium
-    from knowledge_layer.pdfium_guard import pdfium_lock
+
+    from agent.common.pdfium import pdfium_lock
 
     try:
         with pdfium_lock():

@@ -1,6 +1,13 @@
+// @vitest-environment node
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AuthorizedSession } from '@/lib/auth/types'
+import type { DeletionEntityType } from '@/lib/db/schema/deletion-queue'
 
+
+vi.mock('@/lib/authz/project-membership', () => ({
+  resolveSubjectMembership: async (_organizationId: string, userId: string) => (userId === MEMBER ? { userId } : null),
+}))
 
 const url = process.env.TEST_DATABASE_URL
 
@@ -9,6 +16,8 @@ const ORG = `org_hold_${STAMP}`
 const OTHER_ORG = `org_hold_other_${STAMP}`
 const USER = `user_hold_${STAMP}`
 const COLLEAGUE = `user_hold_colleague_${STAMP}`
+const MEMBER = `user_hold_member_${STAMP}`
+const FOLDER = '0a0a0a0a-0000-4000-8000-0000000000f1'
 
 const PROJECT = '0a0a0a0a-0000-4000-8000-000000000001'
 const OTHER_PROJECT = '0a0a0a0a-0000-4000-8000-000000000002'
@@ -68,6 +77,9 @@ describe.skipIf(!url)('legal holds against live Postgres (migration 0093)', () =
       await db.execute(sql`
         insert into conversations (id, organization_id, created_by, project_id, visibility)
         values (${CHAT}, ${ORG}, ${USER}, ${PROJECT}, 'private')
+      `)
+      await db.execute(sql`
+        insert into project_folders (id, organization_id, project_id, name, path) values (${FOLDER}, ${ORG}, ${PROJECT}, 'Akt', 'Akt')
       `)
       await db.execute(sql`
         insert into documents (id, organization_id, project_id, scope, conversation_id, filename, file_id, collection_name, created_by) values
@@ -148,6 +160,52 @@ describe.skipIf(!url)('legal holds against live Postgres (migration 0093)', () =
     expect(await covered('document', SESSION_DOC)).toBe(true)
     expect(await covered('conversation', CHAT)).toBe(true)
     expect(await covered('document', PROJECT_DOC)).toBe(false)
+  })
+
+  describe('placing one', () => {
+    const place = async (entityType: DeletionEntityType, entityId: string, organizationId = ORG) => {
+      const { createHold } = await import('./service')
+      const officer = { organizationId, userId: MEMBER, email: null } as unknown as AuthorizedSession
+      return withTenant({ organizationId, userId: MEMBER }, () =>
+        createHold(officer, { entityType, entityId, reason: 'dispute' }, new Request('https://app.example/api/holds')),
+      )
+    }
+
+    it('takes what the organization has, also a private chat of somebody else and a person who has left', async () => {
+      for (const [type, id] of [
+        ['project', PROJECT],
+        ['document', PROJECT_DOC],
+        ['folder', FOLDER],
+        ['conversation', CHAT],
+        ['user', MEMBER],
+        ['user', COLLEAGUE],
+        ['organization', ORG],
+      ] as const) {
+        expect((await place(type, id)).entityId, type).toBe(id)
+      }
+    })
+
+    it('holds a document whose id was typed in capitals', async () => {
+      await place('document', PROJECT_DOC.toUpperCase())
+      expect(await covered('document', PROJECT_DOC)).toBe(true)
+    })
+
+    it('refuses an id that names nothing of this kind in this organization', async () => {
+      for (const [type, id] of [
+        ['project', PROJECT_DOC],
+        ['document', 'plan.pdf'],
+        ['document', PROJECT],
+        ['folder', PROJECT],
+        ['conversation', 's_nobody'],
+        ['user', 'user_nobody'],
+        ['organization', OTHER_ORG],
+      ] as const) {
+        await expect(place(type, id), `${type} ${id}`).rejects.toMatchObject({ status: 400 })
+      }
+      await expect(place('project', PROJECT, OTHER_ORG)).rejects.toMatchObject({ status: 400 })
+      const [left] = await inOrg(() => db.execute(sql`select count(*)::int as n from legal_holds where organization_id = ${ORG}`))
+      expect(Number(left?.n)).toBe(0)
+    })
   })
 
   it('an organization hold covers everything in it; a released one covers nothing', async () => {

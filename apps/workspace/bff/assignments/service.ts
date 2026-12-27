@@ -10,7 +10,7 @@ import { mayOpenDocument, mayWriteDocument } from '@/lib/documents/may-open'
 import { inboxGroupKey } from '@/lib/inbox/registry'
 import { emitInboxItems } from '@/lib/inbox/service'
 import { requireResourceAccess, requireResourceWriteAccess } from '@/lib/sharing/access'
-import { loadOrganizationDirectory, unknownPerson } from '@/lib/sharing/directory'
+import { loadOrganizationDirectory, loadOrganizationDirectoryStrict, unknownPerson } from '@/lib/sharing/directory'
 import { describeResource } from '@/lib/sharing/registry'
 import type { DirectoryPerson } from '@/lib/sharing/types'
 import {
@@ -37,7 +37,7 @@ export async function listAssignmentCandidates(
     throw new BadRequestError('Only a document lists who may write it.')
   }
   const access = await requireResourceAccess(session, resourceType, resourceId, 'collaborator')
-  const directory = await loadOrganizationDirectory(session.organizationId)
+  const directory = await loadOrganizationDirectoryStrict(session.organizationId)
   const others = [...directory.values()].filter((person) => person.userId !== session.userId)
   const allowed = await whoMay(
     session,
@@ -191,16 +191,4 @@ export async function removeResourceAssignment(
 
   const grouped = await listAssignmentsWithoutAccessCheck(session, resourceType, [resourceId])
   return grouped[resourceId] ?? []
-}
-
-export async function assignMany(
-  session: AuthorizedSession,
-  resourceType: ShareableResourceType,
-  resourceIds: readonly string[],
-  subjectUserId: string,
-  request?: Request,
-): Promise<void> {
-  for (const resourceId of resourceIds) {
-    await addResourceAssignment(session, resourceType, resourceId, subjectUserId, request)
-  }
 }

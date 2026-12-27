@@ -3,8 +3,6 @@ import { licenceMarkOf, textUseOf, type LicenceMark } from './office/text-use'
 import { copyForDocument, documentsWithEntries, type DocumentCopy } from './store/repository'
 import { ASK_FOR_LICENCE } from './wire/licence-step'
 
-export { licenceMarkFields } from './office/text-use'
-
 export function textHeldFor(copy: DocumentCopy | null): boolean {
   return copy !== null && (!copy.confirmed || textUseOf(copy.licenceClass, copy.terms, ASK_FOR_LICENCE) === 'metadata_only')
 }

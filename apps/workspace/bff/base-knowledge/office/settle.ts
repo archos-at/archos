@@ -3,7 +3,7 @@ import { ApiError, ConflictError, ForbiddenError, UnprocessableError } from '@/l
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { readOfficeEntries, type StoredEntry } from '../store/repository'
-import { ASK_FOR_LICENCE, UNKNOWN_EDITION, type SettledProposal, type SettleOutcome, type SettleProposalsBody, type SettleProposalsResult } from '../wire'
+import { UNKNOWN_EDITION, type SettledProposal, type SettleOutcome, type SettleProposalsBody, type SettleProposalsResult } from '../wire'
 import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
 import { listOfficeShelfFolders } from '@/lib/office-shelf/folder-service'
 import { isUnderStandardsRoot } from '@/lib/office-shelf/standards-folder'
@@ -104,7 +104,7 @@ async function settleOne(session: AuthorizedSession, row: Row, request: Request,
   }
   const edition = { editionLabel: label, issuedOn: issuedOnOf(label, stored) }
   const values = held.length > 0 ? edition : { ...edition, kind: row.kind, designation: row.designation }
-  await confirmBaseKnowledge(session, stored.editionId, values, { licenceStep: ASK_FOR_LICENCE })
+  await confirmBaseKnowledge(session, stored.editionId, values)
   const folderId = held.length > 0 ? await folderOfWork(session, held[0], topics, rootId) : (row.topicId ?? rootId)
   await moveEntry(session, stored.editionId, folderId)
   return held.length > 0 ? 'edition_added' : 'confirmed'

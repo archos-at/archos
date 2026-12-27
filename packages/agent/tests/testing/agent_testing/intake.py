@@ -15,7 +15,7 @@ from agent.agents.intake.read_log import reset_read_log
 from agent.common import bff_http
 from agent.knowledge.schema import AvailableDocument
 from agent_testing.door_catalog import route_input_schema
-from scripts.intake_eval.bff import FakeIntakeRoute as _IntakeRoute
+from evals.intake.bff import FakeIntakeRoute as _IntakeRoute
 
 ROOT = next(path for path in Path(__file__).resolve().parents if (path / "Taskfile.yml").is_file())
 INTAKE_SCHEMA = ROOT / "apps" / "workspace" / "tests" / "fixtures" / "project-intake.schema.json"

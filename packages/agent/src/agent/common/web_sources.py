@@ -215,7 +215,7 @@ def _shelf_work(file_name: str, title: str) -> HeldWork:
 def _shelf_works() -> Iterator[HeldWork]:
     try:
         from agent.common.norm_registry import guess_display_title
-        from agent.knowledge.inventory import get_norm_families
+        from agent.knowledge.turn_inventory import get_norm_families
     except ImportError:  # a standalone distribution without the agent's knowledge package
         return
     rows = (

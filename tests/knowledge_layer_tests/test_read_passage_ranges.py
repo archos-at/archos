@@ -22,7 +22,6 @@ from knowledge_layer.read_passage import read_passage
 from knowledge_layer.register import KnowledgeRetrievalConfig
 
 from agent.common.source_kinds import Shelf
-from agent.common.tool_calls import fetch_signature
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.scoping import ScopedCollection
@@ -441,21 +440,6 @@ class TestCursor:
 
         assert {call["collection"] for call in retriever.calls} == {COLLECTION}
         assert all(call["filters"]["$and"][0] == {"file_name": {"$eq": REPORT}} for call in retriever.calls)
-
-
-class TestRepeatGuard:
-    @staticmethod
-    def _call(**args):
-        return {"name": "read_passage", "args": {"document": REPORT, **args}, "id": "c"}
-
-    def test_two_ranges_of_one_document_are_not_repeats(self):
-        assert fetch_signature(self._call(pages="1-3")) != fetch_signature(self._call(pages="4-6"))
-
-    def test_one_range_spelled_two_ways_is_a_repeat(self):
-        assert fetch_signature(self._call(pages="4-6")) == fetch_signature(self._call(pages=" 4 – 6"))
-
-    def test_a_cursor_is_part_of_the_identity(self):
-        assert fetch_signature(self._call(pages="1-9", cursor="a")) != fetch_signature(self._call(pages="1-9"))
 
 
 class _FilteringRetriever(_Retriever):

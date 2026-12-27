@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 

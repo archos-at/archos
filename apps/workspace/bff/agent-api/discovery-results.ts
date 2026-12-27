@@ -17,11 +17,13 @@ import {
   isRedirectBody,
 } from './dispatch'
 import { refusalResult } from './door-problem'
-import { EVIDENCE_KEY, evidenceOf } from './evidence-record'
+import { EVIDENCE_KEY, MAX_EVIDENCE_CHARS, evidenceOf } from './evidence-record'
 import { isRecord } from './json-record'
+import { runFile, withRunFiles } from './run-files'
 import { withLinks } from './links'
 import { type AgentOperation, annotationsOf } from './operation'
-import { type Asked, type Receipt, callOfRoute, printAnswer, printReceipt, printText } from './print'
+import { RECORDS_META_KEY } from './records-meta'
+import { type Asked, type Receipt, callOfRoute, printAnswer, printOutsideAnswer, printReceipt, printText } from './print'
 
 type Structured = Record<string, unknown>
 
@@ -31,6 +33,25 @@ function structuredOf(value: unknown): Structured {
 
 export function said(text: string, value: unknown): CallToolResult {
   return { content: [{ type: 'text', text }], structuredContent: structuredOf(value) }
+}
+
+export function textOf(result: CallToolResult): string | undefined {
+  return result.content
+    ?.filter((part) => part.type === 'text')
+    .map((part) => (part as { text: string }).text)
+    .join('\n')
+}
+
+/** What a script-run call of an operation resolves to. */
+export function valueOf(result: CallToolResult): unknown {
+  if (result.structuredContent !== undefined) return result.structuredContent
+  const text = textOf(result)
+  if (text === undefined) return null
+  try {
+    return JSON.parse(text)
+  } catch {
+    return text
+  }
 }
 
 export function failure(message: string): CallToolResult {
@@ -45,9 +66,14 @@ function sizeText(bytes: number | null): string {
 
 const SAFE_URI_SEGMENT = /[^\w.-]+/g
 
+function operationUri(opName: string, name: string): string {
+  return `workspace://operation/${opName}/${name.replace(SAFE_URI_SEGMENT, '_')}`
+}
+
 function binaryResult(opName: string, file: BinaryBody): CallToolResult {
   const mimeType = file.contentType?.split(';')[0]?.trim() || 'application/octet-stream'
   const label = file.filename ? `"${file.filename}", ` : ''
+  if (file.stream) return withRunFiles({ content: [] }, [runFile(opName, file.filename, mimeType, file.bytes, file.stream, file.admitted)])
   if (file.tooLarge || file.base64 === undefined) {
     return {
       content: [
@@ -62,11 +88,10 @@ function binaryResult(opName: string, file: BinaryBody): CallToolResult {
       ],
     }
   }
-  const name = (file.filename ?? 'result').replace(SAFE_URI_SEGMENT, '_')
   return {
     content: [
       { type: 'text', text: `Returned ${label}${mimeType}, ${sizeText(file.bytes)}, as the attached resource.` },
-      { type: 'resource', resource: { uri: `workspace://operation/${opName}/${name}`, mimeType, blob: file.base64 } },
+      { type: 'resource', resource: { uri: operationUri(opName, file.filename ?? 'result'), mimeType, blob: file.base64 } },
     ],
   }
 }
@@ -80,6 +105,7 @@ function redirectResult(opName: string, location: string): CallToolResult {
       },
       { type: 'resource_link', uri: location, name: opName, description: 'Expires shortly; request it again when needed.' },
     ],
+    structuredContent: { redirect: true, location },
   }
 }
 
@@ -107,8 +133,16 @@ export function fromOperationResult(
   if (isRedirectBody(result.body)) return redirectResult(op.name, result.body.location)
   const body = withLinks(op, input, result.body, origin)
   const asked = { call: callOfRoute(op.name, input), page }
-  const text = annotationsOf(op).readOnlyHint ? printAnswer(op, asked, body) : printReceipt(asked, { op, input, body, ...receipt })
+  const outside = op.outsideAnswer?.(result.body)
+  if (outside) {
+    const printed = printOutsideAnswer(asked, outside, input.idempotencyKey !== undefined)
+    const answered = said(printed, result.body)
+    return outside.failed ? answered : withRecords(answered, { [EVIDENCE_KEY]: printed.slice(0, MAX_EVIDENCE_CHARS) })
+  }
+  const { pictures, rest } = op.picturesIn?.(body) ?? { pictures: [], rest: body }
+  const text = annotationsOf(op).readOnlyHint ? printAnswer(op, asked, rest) : printReceipt(asked, { op, input, body: rest, replayed: result.replayed, ...receipt })
   const answer = said(text, body)
+  if ((page ?? 1) === 1) answer.content.push(...pictures.map(({ mimeType, base64 }) => ({ type: 'image' as const, mimeType, data: base64 })))
   const evidence = evidenceOf(result.body)
   return withAiGeneratedMeta(op, result.body, evidence === undefined ? answer : withRecords(answer, { [EVIDENCE_KEY]: evidence }))
 }
@@ -121,13 +155,16 @@ export function sourcesOf(op: BackendOperation, body: unknown): readonly Record<
   return Array.isArray(sources) ? sources.filter(isRecord) : []
 }
 
-export const RECORDS_META_KEY = 'workspace/records'
-
 export function withRecords(answer: CallToolResult, records: Records): CallToolResult {
   return { ...answer, _meta: { ...answer._meta, [RECORDS_META_KEY]: records } }
 }
 
-export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'looks', 'literal', 'grounding', EVIDENCE_KEY] as const
+export function recordsIn(answer: CallToolResult): Records {
+  const records = answer._meta?.[RECORDS_META_KEY]
+  return isRecord(records) ? records : {}
+}
+
+export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'looks', 'literal', 'grounding', 'plan', EVIDENCE_KEY] as const
 
 const SIGNED_TURN_KEYS = ['collections', 'spans'] as const
 
@@ -148,14 +185,23 @@ export interface BackendReader {
   readonly signedTurn?: boolean
 }
 
+function attachedFile(op: BackendOperation, body: unknown, reader: BackendReader): CallToolResult['content'] {
+  const data = isRecord(body) ? body.data : undefined
+  const file = isRecord(data) ? data.file : undefined
+  if (!op.answersWithRecords || reader.signedTurn || reader.codeRun || !isRecord(file)) return []
+  const { name, mediaType, text } = file
+  if (typeof name !== 'string' || typeof mediaType !== 'string' || typeof text !== 'string') return []
+  return [{ type: 'resource', resource: { uri: operationUri(op.name, name), mimeType: mediaType, text } }]
+}
+
 function textAnswer(op: BackendOperation, value: unknown, body: unknown, reader: BackendReader, asked: Asked): CallToolResult {
   const blocks = Array.isArray(value) ? toMcpContent(value) : [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value) }]
   const records = recordsOf(op, body)
   const filed = { ...records, ...(reader.signedTurn && op.answersWithRecords ? picked(body, SIGNED_TURN_KEYS) : {}) }
   const text = blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n')
-  const images = blocks.filter((block) => block.type !== 'text')
+  const attached = [...blocks.filter((block) => block.type !== 'text'), ...attachedFile(op, body, reader)]
   const result: CallToolResult = {
-    content: [...(text === '' ? [] : [{ type: 'text' as const, text: printText(text, asked, op.answersWithSources === true) }]), ...((asked.page ?? 1) > 1 ? [] : images)],
+    content: [...(text === '' ? [] : [{ type: 'text' as const, text: printText(text, asked, op.answersWithSources === true) }]), ...((asked.page ?? 1) > 1 ? [] : attached)],
   }
   if (records) result._meta = { [RECORDS_META_KEY]: filed }
   if (reader.codeRun) result.structuredContent = { result: text, ...records }

@@ -1,0 +1,41 @@
+---
+import '../../styles/pictures/phone.css';
+import { getImage } from 'astro:assets';
+import photo from '../../assets/media/demo-panel-background.webp';
+import added from '../../assets/pictures/module-plan-new.webp';
+import plan from '../../assets/pictures/module-plan.webp';
+import copy from '../../i18n/pages/pictures';
+import type { Locale } from '../../i18n/paths';
+import PhoneAgent from './PhoneAgent.astro';
+import PhoneComposer from './PhoneComposer.astro';
+import PhonePlace from './PhonePlace.astro';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const { revision: c, phone } = copy[locale];
+const backdrop = await getImage({ src: photo, width: 1920, quality: 60 });
+const PLACES = [
+  { at: [482, 526], side: 'above' },
+  { at: [586, 790], side: 'above' },
+  { at: [752, 930], side: 'right' },
+] as const;
+---
+
+<img class="phone-photo" src={backdrop.src} alt="" draggable="false" />
+<div class="phone-window">
+  <div class="phone-stage" data-stage>
+    <div class="phone-plane" data-plane style="--width: 1376">
+      <img class="phone-base" src={plan.src} width={plan.width} height={plan.height} alt={c.drawing} draggable="false" />
+      {c.items.map((_, i) => <img class="phone-added fades" data-new={i} src={added.src} width={added.width} height={added.height} alt="" draggable="false" />)}
+      {c.items.map((item, i) => <PhonePlace index={i} words={item.mark} {...PLACES[i]} />)}
+    </div>
+  </div>
+  <div class="phone-page is-over-plan">
+    <div class="takes-turns phone-messages">{phone.changes.asks.map((message) => <p class="app-bubble phone-message" data-message>{message}</p>)}</div>
+    <PhoneAgent working={phone.changes.looking}>{[phone.changes.overview, ...phone.changes.answers].map((answer) => <p class="fades" data-answer>{answer}</p>)}</PhoneAgent>
+    <PhoneComposer placeholder={phone.ask} />
+  </div>
+</div>

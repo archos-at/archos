@@ -1,3 +1,4 @@
+import { decodePointerSegment } from './json-pointer'
 import { normalizeProfilePatchOperation } from './legacy-names'
 import {
   ProjectPrimitiveValueSchema,
@@ -5,7 +6,7 @@ import {
   ProjectProfileSchema,
   safePatchPath,
 } from './types'
-import type { ProjectProfile, ProjectProfilePatchOperation } from './types'
+import type { ProjectFact, ProjectProfile, ProjectProfilePatchOperation } from './types'
 
 const UNSAFE_POINTER_SEGMENTS = new Set(['__proto__', 'prototype', 'constructor'])
 
@@ -33,7 +34,7 @@ function applyPatchOperation(
   profile: ProjectProfile,
   operation: ProjectProfilePatchOperation
 ): void {
-  const parts = operation.path.split('/').slice(1).map(decodeJsonPointerSegment)
+  const parts = operation.path.split('/').slice(1).map(decodePointerSegment)
   parts.forEach((part) => assertSafePointerSegment(part, operation.path))
   const key = parts.at(-1)
   if (!key) {
@@ -142,6 +143,35 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+type ConfirmedByAPerson = Pick<ProjectFact, 'confidence' | 'source' | 'updatedAt'>
+
+function confirmedByAPerson(at: string): ConfirmedByAPerson {
+  return { confidence: 'confirmed', source: 'user_confirmed', updatedAt: at }
+}
+
+export function confirmAcceptedFacts(
+  patch: ProjectProfilePatchOperation[],
+  acceptedAt: string
+): ProjectProfilePatchOperation[] {
+  const confirmation = confirmedByAPerson(acceptedAt)
+  return patch.flatMap((operation): ProjectProfilePatchOperation[] => {
+    if (operation.op === 'remove') return [operation]
+    if (matchTopLevelKey(operation.path, 'facts')) {
+      if (isBareValue(operation.value)) return [{ ...operation, value: { value: operation.value, ...confirmation } }]
+      if (isPlainObject(operation.value) && Object.hasOwn(operation.value, 'value')) {
+        return [{ ...operation, value: { ...operation.value, ...confirmation } }]
+      }
+      return [operation]
+    }
+    const fact = factOfValuePath(operation.path)
+    if (!fact) return [operation]
+    return [
+      operation,
+      ...Object.entries(confirmation).map(([field, value]) => ({ op: 'add' as const, path: `${fact}/${field}`, value })),
+    ]
+  })
+}
+
 export function normalizeProfilePatchOperations(
   patch: ProjectProfilePatchOperation[],
   now: string = new Date().toISOString()
@@ -151,15 +181,7 @@ export function normalizeProfilePatchOperations(
 
     const factKey = matchTopLevelKey(operation.path, 'facts')
     if (factKey && isBareValue(operation.value)) {
-      return {
-        ...operation,
-        value: {
-          value: operation.value,
-          confidence: 'confirmed',
-          source: 'user_confirmed',
-          updatedAt: now,
-        },
-      }
+      return { ...operation, value: { value: operation.value, ...confirmedByAPerson(now) } }
     }
 
     const assumptionKey = matchTopLevelKey(operation.path, 'assumptions')
@@ -194,10 +216,16 @@ export function pruneResolvedAssumptions(profile: ProjectProfile): ProjectProfil
   return { ...profile, assumptions }
 }
 
+function factOfValuePath(path: string): string | null {
+  const parts = path.split('/')
+  if (parts.length !== 4 || parts[1] !== 'facts' || !parts[2] || parts[2] === '-' || parts[3] !== 'value') return null
+  return parts.slice(0, 3).join('/')
+}
+
 function matchTopLevelKey(path: string, section: 'facts' | 'assumptions'): string | null {
   const parts = path.split('/')
   if (parts.length !== 3 || parts[1] !== section || !parts[2] || parts[2] === '-') return null
-  return decodeJsonPointerSegment(parts[2])
+  return decodePointerSegment(parts[2])
 }
 
 function isBareValue(value: unknown): boolean {
@@ -208,10 +236,6 @@ function assertSafePath(path: string): void {
   if (!safePatchPath.test(path)) {
     throw new Error(`Unsafe project profile patch path: ${path}`)
   }
-}
-
-function decodeJsonPointerSegment(segment: string): string {
-  return segment.replaceAll('~1', '/').replaceAll('~0', '~')
 }
 
 function assertSafePointerSegment(segment: string, path: string): void {

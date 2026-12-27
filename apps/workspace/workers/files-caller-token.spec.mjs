@@ -49,22 +49,20 @@ describe('mintFilesToken', () => {
 })
 
 describe('filesCallerHeaders', () => {
-  it('sends the token, and the retiring token while it is set, to an internal or HTTPS file service', async () => {
+  it('sends the signed token alone to an internal or HTTPS file service', async () => {
     for (const filesUrl of ['http://files:8700', 'http://localhost:8700', 'https://files.example.com']) {
-      const headers = await filesCallerHeaders({ organizationId: 'org_1', actor: 'web', filesUrl, retiringToken: 'tok', env })
-      expect(Object.keys(headers).sort()).toEqual(['authorization', 'x-internal-token', 'x-organization-id'])
+      const headers = await filesCallerHeaders({ organizationId: 'org_1', actor: 'web', filesUrl, env })
+      expect(headers).toEqual({ authorization: expect.stringMatching(/^Bearer /) })
     }
   })
 
-  it('withholds every credential from a plain-HTTP public host', async () => {
-    for (const retiringToken of ['', 'tok']) {
-      await expect(
-        filesCallerHeaders({ organizationId: 'org_1', actor: 'web', filesUrl: 'http://files.example.com', retiringToken, env }),
-      ).rejects.toBeInstanceOf(FilesDestinationUnsafe)
-    }
+  it('withholds the token from a plain-HTTP public host', async () => {
+    await expect(
+      filesCallerHeaders({ organizationId: 'org_1', actor: 'web', filesUrl: 'http://files.example.com', env }),
+    ).rejects.toBeInstanceOf(FilesDestinationUnsafe)
   })
 
-  it('has nothing to send where neither a signing key nor the retiring token is set', async () => {
-    expect(await filesCallerHeaders({ organizationId: 'org_1', actor: 'web', filesUrl: 'http://files.example.com', env: {} })).toEqual({})
+  it('has nothing to send where no signing key is set', async () => {
+    expect(await filesCallerHeaders({ organizationId: 'org_1', actor: 'web', filesUrl: 'http://files:8700', env: {} })).toBeNull()
   })
 })

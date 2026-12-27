@@ -155,7 +155,7 @@ export function whenSummary(
   options: { withTimezone?: boolean } = {},
 ): string {
   if (!job.scheduleCron && job.dueAt) {
-    const at = formatAbsoluteTime(job.dueAt, locale)
+    const at = formatAbsoluteTime(job.dueAt, locale, job.scheduleTimezone)
     const summary = t('list.onceOn', { time: at })
     return options.withTimezone === false
       ? summary
@@ -176,7 +176,7 @@ function describeParts(t: Translate, parts: CronParts, locale: string): string {
       if (days.length === 7) return t('schedule.summaryDaily', { time })
       if (isWeekdays(days)) return t('schedule.summaryWeekdays', { time })
       return t('schedule.summaryWeekly', {
-        weekday: days.map((day) => weekdayName(day, locale, days.length > 2 ? 'short' : 'long')).join(', '),
+        weekday: new Intl.ListFormat(locale, { type: 'conjunction' }).format(mondayFirst(days).map((day) => weekdayName(day, locale))),
         time,
       })
     }
@@ -199,6 +199,10 @@ function weekdayListField(field: string): number[] | null {
 export function normalizeWeekdays(weekdays: readonly number[]): number[] {
   const days = [...new Set(weekdays.map((day) => clamp(day, 0, 6)))].sort((a, b) => a - b)
   return days.length > 0 ? days : [1]
+}
+
+function mondayFirst(days: readonly number[]): number[] {
+  return [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
 }
 
 function isWeekdays(days: readonly number[]): boolean {
@@ -240,10 +244,4 @@ export function defaultDueAt(now: Date = new Date()): Date {
   due.setDate(due.getDate() + 1)
   due.setHours(9, 0, 0, 0)
   return due
-}
-
-export function toggleDay(weekdays: readonly number[], weekday: number): number[] {
-  if (!weekdays.includes(weekday)) return [...weekdays, weekday].sort((a, b) => a - b)
-  if (weekdays.length === 1) return [...weekdays]
-  return weekdays.filter((day) => day !== weekday)
 }

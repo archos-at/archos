@@ -16,7 +16,7 @@ from .model import SpatialModel
 
 
 def classify_rooms(model: SpatialModel) -> list[ClassifiedRoom]:
-    lit_rooms = _window_assignment(model)
+    windows = _window_assignment(model) or {}
     out: list[ClassifiedRoom] = []
 
     for space in _spaces_of(model):
@@ -81,13 +81,13 @@ def classify_rooms(model: SpatialModel) -> list[ClassifiedRoom]:
                     f'„{winner.term}" schlägt „{other.term}" ({KIND_LABEL[other_kind]}) als längerer Treffer.'
                 )
 
-        if lit_rooms is not None:
-            if global_id in lit_rooms:
-                confidence += 0.05
-                because.append("Dem Raum ist mindestens ein Fenster zugeordnet (opensTo).")
-            elif kind == "habitable_room":
-                confidence -= 0.05
-                because.append("Diesem Raum ist kein Fenster zugeordnet, obwohl das Modell Fensterzuordnungen führt.")
+        has_window = windows.get(global_id)
+        if has_window:
+            confidence += 0.05
+            because.append("Dem Raum ist mindestens ein Fenster zugeordnet (opensTo).")
+        elif has_window is False and kind == "habitable_room":
+            confidence -= 0.05
+            because.append("Diesem Raum ist kein Fenster zugeordnet, obwohl das Modell Fensterzuordnungen führt.")
 
         out.append(
             ClassifiedRoom(
@@ -132,29 +132,30 @@ def _spaces_of(model: SpatialModel) -> list[Any]:
     return [*_by_type(model, "IfcSpace"), *_by_type(model, "IfcSpatialZone")]
 
 
-def _window_assignment(model: SpatialModel) -> set[str] | None:
-    lit: set[str] = set()
+def _window_assignment(model: SpatialModel) -> dict[str, bool] | None:
+    """Per room whose bounding elements are known, whether one is a window; None when no window bounds any room."""
+    has_window: dict[str, bool] = {}
     boundaries = _by_type(model, "IfcRelSpaceBoundary")
-    if boundaries:
-        for rel in boundaries:
-            element = rel.RelatedBuildingElement
-            space = rel.RelatingSpace
-            if element is not None and space is not None and element.is_a("IfcWindow"):
-                lit.add(space.GlobalId)
-        return lit
+    for rel in boundaries:
+        element = rel.RelatedBuildingElement
+        space = rel.RelatingSpace
+        if element is not None and space is not None:
+            has_window[space.GlobalId] = has_window.get(space.GlobalId, False) or element.is_a("IfcWindow")
 
-    contacts: dict[str, set[str]] = {}
-    for cached in getattr(model, "_space_contacts", {}).values():
-        for space_id, touching in cached.items():
-            contacts.setdefault(space_id, set()).update(touching)
-    if not contacts:
-        return None
-    for space_id, touching in contacts.items():
-        for global_id in touching:
-            try:
-                element = model.file.by_guid(global_id)
-            except RuntimeError, KeyError:
-                continue
-            if element.is_a("IfcWindow"):
-                lit.add(space_id)
-    return lit
+    if not boundaries:
+        for cached in getattr(model, "_space_contacts", {}).values():
+            for space_id, touching in cached.items():
+                if model.geometry(space_id) is not None:
+                    has_window[space_id] = has_window.get(space_id, False) or _holds_a_window(model, touching)
+    return has_window if any(has_window.values()) else None
+
+
+def _holds_a_window(model: SpatialModel, global_ids: set[str]) -> bool:
+    for global_id in global_ids:
+        try:
+            element = model.file.by_guid(global_id)
+        except RuntimeError, KeyError:
+            continue
+        if element.is_a("IfcWindow"):
+            return True
+    return False

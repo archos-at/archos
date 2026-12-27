@@ -1,10 +1,6 @@
 export const baseKnowledge = {
   title: 'Normen & Richtlinien',
   subtitle: 'Normen, Kommentare und Weisungen, die Ihr Büro besitzt und auf die sich {productName} in Ihren Antworten stützt.',
-  adding: {
-    step: 'Neue Norm {position} von {count}',
-    confirmNext: 'Bestätigen und weiter',
-  },
   fromShelf: 'Aus Ordnern übernehmen',
   loadError: 'Die Normen & Richtlinien konnten nicht geladen werden.',
   entryLoadError: 'Diese Norm konnte nicht geladen werden. Sie wurde vielleicht entfernt, oder die Verbindung ist unterbrochen.',
@@ -45,7 +41,6 @@ export const baseKnowledge = {
     deleteTopic: 'Thema „{name}“ löschen …',
     newTopic: 'Thema anlegen',
     topics: 'Themen',
-    all: 'Normen & Richtlinien',
     elsewhere: 'Liegt in der Bürobibliothek außerhalb dieses Bereichs',
   },
   list: {
@@ -171,8 +166,6 @@ export const baseKnowledge = {
     removeTitle: 'Norm entfernen?',
     removeBody: 'Die Norm und ihre Datei werden aus der Bürobibliothek entfernt. {productName} zitiert sie danach nicht mehr. Wollen Sie nur eine neuere Ausgabe hinterlegen, laden Sie diese stattdessen dazu.',
     removed: 'Norm entfernt.',
-    removeIncomplete: 'Die Norm ist entfernt und wird nicht mehr zitiert. Nicht sofort gelöscht: {stores}.',
-    store: { search: 'Suchindex', objects: 'Datei', caches: 'Zwischenspeicher' },
     cancel: 'Abbrechen',
   },
   field: {
@@ -189,7 +182,6 @@ export const baseKnowledge = {
     issuer: 'Herausgeber',
     inForceFrom: 'Gilt ab',
     inForceFromHint: 'Leer lassen, wenn sie ab ihrem Ausgabedatum gilt. Entscheidet, welche Ausgabe für ein Projekt gilt.',
-    dateTokens: { day: 'TT', month: 'MM', year: 'JJJJ' },
     kind: 'Art',
     designation: 'Bezeichnung',
     designationHint: 'Wie sie zitiert wird, z. B. ÖNORM B 1600:2017. Leer bei Kommentaren und Weisungen ohne Nummer.',
@@ -200,7 +192,7 @@ export const baseKnowledge = {
     territoryIdsHint: 'Wo die Weisung oder das Gesetz gilt: das Bundesland oder die Stadt, deren Behörde entscheidet.',
     territoryIdsHintStandard: 'Meist leer lassen: Eine Norm gilt, wo Gesetz oder Richtlinie auf sie verweist. Nur angeben, wenn sie ausdrücklich nur in einem Gebiet gilt.',
     authority: 'Behörde',
-    authorityHint: 'Die Baubehörde, deren Praxis die Weisung beschreibt, z. B. MA 37.',
+    authorityHint: 'Die Baubehörde, deren Praxis die Weisung beschreibt, z. B. MA 37. Mehrere trennen Sie mit einem Strichpunkt.',
     authorityNeedsTerritory: 'Wählen Sie zuerst unter „Gilt in“, wo die Weisung gilt.',
   },
   kind: {
@@ -254,6 +246,7 @@ export const baseKnowledge = {
     noNorms: '{count} Dateien unter Ordner abgelegt. Keine Norm dabei.',
     knownOne: '1 Datei unter {place} abgelegt. Diese Richtlinie kennt {productName} schon, sie bleibt eine normale Datei.',
     known: '{count} Richtlinien kennt {productName} schon, sie bleiben normale Dateien.',
+    alreadyNorm: 'Diese Datei steht schon unter Normen & Richtlinien.',
     recognizeFailed: 'Die erkannten Normen konnten nicht angezeigt werden. Sie warten unter „Zu bestätigen“ in Normen & Richtlinien; alle anderen Dateien liegen in ihrem Ordner.',
     asNormFailed: 'Die Datei konnte nicht als Norm übernommen werden und bleibt in ihrem Ordner. Versuchen Sie es noch einmal.',
     result: {

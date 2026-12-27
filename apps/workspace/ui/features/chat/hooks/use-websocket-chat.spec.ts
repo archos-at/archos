@@ -1,4 +1,5 @@
-import { act, renderHook } from '@testing-library/react'
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ClientMessage, WireEvent } from '@/adapters/api/wire-v2'
 import type { TurnSocketOptions, TurnSocketStatus } from '@/adapters/api/turn-socket'
@@ -61,7 +62,6 @@ vi.mock('@/features/layout/store', () => ({
     getState: () => ({
       ...layout.sources,
       knowledgeLayerAvailable: false,
-      activeSourcePreset: null,
       setEnabledDataSources: vi.fn(),
     }),
   },
@@ -69,8 +69,6 @@ vi.mock('@/features/layout/store', () => ({
 vi.mock('@/features/documents/discard-session-resources', () => ({
   discardSessionDocumentsResources: vi.fn(),
 }))
-const runMessage = vi.hoisted(() => vi.fn())
-vi.mock('../lib/commissioned-run', () => ({ fetchRunMessage: runMessage }))
 const client = vi.hoisted(() => ({
   list: vi.fn().mockResolvedValue([]),
   get: vi.fn().mockResolvedValue(undefined),
@@ -84,12 +82,20 @@ const client = vi.hoisted(() => ({
   cutStoppedAnswer: vi.fn().mockResolvedValue(undefined),
   generateTitle: vi.fn().mockResolvedValue(undefined),
   newestFrameAge: vi.fn().mockResolvedValue(null),
+  setTemporary: vi.fn(),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient: client }))
+const switchChatConnector = vi.hoisted(() => vi.fn())
+vi.mock('@/adapters/api/connector-chat-client', () => ({ switchChatConnector }))
 
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { useChatStore } from '../store'
+import { startSavingChats } from '../save-chats'
+import { resetUnsaved } from '../lib/unsaved-chats'
 import { runningTurnIn } from '../lib/turn-selectors'
+import { chooseConnector, resetConnectorChoices } from '../lib/connector-choices'
+import { markConversationOnServer, resetConversationsOnServer } from '../conversation-on-server'
+import { resetTemporarySettling, setConversationTemporary } from '../lib/temporary-conversation'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import type { FileItem } from '@/features/documents/components/project-file-workspace'
 import { ACK_TIMEOUT_MS, DELTA_FLUSH_MS, useWebSocketChat } from './use-websocket-chat'
@@ -157,6 +163,15 @@ const openTurn = (events: WireEvent[]) => {
 const answered = wireEvents('turn-answered.jsonl')
 const CONVERSATION = answered[0]!.conversation_id
 
+let stopSaving: () => void
+beforeEach(() => {
+  stopSaving = startSavingChats()
+})
+afterEach(() => {
+  stopSaving()
+  resetUnsaved()
+})
+
 beforeEach(() => {
   vi.clearAllMocks()
   sockets.length = 0
@@ -179,6 +194,90 @@ beforeEach(() => {
   useAskedArea.setState({ area: null })
 })
 afterEach(() => vi.useRealTimers())
+
+describe('a question while the temporary switch is being stored', () => {
+  afterEach(() => {
+    resetTemporarySettling()
+    resetConversationsOnServer()
+  })
+
+  it('is not asked once it was stopped while it waited', async () => {
+    markConversationOnServer(CONVERSATION)
+    const { result } = open(conversationOf(CONVERSATION))
+    let store!: (conversation: { temporary: boolean }) => void
+    client.setTemporary.mockReturnValueOnce(new Promise((resolve) => (store = resolve)))
+    act(() => setConversationTemporary(CONVERSATION, true))
+
+    act(() => void result.current.sendMessage('Was liegt im Ordner?'))
+    act(() => useChatStore.getState().stopStreaming())
+    await act(async () => store({ temporary: true }))
+
+    expect(sentOf('user_message')).toEqual([])
+  })
+})
+
+describe('a question while a connector is being switched off', () => {
+  afterEach(resetConnectorChoices)
+
+  it('goes out only once the server has stored the switch', async () => {
+    const { result } = open(conversationOf(CONVERSATION))
+    let store!: (state: { connectors: [] }) => void
+    switchChatConnector.mockReturnValueOnce(new Promise((resolve) => (store = resolve)))
+    void chooseConnector(CONVERSATION, 'drive', false)
+
+    act(() => void result.current.sendMessage('Was liegt im Ordner?'))
+    expect(useChatStore.getState()).toMatchObject({ isStreaming: true })
+    expect(sentOf('user_message')).toEqual([])
+
+    await act(async () => store({ connectors: [] }))
+    await waitFor(() => expect(sentOf('user_message')).toHaveLength(1))
+    expect(switchChatConnector).toHaveBeenCalledWith(CONVERSATION, { connectorId: 'drive', on: false })
+  })
+
+  it('is no turn the server could be asked for before it has gone out', async () => {
+    const { result } = open(conversationOf(CONVERSATION))
+    let store!: (state: { connectors: [] }) => void
+    switchChatConnector.mockReturnValueOnce(new Promise((resolve) => (store = resolve)))
+    void chooseConnector(CONVERSATION, 'drive', false)
+    act(() => void result.current.sendMessage('Was liegt im Ordner?'))
+    expect(socket().options.openTurns()).toEqual([])
+
+    await act(async () => store({ connectors: [] }))
+    await waitFor(() => expect(sentOf('user_message')).toHaveLength(1))
+    const turnId = sentOf('user_message')[0]!.message_id as string
+    deliver(retarget(answered.slice(0, 1), CONVERSATION, turnId))
+    expect(socket().options.openTurns()).toEqual([expect.objectContaining({ turnId })])
+  })
+
+  it('goes out over the same connection when the person looks at another chat meanwhile', async () => {
+    const { result } = open(conversationOf(CONVERSATION))
+    let store!: (state: { connectors: [] }) => void
+    switchChatConnector.mockReturnValueOnce(new Promise((resolve) => (store = resolve)))
+    void chooseConnector(CONVERSATION, 'drive', false)
+    act(() => void result.current.sendMessage('Was liegt im Ordner?'))
+    const first = socket()
+    const other = conversationOf('00000000-0000-4000-8000-0000000000aa')
+    act(() => useChatStore.setState(({ conversations }) => ({ conversations: [...conversations, other], currentConversation: other })))
+    expect(first.close).not.toHaveBeenCalled()
+
+    await act(async () => store({ connectors: [] }))
+    await waitFor(() => expect(first.sent).toContainEqual(expect.objectContaining({ type: 'user_message', text: 'Was liegt im Ordner?' })))
+  })
+
+  it('does not go out when the switch could not be stored: the turn ends and the chat says why', async () => {
+    const { result } = open(conversationOf(CONVERSATION))
+    switchChatConnector.mockRejectedValue(new Error('down'))
+    await chooseConnector(CONVERSATION, 'drive', false)
+
+    act(() => void result.current.sendMessage('Was liegt im Ordner?'))
+
+    await waitFor(() => expect(useChatStore.getState().isStreaming).toBe(false))
+    expect(messages().find((message) => message.errorData)).toMatchObject({
+      errorData: { errorMessage: 'menu.turnHeld' },
+    })
+    expect(sentOf('user_message')).toEqual([])
+  })
+})
 
 describe('a question', () => {
   it('states no source selection while the source list has not loaded, rather than selecting none', () => {
@@ -772,41 +871,8 @@ describe('Stop', () => {
   })
 })
 
-describe('a question for the asker', () => {
-  const hitl = wireEvents('turn-hitl-handoff.jsonl')
-  const TURN = hitl[0]!.turn_id
-  const HITL_CONVERSATION = hitl[0]!.conversation_id
-
-  it("answers a choice with the option's id, and follows the run the turn hands off to", async () => {
-    const { result } = openTurn(hitl)
-    deliver(hitl.filter((event) => event.seq <= 4))
-    expect(result.current.pendingInteraction).toEqual({ turnId: TURN, interactionId: 'ask_01J9Z6', input: 'choice' })
-
-    act(() => result.current.respondToInteraction('1'))
-
-    expect(sentOf('interaction_response')).toEqual([
-      {
-        type: 'interaction_response',
-        conversation_id: HITL_CONVERSATION,
-        turn_id: TURN,
-        interaction_id: 'ask_01J9Z6',
-        answer: { option_id: '1' },
-      },
-    ])
-    expect(messages().find((message) => message.messageType === 'prompt')).toMatchObject({
-      isPromptResponded: true,
-      promptResponse: '1',
-    })
-
-    runMessage.mockResolvedValue(null)
-    deliver(hitl.filter((event) => event.seq > 4))
-    const finish = hitl.find((event) => event.type === 'RUN_FINISHED')!
-    const runMessageId = finish.type === 'RUN_FINISHED' ? finish.result.run!.run_message_id : ''
-    expect(runMessage).toHaveBeenCalledWith(HITL_CONVERSATION, runMessageId)
-  })
-})
-
 describe('a question the turn ended on (awaiting_input)', () => {
+  const REPLY = 'bf1b3b18-bf98-573b-8e22-6db79bf4f639'
   const QUESTION = {
     interaction_id: 'int-1',
     input: 'choice',
@@ -867,7 +933,124 @@ describe('a question the turn ended on (awaiting_input)', () => {
       },
     ])
     expect(messages().at(-1)).toMatchObject({ isPromptResponded: true, promptResponse: '2' })
-    expect(useChatStore.getState().turns['bf1b3b18-bf98-573b-8e22-6db79bf4f639']?.phase).toBe('running')
+    expect(useChatStore.getState().turns[REPLY]?.phase).toBe('running')
+  })
+
+  const thread = (prompt: ChatMessage) => conversationOf('conv_1', [questionOf('turn-1'), prompt])
+  const answeredPrompt: ChatMessage = { ...storedPrompt, isPromptResponded: true, promptResponse: '2' }
+  const ofReply = (seq: number, raw: Record<string, unknown>) => eventOf(frameOf(seq, raw, REPLY))
+  const replying = [
+    ofReply(1, { type: 'RUN_STARTED', message_id: 'answer-2' }),
+    ofReply(2, { type: 'STEP_STARTED', step: { kind: 'tool', id: 's1', tool: 'search', status: 'ok' } }),
+  ]
+  const liveSteps = () => messages().find(({ id }) => id === 'answer-1')?.thinkingSteps?.map((step) => step.id)
+  const stored = (id: string, messageType: string, content: string, metadata = {}) => ({
+    id,
+    conversationId: 'conv_1',
+    role: messageType === 'user' ? 'user' : 'assistant',
+    content,
+    metadata: { messageType, ...metadata },
+    createdAt: '2026-09-25T09:01:00.000Z',
+  })
+
+  it('streams the reply’s steps, card and text live under the question it answers, as in a first turn', () => {
+    const { result } = open(thread(storedPrompt))
+    act(() => result.current.respondToInteraction('2'))
+    expect(useChatStore.getState()).toMatchObject({ currentUserMessageId: REPLY, isStreaming: true })
+    expect(useChatStore.getState().currentTurnStartedAt).not.toBeNull()
+
+    deliver(replying)
+    expect(liveSteps()).toEqual(['s1'])
+
+    const card = { type: 'operation_proposal', title: 'Move walls', operation: 'cad-change', input: {}, proposal_id: '5f5b7a5c-1f0e-4a9d-9c3a-2f2f9a1b7c11' }
+    deliver([ofReply(3, { type: 'CUSTOM', name: 'card', value: { index: 0, key: 'p', card } })])
+    expect(messages().at(-1)).toMatchObject({ id: 'answer-2', isStreaming: true, content: '', cards: [{ type: 'operation_proposal' }] })
+    expect(answering('conv_1')).toBe(true)
+  })
+
+  it('follows a reply still running after a reload, and in a second tab that saw the question answered', () => {
+    open(thread(answeredPrompt))
+    act(() => useChatStore.getState().restoreSessionState(useChatStore.getState().currentConversation!))
+
+    expect(sentOf('attach')).toEqual([{ type: 'attach', conversation_id: 'conv_1', turn_id: REPLY, after_seq: 0 }])
+    expect(useChatStore.getState().currentUserMessageId).toBe(REPLY)
+
+    deliver(replying)
+    expect(liveSteps()).toEqual(['s1'])
+  })
+
+  it('sends the answer again when the connection drops before the server took it up, and attaches to nothing', () => {
+    const { result } = open(thread(storedPrompt))
+    act(() => result.current.respondToInteraction('2'))
+    expect(socket().options.openTurns()).toEqual([])
+
+    status('connecting')
+    status('open')
+    expect(sentOf('interaction_response')).toHaveLength(2)
+
+    deliver(replying)
+    expect(socket().options.openTurns()).toEqual([{ turnId: REPLY, lastSeq: 2 }])
+  })
+
+  it('says when the answer to a reply is lost, although the thread holds an earlier answer', async () => {
+    client.listMessages.mockResolvedValue([
+      stored('turn-0', 'user', 'Frühere Frage'),
+      stored('answer-0', 'agent_response', 'Frühere Antwort'),
+      stored('turn-1', 'user', 'Frage'),
+      stored('answer-1', 'prompt', QUESTION.text, { prompt: { promptId: 'int-1' } }),
+    ])
+    const earlier: ChatMessage = { ...storedPrompt, id: 'answer-0', messageType: 'agent_response', promptId: undefined }
+    const { result } = open(conversationOf('conv_1', [questionOf('turn-0'), earlier, questionOf('turn-1'), storedPrompt]))
+    act(() => result.current.respondToInteraction('2'))
+    deliver([...replying, ofReply(3, { type: 'TEXT_MESSAGE_START', message_id: 'answer-2' }), ofReply(4, { type: 'TEXT_MESSAGE_CONTENT', message_id: 'answer-2', delta: 'Halber Satz ' })])
+
+    deliver([eventOf(frameOf(0, { type: 'CUSTOM', name: 'rejected', value: { of: 'attach', code: 'turn_not_found' } }, REPLY))])
+
+    await vi.waitFor(() => expect(messages().at(-1)).toMatchObject({ errorData: { errorCode: 'agent.response_interrupted' } }))
+    expect(messages().find((message) => message.id === 'answer-2')).toMatchObject({ failed: true })
+    client.listMessages.mockResolvedValue([])
+  })
+
+  it('ends the reply with an error when the server refuses the answer', () => {
+    const { result } = open(thread(storedPrompt))
+    act(() => result.current.respondToInteraction('2'))
+    deliver([eventOf(frameOf(0, { type: 'CUSTOM', name: 'rejected', value: { of: 'interaction_response', code: 'invalid_message' } }, 'answer-1'))])
+
+    expect(answering('conv_1')).toBe(false)
+    expect(messages().at(-1)).toMatchObject({ messageType: 'error' })
+  })
+
+  it('draws the steps of the reply on the question it answers, as they arrive', () => {
+    const { result } = open(conversationOf('conv_1', [questionOf('turn-1'), storedPrompt]))
+    act(() => result.current.respondToInteraction('2'))
+    const reply = 'bf1b3b18-bf98-573b-8e22-6db79bf4f639'
+
+    deliver([
+      eventOf({ ...frameOf(1, { type: 'RUN_STARTED', message_id: 'answer-2' }), turn_id: reply }),
+      eventOf({ ...frameOf(2, { type: 'STEP_STARTED', step: { kind: 'tool', id: 's1', tool: 'search', status: 'ok' } }), turn_id: reply }),
+    ])
+
+    expect(messages().find(({ id }) => id === 'answer-1')?.thinkingSteps).toEqual([expect.objectContaining({ id: 's1' })])
+    expect(messages().find(({ id }) => id === 'turn-1')?.thinkingSteps).toBeUndefined()
+  })
+
+  it('a turn that waits for a decision ends on an approval, and the decision starts the turn that goes on', () => {
+    const CALL = { ...QUESTION, input: 'text', text: 'Files: Share file', options: [], proposal_id: 'prop-1' }
+    const paused = [
+      ended[0]!,
+      eventOf(frameOf(2, { type: 'RUN_FINISHED', outcome: 'awaiting_input', result: { message_id: 'answer-1', text: CALL.text, pending_interaction: CALL } })),
+    ]
+    const { result } = openTurn(paused)
+    deliver(paused)
+    expect(messages().at(-1)).toMatchObject({ id: 'answer-1', messageType: 'prompt', content: CALL.text, promptProposalId: 'prop-1' })
+
+    act(() => void result.current.respondToInteraction('Einmal erlaubt', { turnId: 'answer-1', interactionId: 'int-1', input: 'text' }))
+
+    expect(sentOf('interaction_response')).toEqual([
+      expect.objectContaining({ turn_id: 'answer-1', interaction_id: 'int-1', answer: { text: 'Einmal erlaubt' } }),
+    ])
+    expect(messages().filter((message) => message.role === 'user')).toHaveLength(1)
+    expect(messages().at(-1)).toMatchObject({ id: 'answer-1', isPromptResponded: true, promptResponse: 'Einmal erlaubt' })
   })
 })
 
@@ -1090,6 +1273,42 @@ describe('steering the running turn', () => {
 
     expect(sentOf('user_message').at(-1)).toMatchObject({ text: 'und das Podest?' })
     vi.useRealTimers()
+  })
+
+  describe('when another chat is open by the time the turn ends', () => {
+    const leaveUnread = async (request: { text: string; onLeftover?: (leftover: string) => void }) => {
+      const { result } = steering()
+      const own = socket()
+      act(() => void result.current.steer(request))
+      const elsewhere = conversationOf('s_elsewhere')
+      act(() => {
+        useChatStore.setState((state) => ({ conversations: [...state.conversations, elsewhere], currentConversation: elsewhere }))
+      })
+      act(() => own.options.onEvent(finished(2)))
+      await act(async () => void (await vi.advanceTimersByTimeAsync(1)))
+      const asked = (own.sent as unknown as Record<string, unknown>[]).filter((message) => message.type === 'user_message')
+      return { asked, stored: (id: string) => useChatStore.getState().conversations.find((c) => c.id === id)!.messages }
+    }
+    afterEach(() => vi.useRealTimers())
+
+    it('an unread note is asked in the chat it was written in', async () => {
+      vi.useFakeTimers()
+      const { asked, stored } = await leaveUnread({ text: 'und das Podest?' })
+
+      expect(stored('s_elsewhere')).toEqual([])
+      expect(stored(STEERED_CONVERSATION).map((message) => message.content)).toContain('und das Podest?')
+      expect(asked).toEqual([expect.objectContaining({ conversation_id: STEERED_CONVERSATION, text: 'und das Podest?' })])
+      expect(useChatStore.getState()).toMatchObject({ currentConversation: { id: 's_elsewhere' }, isLoading: false })
+    })
+
+    it('a note from a plan is asked there too, never through the plan’s way into the open chat', async () => {
+      vi.useFakeTimers()
+      const intoOpenChat = vi.fn()
+      const { asked } = await leaveUnread({ text: 'und diese Wand?', onLeftover: intoOpenChat })
+
+      expect(intoOpenChat).not.toHaveBeenCalled()
+      expect(asked).toEqual([expect.objectContaining({ conversation_id: STEERED_CONVERSATION, text: 'und diese Wand?' })])
+    })
   })
 
   it('asks nothing again for a note the turn read', async () => {
@@ -1410,6 +1629,21 @@ describe('the agent’s viewer actions', () => {
     expect(run.mock.calls.map(([call]) => call.tool_call_name)).toEqual(['highlight_passage'])
   })
 
+  it('offers the place instead of opening it when the answer lands while another chat is open (KAN-111)', async () => {
+    const turnId = ask()
+    const turn = retarget(recorded, VIEWER_CONVERSATION, turnId)
+
+    deliver(turn.slice(0, finishedAt))
+    useChatStore.setState({ currentConversation: conversationOf('another-chat') })
+    deliver(turn.slice(finishedAt))
+    await settle()
+
+    expect(run).not.toHaveBeenCalled()
+    expect(Object.values(useViewerActionStore.getState().entries)).toContainEqual(
+      expect.objectContaining({ status: 'offered', reason: 'elsewhere' })
+    )
+  })
+
   it('drops what the turn held when it fails', async () => {
     const turnId = ask()
     const turn = retarget(recorded, VIEWER_CONVERSATION, turnId)
@@ -1462,6 +1696,40 @@ describe('a message to people (the ruled send) stands at once, and goes again wh
       await sent
     })
     expect(messages()[0]!.addressees).toEqual({ agent: false, users: ['u2'] })
+  })
+
+  it.each([
+    ['connected', 'open'],
+    ['reconnecting', 'connecting'],
+  ] as const)('a message only to people reaches the agent as context of its own chat, also when another is open and its own is %s', async (_case, link) => {
+    const server = answer()
+    const { result } = open(fresh())
+    let sent!: Promise<unknown>
+    act(() => {
+      sent = result.current.sendMessage('Bitte prüfen', { awaitingHuman: true }) as Promise<unknown>
+    })
+    const id = messages()[0]!.id
+    status(link)
+    const elsewhere = conversationOf('s_elsewhere')
+    act(() => {
+      useChatStore.setState((state) => ({ conversations: [...state.conversations, elsewhere], currentConversation: elsewhere }))
+    })
+
+    await act(async () => {
+      await server.resolve(new Response(JSON.stringify({ id, addressees: { agent: false, users: ['u2'] } }), { status: 201 }))
+      await sent
+    })
+    act(() => useChatStore.setState((state) => ({ conversations: [...state.conversations] })))
+    const stillOwned = sockets.filter((each) => vi.mocked(each.close).mock.calls.length === 0)
+    act(() => {
+      for (const each of stillOwned) {
+        each.open = true
+        each.options.onStatus?.('open')
+      }
+    })
+
+    const context = sockets.flatMap((each) => each.sent as unknown as Record<string, unknown>[]).filter((message) => message.message_id === id)
+    expect(context).toEqual([expect.objectContaining({ conversation_id: 'ruled', text: 'Bitte prüfen' })])
   })
 
   it('the message is marked unsent until the server takes it; a message only to people settles the title at once', async () => {

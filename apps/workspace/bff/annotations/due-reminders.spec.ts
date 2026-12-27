@@ -5,6 +5,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./due-repository', () => ({ listDueMarksPage: vi.fn(), listOrganizationsWithDueMarks: vi.fn() }))
+vi.mock('@/lib/project-issues/repository', () => ({ listOrganizationsWithDueIssues: vi.fn(), listDueIssuesPage: vi.fn() }))
+vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn(async () => ({ name: 'Wohnbau' })) }))
+vi.mock('@/lib/authz/project-membership', () => ({ userHoldsProjectPermission: vi.fn() }))
 vi.mock('@/lib/inbox/repository', () => ({ readGroupPayloads: vi.fn() }))
 vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn().mockResolvedValue(1) }))
 vi.mock('@/lib/sharing/registry', () => ({
@@ -18,6 +21,8 @@ vi.mock('@/lib/db/tenant-context', () => ({
   withTenant: vi.fn(async (_scope: unknown, fn: () => unknown) => await fn()),
 }))
 
+import { userHoldsProjectPermission } from '@/lib/authz/project-membership'
+import { listDueIssuesPage, listOrganizationsWithDueIssues } from '@/lib/project-issues/repository'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { withTenant } from '@/lib/db/tenant-context'
 import { mayOpenDocument } from '@/lib/documents/may-open'
@@ -66,6 +71,9 @@ beforeEach(() => {
   vi.mocked(readGroupPayloads).mockResolvedValue(new Map())
   vi.mocked(mayOpenDocument).mockImplementation(async (_tenant, _doc, userIds) => new Set(userIds))
   vi.mocked(enqueueJob).mockResolvedValue({ jobId: 'job' })
+  vi.mocked(listOrganizationsWithDueIssues).mockResolvedValue([])
+  vi.mocked(listDueIssuesPage).mockResolvedValue([])
+  vi.mocked(userHoldsProjectPermission).mockResolvedValue(true)
 })
 
 describe('dueWindowOn', () => {
@@ -231,5 +239,28 @@ describe('runDueRemindersSlice (one organization’s job)', () => {
     const result = await runDueRemindersSlice('org_1', FIRST)
 
     expect(result.payload.counts).toMatchObject({ failed: 1, dueSoon: 1 })
+  })
+})
+
+describe('points handed over from a chat', () => {
+  const point = (id: string, assigneeUserId: string) => ({
+    id, organizationId: 'org_a', projectId: 'proj_1', number: 1, body: 'Fluchtweg', assigneeUserId, dueOn: '2026-10-16',
+  })
+
+  it('queue their office too, once', async () => {
+    vi.mocked(listOrganizationsWithDueMarks).mockResolvedValue(['org_a'])
+    vi.mocked(listOrganizationsWithDueIssues).mockResolvedValue(['org_a', 'org_c'])
+    await expect(enqueueDueReminders(new Date('2026-10-17T05:00:00Z'))).resolves.toMatchObject({ organizations: 2, queued: 2 })
+  })
+
+  it('remind their assignee, never one who lost the project', async () => {
+    vi.mocked(listDueMarksPage).mockResolvedValue([])
+    vi.mocked(listDueIssuesPage).mockResolvedValue([point('i1', 'user_anna'), point('i2', 'user_gone')])
+    vi.mocked(userHoldsProjectPermission).mockImplementation(async (_org, _project, userId) => userId === 'user_anna')
+    const { payload } = await runDueRemindersSlice('org_a', FIRST)
+    expect(payload.counts).toMatchObject({ checked: 2, overdue: 1, unreachable: 1 })
+    expect(emitted()).toEqual([
+      expect.objectContaining({ recipientUserId: 'user_anna', resourceType: 'project', anchorId: 'i1', payload: expect.objectContaining({ variant: 'issue_overdue' }) }),
+    ])
   })
 })

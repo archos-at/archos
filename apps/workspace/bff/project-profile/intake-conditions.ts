@@ -1,7 +1,7 @@
 import type { ProjectPrimitiveValue } from './types'
 import { BUILDING_ID_IN_ANSWER_KEY, BUILDING_NAME_ANSWER_PREFIX, type BuildingInstance, answerKeyFor, buildingNumber, defaultBuildings, modeKeyFor, scopeOfQuestion } from './intake-building-keys'
 import { projectIntakeDefinitionV1 } from './intake-definition'
-import type { ProjectIntakeCondition, ProjectIntakeDefinition, ProjectIntakeQuestion } from './intake-types'
+import type { ProjectIntakeCondition, ProjectIntakeDefinition, ProjectIntakeQuestion, ProjectIntakeStage } from './intake-types'
 
 export const FEDERAL_STATE_TOKENS: readonly string[] = (() => {
   const question = flattenIntakeQuestions(projectIntakeDefinitionV1).find((q) => q.id === 'A2_land')
@@ -80,16 +80,18 @@ function evaluateSingleCondition(
   }
 }
 
+export function questionsOfStage(stage: ProjectIntakeStage): ProjectIntakeQuestion[] {
+  return [
+    ...stage.questions,
+    ...(stage.zoneCommon ?? []),
+    ...Object.values(stage.zoneDefinitions ?? {}).flatMap((zone) => zone.questions),
+  ]
+}
+
 export function flattenIntakeQuestions(
   definition: ProjectIntakeDefinition
 ): ProjectIntakeQuestion[] {
-  const out: ProjectIntakeQuestion[] = []
-  for (const stage of definition.stages) {
-    out.push(...stage.questions)
-    if (stage.zoneCommon) out.push(...stage.zoneCommon)
-    for (const def of Object.values(stage.zoneDefinitions ?? {})) out.push(...def.questions)
-  }
-  return out
+  return definition.stages.flatMap(questionsOfStage)
 }
 
 export function findIntakeQuestion(

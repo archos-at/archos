@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { AnnotationStatus, PersonKind } from './types'
 import { MAX_ANNOTATION_BODY, MAX_ANNOTATION_TITLE } from './types'
+import { isUuid } from '@/lib/ids'
 
 export const TOPIC_TYPE_OF: Record<PersonKind | 'change', string> = {
   hint: 'Hint',
@@ -63,15 +64,9 @@ export function clip(text: string, max: number): { text: string; cut: boolean } 
 export function textOf(title: string | null, description: string | null, untitled: string): { title: string | null; body: string; cut: boolean } {
   const heading = title?.trim() || null
   const said = description?.trim() || null
-  const clippedTitle = heading ? clip(heading, MAX_ANNOTATION_TITLE) : null
-  const bodySource = said ?? heading ?? untitled
-  const body = clip(bodySource, MAX_ANNOTATION_BODY)
-  const titleIsBody = heading !== null && said !== null && said.startsWith(heading)
-  return {
-    title: heading && said && !titleIsBody ? (clippedTitle?.text ?? null) : null,
-    body: body.text,
-    cut: body.cut || Boolean(clippedTitle?.cut),
-  }
+  const body = clip(said ?? heading ?? untitled, MAX_ANNOTATION_BODY)
+  const ownTitle = heading && said && !said.startsWith(heading) ? clip(heading, MAX_ANNOTATION_TITLE) : null
+  return { title: ownTitle?.text ?? null, body: body.text, cut: body.cut || Boolean(ownTitle?.cut) }
 }
 
 export function titleOf(mark: { title: string | null; body: string }): string {
@@ -80,13 +75,12 @@ export function titleOf(mark: { title: string | null; body: string }): string {
   return clip(first, 120).text
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const GUID_NAMESPACE = Buffer.from('6c1f0b2e9d4a4c7e8b3f5a2d1e0c9b8a', 'hex')
 
 /** A file's Guid as the uuid we keep: lowercase, and a writer's non-uuid name mapped to a UUIDv5 of it. */
 export function topicKey(guid: string): string {
   const trimmed = guid.trim()
-  if (UUID.test(trimmed)) return trimmed.toLowerCase()
+  if (isUuid(trimmed)) return trimmed.toLowerCase()
   const hash = createHash('sha1').update(GUID_NAMESPACE).update(trimmed, 'utf8').digest()
   const bytes = Uint8Array.from(hash.subarray(0, 16))
   bytes[6] = (bytes[6] & 0x0f) | 0x50

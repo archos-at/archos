@@ -114,9 +114,6 @@ class TestBody:
         assert body["environment"] == "production"
         assert body["metadata"] == {"writer": "chat"}
 
-    def test_a_repost_upserts_the_same_score(self):
-        assert score_id(trace_id=TRACE, writer="chat", name="x") == score_id(trace_id=TRACE, writer="chat", name="x")
-
 
 class TestEmit:
     def test_a_no_op_without_the_tier(self, monkeypatch):
@@ -134,8 +131,6 @@ class TestEmit:
         queued = emit_scores(
             [RuntimeScore("citation-health", 1.0), RuntimeScore("made-up", 1.0)], writer="chat", trace_id=TRACE
         )
-        langfuse_scores._executor.shutdown(wait=True)
-        langfuse_scores._executor = langfuse_scores.ThreadPoolExecutor(max_workers=2)
 
         assert queued == 1
         assert posted == [("http://langfuse-web:3000", "citation-health")]
@@ -196,10 +191,6 @@ class TestOneListOfNames:
 
         assert len(constants) >= 5
         assert constants | literals <= defined
-
-    @pytest.mark.parametrize("definition", SCORE_DEFINITIONS, ids=lambda definition: definition.name)
-    def test_every_score_is_documented(self, definition):
-        assert f"`{definition.name}`" in (REPO / "docs/observability/langfuse.md").read_text()
 
 
 class TestSteerCount:

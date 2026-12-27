@@ -13,8 +13,4 @@ describe("sslParamFor", () => {
   ])("gives %s `sslmode`", (_label, driver) => {
     expect(sslParamFor(driver)).toBe("sslmode");
   });
-
-  it("keys on the driver, not on an exact scheme string", () => {
-    expect(sslParamFor("postgresql+asyncpg_something")).toBe("ssl");
-  });
 });

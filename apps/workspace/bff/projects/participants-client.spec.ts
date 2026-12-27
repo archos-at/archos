@@ -2,7 +2,8 @@
  * @vitest-environment node
  */
 import { describe, expect, test, vi } from 'vitest'
-import { createParticipantsClient, ParticipantsRequestError } from './participants-client'
+import { RequestError } from '@/lib/api/json-client'
+import { createParticipantsClient } from './participants-client'
 
 const reply = (body: unknown, status = 200): Response => Response.json(body, { status })
 
@@ -26,7 +27,7 @@ describe('createParticipantsClient', () => {
 
   test('another failure is an error', async () => {
     const client = createParticipantsClient(async () => reply({ error: 'boom' }, 500))
-    await expect(client.roster('p1')).rejects.toBeInstanceOf(ParticipantsRequestError)
+    await expect(client.roster('p1')).rejects.toBeInstanceOf(RequestError)
   })
 
   test('names the last admin as the reason a role change was refused', async () => {

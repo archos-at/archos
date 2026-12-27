@@ -2,12 +2,12 @@ import 'server-only'
 import { sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withPlatformAccess } from '@/lib/db/tenant-context'
-import { recordAuditEvent } from '@/lib/audit/service'
-import { getPlatformOrganizationId } from '@/lib/authz/platform'
+import { recordPlatformAuditEvent } from '@/lib/audit/platform-event'
 import { AGENT_GROUPS } from './agent-groups'
 import { getWorkflowLlmBaseUrls, type LlmBaseUrls } from './backend-defaults'
 import { fetchModelCatalog, fetchZdrEndpoints, validateOverrides, type ZdrIndex } from './openrouter'
 import { getPlatformModelDefaults, savePlatformModelDefaults } from './platform-defaults'
+import { targetsPlatformProvider } from './platform-provider'
 
 export const BOOTSTRAP_DEFAULT_MODEL = 'openai/gpt-6-luna'
 
@@ -16,16 +16,6 @@ export const BOOTSTRAP_ACTOR = 'system:bootstrap'
 const BOOTSTRAP_NOTE = 'Initial platform default, set on first boot — change under Platform → Models.'
 
 const BOOTSTRAP_LOCK_KEY = 4_130_026
-
-function targetsPlatformProvider(baseUrl: string | null | undefined): boolean {
-  if (!baseUrl) return false
-  try {
-    const hostname = new URL(baseUrl).hostname.toLowerCase()
-    return hostname === 'openrouter.ai' || hostname.endsWith('.openrouter.ai')
-  } catch {
-    return false
-  }
-}
 
 export function groupsEligibleForBootstrap(baseUrls: LlmBaseUrls): string[] {
   return AGENT_GROUPS.filter((group) => {
@@ -141,21 +131,13 @@ async function runBootstrap(): Promise<string[]> {
   if (written.length === 0) return []
 
   try {
-    const platformOrgId = await getPlatformOrganizationId()
-    if (platformOrgId) {
-      await recordAuditEvent({
-        organizationId: platformOrgId,
-        actor: { userId: BOOTSTRAP_ACTOR, email: null },
-        action: 'platform.model_defaults.bootstrapped',
-        targetType: 'platform_model_defaults',
-        targetId: 'platform',
-        metadata: defaults,
-      })
-    } else {
-      console.error(
-        '[Model Config] Bootstrapped fleet defaults without an audit event: the platform organization did not resolve'
-      )
-    }
+    await recordPlatformAuditEvent({
+      actor: { userId: BOOTSTRAP_ACTOR, email: null },
+      action: 'platform.model_defaults.bootstrapped',
+      targetType: 'platform_model_defaults',
+      targetId: 'platform',
+      metadata: defaults,
+    })
   } catch (error) {
     console.error('[Model Config] Could not audit the platform default bootstrap:', error)
   }

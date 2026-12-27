@@ -22,7 +22,7 @@ import { CitationDefectChart } from '@/components/charts/citation-defect-chart'
 import { useNumberFormats } from '@/hooks/use-number-formats'
 import { useLocale, useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
-import { qualityScopeQuery, readQualityScope, type QualityScope } from '@/lib/quality/scope'
+import { qualityScopeQuery, type QualityScope } from '@/lib/quality/scope'
 import { cn } from '@/lib/utils'
 import {
   DEFECT_KINDS,
@@ -69,7 +69,6 @@ export function CitationHealth({ scope }: { scope: QualityScope }): JSX.Element 
     requestRef.current?.abort()
     const controller = new AbortController()
     requestRef.current = controller
-    const requested = readQualityScope(new URLSearchParams(query))
     setLoading(true)
     setError(false)
     fetch(`/api/platform/citation-health?${query}`, { signal: controller.signal })
@@ -78,7 +77,7 @@ export function CitationHealth({ scope }: { scope: QualityScope }): JSX.Element 
         const data = (await res.json()) as SnapshotDto
         if (controller.signal.aborted) return
         setSnapshot(data)
-        setShownScope({ query, scope: data.scope ?? requested })
+        setShownScope({ query, scope: data.scope })
       })
       .catch(() => {
         if (controller.signal.aborted) return
@@ -287,8 +286,8 @@ export function CitationHealth({ scope }: { scope: QualityScope }): JSX.Element 
           {snapshot.missingSources.length > 0 ? (
             <MissingSourcesCard
               sources={snapshot.missingSources}
-              total={snapshot.missingSourcesTotal ?? snapshot.missingSources.length}
-              inventoryKnown={snapshot.inventoryKnown !== false}
+              total={snapshot.missingSourcesTotal}
+              inventoryKnown={snapshot.inventoryKnown}
               locale={locale}
             />
           ) : null}
@@ -324,7 +323,7 @@ export function CitationHealth({ scope }: { scope: QualityScope }): JSX.Element 
 
           <OrganizationsCard
             organizations={snapshot.organizations}
-            total={snapshot.organizationsTotal ?? snapshot.organizations.length}
+            total={snapshot.organizationsTotal}
             locale={locale}
           />
 

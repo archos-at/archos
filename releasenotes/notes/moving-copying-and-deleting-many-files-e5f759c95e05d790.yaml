@@ -1,0 +1,27 @@
+---
+# area: projects
+# date: 2026-12-25
+fixes:
+  - >
+    When you undo a move, a file that „Beide behalten“ had renamed gets its old name back.
+  - >
+    When you copy a folder and choose what happens to a file whose name is taken, the file now stays in the copied
+    folder. Until now it landed beside it, or replaced another file there.
+  - >
+    Closed projects are no longer offered as a place to copy to.
+  - >
+    If deleting, restoring or moving many files at once is interrupted, it now carries on where it stopped. Until now it
+    could report files as not deleted that were, and leave them in the bin when you undid it.
+  - >
+    „Ausmisten“ no longer takes „Fenster 1“ or „Zimmer 12“ for an old version of the file with the next number.
+  - >
+    If your office chose „Mit dem Ordner entfernen“, this now also covers answers in chats without a project and in the
+    chats of other projects.
+  - >
+    The bin no longer offers to restore a folder whose final deletion has already begun.
+  - >
+    If you correct a project note by dropping or swapping a word, the corrected text is now saved. If you add and pin a
+    note the agent already had, it stays pinned and confirmed.
+  - >
+    The only admin of a project can give up an additional role. A project can no longer be renamed to an empty name, and a
+    country you type with an address is kept, also when it is Austria.

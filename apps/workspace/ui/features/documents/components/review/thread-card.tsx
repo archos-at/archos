@@ -2,6 +2,7 @@
 
 import { useId, useState, type JSX, type ReactNode } from 'react'
 import { Check, Link2, MoreHorizontal, Pencil, RotateCcw, Ruler, Scale, Sparkles, Trash2, Undo2, X } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { AgentGlyph } from '@/components/ui/agent-glyph'
 import { Button } from '@/components/ui/button'
@@ -11,11 +12,11 @@ import { FieldError } from '@/components/ui/field'
 import { Kbd } from '@/components/ui/kbd'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { regionAround } from '@/lib/annotations/region'
 import { isLive, isMeasurement, type AnnotationView } from '@/lib/annotations/types'
 import { wakeTurnId } from '@/lib/annotations/wake-ids'
 import { cn } from '@/lib/utils'
 import { isAgentKind } from '@/lib/agent-kind'
-import { askRegionOf } from '../../hooks/use-canvas-ask'
 import { useAnnotationPhotos } from '../../hooks/use-annotation-photos'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { useFollowEnd } from '../../hooks/use-follow-end'
@@ -43,11 +44,12 @@ import { foundByAgent, isChange, waitsOn } from '../../lib/review-balls'
 import { markWordKey } from '../../lib/mark-word'
 import { markInk } from './review-page-layer'
 import { toggleDelegation } from './thread-card/delegation'
+import { useGuestAccess } from './guests/guest-access'
+import { markRef, pinFace } from '../../lib/mark-ref'
 
 export { DraftCard } from './thread-card/draft-card'
 
 export { toggleDelegation } from './thread-card/delegation'
-export { KIND_ICONS } from './thread-card/kind-picker'
 export { CARD_CLOSE, ReviewCard, type CardPlacement } from './thread-card/review-card'
 
 export function ThreadCard({
@@ -74,6 +76,7 @@ export function ThreadCard({
   const [editing, setEditing] = useState(false)
   const self = useSelfAssignee(review)
   const replyPhotos = useAnnotationPhotos(review.documentId)
+  const guest = useGuestAccess()
   const share = useShareMentioned()
   const headerId = useId()
   const measured = isMeasurement(annotation)
@@ -81,9 +84,9 @@ export function ThreadCard({
   const proposed = annotation.status === 'proposed'
   const live = isLive(annotation)
   const resolvable = annotation.canEdit && annotation.status === 'open' && !measured
-  const { piloti } = review
+  const { agent } = review
   const agentReplies = annotation.replies.filter((reply) => isAgentKind(reply.authorKind)).length
-  const threadAsk = piloti.asks.find(
+  const threadAsk = agent.asks.find(
     (ask) =>
       ask.replyInThread &&
       ask.annotationId === annotation.id &&
@@ -107,10 +110,10 @@ export function ThreadCard({
       photoIds,
     })
     const kept = after.replies.find((reply) => reply.id === replyId)?.mentions
-    if (wake !== 'off' || !piloti.available) return kept
-    piloti.ask({
+    if (wake !== 'off' || !agent.available) return kept
+    agent.ask({
       text: body.trim(),
-      region: askRegionOf(annotation),
+      region: regionAround(annotation),
       annotationId: annotation.id,
       replyInThread: true,
       baseline: agentReplies,
@@ -169,14 +172,14 @@ export function ThreadCard({
           },
         ]
       : []),
-    ...(piloti.available && annotation.onCurrentRevision
+    ...(agent.available && annotation.onCurrentRevision
       ? [
           {
             type: 'item' as const,
             id: 'ask',
             label: t('review.askAgent'),
             icon: Sparkles,
-            onSelect: () => void piloti.compose(askRegionOf(annotation), { annotationId: annotation.id }),
+            onSelect: () => void agent.compose(regionAround(annotation), { annotationId: annotation.id }),
           },
         ]
       : []),
@@ -266,7 +269,7 @@ export function ThreadCard({
           <CommentPin
             as="span"
             aria-hidden
-            number={annotation.number}
+            number={pinFace(annotation)}
             color={markInk(annotation)}
             proposed={proposed}
             found={foundByAgent(annotation)}
@@ -278,7 +281,7 @@ export function ThreadCard({
         <span id={headerId} className="flex min-w-0 shrink-0 items-center gap-1.5">
           <span className="text-muted-foreground truncate text-[13px]">
             {isChange(annotation) ? <ChangeKindLine annotation={annotation} /> : t(markWordKey(annotation))}
-            <span className="sr-only">{` #${annotation.number}`}</span>
+            <span className="sr-only">{isChange(annotation) ? null : ` #${annotation.number}`}</span>
             {!annotation.onCurrentRevision && annotation.revisionNumber !== null && ` · ${t('review.fromRevision', { number: annotation.revisionNumber })}`}
           </span>
           {proposed && (
@@ -364,7 +367,7 @@ export function ThreadCard({
             <Composer
               autoFocus
               testId="thread-edit-body"
-              placeholder={t('review.editLabel', { number: annotation.number })}
+              placeholder={t('review.editLabel', { number: markRef(annotation) })}
               submitLabel={t('review.save')}
               documentId={review.canMention ? review.documentId : undefined}
               initialBody={annotation.body}
@@ -471,15 +474,16 @@ export function ThreadCard({
             onDueOn={(dueOn) => void act(() => review.update(annotation.id, { dueOn }))}
           />
         )}
-        {annotation.canEdit && !isChange(annotation) && (
+        {/* A guest edits nothing and still answers what is shared with them, in words and photos. */}
+        {(annotation.canEdit || (guest !== null && review.round.open)) && !isChange(annotation) && (
           <Composer
             testId="thread-reply"
             placeholder={t('review.replyPlaceholder')}
             submitLabel={t('review.send')}
-            mentionAgent={piloti.available}
+            mentionAgent={agent.available}
             documentId={review.canMention ? review.documentId : undefined}
             photos={replyPhotos}
-            round={{ people: review.round.review?.people ?? [], namesAssignee: false }}
+            round={guest ? undefined : { people: review.round.review?.people ?? [], namesAssignee: false }}
             pickerSide="above"
             onSubmit={sendReply}
             onEscape={() => {
@@ -487,7 +491,9 @@ export function ThreadCard({
             }}
           />
         )}
-        {failed && <FieldError>{t('review.actionFailed')}</FieldError>}
+        <Arrival>
+          {failed && <FieldError>{t('review.actionFailed')}</FieldError>}
+        </Arrival>
       </div>
       {meetingBlock && <div className="border-t px-3 pb-3">{meetingBlock}</div>}
       {share.dialog}
@@ -496,7 +502,7 @@ export function ThreadCard({
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title={t('review.deleteConfirm', { number: annotation.number })}
+        title={t('review.deleteConfirm', { number: markRef(annotation) })}
         confirmLabel={t('review.delete')}
         cancelLabel={t('annotations.cancel')}
         onConfirm={() => act(() => review.remove(annotation.id))}

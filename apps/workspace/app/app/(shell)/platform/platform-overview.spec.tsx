@@ -188,15 +188,6 @@ describe('PlatformOverview', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(2)
   })
 
-  test('shows the empty state when the platform has no organizations', async () => {
-    stubFetch(overview)
-
-    render(<PlatformOverview />)
-
-    expect(await screen.findByText('No organizations yet.')).toBeDefined()
-    expect(within(directory()).queryByRole('table')).toBeNull()
-  })
-
   test('tells the reader when nothing matches instead of showing an empty table', async () => {
     stubFetch(withOrganizations([org({ id: 'org_1', name: 'Baumeister Wien' })]))
 
@@ -207,21 +198,6 @@ describe('PlatformOverview', () => {
 
     expect(screen.getByText(/No organization matches this search/i)).toBeDefined()
     expect(within(directory()).queryByRole('table')).toBeNull()
-  })
-
-  test('pages the directory ten rows at a time', async () => {
-    stubFetch(withOrganizations(MANY))
-
-    render(<PlatformOverview />)
-
-    await screen.findByText('Organization 00')
-    expect(renderedNames()).toHaveLength(10)
-    expect(screen.getByText('1–10 of 12')).toBeDefined()
-
-    await userEvent.click(screen.getByRole('button', { name: /Next/i }))
-
-    expect(renderedNames()).toEqual(['Organization 10', 'Organization 11'])
-    expect(screen.getByText('11–12 of 12')).toBeDefined()
   })
 
   test('returns to the first page when the search changes', async () => {

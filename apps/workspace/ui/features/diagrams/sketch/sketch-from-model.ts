@@ -1,5 +1,5 @@
 import dagre from '@dagrejs/dagre'
-import type { FlowModel, FlowNode, MapModel, MapNode } from '../model'
+import type { FlowEdge, FlowModel, FlowNode, MapModel, MapNode } from '../model'
 
 export type SketchableModel = FlowModel | MapModel
 
@@ -71,24 +71,10 @@ export function labelBox(label: string): { width: number; height: number } {
   }
 }
 
-interface GraphNode {
-  id: string
-  label: string
-  shape: FlowNode['shape']
-}
-
-interface GraphEdge {
-  id: string
-  from: string
-  to: string
-  label?: string
-  dashed?: boolean
-}
-
 interface Graph {
   direction: 'TB' | 'LR'
-  nodes: GraphNode[]
-  edges: GraphEdge[]
+  nodes: FlowNode[]
+  edges: FlowEdge[]
   arrows: boolean
 }
 
@@ -101,8 +87,8 @@ function graphOf(model: SketchableModel): Graph {
       arrows: true,
     }
   }
-  const nodes: GraphNode[] = []
-  const edges: GraphEdge[] = []
+  const nodes: FlowNode[] = []
+  const edges: FlowEdge[] = []
   const walk = (node: MapNode) => {
     nodes.push({ id: node.id, label: node.label, shape: 'step' })
     for (const child of node.children) {
@@ -114,7 +100,7 @@ function graphOf(model: SketchableModel): Graph {
   return { direction: 'LR', nodes, edges, arrows: false }
 }
 
-function nodeSize(node: GraphNode): { width: number; height: number } {
+function nodeSize(node: FlowNode): { width: number; height: number } {
   if (node.shape === 'point') return { width: 20, height: 20 }
   const box = labelBox(node.label)
   return node.shape === 'decision' ? { width: Math.round(box.width * 1.4), height: Math.round(box.height * 1.6) } : box
@@ -123,7 +109,7 @@ function nodeSize(node: GraphNode): { width: number; height: number } {
 const shapeId = (id: string) => `n:${id}`
 const arrowId = (id: string) => `e:${id}`
 
-function shapeFor(node: GraphNode, x: number, y: number, size: { width: number; height: number }): SketchShape {
+function shapeFor(node: FlowNode, x: number, y: number, size: { width: number; height: number }): SketchShape {
   const common = {
     id: shapeId(node.id),
     x: Math.round(x),

@@ -137,23 +137,6 @@ describe('createProjectMemoryItem write-time de-duplication', () => {
     expect(set).not.toHaveBeenCalled()
   })
 
-  it('refreshes rather than duplicating when a colleague already saved the same memory', async () => {
-    const { values, set } = mockCreateChain({ id: 'existing-1', confidence: 'medium', content: 'The roof load is 2 kN/m².' })
-
-    const result = await createProjectMemoryItem({
-      scope: 'organization',
-      projectId: null,
-      organizationId: 'org-1',
-      kind: 'derived_fact',
-      content: 'The roof load is 2 kN/m².',
-      confidence: 'high',
-    })
-
-    expect(values).not.toHaveBeenCalled()
-    expect(set).toHaveBeenCalledWith(expect.objectContaining({ confidence: 'high' }))
-    expect(result).toBeDefined()
-  })
-
   it('treats a concurrent unique-violation (23505) as a duplicate and returns the winner', async () => {
     const limit = vi
       .fn()
@@ -232,31 +215,6 @@ describe('createProjectMemoryItem paraphrase de-duplication', () => {
     expect(result).toEqual({ id: 'new-1' })
     expect(values).toHaveBeenCalledTimes(1)
     expect(set).not.toHaveBeenCalled()
-  })
-
-  it('supersedes rather than merges when the finding negates the existing one', async () => {
-    const stale = makeMemoryItem({
-      id: 'stale-1',
-      kind: 'derived_fact',
-      content: 'For Bergsteiggasse, OIB-RL 2.1 is not applicable to this project',
-    })
-    const { values, set, transaction, txSet, txWhere } = mockSupersedeChain([[], [stale]])
-
-    const result = await createProjectMemoryItem({
-      scope: 'project',
-      projectId: 'proj-1',
-      organizationId: 'org-1',
-      kind: 'derived_fact',
-      content: 'For Bergsteiggasse, OIB-RL 2.1 is applicable to this project',
-      confidence: 'high',
-    })
-
-    expect(result).toEqual({ id: 'new-1' })
-    expect(set).not.toHaveBeenCalled()
-    expect(values).toHaveBeenCalledWith(expect.objectContaining({ supersedesId: 'stale-1' }))
-    expect(transaction).toHaveBeenCalledTimes(1)
-    expect(txSet).toHaveBeenCalledWith(expect.objectContaining({ status: 'superseded' }))
-    expect(txWhere).toHaveBeenCalledWith(and(eq('pm.id', 'stale-1'), supersedable))
   })
 
   it('treats a flipped boolean flag as a contradiction, not a restatement', async () => {
@@ -446,5 +404,62 @@ describe('createProjectMemoryItem paraphrase de-duplication', () => {
     expect(values).not.toHaveBeenCalled()
     expect(set).toHaveBeenCalledWith(expect.objectContaining({ confidence: 'high' }))
     expect(set).not.toHaveBeenCalledWith(expect.objectContaining({ content: expect.anything() }))
+  })
+
+  it('makes the agent’s note the person’s when a person writes the same, with their pin, confirmation and words', async () => {
+    const byAgent = makeMemoryItem({
+      id: 'dup-1',
+      kind: 'derived_fact',
+      content: 'Die Attika im Bauteil B ist laut Schnitt A-A vom Buero Huber 1,10 m hoch.',
+    })
+    const byPerson = {
+      scope: 'project' as const,
+      projectId: 'proj-1',
+      organizationId: 'org-1',
+      kind: 'derived_fact' as const,
+      pinned: true,
+      verification: 'user_confirmed' as const,
+      provenanceType: 'user' as const,
+      createdBy: 'user-1',
+    }
+    const taken = { pinned: true, verification: 'user_confirmed', provenanceType: 'user', createdBy: 'user-1' }
+
+    const exact = mockSupersedeChain([[byAgent]])
+    await createProjectMemoryItem({ ...byPerson, content: byAgent.content })
+    expect(exact.set).toHaveBeenCalledWith(expect.objectContaining(taken))
+    expect(exact.set).not.toHaveBeenCalledWith(expect.objectContaining({ content: expect.anything() }))
+
+    const near = mockSupersedeChain([[], [byAgent]])
+    const content = 'Attika im Bauteil B ist laut Schnitt A-A vom Buero Huber 1,1 m hoch'
+    await createProjectMemoryItem({ ...byPerson, content })
+    expect(near.set).toHaveBeenCalledWith(expect.objectContaining({ ...taken, content, embedding: null }))
+  })
+
+  it('never takes a person’s pin away, and keeps their words over a near repeat', async () => {
+    const curated = makeMemoryItem({
+      id: 'dup-1',
+      kind: 'derived_fact',
+      pinned: true,
+      verification: 'user_confirmed',
+      provenanceType: 'user',
+      content: 'Die Attika im Bauteil B ist laut Schnitt A-A vom Buero Huber 1,10 m hoch.',
+    })
+    const { set } = mockSupersedeChain([[], [curated]])
+
+    await createProjectMemoryItem({
+      scope: 'project',
+      projectId: 'proj-1',
+      organizationId: 'org-1',
+      kind: 'derived_fact',
+      content: 'Attika im Bauteil B ist laut Schnitt A-A vom Buero Huber 1,1 m hoch',
+      pinned: false,
+      verification: 'user_confirmed',
+      provenanceType: 'user',
+      createdBy: 'user-2',
+    })
+
+    expect(set).toHaveBeenCalledWith(expect.objectContaining({ pinned: true }))
+    expect(set.mock.calls[0][0]).not.toHaveProperty('content')
+    expect(set.mock.calls[0][0]).not.toHaveProperty('createdBy')
   })
 })

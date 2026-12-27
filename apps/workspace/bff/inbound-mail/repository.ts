@@ -56,7 +56,6 @@ export {
 
 export {
   type CandidateDocument,
-  countWaitingMailsByProject,
   findCandidateDocuments,
   findDocumentIdByStoredName,
   findFiledVias,

@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import * as React from 'react'
 import { Bug, ChevronDown, CircleHelp, Heart, Lightbulb, type LucideIcon } from 'lucide-react'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ChoiceCard, ChoiceCardGroup } from '@/components/ui/choice-card'
@@ -236,11 +237,13 @@ export function FeedbackForm({
             </div>
           </div>
 
-          {error && (
-            <p role="alert" className="text-destructive text-sm font-medium">
-              {error}
-            </p>
-          )}
+          <Arrival>
+            {error && (
+              <p role="alert" className="text-destructive text-sm font-medium">
+                {error}
+              </p>
+            )}
+          </Arrival>
         </div>
       </ScrollArea>
       {/* The actions stay at the pane's foot while the fields scroll, clear of

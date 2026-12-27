@@ -29,14 +29,6 @@ def test_the_facts_ride_the_listing_under_their_wire_name():
     assert json.loads(files[0].model_dump_json())["revision_facts"] == FACTS
 
 
-def test_a_value_the_file_already_carries_is_not_overwritten():
-    file = _file("Zeichnung 7.pdf", revision_facts={"revision": "A"})
-
-    _merge_summaries([file], [AvailableDocument(file_name="Zeichnung 7.pdf", revision_facts=FACTS)])
-
-    assert file.revision_facts == {"revision": "A"}
-
-
 def test_an_open_suggestion_by_title_block_keeps_its_basis_on_the_wire():
     suggestion = {
         "of": "Zeichnung 7.pdf",

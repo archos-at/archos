@@ -11,6 +11,11 @@ vi.mock('@/lib/auth/require-auth', () => ({
     permissions: [],
   }),
 }))
+const acting = vi.hoisted(() => ({ agent: false }))
+vi.mock('@/lib/agent-api/acting-session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/agent-api/acting-session')>()),
+  actingReaderIsAgent: () => acting.agent,
+}))
 vi.mock('@/lib/personal-memory/service', () => ({
   editPersonalMemoryItem: vi.fn(),
   removePersonalMemoryItem: vi.fn(),
@@ -52,6 +57,18 @@ describe('PATCH /api/user/memory/[itemId]', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ item: NOTE })
     expect(editPersonalMemoryItem).toHaveBeenCalledWith(OWNER, NOTE_ID, { pinned: true })
+  })
+
+  it('makes a note the person words anew their own, and not one the agent words anew', async () => {
+    vi.mocked(editPersonalMemoryItem).mockResolvedValue(NOTE as never)
+
+    await patch(NOTE_ID, { content: 'Prefers lists.', provenanceType: 'agent' })
+    expect(editPersonalMemoryItem).toHaveBeenLastCalledWith(OWNER, NOTE_ID, { content: 'Prefers lists.', provenanceType: 'user' })
+
+    acting.agent = true
+    await patch(NOTE_ID, { content: 'Prefers tables.', provenanceType: 'user' })
+    expect(editPersonalMemoryItem).toHaveBeenLastCalledWith(OWNER, NOTE_ID, { content: 'Prefers tables.' })
+    acting.agent = false
   })
 })
 

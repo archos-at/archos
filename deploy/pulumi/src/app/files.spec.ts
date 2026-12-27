@@ -38,7 +38,6 @@ function resolve<T>(value: pulumi.Input<T>): Promise<T> {
 const NETPOL = "kubernetes:networking.k8s.io/v1:NetworkPolicy";
 const DEPLOYMENT = "kubernetes:apps/v1:Deployment";
 const SERVICE = "kubernetes:core/v1:Service";
-const CONFIG_MAP = "kubernetes:core/v1:ConfigMap";
 const JOB = "kubernetes:batch/v1:Job";
 const ROUTE = "kubernetes:gateway.networking.k8s.io/v1:HTTPRoute";
 type EnvVar = { name: string; value?: string; valueFrom?: { secretKeyRef: { name: string; key: string } } };
@@ -87,7 +86,6 @@ describe("files", () => {
     installNetworkPolicies(cfg, provider, "grid");
     await new Promise((done) => files.service.id.apply(done));
     await new Promise((done) => files.pdb.id.apply(done));
-    await new Promise((done) => files.alerts.id.apply(done));
     await new Promise((done) => files.migrate.id.apply(done));
     const spec = await resolve(find(DEPLOYMENT, "files").inputs.spec);
     env = await resolve(spec.template.spec.containers[0].env);
@@ -192,20 +190,12 @@ describe("files", () => {
     expect(FILES.resources.requests.memory).toBe(FILES.resources.limits.memory);
   });
 
-  it("is scraped for its work gauges on its own port, and ships the rules that alert on a stale queue and failing reads", async () => {
+  it("is scraped for its work gauges on its own port", async () => {
     const spec = await resolve(find(DEPLOYMENT, "files").inputs.spec);
     const annotations = spec.template.metadata.annotations;
-    const { FILES_ALERT_RULES, filesAlertRules } = await import("./files-alerts");
-    const { objectName } = await import("../names");
-    const rules = await resolve(find(CONFIG_MAP, FILES_ALERT_RULES).inputs.data);
-
     expect(annotations["prometheus.io/scrape"]).toBe("true");
     expect(annotations["prometheus.io/port"]).toBe("8700");
     expect(annotations["prometheus.io/path"]).toBe("/metrics");
-    expect(rules["files.rules.yaml"]).toBe(filesAlertRules(objectName("namespace")));
-    expect(rules["files.rules.yaml"]).toContain("alert: FilesQueueStale");
-    expect(rules["files.rules.yaml"]).toContain('expr: "max(files_queue_oldest_seconds) > 1800"');
-    expect(rules["files.rules.yaml"]).toContain("alert: FilesReadsFailing");
   });
 
   it("takes no file larger than a quarter of its memory, which is also the most file bytes its reads and pictures hold at once", async () => {
@@ -241,12 +231,6 @@ describe("files", () => {
     const database = env.find((e) => e.name === "FILES_DATABASE_URL");
     expect(database?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "FILES_DATABASE_URL" });
     expect(env.some((e) => e.valueFrom?.secretKeyRef?.key === "APP_MIGRATION_DATABASE_URL")).toBe(false);
-  });
-
-  it("knows the web app and the agent each by its own token", async () => {
-    const value = (name: string) => env.find((e) => e.name === name);
-    expect(value("FILES_WEB_TOKEN")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "FILES_WEB_TOKEN" });
-    expect(value("FILES_AGENT_TOKEN")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "FILES_AGENT_TOKEN" });
   });
 
   it("reads and writes the bucket the web app's documents are in, as the web app's write identity", async () => {

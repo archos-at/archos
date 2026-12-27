@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { CalibrationSheet, calibrationView, clickAt, dragBox, recordingClient, SHEET_DOCUMENT } from '@/test-utils/calibration-sheet'
-import { CalibrationRequestError } from '@/lib/drawing-calibrations/client'
+import { RequestError } from '@/lib/api/json-client'
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }))
 
@@ -145,7 +145,7 @@ describe('the scale control of the measure mode', () => {
 
   it('says so beside the frame when the server refuses an overlap the list did not show', async () => {
     const { client, set } = recordingClient()
-    set.mockRejectedValueOnce(new CalibrationRequestError(409, 'region-overlaps', 'overlaps', '99999999-9999-4999-8999-999999999999'))
+    set.mockRejectedValueOnce(new RequestError(409, 'region-overlaps', 'overlaps', null, { overlapping: '99999999-9999-4999-8999-999999999999' }))
     render(<CalibrationSheet client={client} />)
     const popover = await openPopover()
     await userEvent.click(within(popover).getByRole('button', { name: 'Set scale' }))

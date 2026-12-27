@@ -5,28 +5,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
-vi.mock('@/lib/conversations/restricted-use', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/conversations/restricted-use')>()),
-  peopleWhoMayRead: vi.fn(async (_org: string, _id: string, userIds: readonly string[]) => new Set(userIds)),
-  lockedConversationIds: vi.fn(async () => new Set<string>()),
-}))
+vi.mock('@/lib/conversations/restricted-use', async (importOriginal) =>
+  (await import('@/test-utils/restricted-use')).openRestrictedUse(await importOriginal<typeof import('@/lib/conversations/restricted-use')>()),
+)
 
 vi.mock('@/lib/conversations/repository', () => ({
-  conversationIdsExisting: vi.fn(),
   findConversationInOrg: vi.fn(),
   findConversationTenancy: vi.fn(),
-  listConversationIdsForProject: vi.fn(),
   listMessagesForConversation: vi.fn(),
   updateConversationVisibilityInOrg: vi.fn(),
 }))
 vi.mock('@/lib/documents/repository', () => ({
-  documentIdsExisting: vi.fn(),
   findDocumentTenancy: vi.fn(),
-  listDocumentIdsForProject: vi.fn(),
   updateDocumentVisibilityInOrg: vi.fn(),
 }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
 vi.mock('@/lib/sharing/repository', () => ({ findGrantForSubject: vi.fn() }))
+vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: vi.fn(async () => 'Europe/Vienna') }))
 vi.mock('@/lib/citations/style', () => ({ citationStylesFor: vi.fn(async () => null) }))
 
 vi.mock('@/i18n/server', async () => {
@@ -49,6 +44,7 @@ import {
 import type { Conversation } from '@/lib/db/schema/conversations'
 import type { Message } from '@/lib/db/schema/messages'
 import type { ResourceVisibility } from '@/lib/db/schema/resource-shares'
+import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { findGrantForSubject } from '@/lib/sharing/repository'
 import { exportAnswerDocument } from './service'
@@ -185,6 +181,18 @@ describe('tenancy', () => {
 })
 
 describe('the exported file', () => {
+  it('is named and dated by the day in the office', async () => {
+    vi.mocked(listMessagesForConversation).mockResolvedValue([message({ createdAt: new Date('2026-12-24T23:30:00Z') })])
+    const inTheOffice = await exportAnswerDocument(session, CONVERSATION_ID, ANSWER_ID)
+    vi.mocked(officeTimeZone).mockResolvedValueOnce('America/New_York')
+    const elsewhere = await exportAnswerDocument(session, CONVERSATION_ID, ANSWER_ID)
+
+    expect(inTheOffice.filename).toBe('fluchtwege-bauteil-b-2026-12-25.docx')
+    expect(documentXml(inTheOffice.bytes)).toContain('25. Dezember 2026')
+    expect(elsewhere.filename).toBe('fluchtwege-bauteil-b-2026-12-24.docx')
+    expect(documentXml(elsewhere.bytes)).toContain('24. Dezember 2026')
+  })
+
   it('carries the question, the project and the answer, named after the thread', async () => {
     const exported = await exportAnswerDocument(session, CONVERSATION_ID, ANSWER_ID)
     const xml = documentXml(exported.bytes)

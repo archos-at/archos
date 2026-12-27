@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest'
 import { fitName, MIN_HEAD } from './fit-name'
 

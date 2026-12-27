@@ -27,20 +27,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-task
-      - name: Restore the crates and what they compiled to
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/setup-rust
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            apps/files/target
-          key: files-crates-${{ runner.os }}-${{ hashFiles('apps/files/rust-toolchain.toml') }}-${{ hashFiles('apps/files/Cargo.lock') }}
-          restore-keys: |
-            files-crates-${{ runner.os }}-${{ hashFiles('apps/files/rust-toolchain.toml') }}-
-      - name: Install the pinned toolchain and fetch the locked crates
-        run: task files:install
+          kept: tests
       - name: The failure proof against its own stores, on the corpus it makes
         run: task files:test:proof
       - name: Keep what the proof wrote

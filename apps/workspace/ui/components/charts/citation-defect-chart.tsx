@@ -105,7 +105,7 @@ export const CitationDefectChart: FC<CitationDefectChartProps> = ({
             <button
               key={point.day}
               aria-label={`${dateLabel(point.day)}: ${findingsLabel(total)}`}
-              className="focus-visible:ring-ring/60 data-[selected=true]:bg-muted flex h-full min-w-0 flex-1 cursor-default flex-col justify-end gap-[2px] rounded-sm outline-none focus-visible:ring-2"
+              className="focus-visible:ring-ring/60 data-[selected=true]:bg-muted flex h-full min-w-0 flex-1 cursor-default flex-col justify-end gap-[2px] rounded-sm focus-visible:ring-2"
               {...columnProps(index)}
             >
               {total > 0 ? (

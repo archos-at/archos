@@ -54,9 +54,6 @@ class TestDeclaration:
         assert options["execution_timeout"] > timedelta(seconds=worker.RUN_BUDGET_SECONDS)
         assert options["execution_timeout"] > timedelta(seconds=900)
 
-    def test_the_run_carries_ids_and_nothing_a_person_wrote(self):
-        assert set(workflow.FolderCardsBuildInput.model_fields) == {"collection", "organization_id"}
-
 
 class TestTrigger:
     def test_a_second_trigger_while_a_run_is_live_starts_nothing(self, hatchet):

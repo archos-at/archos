@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
+from public_sources.client import SourceClient
 from pydantic import BaseModel
 from pydantic import Field
 
@@ -16,7 +17,9 @@ from agent.knowledge.law_lookup.as_of import parse_day
 from agent.knowledge.law_lookup.as_of import reads_today
 from agent.knowledge.law_lookup.as_of import today
 from agent.knowledge.law_lookup.as_of import today_note
+from agent.knowledge.law_lookup.asked import also_matched_line
 from agent.knowledge.law_lookup.asked import in_force_lines
+from agent.knowledge.law_lookup.asked import other_subsections_lines
 from agent.knowledge.law_lookup.asked import reads_for
 from agent.knowledge.law_lookup.asked import swap_lines
 from agent.knowledge.law_lookup.asked import unfound_lines
@@ -25,13 +28,13 @@ from agent.knowledge.law_lookup.candidates import Search
 from agent.knowledge.law_lookup.candidates import collect_candidates
 from agent.knowledge.law_lookup.candidates import picked_versions
 from agent.knowledge.law_lookup.candidates import territory_example
-from agent.knowledge.law_lookup.client import SourceClient
 from agent.knowledge.law_lookup.description import describe
 from agent.knowledge.law_lookup.description import input_model
 from agent.knowledge.law_lookup.edition_in_force import edition_answer
 from agent.knowledge.law_lookup.extract import select_passages
 from agent.knowledge.law_lookup.fetch import fetch_documents
 from agent.knowledge.law_lookup.ingest import ingest_documents
+from agent.knowledge.law_lookup.miss import contents_message
 from agent.knowledge.law_lookup.miss import miss_message
 from agent.knowledge.law_lookup.passages import build_passages
 from agent.knowledge.law_lookup.passages import picked_sections
@@ -78,15 +81,11 @@ class LawLookupToolConfig(FunctionBaseConfig, name="law_lookup"):
     )
     base_url: str = Field(default="", description="The search API's base URL; empty: the record's")
     timeout: float = Field(default=60.0, description="HTTP timeout in seconds")
-    catalog_path: str = Field(
-        default="",
-        description="DEPRECATED (ADR-0025): a legacy flat catalog YAML. Empty = the norm registry (configs/norms).",
-    )
     ingest_into_knowledge: bool = Field(
         default=True,
         description=(
             "Ingest each fetched document's FULL text into the per-session knowledge collection, so "
-            "read_passage can reopen another provision of it later in the conversation"
+            "a later search in the conversation finds its other provisions too"
         ),
     )
     cache_ttl_days: int = Field(default=7, description="How long fetched documents stay in the shared cache")
@@ -137,8 +136,8 @@ class _Lookup:
         if key not in self.bound:
             if len(self.bound) >= _MAX_BOUND:  # revisions come and go; a process keeps a few
                 self.retired.append(self.bound.pop(next(iter(self.bound))))
-            client = SourceClient(law, base_url=self.config.base_url, timeout=self.config.timeout)
-            search = Search(law=law, client=client, catalog_path=self.config.catalog_path)
+            client = SourceClient(law.transport_key, base_url=self.config.base_url, timeout=self.config.timeout)
+            search = Search(law=law, client=client)
             self.bound[key] = _Bound(law=law, client=client, search=search, origin=origin, revision=revision)
         return self.bound[key]
 
@@ -229,7 +228,7 @@ class _Lookup:
         law, tool = bound.law, self.config.tool_name
         if view == "editions":
             address = parse_address(instrument, [], jurisdiction, law)
-            answer = edition_answer(address.law or instrument, address.territory, as_of)
+            answer = edition_answer(address.law or instrument, address.territory, as_of, national=address.national)
             if isinstance(answer, str):
                 return answer
             outcome.hits = len(answer.laws)
@@ -248,22 +247,22 @@ class _Lookup:
         selections = select_passages(address, documents, trace, law, reads)
         dates = await picked_versions(bound.search, picked_sections(selections), address)
         passages = build_passages(selections, address, law, now, dates)
-        ingested = await ingest_documents(
-            documents, self.config.ingest_into_knowledge, law, self.ttl, listings=trace.listings
-        )
+        await ingest_documents(documents, self.config.ingest_into_knowledge, law, self.ttl, listings=trace.listings)
         emit_lookup_span(query or instrument, address, trace, passages, tool)
         outcome.hits = len(passages)
         notes = [line for line in (note, today_note(as_of, now) if current else "") if line]
         if not passages and trace.listings:
             return format_listing(trace.listings, address, law, tool, notes)
+        if not passages and trace.headings and not address.has_section and not query:
+            return "\n".join([*notes, contents_message(address, trace, law)])
         if not passages:
             matched = [candidate.title for candidate in trace.candidates]
             example = territory_example(bound.search, address.territory, matched)
-            searched = query or instrument
-            return "\n".join([*notes, miss_message(searched, address, trace, law, example)])
+            return "\n".join([*notes, miss_message(query or instrument, address, trace, law, example, query)])
         capture_passages(passages)
         day = parse_day(trace.as_of) or now
         facts = swap_lines(passages, address, law) + in_force_lines(passages, now)
         facts += unfound_lines(passages, address, trace, law, f"on {day.isoformat()}" if trace.as_of else "today")
+        facts += other_subsections_lines(selections, law) + also_matched_line(address, trace, law)
         notes += unread_versions(trace, law) + listing_notes(trace.listings, law)
-        return format_passages(passages, ingested, address, law, tool, notes, facts)
+        return format_passages(passages, address, law, tool, notes, facts, trace)

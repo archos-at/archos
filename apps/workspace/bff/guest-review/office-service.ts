@@ -1,10 +1,12 @@
 import 'server-only'
 import { z } from 'zod'
-import { NotFoundError, UnprocessableError } from '@/lib/api/errors'
+import { ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import { nextOffsetCursor, offsetPageOf } from '@/lib/api/offset-page'
 import { configuredAppOrigin } from '@/lib/app-origin'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { isUniqueViolation } from '@/lib/db/errors'
+import type { Document } from '@/lib/db/schema/documents'
 import type { ReviewGuestRow } from '@/lib/db/schema/drawing-reviews'
 import { announce } from '@/lib/annotations/annotation-events'
 import { requireWritableDocument } from '@/lib/annotations/annotation-access'
@@ -72,12 +74,19 @@ async function guestFor(session: AuthorizedSession, input: { name: string; email
   }
 }
 
+/** Who may write in a page of the office library still lets nobody from outside into it: that stays with who manages the library. */
+async function requireGuestsAdmitted(session: AuthorizedSession, documentId: string): Promise<Document> {
+  const doc = await requireWritableDocument(session, documentId)
+  if (doc.scope === 'office_shelf' && !canManageOfficeShelf(session)) throw new ForbiddenError()
+  return doc
+}
+
 export async function listGuestLinks(
   session: AuthorizedSession,
   documentId: string,
   query: GuestLinkListQuery = {}
 ): Promise<GuestLinkListResponse> {
-  const doc = await requireWritableDocument(session, documentId)
+  const doc = await requireGuestsAdmitted(session, documentId)
   const page = offsetPageOf(query)
   const fetched = await listDocumentLinks(session.organizationId, doc.id, page)
   const now = new Date()
@@ -93,7 +102,7 @@ export async function inviteGuest(
 ): Promise<InviteGuestResponse> {
   if (!isReviewInvitesEnabled(session)) throw new FeatureDisabledError(FEATURE_FLAGS.reviewInvites)
   const parsed = inviteGuestRequestSchema.parse(input)
-  const doc = await requireWritableDocument(session, documentId)
+  const doc = await requireGuestsAdmitted(session, documentId)
   if (doc.scope === 'personal') throw new UnprocessableError('A personal file is not reviewed with guests.')
   const guest = await guestFor(session, { name: parsed.name, email: parsed.email ?? null, company: parsed.company ?? null })
   const minted = mintLinkToken()
@@ -121,7 +130,7 @@ export async function inviteGuest(
 }
 
 export async function revokeGuestLink(session: AuthorizedSession, documentId: string, linkId: string): Promise<{ revoked: string }> {
-  const doc = await requireWritableDocument(session, documentId)
+  const doc = await requireGuestsAdmitted(session, documentId)
   if (!z.guid().safeParse(linkId).success) throw new NotFoundError()
   const done = await revokeLink(session.organizationId, doc.id, linkId, session.userId, new Date())
   if (!done) throw new NotFoundError()

@@ -19,22 +19,9 @@ export const PROJECT_LIFECYCLE = defineLifecycle<ProjectStatus, 'pause' | 'resum
   },
 })
 
-export const PROJECT_TRANSITIONS: Readonly<Record<ProjectStatus, readonly ProjectStatus[]>> = {
-  active: PROJECT_STATUSES.filter((to) => PROJECT_LIFECYCLE.canTransition('active', to)),
-  paused: PROJECT_STATUSES.filter((to) => PROJECT_LIFECYCLE.canTransition('paused', to)),
-  closed: PROJECT_STATUSES.filter((to) => PROJECT_LIFECYCLE.canTransition('closed', to)),
-}
-
-export function canTransition(from: ProjectStatus, to: ProjectStatus): boolean {
-  return PROJECT_LIFECYCLE.canTransition(from, to)
-}
-
 export function invalidTransition(from: ProjectStatus, to: ProjectStatus) {
-  return { reason: 'invalid-transition', from, to, allowed: PROJECT_TRANSITIONS[from] } as const
-}
-
-export function statusesThatMayBecome(to: ProjectStatus): ProjectStatus[] {
-  return [...PROJECT_LIFECYCLE.statesThatMayBecome(to)]
+  const allowed = PROJECT_STATUSES.filter((status) => PROJECT_LIFECYCLE.canTransition(from, status))
+  return { reason: 'invalid-transition', from, to, allowed } as const
 }
 
 export function isProjectStatus(value: unknown): value is ProjectStatus {
@@ -108,10 +95,18 @@ export function defaultClosing(suggested: Month | null, startedOn: Month | null,
   return max
 }
 
-export const SCHEDULE_SKIPPED_BECAUSE = { paused: 'Project is paused', closed: 'Project is closed' } as const
+export const SCHEDULE_SKIPPED_BECAUSE = { paused: 'Project is paused', closed: 'Project is closed', deleted: 'Project is deleted' } as const
 
 export function runsOnSchedule(project: { status?: ProjectStatus | string | null } | null | undefined): boolean {
   return project?.status === 'active'
+}
+
+export function parkedBecause(
+  project: { status?: ProjectStatus | string | null } | null | undefined
+): keyof typeof SCHEDULE_SKIPPED_BECAUSE | null {
+  if (!project) return 'deleted'
+  if (runsOnSchedule(project)) return null
+  return isProjectClosed(project) ? 'closed' : 'paused'
 }
 
 export const PROJECT_CLOSED_REASON = 'project-closed'

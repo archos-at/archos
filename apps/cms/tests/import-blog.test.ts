@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
-import { contentHash, pairPosts, readPosts, toRecord } from '../scripts/lib/blog-posts.mjs';
+import { contentHash, importedRecords, pairPosts, readPosts, toRecord } from '../scripts/lib/blog-posts.mjs';
 import { FORMAT } from '../scripts/lib/lexical.mjs';
 import { FIGURE_BLOCKS, literalValue, parseMdxPost } from '../scripts/lib/mdx-post.mjs';
+import seed from '../src/seed/blog-posts.json';
 import { FIGURE_BLOCKS as CMS_FIGURES, POST_BLOCKS } from '../src/blocks/post-blocks';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -116,4 +117,8 @@ test("the content hash ignores ids an editor's save renumbers, and nothing else"
   const renumbered = JSON.parse(JSON.stringify(record).replace(/"id":"[0-9a-f]{24}"/g, '"id":"0"'));
   assert.equal(contentHash(renumbered), contentHash(record));
   assert.notEqual(contentHash({ ...record, status: 'draft' }), contentHash({ ...record, status: 'published' }));
+});
+
+test("a new CMS starts with the website's posts as they are now (else: bun run generate)", () => {
+  assert.deepEqual(seed.map((record) => record.importHash), importedRecords(CONTENT).map((record: { importHash: string }) => record.importHash));
 });

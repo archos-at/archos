@@ -8,7 +8,7 @@ import { CountPill } from '@/components/ui/count-pill'
 import { MobileLayoutOnly } from '@/components/ui/layout-only'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useIsMobile } from '@/hooks/use-is-mobile'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations, type Locale } from '@/i18n'
 import { intakeQuestionsStepCopy } from '@/i18n/namespaces/intake-questions-step'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { cn } from '@/lib/utils'
@@ -16,7 +16,8 @@ import { displayValue } from '../../lib/display'
 import { questionRound, type RoundEntry } from '../../lib/question-round'
 import { InterviewSection } from '../question-section'
 import type { QuestionPosition, RoundFooter } from '../questions/question-shell'
-import { ContradictionQuestion, NeedQuestion, RequestQuestion, useContradictionTitle } from '../questions/round-questions'
+import { HelpfulDocuments } from '../questions/helpful-documents'
+import { ContradictionQuestion, NeedQuestion, useContradictionTitle } from '../questions/round-questions'
 import { RoundList } from '../questions/round-list'
 import { currentRow, nextOpenRow, useRoundMemory, type RoundRow } from '../questions/use-round-memory'
 import { ASIDE_ACTION_CLASS, PRIMARY_ACTION_CLASS, StepFooter } from '../setup-frame'
@@ -24,31 +25,39 @@ import type { SetupStepProps } from './types'
 
 export { questionRound, type QuestionRound } from '../../lib/question-round'
 
-function placeOf(view: IntakeView): string | null {
+function placeOf(view: IntakeView, locale: Locale): string | null {
   const register = view.locationRegister
   if (!register?.federalState) return null
-  const federalState = displayValue('federal_state', register.federalState)
+  const federalState = displayValue('federal_state', register.federalState, locale)
   const municipality = register.municipality
-  return municipality && municipality.localeCompare(federalState, 'de', { sensitivity: 'base' }) !== 0 ? `${municipality}, ${federalState}` : federalState
+  // Wien is a municipality and a Bundesland, under one German name.
+  const cityState = displayValue('federal_state', register.federalState, 'de')
+  return municipality && municipality.localeCompare(cityState, 'de', { sensitivity: 'base' }) !== 0 ? `${municipality}, ${federalState}` : federalState
 }
+
+type AskedEntry = Exclude<RoundEntry, { kind: 'documents' }>
 
 export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFiles, onNext }: SetupStepProps): JSX.Element {
   const t = useTranslations(intakeQuestionsStepCopy)
+  const { locale } = useLocale()
   const isMobile = useIsMobile()
   const round = questionRound(view)
   const contradictionTitle = useContradictionTitle()
   const labelOf = (entry: RoundEntry): string =>
-    entry.kind === 'need' ? entry.need.label : entry.kind === 'request' ? entry.request.label : contradictionTitle(entry.contradiction)
-  const { rows, markDone } = useRoundMemory(round.entries, round.settled, labelOf)
+    entry.kind === 'need' ? entry.need.label : entry.kind === 'documents' ? t('help.row') : contradictionTitle(entry.contradiction)
+  const { rows: remembered, markDone } = useRoundMemory(round.entries, labelOf)
+  // Files handed in settle a request while its list is open, so the list keeps what it was opened with.
+  const rows = remembered.map((row) => (row.group === 'voluntary' && row.entry?.kind === 'documents' ? { ...row, value: String(row.entry.requests.length) } : row))
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [putOff, setPutOff] = useState<ReadonlySet<string>>(() => new Set())
   const [moreOpen, setMoreOpen] = useState(false)
   const current = currentRow(rows, chosenId, putOff)
   const reading = view.status === 'reading' || (view.status === 'waiting' && view.counts.unreadDocuments > 0)
-  const place = placeOf(view)
+  const place = placeOf(view, locale)
 
-  const done = rows.filter((row) => row.done).length
-  const total = rows.length
+  const questions = rows.filter((row) => row.group !== 'voluntary')
+  const done = questions.filter((row) => row.done).length
+  const total = questions.length
   const progress = { done, total, label: t('progress', { done, total }) }
   const allDone = current === null
   const desk: ReactNode = onNext ? (
@@ -89,13 +98,12 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
       </Button>
     ) : null
 
-  const whyOf = (entry: RoundEntry): string => {
+  const whyOf = (entry: AskedEntry): string => {
     if (entry.kind === 'need') return entry.need.decisive ? t('why.decisive') : t('why.register')
-    if (entry.kind === 'request') return place ? t('why.location', { place }) : t('why.locationUnknown')
     return entry.contradiction.decisive ? t('why.decisive') : t('why.contradiction')
   }
 
-  const ask = (row: RoundRow & { entry: RoundEntry }): JSX.Element => {
+  const ask = (row: RoundRow & { entry: AskedEntry }): JSX.Element => {
     const position: QuestionPosition = {
       index: rows.findIndex((candidate) => candidate.id === row.id) + 1,
       total,
@@ -127,26 +135,45 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
     }
     const { entry } = row
     if (entry.kind === 'need') return <NeedQuestion key={row.id} need={entry.need} {...shared} />
-    if (entry.kind === 'request') return <RequestQuestion key={row.id} request={entry.request} {...shared} />
     return <ContradictionQuestion key={row.id} item={entry.contradiction} {...shared} />
   }
 
+  const listed = current?.entry?.kind === 'documents' ? current.entry.requests : null
+  if (listed) {
+    const openQuestion = questions.find((row) => !row.done)
+    return (
+      <div data-testid="setup-step-questions">
+        <HelpfulDocuments
+          requests={listed}
+          place={place}
+          note={note}
+          canDecide={canDecide}
+          busy={busy}
+          onDecide={onDecide}
+          onFiles={canUpload ? onFiles : undefined}
+          onNext={onNext}
+          onBack={openQuestion && (() => setChosenId(openQuestion.id))}
+        />
+      </div>
+    )
+  }
+
   return (
-    <div className="mx-auto flex w-full max-w-[1040px] justify-center gap-10" data-testid="setup-step-questions">
+    <div className="flex w-full gap-8 lg:pr-10" data-testid="setup-step-questions">
       <RoundList rows={rows} currentId={current?.id ?? null} onChoose={setChosenId} note={note} footer={more} />
 
       {current?.entry ? (
-        <div className="flex min-w-0 flex-1 flex-col gap-4 md:max-w-[640px] md:flex-none md:basis-[640px]">
+        <div className="flex min-w-0 flex-1 flex-col gap-4 md:max-w-[640px]">
           {note && (
             <MobileLayoutOnly>
               <div className="text-muted-foreground text-[13px] leading-snug">{note}</div>
             </MobileLayoutOnly>
           )}
-          {ask(current as RoundRow & { entry: RoundEntry })}
+          {ask(current as RoundRow & { entry: AskedEntry })}
         </div>
       ) : (
         <section
-          className="md:bg-card md:border-border w-full min-w-0 md:max-w-[640px] md:basis-[640px] md:self-start md:rounded-[12px] md:border md:px-9 md:py-8"
+          className="md:bg-card md:border-border w-full min-w-0 md:max-w-[640px] md:self-start md:rounded-[12px] md:border md:px-9 md:py-8"
           data-testid="questions-done"
         >
           {note && (
@@ -175,7 +202,7 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
             <SheetTitle>{t('more')}</SheetTitle>
             <SheetDescription>{t('moreHint')}</SheetDescription>
           </SheetHeader>
-          <InterviewSection needs={round.more} canDecide={canDecide} busy={busy} onDecide={onDecide} bare />
+          <InterviewSection needs={round.more} canDecide={canDecide} busy={busy} onDecide={onDecide} />
         </SheetContent>
       </Sheet>
     </div>

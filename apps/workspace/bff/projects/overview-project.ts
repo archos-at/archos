@@ -1,4 +1,6 @@
 import type { Project } from '@/lib/db/schema/projects'
+import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
+import { questionForKey } from '@/lib/project-intake/needs'
 import { projectSearchText, searchTokens } from './project-search'
 import { projectCity, projectFactText } from './site-address'
 
@@ -9,6 +11,12 @@ export interface OverviewProject extends Pick<Project, 'id' | 'name' | 'status' 
   searchText: string
 }
 
+function phaseLabel(project: Project): string | null {
+  const token = projectFactText(project, 'project_phase')
+  const options = questionForKey(projectIntakeDefinitionV1, 'project_phase')?.question.options
+  return options?.find((option) => option.value === token)?.label ?? null
+}
+
 export function toOverviewProject(project: Project): OverviewProject {
   return {
     id: project.id,
@@ -17,7 +25,7 @@ export function toOverviewProject(project: Project): OverviewProject {
     profileUpdatedAt: project.profileUpdatedAt,
     createdAt: project.createdAt,
     place: projectCity(project),
-    phase: projectFactText(project, 'project_phase'),
+    phase: phaseLabel(project),
     searchText: projectSearchText(project),
   }
 }

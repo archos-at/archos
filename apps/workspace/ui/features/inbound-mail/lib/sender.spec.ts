@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { InboundMailSenderView } from '@/lib/inbound-mail/inbound-mail-wire'
 import { filingConfirmsUnverifiedSender, followOffered, senderFlagLines, senderTone, senderTrustLine, trustTechnical } from './sender'

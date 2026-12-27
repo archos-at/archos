@@ -10,7 +10,6 @@ import {
   formatMetres,
   horizontalMetres,
   isSkew,
-  measurementId,
   verticalMetres,
   enclosedSquareMetres,
   formatSquareMetres,
@@ -77,11 +76,6 @@ describe('closing a measurement', () => {
 })
 
 describe('the list of measurements', () => {
-  it('gives the same pair of picks the same identity', () => {
-    expect(measurementId({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 1 })).toBe(
-      measurementId({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 1 })
-    )
-  })
 
   it('does not stack a re-measurement on top of itself', () => {
     const one = completeMeasurement(at(0, 0, 0), at(2, 0, 0))

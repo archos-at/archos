@@ -4,8 +4,7 @@
  * Moving documents into the collection their folder puts them in (ADR-0087),
  * against a REAL Postgres through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/projects/collection-placement.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/projects/collection-placement.integration.spec.ts
  *
  * The file service is stubbed at its declaration seam; the rows are not. What
  * is proven: the row is re-pointed before the document is declared, a

@@ -4,11 +4,9 @@ import { getDb } from '@/lib/db'
 import type { DbExecutor } from '@/lib/db/executor'
 import { conversations } from '@/lib/db/schema/conversations'
 import { documents } from '@/lib/db/schema/documents'
-import { resourceShares, type NewResourceShare, type ResourceRole, type ResourceShare, type ShareableResourceType } from '@/lib/db/schema/resource-shares'
+import { resourceShares, type NewResourceShare, type ResourceShare, type ShareableResourceType } from '@/lib/db/schema/resource-shares'
 
 export const SHARE_ROSTER_LIMIT = 200
-
-export const SHARED_WITH_ME_LIMIT = 200
 
 export async function findGrantForSubject(
   resourceType: ShareableResourceType,
@@ -51,26 +49,6 @@ export async function listGrantsForResource(
     .limit(limit)
 }
 
-export async function listGrantsForResources(
-  organizationId: string,
-  resourceType: ShareableResourceType,
-  resourceIds: string[],
-): Promise<ResourceShare[]> {
-  if (resourceIds.length === 0) return []
-  const db = getDb()
-  return db
-    .select()
-    .from(resourceShares)
-    .where(
-      and(
-        eq(resourceShares.organizationId, organizationId),
-        eq(resourceShares.resourceType, resourceType),
-        inArray(resourceShares.resourceId, resourceIds),
-      ),
-    )
-    .limit(SHARE_ROSTER_LIMIT * 5)
-}
-
 export async function resourceIdsWithGrants(
   organizationId: string,
   resourceType: ShareableResourceType,
@@ -88,28 +66,6 @@ export async function resourceIdsWithGrants(
       ),
     )
   return new Set(rows.map((row) => row.resourceId))
-}
-
-export async function listResourceIdsSharedWith(
-  organizationId: string,
-  subjectUserId: string,
-  resourceType: ShareableResourceType,
-  limit = SHARED_WITH_ME_LIMIT,
-): Promise<Array<{ resourceId: string; role: ResourceRole }>> {
-  const db = getDb()
-  const rows = await db
-    .select({ resourceId: resourceShares.resourceId, role: resourceShares.role })
-    .from(resourceShares)
-    .where(
-      and(
-        eq(resourceShares.organizationId, organizationId),
-        eq(resourceShares.subjectUserId, subjectUserId),
-        eq(resourceShares.resourceType, resourceType),
-      ),
-    )
-    .orderBy(desc(resourceShares.updatedAt))
-    .limit(limit)
-  return rows
 }
 
 export async function countGrantsForResource(

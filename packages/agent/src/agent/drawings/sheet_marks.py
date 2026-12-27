@@ -2,10 +2,13 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from bisect import bisect_right
-from collections import defaultdict
 from collections.abc import Sequence
 
+from agent.drawings.grouping import joined
 from agent.drawings.sheet_types import Box
+from agent.drawings.sheet_types import centre_of
+from agent.drawings.sheet_types import contains
+from agent.drawings.sheet_types import overlap_area
 
 MAX_GLYPH_PT = 16.0
 GLYPH_GAP = 1.2
@@ -34,34 +37,11 @@ def _area(box: Box) -> float:
     return max(_width(box), 0.0) * max(_height(box), 0.0)
 
 
-def _intersection(first: Box, second: Box) -> float:
-    width = min(first[2], second[2]) - max(first[0], second[0])
-    height = min(first[3], second[3]) - max(first[1], second[1])
-    return width * height if width > 0 and height > 0 else 0.0
-
-
 def _side_by_side(left: Box, right: Box) -> bool:
     tall = max(_height(left), _height(right))
     low = min(_height(left), _height(right))
     shared = min(left[3], right[3]) - max(left[1], right[1])
     return low >= GLYPH_HEIGHTS * tall and shared >= 0.5 * low and -0.2 * tall <= right[0] - left[2] <= GLYPH_GAP * tall
-
-
-def _root(parent: list[int], node: int) -> int:
-    while parent[node] != node:
-        parent[node] = parent[parent[node]]
-        node = parent[node]
-    return node
-
-
-def _joined(count: int, pairs: Sequence[tuple[int, int]]) -> list[list[int]]:
-    parent = list(range(count))
-    for first, second in pairs:
-        parent[_root(parent, first)] = _root(parent, second)
-    groups: dict[int, list[int]] = defaultdict(list)
-    for node in range(count):
-        groups[_root(parent, node)].append(node)
-    return list(groups.values())
 
 
 def _glyph_pairs(boxes: Sequence[Box]) -> list[tuple[int, int]]:
@@ -82,7 +62,7 @@ def _reads_as_text(boxes: Sequence[Box], run: Sequence[int]) -> bool:
 
 
 def glyph_runs(boxes: Sequence[Box]) -> list[list[int]]:
-    runs = _joined(len(boxes), _glyph_pairs(boxes))
+    runs = joined(len(boxes), _glyph_pairs(boxes))
     return [sorted(run) for run in runs if _reads_as_text(boxes, run)]
 
 
@@ -92,7 +72,7 @@ def around(boxes: Sequence[Box]) -> Box:
 
 def mostly_inside(box: Box, covers: Sequence[Box], share: float = 0.5) -> bool:
     area = _area(box)
-    return area > 0 and any(_intersection(box, cover) >= share * area for cover in covers)
+    return area > 0 and any(overlap_area(box, cover) >= share * area for cover in covers)
 
 
 def key_text(swatch: Box, lines: Sequence[Box]) -> Box | None:
@@ -119,7 +99,7 @@ def legend_areas(symbols: Sequence[Box], lines: Sequence[Box]) -> list[Box]:
     rows = [(swatch, text) for swatch in symbols if (text := key_text(swatch, lines)) is not None]
     pairs = [(a, b) for a in range(len(rows)) for b in range(a + 1, len(rows)) if _stacked(rows[a][0], rows[b][0])]
     areas = []
-    for column in _joined(len(rows), pairs):
+    for column in joined(len(rows), pairs):
         if len(column) >= MIN_KEY_ROWS:
             x0, y0, x1, y1 = around([box for n in column for box in rows[n]])
             areas.append((x0 - LEGEND_MARGIN_PT, y0 - LEGEND_MARGIN_PT, x1 + LEGEND_MARGIN_PT, y1 + LEGEND_MARGIN_PT))
@@ -127,8 +107,7 @@ def legend_areas(symbols: Sequence[Box], lines: Sequence[Box]) -> list[Box]:
 
 
 def centre_in(box: Box, areas: Sequence[Box]) -> bool:
-    x, y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-    return any(area[0] <= x <= area[2] and area[1] <= y <= area[3] for area in areas)
+    return any(contains(area, centre_of(box)) for area in areas)
 
 
 def _nested_pairs(boxes: Sequence[Box]) -> list[tuple[int, int]]:
@@ -142,7 +121,7 @@ def _nested_pairs(boxes: Sequence[Box]) -> list[tuple[int, int]]:
         if first >= second:
             continue
         small, large = sorted((boxes[first], boxes[second]), key=_area)
-        if _intersection(small, large) >= NESTED * _area(small) and _area(small) >= NESTED_SIZES * _area(large):
+        if overlap_area(small, large) >= NESTED * _area(small) and _area(small) >= NESTED_SIZES * _area(large):
             pairs.append((first, second))
     return pairs
 
@@ -150,4 +129,4 @@ def _nested_pairs(boxes: Sequence[Box]) -> list[tuple[int, int]]:
 def one_per_symbol(boxes: Sequence[Box]) -> list[Box]:
     if len(boxes) < 2:
         return list(boxes)
-    return [around([boxes[n] for n in group]) for group in _joined(len(boxes), _nested_pairs(boxes))]
+    return [around([boxes[n] for n in group]) for group in joined(len(boxes), _nested_pairs(boxes))]

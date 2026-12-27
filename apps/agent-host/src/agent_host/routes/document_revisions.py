@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from functools import partial
 from typing import Any
 from uuid import UUID
@@ -20,6 +21,7 @@ from agent.common.openrouter import limited_async_http_client
 from agent.knowledge import dismiss_document_revision_suggestion
 from agent.knowledge import get_available_documents_async
 from agent.knowledge import link_document_revision
+from agent.knowledge import reopen_document_revision_suggestion
 from agent.knowledge import set_document_change_summary
 from agent.knowledge import set_document_superseded_by
 from agent.knowledge.base import BaseIngestor
@@ -32,11 +34,17 @@ from agent.knowledge.document_sheets import read_document_sheets
 from agent.knowledge.schema import AvailableDocument
 from agent.observability.direct_trace import observed_generation
 
-from .collections import _require_ingestor
-from .document_edits import _no_summary_404
-from .generate_summary import _llm_settings
+from ._llm_call import llm_settings
+from .collection_routes import _require_ingestor
 
 logger = logging.getLogger(__name__)
+
+
+def _no_summary_404(collection_name: str, file_name: str) -> HTTPException:
+    return HTTPException(
+        status_code=404,
+        detail=f"No summary found for '{file_name}' in collection '{collection_name}'",
+    )
 
 
 async def _revision_document(document: AvailableDocument, organization_id: str | None) -> RevisionDocument:
@@ -60,7 +68,7 @@ async def _request_change_summary(
     settled, answer = settled_change(before, after)
     if settled:
         return answer
-    cred = await asyncio.to_thread(_llm_settings, organization_id)
+    cred = await asyncio.to_thread(llm_settings, organization_id)
     if not cred.api_key:
         return None
     payload = cred.request_body(
@@ -93,18 +101,26 @@ def _replaced_by(older: AvailableDocument, newer: AvailableDocument) -> bool:
     return older.superseded_by == newer.file_name
 
 
-async def _refuse_revision(collection_name: str, newer: AvailableDocument, older: AvailableDocument) -> dict[str, Any]:
+async def _written(write: Callable[..., bool], *args: Any) -> None:
+    if not await asyncio.to_thread(write, *args):
+        raise HTTPException(status_code=503, detail="The decision on this revision could not be written")
+
+
+async def _lift_revision(
+    collection_name: str, newer: AvailableDocument, older: AvailableDocument, *, reopen: bool
+) -> dict[str, Any]:
     superseded_by, change_summary, change_basis = older.superseded_by, newer.change_summary, newer.change_basis
     if _replaced_by(older, newer):
-        lift = partial(set_document_superseded_by, document_id=older.document_id)
-        await asyncio.to_thread(lift, collection_name, older.file_name, None)
-        superseded_by = None
         if newer.change_basis == older.file_name:
             forget = partial(set_document_change_summary, document_id=newer.document_id)
-            await asyncio.to_thread(forget, collection_name, newer.file_name, None, None)
+            await _written(forget, collection_name, newer.file_name, None, None)
             change_summary = change_basis = None
-    dismiss = partial(dismiss_document_revision_suggestion, document_id=newer.document_id, older_id=older.document_id)
-    await asyncio.to_thread(dismiss, collection_name, newer.file_name, older.file_name)
+        lift = partial(set_document_superseded_by, document_id=older.document_id)
+        await _written(lift, collection_name, older.file_name, None)
+        superseded_by = None
+    decide = reopen_document_revision_suggestion if reopen else dismiss_document_revision_suggestion
+    settle = partial(decide, document_id=newer.document_id, older_id=older.document_id)
+    await _written(settle, collection_name, newer.file_name, older.file_name)
     return {"superseded_by": superseded_by, "change_summary": change_summary, "change_basis": change_basis}
 
 
@@ -118,6 +134,10 @@ class RevisionRequest(BaseModel):
     linked: bool = Field(
         ...,
         description="True: a person confirms newer replaces older. False: a person lifts or refuses that.",
+    )
+    reopen: bool = Field(
+        False,
+        description="With linked false: take the decision back, link or refusal, so the pair is asked about again.",
     )
 
     @model_validator(mode="after")
@@ -149,9 +169,8 @@ async def _linked_revision_response(
 ) -> dict[str, Any]:
     linked = {"superseded_by": newer.file_name, "superseded_by_id": newer.document_id}
     change = await _request_change_summary(older, newer, organization_id)
-    if change:
-        summarize = partial(set_document_change_summary, document_id=newer.document_id)
-        await asyncio.to_thread(summarize, collection_name, newer.file_name, change, older.file_name)
+    summarize = partial(set_document_change_summary, document_id=newer.document_id)
+    if change and await asyncio.to_thread(summarize, collection_name, newer.file_name, change, older.file_name):
         return {**linked, "change_summary": change, "change_basis": older.file_name}
     return {**linked, "change_summary": newer.change_summary, "change_basis": newer.change_basis}
 
@@ -182,7 +201,7 @@ async def put_revision_route(
         raise HTTPException(status_code=400, detail="A file cannot replace itself")
 
     if not request.linked:
-        return await _refuse_revision(collection_name, newer, older)
+        return await _lift_revision(collection_name, newer, older, reopen=request.reopen)
 
     link = partial(link_document_revision, older_id=older.document_id, newer_id=newer.document_id)
     outcome = await asyncio.to_thread(link, collection_name, older.file_name, newer.file_name)

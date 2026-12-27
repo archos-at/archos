@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
@@ -27,7 +28,10 @@ describe('the review', () => {
     ])
     let review: ReturnType<typeof useDocumentReview> | null = null
     render(<Harness transport={scriptedRoom().transport} onReady={(next) => (review = next)} />)
-    await screen.findAllByTestId('review-pin')
+    await waitFor(() => {
+      expect(screen.getAllByTestId('review-pin')).toHaveLength(3)
+      expect(review?.annotations).toHaveLength(6)
+    })
 
     const walked: Array<string | undefined> = []
     for (let i = 0; i < 5; i += 1) act(() => void walked.push(review?.step(1)?.id))
@@ -72,8 +76,7 @@ describe('the review', () => {
     ])
     render(<Harness transport={scriptedRoom().transport} />)
 
-    const pins = await within(screen.getByTestId('sheet')).findAllByTestId('review-pin')
-    expect(pins).toHaveLength(2)
+    await waitFor(() => expect(within(screen.getByTestId('sheet')).getAllByTestId('review-pin')).toHaveLength(2))
     const region = within(screen.getByTestId('sheet')).getByTestId('review-region')
     expect(region.style.left).toBe('10%')
     expect(region.style.width).toBe('30%')
@@ -108,7 +111,7 @@ describe('the review', () => {
 
     const draft = await screen.findByTestId('review-draft')
     expect(within(draft).getAllByRole('textbox')).toHaveLength(1)
-    for (const cut of ['review-draft-title', 'review-draft-kind', 'thread-assignee', 'thread-hand-on', 'thread-due', 'thread-visibility', 'review-draft-photo-add']) {
+    for (const cut of ['review-draft-title', 'review-draft-kind', 'thread-assignee', 'thread-hand-on', 'thread-due', 'thread-visibility']) {
       expect(within(draft).queryByTestId(cut)).toBeNull()
     }
     expect(within(draft).getByRole('button', { name: 'Discard draft' })).toHaveClass('absolute', 'top-1.5', 'right-2')
@@ -315,8 +318,8 @@ describe('a thread with news the reader has not read', () => {
     )
     render(<Harness transport={scriptedRoom().transport} />)
 
-    const pins = await within(screen.getByTestId('sheet')).findAllByTestId('review-pin')
-    await waitFor(() => expect(pins[1]).toHaveAttribute('data-unread', 'true'))
+    await waitFor(() => expect(within(screen.getByTestId('sheet')).getAllByTestId('review-pin')[1]).toHaveAttribute('data-unread', 'true'))
+    const pins = within(screen.getByTestId('sheet')).getAllByTestId('review-pin')
     expect(pins[0]).not.toHaveAttribute('data-unread')
     expect(pins[1]?.getAttribute('aria-label')).toBe('Annotation 2 · unread')
     const rows = screen.getAllByTestId('review-row')

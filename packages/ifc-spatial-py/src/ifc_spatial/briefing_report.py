@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 import hashlib
-from pathlib import Path
+from weakref import WeakKeyDictionary
 
 from ifc_spatial.briefing_blind_spots import find_blind_spots
-from ifc_spatial.briefing_constants import _HASHES
 from ifc_spatial.briefing_constants import DIALECT_SAMPLE_SIZE
 from ifc_spatial.briefing_constants import MAX_BLIND_SPOTS
 from ifc_spatial.briefing_constants import MAX_STOREYS
@@ -32,6 +31,7 @@ from ifc_spatial.briefing_text import _plural
 from ifc_spatial.briefing_text import _shorten
 from ifc_spatial.briefing_text import _wrap
 
+from .cache import hash_file
 from .model import SpatialModel
 
 
@@ -295,19 +295,15 @@ def _header(model: SpatialModel, field_name: str) -> str | None:
     return str(value).strip()
 
 
+_HASHES: WeakKeyDictionary[SpatialModel, str] = WeakKeyDictionary()
+
+
 def content_hash(model: SpatialModel) -> str:
-    path = Path(model.path)
+    known = _HASHES.get(model)
+    if known is not None:
+        return known
     try:
-        stat = path.stat()
+        _HASHES[model] = hash_file(model.path)
     except OSError:
         return hashlib.sha256(str(model.path).encode()).hexdigest()
-    key = (str(path), stat.st_size, stat.st_mtime_ns)
-    cached = _HASHES.get(key)
-    if cached is not None:
-        return cached
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    _HASHES[key] = digest.hexdigest()
-    return _HASHES[key]
+    return _HASHES[model]

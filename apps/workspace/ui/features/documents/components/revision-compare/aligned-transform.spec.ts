@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { parseRevisionVisualChanges } from '@/lib/documents/revision-compare-types'
 import { alignedTransform } from './compare-stage'

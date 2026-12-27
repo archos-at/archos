@@ -43,7 +43,7 @@ function FieldError({ className, ...props }: React.ComponentProps<'p'>): React.J
     <p
       data-slot="field-error"
       role="alert"
-      className={cn('min-h-[1lh] text-pretty text-xs font-medium text-destructive', className)}
+      className={cn('arrives min-h-[1lh] text-pretty text-xs font-medium text-destructive', className)}
       {...props}
     />
   )

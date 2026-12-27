@@ -25,8 +25,6 @@ import {
   RUN_STATUSES,
   TERMINAL_RUN_STATUSES,
   isTerminalRunStatus,
-  modernizeRunLedger,
-  runLedgerRequestSchema,
   type RunStep,
 } from './run-ledger-types'
 
@@ -378,6 +376,13 @@ describe('an ended ledger stays ended', () => {
     expect(finished.phases.every((entry) => entry.endedAt)).toBe(true)
   })
 
+  it('interrupts a run that never said it started, and takes its result', () => {
+    const interrupted = applyRunLedgerAppend(emptyRunLedger('run-1', T0), { status: 'interrupted' }, T1)
+    const finished = applyRunLedgerFinish(interrupted, { result: { filedAt: T2.toISOString(), reportMessageId: 'm-1' } }, T2)
+    expect(finished.status).toBe('interrupted')
+    expect(finished.result).toEqual({ filedAt: T2.toISOString(), reportMessageId: 'm-1' })
+  })
+
   it('lets a finished run become interrupted, the one move between two endings', () => {
     const done = finishRun(researching(), { filedAt: T1.toISOString() }, T1)
     expect(setRunStatus(done, 'interrupted', T2).status).toBe('interrupted')
@@ -411,43 +416,6 @@ describe('an ended ledger stays ended', () => {
   it('does not take a running ledger back to created', () => {
     const running = researching()
     expect(setRunStatus(running, 'created', T2)).toBe(running)
-  })
-})
-
-describe('a ledger stored before the English names', () => {
-  it('reads its statuses, phases and basis key in English', () => {
-    const ledger = sanitizeRunLedger(
-      wire({
-        status: 'fehlgeschlagen',
-        phases: [
-          { phase: 'planen', startedAt: '2026-09-16T08:00:00.000Z', endedAt: '2026-09-16T08:00:12.000Z' },
-          { phase: 'recherchieren', startedAt: '2026-09-16T08:00:12.000Z' },
-        ],
-        steps: [
-          {
-            id: 'runde-1',
-            phase: 'recherchieren',
-            intent: 'Brandschutz lesen',
-            startedAt: '2026-09-16T08:00:12.000Z',
-            docs: [],
-          },
-        ],
-        error: { reason: 'Zeitüberschreitung', completedBefore: ['planen'] },
-        grundlage: [{ name: 'a.pdf', loci: [] }],
-      })
-    )
-    expect(ledger?.status).toBe('failed')
-    expect(ledger?.phases.map((entry) => entry.phase)).toEqual(['planning', 'researching'])
-    expect(ledger?.steps[0]?.phase).toBe('researching')
-    expect(ledger?.error?.completedBefore).toEqual(['planning'])
-    expect(ledger?.basis?.map((doc) => doc.name)).toEqual(['a.pdf'])
-    expect(ledger).not.toHaveProperty('grundlage')
-  })
-
-  it('reads an append request from a worker that has not rolled yet', () => {
-    const request = modernizeRunLedger({ op: 'append', status: 'laeuft', phases: [{ phase: 'pruefen' }], grundlage: [] })
-    expect(request).toEqual({ op: 'append', status: 'running', phases: [{ phase: 'checking' }], basis: [] })
-    expect(runLedgerRequestSchema.safeParse(modernizeRunLedger({ op: 'append', status: 'wartet' })).success).toBe(true)
   })
 })
 

@@ -8,7 +8,8 @@ import { withTenant } from '@/lib/db/tenant-context'
 import type { RelationAnchor, TerritoryParent } from '@/lib/db/schema/knowledge-platform'
 import { TEXT_STATUSES, type BindingMode, type ConnectingFactor, type CoverageLevel, type KnowledgeWorkKind, type RelationEndType, type RelationTransition, type RelationType, type TerritoryKind, type TextStatus } from '../wire/vocab'
 import { recordReadable } from '../store/visibility'
-import { countryOf, walkSeeds } from './territory-chain'
+import { withTerritoryChain } from '../platform/territories'
+import { countryOf } from './territory-chain'
 import { MAX_ROUTE_DEPTH } from './resolve'
 import type { GraphEdition, GraphOwner, GraphRelation, GraphTerritory, GraphWork, KnowledgeGraph } from './graph'
 import type { BoundEdition, EditionBinding, EditionBindings } from '../context/resolve'
@@ -17,8 +18,6 @@ import { interpretedEditions } from '../context/interpretations'
 export const MAX_ROWS = 20_000
 
 const MAX_WALK_DEPTH = MAX_ROUTE_DEPTH + 2
-
-const MAX_TERRITORY_DEPTH = 16
 
 export interface LoadedGraph {
   graph: KnowledgeGraph
@@ -94,19 +93,7 @@ const firstCitationUrl = sql`kr.provenance -> 'citations' -> 0 ->> 'url'`
 const readable = (organizationId: string) => recordReadable('r', organizationId)
 
 async function territoriesOn(organizationId: string, leafId: string): Promise<TerritoryRow[]> {
-  return getDb().execute<TerritoryRow>(sql`
-    WITH RECURSIVE chain(id, depth) AS (
-      SELECT unnest(${sqlTextArray(walkSeeds(leafId))}), 0
-      UNION
-      SELECT p.id, c.depth + 1
-      FROM chain c
-      JOIN knowledge_records r ON r.id = c.id AND r.organization_id IS NULL AND r.type = 'territory' AND r.head_revision_id IS NOT NULL
-      JOIN knowledge_territory_revisions t ON t.revision_id = r.head_revision_id
-      CROSS JOIN LATERAL (
-        SELECT d ->> 'id' AS id FROM jsonb_array_elements(t.parents) AS d
-      ) p
-      WHERE c.depth < ${MAX_TERRITORY_DEPTH}
-    )
+  return getDb().execute<TerritoryRow>(sql`${withTerritoryChain(organizationId, leafId)}
     SELECT r.id, t.kind, t.name, t.parents, t.valid_from, t.valid_to, t.coverage_level, t.municipal_law
     FROM knowledge_records r JOIN knowledge_territory_revisions t ON t.revision_id = r.head_revision_id
     WHERE r.organization_id IS NULL AND r.type = 'territory' AND r.id IN (SELECT id FROM chain)
@@ -150,9 +137,7 @@ async function worksFor(organizationId: string, chain: readonly string[], named:
 async function editionsOf(organizationId: string, workIds: readonly string[]): Promise<EditionRow[]> {
   return getDb().execute<EditionRow>(sql`
     SELECT r.id, r.organization_id, e.work_id, e.label, e.issued_on, e.in_force_from, e.in_force_to,
-      (SELECT array_agg(m.corpus_file ORDER BY m.corpus_file)
-         FROM knowledge_records mr JOIN knowledge_manifestation_revisions m ON m.revision_id = mr.head_revision_id
-         WHERE mr.organization_id IS NULL AND m.edition_id = r.id AND m.corpus_file IS NOT NULL) AS corpus_files,
+      ${editionCorpusFiles} AS corpus_files,
       -- The page a platform manifestation of it cites first: where a person opens the text (ADR-0178).
       (SELECT kr.provenance -> 'citations' -> 0 ->> 'url'
          FROM knowledge_records mr JOIN knowledge_manifestation_revisions m ON m.revision_id = mr.head_revision_id
@@ -388,10 +373,7 @@ async function commentaryEditions(organizationId: string, bound: readonly string
 async function siblingEditions(organizationId: string, bound: readonly string[]): Promise<BoundEditionRow[]> {
   return getDb().execute<BoundEditionRow>(sql`
     SELECT r.id, e.label, e.work_id, w.identifiers ->> 'designation' AS designation, w.title,
-      COALESCE(e.in_force_from, e.issued_on) AS day,
-      (SELECT array_agg(m.corpus_file ORDER BY m.corpus_file)
-         FROM knowledge_records mr JOIN knowledge_manifestation_revisions m ON m.revision_id = mr.head_revision_id
-         WHERE mr.organization_id IS NULL AND m.edition_id = r.id AND m.corpus_file IS NOT NULL) AS corpus_files
+      COALESCE(e.in_force_from, e.issued_on) AS day, ${editionCorpusFiles} AS corpus_files
     FROM knowledge_records r JOIN knowledge_edition_revisions e ON e.revision_id = r.head_revision_id
     JOIN knowledge_records wr ON wr.id = e.work_id
     JOIN knowledge_work_revisions w ON w.revision_id = wr.head_revision_id

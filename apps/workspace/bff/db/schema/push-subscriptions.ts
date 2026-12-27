@@ -21,4 +21,3 @@ export const pushSubscriptions = pgTable(
 )
 
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect
-export type NewPushSubscription = typeof pushSubscriptions.$inferInsert

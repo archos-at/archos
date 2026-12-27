@@ -37,7 +37,7 @@ export function FollowLine({ follow, onFollow }: { follow: boolean; onFollow: (f
         <TooltipTrigger asChild>
           <button
             type="button"
-            className="hover:text-foreground touch-target inline-flex size-4 items-center justify-center rounded-inline align-[-3px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60"
+            className="hover:text-foreground touch-target inline-flex size-4 items-center justify-center rounded-inline align-[-3px] transition-colors focus-visible:ring-2 focus-visible:ring-ring/60"
             aria-label={explain}
             data-testid="filing-follow-explain"
           >

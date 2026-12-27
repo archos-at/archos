@@ -8,11 +8,9 @@ vi.mock('@/lib/base-knowledge/context/corpus-countries', () => ({ corpusCountrie
 vi.mock('@/lib/base-knowledge/context/service', () => ({ contextForPage: vi.fn(async () => ({ retrieval: { countries: ['AT'] } })) }))
 vi.mock('@/lib/db', () => ({ getDb: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
-vi.mock('@/lib/conversations/restricted-use', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/conversations/restricted-use')>()),
-  peopleWhoMayRead: vi.fn(async (_org: string, _id: string, userIds: readonly string[]) => new Set(userIds)),
-  lockedConversationIds: vi.fn(async () => new Set<string>()),
-}))
+vi.mock('@/lib/conversations/restricted-use', async (importOriginal) =>
+  (await import('@/test-utils/restricted-use')).openRestrictedUse(await importOriginal<typeof import('@/lib/conversations/restricted-use')>()),
+)
 
 vi.mock('@/lib/conversations/repository', () => ({ findConversationTenancy: vi.fn(), personalConversationHidden: vi.fn(async () => false) }))
 vi.mock('@/lib/sharing/repository', () => ({ findGrantForSubject: vi.fn() }))

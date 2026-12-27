@@ -7,12 +7,12 @@ from typing import Literal
 
 from agent.common import turn_status
 from agent.common.door_operations import as_handled
-from agent.common.estate_paths import reaches_scratch
+from agent.common.estate_paths import reaches_platform_files
 from agent.common.source_kinds import canonical_shelf_value
 from agent.common.status_keys import KEY_CITATIONS
+from agent.common.status_keys import KEY_DOCUMENTS_AND_OPEN_WORK
 from agent.common.status_keys import KEY_DOCUMENTS_PREFIX
 from agent.common.status_keys import KEY_DOCUMENTS_WAITING
-from agent.common.status_keys import KEY_ESCALATION
 from agent.common.status_keys import KEY_REPAIR
 from agent.common.status_keys import KEY_RETRIEVAL_PLAIN
 from agent.common.status_keys import KEY_RETRIEVAL_REQUERY
@@ -22,7 +22,6 @@ from agent.common.tool_calls import CHECKPOINT_FROM_NONE
 from agent.common.tool_calls import LOCATOR_TOOL_BASENAMES
 from agent.common.tool_calls import action_status_key
 from agent.common.tool_calls import call_corpus
-from agent.common.tool_calls import is_skill_read
 from agent.common.tool_calls import locator_line
 from agent.common.tool_calls import query_text
 from agent.common.tool_calls import resolve_conclusion
@@ -34,9 +33,9 @@ from agent.common.turn_status import STATUS_STEP_PREFIX
 from agent.common.turn_status import clip
 from agent.common.turn_status import current_retrieval_round
 from agent.common.turn_status import status_step
-from agent.common.wire_v2 import LookStep
-from agent.common.wire_v2 import RetrievalStep
-from agent.common.wire_v2 import StatusStep
+from agent.common.wire_steps import LookStep
+from agent.common.wire_steps import RetrievalStep
+from agent.common.wire_steps import StatusStep
 
 logger = logging.getLogger(__name__)
 
@@ -50,16 +49,19 @@ _SHELF_IDS = {
 _SHELF_SEVERAL = "several"
 
 
-def documents_loading_step(shelves: list[str] | None = None) -> StatusStep | None:
+def turn_setup_step(shelves: list[str] | None = None, *, reads_open_work: bool = False) -> StatusStep | None:
+    given = [str(shelf) for shelf in shelves or ()]
+    if reads_open_work:
+        return status_step("documents", KEY_DOCUMENTS_AND_OPEN_WORK, shelves=given)
     named: list[str] = []
-    for shelf in shelves or ():
-        shelf_id = _SHELF_IDS.get(canonical_shelf_value(str(shelf)))
+    for shelf in given:
+        shelf_id = _SHELF_IDS.get(canonical_shelf_value(shelf))
         if shelf_id and shelf_id not in named:
             named.append(shelf_id)
     if not named:
         return None
     where = named[0] if len(named) == 1 else _SHELF_SEVERAL
-    return status_step("documents", f"{KEY_DOCUMENTS_PREFIX}{where}", shelves=[str(shelf) for shelf in shelves or ()])
+    return status_step("documents", f"{KEY_DOCUMENTS_PREFIX}{where}", shelves=given)
 
 
 SUBJECT_DOCUMENT_SLOT = "documents:subject"
@@ -78,6 +80,7 @@ SUBJECT_NOT_STORED = "not_stored"
 
 
 SUBJECT_ABSENT = "absent"
+SUBJECT_EDITED = "edited"
 
 
 def subject_document_step(
@@ -112,7 +115,7 @@ def _describe_calls(calls: list[dict[str, Any]]) -> dict[str, Any]:
     for given in calls:
         call = as_handled(given)
         base = tool_basename(str(call.get("name") or ""))
-        if not base or is_skill_read(call) or reaches_scratch(base, call.get("args")):
+        if not base or reaches_platform_files(base, call.get("args")):
             continue
         tools.append(base)
         corpus = call_corpus(base, call.get("args"))
@@ -156,7 +159,7 @@ def record_round_announcement(
     if not batch:
         return None
     described = _describe_calls(batch)
-    if not described["corpora"]:
+    if described["key"] is None:
         return None
     reason_text, _conclusion_source = resolve_conclusion(batch, conclusion)
     announcement: dict[str, Any] = {
@@ -171,6 +174,9 @@ def record_round_announcement(
     if reason is not None:
         announcement["reason"] = reason
     return announcement
+
+
+ACTION_SLOT_PREFIX = "action:"
 
 
 def emit_retrieval(
@@ -194,8 +200,8 @@ def emit_retrieval(
 
     reason_text, conclusion_source = resolve_conclusion(calls, conclusion)
     reason = clip(reason_text, MAX_REASON_CHARS) or None
+    turn_status.stamp_retrieval_round(round_index)
     if corpora:
-        turn_status.stamp_retrieval_round(round_index)
         turn_status.emit_step(
             RetrievalStep(
                 id=f"{STATUS_STEP_PREFIX}retrieval:{round_index}",
@@ -209,9 +215,10 @@ def emit_retrieval(
         )
         emit_checkpoint(round_index=round_index, has_conclusion=reason is not None, source=conclusion_source)
         return True
-    slot = f"action:{key.rsplit('.', 1)[-1]}"
-    turn_status.emit_status(slot, key, values=values, tools=tools, reason=reason)
-    return False
+    turn_status.emit_status(
+        f"{ACTION_SLOT_PREFIX}{round_index}", key, values=values, tools=tools, reason=reason, round=round_index
+    )
+    return True
 
 
 LOOK_STEP_PREFIX = "look:"
@@ -273,11 +280,6 @@ def emit_citation_check(*, source_count: int | None = None) -> None:
 
 def emit_answer_repair(*, quotes: int) -> None:
     turn_status.emit_status("repair", KEY_REPAIR, quotesFailed=quotes)
-
-
-def emit_escalation(reason: str | None = None) -> None:
-    reason_text = " ".join(str(reason).split()) if reason else ""
-    turn_status.emit_status("escalation", KEY_ESCALATION, reason=clip(reason_text, MAX_REASON_CHARS) or None)
 
 
 def emit_synthesis() -> None:

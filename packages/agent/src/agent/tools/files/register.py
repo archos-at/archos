@@ -31,12 +31,12 @@ from nat.plugin_api import register_function
 logger = logging.getLogger(__name__)
 
 _PROPOSED = (
-    "A proposal was shown as a card. NOTHING has been changed YET — "
-    "do not say it is done; the user decides on the card."
+    "A proposal was shown with your answer. NOTHING has been changed YET — "
+    "do not say it is done; the person decides on the proposal."
 )
 
 _NOT_PROPOSED = (
-    "Error: The proposal could not be created (no card channel, or the server did not accept it), "
+    "Error: The proposal could not be created (it could not be shown, or the server did not accept it), "
     "so nobody can accept anything. Nothing was changed. Say so; the person can make the change "
     "themselves in the project files or ask you to propose it again. "
     "Do not retry in this turn."
@@ -100,7 +100,7 @@ async def _move(document: str, target_folder: str, reason: str = "") -> str:
     resolved = _document(document)
     if isinstance(resolved, str):
         return resolved
-    folder = resolve_folder(target_folder, proposed=resolved.source == "project")
+    folder = resolve_folder(target_folder, resolved.source, proposed=resolved.source == "project")
     if isinstance(folder, Refusal):
         return folder.message
     if folder == resolved.folder_path:
@@ -119,7 +119,7 @@ async def _move(document: str, target_folder: str, reason: str = "") -> str:
     title = (
         f"Verschieben nach „{folder}“" if folder else "Auf die oberste Ebene verschieben"
     )  # card title: shown to the person
-    new_folder = folder if is_proposed(folder) else None
+    new_folder = folder if resolved.source == "project" and is_proposed(folder) else None
     if not await propose_file_operation(operation="move", title=title, item=item, new_folder=new_folder):
         return _NOT_PROPOSED
     made = " Accepting it also makes the proposed folder, if that card was not accepted first." if new_folder else ""
@@ -170,11 +170,11 @@ async def _create_folder(name: str, parent: str, reason: str = "") -> str:
     if len(folder_name) > _FOLDER_NAME_MAX:
         return f"Error: Folder names are limited to {_FOLDER_NAME_MAX} characters. Shorten it."
 
-    parent_path = resolve_folder(parent, proposed=False)
+    parent_path = resolve_folder(parent, "project", proposed=False)
     if isinstance(parent_path, Refusal):
         return parent_path.message
     full = f"{parent_path}/{folder_name}" if parent_path else folder_name
-    if full.casefold() in {folder.casefold() for folder in known_folders()}:
+    if full.casefold() in {folder.casefold() for folder in known_folders("project")}:
         return f"The folder „{full}“ already exists. No proposal needed; you can move files into it directly."
     if full.casefold() in {folder.casefold() for folder in proposed_folders()}:
         return f"The folder „{full}“ is already proposed in this turn. No second proposal; move files into it."
@@ -201,7 +201,7 @@ async def _assign(document: str, member: str, reason: str = "") -> str:
 
 
 _DESCRIPTION = (
-    "Proposes one change to the project's files as a card the person accepts or dismisses; nothing changes until "
+    "Proposes one change to the project's files, which the person accepts or dismisses; nothing changes until "
     "they accept, and then it runs in their session. Propose only what the person asked for („leg die "
     "Einreichunterlagen in einen Ordner“, „benenn das um“, „gib das Anna“) or a name that is demonstrably wrong. "
     "One call is one change; several files are several calls.\n"
@@ -214,7 +214,7 @@ _DESCRIPTION = (
     "Files can be moved into it in the same turn; accepting such a move makes the folder too.\n"
     "- `assign`: `document` to `member`, taken over exactly as the person named them (name or email) and resolved "
     "against the project members on acceptance; only someone the person named, not one you inferred.\n"
-    "`reason`: one sentence of at most 200 characters, shown on the card and kept with the decision for later "
+    "`reason`: one sentence of at most 200 characters, shown in the proposal and kept with the decision for later "
     "turns: why exactly this change („gehört zum Bescheid vom 12. März“), resting only on the file name, its "
     "content or the conversation.\n"
     "`document`: the file name as the inventory or a listing shows it; for two files of one name, its folder path "

@@ -1,7 +1,7 @@
 import { BACK_PARAM } from '@/features/documents/lib/open-review'
-import { capturePosthog, type PostHogEvent } from '@/lib/analytics/posthog'
+import { capturePosthog } from '@/lib/analytics/posthog'
 import type { DocumentFilters, DocumentHit, SearchBody, SearchHit, SearchKind, SearchResponse, SearchScopeQuery, SuggestDimension } from '@/lib/search/search-wire'
-import type { SearchSurface } from './search-surface'
+import { scopeKind, type SearchSurface } from './search-surface'
 
 export type SearchTelemetrySurface = 'palette' | 'page' | 'shelf' | 'composer'
 
@@ -9,7 +9,7 @@ export function telemetrySurface(surface: SearchSurface): SearchTelemetrySurface
   return surface.kind === 'office' ? 'page' : 'shelf'
 }
 
-export const SEARCH_SETTLE_MS = 1000
+const SEARCH_SETTLE_MS = 1000
 
 export interface ServerTiming {
   sqlMs: number | null
@@ -137,62 +137,40 @@ export function findHitByHref(
   return null
 }
 
-export interface SearchTrackerOptions {
-  capture?: (event: PostHogEvent, properties: Properties) => void
-  settleMs?: number
-  now?: () => number
-  setTimer?: (run: () => void, ms: number) => unknown
-  clearTimer?: (timer: unknown) => void
-}
-
 export class SearchTracker {
-  private pending: { issued: IssuedSearch; searchId: string; timer: unknown } | null = null
+  private pending: { issued: IssuedSearch; searchId: string; timer: ReturnType<typeof setTimeout> } | null = null
   private issuedAt: number | null = null
   private searchId: string | null = null
-  private readonly capture: NonNullable<SearchTrackerOptions['capture']>
-  private readonly settleMs: number
-  private readonly now: () => number
-  private readonly setTimer: NonNullable<SearchTrackerOptions['setTimer']>
-  private readonly clearTimer: NonNullable<SearchTrackerOptions['clearTimer']>
 
-  constructor(
-    private readonly surface: SearchTelemetrySurface,
-    options: SearchTrackerOptions = {}
-  ) {
-    this.capture = options.capture ?? capturePosthog
-    this.settleMs = options.settleMs ?? SEARCH_SETTLE_MS
-    this.now = options.now ?? (() => performance.now())
-    this.setTimer = options.setTimer ?? ((run, ms) => setTimeout(run, ms))
-    this.clearTimer = options.clearTimer ?? ((timer) => clearTimeout(timer as ReturnType<typeof setTimeout>))
-  }
+  constructor(private readonly surface: SearchTelemetrySurface) {}
 
   answered(issued: IssuedSearch): void {
-    if (this.pending) this.clearTimer(this.pending.timer)
-    this.issuedAt = this.now()
+    if (this.pending) clearTimeout(this.pending.timer)
+    this.issuedAt = performance.now()
     this.searchId = newSearchId()
-    this.pending = { issued, searchId: this.searchId, timer: this.setTimer(() => this.flush(), this.settleMs) }
+    this.pending = { issued, searchId: this.searchId, timer: setTimeout(() => this.flush(), SEARCH_SETTLE_MS) }
   }
 
   opened(hit: SearchHit, rank: number): void {
     this.flush()
-    this.capture('search_result_opened', searchResultOpenedProperties(this.surface, hit, rank, this.issuedAt === null ? null : this.now() - this.issuedAt, this.searchId))
+    capturePosthog('search_result_opened', searchResultOpenedProperties(this.surface, hit, rank, this.issuedAt === null ? null : performance.now() - this.issuedAt, this.searchId))
   }
 
   flush(): void {
     if (!this.pending) return
-    this.clearTimer(this.pending.timer)
+    clearTimeout(this.pending.timer)
     const { issued, searchId } = this.pending
     this.pending = null
-    this.capture('search_issued', searchIssuedProperties(this.surface, issued, searchId))
+    capturePosthog('search_issued', searchIssuedProperties(this.surface, issued, searchId))
   }
 }
 
-export function captureRefinements(before: readonly string[], after: readonly string[], capture: SearchTrackerOptions['capture'] = capturePosthog): void {
-  for (const refinement of refinements(before, after)) capture('search_refined', refinement)
+export function captureRefinements(before: readonly string[], after: readonly string[]): void {
+  for (const refinement of refinements(before, after)) capturePosthog('search_refined', refinement)
 }
 
 export function savedSearchProperties(item: { shared: boolean; scope: SearchScopeQuery }): Properties {
-  return { shared: item.shared, scope: item.scope.scope ?? (item.scope.projectId ? 'project' : 'office') }
+  return { shared: item.shared, scope: scopeKind(item.scope) }
 }
 
 export function captureSavedSearchRun(item: { shared: boolean; scope: SearchScopeQuery }): void {

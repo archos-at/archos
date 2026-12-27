@@ -45,36 +45,3 @@ export interface PlatformDirective {
   authorities: string[]
   verdict: Exclude<PlatformDirectiveVerdict, { verdict: 'excluded' }>
 }
-
-export interface PlatformKnowledge {
-  listedNotHeld(organizationId: string, held: readonly string[]): Promise<ListedEdition[]>
-  isReleased(organizationId: string, revisionId: string): Promise<boolean>
-  directivesFor(organizationId: string, territoryId: string | null): Promise<PlatformDirective[]>
-}
-
-export const STUB_PLATFORM_KNOWLEDGE: PlatformKnowledge = {
-  listedNotHeld: async () => [],
-  isReleased: async () => false,
-  directivesFor: async () => [],
-}
-
-const RECORDS: PlatformKnowledge = {
-  listedNotHeld: async (organizationId, held) =>
-    (await import('./platform/office-read')).PLATFORM_RECORDS_KNOWLEDGE.listedNotHeld(organizationId, held),
-  isReleased: async (organizationId, revisionId) =>
-    (await import('./platform/office-read')).PLATFORM_RECORDS_KNOWLEDGE.isReleased(organizationId, revisionId),
-  directivesFor: async (organizationId, territoryId) =>
-    (await import('./platform/office-read')).PLATFORM_RECORDS_KNOWLEDGE.directivesFor(organizationId, territoryId),
-}
-
-let current: PlatformKnowledge = RECORDS
-
-export function platformKnowledge(): PlatformKnowledge {
-  return current
-}
-
-export function usePlatformKnowledge(next: PlatformKnowledge): PlatformKnowledge {
-  const previous = current
-  current = next
-  return previous
-}

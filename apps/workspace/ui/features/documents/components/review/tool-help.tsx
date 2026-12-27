@@ -1,5 +1,6 @@
 'use client'
 
+import { typing } from '@/components/ui/typing-target'
 import { useEffect, useState, type JSX, type ReactNode } from 'react'
 import { CircleHelp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -109,10 +110,6 @@ function Picture({ picture }: { picture: HelpPicture }): JSX.Element {
 export type HelpPlace = 'bar' | 'rail'
 
 const BADGE = 'relative size-5 rounded-full text-[11px] font-semibold after:absolute after:-inset-2.5 pointer-coarse:size-7'
-
-const typing = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 
 /** A tool's "?": in a bar a glyph beside its word, beside the rail a small disc; each gesture as a picture with a line, the keys below; "?" opens it too. */
 export function ToolHelp({

@@ -2,7 +2,8 @@ import type { RoomPageView, RoomTotals, RoomUse, RoomView } from './wire'
 
 const OUTDOOR_USES: ReadonlySet<RoomUse | null> = new Set<RoomUse | null>(['balcony', 'terrace', 'outside'])
 const OUTDOOR_NAME = /balkon|loggia|terrass|balcon|terrace/i
-const PRINTED_AREA = /(\d{1,3}(?:\.\d{3})+|\d{1,5})[.,](\d{1,3})\s?(?:m²|m2|qm)/i
+const PRINTED_AREA =
+  /(?<!\d)(?<!\d[.,'’])(\d{1,3}(?:[.'’ \u00a0\u202f]\d{3})+|\d{1,5})[.,](\d{1,3})\s?(?:m²|m2|qm)/i
 const SAME = 1e-9
 
 export interface PrintedArea {
@@ -18,7 +19,13 @@ export function outdoor(room: Pick<RoomView, 'use' | 'name'>): boolean {
 
 export function printedArea(room: Pick<RoomView, 'printedArea'>): PrintedArea | null {
   const found = room.printedArea ? PRINTED_AREA.exec(room.printedArea) : null
-  return found ? { value: Number(`${found[1].replaceAll('.', '')}.${found[2]}`), resolution: 10 ** -found[2].length } : null
+  if (!found) return null
+  const [text, whole, decimals] = found
+  // Read two ways, so not read: "Büro 1 105,23" (room 1 or a thousand), "1.250" (a thousand or three decimals).
+  const spaced = whole.includes(' ') && /[\p{L}\p{N}]\s*$/u.test(found.input.slice(0, found.index))
+  const dotted = whole.length === 1 && decimals.length === 3 && text[1] === '.'
+  if (spaced || dotted) return null
+  return { value: Number(`${whole.replace(/\D/g, '')}.${decimals}`), resolution: 10 ** -decimals.length }
 }
 
 export function stampAgrees(area: number, stamp: PrintedArea): boolean {

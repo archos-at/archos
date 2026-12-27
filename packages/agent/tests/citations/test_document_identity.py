@@ -203,7 +203,7 @@ class TestTwoCallsEachFindingOneOfTwoDocumentsOfOneName:
 
     def test_the_turn_inventory_keys_each_by_its_folder_though_no_block_held_both(self):
         from agent.knowledge import AvailableDocument
-        from agent.knowledge.inventory import set_turn_documents
+        from agent.knowledge.turn_inventory import set_turn_documents
 
         set_turn_documents(
             [

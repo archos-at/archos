@@ -1,5 +1,6 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { RevisionRequestError, requestRevisionLink, setRevisionLink } from './revision-request'
+import { RevisionRequestError, requestRevisionLink } from './revision-request'
 
 const mockFetch = vi.fn()
 const FACTS = {
@@ -19,7 +20,7 @@ describe('revision-request', () => {
   it('PUTs the older document and the flag to the newer one’s route', async () => {
     mockFetch.mockResolvedValue(new Response(JSON.stringify({ id: 'doc-b', revision: FACTS, older: { id: 'doc-a', revision: null } })))
 
-    const facts = await setRevisionLink('doc-b', 'doc-a', true)
+    const { newer: facts } = await requestRevisionLink('doc-b', 'doc-a', true)
 
     expect(facts).toEqual(FACTS)
     expect(mockFetch).toHaveBeenCalledWith('/api/documents/doc-b/revision', {
@@ -38,13 +39,13 @@ describe('revision-request', () => {
   it('throws the status of a refusal', async () => {
     mockFetch.mockResolvedValue(new Response('{}', { status: 403 }))
 
-    await expect(setRevisionLink('doc-b', 'doc-a', true)).rejects.toMatchObject({ name: 'RevisionRequestError', status: 403 })
+    await expect(requestRevisionLink('doc-b', 'doc-a', true)).rejects.toMatchObject({ name: 'RevisionRequestError', status: 403 })
   })
 
   it('throws status 0 when nothing answered', async () => {
     mockFetch.mockRejectedValue(new TypeError('network'))
 
-    const error = await setRevisionLink('doc-b', 'doc-a', true).catch((e: unknown) => e)
+    const error = await requestRevisionLink('doc-b', 'doc-a', true).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(RevisionRequestError)
     expect((error as RevisionRequestError).status).toBe(0)
   })

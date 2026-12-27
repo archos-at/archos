@@ -9,8 +9,7 @@
  * real MCP door handler (`createAgentDoorHandler`), the real catalog, the real
  * dispatcher and the real route handlers, against a REAL Postgres:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/agent-api/onboarding-door.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/agent-api/onboarding-door.integration.spec.ts
  *
  * Faked, because they are outside the door: WorkOS (the platform organization
  * and the operator's permissions), the platform's feature flag, the audit trail,
@@ -345,10 +344,11 @@ describe.skipIf(!url)('an operator’s agent onboards AT-9 through the platform 
   })
 
   it('puts a platform skill’s publish behind the person’s yes as well', async () => {
-    const created = await door(expert, 'platform-skill-create', {
-      body: { name: `onboarding-check-${RUN}`, description: 'A skill the spec drafts.', body: 'Do the thing.', published: true },
-    })
-    expect(created.problem).toMatchObject({ status: 403, code: 'PERSON_DECISION_REQUIRED' })
+    const create = { body: { name: `onboarding-check-${RUN}`, description: 'A skill the spec drafts.', body: 'Do the thing.', published: true } }
+    const declined = await door(expert, 'platform-skill-create', create, { person: 'no' })
+    expect(declined.body).toMatchObject({ decision: 'declined', changed: false })
+    const unasked = await door(expert, 'platform-skill-create', create, { elicits: false })
+    expect(unasked.problem).toMatchObject({ status: 403, code: 'PERSON_DECISION_REQUIRED' })
     const update = await door(expert, 'platform-skill-update', { params: { skillId: 'any' }, body: { published: true } }, { elicits: false })
     expect(update.body).toMatchObject({ decision: 'person_required', changed: false })
 

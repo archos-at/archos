@@ -89,7 +89,8 @@ import {
   type ProjectFolderRow,
 } from '@/lib/projects/folder-service'
 import { onProposalDecided } from '@/lib/proposals/attention'
-import { applyProposal, getProposal, listOpenProposals, ProposalRequestError } from '@/lib/proposals/client'
+import { RequestError } from '@/lib/api/json-client'
+import { applyProposal, getProposal, listOpenProposals } from '@/lib/proposals/client'
 import {
   claimProposedChange,
   deleteUndecidedProposedChange,
@@ -182,8 +183,10 @@ beforeEach(() => {
     [OFFICE_SHELF, row(OFFICE_SHELF, { projectId: null, scope: 'office_shelf', payload: OFFICE_SHELF_MOVE })],
   ])
   vi.mocked(findProposedChange).mockImplementation(async (_org, id) => store.get(id) ?? null)
-  vi.mocked(listShelfProposals).mockImplementation(async (_org, shelf) =>
-    [...store.values()].filter((entry) => (shelf.scope === 'project' ? entry.projectId === shelf.projectId : entry.scope === shelf.scope))
+  vi.mocked(listShelfProposals).mockImplementation(async (_org, shelves) =>
+    [...store.values()].filter((entry) =>
+      shelves.some((shelf) => (shelf.scope === 'project' ? entry.projectId === shelf.projectId : entry.scope === shelf.scope))
+    )
   )
   vi.mocked(claimProposedChange).mockImplementation(async (_org, id, userId) => {
     const current = store.get(id)
@@ -222,7 +225,7 @@ describe('GET /api/proposals', () => {
       { id: 'doc_1', name: 'MA37_Bescheid.pdf' },
       { id: 'doc_2', name: 'Stellungnahme.pdf' },
     ])
-    expect(listShelfProposals).toHaveBeenCalledWith('org_1', { scope: 'project', projectId: PROJECT }, {
+    expect(listShelfProposals).toHaveBeenCalledWith('org_1', [{ scope: 'project', projectId: PROJECT }], {
       statuses: ['proposed'],
       kind: undefined,
       after: undefined,
@@ -245,8 +248,7 @@ describe('GET /api/proposals', () => {
     expect((await listOpenProposals({ shelf: 'office_shelf' }, run)).proposals[0].proposal.canDecide).toBe(true)
   })
 
-  it('refuses a query that names no shelf, or two', async () => {
-    expect((await run('/api/proposals')).status).toBe(400)
+  it('refuses a query that names two shelves, or one it does not know', async () => {
     expect((await run(`/api/proposals?projectId=${PROJECT}&shelf=archiv`)).status).toBe(400)
     expect((await run(`/api/proposals?projectId=${PROJECT}&shelf=organization`)).status).toBe(400)
     expect((await run('/api/proposals?shelf=project')).status).toBe(400)
@@ -255,7 +257,7 @@ describe('GET /api/proposals', () => {
   it('lists the organization’s shelf (0176), which has no project either', async () => {
     const res = await run('/api/proposals?shelf=organization')
     expect(res.status).toBe(200)
-    expect(listShelfProposals).toHaveBeenCalledWith('org_1', { scope: 'organization' }, expect.objectContaining({ statuses: ['proposed'] }))
+    expect(listShelfProposals).toHaveBeenCalledWith('org_1', [{ scope: 'organization' }], expect.objectContaining({ statuses: ['proposed'] }))
   })
 })
 
@@ -263,7 +265,7 @@ describe('a proposal no conversation made', () => {
   it('is read through its documents: one the reader cannot resolve is a 404', async () => {
     expect((await getProposal(FILING, run)).proposal.id).toBe(FILING)
     vi.mocked(resolveProjectDocumentsByName).mockResolvedValue([])
-    await expect(getProposal(FILING, run)).rejects.toBeInstanceOf(ProposalRequestError)
+    await expect(getProposal(FILING, run)).rejects.toBeInstanceOf(RequestError)
     await expect(getProposal(FILING, run)).rejects.toMatchObject({ status: 404 })
   })
 

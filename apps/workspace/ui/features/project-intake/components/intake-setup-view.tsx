@@ -2,8 +2,9 @@
 
 import type { JSX, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { Info, RefreshCw, TriangleAlert } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
@@ -12,21 +13,25 @@ import {
   useWindowDragGuard,
 } from '@/features/documents/components/file-drop-overlay'
 import { useFileDragDrop, type DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
+import { isFolderUpload } from '@/features/documents'
 import type { FilingFolderSuggestion } from '@/features/documents/lib/filing-suggestions'
 import { useTranslations, type Translator } from '@/i18n'
 import { intakeShellCopy } from '@/i18n/namespaces/intake-shell'
 import { projectIntakeCopy } from '@/i18n/namespaces/project-intake'
-import type { IntakeDecision, IntakeView } from '@/lib/project-intake/types'
+import type { IntakeDecision, IntakeStart, IntakeView } from '@/lib/project-intake/types'
 import type { ChangeBuilding } from './profile/buildings-card'
 import { usePressed } from '../hooks/use-pressed'
 import { CompletedNote } from './completed-note'
 import { EvidenceProjectContext } from './evidence-chips'
-import { SetupBar, SetupFooter, StepFooterProvider, useStepFooterChannel } from './setup-frame'
+import { DoneFooter, DoneStep } from './done/done-step'
+import { projectChatHref } from './reading/reading-chat-band'
+import { SetupClose, SetupFooter, SetupHeader, SetupRail, StepFooterProvider, useStepFooterChannel } from './setup-frame'
 import { FilingStep } from './steps/filing-step'
 import { ProfileStep } from './steps/profile-step'
 import { ProjectStep } from './steps/project-step'
 import type { ParticipantsClient } from '@/lib/projects/participants-client'
 import { QuestionsStep } from './steps/questions-step'
+import type { Arrival as ArrivedFiles } from '../lib/arrived-files'
 import { questionRound } from '../lib/question-round'
 import { ReadingStep } from './steps/reading-step'
 import {
@@ -45,7 +50,10 @@ export interface IntakeSetupViewProps {
   stale: boolean
   canUpload: boolean
   uploading: boolean
+  uploadsFailed?: boolean
+  processing?: boolean
   onFiles: (files: File[], info?: DropInfo) => void
+  droppedFolder?: File[] | null
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
   onChangeBuilding: ChangeBuilding
   onReread: () => void | Promise<void>
@@ -53,11 +61,15 @@ export interface IntakeSetupViewProps {
   onRetry: () => void
   onRefresh?: () => Promise<void>
   filing?: { entries: readonly FilingFolderSuggestion[]; onSettled: () => void }
+  /** The files on their way: beside the progress while they upload, above the step otherwise. */
+  tray?: ReactNode
+  arrival?: ArrivedFiles
   children?: ReactNode
   participantsClient?: ParticipantsClient
   onStepShown?: (step: SetupStepId) => void
   heldStep?: SetupStepId
   onLeave?: () => void
+  onAsk?: (question: string) => void
 }
 
 export const SETUP_STEP_PARAM = 'setup'
@@ -78,13 +90,13 @@ export function defaultSetupStep(view: IntakeView): SetupStepId {
   if (view.status === 'completed') return 'profile'
   if (hasNoDocuments(view)) return 'filing'
   if (view.status !== 'ready' && hasFoundNothing(view)) return 'reading'
-  if (questionRound(view).openIds.length > 0) return 'questions'
+  if (questionRound(view).entries.length > 0) return 'questions'
   return 'profile'
 }
 
 export function setupStepSummaries(view: IntakeView, tShell: Translator): SetupStepSummary[] {
   const { counts } = view
-  const total = counts.documentsRead + counts.unreadDocuments
+  const total = counts.documentsRead + counts.unreadDocuments + (counts.filedUnread ?? 0)
   const finished = view.status === 'completed'
   const readingNote = (): string | undefined => {
     if (view.status === 'reading') {
@@ -94,7 +106,7 @@ export function setupStepSummaries(view: IntakeView, tShell: Translator): SetupS
     if (view.status === 'failed') return tShell('notes.failed')
     return counts.documentsRead > 0 ? tShell('notes.read', { count: counts.documentsRead }) : undefined
   }
-  const openQuestions = finished ? 0 : questionRound(view).openIds.length
+  const openQuestions = questionRound(view).openIds.length
   const profileNote = (): string | undefined => {
     if (finished) return tShell('notes.done')
     return counts.suggested > 0 ? tShell('notes.values', { count: counts.suggested }) : undefined
@@ -146,7 +158,10 @@ export function IntakeSetupView({
   stale,
   canUpload,
   uploading,
+  uploadsFailed,
+  processing = false,
   onFiles,
+  droppedFolder = null,
   onDecide,
   onChangeBuilding,
   onReread,
@@ -154,31 +169,64 @@ export function IntakeSetupView({
   onRetry,
   onRefresh,
   filing,
+  tray,
+  arrival,
   children,
   participantsClient,
   onStepShown,
   heldStep,
   onLeave,
+  onAsk,
 }: IntakeSetupViewProps): JSX.Element {
   const tShell = useTranslations(intakeShellCopy)
   const t = useTranslations(projectIntakeCopy)
   const finished = view.status === 'completed'
   const dropping = canUpload && !finished
-  const [step, go] = useSetupStep(view, heldStep)
+  const [asked, go] = useSetupStep(view, heldStep)
+  const router = useRouter()
+  const profileOnly = finished && view.mode !== 'closing'
+  const [justFinished, setJustFinished] = useState<{ starters: IntakeStart['starters'] } | null>(null)
+  const done = profileOnly ? justFinished : null
+  const step = profileOnly ? 'profile' : asked
+  const finish = async (): Promise<boolean> => {
+    const starters = view.start?.starters ?? []
+    if (!(await onComplete())) return false
+    setJustFinished({ starters })
+    return true
+  }
+  const leave = onLeave ?? (() => router.push(projectChatHref(projectId)))
+  // A whole folder is chosen from in the filing step first, wherever it was dropped or picked.
+  const [folder, setFolder] = useState<File[] | null>(null)
+  const chooseFrom = (files: File[]): void => {
+    setFolder(files)
+    go('filing')
+  }
+  const seenDrop = useRef<File[] | null>(null)
+  useEffect(() => {
+    if (!droppedFolder || droppedFolder === seenDrop.current) return
+    seenDrop.current = droppedFolder
+    chooseFrom(droppedFolder)
+  })
+  const takeFiles = (files: File[], info?: DropInfo): void => {
+    if (isFolderUpload(files)) chooseFrom(files)
+    else onFiles(files, info)
+  }
   const { isDragging, isUnsupportedDrag, dragHandlers } = useFileDragDrop({
-    onDrop: onFiles,
+    onDrop: takeFiles,
     disabled: !dropping || step === 'filing',
     acceptZip: true,
+    projectFolder: true,
   })
   useWindowDragGuard()
   const top = useRef<HTMLElement>(null)
   const footer = useStepFooterChannel()
-  const shown = useRef(step)
+  const shown = useRef<SetupStepId | 'done'>(step)
   useEffect(() => {
-    if (shown.current === step) return
-    shown.current = step
+    const now = done ? 'done' : step
+    if (shown.current === now) return
+    shown.current = now
     top.current?.scrollTo?.({ top: 0 })
-  }, [step])
+  }, [done, step])
   useEffect(() => {
     onStepShown?.(step)
   }, [onStepShown, step])
@@ -191,22 +239,24 @@ export function IntakeSetupView({
     view,
     projectId,
     busy,
-    canDecide: view.canDecide && !finished,
+    canDecide: view.canDecide && (!finished || profileOnly || step === 'questions'),
     canUpload: dropping,
     uploading,
     onDecide,
-    onFiles,
+    onFiles: step === 'filing' ? onFiles : takeFiles,
     onReread,
     onRefresh,
     onNext: next ? () => go(next) : undefined,
     onGoTo: go,
+    onLeave,
   }
+  const uploadStep = step === 'filing' && uploading
 
   return (
     <EvidenceProjectContext.Provider value={projectId}>
       <StepFooterProvider value={footer.channel}>
         <div
-          className="bg-background relative flex h-full min-h-0 flex-1 flex-col"
+          className="bg-background relative flex h-full min-h-0 flex-1 flex-col lg:flex-row"
           data-testid="intake-setup"
           data-status={view.status}
           data-step={step}
@@ -220,65 +270,98 @@ export function IntakeSetupView({
             testId="intake-drop-overlay"
           />
 
-          <SetupBar
+          <SetupRail
             projectId={projectId}
             projectName={projectName}
-            step={step}
+            address={view.readingProgress.site.address ?? view.readingProgress.site.municipality}
+            step={profileOnly ? null : step}
             summaries={summaries}
-            progress={footer.progress ?? undefined}
             onGoTo={go}
             onLeave={onLeave}
           />
-
-          <main
-            ref={top}
-            className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-6 md:px-8 md:pt-9"
-            aria-label={tShell(`steps.${step}`)}
-          >
-            {(stale || (!view.canDecide && !finished) || finished || failedElsewhere) && (
-              <div className="mx-auto mb-6 w-full max-w-[1040px] space-y-3">
-                {stale && (
-                  <Alert variant="destructive">
-                    <TriangleAlert aria-hidden />
-                    <AlertDescription className="text-current">
-                      <p>{t('errors.load')}</p>
-                      <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
-                        {t('errors.retry')}
-                      </Button>
-                    </AlertDescription>
-                  </Alert>
-                )}
-                {!view.canDecide && !finished && (
-                  <Alert role="status">
-                    <Info aria-hidden />
-                    <AlertDescription>{t('header.readOnly')}</AlertDescription>
-                  </Alert>
-                )}
-                {finished && <CompletedNote view={view} />}
-                {failedElsewhere && (
-                  <FailedReading canRetry={view.canDecide} busy={busy} onReread={onReread} />
-                )}
-              </div>
+          <SetupClose projectId={projectId} onLeave={onLeave} headless={profileOnly} />
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {!profileOnly && (
+              <SetupHeader
+                projectId={projectId}
+                step={step}
+                summaries={summaries}
+                progress={footer.progress ?? undefined}
+                onGoTo={go}
+                onLeave={onLeave}
+              />
             )}
 
-            {step === 'project' && <ProjectStep {...stepProps} client={participantsClient} />}
-            {step === 'filing' && (
-              <FilingStep {...stepProps} filing={filing}>
-                {children}
-              </FilingStep>
-            )}
-            {step === 'reading' && <ReadingStep {...stepProps} />}
-            {step === 'questions' && <QuestionsStep {...stepProps} />}
-            {step === 'profile' && <ProfileStep {...stepProps} onComplete={onComplete} onChangeBuilding={onChangeBuilding} />}
-          </main>
+            <main
+              ref={top}
+              className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-6 md:px-9 md:pt-8"
+              aria-label={done ? tShell('sheet.title', { project: projectName ?? '' }) : tShell(`steps.${step}`)}
+            >
+              {(stale || (!view.canDecide && !finished) || (finished && !profileOnly) || failedElsewhere) && (
+                <div className="mb-6 space-y-3 lg:pr-10">
+                  <Arrival>
+                    {stale && (
+                      <Alert variant="destructive">
+                        <TriangleAlert aria-hidden />
+                        <AlertDescription className="text-current">
+                          <p>{t('errors.load')}</p>
+                          <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
+                            {t('errors.retry')}
+                          </Button>
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                  </Arrival>
+                  <Arrival>
+                    {!view.canDecide && !finished && (
+                      <Alert role="status">
+                        <Info aria-hidden />
+                        <AlertDescription>{t('header.readOnly')}</AlertDescription>
+                      </Alert>
+                    )}
+                  </Arrival>
+                  {finished && !profileOnly && <CompletedNote view={view} onAnswer={step === 'questions' ? undefined : () => go('questions')} />}
+                  {failedElsewhere && (
+                    <FailedReading canRetry={view.canDecide} busy={busy} onReread={onReread} />
+                  )}
+                </div>
+              )}
 
-          <SetupFooter
-            step={step}
-            progress={footer.progress}
-            ownsPrimary={footer.ownsPrimary}
-            slotRef={footer.slotRef}
-            onNext={stepProps.onNext}
-          />
+              {children}
+              {tray && !uploadStep && !done && <div className="mb-6 lg:pr-10">{tray}</div>}
+
+              {step === 'project' && <ProjectStep {...stepProps} client={participantsClient} />}
+              {step === 'filing' && (
+                <FilingStep
+                  {...stepProps}
+                  folder={folder}
+                  onFolderTaken={() => setFolder(null)}
+                  processing={processing}
+                  uploadsFailed={uploadsFailed}
+                  filing={filing}
+                  tray={tray}
+                  arrival={arrival}
+                />
+              )}
+              {step === 'reading' && <ReadingStep {...stepProps} />}
+              {step === 'questions' && <QuestionsStep {...stepProps} />}
+              {done && (
+                <DoneStep view={view} projectName={projectName} starters={done.starters} onAsk={(question) => onAsk?.(question)} />
+              )}
+              {step === 'profile' && !done && <ProfileStep {...stepProps} onComplete={finish} onChangeBuilding={onChangeBuilding} />}
+            </main>
+
+            {done && <DoneFooter view={view} onAnswer={() => setJustFinished(null)} onLeave={leave} />}
+            {!profileOnly && (
+              <SetupFooter
+                step={step}
+                progress={footer.progress}
+                ownsPrimary={footer.ownsPrimary}
+                slotRef={footer.slotRef}
+                onNext={stepProps.onNext}
+              />
+            )}
+          </div>
         </div>
       </StepFooterProvider>
     </EvidenceProjectContext.Provider>

@@ -90,6 +90,12 @@ export function stampSvg(root: Parameters<typeof serializeDiagramSvg>[0], markin
   return encoder.encode(stamped)
 }
 
+const DXF_MARKING = /^999\r?\nAIProvenance: [^\n]*\n/
+
+/** Group code 999 is a comment in DXF: every CAD program passes over it. */
+export const stampDxf = (text: string, marking: AiProvenanceMarking): Uint8Array =>
+  encoder.encode(`999\nAIProvenance: ${marking}\n${text.replace(/^\uFEFF/, '').replace(DXF_MARKING, '')}`)
+
 export function stampAgentFile(
   file: CheckedAgentFile,
   provenance: AiProvenance,
@@ -102,6 +108,8 @@ export function stampAgentFile(
       return withAiProvenancePdf(file.bytes, marking)
     case 'png':
       return withPngXmp(file.chunks, aiProvenanceXmp(marking))
+    case 'dxf':
+      return stampDxf(file.text, marking)
     case 'svg':
       return stampSvg(file.root, marking)
   }

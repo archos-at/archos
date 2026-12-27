@@ -10,7 +10,6 @@ from agent.common.door_operations import FILES_BROWSE_VALUES
 from agent.common.door_operations import as_handled
 from agent.common.door_operations import handle_of
 from agent.common.door_operations import operation_of
-from agent.common.tool_calls import fetch_signature
 from agent.common.tool_calls import is_search_call
 from agent.core.retrieval_attempts import _passage_lookup_attempted
 from agent.core.retrieval_attempts import _source_lookup_attempted
@@ -45,11 +44,10 @@ def test_an_operation_inside_a_door_call_resolves_to_the_handle_the_registries_k
     }
 
 
-def test_a_door_search_is_a_retrieval_round_with_the_searchs_own_signature() -> None:
+def test_a_door_search_is_a_retrieval_round_with_the_searchs_own_arguments() -> None:
     call = _door("knowledge-search", query="Fluchtweg")
     assert is_search_call(call)
     assert as_handled(call)["args"] == {"query": "Fluchtweg"}
-    assert fetch_signature(call) == fetch_signature({"name": "knowledge_search", "args": {"query": "Fluchtweg"}})
     assert not is_search_call(_door("project-get"))
 
 

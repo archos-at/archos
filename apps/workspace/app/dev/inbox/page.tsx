@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { notFound } from 'next/navigation'
 
 import { I18nProvider } from '@/i18n'
-import { InboxBadge, InboxBell, InboxWorkspace } from '@/features/collaboration/components'
+import { InboxBadge, InboxWorkspace } from '@/features/collaboration/components'
 import { installInboxShim, isEmptyVariant } from '../_fixtures/inbox-items'
 import { VIEWER_ID } from '../_fixtures/inbox-rows'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -27,7 +27,7 @@ export default function InboxDevPage(): JSX.Element {
   }, [])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <NormDialogProvider dialog={NormDialog}>
       <main
         data-testid="inbox-preview"
@@ -56,7 +56,6 @@ export default function InboxDevPage(): JSX.Element {
                   <InboxBadge pending={count} />
                 </div>
               ))}
-              <InboxBell />
             </div>
           </section>
         )}

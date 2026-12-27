@@ -1,6 +1,8 @@
+// @vitest-environment node
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { describe, test, expect } from 'vitest'
 import { buildGraph } from './build-graph'
-import { defaultFoldedRounds, type SpineFolding } from './round-kind'
+import type { SpineFolding } from './round-kind'
 import { planFan } from './flow-layout'
 import type { CitedDocument } from '../../../lib/citations'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
@@ -17,7 +19,7 @@ describe('a checkpoint layer folds its own fan (ledger 19)', () => {
     }
     const cards = Array.from({ length: n }, (_, i) => card(`s${i}`))
     return buildGraph(
-      { ...base, steps, answerConfidence: 'high' },
+      { ...base, steps },
       t,
       planFan(DESKTOP_W, 1),
       cards,
@@ -34,27 +36,9 @@ describe('a checkpoint layer folds its own fan (ledger 19)', () => {
       onToggle: () => void
     }
 
-  test('two rounds arrive open — folding half of a comparison hides the comparison', () => {
-    expect([...defaultFoldedRounds(2)]).toEqual([])
-    const g = spine(2, { folded: defaultFoldedRounds(2), onToggle: () => {} })
-    expect(g.nodes.map((n) => n.id)).toEqual([
-      'framing',
-      'round-0',
-      'r0-col-0',
-      'round-1',
-      'r1-col-0',
-      'findings',
-    ])
-    expect(roundData(g, 0).folded).toBe(false)
-    expect(roundData(g, 1).folded).toBe(false)
-  })
-
   test('three rounds arrive open — evidence hidden by default reads as no evidence', () => {
-    expect([...defaultFoldedRounds(3)]).toEqual([])
-    expect([...defaultFoldedRounds(4)]).toEqual([])
-    const g = spine(3, { folded: defaultFoldedRounds(3), onToggle: () => {} })
+    const g = spine(3)
     expect(g.nodes.map((n) => n.id)).toEqual([
-      'framing',
       'round-0',
       'r0-col-0',
       'round-1',
@@ -64,7 +48,6 @@ describe('a checkpoint layer folds its own fan (ledger 19)', () => {
       'findings',
     ])
     expect(g.rows).toEqual([
-      ['framing'],
       ['round-0'],
       ['r0-col-0'],
       ['round-1'],
@@ -88,7 +71,7 @@ describe('a checkpoint layer folds its own fan (ledger 19)', () => {
     for (const dictionary of [de, en]) {
       const translator = createTranslator(dictionary, 'chat') as Translator
       const g = buildGraph(
-        { ...base, steps, answerConfidence: 'high' },
+        { ...base, steps },
         translator,
         planFan(DESKTOP_W, 4),
         cards,
@@ -101,7 +84,7 @@ describe('a checkpoint layer folds its own fan (ledger 19)', () => {
       expect(folded.foldSummary).not.toContain('Fluchtweg')
     }
     const g = buildGraph(
-      { ...base, steps, answerConfidence: 'high' },
+      { ...base, steps },
       createTranslator(de, 'chat') as Translator,
       planFan(DESKTOP_W, 4),
       cards,
@@ -127,7 +110,6 @@ describe('a checkpoint layer folds its own fan (ledger 19)', () => {
             retrievalStep(1, 'q1'),
             toolHit('b', 'b', 1),
           ],
-          answerConfidence: 'high',
         },
         translator,
         planFan(DESKTOP_W, 2),
@@ -151,7 +133,6 @@ describe('a checkpoint layer folds its own fan (ledger 19)', () => {
           toolHit('b', 'Brandschutzkonzept', 0),
           retrievalStep(1, 'q1'),
         ],
-        answerConfidence: 'high',
       },
       translator,
       planFan(DESKTOP_W, 2),
@@ -179,7 +160,6 @@ describe('a checkpoint layer folds its own fan (ledger 19)', () => {
             toolHit('a', 'a', 0),
             retrievalStep(1, 'q1'),
           ],
-          answerConfidence: 'high',
         },
         translator,
         planFan(DESKTOP_W, 1),

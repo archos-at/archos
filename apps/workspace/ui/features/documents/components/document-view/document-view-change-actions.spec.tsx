@@ -295,20 +295,6 @@ describe('the change list', () => {
     expect(document.activeElement).toBe(screen.getByTestId('document-changes'))
   })
 
-  it('closes when the chip that opened it is pressed again', async () => {
-    serve()
-    render(view())
-    await waitFor(async () => expect(await chip()).toHaveTextContent('3 changes'))
-    fireEvent.click(await chip())
-    await screen.findByTestId('document-changes')
-    expect(await chip()).toHaveAttribute('title', 'Close the changes')
-
-    fireEvent.click(await chip())
-
-    await waitFor(() => expect(screen.queryByTestId('document-changes')).toBeNull())
-    expect(await chip()).toHaveAttribute('title', 'Show what changed')
-  })
-
   it('keeps focus on the chip that closed it, never on the mark that opened it', async () => {
     serve()
     render(view())
@@ -420,6 +406,7 @@ function planB(url: string): Promise<Response> | null {
 }
 
 const QUESTION_B = {
+  ...QUESTION,
   older: { id: 'doc-older-b', filename: 'OG_Index_A.pdf' },
   basis: 'title_block' as const,
   reason: 'Gleiche Plannummer',

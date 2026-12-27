@@ -6,6 +6,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
 import type { DimensionCheckData } from '@/shared/cards/schemas'
 import {
+  fmtCheckValue,
   fmtComparator,
   fmtDim,
   fmtTolerance,
@@ -52,7 +53,7 @@ export const LimitBar: FC<LimitBarProps> = ({ check, className }) => {
           {value == null ? (
             <span className="font-sans italic text-muted-foreground">{missingLabel(t)}</span>
           ) : (
-            fmtDim(value, unit, t)
+            fmtCheckValue(check, t)
           )}
           {band && <span className="card-meta ml-1 text-muted-foreground">{band}</span>}
           {check.provenance && (

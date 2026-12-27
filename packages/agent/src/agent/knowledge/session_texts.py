@@ -33,10 +33,7 @@ def session_scope() -> str | None:
 
 
 def chat_home(scope: str) -> str:
-    from agent.knowledge.base import SESSION_COLLECTION_PREFIX
-
-    conversation = _UNFIT_IN_A_HOME.sub("_", scope.removeprefix(SESSION_COLLECTION_PREFIX))
-    return f"chat.{conversation}"[:_HOME_CHARS]
+    return f"chat.{_UNFIT_IN_A_HOME.sub('_', scope)}"[:_HOME_CHARS]
 
 
 def document_id(scope: str, file_name: str) -> str:

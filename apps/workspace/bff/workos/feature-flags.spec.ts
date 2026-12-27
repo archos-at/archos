@@ -105,14 +105,6 @@ describe('a deployment that authenticates nobody (REQUIRE_AUTH not true)', () =>
   })
 })
 
-describe('isMemoryReflectionEnabled', () => {
-  it('reads no environment fallback — MEMORY_REFLECTION_ENABLED is gone', async () => {
-    vi.stubEnv('MEMORY_REFLECTION_ENABLED', 'true')
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: 'other' }]))
-    await expect(isMemoryReflectionEnabled('org-1')).resolves.toBe(false)
-  })
-})
-
 describe('enabledPostAnswerStages', () => {
   it('lists a stage whose flag is on for the org', async () => {
     listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: MEMORY_REFLECTION }]))

@@ -469,6 +469,19 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
       )
     })
 
+    it('reads every document a page of mails names, however many there are', async () => {
+      const inserted = await inTenant(() =>
+        db.execute<{ id: string }>(sql`
+          INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
+          SELECT ${ORG}, ${USER}, 'Seite ' || n || '.pdf', gen_random_uuid(), ${`coll_inbound_${STAMP}`}, 'completed', 'project', ${projectId}::uuid
+            FROM generate_series(1, 250) AS n
+          RETURNING id`),
+      )
+      const ids = Array.from(inserted, (row) => row.id)
+      const found = await inTenant(() => repo.findCandidateDocuments(projectId, ids))
+      expect(found.map((document) => document.documentId).sort()).toEqual([...ids].sort())
+    })
+
     it('reads a thread’s follows for the follow check, and nothing of another project', async () => {
       const asked = ['Huber@Statik.example', 'planung@buero.example', 'fremd@statik.example']
       const context = await inTenant(() => repo.findThreadFollowContext(projectId, threadId, asked))
@@ -659,13 +672,14 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
     })
 
     it('counts the waiting mails per project as the waiting list lists them, and none of another organization', async () => {
+      const { waitingMailCounts } = await import('./notice-repository')
       const { mailId } = await heldMail()
       const listed = await inTenant(() => repo.listProjectMails(projectId, { status: 'waiting', limit: 50 }, null))
-      const counts = await inTenant(() => repo.countWaitingMailsByProject([projectId, otherProjectId]))
+      const counts = await inTenant(() => waitingMailCounts([projectId, otherProjectId]))
       expect(counts.get(projectId)).toBe(listed.length)
       expect(counts.has(otherProjectId)).toBe(false)
       await inTenant(() => repo.dismissMails(projectId, [mailId], actor))
-      expect((await inTenant(() => repo.countWaitingMailsByProject([projectId]))).get(projectId)).toBe(listed.length - 1)
+      expect((await inTenant(() => waitingMailCounts([projectId]))).get(projectId)).toBe(listed.length - 1)
     })
 
     it('counts a mail being filed as waiting in the inbox row as in the Postfach and the list: one definition', async () => {
@@ -677,7 +691,6 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
       const listed = await inTenant(() => repo.listProjectMails(projectId, { status: 'waiting', limit: 50 }, null))
       expect(listed.map((row) => row.mail.id)).toContain(mailId)
       expect((await inTenant(() => waitingMailCounts([projectId]))).get(projectId)).toBe(listed.length)
-      expect((await inTenant(() => repo.countWaitingMailsByProject([projectId]))).get(projectId)).toBe(listed.length)
     })
 
     it('locks the mails of one decision in id order, whatever order the request named them in', async () => {
@@ -704,6 +717,17 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
       await one(sql`UPDATE inbound_mails SET sent_at = now() - interval '1 day' WHERE id = ${newer.mailId}::uuid RETURNING id`)
       const work = await inTenant(() => findFilingWork(projectId, [newer.mailId, older.mailId]))
       expect(work.map((entry) => entry.mail.id)).toEqual([older.mailId, newer.mailId])
+    })
+
+    it('dismisses a mail whose filing failed', async () => {
+      const { mailId, fileId } = await heldMail()
+      await one(sql`UPDATE inbound_mail_parts SET last_failure = 'unavailable' WHERE id = ${fileId}::uuid RETURNING id`)
+
+      const dismissed = await inTenant(() => repo.dismissMails(projectId, [mailId], actor))
+
+      expect(dismissed.decisions.map((row) => row.action)).toEqual(['dismiss', 'dismiss'])
+      const parts = await inTenant(() => repo.findMailParts([mailId]))
+      expect(parts.map((part) => [part.state, part.lastFailure])).toEqual([['dismissed', null], ['dismissed', null]])
     })
 
     it('dismisses and restores within the window, each act a decision, and a second restore finds nothing', async () => {

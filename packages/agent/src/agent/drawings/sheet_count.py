@@ -17,7 +17,10 @@ from agent.drawings.sheet_measure import Request
 from agent.drawings.sheet_measure import off_page
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import centre_of
+from agent.drawings.sheet_types import contains
 from agent.drawings.sheet_types import inert
+from agent.drawings.sheet_types import page_box
 from agent.drawings.symbol_candidates import Places
 from agent.drawings.symbol_groups import Group
 
@@ -38,13 +41,6 @@ BUDGET_S = 60.0
 
 
 @dataclass(frozen=True)
-class Symbol:
-    kind: str
-    sure: float
-    meaning: str | None
-
-
-@dataclass(frozen=True)
 class Suggestion:
     kind: str
     found: int
@@ -56,7 +52,7 @@ class Count:
     example: ShareBox | None
     boxes: tuple[ShareBox, ...]
     total: int
-    symbol: Symbol | None = None
+    symbol: str | None = None
     unsure: tuple[ShareBox, ...] = ()
     within: ShareBox | None = None
     looked_for: str | None = None
@@ -68,6 +64,7 @@ class Count:
     on_sheet: tuple[Suggestion, ...] = ()
     samples: int = 0
     unread: tuple[ShareBox, ...] = ()
+    unchecked: int = 0
 
     def __post_init__(self) -> None:
         if self.read and self.unread:
@@ -88,7 +85,7 @@ class _Asked:
 
 def _area(sheet: Sheet, region: Sequence[float] | None) -> Box:
     if not region or region[2] <= 0 or region[3] <= 0:
-        return _whole(sheet)
+        return page_box(sheet)
     x0, y0 = sheet.point((region[0], region[1]))
     x1, y1 = sheet.point((region[0] + region[2], region[1] + region[3]))
     return x0, y0, x1, y1
@@ -102,15 +99,11 @@ def _valid(region: Sequence[float] | None, at: Sequence[float] | None) -> bool:
     return inside and len(region) == 4 and min(x, y, width, height) >= 0 and x + width <= 1 and y + height <= 1
 
 
-def _whole(sheet: Sheet) -> Box:
-    return 0.0, 0.0, sheet.width_pt, sheet.height_pt
-
-
 def _example(sheet: Sheet, area: Box, at: Sequence[float] | None, what: str | None) -> tuple[Box | None, Box]:
     if at is not None:
         return symbol_candidates.exemplar_at(sheet, sheet.point(at)), area
     if what is None and max(area[2] - area[0], area[3] - area[1]) <= ONE_SYMBOL_PT:
-        return _exemplar_in(sheet, area), _whole(sheet)
+        return _exemplar_in(sheet, area), page_box(sheet)
     return None, area
 
 
@@ -130,7 +123,7 @@ def count(
 ) -> Count | NoNumber:
     if not _valid(region, at):
         return off_page(request)
-    what = " ".join(what.split()) if what and what.strip() else None
+    what = inert(what, MAX_WHAT_CHARS) if what and what.strip() else None
     exemplar, area = _example(sheet, _area(sheet, region), at, what)
     with kept_sorting.one_at_a_time(sheet):
         return _counted(sheet, request, what, namer, exemplar, area)
@@ -140,7 +133,7 @@ def _counted(
     sheet: Sheet, request: Request, what: str | None, namer: Namer | None, exemplar: Box | None, area: Box
 ) -> Count | NoNumber:
     asked = _Asked(area, exemplar, what, time.monotonic() + BUDGET_S)
-    places = symbol_candidates.places(sheet, _whole(sheet))
+    places = symbol_candidates.places(sheet, page_box(sheet))
     found = symbol_groups.groups(sheet, places.boxes)
     kinds = sheet_kinds.kinds_of(sheet, namer)
     if exemplar is None and what is None:
@@ -156,14 +149,23 @@ def _counted(
     wanted = _wanted(found, picked, what, meant, home)
     verdicts = [_verdict(shares, wanted) for shares in picked or ()]
     chosen = [group for group, said in zip(found, verdicts, strict=False) if said == "sure"]
-    chosen = chosen if picked else [symbol_groups.drawn_like(sheet, home, exemplar)] if home and exemplar else []
     unseen = [group for group, said in zip(found, verdicts, strict=False) if said == "check"]
+    by_shape = not wanted and home is not None and exemplar is not None
+    if by_shape:
+        chosen = [symbol_groups.drawn_like(sheet, home, exemplar)]
+        unseen = [group for group in unseen if group != home]
     placed = _one_per_place(_inside(chosen, area, exemplar))
     samples = sheet_kinds.samples(sheet, placed, asked.deadline)
     sure = [box for box in placed if box not in samples]
     unsure = _inside(unseen, area, exemplar)
     unanswered = _inside(
-        [group for group, shares in zip(found, picked or (), strict=False) if shares is None], area, exemplar
+        [
+            group
+            for group, shares in zip(found, picked or (), strict=False)
+            if shares is None and not (by_shape and group == home)
+        ],
+        area,
+        exemplar,
     )
     share = sheet.share_box
     return Count(
@@ -176,13 +178,14 @@ def _counted(
         share(area),
         what,
         _suggestions(found, picked, kinds, area, wanted),
-        (picked is not None or not found) and not places.unread,
+        (picked is not None or not found) and not places.unread and not (by_shape and sure),
         exemplar is not None and _a_sample(sheet, exemplar, asked.deadline),
         len(unanswered),
         places.left_out,
         _on_sheet(sheet, found, picked, kinds),
         len(placed) - len(sure),
         tuple(share(box) for box in places.unread),
+        sheet_kinds.unchecked_samples(sheet, placed),
     )
 
 
@@ -237,7 +240,7 @@ def _wanted(
     if what is not None:
         return meant or frozenset({what})
     kind = sheet_kinds.top(dict(zip(found, picked or (), strict=False)).get(home)) if home else None
-    return frozenset({kind}) if kind else frozenset()
+    return frozenset({kind}) if kind and kind != NOTHING else frozenset()
 
 
 def _inside(groups: Sequence[Group], area: Box, exemplar: Box | None) -> list[Box]:
@@ -245,16 +248,8 @@ def _inside(groups: Sequence[Group], area: Box, exemplar: Box | None) -> list[Bo
         box
         for group in groups
         for box in group.members
-        if _holds(area, _middle(box)) and (exemplar is None or not _holds(box, _middle(exemplar)))
+        if contains(area, centre_of(box)) and (exemplar is None or not contains(box, centre_of(exemplar)))
     ]
-
-
-def _holds(box: Box, point: tuple[float, float]) -> bool:
-    return box[0] <= point[0] <= box[2] and box[1] <= point[1] <= box[3]
-
-
-def _middle(box: Box) -> tuple[float, float]:
-    return (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
 
 
 def _area_of(box: Box) -> float:
@@ -265,7 +260,9 @@ def _one_per_place(boxes: Sequence[Box]) -> list[Box]:
     return [
         box
         for box in boxes
-        if not any(other != box and _holds(box, _middle(other)) and _area_of(other) < _area_of(box) for other in boxes)
+        if not any(
+            other != box and contains(box, centre_of(other)) and _area_of(other) < _area_of(box) for other in boxes
+        )
     ]
 
 
@@ -306,9 +303,8 @@ def _on_sheet(
     return tuple(Suggestion(kind, number) for kind, number in ranked[:MAX_ON_SHEET])
 
 
-def _symbol(found: Sequence[Group], picked: Sequence[Shares | None] | None, home: Group | None) -> Symbol | None:
-    kind = next(iter(_wanted(found, picked, None, None, home)), None) if home is not None else None
-    return Symbol(kind, 1.0, None) if kind else None
+def _symbol(found: Sequence[Group], picked: Sequence[Shares | None] | None, home: Group | None) -> str | None:
+    return next(iter(_wanted(found, picked, None, None, home)), None) if home is not None else None
 
 
 def _not_looked_at(request: Request, what: str) -> NoNumber:
@@ -324,18 +320,11 @@ def _reading_order(boxes: Sequence[Box]) -> list[Box]:
     return sorted(boxes, key=lambda box: (round(box[1], 1), round(box[0], 1)))
 
 
-def _looks_like(symbol: Symbol | None) -> str:
-    if symbol is None:
-        return ""
-    looks = f"it looks like {inert(symbol.kind)}"
-    said = f"the sheet explains it as '{inert(symbol.meaning)}'" if symbol.meaning else ""
-    return " (" + "; ".join(part for part in (looks, said) if part) + ")"
-
-
 def _what(found: Count) -> str:
     if found.looked_for:
         return f"«{inert(found.looked_for)}»"
-    return "the symbol pointed at" + _looks_like(found.symbol)
+    looks = f" (it looks like {inert(found.symbol)})" if found.symbol else ""
+    return "the symbol pointed at" + looks
 
 
 def _example_line(found: Count) -> str:
@@ -358,8 +347,8 @@ def _how(found: Count) -> str:
             "check are ones that may be it but were not clearly so."
         )
     return (
-        "The sheet could not be looked at just now, so only symbols drawn exactly like the one pointed at were "
-        "counted; one drawn differently is missed."
+        "What the symbol shows could not be told from the sheet just now, so only symbols drawn exactly like the one "
+        "pointed at were counted; one drawn differently is missed."
     )
 
 
@@ -373,6 +362,11 @@ def _short_lines(found: Count) -> list[str]:
         )
     if found.not_looked_at:
         lines.append(f"{found.not_looked_at} place(s) could not be looked at in time; they are among those to check.")
+    if found.unchecked:
+        lines.append(
+            f"{found.unchecked} place(s) were not checked for being a legend sample; they are counted as drawn on "
+            "the plan."
+        )
     if found.left_out:
         lines.append(
             f"The area holds more symbols than one count looks at: {found.left_out} were not looked at. Frame a "

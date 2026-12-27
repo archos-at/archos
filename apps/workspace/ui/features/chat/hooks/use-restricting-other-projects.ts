@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { conversationsClient, type RestrictingOtherProject } from '@/adapters/api/conversations-client'
-import { useConversationOnServer } from '../lib/conversation-on-server'
+import { useConversationOnServer } from '../conversation-on-server'
 import { useChatStore } from '../store'
 
 const NONE: readonly RestrictingOtherProject[] = []

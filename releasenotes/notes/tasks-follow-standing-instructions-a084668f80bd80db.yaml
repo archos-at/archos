@@ -1,0 +1,14 @@
+---
+# area: tasks
+# date: 2026-12-25
+fixes:
+  - >
+    Scheduled tasks and tasks you hand over now follow your office's standing
+    instructions, as a conversation already did. Before, their reports were
+    written without them.
+  - >
+    A running task no longer shows a button to add a document. The document
+    never reached the task, so name it in the task itself.
+  - >
+    Searching a drawing's PDF no longer finds text that lies on hidden layers
+    of the DXF. Only text you can see on the sheet counts.

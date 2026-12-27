@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { Role, TaskState, type Message } from '@a2a-js/sdk'
 import { describe, expect, it } from 'vitest'
 import { ASK_STATES, type AskView } from '@/lib/agent-asks/ask-wire'

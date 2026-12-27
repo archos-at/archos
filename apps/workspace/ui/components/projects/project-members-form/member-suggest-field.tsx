@@ -1,23 +1,26 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { FieldShell, useFieldContext } from '@/components/form'
+import { PersonAvatar } from '@/components/ui/avatar-stack'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { useTranslations } from '@/i18n'
 import { membersCopy } from '@/i18n/namespaces/members'
 import { cn } from '@/lib/utils'
-import { MemberAvatar } from './member-avatar'
 import type { Member, ProjectRole } from './member-types'
 
 const MAX_SUGGESTIONS = 6
+
+const hasAccess = (member: Member): boolean => Boolean(member.role || member.officeAccess)
 
 interface MemberSuggestFieldProps {
   label: string
   placeholder: string
   members: Member[]
   roleLabel: (role: ProjectRole) => string
+  canInvite?: boolean
   containerClassName?: string
 }
 
@@ -26,6 +29,7 @@ export function MemberSuggestField({
   placeholder,
   members,
   roleLabel,
+  canInvite = false,
   containerClassName,
 }: MemberSuggestFieldProps): JSX.Element {
   const t = useTranslations(membersCopy)
@@ -35,12 +39,13 @@ export function MemberSuggestField({
   const [highlight, setHighlight] = useState(0)
 
   const query = (field.state.value ?? '').trim().toLowerCase()
+  const inputRef = useRef<HTMLInputElement>(null)
   const suggestions = members
     .filter((member) => member.email)
     .filter((member) => `${member.name} ${member.email}`.toLowerCase().includes(query))
     .sort(
       (a, b) =>
-        Number(Boolean(a.role)) - Number(Boolean(b.role)) || a.name.localeCompare(b.name)
+        Number(hasAccess(a)) - Number(hasAccess(b)) || a.name.localeCompare(b.name)
     )
     .slice(0, MAX_SUGGESTIONS)
 
@@ -58,11 +63,6 @@ export function MemberSuggestField({
 
   return (
     <FieldShell label={label} htmlFor={field.name} errors={errors} className={containerClassName}>
-      {/* The suggestion list is the shared floating `PopoverContent` anchored
-          to the field, not a hand-rolled absolute panel: same floating
-          chrome, same outside-click/Escape contract. Keyboard behaviour is
-          ported unchanged (ArrowUp/Down move, Enter picks, Escape closes) and
-          rows grow to the touch floor on a coarse pointer. */}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverAnchor asChild>
           <Input
@@ -83,7 +83,9 @@ export function MemberSuggestField({
               setOpen(true)
               setHighlight(0)
             }}
-            onFocus={() => setOpen(true)}
+            ref={inputRef}
+            data-testid="project-member-suggest"
+            onClick={() => setOpen(true)}
             onBlur={() => {
               field.handleBlur()
               setOpen(false)
@@ -108,11 +110,15 @@ export function MemberSuggestField({
           />
         </PopoverAnchor>
         <PopoverContent
+          anchoredOnPhone
           align="start"
           sideOffset={4}
           className="max-h-72 w-[var(--radix-popover-trigger-width)] overflow-y-auto rounded-surface p-1"
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
+          onInteractOutside={(event) => {
+            if (event.target === inputRef.current) event.preventDefault()
+          }}
         >
           <div
             id={listboxId}
@@ -121,7 +127,7 @@ export function MemberSuggestField({
           >
             {suggestions.length === 0 ? (
               <p className="text-muted-foreground px-3 py-2.5 text-sm">
-                {t('invite.noSuggestions')}
+                {t(canInvite ? 'invite.noSuggestionsInvite' : 'invite.noSuggestions')}
               </p>
             ) : (
               suggestions.map((member, index) => (
@@ -140,13 +146,13 @@ export function MemberSuggestField({
                     index === active && 'bg-accent'
                   )}
                 >
-                  <MemberAvatar member={member} className="size-7" />
+                  <PersonAvatar person={member} tone="neutral" className="size-7" />
                   <div className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-medium">{member.name}</span>
                     <span className="text-muted-foreground truncate text-xs">{member.email}</span>
                   </div>
                   <span className="text-muted-foreground shrink-0 text-xs">
-                    {member.role ? roleLabel(member.role) : t('roster.noAccess')}
+                    {member.role ? roleLabel(member.role) : t(member.officeAccess ? 'roster.officeAccess' : 'roster.noAccess')}
                   </span>
                 </div>
               ))

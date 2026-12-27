@@ -2,14 +2,14 @@ import type { Translator } from '@/i18n'
 import type { DimensionCheckData } from '@/shared/cards/schemas'
 import { DimensionArrow, ExtensionLine, fitScale } from '../../schematics/kit'
 import { sketchPath, sketchRect, type Point } from '../../schematics/rough'
-import { label, pick } from '../../lib/diagram-dimensions'
+import { label, pick, toCentimetres } from '../../lib/diagram-dimensions'
 import type { Template } from './template'
 
 export const doorTemplate = (dims: DimensionCheckData[], t: Translator): Template => {
   const widthDim = pick(dims, ['breite', 'durchgang', 'width'])
   const heightDim = pick(dims, ['höhe', 'hoehe', 'height'])
-  const w = widthDim?.value ?? 90
-  const h = heightDim?.value ?? 210
+  const w = toCentimetres(widthDim) ?? 90
+  const h = toCentimetres(heightDim) ?? 210
   const k = fitScale(w, h, 185, 170)
   const f = 9 // frame thickness (visual)
   const ox = 56

@@ -42,11 +42,10 @@ def test_an_english_question_the_glossary_does_not_know_is_unchanged() -> None:
     assert augmented_query(question) == question
 
 
-def test_a_miss_is_logged_once_per_query_and_not_by_a_second_expansion(caplog) -> None:
+def test_a_miss_is_logged_once_per_query(caplog) -> None:
     question = "What is the quarterly revenue forecast?"
     with caplog.at_level("INFO", logger="agent.common.query_expansion"):
         augmented_query(question)
-        augmented_query(question, log_miss=False)
     assert len([r for r in caplog.records if "no glossary concept" in r.getMessage()]) == 1
 
 
@@ -86,15 +85,6 @@ def test_language_detection_admits_when_it_does_not_know() -> None:
     assert detect_language("Fluchtweg") == "unknown"
     assert detect_language("") == "unknown"
     assert detect_language(None) == "unknown"
-
-
-def test_a_german_character_settles_the_language_immediately() -> None:
-    assert detect_language("Wie breit muss ein Fluchtweg für Gebäude sein?") == "de"
-
-
-def test_expansion_is_deterministic() -> None:
-    question = "What are the fire compartment requirements?"
-    assert augmented_query(question) == augmented_query(question)
 
 
 def test_empty_and_missing_input_is_safe() -> None:

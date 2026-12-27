@@ -3,6 +3,7 @@
 import { useId, useMemo, useState, type JSX } from 'react'
 import { ChevronDown, Ruler, Scale, Table2, Undo2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { useLocale, useTranslations } from '@/i18n'
 import { documentRoomsCopy } from '@/i18n/namespaces/document-rooms'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -97,119 +98,121 @@ export function RoomCard({
             : t('card.noArea')
   const facts = stampShown || missing !== null || room.stampsInside >= 2 || (corrected !== null && !undoable)
   return (
-    <section aria-label={t('card.label', { name })} className="flex flex-col gap-3 p-3" data-room-id={room.id}>
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          {area !== null && (
-            <p
-              className={cn('text-section tabular-nums', live && 'text-muted-foreground')}
-              data-testid="plan-room-area"
-              data-moving={live || undefined}
-            >
-              {areaText(area, doubt || live)}
-            </p>
-          )}
-          <h3 className={cn('text-pretty', area !== null ? 'text-name' : 'text-section')}>{name}</h3>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={t('card.close')}
-          data-testid="plan-room-close"
-          onClick={rooms.close}
-          className="text-muted-foreground hover:text-foreground -mt-0.5 -mr-1 size-7 rounded-full"
-        >
-          <X className="size-3.5" aria-hidden />
-        </Button>
-      </div>
-      {facts && (
-        <div className="text-meta text-muted-foreground flex flex-col gap-0.5">
-          {stampShown && stamp && (
-            <p className="text-foreground tabular-nums" data-testid="plan-room-stamp">
-              {t('card.stamp', { area: stamp.text })}
-              {' · '}
-              <span className="font-semibold">{t('card.differs')}</span>
-            </p>
-          )}
-          {missing && <p data-testid="plan-room-missing">{missing}</p>}
-          {room.stampsInside >= 2 && (
-            <p data-testid="plan-room-stamps-inside">
-              {room.stampsInside === 2 ? t('card.twoStamps') : t('card.stampsInside', { count: room.stampsInside })}
-            </p>
-          )}
-          {corrected && !undoable && <p data-testid="plan-room-corrected">{corrected}</p>}
-        </div>
-      )}
-      {corrected && undoable && (
-        <div className="text-meta text-muted-foreground flex flex-wrap items-center justify-between gap-x-3 gap-y-2" data-testid="plan-room-corrected">
-          <span>{corrected}</span>
+    <Collapsible asChild open={measured}>
+      <section aria-label={t('card.label', { name })} className="flex flex-col gap-3 p-3" data-room-id={room.id}>
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            {area !== null && (
+              <p
+                className={cn('text-section tabular-nums', live && 'text-muted-foreground')}
+                data-testid="plan-room-area"
+                data-moving={live || undefined}
+              >
+                {areaText(area, doubt || live)}
+              </p>
+            )}
+            <h3 className={cn('text-pretty', area !== null ? 'text-name' : 'text-section')}>{name}</h3>
+          </div>
           <Button
             type="button"
-            variant="secondary"
-            size="sm"
-            data-testid="plan-room-undo"
-            data-attr="plan-room-undo"
-            disabled={rooms.saving === room.id}
-            onClick={() => rooms.undo(room)}
-            className="gap-1.5"
+            variant="ghost"
+            size="icon"
+            aria-label={t('card.close')}
+            data-testid="plan-room-close"
+            onClick={rooms.close}
+            className="text-muted-foreground hover:text-foreground -mt-0.5 -mr-1 size-7 rounded-full"
           >
-            <Undo2 className="size-3.5" aria-hidden />
-            {rooms.saving === room.id ? t('card.saving') : t('card.undo')}
+            <X className="size-3.5" aria-hidden />
           </Button>
         </div>
-      )}
-      <div className="text-meta -mx-2 -mt-1.5 -mb-1.5 flex flex-wrap items-center pointer-coarse:-my-3">
-        {room.measurement && (
+        {facts && (
+          <div className="text-meta text-muted-foreground flex flex-col gap-0.5">
+            {stampShown && stamp && (
+              <p className="text-foreground tabular-nums" data-testid="plan-room-stamp">
+                {t('card.stamp', { area: stamp.text })}
+                {' · '}
+                <span className="font-semibold">{t('card.differs')}</span>
+              </p>
+            )}
+            {missing && <p data-testid="plan-room-missing">{missing}</p>}
+            {room.stampsInside >= 2 && (
+              <p data-testid="plan-room-stamps-inside">
+                {room.stampsInside === 2 ? t('card.twoStamps') : t('card.stampsInside', { count: room.stampsInside })}
+              </p>
+            )}
+            {corrected && !undoable && <p data-testid="plan-room-corrected">{corrected}</p>}
+          </div>
+        )}
+        {corrected && undoable && (
+          <div className="text-meta text-muted-foreground flex flex-wrap items-center justify-between gap-x-3 gap-y-2" data-testid="plan-room-corrected">
+            <span>{corrected}</span>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              data-testid="plan-room-undo"
+              data-attr="plan-room-undo"
+              disabled={rooms.saving === room.id}
+              onClick={() => rooms.undo(room)}
+              className="gap-1.5"
+            >
+              <Undo2 className="size-3.5" aria-hidden />
+              {rooms.saving === room.id ? t('card.saving') : t('card.undo')}
+            </Button>
+          </div>
+        )}
+        <div className="text-meta -mx-2 -mt-1.5 -mb-1.5 flex flex-wrap items-center pointer-coarse:-my-3">
+          {room.measurement && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-expanded={measured}
+              aria-controls={measured ? linesId : undefined}
+              data-testid="plan-room-how-measured"
+              data-attr="plan-room-how-measured"
+              onClick={() => setMeasured((open) => !open)}
+              className={CARD_ACTION}
+            >
+              <Ruler className="size-3.5" aria-hidden />
+              {t('card.howMeasured')}
+              <ChevronDown
+                data-testid="plan-room-how-measured-chevron"
+                className={cn(
+                  'text-muted-foreground duration-quick size-3 transition-transform ease-out motion-reduce:transition-none',
+                  measured && 'rotate-180'
+                )}
+                aria-hidden
+              />
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            aria-expanded={measured}
-            aria-controls={measured ? linesId : undefined}
-            data-testid="plan-room-how-measured"
-            data-attr="plan-room-how-measured"
-            onClick={() => setMeasured((open) => !open)}
+            data-testid="plan-room-all"
+            data-attr="plan-room-all"
+            onClick={() => rooms.openTable('card')}
             className={CARD_ACTION}
           >
-            <Ruler className="size-3.5" aria-hidden />
-            {t('card.howMeasured')}
-            <ChevronDown
-              data-testid="plan-room-how-measured-chevron"
-              className={cn(
-                'text-muted-foreground duration-quick size-3 transition-transform ease-out motion-reduce:transition-none',
-                measured && 'rotate-180'
-              )}
-              aria-hidden
-            />
+            <Table2 className="size-3.5" aria-hidden />
+            {t('card.allRooms')}
           </Button>
-        )}
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          data-testid="plan-room-all"
-          data-attr="plan-room-all"
-          onClick={() => rooms.openTable('card')}
-          className={CARD_ACTION}
-        >
-          <Table2 className="size-3.5" aria-hidden />
-          {t('card.allRooms')}
-        </Button>
-      </div>
-      {measured && <HowMeasured id={linesId} room={room} page={page} locale={locale} checkScale={doubt ? checkScale : null} />}
-    </section>
+        </div>
+        <CollapsibleContent id={linesId}>
+          <HowMeasured room={room} page={page} locale={locale} checkScale={doubt ? checkScale : null} />
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
   )
 }
 
 function HowMeasured({
-  id,
   room,
   page,
   locale,
   checkScale,
 }: {
-  id: string
   room: RoomView
   page: RoomPageView
   locale: string
@@ -224,8 +227,7 @@ function HowMeasured({
   const { stamps, stampsFit } = roomTotals([page])
   return (
     <div
-      id={id}
-      className="text-meta text-muted-foreground animate-in fade-in-0 duration-base ease-entrance flex flex-col gap-0.5 tabular-nums motion-reduce:animate-none"
+      className="text-meta text-muted-foreground flex flex-col gap-0.5 tabular-nums"
       data-testid="plan-room-measured"
     >
       {!page.stale && <p>{t('card.interval', { low: areaText(reading.low, false), high: areaText(reading.high, false) })}</p>}

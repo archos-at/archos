@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 /**
  * @vitest-environment node
  */
@@ -27,7 +28,7 @@ describe('every recorded turn', () => {
     expect(view.gap).toBe(false)
     expect(view.phase).not.toBe('running')
     expect(view.streaming).toBe(false)
-    expect(view.interaction).toBeUndefined()
+    expect(view.interaction !== undefined).toBe(view.outcome === 'awaiting_input')
     expect(Object.values(view.steps).every((step) => step.isComplete)).toBe(true)
   })
 
@@ -138,15 +139,26 @@ describe('the other recorded outcomes', () => {
     expect(view.result).toBeUndefined()
   })
 
-  it('HITL then hand-off: the prompt opens and closes, the run is on the result', () => {
-    const events = wireEvents('turn-hitl-handoff.jsonl')
-    const asking = fold(events.slice(0, 4))
-    expect(asking.interaction).toMatchObject({ interaction_id: 'ask_01J9Z6', input: 'choice' })
-    expect(asking.steps.clarification).toMatchObject({ kind: 'clarification', detail: { max_turns: 3 } })
-    expect(fold(events.slice(0, 6)).interaction).toBeUndefined()
-    const view = fold(events)
-    expect(view.outcome).toBe('handed_off')
-    expect(view.result?.run?.run_id).toBeTruthy()
+  it('a question for the asker: the turn ends on it and keeps it open', () => {
+    const view = fold(wireEvents('turn-hitl.jsonl'))
+    expect(view.outcome).toBe('awaiting_input')
+    expect(view.interaction).toMatchObject({ interaction_id: 'ask_01J9Z6', input: 'choice' })
+    expect(view.steps.clarification).toMatchObject({ kind: 'clarification', detail: { max_turns: 3 } })
+  })
+
+  it('a stored stream holding a retired event still folds, past it', () => {
+    const retired = [
+      { type: 'CUSTOM', name: 'interaction_request', value: { interaction_id: 'a', input: 'text', text: 'GK?' } },
+      { type: 'CUSTOM', name: 'interaction_resolved', value: { interaction_id: 'a', outcome: 'answered' } },
+    ]
+    const view = fold([body(1, retired[0]!), body(2, retired[1]!), delta(3, 'Ja.')])
+    expect(view).toMatchObject({ gap: false, lastSeq: 3, text: 'Ja.' })
+    expect(view.interaction).toBeUndefined()
+  })
+
+  it('a stored stream that failed with a retired code still ends as failed', () => {
+    const view = fold([body(1, { type: 'RUN_ERROR', code: 'interaction_expired', message: 'late' })])
+    expect(view).toMatchObject({ phase: 'failed', error: { code: null, message: 'late' } })
   })
 
   it('retracted: the tool round’s text goes, the answer that follows stays', () => {
@@ -231,6 +243,15 @@ describe('cards and snapshots', () => {
     expect(view.cards[0]?.key).toBe('k1')
   })
 
+  it('carries the connector a call used, from its start', () => {
+    const connector_id = '3c2b1a0f-9e8d-4c7b-a6f5-4e3d2c1b0a9f'
+    const call = { kind: 'action', id: 'action:c1', call_id: 'c1', verb: 'workspace', target: 'connector-call', connector_id }
+    const started = fold([body(1, { type: 'STEP_STARTED', step: { ...call, status: 'running' } })])
+    expect(started.steps['action:c1'].action).toMatchObject({ status: 'running', connectorId: connector_id })
+    const settled = foldTurnEvents(started, [body(2, { type: 'STEP_FINISHED', step: { ...call, status: 'ok', title: 'Google Drive', connector_tool: 'Search files' } })])
+    expect(settled?.steps['action:c1'].action).toMatchObject({ status: 'ok', connectorId: connector_id, title: 'Google Drive', connectorTool: 'Search files' })
+  })
+
   it('replaces a step by id, newest wins, and keeps its place', () => {
     const view = fold([
       body(1, { type: 'STEP_STARTED', step: { id: 'tool:1', kind: 'tool', tool: 'ris_search' } }),
@@ -239,18 +260,6 @@ describe('cards and snapshots', () => {
     ])
     expect(view.stepOrder).toEqual(['tool:1', 'status:synthesis'])
     expect(view.steps['tool:1']).toMatchObject({ isComplete: true, scope: 'deep', detail: { status: 'error' } })
-  })
-
-  it('ignores the resolution of a prompt it is not showing', () => {
-    const view = fold([
-      body(1, {
-        type: 'CUSTOM',
-        name: 'interaction_request',
-        value: { interaction_id: 'a', input: 'text', text: 'Welche GK?', expires_at: 1 },
-      }),
-    ])
-    const other = body(2, { type: 'CUSTOM', name: 'interaction_resolved', value: { interaction_id: 'b', outcome: 'answered' } })
-    expect(foldTurnEvent(view, other).interaction?.interaction_id).toBe('a')
   })
 })
 
@@ -367,14 +376,6 @@ describe('after a Stop pressed on this page', () => {
       const after = foldTurnEvent(stoppedOn('Die Höhe beträgt 3 m [1].\n\n[[ca'), answered())
       expect(after).toMatchObject({ text: 'Die Höhe beträgt 3 m [1].', stoppedLate: true })
       expect(after.cards).toEqual([])
-    })
-
-    it('leaves a turn that answered elsewhere (a commissioned run) to the projection', () => {
-      const view = stoppedOn('Die Höhe')
-      const run = { run_id: 'r1', run_message_id: 'm1' }
-      const after = foldTurnEvent(view, finished(4, { text: '', run }, 'handed_off'))
-      expect(after.stoppedLate).toBeUndefined()
-      expect(after.text).toBe(view.text)
     })
   })
 })

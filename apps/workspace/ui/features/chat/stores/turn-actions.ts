@@ -7,8 +7,8 @@ import { shownTextOf } from './answer-reveal-store'
 import type { ShownAnswer } from '@/adapters/api/wire-v2'
 import type { ChatMessage } from '../types'
 import { groupByTurn } from '../lib/events-by-turn'
-import { runningTurnIn, turnStateFor, withUnseenAnswer } from '../lib/turn-selectors'
-import { withConversation } from '../lib/conversation-records'
+import { questionIdOfTurn, runningTurnIn, turnStateFor, withUnseenAnswer } from '../lib/turn-selectors'
+import { conversationById, withConversation } from '../lib/conversation-records'
 import { forgetAnswerPick } from '../answer-on-plan'
 import type { MessagesGet, MessagesSet, MessagesSlice } from './messages-slice-types'
 
@@ -59,8 +59,9 @@ export const createTurnActions = (
       if (view.phase !== 'running' && previous?.phase === 'running') {
         unseenAnswers = withUnseenAnswer({ ...state, unseenAnswers }, conversation.id, view.phase === 'failed' ? 'failed' : 'answered')
       }
+      const answersOpenQuestion = state.currentUserMessageId === questionIdOfTurn(conversation, view.turnId)
       const answerDurationMs =
-        state.currentUserMessageId === view.turnId && state.currentTurnStartedAt !== null
+        answersOpenQuestion && state.currentTurnStartedAt !== null
           ? Math.max(1, Date.now() - state.currentTurnStartedAt)
           : undefined
       const projection = projectTurn(conversation.messages, view, previous, {
@@ -68,7 +69,7 @@ export const createTurnActions = (
         draft: state.composerDrafts[conversation.id] ?? '',
       })
       const completion =
-        state.currentUserMessageId === view.turnId
+        answersOpenQuestion
           ? answerCompletionOf(
               view,
               previous,
@@ -128,15 +129,20 @@ export const createTurnActions = (
     },
 
     beginTurn: (conversationId, turnId, effort) => {
-      forgetAnswerPick()
+      const open = get().currentConversation?.id
+      const elsewhere = open !== undefined && open !== conversationId
+      if (!elsewhere) forgetAnswerPick()
       const view = initialTurnView(turnId, conversationId)
       const turns = { ...get().turns, [turnId]: effort ? { ...view, effort } : view }
+      const questionId = questionIdOfTurn(get().currentConversation, turnId)
+      const resumes = get().resumableTurn?.turnId === turnId
       set(
         {
           turns,
-          currentUserMessageId: turnId,
-          ...(get().resumableTurn?.turnId === turnId && { resumableTurn: null }),
-          ...turnStateFor(turns, get().currentConversation?.id),
+          ...(!elsewhere && { currentUserMessageId: questionId }),
+          ...(!elsewhere && questionId !== turnId && { currentTurnStartedAt: resumes ? null : Date.now() }),
+          ...(resumes && { resumableTurn: null }),
+          ...turnStateFor(turns, open),
         },
         false,
         'beginTurn'
@@ -144,14 +150,11 @@ export const createTurnActions = (
     },
 
     dropTurn: (turnId) => {
-      const { turns, currentConversation, conversations } = get()
+      const { turns, currentConversation } = get()
       const view = turns[turnId]
       if (!view) return
       const { [turnId]: _dropped, ...rest } = turns
-      const owner =
-        currentConversation?.id === view.conversationId
-          ? currentConversation
-          : conversations.find((c) => c.id === view.conversationId)
+      const owner = conversationById(get(), view.conversationId)
       const fragment = owner?.messages.find((m) => m.id === view.messageId && m.isStreaming)
       set(
         {
@@ -173,7 +176,7 @@ export const createTurnActions = (
         const failed: TurnView = { ...marked, phase: 'failed' }
         const { currentUserMessageId, currentTurnStartedAt, currentConversation: open } = get()
         const completion =
-          currentUserMessageId === turnId
+          currentUserMessageId === questionIdOfTurn(open, turnId)
             ? answerCompletionOf(
                 failed,
                 marked,
@@ -191,14 +194,11 @@ export const createTurnActions = (
         )
         if (completion) reportAnswerCompleted(completion)
       }
-      const { turns, currentConversation, conversations } = get()
+      const { turns, currentConversation } = get()
       const view = turns[turnId]
       if (!view) return
       const { [turnId]: _failed, ...rest } = turns
-      const owner =
-        currentConversation?.id === view.conversationId
-          ? currentConversation
-          : conversations.find((c) => c.id === view.conversationId)
+      const owner = conversationById(get(), view.conversationId)
       const fragment = owner?.messages.find((m) => m.id === view.messageId && !m.failed)
       const kept: ChatMessage | undefined = fragment && { ...fragment, isStreaming: undefined, failed: true }
       set(

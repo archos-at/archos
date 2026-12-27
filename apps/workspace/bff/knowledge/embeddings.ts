@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { sql, type SQL } from 'drizzle-orm'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { internalServiceHeaders } from '@/lib/internal-auth'
@@ -32,7 +33,7 @@ export async function embedNotes(
 
   let response: Response
   try {
-    response = await fetch(`${getBackendUrl()}/v1/note-embeddings`, {
+    response = await agentHostFetch(`${getBackendUrl()}/v1/note-embeddings`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -99,18 +100,4 @@ export function toVectorLiteral(vector: number[]): string {
     return numeric
   })
   return `{${parts.join(',')}}`
-}
-
-export function cosineSimilarity(a: number[], b: number[]): number | null {
-  if (a.length === 0 || a.length !== b.length) return null
-  let dot = 0
-  let normA = 0
-  let normB = 0
-  for (let index = 0; index < a.length; index++) {
-    dot += a[index] * b[index]
-    normA += a[index] * a[index]
-    normB += b[index] * b[index]
-  }
-  if (normA === 0 || normB === 0) return null
-  return dot / (Math.sqrt(normA) * Math.sqrt(normB))
 }

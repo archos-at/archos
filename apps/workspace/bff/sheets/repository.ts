@@ -5,6 +5,7 @@ import { documentPageMap } from '@/lib/db/schema/document-page-map'
 import { documents } from '@/lib/db/schema/documents'
 import { outsideHiddenFolders } from '@/lib/documents/repository'
 import { documentVisibleTo, internalRead, type DocumentReader } from '@/lib/documents/visibility'
+import { lowerLikeJs } from '@/lib/text/sql-case'
 import type { DocumentSheet, MappedPage, PageKind, SheetEntry, TitleBlockBox } from './sheet-wire'
 
 const NOT_IN_A_DELETED_FOLDER = sql`NOT EXISTS (SELECT 1 FROM project_folders f WHERE f.id = ${documents.folderId} AND f.deleted_at IS NOT NULL)`
@@ -99,7 +100,7 @@ export async function listProjectSheets(
         ...(filter.kind ? [eq(documentPageMap.kind, filter.kind)] : []),
         ...(filter.drawingKey
           ? [
-              sql`regexp_replace(lower(${documentPageMap.drawingNumber}), '[^0-9a-zäöüß]', '', 'g') = ${filter.drawingKey}`,
+              sql`regexp_replace(${lowerLikeJs(documentPageMap.drawingNumber)}, '[^0-9a-zäöüß]', '', 'g') = ${filter.drawingKey}`,
             ]
           : []),
         documentVisibleTo(reader)

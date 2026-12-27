@@ -22,10 +22,12 @@ vi.mock('@/lib/db/schema/projects', () => ({
 
 const rowsByOrg = new Map<string, { profile: unknown; profilePromptView: string }>()
 let rolesSection = ''
+let rolesFailure: Error | null = null
 const rolesReaders: unknown[] = []
 vi.mock('@/lib/document-roles/prompt-loader', () => ({
   loadDocumentRolesPromptSection: async (...args: unknown[]) => {
     rolesReaders.push(args[2] ?? null)
+    if (rolesFailure) throw rolesFailure
     return args[2] ? `${rolesSection}\n- Honorarvertrag: Honorarnote.pdf` : rolesSection
   },
 }))
@@ -67,8 +69,8 @@ import {
   invalidateProjectProfileCaches,
   invalidateProjectPromptViewCache,
   loadProjectFederalState,
-  loadProjectPromptView,
 } from './prompt-view'
+import { loadProjectPromptView } from './prompt-view-load'
 
 class TestStore implements CacheStore {
   readonly map = new Map<string, { value: string; expiresAt: number }>()
@@ -116,20 +118,6 @@ describe('project profile cache invalidation (Fix 1)', () => {
     vi.clearAllMocks()
   })
 
-  it('appends the document-roles block to the stored view', async () => {
-    dbRows = rowFor('vienna', 'PROJECT_CONTEXT v1')
-    rolesSection = 'documents:\n- Bebauungsplan: bplan.pdf'
-
-    const view = await loadProjectPromptView('proj-1', 'org-1')
-    expect(view).toBe('PROJECT_CONTEXT v1\n\ndocuments:\n- Bebauungsplan: bplan.pdf')
-    rolesSection = ''
-  })
-
-  it('returns the stored view unchanged when a project has no document roles', async () => {
-    dbRows = rowFor('vienna', 'PROJECT_CONTEXT v1')
-    expect(await loadProjectPromptView('proj-1', 'org-1')).toBe('PROJECT_CONTEXT v1')
-  })
-
   it('caches both the prompt view and the structured bundesland under their own keys', async () => {
     dbRows = rowFor('vienna', 'PROJECT_CONTEXT v1')
 
@@ -140,17 +128,14 @@ describe('project profile cache invalidation (Fix 1)', () => {
     expect(store.map.has('promptview-v2:org-1:proj-1')).toBe(true)
   })
 
-  it('reproduces the bug: prompt-view-only invalidation leaves bundesland stale', async () => {
+  it('invalidateProjectPromptViewCache makes the next read load the view that is stored now', async () => {
     dbRows = rowFor('vienna', 'PROJECT_CONTEXT v1')
-    await loadProjectFederalState('proj-1', 'org-1')
     await loadProjectPromptView('proj-1', 'org-1')
-
-    dbRows = rowFor('tyrol', 'PROJECT_CONTEXT v2')
+    dbRows = rowFor('vienna', 'PROJECT_CONTEXT v2')
 
     await invalidateProjectPromptViewCache('proj-1', 'org-1')
 
     expect(await loadProjectPromptView('proj-1', 'org-1')).toBe('PROJECT_CONTEXT v2')
-    expect(await loadProjectFederalState('proj-1', 'org-1')).toBe('vienna') // stale — the bug
   })
 
   it('the fix: invalidateProjectProfileCaches drops BOTH keys so neither goes stale', async () => {
@@ -288,6 +273,32 @@ describe('restricted folders and the shared prompt view (ADR-0087)', () => {
   })
 })
 
+describe('documents that cannot be read', () => {
+  let warned: ReturnType<typeof vi.spyOn>
+
+  beforeEach(() => {
+    setCacheStore(new TestStore())
+    dbRows = rowFor('vienna', 'PROJECT_CONTEXT v1')
+    rolesSection = 'documents:\n- Bebauungsplan: bplan.pdf'
+    warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    rolesSection = ''
+    rolesFailure = null
+    warned.mockRestore()
+  })
+
+  it('are missing from this view, which says so and is not kept for the next one', async () => {
+    rolesFailure = new Error('statement timeout')
+    expect(await loadProjectPromptView('proj-1', 'org-1')).toBe('PROJECT_CONTEXT v1')
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining('proj-1'), rolesFailure)
+
+    rolesFailure = null
+    expect(await loadProjectPromptView('proj-1', 'org-1')).toContain('- Bebauungsplan: bplan.pdf')
+  })
+})
+
 describe('unreadable documents ride beside the cached view', () => {
   let store: TestStore
 
@@ -393,5 +404,50 @@ describe('the derived classes the agent reads follow the gate the page shows the
     const view = await loadProjectPromptView('p1', 'org-law')
     expect(view).not.toContain('building_class')
     expect(view).toContain('PROJECT_CONTEXT v1')
+  })
+})
+
+describe('two spellings of one address, recorded before they counted as one', () => {
+  const NOW = '2026-11-01T00:00:00.000Z'
+  const stored = 'PROJECT_CONTEXT v1\n\ncontested:\n- site_address: Lacknergasse 12, 1180 Wien | alternativ: 1180 Wien, Lacknergasse 12'
+  const holding = (alternative: string) => ({
+    profile: {
+      facts: {},
+      goals: {},
+      unknowns: [],
+      assumptions: {
+        site_address: {
+          value: 'Lacknergasse 12, 1180 Wien',
+          status: 'unconfirmed',
+          reason: 'r',
+          source: 'agent_suggested',
+          updatedAt: NOW,
+          alternatives: [{ value: alternative, evidence: [], recordedAt: NOW }],
+        },
+      },
+    },
+    profilePromptView: stored,
+  })
+
+  beforeEach(() => {
+    setCacheStore(new TestStore())
+    rowsByOrg.clear()
+    rolesSection = ''
+    unreadableSection = ''
+  })
+
+  it.each([
+    ['an office', 'org-a', 'org-a'],
+    ['a deployment without offices', 'anon', null],
+  ])('are no contradiction to the agent of %s, though the stored view still names one', async (_, row, organizationId) => {
+    rowsByOrg.set(row, holding('1180 Wien, Lacknergasse 12'))
+    const view = await loadProjectPromptView('p1', organizationId)
+    expect(view).toContain('site_address=Lacknergasse 12, 1180 Wien')
+    expect(view).not.toContain('contested:')
+  })
+
+  it('leave a real contradiction in the view', async () => {
+    rowsByOrg.set('org-a', holding('Lacknergasse 14, 1180 Wien'))
+    expect(await loadProjectPromptView('p1', 'org-a')).toContain('contested:')
   })
 })

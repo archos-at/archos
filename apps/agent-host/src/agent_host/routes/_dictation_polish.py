@@ -19,8 +19,8 @@ from agent.common.openrouter import limited_async_http_client
 from agent.common.openrouter import targets_openrouter
 from agent.observability.direct_trace import observed_generation
 
+from ._llm_call import llm_settings
 from ._llm_json import message_content
-from .generate_summary import _llm_settings
 
 logger = logging.getLogger(__name__)
 
@@ -127,7 +127,7 @@ def _small_model_override(organization_id: str | None) -> str | None:
 
 
 def polish_routes(organization_id: str | None) -> tuple[Route, ...]:
-    small = _llm_settings(organization_id)
+    small = llm_settings(organization_id)
     if not small.api_key:
         return ()
     override = _small_model_override(organization_id)

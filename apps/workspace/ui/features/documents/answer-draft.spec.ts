@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useFilePreviewStore } from './stores/file-preview-store'
 import { draftAnswerAsAnnotation, openAnswerAnnotation, useHeldAnswerDraft } from './answer-draft'
@@ -29,6 +30,17 @@ describe('an Anmerkung opened while another answer waits for its spot', () => {
 
     expect(useHeldAnswerDraft.getState().held).toBeNull()
     expect(useHeldAnswerDraft.getState().bringing).toMatchObject({ set: { id: 'a9' } })
+  })
+})
+
+describe('an answer to a question about words of a text', () => {
+  it('waits on those words instead of for a click', async () => {
+    const askedAbout = { exact: 'Die Tür ist breit', prefix: '', suffix: '.' }
+    const opening = { conversationId: 'conv-1', messageId: 'msg-1', projectId: 'proj-1', askedAbout }
+
+    await draftAnswerAsAnnotation(opening, DRAFT, async () => true)
+
+    expect(useHeldAnswerDraft.getState().held?.place).toEqual({ page: 1, shape: 'point', x: 0.5, y: 0.5, w: null, h: null, passage: askedAbout })
   })
 })
 

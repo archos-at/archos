@@ -1,10 +1,10 @@
 import 'server-only'
 import type { DesignSystemRow } from '@/lib/db/schema/design-systems'
-import { DESIGN_FILE, README_FILE, filesInUse, isCompiledPath, type DesignJson } from './compile'
+import { rulesFor, withUsage } from '@/shared/document-design/compiler/language.mjs'
+import { DESIGN_FILE, README_FILE, filesInUse, isCompiledPath, type DesignJson, type DesignSource } from './compile'
 import { designFolder, type DesignFolder } from './folder'
 import { findDesignSystemRow, findScopedDesignSystemRow, listDesignSystemFiles } from './repository'
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { isUuid } from '@/lib/ids'
 
 export interface StoredSystem {
   readonly row: DesignSystemRow
@@ -13,7 +13,7 @@ export interface StoredSystem {
 }
 
 export function isStoredId(id: string): boolean {
-  return UUID.test(id)
+  return isUuid(id)
 }
 
 export async function storedSystem(row: DesignSystemRow): Promise<StoredSystem> {
@@ -23,14 +23,23 @@ export async function storedSystem(row: DesignSystemRow): Promise<StoredSystem> 
   return { row, source, compiled }
 }
 
-export function folderOfStored({ row, source, compiled }: StoredSystem): DesignFolder {
+export function folderOfSource(
+  id: string,
+  { design, readme, files: source }: DesignSource,
+  compiled: ReadonlyMap<string, Uint8Array>,
+  projectId: string | null,
+): DesignFolder {
   const files = new Map<string, Uint8Array>([
-    [DESIGN_FILE, Buffer.from(`${JSON.stringify(row.design, null, 2)}\n`)],
-    [README_FILE, Buffer.from(row.readme)],
-    ...filesInUse(row.design as DesignJson, source),
+    [DESIGN_FILE, Buffer.from(`${JSON.stringify(withUsage(design), null, 2)}\n`)],
+    [README_FILE, Buffer.from(rulesFor(design, readme))],
+    ...filesInUse(design, source),
     ...compiled,
   ])
-  return designFolder(row.id, files, row.projectId)
+  return { ...designFolder(id, files, projectId), words: readme }
+}
+
+export function folderOfStored({ row, source, compiled }: StoredSystem): DesignFolder {
+  return folderOfSource(row.id, { design: row.design as DesignJson, readme: row.readme, files: source }, compiled, row.projectId)
 }
 
 async function folderOf(row: DesignSystemRow | null): Promise<DesignFolder | null> {

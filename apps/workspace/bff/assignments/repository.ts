@@ -105,27 +105,3 @@ export async function deleteAssignmentsForResource(
   )
   return rows.length
 }
-
-export async function deleteAssignmentsForSubjectInResources(
-  organizationId: string,
-  resourceType: ShareableResourceType,
-  resourceIds: readonly string[],
-  subjectUserId: string,
-): Promise<number> {
-  if (resourceIds.length === 0) return 0
-  const db = getDb()
-  const rows = await withTenant({ organizationId }, () =>
-    db
-      .delete(resourceAssignments)
-      .where(
-        and(
-          eq(resourceAssignments.organizationId, organizationId),
-          eq(resourceAssignments.resourceType, resourceType),
-          eq(resourceAssignments.subjectUserId, subjectUserId),
-          inArray(resourceAssignments.resourceId, [...resourceIds]),
-        ),
-      )
-      .returning({ id: resourceAssignments.id }),
-  )
-  return rows.length
-}

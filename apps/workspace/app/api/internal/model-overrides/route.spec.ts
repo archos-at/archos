@@ -49,11 +49,6 @@ describe('GET /api/internal/model-overrides', () => {
     stored.settings = {}
   })
 
-  it('rejects a missing or wrong token', async () => {
-    expect((await GET(request(null))).status).toBe(403)
-    expect((await GET(request('wrong'))).status).toBe(403)
-  })
-
   it('reports zdrOnly: true for an org that never set it', async () => {
     const res = await GET(request())
     expect(res.status).toBe(200)

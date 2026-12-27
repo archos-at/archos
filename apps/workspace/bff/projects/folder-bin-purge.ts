@@ -2,7 +2,6 @@ import 'server-only'
 import { ConflictError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { recordAuditEvent } from '@/lib/audit/service'
-import { assertNoActiveHold } from '@/lib/compliance/holds'
 import { lockConversationAudience, recordSourceFolders } from '@/lib/conversations/restricted-use-repository'
 import { getDb } from '@/lib/db'
 import { withSystemReaderInsteadOfPerson, withTenant } from '@/lib/db/tenant-context'
@@ -28,6 +27,7 @@ import {
   type FolderPurgeCounts,
 } from './folder-bin-repository'
 import {
+  conversationsWithoutHold,
   deleteMemoryDrawnFrom,
   findAnswersDrawingOn,
   listReportsDerivedFrom,
@@ -35,6 +35,7 @@ import {
   markReportsSourceDeleted,
   replaceRemovedAnswers,
 } from './folder-derived-repository'
+import { assertEntryNotHeld, subpagesInEntry } from './subpage-bin'
 
 const ERASE_CONCURRENCY = 4
 
@@ -101,10 +102,10 @@ export async function purgeBinnedFolder(organizationId: string, folderId: string
   const db = getDb()
   const root = await withTenant({ organizationId }, () => findFolderByIdInOrg(db, organizationId, folderId))
   if (!root || !root.deletedAt) throw new FolderNotInBinError()
-  await assertNoActiveHold(organizationId, 'folder', root.id)
-
   const entry = await withTenant({ organizationId }, () => findActiveBinEntry(db, organizationId, root.id))
   const payload = (entry?.payload ?? null) as Partial<FolderBinPayload> | null
+  const subpages = payload?.subpages
+  await assertEntryNotHeld(organizationId, { rootId: root.id, subpages })
   if (root.purgedAt) {
     return {
       status: 'already-purged',
@@ -123,14 +124,16 @@ export async function purgeBinnedFolder(organizationId: string, folderId: string
 
   let memoryIds: string[] = []
   let replaced = 0
+  let removedFrom: string[] = []
   const projectId = shelfProjectId(root.shelf)
   if (removeDerived && projectId !== null) {
-    memoryIds = await deleteMemoryDrawnFrom(organizationId, projectId, folderIds, conversationIds)
+    removedFrom = await conversationsWithoutHold(organizationId, conversationIds)
+    memoryIds = await deleteMemoryDrawnFrom(organizationId, folderIds, removedFrom)
     replaced = await replaceRemovedAnswers(organizationId, messageIds, root.id, at)
     await mergeBinEntryPayload(organizationId, root.id, {
       derivedRemoval: {
         removedAt: previous?.removedAt ?? at.toISOString(),
-        conversationIds: [...new Set([...(previous?.conversationIds ?? []), ...conversationIds])],
+        conversationIds: [...new Set([...(previous?.conversationIds ?? []), ...removedFrom])],
         messageIds: [...new Set([...(previous?.messageIds ?? []), ...messageIds])],
         memoryIds: [...new Set([...(previous?.memoryIds ?? []), ...memoryIds])],
         reportIds: [...new Set([...(previous?.reportIds ?? []), ...reportIds])],
@@ -138,7 +141,7 @@ export async function purgeBinnedFolder(organizationId: string, folderId: string
     })
   }
 
-  await assertNoActiveHold(organizationId, 'folder', root.id)
+  await assertEntryNotHeld(organizationId, { rootId: root.id, subpages })
   await inPool(docs, ERASE_CONCURRENCY, (doc) => eraseShelfDocument(doc, organizationId))
   const folders = await withTenant({ organizationId }, () => markFoldersPurged(db, root, at))
 
@@ -152,7 +155,7 @@ export async function purgeBinnedFolder(organizationId: string, folderId: string
     tracesErased: 0,
   }
   const traceConversationIds = removeDerived
-    ? [...new Set([...(previous?.conversationIds ?? []), ...conversationIds])]
+    ? [...new Set([...(previous?.conversationIds ?? []), ...removedFrom])]
     : []
   return { status: 'purged', counts, traceConversationIds }
 }
@@ -179,7 +182,7 @@ export async function purgeFolderFromBinNow(
 ): Promise<FolderPurgeResult> {
   await binPolicyOf(input.shelf).assertMayPurge(session)
   const { root, policy } = await binEntryFor(session, input.shelf, input.folderId)
-  await assertNoActiveHold(session.organizationId, 'folder', root.id)
+  await assertEntryNotHeld(session.organizationId, { rootId: root.id, subpages: await subpagesInEntry(session.organizationId, root.id) })
   const claim = await claimBinEntryNow(session.organizationId, root.id)
   if (!claim) throw new ConflictError('This folder is already being deleted.')
   const result = await withSystemReaderInsteadOfPerson(session.organizationId, 'bin-purge', () =>

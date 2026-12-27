@@ -44,17 +44,6 @@ const post = (body: unknown): Request =>
 describe('/api/search/saved', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('GET lists for the caller, with the page asked for', async () => {
-    const res = await GET(new Request('http://localhost/api/search/saved?limit=10&cursor=20'))
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ savedSearches: [], nextCursor: null })
-    expect(listSavedSearches).toHaveBeenCalledWith(
-      { organizationId: 'org-1', userId: 'user-1' },
-      { limit: 10, cursor: '20' },
-      expect.any(Function)
-    )
-  })
-
   it('GET hands the service the projects the caller may view', async () => {
     await GET(new Request('http://localhost/api/search/saved'))
     const viewableProjects = vi.mocked(listSavedSearches).mock.calls[0]?.[2]

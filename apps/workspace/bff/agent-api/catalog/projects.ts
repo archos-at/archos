@@ -13,6 +13,7 @@ import {
 import { confirmCleanupSchema, proposeCleanupSchema } from '@/lib/projects/cleanup-wire'
 import { createProjectSchema } from '@/lib/projects/create-project-schema'
 import { projectSiteSetBodySchema } from '@/lib/site-resolution/wire'
+import { projectOverviewQuerySchema } from '@/lib/projects/overview-wire'
 import { addMemberSchema, listMembersQuerySchema } from '@/lib/projects/project-members-wire'
 import {
   listMemoryQuerySchema,
@@ -58,7 +59,7 @@ export const projectsOperations = [
     summary: 'List the projects the person can see',
     description:
       'The projects the person may open, one short row each: `id`, `name`, `status`, `projectName` (the profile’s name for it), ' +
-      '`siteAddress` and dates. `nameContains` finds one by either name; `view: "full"` adds the profile (large). ' +
+      '`siteAddress` and dates. `nameContains` finds one by either name (when none holds it, `similar` lists the nearest names); `view: "full"` adds the profile (large). ' +
       'Start here: most other operations take a project id from this list.',
     method: 'GET',
     path: '/api/projects',
@@ -143,10 +144,13 @@ export const projectsOperations = [
     domain: 'projects',
     summary: 'Read a project’s overview',
     description:
-      'The project’s overview as its home page shows it: profile summary, counts and the latest activity. A good first read.',
+      'The project’s overview as its home page shows it: profile summary, counts and the latest activity; ' +
+      '`include: ["members"]` adds who is on the project, each with their role, as `members` (`people`, `total`), or ' +
+      '`membersWithheld`, why the person may not see them. A good first read.',
     method: 'GET',
     path: '/api/projects/[id]/overview',
     params: projectParams,
+    query: projectOverviewQuerySchema,
     load: () => import('@/app/api/projects/[id]/overview/route'),
   },
   {
@@ -194,7 +198,7 @@ export const projectsOperations = [
     summary: 'List a project’s members',
     description:
       'The people holding a project role: `userId`, `name`, `email`, `role`, `organizationMembershipId`, `roleAssignmentId` (null when access comes through a group or an ' +
-      'organization-wide right), plus `viewerUserId` and `nextCursor`. `scope: "organization"` lists everyone, `role` null for those without one. Needs project:members:manage.',
+      'organization-wide right), plus `viewerUserId` and `nextCursor`. `scope: "organization"` lists everyone, `role` null for those without one; the text prints `email` and the two ids only there. Needs project:members:manage.',
     method: 'GET',
     path: '/api/projects/[id]/members',
     params: projectParams,
@@ -222,12 +226,11 @@ export const projectsOperations = [
     domain: 'projects',
     summary: 'Remove a member’s project role',
     description:
-      'Removes one role assignment from a project, so the person loses that access. `assignmentId` is members[].roleAssignmentId from people-list `of: project-members`. ' +
+      'Removes one role assignment from a project, so the person loses that access. `assignmentId` is members[].roleAssignmentId from people-list `of: project-members` with `scope: "organization"`. ' +
       'Needs project:members:manage. Re-adding is access-change `act: member-add`.',
     method: 'DELETE',
     path: '/api/projects/[id]/members/[assignmentId]',
     params: memberParams,
-    destructive: true,
     sensitivity: 'access',
     load: () => import('@/app/api/projects/[id]/members/[assignmentId]/route'),
   },
@@ -268,7 +271,6 @@ export const projectsOperations = [
     method: 'DELETE',
     path: '/api/projects/[id]/memory/[itemId]',
     params: memoryItemParams,
-    destructive: true,
     load: () => import('@/app/api/projects/[id]/memory/[itemId]/route'),
   },
   {
@@ -304,6 +306,7 @@ export const projectsOperations = [
       'Saves the entire profile from project-get `view: profile`, edited. It overwrites everything, so prefer project-update `set: profile-patch` for a single change. ' +
       'Needs project:edit. Pass `ifMatch`: the `profileVersion` you read, sent as the If-Match header; a 409 means someone saved meanwhile: read again.',
     method: 'PUT',
+    destructive: true,
     path: '/api/projects/[id]/profile',
     params: projectParams,
     body: ProjectProfileSchema,
@@ -341,7 +344,7 @@ export const projectsOperations = [
         params: { id: '0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11' },
         body: {
           patch: [
-            { op: 'replace', path: '/facts/building_class', value: 'GK4' },
+            { op: 'add', path: '/facts/escape_level_m@bldg1', value: 25 },
             { op: 'remove', path: '/unknowns/0' },
           ],
         },
@@ -379,7 +382,7 @@ export const projectsOperations = [
     summary: 'Start ' + PRODUCT_NAME + ' reading the documents',
     description:
       'Starts a reading of the project’s documents now. `scope: "new"` reads what is unread; `"all"` starts over. A reading already running queues the next. ' +
-      'Needs project:memory:write or project:edit; 409 on a closed project. Answers `{ intake }`; poll project-get `view: intake`.',
+      'Needs project:memory:write or project:edit; 409 on a closed project. Answers `{ intake }`; poll project-get `view: intake` until `readingFinishedAt` is set: a finished setup reads later files too and its `status` stays `completed`.',
     method: 'POST',
     path: '/api/projects/[id]/intake',
     params: projectParams,
@@ -418,7 +421,7 @@ export const projectsOperations = [
     domain: 'projects',
     summary: 'Finish the intake review',
     description:
-      'Ends the intake review. For a past project created with a closing intent it also closes the project. Call once project-get `view: intake` shows nothing left to decide. Answers `{ intake }`.',
+      'Ends the setup so work can start; open points may stay open and nothing is confirmed by it: found values stay suggestions. Files added later, and a running reading, still add suggestions to the profile. For a past project created with a closing intent it also closes the project. Answers `{ intake }`.',
     method: 'POST',
     path: '/api/projects/[id]/intake/complete',
     params: projectParams,
@@ -471,6 +474,7 @@ export const projectsOperations = [
       'Replaces one person’s entry with the body given, so send every field (name, function, company, startedOn, endedOn, userId), not only the changed one. ' +
       '`personId` is from project-get `view: record`.',
     method: 'PATCH',
+    destructive: true,
     path: '/api/projects/[id]/people/[personId]',
     params: personParams,
     body: projectPersonSchema,
@@ -487,7 +491,6 @@ export const projectsOperations = [
     method: 'DELETE',
     path: '/api/projects/[id]/people/[personId]',
     params: personParams,
-    destructive: true,
     load: () => import('@/app/api/projects/[id]/people/[personId]/route'),
   },
   {
@@ -518,6 +521,7 @@ export const projectsOperations = [
   },
   {
     name: 'project-cleanup-propose',
+    startsModel: true,
     domain: 'projects',
     summary: 'Have ' + PRODUCT_NAME + ' propose what to clear out',
     description:
@@ -554,11 +558,11 @@ export const projectsOperations = [
     method: 'POST',
     path: '/api/projects/[id]/experience',
     params: projectParams,
-    idempotent: false,
     load: () => import('@/app/api/projects/[id]/experience/route'),
   },
   {
     name: 'project-consistency-check',
+    startsModel: true,
     domain: 'projects',
     summary: 'Check free-text answers for contradictions',
     description:
@@ -577,6 +581,7 @@ export const projectsOperations = [
     description:
       'Generates the profile summary with the backend model, replacing the earlier one. Needs project:edit. Answers the summary. Optional `locale` ("de" or "en").',
     method: 'POST',
+    destructive: true,
     path: '/api/projects/[id]/generate-summary',
     params: projectParams,
     body: generateSummaryRequestSchema,

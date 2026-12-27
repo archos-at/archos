@@ -46,6 +46,7 @@ export const revisionCandidateSchema = z.object({
     )
     .min(1),
   newer: z.boolean(),
+  higherIndex: z.boolean(),
   unambiguous: z.boolean(),
 })
 export type RevisionCandidateMatch = z.infer<typeof revisionCandidateSchema>

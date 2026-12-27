@@ -32,6 +32,8 @@ import { requireResourceAccess } from '@/lib/sharing/access'
 import { requireShelfWrite } from '@/lib/documents/shelf-authz'
 import { ForbiddenError } from '@/lib/api/errors'
 import { forgetLinkedUpload, linkedUploadFile, releaseLinkedUpload } from '@/lib/documents/upload-links'
+import { runAsActingSession } from '@/lib/agent-api/acting-session'
+import { POST } from './route'
 
 const session = {
   userId: 'user-1',
@@ -104,6 +106,22 @@ describe('document-upload', () => {
     const refused = await callOperation(op, body({ projectId: 'proj-1', originConversationId: 's_conv_1' }), session)
     expect(refused.status).toBe(403)
     expect(uploadDocument).not.toHaveBeenCalled()
+  })
+
+  it('never lets the agent release an e-mail to the whole project', async () => {
+    const form = () => {
+      const data = new FormData()
+      data.set('file', new File(['Hallo'], 'Anfrage.eml'))
+      data.set('projectId', 'proj-1')
+      data.set('mailRelease', 'project')
+      return new Request('https://grid.test/api/documents/upload', { method: 'POST', body: data })
+    }
+    const context = { params: Promise.resolve({}) }
+    const refused = await runAsActingSession(session, () => POST(form(), context), 'agent')
+    expect(refused.status).toBe(403)
+    expect(uploadDocument).not.toHaveBeenCalled()
+    await runAsActingSession(session, () => POST(form(), context), 'person')
+    expect(vi.mocked(uploadDocument).mock.calls[0]?.[1]).toMatchObject({ mailRelease: true })
   })
 
   it('is refused when the project shelf is asked for without projectId', async () => {

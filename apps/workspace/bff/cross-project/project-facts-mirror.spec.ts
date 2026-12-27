@@ -40,7 +40,7 @@ const HOLZBAU_WIEN = profile({
   federal_state: 'Wien',
   'building_class@bldg1': 4,
   'construction_method@bldg1': ['timber'],
-  uses: ['residential', 'open'],
+  'uses@bldg1': ['residential', 'open'],
   work_type: 'new_build',
 })
 
@@ -63,7 +63,7 @@ describe('what is copied', () => {
   })
 
   it('takes the agent’s suggestion where no fact is confirmed, as the similarity does', () => {
-    const suggested = profile({}, { construction_method: { value: ['massivbau'], source: 'agent_suggested' } })
+    const suggested = profile({}, { 'construction_method@bldg1': { value: ['massivbau'], source: 'agent_suggested' } })
     expect(projectFactsOf(suggested).construction_method).toEqual(['massivbau'])
   })
 })
@@ -74,8 +74,8 @@ describe('what the Python tier accepts (`ProjectFacts` in `models/requests.py`)'
     'building_class@bldg1': 'Fluchtniveau 8 m → GK4',
     'building_class@bldg2': 0,
     'building_class@bldg3': 6,
-    construction_method: Array.from({ length: 25 }, (_, n) => `bauweise${n}`),
-    uses: [...Array.from({ length: 45 }, (_, n) => `nutzung${n}`), 'y'.repeat(81)],
+    'construction_method@bldg1': Array.from({ length: 25 }, (_, n) => `bauweise${n}`),
+    'uses@bldg1': [...Array.from({ length: 45 }, (_, n) => `nutzung${n}`), 'y'.repeat(81)],
     work_type: ['new_build', 'z'.repeat(81)],
   })
 
@@ -92,7 +92,7 @@ describe('what the Python tier accepts (`ProjectFacts` in `models/requests.py`)'
 
   it('sends the same bounded facts as the boost, and no boost when nothing valid is left', () => {
     expect(similarityBoostOf(MALFORMED)?.facts).toEqual(projectFactsOf(MALFORMED))
-    expect(similarityBoostOf(profile({ building_class: 7, federal_state: 'x'.repeat(90) }))).toBeNull()
+    expect(similarityBoostOf(profile({ 'building_class@bldg1': 7, federal_state: 'x'.repeat(90) }))).toBeNull()
   })
 })
 

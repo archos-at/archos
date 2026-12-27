@@ -1,0 +1,19 @@
+---
+# area: answers
+# date: 2026-12-25
+fixes:
+  - >
+    A table of cases in an answer now marks your project's row correctly when a
+    row gives two limits, says "nicht mehr als" or covers several building
+    classes. Where the project profile has no value, nothing is shown as "does
+    not apply".
+  - >
+    A result such as "nicht zulässig" is no longer shown with a green
+    "zulässig". A number such as "1,200", which German and English read
+    differently, is no longer judged against a limit.
+  - >
+    When a file cannot be deleted, for example under a legal hold, the message
+    now says why.
+  - >
+    A standard you remove, or a new edition you add, is reflected at once in the
+    sources of an open chat.

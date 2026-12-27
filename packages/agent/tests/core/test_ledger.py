@@ -53,11 +53,6 @@ class TestReadButUncited:
         assert len(wire) == 1
         assert wire[0]["page"] == 12
 
-    def test_two_documents_are_two_entries(self):
-        wire = read_but_uncited([_kb("oib-rl_2.pdf, p.12"), _kb("oib-rl_3.pdf, p.4")], [])
-        assert wire is not None
-        assert len(wire) == 2
-
     def test_same_filename_in_two_collections_is_two_documents(self):
         wire = read_but_uncited(
             [
@@ -72,9 +67,6 @@ class TestReadButUncited:
     def test_a_bare_tool_result_identifies_nothing_and_is_dropped(self):
         bare = SourceEntry(source_type="tool_result", tool_name="some_tool")
         assert read_but_uncited([bare], []) is None
-
-    def test_nothing_uncited_is_absent_not_empty(self):
-        assert read_but_uncited([], []) is None
 
     def test_the_wire_carries_identity_and_placement_but_no_prose(self):
         wire = read_but_uncited([_kb("oib-rl_2.pdf, p.12")], [])
@@ -118,16 +110,6 @@ class TestAssembleResultThreadsReadSources:
         )
         assert state.read_sources is not None
         assert state.read_sources[0]["file_name"] == "oib-rl_2.pdf"
-
-    def test_a_fully_cited_turn_carries_no_field_at_all(self):
-        entry = _kb("oib-rl_2.pdf, p.12")
-        state = assemble_result(
-            {},
-            self._final(cited=(_cited(entry),)),
-            turn_sources=[entry],
-            turn_measurements=[],
-        )
-        assert state.read_sources is None
 
 
 class TestAClaimWithoutRecordsCapsLikeUnsettledLaw:

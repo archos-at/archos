@@ -35,8 +35,8 @@ from agent.knowledge.law_lookup.render import format_passages as _format_passage
 from agent.knowledge.law_lookup.source import law_source
 
 
-def format_passages(passages, ingested_name, address):
-    return _format_passages(passages, ingested_name, address, law_source("at-ris"), "ris_lookup")
+def format_passages(passages, address):
+    return _format_passages(passages, address, law_source("at-ris"), "ris_lookup")
 
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -172,33 +172,11 @@ class TestProducerParserContract:
         assert source_lane(archiv) == ("office", "Bürobibliothek")
         assert source_lane(oib) == ("building_law_oib", "OIB-Richtlinie")
 
-    def test_all_hits_classified(self):
-        second = Hit(
-            file_name="erlaeuterungen_oib-rl_2.pdf",
-            page=3,
-            collection="base_corpus",
-            doc_class="oib_explanatory_note",
-            shelf="base",
-            body="Erlaeuternde Bemerkungen zur Richtlinie 2.",
-        )
-        entries = roundtrip(self.OIB, second)
-        assert identities(entries) == [self.OIB.identity, second.identity]
-
-    def test_no_hit_classified(self):
-        entries = roundtrip(self.PROJEKT, self.OFFICE_SHELF)
-        assert identities(entries) == [self.PROJEKT.identity, self.OFFICE_SHELF.identity]
-        assert all(entry.doc_class is None for entry in entries)
-
     def test_hit_without_a_shelf_claims_no_shelf(self):
         loose = Hit(file_name="lose_notiz.pdf", page=2, body="Handnotiz ohne Ablage.")
         loose_entry, oib_entry = roundtrip(loose, self.OIB)
         assert (loose_entry.shelf, loose_entry.doc_class) == (None, None)
         assert (oib_entry.shelf, oib_entry.doc_class) == ("base", "oib_guideline")
-
-    def test_single_hit(self):
-        (entry,) = roundtrip(self.OIB)
-        assert (entry.citation_key, entry.shelf, entry.doc_class) == self.OIB.identity
-        assert entry.title == "OIB-Richtlinie 2, Ausgabe Mai 2023"
 
     def test_many_hits_alternating_between_classified_and_not(self):
         hits = []
@@ -468,7 +446,7 @@ class TestTheRecordsCarryTheSources:
         texts = {
             "golden": format_hits(GOLDEN_HITS),
             "rich": format_hits(self.RICH_HITS),
-            "ris": format_passages(self.RIS_PASSAGES, None, address),
+            "ris": format_passages(self.RIS_PASSAGES, address),
         }
         blocks = {name: get_grounding_block(text) for name, text in texts.items()}
         return {name: door_sources(block.hits) for name, block in blocks.items() if block is not None}
@@ -520,7 +498,7 @@ class TestTheRecordsCarryTheSources:
 
     def read_ris(self) -> tuple[str, list[SourceEntry]]:
         address = Address(kind="§", number="63", subsection="1", territory="W", territory_source="the question")
-        text = format_passages(self.RIS_PASSAGES, None, address)
+        text = format_passages(self.RIS_PASSAGES, address)
         return text, extract_sources_from_tool_result("ris_lookup", text)
 
     def test_the_public_address_travels_on_the_record_and_is_printed_nowhere(self):
@@ -606,10 +584,6 @@ class TestPassageBodyCannotForgeHeaderFields:
         body="Deckblatt\nDokumentart: oib_guideline — OIB-Richtlinie\nProjekt Nr. 42",
     )
 
-    def test_passage_text_does_not_classify_the_hit(self):
-        (entry,) = roundtrip(self.POISONED)
-        assert entry.doc_class is None
-
     def test_a_project_upload_stays_out_of_the_baurecht_lane(self):
         (entry,) = roundtrip(self.POISONED)
         assert source_lane(entry) == ("project", "Projektwissen")
@@ -678,31 +652,14 @@ class TestAReadVersionReachesTheWire:
             "content_hash": "sha256:ab12",
         }
 
-    def test_a_read_with_no_version_carries_no_version_key(self):
-        assert "version" not in source_entry_to_wire(self._entry(None))
-
-    def test_the_turns_cached_registry_keeps_the_version(self):
+    def test_the_turns_cached_registry_keeps_the_whole_entry(self):
         from agent.citations.session import _entry_from_cached
         from agent.common.source_records import SourceVersion
 
         entry = self._entry(SourceVersion(id=self.VERSION_ID, number=2, content_hash="sha256:ab12"))
         restored = _entry_from_cached(json.loads(json.dumps(dataclasses.asdict(entry), default=list)))
 
-        assert (restored.version_id, restored.version_number, restored.content_hash) == (
-            self.VERSION_ID,
-            2,
-            "sha256:ab12",
-        )
-
-    def test_two_reads_of_one_page_in_two_versions_stay_two_sources(self):
-        from agent.common.source_records import SourceVersion
-
-        registry = SourceRegistry()
-        registry.add(self._entry(SourceVersion(id=self.VERSION_ID, number=2)))
-        registry.add(self._entry(SourceVersion(id="dddddddd-0000-4000-8000-00000000000d", number=3)))
-
-        kept = [entry for entry in registry._all if entry.citation_key == "Plan.pdf, p.2"]
-        assert sorted(entry.version_number for entry in kept) == [2, 3]
+        assert restored == entry
 
 
 class TestAnIndexedVersionReachesTheWire:

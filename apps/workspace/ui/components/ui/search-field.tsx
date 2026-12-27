@@ -23,7 +23,6 @@ export interface SearchFieldProps {
   size?: ControlSize
   type?: 'search' | 'text'
   inputRef?: Ref<HTMLInputElement>
-  trailing?: ReactNode
   hint?: ReactNode
   onKeyDown?: (event: ReactKeyboardEvent<HTMLInputElement>) => void
   onFocusChange?: (focused: boolean) => void
@@ -49,7 +48,6 @@ export function SearchField({
   size = 'default',
   type = 'text',
   inputRef,
-  trailing,
   hint,
   onKeyDown,
   onFocusChange,
@@ -127,14 +125,5 @@ export function SearchField({
     </InputGroup>
   )
 
-  if (!trailing) {
-    return className ? <div className={className}>{field}</div> : field
-  }
-
-  return (
-    <div className={cn('flex min-w-0 items-center gap-2', className)}>
-      {field}
-      <div className="shrink-0">{trailing}</div>
-    </div>
-  )
+  return className ? <div className={className}>{field}</div> : field
 }

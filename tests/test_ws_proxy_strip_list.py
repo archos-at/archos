@@ -19,18 +19,11 @@ WS_PROXY = ROOT / "apps" / "workspace" / "bff" / "proxy" / "ws-upgrade-headers.j
 BACKEND_READS = frozenset(
     name.lower()
     for name in (
-        project_context.PROJECT_CONTEXT_HEADER,
-        project_context.PROJECT_MEMORY_HEADER,
-        project_context.ORG_INSTRUCTIONS_HEADER,
         project_context.PROJECT_ID_HEADER,
-        project_context.MEMORY_REFLECTION_FEATURE_HEADER,
         project_context.ORGANIZATION_ID_HEADER,
         project_context.USER_ID_HEADER,
         project_context.REQUEST_CONTEXT_ENVELOPE_HEADER,
         project_context.REQUEST_CONTEXT_ENVELOPE_SIG_HEADER,
-        project_context.MODEL_OVERRIDES_HEADER,
-        project_context.BUDGET_HEADER,
-        project_context.DISABLED_SOURCES_HEADER,
         cost_tracking.BUDGET_HEADER,
         cost_tracking.USER_ID_HEADER,
         data_sources.DISABLED_SOURCES_HEADER,

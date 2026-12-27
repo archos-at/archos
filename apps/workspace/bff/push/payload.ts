@@ -9,6 +9,7 @@ import type { PushPreferences } from '@/lib/inbox/push-categories'
 import type { InboxPushFold } from '@/lib/inbox/registry'
 import { inboxTypePresentation, UNKNOWN_TYPE_PRESENTATION, type InboxItemView } from '@/lib/inbox/types'
 import { isSameOriginPath } from '@/lib/utils/same-origin-path'
+import { excerptAround } from '@/lib/text/excerpt'
 
 export const PUSH_PAYLOAD_VERSION = 1
 const MAX_TITLE = 120
@@ -25,11 +26,6 @@ export interface PushMessage {
 
 export function pushTagFor(groupKey: string): string {
   return createHash('sha256').update(groupKey).digest('base64url').slice(0, 32)
-}
-
-function clip(text: string, max: number): string {
-  const single = text.replace(/\s+/g, ' ').trim()
-  return single.length > max ? `${single.slice(0, max - 1).trimEnd()}…` : single
 }
 
 export const INBOX_PATH = '/app/inbox'
@@ -62,7 +58,7 @@ export function buildFoldedPushMessage(
     .filter((part) => counts.has(part))
     .map((part) => t(`${root}.parts.${part}`, { count: counts.get(part) ?? 0 }))
     .join(', ')
-  return { ...base, title: clip(t(`${root}.title`, { count: told.length }), MAX_TITLE), body: clip(line, MAX_BODY) }
+  return { ...base, title: excerptAround(t(`${root}.title`, { count: told.length }), null, MAX_TITLE), body: excerptAround(line, null, MAX_BODY) }
 }
 
 export function buildPushMessage(
@@ -78,5 +74,5 @@ export function buildPushMessage(
     return { ...base, title: t('push.genericTitle'), body: null }
   }
   const { title, body } = inboxItemCopy(item, translatorFor(collaborationCopy, locale), namespaceRoot(collaborationCopy, locale), locale)
-  return { ...base, title: clip(title, MAX_TITLE), body: body ? clip(body, MAX_BODY) : null }
+  return { ...base, title: excerptAround(title, null, MAX_TITLE), body: body ? excerptAround(body, null, MAX_BODY) : null }
 }

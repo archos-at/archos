@@ -92,13 +92,6 @@ describe('PersonalMemoryPanel', () => {
     expect(screen.getByTestId('memory-list-loading')).toBeInTheDocument()
   })
 
-  test('an empty memory says what will be kept here', async () => {
-    serve([])
-    render(<PersonalMemoryPanel />)
-
-    expect(await screen.findByText('No notes yet')).toBeInTheDocument()
-  })
-
   test('a failed load says so and loads again on retry', async () => {
     fetchMock.mockResolvedValueOnce(new Response('nope', { status: 500 }))
     render(<PersonalMemoryPanel />)

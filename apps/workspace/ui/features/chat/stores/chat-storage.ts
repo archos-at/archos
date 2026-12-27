@@ -2,8 +2,9 @@ import type { PersistStorage, StorageValue } from 'zustand/middleware'
 import type { ChatMessage, ChatStore, Conversation } from '../types'
 import { pruneMessageForStorage } from '../lib/prune-message-for-storage'
 import { hasLiveRun } from '../lib/session-activity'
+import { startsTurn } from '../lib/turn-row'
 import {
-  logStorageAvailability,
+  logStorageUnavailable,
   logStorageEviction,
   logStorageFailure,
   logStorageMigration,
@@ -15,6 +16,7 @@ export const PERSISTED_CHAT_FIELDS = [
   'conversations',
   'currentConversation',
   'composerDrafts',
+  'composerMentions',
   'lastChatBySide',
 ] as const satisfies readonly (keyof ChatStore)[]
 
@@ -89,14 +91,6 @@ function sameExcept(
   return true
 }
 
-const lastUserMessageIndex = (messages: readonly ChatMessage[]): number => {
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i]!
-    if (message.messageType === 'user' || message.role === 'user') return i
-  }
-  return -1
-}
-
 export const onlyTheLiveTurnGrewIn = (
   was: readonly ChatMessage[],
   now: readonly ChatMessage[]
@@ -104,13 +98,13 @@ export const onlyTheLiveTurnGrewIn = (
   if (now.length !== was.length && now.length !== was.length + 1) return false
   const last = now[now.length - 1]
   if (now.length === was.length + 1 && !last?.isStreaming) return false
-  const question = lastUserMessageIndex(now)
+  const liveRow = now.findLastIndex(startsTurn)
   for (let i = 0; i < now.length; i++) {
     const message = now[i]!
     const previous = was[i]
     if (message === previous) continue
     if (i === now.length - 1 && message.isStreaming) continue
-    if (i === question && previous && sameExcept(previous, message, 'thinkingSteps')) continue
+    if (i === liveRow && previous && sameExcept(previous, message, 'thinkingSteps')) continue
     return false
   }
   return true
@@ -148,25 +142,6 @@ const asStoredIndex = (value: unknown): StoredIndex | null => {
   if (!state || typeof state !== 'object') return null
   const conversations = (state as { conversations?: unknown }).conversations
   return Array.isArray(conversations) ? (value as StoredIndex) : null
-}
-
-export const readStoredChat = (name: string): PersistedChatStorageValue | null => {
-  const index = asStoredIndex(parseJson(localStorage.getItem(chatIndexKey(name))))
-  if (!index) return null
-  const conversations = index.state.conversations.map((entry) => {
-    const messages = parseJson(localStorage.getItem(chatMessagesKey(name, entry.id)))
-    return { ...entry, messages: Array.isArray(messages) ? (messages as ChatMessage[]) : [] }
-  })
-  return {
-    version: index.version,
-    state: {
-      currentUserId: index.state.currentUserId ?? null,
-      conversations: conversations as Conversation[],
-      currentConversation: (index.state.currentConversation ?? null) as unknown as Conversation | null,
-      composerDrafts: index.state.composerDrafts ?? {},
-      lastChatBySide: index.state.lastChatBySide ?? {},
-    },
-  }
 }
 
 type StoredMessages = {
@@ -270,6 +245,7 @@ class ChatStorageArea {
         currentUserId: state.currentUserId ?? null,
         currentConversation: state.currentConversation?.id ?? null,
         composerDrafts: state.composerDrafts ?? {},
+        composerMentions: state.composerMentions ?? {},
         lastChatBySide: state.lastChatBySide ?? {},
         conversations: (state.conversations ?? []).map(entryOf),
         awaitingServerMessages: (state.conversations ?? [])
@@ -386,6 +362,7 @@ const dropCachedMessages = (name: string, from: StoredIndex): void => {
       currentUserId: from.state.currentUserId ?? null,
       currentConversation: typeof open === 'string' ? open : ((open as { id?: string } | null)?.id ?? null),
       composerDrafts: from.state.composerDrafts ?? {},
+      composerMentions: from.state.composerMentions ?? {},
       lastChatBySide: from.state.lastChatBySide ?? {},
       conversations: entries,
       awaitingServerMessages: entries.map((entry) => entry.id),
@@ -417,7 +394,7 @@ export const createResilientStorage = (): PersistStorage<PersistedChatState> | u
     if (typeof localStorage === 'undefined') throw new Error('no localStorage')
     localStorage.getItem('')
   } catch {
-    logStorageAvailability(false)
+    logStorageUnavailable()
     return undefined
   }
 
@@ -486,6 +463,7 @@ export const createResilientStorage = (): PersistStorage<PersistedChatState> | u
         conversations,
         currentConversation: index.state.currentConversation as unknown as Conversation | null,
         composerDrafts: index.state.composerDrafts ?? {},
+        composerMentions: index.state.composerMentions ?? {},
         lastChatBySide: index.state.lastChatBySide ?? {},
       },
     }

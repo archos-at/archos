@@ -76,7 +76,7 @@ export function jaccardSimilarity(a: Set<string>, b: Set<string>): number {
 export type AssertionRelation = 'same' | 'restated' | 'corrected'
 
 const NUMBER_SHAPE = /\d+(?:[.,]\d+)*/g
-const POINT_THOUSANDS = /^\d{1,3}(?:\.\d{3})+$/
+const POINT_THOUSANDS = /^[1-9]\d{0,2}(?:\.\d{3})+$/
 const COMPARISON_MARKS = /[<>≤≥≠±]/g
 
 function canonicalNumber(written: string): string {

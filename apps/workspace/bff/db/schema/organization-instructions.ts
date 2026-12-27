@@ -9,4 +9,3 @@ export const organizationInstructions = pgTable('organization_instructions', {
 })
 
 export type OrganizationInstructions = typeof organizationInstructions.$inferSelect
-export type NewOrganizationInstructions = typeof organizationInstructions.$inferInsert

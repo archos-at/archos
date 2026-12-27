@@ -10,6 +10,7 @@ from typing import Any
 
 from agent.common import file_service
 from agent.common import files_contract
+from agent.common.pinned_versions import pinned_version
 from agent.common.source_kinds import BASE_CORPUS_COLLECTION
 from agent.common.source_kinds import current_collection
 from agent.common.stored_file import INDEX_FALLBACK_REASONS
@@ -232,6 +233,7 @@ async def read_pages(
     opening: bool = False,
     version: VersionSelector | None = None,
 ) -> PageText | None:
+    version = version or pinned_version(document_id)
     found = await read_stored(
         collection, file_name, wanted=wanted, locate=locate, document_id=document_id, opening=opening, version=version
     )

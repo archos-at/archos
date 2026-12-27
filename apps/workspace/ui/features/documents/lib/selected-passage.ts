@@ -1,6 +1,6 @@
 import { selectionWithin } from '@/components/ui/selection-within'
-import { MAX_PASSAGE_CHARS, type Passage } from '@/lib/annotations/passage-wire'
-import { quoteOf, spanOf, textNodesOf } from './passage-anchor'
+import { MAX_PASSAGE_CHARS, quoteOf, type Passage } from '@/lib/annotations/passage-wire'
+import { spanOf, textNodesOf } from './passage-anchor'
 
 export { MAX_PASSAGE_CHARS }
 export const PASSAGE_SOURCE_ATTRIBUTE = 'data-passage-source'

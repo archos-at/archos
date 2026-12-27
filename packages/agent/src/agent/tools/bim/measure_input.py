@@ -106,9 +106,9 @@ class IfcMeasureInput(BaseModel):
             "Three vocabularies on one field, scoped by operation.\n"
             "  'find_elements' and 'survey' — the spatial role, not the IFC type (a room is 'space'): "
             f"{', '.join(KINDS)}.\n"
-            "  'fire' — which OIB 2 (Brandschutz) geometry, default 'escape_level':\n"
+            "  'fire' — which OIB 2 (fire safety) geometry, default 'escape_level':\n"
             f"{_enum_lines(FIRE_ASPECTS, indent='    ')}\n"
-            "  'envelope' — which OIB 6 (Wärmeschutz) geometry of the whole building, default "
+            "  'envelope' — which OIB 6 (thermal protection) geometry of the whole building, default "
             "'thermalEnvelope':\n"
             f"{_enum_lines(ENVELOPE_ASPECTS, indent='    ')}\n"
             "  'element_profile' — 'expensive' to include escape route, reachability, turning circle "
@@ -136,8 +136,8 @@ class IfcMeasureInput(BaseModel):
         gt=0.0,
         lt=90.0,
         description=(
-            "'light_incidence' only — the Lichteinfallswinkel in degrees, strictly between 0 and 90. "
-            "It is a fact about the Bestimmung, not the model (OIB 3: 45, with swivel_deg 30), so the "
+            "'light_incidence' only — the light-incidence angle in degrees, strictly between 0 and 90. "
+            "It is a fact about the provision, not the model (OIB 3: 45, with swivel_deg 30), so the "
             "tool refuses without it rather than defaulting."
         ),
     )
@@ -146,8 +146,8 @@ class IfcMeasureInput(BaseModel):
         ge=0.0,
         lt=90.0,
         description=(
-            "'light_incidence' only — the lateral Verschwenkung in degrees, from 0 to under 90. From "
-            "the Bestimmung as well (OIB 3: 30)."
+            "'light_incidence' only — the lateral swivel in degrees, from 0 to under 90. From "
+            "the provision as well (OIB 3: 30)."
         ),
     )
     when: str = Field(

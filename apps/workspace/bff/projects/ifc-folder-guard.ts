@@ -8,6 +8,7 @@ import {
 } from '@/lib/authz/folder-access-repository'
 import { isIfcFilename } from '@/lib/bim/types'
 import { IFC_IN_RESTRICTED_FOLDER } from './folder-bin-codes'
+import { subtreeOf } from './folders'
 
 export { IFC_IN_RESTRICTED_FOLDER }
 
@@ -63,26 +64,7 @@ async function refuseIfcUnderRestriction(
   const OPEN = 'open'
   const placement = computeFolderAccess(next, EVERY_FOLDER, OPEN)
   const living = next.filter((folder) => !folder.deleted)
-  const covered = subtreeOf(living, rootId).filter((id) => placement.collectionFor(id) !== OPEN)
+  const covered = [...subtreeOf(rootId, living)].filter((id) => placement.collectionFor(id) !== OPEN)
   const models = await countIfcDocumentsInFolders(organizationId, projectId, covered)
   if (models > 0) throw new ConflictError(message(models), { code: IFC_IN_RESTRICTED_FOLDER, models })
-}
-
-export function subtreeOf(folders: readonly AccessFolder[], rootId: string): string[] {
-  const children = new Map<string | null, string[]>()
-  for (const folder of folders) {
-    const siblings = children.get(folder.parentId) ?? []
-    siblings.push(folder.id)
-    children.set(folder.parentId, siblings)
-  }
-  const found: string[] = []
-  const seen = new Set<string>()
-  for (const queue = [rootId]; queue.length > 0; ) {
-    const id = queue.pop()
-    if (id === undefined || seen.has(id)) continue
-    seen.add(id)
-    found.push(id)
-    queue.push(...(children.get(id) ?? []))
-  }
-  return found
 }

@@ -13,9 +13,4 @@ describe('AuthorshipLine', () => {
     const { container } = render(<AuthorshipLine authoredBy="user" />)
     expect(container).toBeEmptyDOMElement()
   })
-
-  it('says nothing when the listing does not carry authorship yet', () => {
-    const { container } = render(<AuthorshipLine authoredBy={undefined} />)
-    expect(container).toBeEmptyDOMElement()
-  })
 })

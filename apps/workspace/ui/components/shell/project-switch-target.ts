@@ -5,7 +5,8 @@ type Place = { path: string; keep?: readonly string[] }
 const PLACES: readonly Place[] = [
   { path: 'files/mail' },
   { path: 'files/bin' },
-  { path: 'files/open-points' },
+  { path: 'files/decisions' },
+  { path: 'open-points' },
   { path: 'files' },
   { path: 'automation', keep: ['tab', 'view'] },
   { path: 'knowledge' },

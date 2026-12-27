@@ -1,0 +1,102 @@
+---
+title: 'Zehn Sätze, drei Häuser: drei KIs ändern dasselbe BIM-Modell'
+description: Drei KIs bekamen dasselbe Gebäudemodell und dieselben zehn Änderungen. Jede baute ein anderes Haus. Zusammengebracht haben sie eine Seite Bürowissen und eine Prüfung.
+pubDate: 2026-12-23
+draft: false
+category: technology
+cover: three-houses
+translationSlug: ten-sentences-three-houses
+---
+
+import CustomFigure from '../../../components/figures/CustomFigure.astro';
+
+„Die Wand um einen Meter nach Westen.“ So ein Satz geht jeden Tag durch ein Büro, und im Team ist klar, was gemeint ist. Wir wollten wissen, ob KI es auch weiß. Also gaben wir drei KIs dasselbe Haus als IFC-Modell und dieselben zehn Änderungen und legten die Ergebnisse übereinander.
+
+<CustomFigure figure="three-houses-plan" />
+
+Mit dem Auftrag allein bauten sie 23 von 58 Bauteilen und Räumen verschieden. Mit dem Wissen des Büros waren es noch 13, und nach der zweiten Prüfung blieb eines übrig. Schalten Sie oben um, dann sehen Sie, welche.
+
+## Der Auftrag klingt eindeutig
+
+Das sind die zehn Änderungen:
+
+1. Im Erdgeschoss die Wand zwischen Wohnen und Büro um 1,00 m nach Westen rücken, damit das Büro größer wird.
+2. Die Tür vom Stiegenhaus ins Bad im Erdgeschoss auf 1,00 m verbreitern.
+3. Die Geschosshöhe im Erdgeschoss von 3,00 m auf 3,20 m erhöhen.
+4. Im Obergeschoss Zimmer 1 und Zimmer 2 zu einem Raum zusammenlegen. Die Tür von Zimmer 2 entfällt.
+5. Das Nordfenster im Schlafzimmer entfällt.
+6. Die Stiege um 20 cm nach Westen rücken.
+7. Das Haus nach Osten um 1,20 m verlängern.
+8. Die Fenster im Obergeschoss bekommen 1,00 m Parapethöhe, der Sturz bleibt, wo er ist.
+9. Den Lüftungsschacht 40 cm nach Osten rücken.
+10. Das Stiegenhaus wird in beiden Geschossen auf REI 90 gebracht, seine Innentüren auf EI2 30-C.
+
+## Was dazwischen liegt, weiß nur das Büro
+
+Wo der Auftrag aufhört, entscheidet jede KI für sich. Fünf Stellen, an denen sie auseinandergingen, und wie es das Büro macht:
+
+<CustomFigure figure="three-houses-decisions" />
+
+## Eine Seite aus dem Büro
+
+Diese Antworten haben wir aufgeschrieben, zwölf Regeln auf einer Seite, wie für neue Kolleg:innen:
+
+- Trennwände treffen die Fassade am Pfeiler, nie im Fenster. Mindestens 20 cm Abstand zur Fensterlaibung. Passt es nicht, rückt das Fenster, nicht die Wand.
+- Die Fensterteilung im Obergeschoss ändern wir nur, wenn es bestellt ist.
+- Leitungen und Schächte stehen nie vor einem Fenster. Mindestens 10 cm Abstand. Passt es nicht, rückt das Fenster.
+- Vor Haustüren bleibt innen die ganze Türbreite frei. Steht die Stiege im Weg, rückt die Haustür, nicht die Stiege. 5 cm bis zur Wandecke reichen uns.
+- Stiegen: Auftritt 27 cm, Steigung höchstens 18 cm. Wird ein Geschoss höher, bekommt die Stiege mehr Steigungen, der Grundriss bleibt.
+- Türen werden zur Raummitte hin breiter, die Laibung an der Ecke bleibt.
+- Brandschutz im Stiegenhaus heißt bei uns: die Innenwände und Innentüren rundum. Außenwände und die Stiege selbst fassen wir dafür nicht an.
+- Nichttragende Wände bekommen EI, nie REI. Unsere EI-90-Trennwand mit 12 cm heißt „IW 12 EI 90“ und hat je Seite 2 × 12,5 mm Feuerschutzplatte und 7 cm Ständer mit Dämmung.
+- Brandschutztüren sind bei uns immer selbstschließend.
+- Bleibt neben einer Stiege ein Spalt über 10 cm offen, kommt im oberen Geschoss ein Geländer hin, 5 cm stark und 1,00 m hoch, am Rand der Deckenöffnung.
+- Zusammengelegte Räume behalten die kleinere Nummer und den Namen des ersten Raums.
+- Fenster und Türen behalten ihren Namen, auch wenn der Raum anders heißt.
+
+Am Badfenster gehen zwei dieser Regeln nicht zusammen, dort fehlen 7 cm. Alle drei KIs haben das gemeldet. Entscheiden muss es das Büro.
+
+## Erst einig, dann richtig
+
+Mit der Seite trafen alle drei fast dieselben Entscheidungen. Sauber gebaut war deshalb noch nicht alles. Bei KI A gingen vier Türen in die Wand auf, sechs Fenster trugen falsche Maße. Also haben wir die zwölf Regeln als Programm geschrieben. Es misst jedes Haus nach jeder Runde, und die KIs korrigieren selbst.
+
+<CustomFigure
+  figure="three-houses-findings"
+  caption="Verstöße gegen die Regeln des Büros und Widersprüche im Modell, je Haus. In der ersten Spalte kannten die KIs die Regeln noch nicht."
+/>
+
+### „Korrigiert“ hieß nicht korrigiert
+
+KI A schrieb nach der ersten Runde, der Wandaufbau sei jetzt wie im Büro-Standard. Eingetragen hatte sie normale Gipskartonplatten statt Feuerschutzplatten. Gefunden hat es erst die zweite Messung.
+
+### Zwei Fragen blieben für das Büro
+
+Wie breit wird das Badfenster, wenn 7 cm fehlen? Das haben alle drei gefragt. Wandert der Sturz mit, wenn das Geschoss höher wird? Das fragte nur KI A, die kleinste der drei. Entschieden haben wir, und KI B rechnete uns vor, dass das Fenster damit 2 cm zu nah am Schacht sitzt.
+
+### Eine Stufe fehlt noch
+
+KI A zählt in der Stiege eine Stufe weniger als die beiden anderen. Bevor sie etwas ändert, will sie einen Schnitt sehen. Sonst sind die drei Häuser gleich.
+
+## Neuer Auftrag, dieselbe Seite
+
+Die Regeln entstanden nach den ersten drei Häusern. Fair ist der Versuch erst mit einem Auftrag, den die KIs nicht kennen. KI B und KI C bekamen deshalb sieben andere Änderungen, und an der Seite änderten wir kein Wort.
+
+Ohne die Seite fand das Programm 24 Verstöße, 13 bei KI B und 11 bei KI C. In beiden Häusern stand der Schacht vor einem Fenster, und die Stiege ragte in die Haustür. Mit der Seite fand es keinen. Verschieden war nur noch die Haustür. Eine KI rückte sie um 5 cm, die andere um 10 cm, und nach den Regeln ist beides richtig.
+
+## Was wir daraus mitnehmen
+
+KI kann bauen. Wie in Ihrem Büro gebaut wird, wissen Sie.
+
+ARCHOS hält fest, wie Ihr Büro entscheidet, und bringt es mit, wenn KI an Ihren Projekten arbeitet. Aus jeder Regel wird eine Prüfung, die nach jeder Änderung läuft. Wie das Wissen entsteht, steht auf der Seite zum [Company Brain](/ki-fuer-architekturbueros/), wie die Prüfungen laufen, unter [KI im Modell](/ki-im-bim-modell/).
+
+## So haben wir gemessen
+
+- **Haus.** Ein eigenes Haus mit zwei Geschossen und elf Räumen, als IFC4-Datei.
+- **KIs.** Drei verschieden große Modelle desselben Anbieters. Jedes arbeitete allein, mit denselben Programmen und ohne Rückfragen. Jeder Schritt lief einmal.
+- **Verschieden.** Ein Bauteil zählt, sobald es in Lage, Maß, Öffnungsrichtung, Aufbau, Brandschutz, Fläche, Typ oder Name abweicht oder in einem der Häuser fehlt.
+- **Nachgemessen.** Ein Programm prüft die zwölf Regeln und sucht nach Widersprüchen, etwa einem Fenster, das anders beschriftet ist, als es gebaut wurde. Die KIs bekamen die Befunde, nie das Programm.
+- **Grenzen.** Das Haus ist klein und sauber modelliert, und ein zweiter Durchgang ergäbe andere Zahlen. Statik, Baurecht und Entwurf haben wir nicht bewertet.
+
+[Alle Modelle, Aufträge und Antworten der KIs](/media/ten-sentences-three-houses.zip) liegen als ZIP-Datei zum Nachmessen bereit.
+
+Was stünde auf der Seite Ihres Büros? In der [Demo](/demo/) sehen Sie, wie aus Ihren Entscheidungen Wissen wird, mit dem auch KI arbeiten kann.

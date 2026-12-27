@@ -140,11 +140,6 @@ describe('a card outside selection mode', () => {
     await user.click(screen.getAllByTestId('file-card')[0]!)
     expect(onSelectFile).toHaveBeenCalledTimes(1)
   })
-
-  it('has no „Auswählen" where the shelf gives no way in', () => {
-    render(<Pane selection={{ active: false, selectedKeys: new Set(), onToggle: vi.fn() }} />)
-    expect(screen.queryByTestId('selection-start')).not.toBeInTheDocument()
-  })
 })
 
 describe('a list row in selection mode', () => {

@@ -9,9 +9,9 @@ from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
 
 from agent.common.brand import PRODUCT_NAME
-from agent.common.budget_guard import RunBudgetExceededError
 from agent.common.cost_tracking import BudgetExceededError
 from agent.common.message_utils import content_to_text
+from agent.common.model_retry import model_retry
 from agent.common.prompt_utils import load_prompt
 from agent.common.prompt_utils import render_prompt_template
 
@@ -53,7 +53,6 @@ def system_prompt(max_steps: int = DEFAULT_MAX_TOOL_STEPS, max_run_seconds: floa
         load_prompt(PROMPTS_DIR, "system.j2"),
         max_steps=max_steps,
         max_minutes=max(1, round(max_run_seconds / 60)),
-        document_inventory="",
     )
 
 
@@ -134,12 +133,10 @@ class ProjectIntakeAgent:
         self._job_id = job_id
 
     def _model(self) -> Any:
-        from agent.common import LLMRole
-
         if self.llm_provider is None:
             return None
         try:
-            return self.llm_provider.get(LLMRole.ORCHESTRATOR)
+            return self.llm_provider.get()
         except ValueError:
             return None
 
@@ -160,7 +157,7 @@ class ProjectIntakeAgent:
             model=model,
             tools=[*own, *shared],
             system_prompt=system_prompt(self.max_tool_steps, self.max_run_seconds),
-            middleware=[middleware],
+            middleware=[model_retry(), middleware],
             name="project_intake",
         )
 
@@ -182,7 +179,7 @@ class ProjectIntakeAgent:
         except TimeoutError:
             logger.warning("Project intake %s hit its time budget", session.job_id)
             return "time_budget", []
-        except (BudgetExceededError, RunBudgetExceededError) as error:
+        except BudgetExceededError as error:
             logger.info("Project intake %s stopped: %s", session.job_id, error)
             return "llm_budget", []
         except Exception:  # noqa: BLE001 — the run still finishes, with what it recorded
@@ -208,7 +205,8 @@ class ProjectIntakeAgent:
             ended, messages = await self._loop(model, session, first_message(_instruction(state), reply.body))
         if not session.finished and not session.stale:
             read = len(current_documents_read())
-            await finish_intake(session, fallback_summary(ended, session, read, _last_words(messages)))
+            summary = session.summary or fallback_summary(ended, session, read, _last_words(messages))
+            await finish_intake(session, summary)
             ended = ended if ended != "model" else "model_without_finish"
         return ended, session.summary or fallback_summary(ended, session, len(current_documents_read()))
 

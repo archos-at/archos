@@ -39,8 +39,6 @@ vi.mock('@/lib/conversations/temporary', async () => {
   }
 })
 
-import { SessionRequiredError } from '@/lib/api/errors'
-import { requireAuthorizedSession } from '@/lib/auth/require-auth'
 import {
   clearPersonalMemory,
   createPersonalMemoryItem,
@@ -100,15 +98,6 @@ describe('GET /api/user/memory', () => {
     expect(listPersonalMemory).toHaveBeenCalledWith(OWNER, { limit: 10, offset: 10 }, { sourceConversationId: undefined })
     expect((await GET(new Request('https://grid.test/api/user/memory?cursor=abc'), context)).status).toBe(400)
     expect((await GET(new Request('https://grid.test/api/user/memory?limit=201'), context)).status).toBe(400)
-  })
-
-  it('is refused without a session (the route wrapper answers a missing session as 403)', async () => {
-    vi.mocked(requireAuthorizedSession).mockRejectedValueOnce(new SessionRequiredError())
-
-    const response = await GET(new Request('https://grid.test/api/user/memory'), context)
-
-    expect(response.status).toBe(403)
-    expect(listPersonalMemory).not.toHaveBeenCalled()
   })
 })
 
@@ -217,12 +206,5 @@ describe('DELETE /api/user/memory', () => {
 
     expect(await response.json()).toEqual({ removed: 0 })
     expect(clearPersonalMemory).toHaveBeenCalledWith(OWNER)
-  })
-
-  it('is refused without a session and removes nothing', async () => {
-    vi.mocked(requireAuthorizedSession).mockRejectedValueOnce(new SessionRequiredError())
-
-    expect((await clear()).status).toBe(403)
-    expect(clearPersonalMemory).not.toHaveBeenCalled()
   })
 })

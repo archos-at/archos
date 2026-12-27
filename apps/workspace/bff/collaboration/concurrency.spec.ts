@@ -24,11 +24,9 @@ vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn(),
 }))
 
-vi.mock('@/lib/conversations/restricted-use', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/conversations/restricted-use')>()),
-  peopleWhoMayRead: vi.fn(async (_org: string, _id: string, userIds: readonly string[]) => new Set(userIds)),
-  lockedConversationIds: vi.fn(async () => new Set<string>()),
-}))
+vi.mock('@/lib/conversations/restricted-use', async (importOriginal) =>
+  (await import('@/test-utils/restricted-use')).openRestrictedUse(await importOriginal<typeof import('@/lib/conversations/restricted-use')>()),
+)
 
 vi.mock('@/lib/conversations/repository', () => ({
   deleteConversationInOrg: vi.fn(),
@@ -71,9 +69,9 @@ vi.mock('@/lib/mentions/repository', () => ({
 vi.mock('@/lib/inbox/repository', () => ({
   INBOX_LIST_LIMIT: 50,
   archiveInboxItem: vi.fn(),
-  countPendingInboxItems: vi.fn(),
+  countInboxBadge: vi.fn(),
   listInboxItems: vi.fn(),
-  countInboxFilters: vi.fn(async () => ({ requests: 0, unread: 0 })),
+  countInboxFilters: vi.fn(async () => ({ requests: 0, news: 0, unread: 0 })),
   markAnchorItemsRead: vi.fn(),
   markInboxItemsUnread: vi.fn(),
   unarchiveInboxItem: vi.fn(),
@@ -117,7 +115,7 @@ import { publishToUser, publishToUsers } from '@/lib/events/bus'
 import { emitInboxItems } from '@/lib/inbox/service'
 import { inboxGroupKey } from '@/lib/inbox/registry'
 import {
-  countPendingInboxItems,
+  countInboxBadge,
   resolveInboxItemsForTargets,
   upsertInboxItems,
 } from '@/lib/inbox/repository'
@@ -245,7 +243,7 @@ beforeEach(() => {
   stubMyGrant(null)
   vi.mocked(listGrantsForResource).mockResolvedValue([])
   vi.mocked(countGrantsForResource).mockResolvedValue(0)
-  vi.mocked(countPendingInboxItems).mockResolvedValue(0)
+  vi.mocked(countInboxBadge).mockResolvedValue({ pending: 0, unread: 0 })
   vi.mocked(loadOrganizationDirectory).mockResolvedValue(new Map())
   vi.mocked(listOpenRequestsForResource).mockResolvedValue([])
   vi.mocked(listOpenRequestsForSubject).mockResolvedValue([])

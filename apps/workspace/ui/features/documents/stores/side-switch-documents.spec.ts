@@ -7,9 +7,12 @@ vi.mock('@/features/documents/discard-session-resources', () => ({ discardSessio
 
 import { useChatStore } from '@/features/chat/store'
 import { composerSubjectFor } from '@/features/chat/lib/composer-subject-side'
-import type { ComposerSubject } from '@/features/chat/types'
+import type { ComposerSubject, Conversation } from '@/features/chat/types'
 import type { FileItem } from '../components/project-file-workspace'
+import { createNewConversation } from '@/features/chat/stores/new-conversation'
+import { askAboutFile } from '../lib/ask-about-file'
 import { useFilePreviewStore } from './file-preview-store'
+import { followOpenChat } from './viewer-follows-chat'
 
 const planOfA: FileItem = {
   id: 'doc-a',
@@ -99,5 +102,79 @@ describe('a document of one project never opens beside another project’s chat 
 
     expect(useChatStore.getState().composerSubject?.resourceId).toBe('doc-b')
     expect(composerSubjectFor(useChatStore.getState(), 'pB')?.resourceId).toBe('doc-b')
+  })
+})
+
+describe('a document opened beside one chat does not stay beside another (KAN-111)', () => {
+  const chatOf = (id: string, projectId: string | null, extra: Partial<Conversation> = {}): Conversation => ({
+    ...createNewConversation('u1', projectId, null, false),
+    id,
+    ...extra,
+  })
+  const shown = (): string | undefined => useFilePreviewStore.getState().file?.id
+  let stop = (): void => undefined
+
+  const inChat = (projectId: string | null, more: Conversation[] = []): void => {
+    onPage(projectId ? `/app/projects/${projectId}/chat` : '/app/personal/chat')
+    const conversations = [chatOf('one', projectId), chatOf('two', projectId), ...more]
+    useChatStore.setState({ projectId, conversations, currentConversation: conversations[0]! })
+    useFilePreviewStore.getState().open(planOfA, 'peek')
+  }
+
+  beforeEach(() => {
+    useFilePreviewStore.setState({ handoff: false })
+    vi.spyOn(useChatStore.getState(), 'hydrateConversationMessages').mockResolvedValue(undefined)
+    stop = followOpenChat()
+  })
+  afterEach(() => {
+    stop()
+    vi.restoreAllMocks()
+  })
+
+  test.each([['personal', null], ['project', 'pA']])('closes when another %s chat is opened', (_, projectId) => {
+    inChat(projectId)
+    useChatStore.getState().selectConversation('two')
+    expect(useChatStore.getState().currentConversation?.id).toBe('two')
+    expect(shown()).toBeUndefined()
+  })
+
+  test('closes on a new chat', () => {
+    inChat(null)
+    useChatStore.getState().startNewSessionDraft()
+    expect(shown()).toBeUndefined()
+  })
+
+  test('closes when a chat is chosen from an unsent draft', () => {
+    inChat(null)
+    useChatStore.getState().startNewSessionDraft()
+    useFilePreviewStore.getState().open(planOfA, 'peek')
+    useChatStore.getState().selectConversation('two')
+    expect(shown()).toBeUndefined()
+  })
+
+  test('stays while its chat goes on, and when a draft becomes a chat', () => {
+    inChat(null)
+    useChatStore.getState().selectConversation('one')
+    expect(shown()).toBe('doc-a')
+
+    useChatStore.getState().startNewSessionDraft()
+    useFilePreviewStore.getState().open(planOfA, 'peek')
+    useChatStore.getState().ensureSession()
+    expect(shown()).toBe('doc-a')
+  })
+
+  test('stays beside the chat that is about it', () => {
+    inChat('pA', [chatOf('about', 'pA', { subjectResourceId: 'doc-a' })])
+    useChatStore.getState().selectConversation('about')
+    expect(shown()).toBe('doc-a')
+  })
+
+  test('stays when the person asks about it from Dateien, which starts a new chat', () => {
+    inChat('pA')
+    onPage('/app/projects/pA/files')
+    useFilePreviewStore.getState().open(planOfA, 'modal')
+    askAboutFile({ projectId: 'pA', file: planOfA, navigate: onPage })
+    expect(useChatStore.getState().currentConversation).toBeNull()
+    expect(shown()).toBe('doc-a')
   })
 })

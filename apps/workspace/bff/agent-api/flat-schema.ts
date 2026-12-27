@@ -1,6 +1,6 @@
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { SLOTS, type Slot } from './flat-input'
-import { isObject } from './input-fields'
+import { isRecord } from './json-record'
 import { flatWords } from './input-words'
 import type { FlatNames } from './operation'
 
@@ -34,7 +34,7 @@ function ownWay(branch: JsonSchemaNode): JsonSchemaNode {
 }
 
 function ofBranches(branches: readonly JsonSchemaNode[]): JsonSchemaNode {
-  const objects = branches.filter((branch) => isObject(branch.properties))
+  const objects = branches.filter((branch) => isRecord(branch.properties))
   const lists = branches.filter((branch) => branch.type === 'array')
   const names = [...new Set(objects.flatMap((branch) => Object.keys(propertiesOf(branch))))]
   const properties = Object.fromEntries(
@@ -72,11 +72,11 @@ function renamedWay(way: JsonSchemaNode, flat: (name: string) => string): JsonSc
 }
 
 function flatExample(example: unknown, names: FlatNames): unknown {
-  if (!isObject(example)) return example
+  if (!isRecord(example)) return example
   return Object.fromEntries(
     Object.entries(example).flatMap(([key, value]): [string, unknown][] => {
       const slot = SLOTS.find((name) => name === key)
-      if (!slot || !isObject(value)) return [[key, value]]
+      if (!slot || !isRecord(value)) return [[key, value]]
       return Object.entries(value).map(([name, held]) => [names[`${slot}.${name}`] ?? name, held])
     }),
   )
@@ -84,7 +84,7 @@ function flatExample(example: unknown, names: FlatNames): unknown {
 
 function inFlatWords(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(inFlatWords)
-  if (!isObject(value)) return value
+  if (!isRecord(value)) return value
   return Object.fromEntries(
     Object.entries(value).map(([key, held]) => [key, key === 'description' && typeof held === 'string' ? flatWords(held) : inFlatWords(held)]),
   )
@@ -107,7 +107,7 @@ export function flatSchema(nested: JsonSchemaNode, names: FlatNames = {}): JsonS
     Object.assign(properties, fields.properties)
     if (needed.has(key)) required.push(...requiredOf(fields))
     if (Array.isArray(fields.oneOf)) ways.push(...(fields.oneOf as JsonSchemaNode[]))
-    if (isObject(node.additionalProperties) || (slot === 'body' && !isObject(fields.properties))) others = node.additionalProperties ?? true
+    if (isRecord(node.additionalProperties) || (slot === 'body' && !isRecord(fields.properties))) others = node.additionalProperties ?? true
   }
   const examples = nested.examples as unknown[] | undefined
   return inFlatWords({

@@ -37,11 +37,19 @@ async function call(method, path, body) {
   return { status: response.status, body: parsed }
 }
 
-const project = await call('POST', '/api/projects', { name: `Chat path smoke ${new Date().toISOString()}`, setup: 'self' })
+const name = `Chat path smoke ${new Date().toISOString()}`
+const project = await call('POST', '/api/projects', { name, setup: 'self' })
 if (project.status !== 201 || typeof project.body?.id !== 'string') {
   fail(`creating the project answered HTTP ${project.status}`, project.body)
 }
 console.log(`smoke-ask: project ${project.body.id} (${elapsed()})`)
+
+async function compileTurnContextFirst() {
+  const compiled = await call('POST', '/api/internal/turn-context')
+  if (compiled.status !== 403) fail(`the internal turn context answered a caller without a token HTTP ${compiled.status}`, compiled.body)
+  console.log(`smoke-ask: the turn context is ready (${elapsed()})`)
+}
+await compileTurnContextFirst()
 
 const created = await call('POST', '/api/agent-asks', {
   question: 'Reply with one short sentence: does the chat path work?',
@@ -74,5 +82,7 @@ if (view.state !== 'completed') fail(`the ask ended ${view.state}: ${view.reason
 if (view.reason) fail(`the ask completed with a reason: ${view.reason}`, view)
 const answer = typeof view.answer?.text === 'string' ? view.answer.text.trim() : ''
 if (!answer) fail('the ask completed without an answer', view)
+const removed = await call('DELETE', `/api/projects/${project.body.id}`, { confirmName: name })
+if (removed.status !== 202) fail(`removing the project answered HTTP ${removed.status}`, removed.body)
 
 console.log(`smoke-ask: passed in ${elapsed()} (${seen.join(' -> ')}): ${answer.slice(0, 160)}`)

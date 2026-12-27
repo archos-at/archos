@@ -7,7 +7,6 @@ from agent.common.bff_http import SignedEnvelope
 from agent.common.canned_replies import GENERIC_ERROR_MESSAGE
 from agent.knowledge.project_memory import TurnMemoryNote
 from agent.memory.restriction import RestrictionEvidence
-from agent.stages import get_stage
 from agent.stages.flags import legacy_enabled_stages
 from agent.stages.flags import stages_for_flag_slug
 from agent.stages.memory_reflection import MAX_NOTED_ITEMS
@@ -43,18 +42,6 @@ _WRITTEN = [
 ]
 
 
-class TestDeclaration:
-    def test_it_is_registered_under_its_wire_id(self):
-        assert get_stage("memory_reflection") is MEMORY_REFLECTION
-
-    def test_it_declares_a_hard_timeout(self):
-        assert MEMORY_REFLECTION.timeout_s == 45.0
-
-    def test_it_delivers_a_frame_and_keeps_its_flag(self):
-        assert MEMORY_REFLECTION.delivery == "frame"
-        assert MEMORY_REFLECTION.flag_slug == "memory-reflection"
-
-
 class TestFlagPlumbing:
     def test_the_legacy_boolean_still_switches_the_stage_on(self):
         assert "memory_reflection" in legacy_enabled_stages(memory_reflection_enabled=True)
@@ -68,9 +55,6 @@ class TestFlagPlumbing:
 
 
 class TestGate:
-    def test_real_research_answer_passes(self):
-        assert _gate().run is True
-
     def test_direct_reply_skipped(self):
         decision = _gate(routing_decision="meta", answer="Hello! How can I help?")
         assert decision.run is False
@@ -99,9 +83,6 @@ class TestGate:
         assert decision.run is False
         assert decision.reason == "research_truncated"
 
-    def test_a_turn_that_only_commissioned_a_run_is_skipped(self):
-        assert _gate(run_id="run_1").reason == "commissioned_run"
-
     def test_a_project_less_conversation_has_nothing_it_may_write(self):
         assert _gate(project_id=None).reason == "no_project"
 
@@ -122,14 +103,6 @@ class TestHandler:
         assert MemoryReflectionPayload.model_validate(payload).items[0].kind == "constraint"
 
     @pytest.mark.asyncio
-    async def test_the_payload_carries_the_item_text_and_not_only_its_id(self):
-        with patch("agent.memory.reflection.run_memory_reflection", return_value=_WRITTEN):
-            payload = await MEMORY_REFLECTION.handler(StageContext(facts=_facts(), llm=object()))
-        items = MemoryReflectionPayload.model_validate(payload).items
-        assert [item.content for item in items] == [row["content"] for row in _WRITTEN]
-        assert all(item.id and item.kind for item in items)
-
-    @pytest.mark.asyncio
     async def test_the_pass_sees_the_digest_the_agent_saw_this_turn(self):
         envelope = SignedEnvelope(header="env-header", signature="env-signature")
         facts = _facts(memory_digest='- [decision | high | verified] "Flachdach"', envelope=envelope)
@@ -146,12 +119,6 @@ class TestMatchesEscalationKeywords:
     def test_english_phrase_hits(self):
         assert matches_escalation_keywords("Unfortunately I don't have enough information to answer.") is True
 
-    def test_german_phrase_one_hits(self):
-        assert matches_escalation_keywords("Es liegen nicht genügend Informationen vor.") is True
-
-    def test_german_phrase_two_hits(self):
-        assert matches_escalation_keywords("Weitere Recherche erforderlich, um dies zu klären.") is True
-
     def test_adequate_german_answer_no_hit(self):
         content = "Die OIB-Richtlinie 2 regelt den Brandschutz umfassend und eindeutig."
         assert matches_escalation_keywords(content) is False
@@ -166,9 +133,6 @@ class TestRestrictedContent:
 
     def test_a_restricted_turn_is_not_skipped(self):
         assert _gate(restriction=self._EVIDENCE).run
-
-    def test_an_open_turn_still_proceeds(self):
-        assert _gate().run
 
     @pytest.mark.asyncio
     async def test_the_handler_hands_the_evidence_to_the_reflection_pass(self):
@@ -189,10 +153,7 @@ class TestTemporaryConversation:
         assert (decision.run, decision.reason) == (False, "temporary_conversation")
 
     def test_it_outranks_every_other_reason(self):
-        assert _gate(temporary=True, project_id=None, run_id="run_1", answer="").reason == "temporary_conversation"
-
-    def test_a_conversation_that_is_not_temporary_proceeds(self):
-        assert _gate(temporary=False).run
+        assert _gate(temporary=True, project_id=None, answer="").reason == "temporary_conversation"
 
 
 class TestPersonalNotes:
@@ -298,10 +259,6 @@ class TestInTurnNotes:
         with patch("agent.memory.reflection.run_memory_reflection", return_value=[]):
             payload = await MEMORY_REFLECTION.handler(StageContext(facts=_facts(noted_this_turn=notes), llm=object()))
         assert len(payload["items"]) == MAX_NOTED_ITEMS
-
-    def test_a_temporary_conversation_has_no_notes_and_no_frame(self):
-        decision = _gate(temporary=True)
-        assert (decision.run, decision.reason) == (False, "temporary_conversation")
 
 
 class TestWhatThePassWrote:

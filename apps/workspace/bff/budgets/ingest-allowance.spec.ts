@@ -97,6 +97,11 @@ describe('the limits of day-to-day work leave ingestion out', () => {
   it('shows a tenant the work share without the ingestion', () => {
     expect(toTenantWindow('credit')(window(99, 90))).toEqual({ amount: 9, events: 6 })
   })
+
+  it('counts no dictated token against an office on its own key, as its limit does not', () => {
+    const month = { ...window(0), tokens: 1500, ingestTokens: 200, dictationTokens: 300 }
+    expect(toTenantWindow('token')(month).amount).toBe(1000)
+  })
 })
 
 describe('the ingest allowance', () => {

@@ -1,13 +1,4 @@
-const ZONE_BY_COUNTRY: Readonly<Record<string, string>> = {
-  AT: 'Europe/Vienna',
-  DE: 'Europe/Berlin',
-  CH: 'Europe/Zurich',
-  LI: 'Europe/Vaduz',
-  IT: 'Europe/Rome',
-  NL: 'Europe/Amsterdam',
-  LU: 'Europe/Luxembourg',
-  BE: 'Europe/Brussels',
-}
+const ZONE_BY_COUNTRY: Readonly<Record<string, string>> = { AT: 'Europe/Vienna' }
 
 export function zoneOf(chain: readonly string[], zones: Readonly<Record<string, string>>): string | null {
   for (const territoryId of chain) if (zones[territoryId]) return zones[territoryId]

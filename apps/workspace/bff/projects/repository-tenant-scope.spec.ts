@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/db', () => ({ getDb: vi.fn() }))
@@ -5,6 +6,7 @@ vi.mock('@/lib/db', () => ({ getDb: vi.fn() }))
 import { getDb } from '@/lib/db'
 import { getTenantContext, runWithTenantSlot, type TenantContext } from '@/lib/db/tenant-context'
 import { asDb, makeProject } from '@/test-utils/db-fixtures'
+import * as deletions from './deletion-repository'
 import * as repository from './repository'
 
 const PROJECT_UUID = '00000000-0000-4000-8000-000000000001'
@@ -55,7 +57,7 @@ const CALLS: Array<[string, () => Promise<unknown>]> = [
   [
     'softDeleteProjectAndEnqueue',
     () =>
-      repository.softDeleteProjectAndEnqueue(
+      deletions.softDeleteProjectAndEnqueue(
         { id: 'proj-1', name: 'n', organizationId: 'org-1', collectionName: 'c' },
         'user-1',
         new Date('2026-08-01T00:00:00Z')
@@ -74,7 +76,7 @@ const CALLS: Array<[string, () => Promise<unknown>]> = [
       }),
   ],
   ['findProjectWorkosResourceId', () => repository.findProjectWorkosResourceId('proj-1', 'org-1')],
-  ['restoreProjectIfPending', () => repository.restoreProjectIfPending('proj-1', 'org-1')],
+  ['restoreProjectIfPending', () => deletions.restoreProjectIfPending('proj-1', 'org-1')],
 ]
 
 describe('projects repository establishes its own tenant scope', () => {

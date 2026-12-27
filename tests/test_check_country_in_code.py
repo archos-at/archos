@@ -15,7 +15,7 @@ PACKS = ROOT / "configs" / "knowledge-packs"
 
 @pytest.fixture(scope="module")
 def checker():
-    path = ROOT / "scripts" / "check_country_in_code.py"
+    path = ROOT / "ci" / "checks" / "check_country_in_code.py"
     spec = importlib.util.spec_from_file_location("check_country_in_code", path)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
@@ -238,8 +238,10 @@ def test_the_token_list_names_every_territory_of_every_shipped_country_pack(toke
             assert tokens.hits(f"'{territory['id']}'"), f"{territory['id']} is in no token"
 
 
-def test_the_real_tree_is_at_its_baseline():
-    result = subprocess.run(
-        [sys.executable, "scripts/check_country_in_code.py"], cwd=ROOT, capture_output=True, text=True, check=False
-    )
-    assert result.returncode == 0, result.stderr
+def test_a_named_file_is_judged_alone_and_naming_the_tokens_judges_the_tree(checker, repo):
+    _add(repo, "packages/agent/src/agent/neutral.py", "def lookup(source):\n    return source.read()\n")
+    _add(repo, "apps/workspace/bff/law/lookup.ts", "export const HOST = 'https://www.ris.bka.gv.at'\n")
+
+    assert checker.main(["packages/agent/src/agent/neutral.py"]) == 0
+    assert checker.main(["apps/workspace/bff/law/lookup.ts"]) == 1
+    assert checker.main(["packages/agent/src/agent/neutral.py", "ci/country_tokens.json"]) == 1

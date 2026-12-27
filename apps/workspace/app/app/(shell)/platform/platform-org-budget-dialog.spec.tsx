@@ -210,14 +210,6 @@ describe('platform organization allowance editor', () => {
       expect(screen.getByText('Default')).toBeDefined()
     })
 
-    it('keeps the credit default at 10,000 whatever the monthly allowance', async () => {
-      render(<PlatformOrgBudgetDialog organization={organization} onClose={onClose} />)
-      const monthly = await screen.findByLabelText('Monthly allowance (credits)')
-      await userEvent.clear(monthly)
-      await userEvent.type(monthly, '20000')
-      expect(screen.getByLabelText(INGEST_LABEL)).toHaveAttribute('placeholder', 'Default: 10,000')
-    })
-
     it('follows the monthly limit being typed for an office on its own key', async () => {
       fetchMock.mockResolvedValueOnce(
         response({

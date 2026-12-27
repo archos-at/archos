@@ -66,6 +66,47 @@ export async function markQuarantineDecisionAudited(
   return marked.length > 0
 }
 
+export async function listUntoldQuarantineDecisions(
+  decidedAfter: Date,
+  decidedBefore: Date,
+  limit: number
+): Promise<DocumentQuarantineDecision[]> {
+  const db = getDb()
+  return db
+    .select()
+    .from(documentQuarantineDecisions)
+    .where(
+      and(
+        isNull(documentQuarantineDecisions.toldAt),
+        lt(documentQuarantineDecisions.decidedAt, decidedBefore),
+        gt(documentQuarantineDecisions.decidedAt, decidedAfter)
+      )
+    )
+    .orderBy(desc(documentQuarantineDecisions.decidedAt))
+    .limit(limit)
+}
+
+export async function markQuarantineReviewersTold(
+  organizationId: string,
+  documentIds: readonly string[],
+  toldAt: Date
+): Promise<void> {
+  if (documentIds.length === 0) return
+  const db = getDb()
+  await withTenant({ organizationId }, () =>
+    db
+      .update(documentQuarantineDecisions)
+      .set({ toldAt })
+      .where(
+        and(
+          eq(documentQuarantineDecisions.organizationId, organizationId),
+          inArray(documentQuarantineDecisions.documentId, [...documentIds]),
+          isNull(documentQuarantineDecisions.toldAt)
+        )
+      )
+  )
+}
+
 export async function deleteSpentQuarantineDecisions(decidedBefore: Date, limit: number): Promise<number> {
   const db = getDb()
   const spent = db
@@ -73,7 +114,7 @@ export async function deleteSpentQuarantineDecisions(decidedBefore: Date, limit:
     .from(documentQuarantineDecisions)
     .where(
       or(
-        isNotNull(documentQuarantineDecisions.auditedAt),
+        and(isNotNull(documentQuarantineDecisions.auditedAt), isNotNull(documentQuarantineDecisions.toldAt)),
         lt(documentQuarantineDecisions.decidedAt, decidedBefore)
       )
     )

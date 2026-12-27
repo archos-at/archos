@@ -7,10 +7,10 @@ import { asOfRevision, broughtBy, itemsOfRevision, revisionSpans, spanAt, type I
 const at = (day: string) => new Date(`${day}T10:00:00Z`)
 
 const REVISIONS = [
-  { id: 'v3', versionNumber: 3, createdAt: at('2026-11-27') },
-  { id: 'v1', versionNumber: 1, createdAt: at('2026-10-16') },
-  { id: 'v4', versionNumber: 4, createdAt: at('2026-12-15') },
-  { id: 'v2', versionNumber: 2, createdAt: at('2026-11-06') },
+  { id: 'v3', versionNumber: 3, createdAt: at('2026-11-27'), publishedAt: at('2026-11-27') },
+  { id: 'v1', versionNumber: 1, createdAt: at('2026-10-16'), publishedAt: null },
+  { id: 'v4', versionNumber: 4, createdAt: at('2026-12-15'), publishedAt: at('2026-12-15') },
+  { id: 'v2', versionNumber: 2, createdAt: at('2026-11-06'), publishedAt: at('2026-11-06') },
 ]
 const spans = revisionSpans(REVISIONS)
 
@@ -33,6 +33,27 @@ describe('revisionSpans', () => {
       [4, '2026-12-15', null],
     ])
     expect(spanAt(spans, at('2026-11-30'))?.number).toBe(3)
+  })
+
+  it('leaves the revision before a draft current until the draft is approved, not until it is begun', () => {
+    const approvedLater = revisionSpans([
+      { id: 'v1', versionNumber: 1, createdAt: at('2026-10-16'), publishedAt: at('2026-10-16') },
+      { id: 'v2', versionNumber: 2, createdAt: at('2026-10-20'), publishedAt: at('2026-11-10') },
+    ])
+    expect(approvedLater[0].until).toEqual(at('2026-11-10'))
+    expect(spanAt(approvedLater, at('2026-11-01'))?.number).toBe(1)
+    const brought = broughtBy(approvedLater, [item({ id: 'd1', number: 1, doneAt: at('2026-11-01') })], [])
+    expect(brought.get('v1')?.correctionsDone).toBe(1)
+  })
+
+  it('follows the order revisions were published in when a draft is approved over a newer upload', () => {
+    const overNewer = revisionSpans([
+      { id: 'v1', versionNumber: 1, createdAt: at('2026-10-16'), publishedAt: at('2026-10-16') },
+      { id: 'v2', versionNumber: 2, createdAt: at('2026-10-20'), publishedAt: at('2026-11-10') },
+      { id: 'v3', versionNumber: 3, createdAt: at('2026-11-01'), publishedAt: at('2026-11-01') },
+    ])
+    expect(overNewer.map((span) => span.number)).toEqual([1, 3, 2])
+    expect(overNewer.at(-1)?.until).toBeNull()
   })
 
   it('shows an older revision as of when the revision after it was replaced, the current one as of now', () => {

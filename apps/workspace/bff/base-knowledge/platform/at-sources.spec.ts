@@ -3,21 +3,15 @@
  * @vitest-environment node
  *
  * The source records Austria's change request proposes (`configs/knowledge-packs/at-sources.json`, written by
- * `scripts/source_record_payload.py`) are records the door takes as they are: no hand edit between the file
+ * `scripts/reference-data/source_record_payload.py`) are records the door takes as they are: no hand edit between the file
  * and `records-propose`.
  */
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { readPack } from './testing/packs'
+import { proposeRecordsBodySchema } from './wire'
 
-
-const { proposeRecordsBodySchema } = await import('./wire')
-
-const payload = JSON.parse(readFileSync(join(process.cwd(), '..', '..', 'configs', 'knowledge-packs', 'at-sources.json'), 'utf8')) as {
-  countryId: string
-  records: unknown[]
-}
+const payload = readPack('at-sources.json')
 
 describe('Austria’s source records, as the door takes them', () => {
   it('parse as a records-propose body, the lookup block with them', () => {

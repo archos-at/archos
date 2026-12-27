@@ -6,7 +6,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from agent.citations.references import REFERENCE_HEADING_LINE_RE
+from agent.citations.references import ends_reference_section
 from agent.citations.references import expand_grouped_citations
+from agent.citations.references import is_reference_entry
 
 HEADER_KEYS = ("topic", "verdict")
 _LINE_HOLD = 30
@@ -14,7 +16,9 @@ _SHORT_LINE_RE = re.compile(rf"[^\S\n]*(?:\S[^\S\n]*){{0,{_LINE_HOLD}}}\Z")
 _FENCE_RE = re.compile(r"[^\S\n]{0,3}(`{3,}|~{3,})[^\S\n]*([^`\s]*)[^`\n]*")
 _HEADER_LINE_RE = re.compile(rf"[^\S\n]*({'|'.join(HEADER_KEYS)})[^\S\n]*:[^\S\n]*(\S.*?)[^\S\n]*", re.IGNORECASE)
 _HEADER_START_RE = re.compile(rf"[^\S\n]*({'|'.join(HEADER_KEYS)})[^\S\n]*:", re.IGNORECASE)
-_MARKER_PREFIX_RE = re.compile(r"\[(?:\d[\d,\s–-]*|S(?:\d[\d,;\sS]*)?|\[(?:c(?:a(?:r(?:d(?::\s*\d*\s*\]?)?)?)?)?)?)?$")
+_MARKER_PREFIX_RE = re.compile(
+    r"\[(?:\d[\d,\s–-]*|\^?S(?:\d[^\[\]\n]{0,80})?|\[(?:c(?:a(?:r(?:d(?::\s*\d*\s*\]?)?)?)?)?)?)?$"
+)
 CARD_FENCE_INFO = "card"
 FRONT_MATTER_DELIMITER = "---"
 
@@ -91,11 +95,13 @@ def read_answer(text: str, *, first_card: int = 1) -> MarkdownAnswer:
 class MarkdownAnswerStream:
     def __init__(self, *, first_card: int = 1) -> None:
         self._first_card = first_card
-        self._state = "header"  # header -> prose | code | card | sources
+        self._state = "header"  # header -> prose | code | card | heading | sources | late header
         self._buf = ""
         self._mid_line = False  # part of the current prose line is already shown
         self._fence = ""
         self._card_lines: list[str] = []
+        self._heading: list[str] = []
+        self._late: list[str] = []
         self._emitted: list[str] = []
         self._sources: list[str] = []
         self.cards: list[dict[str, Any] | None] = []
@@ -134,7 +140,7 @@ class MarkdownAnswerStream:
     def _advance(self, *, final: bool) -> str:
         if self._state == "header" and not self._header(final):
             return ""
-        shown = "".join(self._lines(final))
+        shown = "".join(self._lines(final)) + (self._no_late_header() if final else "")
         self._emitted.append(shown)
         return shown
 
@@ -181,9 +187,10 @@ class MarkdownAnswerStream:
         if self._mid_line:
             self._mid_line = False
             return line if self._state == "code" else _prose(line)
-        if self._state == "sources":
-            self._sources.append(line)
-            return ""
+        if self._state in {"heading", "sources"}:
+            return self._below_heading(line)
+        if self._state == "late header":
+            return self._late_header(line)
         if self._state == "card":
             if closes_fence(line, self._fence):
                 self.cards.append(card_payload("".join(self._card_lines)))
@@ -197,9 +204,13 @@ class MarkdownAnswerStream:
             return line
         if not is_short(line):
             return _prose(line)
+        if line.strip() == FRONT_MATTER_DELIMITER and self.masthead is None:
+            self._state = "late header"
+            self._late.append(line)
+            return ""
         if is_sources_heading(line):
-            self._state = "sources"
-            self._sources.append(line)
+            self._state = "heading"
+            self._heading.append(line)
             return ""
         fence = fence_opener(line)
         if fence is None:
@@ -211,8 +222,47 @@ class MarkdownAnswerStream:
         self._state = "code"
         return line
 
+    def _late_header(self, line: str) -> str:
+        field = header_line(line)
+        if field is not None and field[0] not in self._fields:
+            self._fields[field[0]] = field[1]
+            self._late.append(line)
+            return ""
+        if line.strip() == FRONT_MATTER_DELIMITER and self._fields:
+            self.masthead, self._late, self._state = dict(self._fields), [], "prose"
+            return ""
+        return self._no_late_header() + self._line(line)
+
+    def _no_late_header(self) -> str:
+        if self._state != "late header":
+            return ""
+        held, self._late, self._fields, self._state = "".join(self._late), [], {}, "prose"
+        return _prose(held)
+
+    def _below_heading(self, line: str) -> str:
+        if self._state == "sources":
+            if not ends_reference_section(line):
+                self._sources.append(line)
+                return ""
+            self._state = "prose"
+            return self._line(line)
+        if not line.strip():
+            self._heading.append(line)
+            return ""
+        held, self._heading = self._heading, []
+        if is_reference_entry(line):
+            self._state = "sources"
+            self._sources += [*held, line]
+            return ""
+        self._state = "prose"
+        return "".join(held) + self._line(line)
+
     def _partial(self) -> str:
-        if self._state in {"card", "sources"} or (not self._mid_line and is_short(self._buf)):
+        if self._state == "late header":
+            if may_be_header_line(self._buf) or is_delimiter_prefix(self._buf):
+                return ""
+            return self._no_late_header() + self._partial()
+        if self._state in {"card", "heading", "sources"} or (not self._mid_line and is_short(self._buf)):
             return ""  # a closing fence, a heading or an opener may still be on its way
         if self._state == "code":
             shown, self._buf = self._buf, ""

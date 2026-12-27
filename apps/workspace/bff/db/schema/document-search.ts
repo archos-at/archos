@@ -59,7 +59,6 @@ export const documentSearchFacets = pgTable('document_search_facets', {
   syncedAt: timestamp('synced_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
-export type DocumentSearchFacetsRow = typeof documentSearchFacets.$inferSelect
 export type NewDocumentSearchFacetsRow = typeof documentSearchFacets.$inferInsert
 
 export const documentSearchShelves = pgTable(

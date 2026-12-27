@@ -4,11 +4,12 @@ import { useRef, type JSX } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
+import { printedRevisionCode } from '@/lib/documents/revision-facts'
 import { cn } from '@/lib/utils'
 import type { FileItem } from '../../file-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { revisionName, type ChangePage } from '../../lib/revision-change-list'
-import { indexOf, useComparedNames, useNewerIndex, useRevisionWords } from './revision-names'
+import { indexOf, useComparedNames, useComparedWords, useNewerIndex, useRevisionWords } from './revision-names'
 import { useChipFit } from './index-chip-fit'
 import type { PlanChanges } from './use-plan-changes'
 
@@ -35,15 +36,19 @@ export function IndexChip({
   onOpenDocument?: (documentId: string) => void
 }): JSX.Element | null {
   const t = useTranslations(documentChangesCopy)
+  const comparedWords = useComparedWords()
   const { revisions } = review
   const facts = file.revisionFacts ?? null
   const nameOf = useRevisionWords()
   const compared = useComparedNames({ file, review, changes })
   const replacedBy = file.revision?.supersededBy ?? null
-  const newerIndex = useNewerIndex(replacedBy?.id ?? null)
+  const newest = file.revision?.newest ?? null
+  const target = replacedBy && newest?.standing === 'confirmed' ? newest : replacedBy
+  const readIndex = useNewerIndex(target && !newest?.index ? target.id : null)
+  const newerIndex = newest?.index ?? readIndex
 
   const shownIndex = revisions.isCurrent
-    ? (indexOf(revisions.shown) ?? facts?.revision ?? changes.summary.declared.after)
+    ? (indexOf(revisions.shown) ?? printedRevisionCode(facts?.revision) ?? changes.summary.declared.after)
     : indexOf(revisions.shown)
   const shown = revisions.isCurrent ? compared.newer : nameOf(revisionName(shownIndex, revisions.shown?.number))
   const sheet = facts?.title ?? facts?.documentNumber ?? null
@@ -54,7 +59,7 @@ export function IndexChip({
     const newer = replacedBy
       ? nameOf(revisionName(newerIndex, null))
       : nameOf(revisionName(indexOf(revisions.current), revisions.current?.number))
-    const open = replacedBy ? (onOpenDocument ? () => onOpenDocument(replacedBy.id) : null) : revisions.backToCurrent
+    const open = replacedBy ? (onOpenDocument ? () => onOpenDocument((target ?? replacedBy).id) : null) : revisions.backToCurrent
     return (
       <ChipFace
         lead={lead}
@@ -68,16 +73,25 @@ export function IndexChip({
     )
   }
 
+  if (newest) {
+    const name = nameOf(revisionName(newest.index, null))
+    const unclear = newest.standing === 'unclear'
+    return (
+      <ChipFace
+        lead={lead}
+        index={shown}
+        tail={unclear ? t('chip.unclear') : name ? t('chip.unconfirmed', { name }) : t('chip.unconfirmedPlain')}
+        state={unclear ? 'unclear' : 'newer-unconfirmed'}
+        label={unclear ? t('chip.openUnclear') : t('chip.openNewer')}
+        onPress={onOpenDocument ? () => onOpenDocument(newest.id) : null}
+        attr="document-index-chip-unconfirmed"
+      />
+    )
+  }
+
   const { summary } = changes
   if (summary.state === 'none' && lead.length === 0 && !shownIndex) return null
-  const tail =
-    summary.state === 'pending'
-      ? t('chip.pending')
-      : summary.state === 'scan' || summary.state === 'notCompared'
-        ? t('chip.notCompared')
-        : summary.state === 'compared' && summary.changes > 0
-          ? t('chip.changes', { count: summary.changes })
-          : null
+  const tail = comparedWords(summary, compared.older)
   return (
     <ChipFace
       lead={lead}
@@ -180,7 +194,7 @@ function ChipFace({
       data-state={state}
       data-attr={attr}
       data-on-paper={onPaper || undefined}
-      className={cn(CHIP, PRESSABLE, 'hover:bg-desk focus-visible:ring-ring/60 cursor-pointer outline-none focus-visible:ring-2')}
+      className={cn(CHIP, PRESSABLE, 'hover:bg-desk focus-visible:ring-ring/60 cursor-pointer focus-visible:ring-2')}
     >
       {words}
       <ChevronRight

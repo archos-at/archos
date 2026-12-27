@@ -15,10 +15,30 @@ interface FanOutInput {
   conversationId: string
   visibility: ResourceVisibility
   actorUserId: string | null
+  /** Whose chat it is: a chat nobody else is in still tells its owner's other pages and devices. */
+  ownerUserId: string
   rows: Message[]
   turnStartedFor: readonly string[]
   emitAmbient: boolean
   title?: string | null
+}
+
+type ChatPeople = Pick<FanOutInput, 'shared' | 'organizationId' | 'conversationId' | 'visibility' | 'ownerUserId'>
+
+const isSharedChat = async ({ shared, visibility, conversationId }: ChatPeople): Promise<boolean> =>
+  shared ?? isShared(visibility, visibility === 'private' ? await countGrantsForResource('conversation', conversationId) : 0)
+
+/** A message everybody already has now says more, such as the answer to its question. */
+export async function announceChangedMessage(input: ChatPeople & { row: Message }): Promise<void> {
+  const { organizationId, conversationId, ownerUserId, row } = input
+  try {
+    const people = (await isSharedChat(input))
+      ? await resolveParticipants(organizationId, 'conversation', conversationId)
+      : [ownerUserId]
+    await publishToUsers(people, { kind: 'conversation.message', conversationId, authorUserId: row.authorUserId, messageId: row.id })
+  } catch (error) {
+    console.warn('[conversations] announcing a changed message failed (non-fatal):', error)
+  }
 }
 
 export async function fanOutMessageActivity(input: FanOutInput): Promise<void> {
@@ -26,15 +46,12 @@ export async function fanOutMessageActivity(input: FanOutInput): Promise<void> {
   if (input.rows.length === 0) return
 
   try {
-    const shared =
-      input.shared ??
-      isShared(
-        input.visibility,
-        input.visibility === 'private'
-          ? await countGrantsForResource('conversation', conversationId)
-          : 0
-      )
-    if (!shared) return
+    if (!(await isSharedChat(input))) {
+      for (const row of input.rows) {
+        await publishToUsers([input.ownerUserId], { kind: 'conversation.message', conversationId, authorUserId: row.authorUserId, messageId: row.id })
+      }
+      return
+    }
 
     const participants = await resolveParticipants(organizationId, 'conversation', conversationId)
     if (participants.length === 0) return

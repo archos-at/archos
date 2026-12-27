@@ -4,8 +4,7 @@
  * The per-answer record (ADR-0194, migration 0261) against a REAL Postgres,
  * through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/conversation-context/record.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/conversation-context/record.integration.spec.ts
  *
  * What it proves: a decision writes one row per answer; a second decision for
  * the same answer id from another conversation does not re-point that row;

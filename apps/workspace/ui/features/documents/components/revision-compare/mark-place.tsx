@@ -1,29 +1,22 @@
 'use client'
 
 import type { JSX } from 'react'
+import type { CompareBox } from '@/lib/documents/revision-compare-types'
 import { regionToPixels } from './lib/regions'
 import type { PageSize } from './types'
 
-export interface MarkBox {
-  x: number
-  y: number
-  w: number
-  h: number
-}
-
 export interface MarkPlaces {
-  number: number
-  older: MarkBox
-  newer: MarkBox | null
+  older: CompareBox
+  newer: CompareBox | null
   labels: { older: string; newer: string }
 }
 
 const PIN = 0.012
 
-const visible = (box: MarkBox): MarkBox =>
+const visible = (box: CompareBox): CompareBox =>
   box.w > 0 && box.h > 0 ? box : { x: box.x - PIN / 2, y: box.y - PIN / 2, w: PIN, h: PIN }
 
-export function MarkPlace({ box, size, label, side }: { box: MarkBox; size: PageSize; label: string; side: 'older' | 'newer' }): JSX.Element {
+export function MarkPlace({ box, size, label, side }: { box: CompareBox; size: PageSize; label: string; side: 'older' | 'newer' }): JSX.Element {
   const pixels = regionToPixels(visible(box), size)
   return (
     <div

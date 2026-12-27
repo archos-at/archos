@@ -25,10 +25,6 @@ vi.mock('@/lib/base-knowledge/office/norm-intake', () => ({
   proposeBaseKnowledge: vi.fn().mockResolvedValue({ id: 'entry-1' }),
 }))
 
-vi.mock('@/lib/base-knowledge/http/idempotency', () => ({
-  onceForKey: vi.fn(async (_key: unknown, run: () => Promise<unknown>) => run()),
-}))
-
 import { proposeBaseKnowledge } from '@/lib/base-knowledge/office/norm-intake'
 import { listBaseKnowledge } from '@/lib/base-knowledge/office/service'
 import { GET, POST } from './route'

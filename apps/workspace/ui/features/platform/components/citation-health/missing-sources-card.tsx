@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import Link from 'next/link'
 import { CircleHelp, CircleSlash, FileSearch, Plus, type LucideIcon } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -43,7 +44,7 @@ export function MissingSourcesCard({
   locale: string
 }): JSX.Element {
   const t = useTranslations(platformCopy)
-  const can = { corpus: usePlatformCan(PLATFORM_PERMISSIONS.knowledgeWrite), norms: usePlatformCan(PLATFORM_PERMISSIONS.settingsManage) } // per page opened
+  const canAdd = usePlatformCan(PLATFORM_PERMISSIONS.knowledgeWrite)
   const { count } = useNumberFormats(locale)
 
   return (
@@ -53,14 +54,16 @@ export function MissingSourcesCard({
         description={t('citations.missingDescription')}
       />
       <CardContent className="flex flex-col gap-3">
-        {inventoryKnown ? null : (
-          <Alert variant="warning" role="status">
-            <CircleHelp aria-hidden />
-            <AlertDescription className="text-current">
-              {t('citations.missingInventoryUnknown')}
-            </AlertDescription>
-          </Alert>
-        )}
+        <Arrival>
+          {inventoryKnown ? null : (
+            <Alert variant="warning" role="status">
+              <CircleHelp aria-hidden />
+              <AlertDescription className="text-current">
+                {t('citations.missingInventoryUnknown')}
+              </AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -129,7 +132,7 @@ export function MissingSourcesCard({
                     <UtcTime iso={candidate.lastSeenAt} locale={locale} />
                   </TableCell>
                   <TableCell className="pr-0 text-right">
-                    {anchor && can[candidate.action === 'add_to_norm_catalog' ? 'norms' : 'corpus'] ? (
+                    {anchor && canAdd ? (
                       <Button
                         asChild
                         variant="secondary"
@@ -173,7 +176,7 @@ export function MissingSourcesCard({
           {total > sources.length
             ? `${t('citations.shownOfTotal', { shown: count(sources.length), total: count(total) })} `
             : null}
-          {can.corpus || can.norms ? t('citations.missingCaveat') : t('citations.missingReadOnly')}
+          {canAdd ? t('citations.missingCaveat') : t('citations.missingReadOnly')}
         </p>
       </CardContent>
     </Card>

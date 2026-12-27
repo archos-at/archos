@@ -2,13 +2,17 @@ use super::screening::{Check, produced};
 use super::trouble::{database_trouble, embed_trouble, index_trouble, joined};
 use super::{Hands, counted};
 use crate::domain::{Document, Outcome};
+use crate::outside::embedding;
 use crate::outside::index::{Collection, Entry, Others};
+use crate::outside::provider::AskError;
 use crate::read::understanding::{Learned, PageRead, Progress, transcribe};
 use futures::{FutureExt, StreamExt, stream};
 use passages::{Drawn, Label, Passage, Source, cut_named, drawings};
 use reader::Page;
 use std::collections::{BTreeMap, HashMap};
+use std::ops::Range;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::{mpsc, watch};
 use tokio::time::{Duration, Instant};
 use tracing::{info, warn};
@@ -92,27 +96,54 @@ impl Streaming<'_> {
             batches.push(start..end);
             (start, size) = (end, LATER_BATCH);
         }
-        let texts = &texts;
-        let embedding: Vec<_> = batches
-            .into_iter()
-            .map(|range| async move { (range.clone(), self.hands.embedder.embed(texts.get(range).unwrap_or_default()).await) }.boxed())
-            .collect();
-        let mut arriving = stream::iter(embedding).buffer_unordered(BATCHES_AT_ONCE);
+        let (texts, stopped) = (&texts, &AtomicBool::new(false));
+        let embed = |range: Range<usize>| async move {
+            if stopped.load(Ordering::Relaxed) {
+                return None;
+            }
+            Some((range.clone(), self.hands.embedder.embed(texts.get(range).unwrap_or_default()).await))
+        };
+        let embedding: Vec<_> = batches.into_iter().map(|range| embed(range).boxed()).collect();
+        let mut arriving = stream::iter(embedding).buffer_unordered(BATCHES_AT_ONCE).filter_map(std::future::ready);
         let mut vectors: Vec<Option<Vec<f32>>> = vec![None; passages.len()];
+        let mut trouble = None;
         while let Some((range, embedded)) = arriving.next().await {
-            let embedded = embedded.map_err(|error| embed_trouble(self.document, error))?;
-            info!(document = %self.document.id.0, passages = range.len(), tokens = embedded.tokens(), cost_usd = embedded.cost_usd(), "passages embedded");
-            let batch = passages.get(range.clone()).unwrap_or_default();
-            self.write(shown, batch, embedded.vectors.clone(), range.start).await?;
-            for (at, vector) in range.zip(embedded.vectors) {
-                if let Some(slot) = vectors.get_mut(at) {
-                    *slot = Some(vector);
+            if trouble.is_some() {
+                continue;
+            }
+            match self.arrived(shown, passages.get(range.clone()).unwrap_or_default(), range.start, embedded).await {
+                Ok(embedded) => {
+                    for (at, vector) in range.zip(embedded) {
+                        if let Some(slot) = vectors.get_mut(at) {
+                            *slot = Some(vector);
+                        }
+                    }
+                }
+                Err(outcome) => {
+                    stopped.store(true, Ordering::Relaxed);
+                    trouble = Some(outcome);
                 }
             }
+        }
+        if let Some(outcome) = trouble {
+            return Err(outcome);
         }
         shown.vectors = vectors.into_iter().flatten().collect();
         shown.passages = passages;
         Ok(())
+    }
+
+    async fn arrived(
+        &self,
+        shown: &mut Shown,
+        passages: &[Passage],
+        from: usize,
+        embedded: Result<embedding::Embedded, AskError>,
+    ) -> Result<Embedded, Outcome> {
+        let embedded = embedded.map_err(|error| embed_trouble(self.document, error))?;
+        info!(document = %self.document.id.0, passages = passages.len(), tokens = embedded.tokens(), cost_usd = embedded.cost_usd(), "passages embedded");
+        self.write(shown, passages, embedded.vectors.clone(), from).await?;
+        Ok(embedded.vectors)
     }
 
     async fn drawing(&self, shown: &mut Shown, page: &PageRead) -> bool {
@@ -212,7 +243,7 @@ pub(super) async fn indexed(
     let texts = embedded_texts(document, passages);
     let (known_passages, known_vectors) = known.unwrap_or_default();
     let mut known: HashMap<String, Vec<f32>> = embedded_texts(document, &known_passages).into_iter().zip(known_vectors).collect();
-    if document.shows_this_file() && document.shows_this_cut() {
+    if document.shows_vectors_worth_keeping() {
         let stored = hands.index.stored_vectors(entry(document, learned), passages).await.map_err(|error| index_trouble(document, &error))?;
         known.extend(texts.iter().zip(stored).filter_map(|(text, vector)| Some((text.clone(), vector?))));
     }

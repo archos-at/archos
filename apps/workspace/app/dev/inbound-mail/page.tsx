@@ -95,7 +95,7 @@ export default function InboundMailDevPage({ searchParams }: { searchParams: Pro
   )
 
   return (
-    <I18nProvider initialLocale={locale} fixedLocale>
+    <I18nProvider initialLocale={locale}>
       {inShell ? (
         <DevRailShell projectId={PROJECT_ID} projectName={PROJECT_NAME} pathname={filesPath}>
           {page}

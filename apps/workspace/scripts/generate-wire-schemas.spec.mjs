@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: ../../contracts/wire/v2.schema.json, ui/adapters/api/wire-v2.generated.ts
 /**
  * The wire generator's unions, and the drift of what it wrote.

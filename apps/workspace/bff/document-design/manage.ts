@@ -1,12 +1,12 @@
 import 'server-only'
-import { BadRequestError, NotFoundError, PayloadTooLargeError, UnprocessableError } from '@/lib/api/errors'
+import { BadRequestError, ConflictError, NotFoundError, PayloadTooLargeError, UnprocessableError } from '@/lib/api/errors'
 import { offsetPageOf, pageOfList } from '@/lib/api/offset-page'
 import { declaredContentLength, readBoundedBody } from '@/lib/api/bounded-body'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { authorize, can } from '@/lib/authz/decide'
 import { ORG_PERMISSIONS, PROJECT_PERMISSIONS } from '@/lib/authz/permissions'
 import type { DesignSystemRow } from '@/lib/db/schema/design-systems'
-import { followAccent } from '@/shared/document-design/compiler/accent-ground.mjs'
+import { changedDesign } from '@/shared/design-systems/changed-design'
 import {
   DESIGN_FILE,
   README_FILE,
@@ -26,9 +26,11 @@ import {
   type DesignSystemCreateInput,
   type DesignSystemListQuery,
   type DesignSystemUpdateInput,
+  type TakenFile,
   type ProjectDesignSystemSetInput,
 } from './design-system-wire'
-import { localRevision } from './folder'
+import { localRevision, localised, type LocalisedDesignSystem } from './folder'
+import { takenFiles } from './import/service'
 import {
   deleteDesignSystemRow,
   findDesignSystemRow,
@@ -38,8 +40,10 @@ import {
   updateDesignSystem,
   type DesignSystemWrite,
 } from './repository'
+import { ownLook } from './own-look'
 import { organizationLocale, platformDesignSystem } from './resolve'
-import { isStoredId, storedSystem } from './stored'
+import { folderOfSource, isStoredId, storedSystem } from './stored'
+import { withBundledTypefaces } from './typefaces'
 
 export interface DesignSystemListEntry {
   readonly id: string
@@ -110,8 +114,15 @@ async function baseSource(session: AuthorizedSession, from: string): Promise<Des
   return { design: row.design as DesignJson, readme: row.readme, files: source }
 }
 
-function followed(before: DesignJson, design: DesignJson | undefined): DesignJson {
-  return design ? (followAccent(before, design) as DesignJson) : before
+async function takenBy(session: AuthorizedSession, taken: readonly TakenFile[] | undefined): Promise<Map<string, Uint8Array>> {
+  return taken ? takenFiles(session, taken) : new Map()
+}
+
+async function draftSource(session: AuthorizedSession, input: Omit<DesignSystemCreateInput, 'projectId'>): Promise<DesignSource> {
+  const base = await baseSource(session, input.from ?? PLATFORM_DEFAULT_ID)
+  const design = { ...(input.design ? changedDesign(base.design, input.design) : base.design), ...(input.name ? { name: input.name } : {}) }
+  const files = new Map([...base.files, ...(await takenBy(session, input.fromDocuments))])
+  return withBundledTypefaces(await ownLook({ design, readme: input.readme ?? base.readme, files }), base.design)
 }
 
 function unusedFiles(source: DesignSource): string[] {
@@ -170,10 +181,15 @@ export async function checkDesignSystem(
   session: AuthorizedSession,
   input: DesignSystemCheckInput,
 ): Promise<{ accepted: boolean; problems: string[]; lifted: unknown[] }> {
-  const base = await baseSource(session, input.from ?? PLATFORM_DEFAULT_ID)
-  const design = followed(base.design, input.design)
-  const outcome = await compiled({ design, readme: input.readme ?? base.readme, files: base.files }, 'organization')
+  const outcome = await compiled(await draftSource(session, input), 'organization')
   return outcome.ok ? { accepted: true, problems: [], lifted: outcome.lifted } : { accepted: false, problems: outcome.problems, lifted: [] }
+}
+
+/** An unsaved draft as a run would mount it once saved; refused as a save would refuse it. */
+export async function draftDesignSystem(session: AuthorizedSession, input: DesignSystemCheckInput): Promise<LocalisedDesignSystem> {
+  const source = await draftSource(session, input)
+  const outcome = await accepted(source, 'organization')
+  return localised(folderOfSource('draft', source, outcome.compiled.files, null), await organizationLocale(session.organizationId))
 }
 
 export async function createDesignSystem(
@@ -182,9 +198,8 @@ export async function createDesignSystem(
 ): Promise<{ designSystem: SavedDesignSystem }> {
   const projectId = input.projectId ?? null
   await requireManage(session, projectId)
-  const base = await baseSource(session, input.from ?? PLATFORM_DEFAULT_ID)
-  const design = { ...followed(base.design, input.design), ...(input.name ? { name: input.name } : {}) }
-  const source = { design, readme: input.readme ?? base.readme, files: base.files }
+  const source = await draftSource(session, input)
+  const { design } = source
   const scope: CompiledScope = projectId ? 'project' : 'organization'
   const outcome = await accepted(source, scope)
   const row = await insertDesignSystem(
@@ -212,14 +227,28 @@ async function recompile(
   return savedView(saved, source, outcome.lifted)
 }
 
+async function requireUnchanged(row: DesignSystemRow, read: string | undefined): Promise<void> {
+  if (read === undefined || read === localRevision(row.revision, row.scope, await organizationLocale(row.organizationId))) return
+  throw new ConflictError('Somebody changed this design system after you read it; nothing was saved. Read it again with design-system-get `view: one` and repeat your change on that.')
+}
+
 export async function updateDesignSystemById(
   session: AuthorizedSession,
   id: string,
   input: DesignSystemUpdateInput,
 ): Promise<{ designSystem: SavedDesignSystem }> {
   const { row, source } = await storedSystem(await managedRow(session, id))
-  const next = { design: followed(row.design as DesignJson, input.design), readme: input.readme ?? row.readme, files: source }
-  return recompile(session, row, next, (outcome) => ({ source: new Map(), compiled: outcome.compiled.files }))
+  await requireUnchanged(row, input.revision)
+  const taken = await takenBy(session, input.fromDocuments)
+  const before = row.design as DesignJson
+  const changed = await ownLook({
+    design: input.design ? changedDesign(before, input.design) : before,
+    readme: input.readme ?? row.readme,
+    files: new Map([...source, ...taken]),
+  })
+  const next = await withBundledTypefaces(changed, before)
+  const added = new Map([...next.files].filter(([path, bytes]) => source.get(path) !== bytes))
+  return recompile(session, row, next, (outcome) => ({ source: added, compiled: outcome.compiled.files }))
 }
 
 function sourcePathOf(path: string): string {

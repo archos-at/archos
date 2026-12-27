@@ -134,19 +134,4 @@ describe('a purge and its record are one transaction', () => {
     expect(purged.transaction).toBe(payload.transaction)
     expect(statements.some((statement) => /SET status = (CASE|'failed')/.test(statement.text))).toBe(false)
   })
-
-  it('repairs no pending row on a tick: the database refuses one with no attempts left (migration 0227)', async () => {
-    spies()
-    const { sql, statements } = queueWithOneFolder()
-    const purger = createPurger({
-      sql,
-      deps: /** @type {never} */ ({ fetchImpl: async () => ({ ok: false, status: 500, json: async () => ({}) }) }),
-      streak: createFailureStreak({ label: '[purger] queue', escalateAfter: ESCALATE_AFTER }),
-    })
-
-    await purger.tick()
-
-    expect(statements.some((statement) => /^SELECT q\.\* FROM deletion_queue/.test(statement.text))).toBe(true)
-    expect(statements.filter((statement) => /SET attempts = \$/.test(statement.text))).toEqual([])
-  })
 })

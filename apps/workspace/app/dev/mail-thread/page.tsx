@@ -31,7 +31,7 @@ export default function MailThreadDevPage({ searchParams }: { searchParams: Prom
   const variant = VARIANTS.includes(requested) ? requested : 'three-messages'
   const locale = params.locale === 'en' ? 'en' : 'de'
   return (
-    <I18nProvider initialLocale={locale} fixedLocale>
+    <I18nProvider initialLocale={locale}>
       <main className="bg-background min-h-dvh pb-16" data-testid="mail-thread-preview">
         {variant === 'provenance' || variant === 'provenance-worst' ? <Provenance worst={variant === 'provenance-worst'} /> : <Tab key={variant} variant={variant} />}
         {params.chrome !== '0' ? <DevVariantStrip base="/dev/mail-thread" variants={VARIANTS} current={variant} locale={locale} /> : <HiddenDevChrome />}

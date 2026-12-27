@@ -4,7 +4,6 @@ import io
 import uuid
 
 import pytest
-from agent_testing.file_service import TOKEN
 from agent_testing.file_service import StandIn
 from agent_testing.file_service import stand_in_file_service
 
@@ -59,8 +58,7 @@ def test_every_read_asks_the_bytes_route_of_a_part_as_the_office_with_the_intern
     (asked,) = service.asked
     assert asked.route == "GET /v1/files/{id}/bytes"
     assert asked.query == {}
-    assert asked.headers["x-internal-token"] == TOKEN
-    assert asked.headers["x-organization-id"] == OFFICE
+    assert asked.organization == OFFICE
     assert service.off_contract == []
 
 
@@ -71,15 +69,6 @@ def test_a_block_that_lies_in_two_parts_asks_each_part_for_its_own_bytes(service
     file.seek(3990)
     assert file.read(20) == BLOB[3990:4010]
     assert ranges(service, archive) == [(0, "bytes=3072-3999"), (1, "bytes=0-95")]
-
-
-def test_byte_o_of_the_archive_is_byte_o_mod_part_size_of_part_o_div_part_size(service):
-    archive = stored(service)
-    file = RangeFile(archive)
-
-    file.seek(2 * PART_SIZE + 7)
-    assert file.read(1) == BLOB[2 * PART_SIZE + 7 : 2 * PART_SIZE + 8]
-    assert ranges(service, archive) == [(1, "bytes=3168-3999"), (2, "bytes=0-191")]
 
 
 @pytest.mark.parametrize(
@@ -148,7 +137,7 @@ def test_the_parts_of_one_office_give_another_office_no_byte(service):
 
     with pytest.raises(RemoteFileError):
         file.read(10)
-    assert [asked.headers["x-organization-id"] for asked in service.asked] == ["org_other"]
+    assert [asked.organization for asked in service.asked] == ["org_other"]
 
 
 def test_a_part_the_service_no_longer_holds_is_missing_not_a_passing_failure(service):

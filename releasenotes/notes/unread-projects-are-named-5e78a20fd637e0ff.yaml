@@ -1,0 +1,6 @@
+---
+# area: search
+# date: 2026-12-25
+fixes:
+  - >
+    When a search over your other projects cannot read one of them, ARCHOS now names it instead of only counting how many were searched.

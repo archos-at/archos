@@ -1,0 +1,16 @@
+---
+# area: documents
+# date: 2026-12-22
+features:
+  - >
+    When several revisions of a sheet lie in a folder, ARCHOS asks once which
+    is the latest and links them on Yes. Until someone answers, the older ones
+    say in the folder, on the plan and in the search that a newer one exists.
+  - >
+    If drawing title, number or order of two plans contradict each other,
+    ARCHOS asks about those two alone and says what differs. You can undo every
+    answer.
+fixes:
+  - >
+    After a revision was linked, still older revisions of the same sheet no
+    longer appear as current in the search.

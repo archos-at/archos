@@ -34,6 +34,7 @@ export interface LevelPageBody {
   documents: DocumentWireRow[]
   nextCursor: string | null
   collectionName?: string
+  suggestion?: string
 }
 
 type Fetcher = typeof fetch
@@ -65,9 +66,10 @@ export function withQueryParam(url: string, key: string, value: string): string 
   return `${path}?${params.toString()}`
 }
 
-export function shelfSummaryUrl(route: ShelfListingRoute, filters: ShelfServerFilters): string {
+export function shelfSummaryUrl(route: ShelfListingRoute, { includeOlder, ...filters }: ShelfServerFilters & { includeOlder?: boolean }): string {
   const params = new URLSearchParams({ ...(route.listParams ?? {}) })
   serverFilterParams(params, filters)
+  if (includeOlder) params.set('includeOlder', 'true')
   const query = params.toString()
   return query ? `${route.list}/summary?${query}` : `${route.list}/summary`
 }
@@ -98,14 +100,12 @@ export async function fetchLevelPage(
     documents: Array.isArray(body.documents) ? (body.documents as DocumentWireRow[]) : [],
     nextCursor: typeof body.nextCursor === 'string' ? body.nextCursor : null,
     ...(typeof body.collectionName === 'string' ? { collectionName: body.collectionName } : {}),
+    ...(typeof body.suggestion === 'string' ? { suggestion: body.suggestion } : {}),
   }
 }
 
-export async function fetchShelfSummary(
-  url: string,
-  { signal, fetcher = fetch }: { signal?: AbortSignal; fetcher?: Fetcher } = {},
-): Promise<ShelfSummary> {
-  const body = await getJson(url, signal, fetcher)
+export async function fetchShelfSummary(url: string, { signal }: { signal?: AbortSignal } = {}): Promise<ShelfSummary> {
+  const body = await getJson(url, signal, fetch)
   if (!isRecord(body) || !Array.isArray(body.folders) || !Array.isArray(body.failed)) throw new LevelFetchError(0)
   return {
     folders: body.folders as ShelfSummary['folders'],
@@ -116,13 +116,15 @@ export async function fetchShelfSummary(
 
 export const documentRowPath = (documentId: string): string => `/api/documents/${encodeURIComponent(documentId)}`
 
+export type LocatedDocumentRow = DocumentWireRow & { projectId?: string | null; collectionName?: string }
+
 export async function fetchDocumentRow(
   documentId: string,
   { signal, fetcher = fetch }: { signal?: AbortSignal; fetcher?: Fetcher } = {},
-): Promise<DocumentWireRow | null> {
+): Promise<LocatedDocumentRow | null> {
   try {
     const body = await getJson(documentRowPath(documentId), signal, fetcher)
-    return isRecord(body) && isRecord(body.document) ? (body.document as DocumentWireRow) : null
+    return isRecord(body) && isRecord(body.document) ? (body.document as LocatedDocumentRow) : null
   } catch (error) {
     if (error instanceof LevelFetchError && (error.status === 403 || error.status === 404)) return null
     throw error

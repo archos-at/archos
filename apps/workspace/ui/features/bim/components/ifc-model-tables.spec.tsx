@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { IfcProfileSuggestions, IfcQuantityTakeoff, IfcRoomSchedule } from './ifc-model-tables'
+import { IfcQuantityTakeoff, IfcRoomSchedule } from './ifc-model-tables'
 import type { BimQuantityRow, BimRoomSchedule } from '@/lib/bim/schedule'
 
 const SCHEDULE: BimRoomSchedule = {
@@ -144,15 +144,5 @@ describe('IfcQuantityTakeoff', () => {
     await userEvent.click(screen.getByRole('combobox', { name: 'Quantity' }))
     await userEvent.click(screen.getByRole('option', { name: 'Net volume' }))
     expect(onQuantityChange).toHaveBeenCalledWith('NetVolume')
-  })
-})
-
-describe('IfcProfileSuggestions', () => {
-
-  it('says the model supports nothing rather than showing an empty list', () => {
-    render(
-      <IfcProfileSuggestions suggestions={[]} isLoading={false} error={null} askHref="/x" />
-    )
-    expect(screen.getByText('No project data can be derived from this model.')).toBeInTheDocument()
   })
 })

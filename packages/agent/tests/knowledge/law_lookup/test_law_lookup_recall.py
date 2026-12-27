@@ -13,12 +13,40 @@ def _retry_line(output: str) -> str:
     return next(line for line in output.splitlines() if line.startswith("Retry once"))
 
 
+async def test_a_word_search_prints_the_matched_provisions_and_not_the_laws_table_of_contents():
+    portal = xa.Portal.with_codes()
+    urls = {n: f"https://{xa.DOCS}/documents/national/XAN7000000{n}.html" for n in range(1, 9)}
+    portal.search = xa.search_answer(
+        *(
+            xa.hit(
+                f"XAN7000000{n}",
+                "Garage Act",
+                url=url,
+                whole_law=xa.CODE_URL,
+                since="2014-01-01",
+                provision=f"§ {n}",
+            )
+            for n, url in urls.items()
+        )
+    )
+    for n, url in urls.items():
+        portal.set_text(url, "Garage Act", f"§ {n}. (1) Parking rule {n}.")
+
+    async with xa.session(portal) as lookup:
+        output = await lookup.call(query="parking")
+
+    assert output.startswith("6 passages in 1 document.")
+    assert "Parking rule 1." in output
+    assert xa.CODE_URL not in portal.documents_requested
+    assert '[2 more matched in Statutes and were not read: "Garage Act" § 7, § 8.' in output
+
+
 async def test_repealed_versions_do_not_crowd_out_a_current_live_hit():
     portal = xa.Portal.with_codes()
     portal.search = xa.search_answer(
         xa.hit("XAN60000001", "Garage Ordinance 2008", since="2008-01-01", until="2011-12-31"),
         xa.hit("XAN60000002", "Garage Ordinance 2013", since="2013-01-01", until="2017-12-31"),
-        xa.hit("XAN00001", "Building Code", whole_law=xa.CODE_URL, since="2014-01-01", provision="§ 75"),
+        xa.hit("XAN00001", "Building Code", whole_law=xa.CODE_URL, since="2014-01-01"),
     )
     async with xa.session(portal) as lookup:
         output = await lookup.call(query="how high may a building be")

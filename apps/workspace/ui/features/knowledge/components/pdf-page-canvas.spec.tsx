@@ -15,9 +15,11 @@ interface RenderCall {
   cancelled: boolean
 }
 
-function fakeDoc(): { doc: PDFDocumentProxy; calls: RenderCall[] } {
+function fakeDoc(userUnit = 1) {
   const calls: RenderCall[] = []
   const page = {
+    userUnit,
+    recordedBBoxes: null as object | null,
     getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 850 * scale }),
     render: ({ viewport, canvas }: { viewport: { width: number }; canvas: HTMLCanvasElement }) => {
       let finish = (): void => {}
@@ -32,20 +34,25 @@ function fakeDoc(): { doc: PDFDocumentProxy; calls: RenderCall[] } {
         promise,
         cancel: () => {
           call.cancelled = true
+          page.recordedBBoxes ??= { halfFilled: true }
           fail(new Error('Rendering cancelled'))
         },
       }
     },
     cleanup: () => {},
   }
-  return { doc: { getPage: () => Promise.resolve(page) } as unknown as PDFDocumentProxy, calls }
+  return { doc: { getPage: () => Promise.resolve(page) } as unknown as PDFDocumentProxy, calls, page }
 }
 
-const canvasAt = (doc: PDFDocumentProxy, targetWidth: number, frame: HTMLElement | null = null) => (
+const viewSignal = { subscribe: () => () => {}, emit: vi.fn() }
+
+const canvasAt = (doc: PDFDocumentProxy, targetWidth: number, frame: HTMLElement | null = null, name?: string) => (
   <PdfPageCanvas
     doc={doc}
     pageNumber={1}
     label="Page 1"
+    name={name}
+    zoom={1}
     targetWidth={targetWidth}
     defaultAspect={850 / 600}
     marks={null}
@@ -58,7 +65,7 @@ const canvasAt = (doc: PDFDocumentProxy, targetWidth: number, frame: HTMLElement
     onBase={() => {}}
     registerRef={() => {}}
     frameRef={{ current: frame }}
-    viewSignal={{ subscribe: () => () => {}, emit: () => {} }}
+    viewSignal={viewSignal}
     moving={{ active: false }}
   />
 )
@@ -79,6 +86,25 @@ afterEach(() => {
 })
 
 describe('PdfPageCanvas', () => {
+  it('says the name of a page that has one', () => {
+    const { doc } = fakeDoc()
+    const view = render(canvasAt(doc, 1000, null, 'Kosten'))
+    expect(view.getByTestId('pdf-page-name').textContent).toBe('Kosten')
+    expect(view.getByLabelText('Page 1, Kosten')).toBeTruthy()
+    view.rerender(canvasAt(doc, 1000))
+    expect(view.queryByTestId('pdf-page-name')).toBeNull()
+  })
+
+  it('asks for the sharp part again once the whole page is painted', async () => {
+    const { doc, calls } = fakeDoc()
+    render(canvasAt(doc, 1000))
+    await settle(0)
+    viewSignal.emit.mockClear()
+    calls[0].finish()
+    await settle(0)
+    expect(viewSignal.emit).toHaveBeenCalledTimes(1)
+  })
+
   it.each([
     ['settles within a pixel of the cancelled size', [1000, 1001]],
     ['bounces back to the cancelled size', [1000, 800, 1000]],
@@ -94,6 +120,29 @@ describe('PdfPageCanvas', () => {
     await settle(1000)
     expect(calls[0].cancelled).toBe(true)
     expect(calls.filter((call) => !call.cancelled)).toHaveLength(1)
+  })
+
+  it('forgets what a cancelled first paint recorded, and keeps what a finished one did', async () => {
+    const { doc, calls, page } = fakeDoc()
+    const view = render(canvasAt(doc, 1000))
+    await settle(0)
+    view.rerender(canvasAt(doc, 800))
+    await settle(1000)
+    expect(calls[0].cancelled).toBe(true)
+    expect(page.recordedBBoxes).toBeNull()
+    const whole = {}
+    page.recordedBBoxes = whole
+    calls[1].finish()
+    await settle(0)
+    view.unmount()
+    expect(page.recordedBBoxes).toBe(whole)
+  })
+
+  it('lays the text over the glyphs of a page measured in larger units', async () => {
+    const { doc } = fakeDoc(3)
+    const view = render(canvasAt(doc, 1200))
+    await settle(0)
+    expect(view.getByTestId('pdf-text-layer').style.getPropertyValue('--total-scale-factor')).toBe('6')
   })
 
   it('keeps a finished page when the width moves by less than the raster tolerance', async () => {

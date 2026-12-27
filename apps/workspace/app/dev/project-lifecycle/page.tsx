@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { I18nProvider } from '@/i18n'
-import { ProjectLifecycleCard } from '@/features/projects/components/project-lifecycle-card'
+import { ProjectLifecycleGroup } from '@/features/projects/components/project-lifecycle-group'
 import { ProjectStatusBanner } from '@/features/projects/components/project-status-banner'
 import { CurrentProjectProvider } from '@/features/projects/lib/current-project'
 import type { ProjectLifecycleView } from '@/lib/projects/project-status'
@@ -53,14 +53,14 @@ function State({ id, lifecycle }: { id: string; lifecycle: ProjectLifecycleView 
       >
         <ProjectStatusBanner />
       </CurrentProjectProvider>
-      <ProjectLifecycleCard projectId={id} lifecycle={lifecycle} />
+      <ProjectLifecycleGroup projectName="Wohnbau Mariahilf" projectId={id} lifecycle={lifecycle} />
     </section>
   )
 }
 
 export default function ProjectLifecycleDevPage(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main className="bg-background mx-auto max-w-3xl space-y-10 p-4 sm:p-8" data-testid="project-lifecycle-preview">
         <State id="dev-lifecycle-active" lifecycle={ACTIVE} />
         <State id="dev-lifecycle-paused" lifecycle={PAUSED} />

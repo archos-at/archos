@@ -24,7 +24,6 @@ from agent.drawings.sheet_figures import parse_dimension
 from agent.drawings.sheet_figures import unit_convention
 from agent.drawings.sheet_scale import Calibration
 from agent.drawings.sheet_scale import ScaleReading
-from agent.drawings.sheet_scale import contains
 from agent.drawings.sheet_scale import dimension_span
 from agent.drawings.sheet_scale import same_region
 from agent.drawings.sheet_scale import scale_at
@@ -32,6 +31,7 @@ from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Figure
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import contains
 
 _FIGURE_ALIGNMENT_DEGREES = 10.0
 MAX_CROSSINGS_LISTED = 40
@@ -146,11 +146,16 @@ def one_scale(sheet: Sheet, points: Sequence[Point], request: Request, closed: b
 
 
 def _printed_answer(
-    found: SpanFigure, sheet: Sheet, points: Sequence[Point], scale: ScaleReading, request: Request
+    quantity: Quantity,
+    found: SpanFigure,
+    sheet: Sheet,
+    points: Sequence[Point],
+    scale: ScaleReading,
+    request: Request,
 ) -> Measurement:
     half = found.resolution / 2
     answer = Measurement(
-        "clearance",
+        quantity,
         found.metres,
         "m",
         (found.metres - half, found.metres + half),
@@ -165,10 +170,12 @@ def _printed_answer(
     return replace(answer, outcome=outcome)
 
 
-def unscaled(sheet: Sheet, points: Sequence[Point], scale: ScaleReading, request: Request, span: bool) -> Answer:
+def unscaled(
+    sheet: Sheet, points: Sequence[Point], scale: ScaleReading, request: Request, span: Quantity | None = None
+) -> Answer:
     found = figure_on_span(sheet, points[0], points[-1], scale.box) if span else None
-    if found is not None and found.metres is not None:
-        return _printed_answer(found, sheet, points, scale, request)
+    if span and found is not None and found.metres is not None:
+        return _printed_answer(span, found, sheet, points, scale, request)
     reason = f"this region has no usable scale ({scale.reason})"
     cause: Cause = "scan" if sheet.scan else "uncalibrated"
     return NoNumber(
@@ -194,7 +201,7 @@ def _length_answer(
         return scale
     span = len(points) == 2
     if scale.metres_per_point is None:
-        return unscaled(sheet, points, scale, request, span)
+        return unscaled(sheet, points, scale, request, quantity if span else None)
     value = sheet_probe.polyline_length(points) * scale.metres_per_point
     tolerance = max(max(stroke_pt, sheet_probe.MERGE_PT) * scale.metres_per_point, value * scale.relative_error)
     answer = Measurement(
@@ -316,7 +323,7 @@ def area(sheet: Sheet, shares: Sequence[Sequence[float]], request: Request) -> A
     if isinstance(scale, NoNumber):
         return scale
     if scale.metres_per_point is None:
-        return unscaled(sheet, points, scale, request, span=False)
+        return unscaled(sheet, points, scale, request)
     metres = scale.metres_per_point
     value = sheet_probe.polygon_area(points) * metres * metres
     outline = sheet_probe.polyline_length([*points, points[0]]) * metres

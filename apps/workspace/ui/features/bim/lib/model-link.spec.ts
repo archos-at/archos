@@ -1,48 +1,11 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { buildModelHref, buildModelQuery, parseModelView, withModelView } from './model-link'
+import { buildModelQuery, parseModelView, withModelView } from './model-link'
 
 describe('buildModelQuery', () => {
-  it('encodes the view a card or an answer points at', () => {
-    const href = buildModelHref('p1', {
-      model: 'haus-a.ifc',
-      storey: 'Erdgeschoss',
-      element: '1kTvXnbbzCWw8lcMd1dR4o',
-      highlights: [
-        { status: 'fail', globalIds: ['1kTvXnbbzCWw8lcMd1dR4o', '0RSwXnbbzCWw8lcMd1dR9z'] },
-      ],
-      xray: true,
-    })
-    expect(href).toContain('model=haus-a.ifc')
-    expect(href).toContain('storey=Erdgeschoss')
-    expect(href).toContain('element=1kTvXnbbzCWw8lcMd1dR4o')
-    expect(href).toContain('hl=fail%3A1kTvXnbbzCWw8lcMd1dR4o%2C0RSwXnbbzCWw8lcMd1dR9z')
-    expect(href).toContain('xray=1')
-  })
-
-  it('emits one parameter per status group', () => {
-    const query = buildModelQuery({
-      highlights: [
-        { status: 'pass', globalIds: ['a'] },
-        { status: 'fail', globalIds: ['b'] },
-      ],
-    })
-    expect([...new URLSearchParams(query).getAll('hl')]).toEqual(['pass:a', 'fail:b'])
-  })
 
   it('drops an empty highlight group rather than emitting a bare status', () => {
     expect(buildModelQuery({ highlights: [{ status: 'info', globalIds: [] }] })).toBe('')
-  })
-
-  it('caps the ids in one group so a link stays followable', () => {
-    const globalIds = Array.from({ length: 200 }, (_, index) => `id${index}`)
-    const parsed = parseModelView(buildModelQuery({ highlights: [{ status: 'info', globalIds }] }))
-    expect(parsed.highlights?.[0].globalIds).toHaveLength(60)
-  })
-
-  it('says how many the cap left out, so the legend can stop under-reporting', () => {
-    const globalIds = Array.from({ length: 200 }, (_, index) => `id${index}`)
-    const parsed = parseModelView(buildModelQuery({ highlights: [{ status: 'info', globalIds }] }))
-    expect(parsed.highlights?.[0].total).toBe(200)
   })
 
   it('carries a count larger than the ids the group was given', () => {
@@ -119,10 +82,6 @@ describe('parseModelView', () => {
     expect(parseModelView(buildModelQuery(view))).toEqual(view)
   })
 
-  it('reads a partial link, because most links are partial', () => {
-    expect(parseModelView('?storey=Erdgeschoss')).toEqual({ storey: 'Erdgeschoss' })
-  })
-
   it('drops a malformed highlight instead of failing the whole parse', () => {
     const view = parseModelView('?storey=EG&hl=nonsense&hl=&hl=fail:abc')
     expect(view.storey).toBe('EG')
@@ -148,10 +107,6 @@ describe('withModelView', () => {
     const cleared = withModelView({ model: 'a.ifc', element: 'abc' }, { element: undefined })
     expect(cleared).toEqual({ model: 'a.ifc' })
     expect(buildModelQuery(cleared)).toBe('?model=a.ifc')
-  })
-
-  it('treats false as "remove", so turning x-ray off clears the parameter', () => {
-    expect(withModelView({ xray: true }, { xray: false })).toEqual({})
   })
 })
 

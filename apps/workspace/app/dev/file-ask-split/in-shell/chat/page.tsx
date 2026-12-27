@@ -41,7 +41,7 @@ export default function FileAskSplitInShellPreview(): JSX.Element {
   }, [])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppConfigProvider config={config}>
         <AppShellChrome
           projects={[]}
@@ -49,12 +49,10 @@ export default function FileAskSplitInShellPreview(): JSX.Element {
           organizationName="Architekturbüro Nord"
           authRequired={false}
           canManageOrganization={false}
-          canViewOrganization={false}
           canManagePlatform={false}
           canAccessOfficeShelf
           canAccessInbox
           showAutomation={false}
-          showModels={false}
           tours={NO_TOURS}
           overlay={null}
         >

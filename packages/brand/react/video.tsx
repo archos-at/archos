@@ -76,11 +76,15 @@ export function Video({ sources, poster, label, ratio, loop = true, className }:
           <source key={i} src={source.src} type={source.type} />
         ))}
       </video>
-      {playing ? null : (
-        <button type="button" className="ui-video-play" aria-label="Video abspielen" onClick={play}>
-          <span aria-hidden="true" />
-        </button>
-      )}
+      <button
+        type="button"
+        className="ui-video-play"
+        aria-label={playing ? 'Video anhalten' : 'Video abspielen'}
+        data-playing={playing || undefined}
+        onClick={toggle}
+      >
+        <span aria-hidden="true" />
+      </button>
       <div className="ui-video-bar" aria-hidden="true" onClick={seek}>
         <span ref={fill} />
       </div>

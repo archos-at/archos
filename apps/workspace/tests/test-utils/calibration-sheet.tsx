@@ -5,6 +5,7 @@ import { CalibrationPageLayer } from '@/features/documents/components/review/cal
 import { ScaleControl } from '@/features/documents/components/review/measure/scale-control'
 import type { ReviewTool } from '@/features/documents/hooks/use-document-review'
 import { useReviewCalibration, type CalibrationHost } from '@/features/documents/hooks/use-review-calibration'
+import { useSheetTape } from '@/features/documents/hooks/use-sheet-tape'
 import type { CalibrationClient } from '@/lib/drawing-calibrations/client'
 import type { CalibrationView, SetCalibrationRequest } from '@/lib/drawing-calibrations/wire'
 
@@ -71,8 +72,10 @@ export function CalibrationSheet({
   estimatedRatio?: number | null
 }): JSX.Element {
   const [tool, setTool] = useState<HostTool>(initialTool)
+  const tape = useSheetTape({ documentId: SHEET_DOCUMENT, available: true, active: tool === 'measure' })
   const calibration = useReviewCalibration(
     {
+      tape,
       documentId: SHEET_DOCUMENT,
       load: 'ready',
       tool,

@@ -153,7 +153,7 @@ describe('resolveReviewers — the chain', () => {
   it('never resolves to nobody, which is what used to refuse the submission', async () => {
     vi.mocked(loadOrganizationDirectory).mockResolvedValue(new Map())
     const resolved = await resolveReviewers(session, projectless, [])
-    expect(resolved.reviewers).toHaveLength(1)
+    expect(resolved).toEqual({ reviewers: [session.userId], selfReview: true })
   })
 })
 

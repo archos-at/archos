@@ -1,9 +1,9 @@
 'use client'
 
-import { useCallback, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useShelfLive, type ShelfChange } from '@/features/realtime/use-shelf-live'
-import type { LiveShelf } from '@/lib/documents/shelf-live-events'
-import type { FileShelf } from '../lib/file-shelf'
+import { liveShelfOf, type FileShelf } from '../lib/file-shelf'
+import { onDocumentsRestored } from '../lib/restored-documents'
 import { useDocumentMoves } from './use-document-moves'
 import { useDocumentBinRun } from './use-document-bin-run'
 import { useSelectionMoveRun } from './use-selection-move-run'
@@ -11,6 +11,7 @@ import { useCopyRun } from './use-copy-run'
 import { itemOf, type SelectionKey } from '../lib/selection-key'
 import { isInternalDragActive } from './use-document-drag'
 import { useShelfUpload } from './use-shelf-upload'
+import { usePageImport } from '../page-import/hooks/use-page-import'
 import { useFolderAccess } from './use-folder-access'
 import type { FileWorkspaceListing } from './use-file-workspace-listing'
 
@@ -24,6 +25,15 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
   })
   const { isUploading, error } = upload
 
+  const { load: loadTree, hide: hideFolders } = tree
+  const runSettled = useCallback(() => {
+    reloadQuietly()
+    void loadTree()
+    void reloadSummary()
+  }, [reloadQuietly, loadTree, reloadSummary])
+  useEffect(() => onDocumentsRestored(runSettled), [runSettled])
+
+  const pageImport = usePageImport({ shelf, folders, refusalOf: upload.refusalOf, onImported: runSettled })
   const shelfUpload = useShelfUpload({
     shelf,
     upload,
@@ -34,18 +44,14 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
     loadFolders: tree.load,
     loadFiles: reloadFiles,
     uploading: isUploading,
+    takePageExport: pageImport.offer,
+    importingPages: pageImport.open,
   })
   const { handleUpload, conflictPrompt } = shelfUpload
 
   const moves = useDocumentMoves(files, setFiles, folders, conflictPrompt.ask)
   const { moved: moveRow, dropInFolder: dropRowInFolder, isMoving } = moves
 
-  const { load: loadTree, hide: hideFolders } = tree
-  const runSettled = useCallback(() => {
-    reloadQuietly()
-    void loadTree()
-    void reloadSummary()
-  }, [reloadQuietly, loadTree, reloadSummary])
   const { binMany, isWorking: isBinning } = useDocumentBinRun(files, setFiles, runSettled, hideFolders)
   const { moveItems, isWorking: isMovingMany } = useSelectionMoveRun({
     files,
@@ -55,12 +61,10 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
     askConflicts: conflictPrompt.ask,
     onSettled: runSettled,
   })
-  const { copyItems, isWorking: isCopying } = useCopyRun({ files, folders, askConflicts: conflictPrompt.ask, onSettled: runSettled })
+  const { copyItems } = useCopyRun({ files, folders, askConflicts: conflictPrompt.ask, onSettled: runSettled })
 
-  const liveShelf = useMemo<LiveShelf>(
-    () => (shelf.projectId ? { kind: 'project', projectId: shelf.projectId } : { kind: 'office_shelf' }),
-    [shelf.projectId]
-  )
+  const { source, projectId, currentUserId } = shelf
+  const liveShelf = useMemo(() => liveShelfOf({ source, projectId, currentUserId }), [source, projectId, currentUserId])
   const { load: loadFolders } = tree
   const onShelfChanged = useCallback(
     (change: ShelfChange) => {
@@ -72,8 +76,8 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
   const fileDraggingRef = useRef(false)
   const folderMoving = tree.isMoving
   const holdLive = useCallback(
-    () => isMoving() || isMovingMany() || isCopying() || isBinning() || folderMoving() || isInternalDragActive() || fileDraggingRef.current,
-    [isMoving, isMovingMany, isCopying, isBinning, folderMoving]
+    () => isMoving() || isMovingMany() || isBinning() || folderMoving() || isInternalDragActive() || fileDraggingRef.current,
+    [isMoving, isMovingMany, isBinning, folderMoving]
   )
   useShelfLive(liveShelf, onShelfChanged, { holdWhile: holdLive })
   const moved = useCallback(
@@ -107,6 +111,7 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
     moved,
     dropInFolder,
     shelfUpload,
+    pageImport,
     handleUpload,
     conflictPrompt,
     access,

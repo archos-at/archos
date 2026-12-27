@@ -21,7 +21,8 @@ import { useAgentByline } from '../agent-attribution'
 import { FINDING_STROKE, FindingGlyph, HATCH } from '../finding-look'
 import { ballOfCard, type Side } from '../thread-card/ball-line'
 import { ChangeBeforeOutline } from '../revision-changes/change-before-outline'
-import { ledAt, TagLeader } from './tag-leader'
+import { ledAt, TagLeader, tipTowards } from './tag-leader'
+import { markRef, pinFace } from '../../../lib/mark-ref'
 
 export function markInk(annotation: Pick<AnnotationView, 'authorKind' | 'createdBy'> & { acceptedBy?: string | null }): string {
   if (!isAgentKind(annotation.authorKind)) return paperInk(annotation.createdBy)
@@ -152,18 +153,20 @@ export const PageMarks = memo(function PageMarks({
             )}
             {!stacked.has(annotation.id) && (
             <span
-              className={cn('pointer-events-auto absolute z-10', COMMENT_PIN_ON_POINT, hush && 'opacity-40')}
+              className={cn('pointer-events-auto absolute z-10 origin-bottom-left', COMMENT_PIN_ON_POINT, hush && 'opacity-40')}
               style={led ? ledAt(annotation.x, annotation.y, led) : at(annotation.x, annotation.y)}
               data-annotation-id={annotation.id}
+              data-keeps-its-size=""
               data-quiet={hush || undefined}
             >
               <CommentPin
                 data-testid={ghost ? 'review-ghost-pin' : 'review-pin'}
                 className="touch-target"
-                number={annotation.number}
+                number={pinFace(annotation)}
                 color={ink}
                 onPlan
-                led={led !== null}
+                tipCorner={led ? tipTowards(led.end) : undefined}
+                data-led={led ? true : undefined}
                 proposed={proposed}
                 found={found}
                 done={done}
@@ -222,8 +225,9 @@ function PinStack({
     <Popover>
       {led && <TagLeader x={lead.x} y={lead.y} end={led.end} ink={ink} className={cn('z-10', quiet && 'opacity-40')} />}
       <span
-        className={cn('pointer-events-auto absolute z-10', COMMENT_PIN_ON_POINT, quiet && 'opacity-40')}
+        className={cn('pointer-events-auto absolute z-10 origin-bottom-left', COMMENT_PIN_ON_POINT, quiet && 'opacity-40')}
         style={led ? ledAt(lead.x, lead.y, led) : at(lead.x, lead.y)}
+        data-keeps-its-size=""
         data-quiet={quiet || undefined}
       >
         <PopoverTrigger asChild>
@@ -234,10 +238,11 @@ function PinStack({
             stack={marks.length}
             color={ink}
             onPlan
-            led={led !== null}
+            tipCorner={led ? tipTowards(led.end) : undefined}
+                data-led={led ? true : undefined}
             forYou={marks.some((annotation) => waitsOn(annotation, reader))}
             unread={marks.some((annotation) => unread.has(annotation.id))}
-            aria-label={t('review.stack', { count: marks.length, numbers: marks.map((annotation) => annotation.number).join(', ') })}
+            aria-label={t('review.stack', { count: marks.length, numbers: marks.map(markRef).join(', ') })}
           />
         </PopoverTrigger>
       </span>
@@ -254,7 +259,7 @@ function PinStack({
               >
                 <CommentPin
                   as="span"
-                  number={annotation.number}
+                  number={pinFace(annotation)}
                   color={markInk(annotation)}
                   proposed={annotation.status === 'proposed'}
                   found={foundByAgent(annotation)}

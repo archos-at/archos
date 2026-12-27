@@ -140,7 +140,7 @@ pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
         store,
         tenant_buckets: config.tenant_buckets.clone(),
         wake,
-        callers: config.callers,
+        caller_keys: config.caller_keys,
         max_bytes: config.max_bytes,
         forms,
         signer,

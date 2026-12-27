@@ -1,12 +1,8 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
-
-if TYPE_CHECKING:
-    pass
 
 logger = logging.getLogger(__name__)
 
@@ -28,13 +24,7 @@ ENGINE_CACHE_MAX_SIZE = 10
 TABLE_NAME = "document_metadata"
 
 
-LEGACY_TABLE_NAME = "summaries"
-
-
 _INDEX_NAME = "idx_document_metadata_collection"
-
-
-_LEGACY_INDEX_NAME = "idx_summaries_collection"
 
 
 IDENTITY_COLUMNS: tuple[str, ...] = ("document_id", "superseded_by_id")
@@ -92,13 +82,9 @@ _DOCUMENT_COLUMNS = (
 RETAINED_TABLE_NAME = "document_revision_retained"
 
 
-LEGACY_RETAINED_TABLE_NAME = "document_fassung_retained"
-
-
-_LEGACY_RETAINED_COLUMNS = ("superseded_by", "revision_suggestion", "change_summary", "change_basis")
-
-
-_RETAINED_COLUMNS = (*_LEGACY_RETAINED_COLUMNS, "superseded_by_id")
+_RETAINED_COLUMNS = ("superseded_by", "revision_suggestion", "change_summary", "change_basis", "superseded_by_id")
 
 
 REFUSAL_REASON = "Von einer Person abgelehnt."
+REOPENED_REASON = "Eine Person hat ihre Entscheidung zurückgenommen."
+REOPENED_CONFIDENCE = 0.5

@@ -10,6 +10,7 @@ import {
   groupByFolder,
   groupRevisionProposals,
   masterTarget,
+  type ProposedFile,
   type RevisionChange,
   type RevisionProposals,
 } from '../../lib/revision-proposals'
@@ -25,6 +26,8 @@ import {
   DecisionTarget,
 } from '../upload-decision-atoms'
 import { CandidatePick, ProposalBox } from './revision-controls'
+
+type Translate = ReturnType<typeof useTranslations>
 
 export function RevisionSection({
   plan,
@@ -45,7 +48,11 @@ export function RevisionSection({
   return (
     <DecisionSection
       icon={History}
-      title={t('folderUpload.revision.title', { count: detected.length || unclear.length })}
+      title={
+        detected.length > 0
+          ? t('folderUpload.revision.title', { count: detected.length })
+          : t('folderUpload.revision.possibleTitle', { count: unclear.length })
+      }
       data-testid="folder-upload-revisions"
     >
       <DecisionNote>{t('folderUpload.revision.consequence')}</DecisionNote>
@@ -66,11 +73,7 @@ export function RevisionSection({
                 muted={!file.revisionOf.chosen}
                 control={<ProposalBox file={file} disabled={disabled} onRevisionChange={onRevisionChange} />}
                 title={<DecisionFileName name={file.file.name} />}
-                detail={
-                  file.revisionOf.newer
-                    ? t('folderUpload.revision.reasonSeveral')
-                    : t('folderUpload.revision.reasonNotNewer', { name: file.revisionOf.of.name })
-                }
+                detail={unclearReason(t, file)}
               />
               {file.revisionOf.candidates.length > 1 && (
                 <DecisionRowExtra>
@@ -83,6 +86,13 @@ export function RevisionSection({
       )}
     </DecisionSection>
   )
+}
+
+function unclearReason(t: Translate, { revisionOf }: ProposedFile): string {
+  const name = revisionOf.of.name
+  if (!revisionOf.newer) return t('folderUpload.revision.reasonNotNewer', { name })
+  if (revisionOf.candidates.length > 1 || revisionOf.higherIndex) return t('folderUpload.revision.reasonSeveral')
+  return t('folderUpload.revision.reasonNoHigherIndex', { name })
 }
 
 function DetectedProposals({

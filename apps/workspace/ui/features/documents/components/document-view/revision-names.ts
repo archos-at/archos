@@ -3,11 +3,12 @@
 import { useCallback } from 'react'
 import { useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
+import { printedRevisionCode } from '@/lib/documents/revision-facts'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import type { FileItem } from '../../file-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { useSheetRevisions } from '../../hooks/use-sheet-revisions'
-import { revisionName, type RevisionName } from '../../lib/revision-change-list'
+import { revisionName, type ComparedSummary, type RevisionName } from '../../lib/revision-change-list'
 import type { PlanChanges } from './use-plan-changes'
 
 export const indexOf = (revision: SheetRevision | null | undefined): string | null => revision?.titleBlock.code ?? null
@@ -41,10 +42,28 @@ export function useComparedNames({
   const newerNumber = across ? facts?.number : (revisions.current?.number ?? facts?.number)
   return {
     newer: words(
-      revisionName(indexOf(revisions.current) ?? file.revisionFacts?.revision ?? summary.declared.after, newerNumber)
+      revisionName(indexOf(revisions.current) ?? printedRevisionCode(file.revisionFacts?.revision) ?? summary.declared.after, newerNumber)
     ),
     older: words(revisionName(indexOf(olderSheet) ?? summary.declared.before, olderNumber)),
   }
+}
+
+/** What the comparison came to, in the chip's few words; null before there is one to speak of. */
+export function useComparedWords(): (summary: ComparedSummary, older: string | null) => string | null {
+  const t = useTranslations(documentChangesCopy)
+  return useCallback(
+    (summary: ComparedSummary, older: string | null) => {
+      const { state, changes: count, declared, everythingCompared } = summary
+      if (state === 'none') return null
+      if (state === 'reading' || state === 'pending') return t(`chip.${state}`)
+      if (state !== 'compared') return t(state === 'notCompared' && summary.broke ? 'chip.failed' : 'chip.notCompared')
+      if (count > 0) return t(everythingCompared ? 'chip.changes' : 'chip.changesPartial', { count })
+      if (!everythingCompared) return t('chip.nonePartial')
+      if (declared.before && declared.after && declared.before !== declared.after) return t('chip.titleBlockOnly')
+      return older ? t('chip.none', { name: older }) : t('chip.nonePlain')
+    },
+    [t]
+  )
 }
 
 /** The Index printed on the document that replaced this one, read from that document's own Fassungen. */

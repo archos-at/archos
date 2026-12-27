@@ -23,15 +23,21 @@ export async function enabledFlagsForOrganization(organizationId: string): Promi
   return [...(await enabledSlugsForOrg(organizationId))]
 }
 
-export async function isOrgFeatureEnabled(
+export async function isOrgFeatureEnabledStrict(
   flag: KnownFeatureFlag,
   organizationId: string | null | undefined,
 ): Promise<boolean> {
   if (!flagsFromWorkOS()) return unauthenticatedDefault(flag)
   if (!organizationId || !process.env.WORKOS_API_KEY) return false
+  return (await enabledSlugsForOrg(organizationId)).has(flag)
+}
+
+export async function isOrgFeatureEnabled(
+  flag: KnownFeatureFlag,
+  organizationId: string | null | undefined,
+): Promise<boolean> {
   try {
-    const enabled = await enabledSlugsForOrg(organizationId)
-    return enabled.has(flag)
+    return await isOrgFeatureEnabledStrict(flag, organizationId)
   } catch (error) {
     console.warn(`[FeatureFlags] evaluation of "${flag}" failed; treating it as off`, error)
     return false

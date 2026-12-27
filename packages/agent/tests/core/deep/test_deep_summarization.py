@@ -2,8 +2,11 @@ from __future__ import annotations
 
 import time
 
+import httpx
+import openai
 import pytest
 from agent_testing.deep_chat import ScriptedChatModel
+from langchain.agents.middleware import model_retry as langchain_retry
 from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
 from langchain_core.messages import ToolMessage
@@ -202,6 +205,28 @@ async def test_the_summarizer_runs_on_the_turn_model_with_licensed_expansion_off
     assert boot.requests == [] and len(turn_model.requests) == 1
     assert "⟦licensed:abc⟧" in str(turn_model.requests[0][0].content)
     assert seen == [True]
+
+
+async def test_the_summarizer_asks_a_failing_provider_again(monkeypatch):
+    async def at_once(_delay: float) -> None:
+        return None
+
+    monkeypatch.setattr(langchain_retry.asyncio, "sleep", at_once)
+    refused = openai.APIStatusError(
+        "overloaded", response=httpx.Response(503, request=httpx.Request("POST", "https://m.test")), body=None
+    )
+
+    class Recovering(ScriptedChatModel):
+        async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+            if not self.requests:
+                self.requests.append(list(messages))
+                raise refused
+            return self._reply(list(messages), kwargs)
+
+    model = Recovering(script=[AIMessage(content="Zusammenfassung.")])
+    summary = await ChatSummarization(model, chat_backend(InMemoryStore()))._asummarize([HumanMessage(content="Frage")])
+
+    assert summary == "Zusammenfassung." and len(model.requests) == 2
 
 
 def test_expansion_off_leaves_references_as_tokens():

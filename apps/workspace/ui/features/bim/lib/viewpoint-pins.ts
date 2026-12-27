@@ -1,18 +1,13 @@
 import { renderPoint, type Vec3 } from './viewpoint'
 import type { ViewerPin } from './viewpoint-bridge'
 import type { RenderFrameInfo } from '@ifc-lite/geometry/world-frame'
-import { unionBox } from '@/lib/annotations/view-frame'
+import { unionBox, type WorldBox } from '@/lib/annotations/view-frame'
 
 /** World point (render frame) to canvas CSS pixels, or null when behind the camera. */
 export type PinProjector = (point: Vec3) => { x: number; y: number } | null
 
-interface Box {
-  min: Vec3
-  max: Vec3
-}
-
 /** The centre of the union of these boxes, or null for none: where a pin stands on a set of elements. */
-export function unionCentre(boxes: readonly Box[]): Vec3 | null {
+export function unionCentre(boxes: readonly WorldBox[]): Vec3 | null {
   const box = unionBox(boxes)
   return box ? { x: (box.min.x + box.max.x) / 2, y: (box.min.y + box.max.y) / 2, z: (box.min.z + box.max.z) / 2 } : null
 }
@@ -20,7 +15,8 @@ export function unionCentre(boxes: readonly Box[]): Vec3 | null {
 export function pinPoints(
   pins: readonly ViewerPin[],
   frame: RenderFrameInfo | null,
-  boxOf: (globalId: string) => Box | null
+  boxOf: (globalId: string) => WorldBox | null,
+  cutAt = Infinity
 ): Map<string, Vec3> {
   const out = new Map<string, Vec3>()
   for (const pin of pins) {
@@ -28,9 +24,12 @@ export function pinPoints(
       out.set(pin.id, renderPoint(pin.world, frame))
       continue
     }
-    const boxes = pin.globalIds.map(boxOf).filter((box): box is Box => box !== null)
+    const boxes = pin.globalIds.map(boxOf).filter((box): box is WorldBox => box !== null)
+    const box = unionBox(boxes)
     const centre = unionCentre(boxes)
-    if (centre) out.set(pin.id, centre)
+    if (!box || !centre || (pin.stands === 'top' && cutAt < box.min.y)) continue
+    const y = pin.stands === undefined ? centre.y : pin.stands === 'foot' ? box.min.y : Math.min(box.max.y, cutAt)
+    out.set(pin.id, { ...centre, y })
   }
   return out
 }
@@ -61,27 +60,4 @@ export function placePins(
     node.style.visibility = 'visible'
     node.style.transform = `translate(${round(screen.x)}px, ${round(screen.y)}px)`
   }
-}
-
-const frameListeners = new WeakMap<
-  object,
-  (project: PinProjector, size: { width: number; height: number }) => void
->()
-
-export function onFrameOf(
-  canvas: object,
-  listener: (project: PinProjector, size: { width: number; height: number }) => void
-): () => void {
-  frameListeners.set(canvas, listener)
-  return () => {
-    if (frameListeners.get(canvas) === listener) frameListeners.delete(canvas)
-  }
-}
-
-export function notifyFrame(
-  canvas: object,
-  project: PinProjector,
-  size: { width: number; height: number }
-): void {
-  frameListeners.get(canvas)?.(project, size)
 }

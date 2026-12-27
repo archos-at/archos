@@ -17,6 +17,11 @@ vi.mock('@/lib/limits/enforce', async (original) => ({
   ...(await original<typeof import('@/lib/limits/enforce')>()),
   enforceLimit: vi.fn(async () => undefined),
 }))
+vi.mock('@/lib/auth/pinned-session', async (original) => ({
+  ...(await original<typeof import('@/lib/auth/pinned-session')>()),
+  MEMBERSHIP_RETRY_MS: 1,
+  membershipNow: vi.fn(async () => 'member'),
+}))
 vi.mock('@/lib/agent-asks/service', () => ({ askAgent: vi.fn(), getAsk: vi.fn(), cancelAsk: vi.fn() }))
 vi.mock('@/lib/agent-api/telemetry', async (original) => ({
   ...(await original<typeof import('@/lib/agent-api/telemetry')>()),
@@ -24,6 +29,7 @@ vi.mock('@/lib/agent-api/telemetry', async (original) => ({
 }))
 
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
+import { membershipNow } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { actingDoor, actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { resolvePrincipal, type AgentPrincipal } from '@/lib/agent-api/principal'
@@ -300,6 +306,29 @@ describe('A2A 1.0', () => {
     expect(events.map((event) => Object.keys(event.result ?? {})[0])).toEqual(['task', 'artifactUpdate', 'statusUpdate'])
     expect(events[0]?.result).toMatchObject({ task: { status: { state: 'TASK_STATE_WORKING' } } })
     expect(events.at(-1)?.result).toMatchObject({ statusUpdate: { status: { state: 'TASK_STATE_COMPLETED' } } })
+  })
+
+  it('a person who left the office gets an error on the stream, and no answer', async () => {
+    vi.mocked(askAgent).mockResolvedValue(view({ state: 'working', answer: null, endedAt: null, pollAfterSeconds: 10 }))
+    vi.mocked(membershipNow).mockResolvedValueOnce('left')
+    const events = await streamed(await POST(rpc('SendStreamingMessage', { message: userMessage('Welche Fluchtweglänge gilt?') }, V1)))
+    expect(events).toHaveLength(2)
+    expect(events[1]).toMatchObject({ id: 1, error: { code: expect.any(Number) } })
+  })
+
+  it('tells nobody the answer until WorkOS says they are still a member, blocking or streamed', async () => {
+    vi.mocked(askAgent).mockResolvedValue(view({ state: 'working', answer: null, endedAt: null, pollAfterSeconds: 10 }))
+    for (const method of ['SendMessage', 'SendStreamingMessage']) {
+      vi.mocked(membershipNow).mockResolvedValueOnce('unknown').mockResolvedValueOnce('left')
+      const body = await (await POST(rpc(method, { message: userMessage('Welche Fluchtweglänge gilt?') }, V1))).text()
+      expect(body).toContain('"error"')
+      expect(body).not.toContain('"artifact')
+    }
+  })
+
+  it('answers a body of `null` with a JSON-RPC error', async () => {
+    const request = new Request(URL_, { method: 'POST', headers: { 'content-type': 'application/json', ...V1 }, body: 'null' })
+    expect((await (await POST(request)).json()).error.code).toBe(-32600)
   })
 
   it('a stream of an ask that ended at once is the whole task, artifacts included, and nothing after it', async () => {

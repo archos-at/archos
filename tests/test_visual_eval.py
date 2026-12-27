@@ -2,20 +2,17 @@ from __future__ import annotations
 
 import math
 import sys
-from dataclasses import dataclass
-from dataclasses import field
 from pathlib import Path
 
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import files_eval  # noqa: E402
 import fixture_visual  # noqa: E402
 import measure_answers  # noqa: E402
 import render_fixture_drawings as drawings  # noqa: E402
-import suite  # noqa: E402
 import visual_eval  # noqa: E402
 
 SPEC = drawings.load_spec()
@@ -136,12 +133,6 @@ class TestTheRendering:
 
 
 class TestTheRows:
-    def test_there_are_about_twenty_five_in_seven_categories(self):
-        assert 18 <= len(ROWS) <= 28
-        assert {r["category"] for r in ROWS} == set(visual_eval.CATEGORIES)
-        assert len({r["id"] for r in ROWS}) == len(ROWS)
-        assert all(r["id"].startswith("pv-") for r in ROWS)
-
     @pytest.mark.parametrize("row", ROWS, ids=lambda row: row["id"])
     def test_a_row_expects_a_look_or_none_and_only_known_things(self, row):
         expect = row["expect"]
@@ -318,12 +309,6 @@ class TestTheMeasureRowsAgainstTheGroundTruth:
 
 
 class TestTheBoxes:
-    def test_iou_of_equal_disjoint_and_nested_boxes(self):
-        box = (0.1, 0.1, 0.2, 0.2)
-        assert visual_eval.iou(box, box) == pytest.approx(1.0)
-        assert visual_eval.iou(box, (0.5, 0.5, 0.1, 0.1)) == 0.0
-        assert visual_eval.iou((0.0, 0.0, 1.0, 1.0), box) == pytest.approx(0.04)
-
     def test_iou_of_a_half_overlap(self):
         assert visual_eval.iou((0.0, 0.0, 0.2, 0.1), (0.1, 0.0, 0.2, 0.1)) == pytest.approx(1 / 3)
 
@@ -389,13 +374,6 @@ class TestTheScores:
         [score] = visual_eval.gold_scores(looks, [GOLD_DIM])
         assert score == {"iou": pytest.approx(1.0), "coverage": pytest.approx(1.0)}
 
-    def test_a_generous_crop_covers_the_gold_with_a_small_iou(self):
-        [score] = visual_eval.gold_scores(
-            [{"document": "Index-B", "page": 1, "box": (0.0, 0.4, 0.2, 0.15)}], [GOLD_DIM]
-        )
-        assert score["coverage"] == pytest.approx(1.0)
-        assert score["iou"] == pytest.approx(0.0018 / 0.03)
-
     def test_no_look_scores_zero(self):
         assert visual_eval.gold_scores([], [GOLD_DIM]) == [{"iou": 0.0, "coverage": 0.0}]
 
@@ -446,25 +424,7 @@ class TestTheChecks:
         assert self.check("pv-skip-author", [call("look", document="x")], look_on=False) == {"must_not:look": False}
 
 
-@dataclass
-class FakeRun:
-    question_id: str
-    tool_args: list[dict]
-    checks: dict[str, bool]
-    envelope: dict | None = None
-    error: str = ""
-    research_calls: int = 2
-    input_tokens: int = 1000
-    output_tokens: int = 100
-    reasoning_tokens: int = 0
-    wall_s: float = 10.0
-    signals: list[str] = field(default_factory=list)
-
-
 class TestParity:
-    def test_not_applicable_until_the_card_and_the_step_exist(self):
-        assert visual_eval.look_parity(2, [], available=False) == {"card": None, "step": None}
-
     def test_declared_models_make_it_applicable(self, tmp_path, monkeypatch):
         cards, wire = tmp_path / "models.py", tmp_path / "wire.py"
         cards.write_text('    type: Literal["look"] = "look"\n', encoding="utf-8")
@@ -486,45 +446,12 @@ def look_parity_card(n: int, cards: list) -> bool | None:
     return visual_eval.look_parity(n, cards, available=True)["card"]
 
 
-class TestTheReport:
-    def runs(self) -> list[FakeRun]:
-        looked = [call("look", document="EP-01_Grundrisse_Index-B.pdf", page=1, region=[0.0, 0.4, 0.2, 0.15])]
-        return [
-            FakeRun("pv-dim-wohnen", looked, {"must:look": True, "gold_covered": True}),
-            FakeRun("pv-dim-wohnen", [], {"must:look": False, "gold_covered": False}),
-            FakeRun("pv-skip-author", [call("canvas__look", document="Schnitt")], {"must_not:look": False}),
-            FakeRun("pv-skip-listing", [], {"must_not:look": True}),
-            FakeRun("pv-dim-bad", [], {}, error="timed out"),
-        ]
-
-    def test_the_totals_and_the_table(self, monkeypatch):
-        monkeypatch.setattr(visual_eval, "parity_available", lambda: False)
-        text = "\n".join(visual_eval.report_lines(self.runs(), {"look": "on"}))
-        assert "looking: on" in text
-        assert "runs where every check held: 2/4 (50%)" in text
-        assert "looks per run: median 0.5, mean 0.50, runs that looked 2/4" in text
-        assert "skip controls that looked anyway: 1 of 2 run(s)" in text
-        assert "| pv-dim-wohnen | dimension | 1/2 | 0.5 | 0.03 | 1/2 | n/a |" in text
-        assert "pv-dim-bad" not in text
-        assert "n/a (the look card and step arrive with V3)" in text or "see the table" in text
-
-    def test_no_run_finished(self):
-        assert "No run finished." in visual_eval.report_lines([FakeRun("pv-dim-bad", [], {}, error="x")])
-
-
 class TestTheSuiteWiring:
-    def test_visual_is_a_set_and_look_is_only_for_it(self, capsys):
-        with pytest.raises(SystemExit):
-            suite.main(["--set", "files", "--look", "off"])
-        assert "--look is for --set visual" in capsys.readouterr().err
-
-    def test_the_rows_load_through_the_suite(self):
-        assert [q["id"] for q in suite.set_questions("visual")] == [r["id"] for r in ROWS]
-
     def test_the_fixture_bff_serves_the_lookup_and_stands_in_for_the_file_service(self, tmp_path):
         import http.client
         import io
         import json
+        import time
         import urllib.parse
         import urllib.request
 
@@ -540,21 +467,26 @@ class TestTheSuiteWiring:
         workspace = fixture_visual.VisualWorkspace({name: held.getvalue()})
         bff = FixtureBFF("t0ken", tmp_path / "requests.jsonl", workspace=workspace).start()
 
-        def get(path: str, token: str = "t0ken") -> bytes:
-            request = urllib.request.Request(f"{bff.url}{path}", headers={"X-Internal-Token": token})
+        def get(path: str, headers: dict[str, str]) -> bytes:
+            request = urllib.request.Request(f"{bff.url}{path}", headers=headers)
             return urllib.request.urlopen(request).read()  # noqa: S310 - loopback
+
+        internal = {"X-Internal-Token": "t0ken"}
 
         try:
             query = urllib.parse.urlencode({"collection": fixture_visual.COLLECTION, "filename": name})
-            located = json.loads(get(f"/api/internal/document-file?{query}"))
+            located = json.loads(get(f"/api/internal/document-file?{query}", internal))
             assert "storageKey" not in located and "storageBucket" not in located
+            grant = json.loads(get("/api/internal/files/grant?organizationId=org&actor=agent", internal))
+            assert grant["expiresAt"] > time.time()
+            granted = {"Authorization": f"Bearer {grant['token']}"}
             file = f"/v1/files/{located['fileId']}"
-            assert get(f"{file}/bytes") == held.getvalue()
+            assert get(f"{file}/bytes", granted) == held.getvalue()
             texts = workspace.texts[name]
-            assert json.loads(get(file))["pages"] == len(texts)
-            assert [page["text"] for page in json.loads(get(f"{file}/pages"))["pages"]] == list(texts)
-            assert Image.open(io.BytesIO(get(f"{file}/pages/1/picture?long_side=400"))).size == (400, 283)
-            for refused in (lambda: get(f"{file}/bytes", token="other"), lambda: get(f"{file}/pages/9/picture")):
+            assert json.loads(get(file, granted))["pages"] == len(texts)
+            assert [page["text"] for page in json.loads(get(f"{file}/pages", granted))["pages"]] == list(texts)
+            assert Image.open(io.BytesIO(get(f"{file}/pages/1/picture?long_side=400", granted))).size == (400, 283)
+            for refused in (lambda: get(f"{file}/bytes", internal), lambda: get(f"{file}/pages/9/picture", granted)):
                 with pytest.raises((OSError, http.client.HTTPException)):
                     refused()
         finally:

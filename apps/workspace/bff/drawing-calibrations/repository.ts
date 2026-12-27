@@ -34,43 +34,51 @@ const regionOf = (row: DrawingCalibrationRow): CalibrationRegion => ({
   h: row.regionH,
 })
 
-export interface CalibrationFilter {
+interface CalibrationsOfVersion {
   organizationId: string
   documentId: string
   versionId: string
-  page?: number
   status: CalibrationStatus
 }
 
-export async function listDrawingCalibrations(
-  filter: CalibrationFilter,
+export interface CalibrationFilter extends CalibrationsOfVersion {
+  page?: number
+}
+
+const onPages = (pages: readonly number[] | null) =>
+  pages === null ? undefined : or(inArray(drawingCalibrations.page, [...pages]), eq(drawingCalibrations.scope, 'document'))
+
+async function calibrationsOf(
+  { organizationId, documentId, versionId, status }: CalibrationsOfVersion,
+  pages: readonly number[] | null,
   reader: DocumentReader,
-  window: OffsetPage
+  window: OffsetPage | null
 ): Promise<DrawingCalibrationRow[]> {
-  const db = getDb()
-  const rows = await withTenant({ organizationId: filter.organizationId }, () =>
-    db
+  const rows = await withTenant({ organizationId }, () => {
+    const query = getDb()
       .select({ row: drawingCalibrations })
       .from(drawingCalibrations)
       .innerJoin(documents, eq(documents.id, drawingCalibrations.documentId))
       .where(
         and(
-          eq(drawingCalibrations.organizationId, filter.organizationId),
-          eq(documents.organizationId, filter.organizationId),
-          eq(drawingCalibrations.documentId, filter.documentId),
-          eq(drawingCalibrations.versionId, filter.versionId),
-          eq(drawingCalibrations.status, filter.status),
-          ...(filter.page === undefined
-            ? []
-            : [or(eq(drawingCalibrations.page, filter.page), eq(drawingCalibrations.scope, 'document'))!]),
+          eq(drawingCalibrations.organizationId, organizationId),
+          eq(documents.organizationId, organizationId),
+          eq(drawingCalibrations.documentId, documentId),
+          eq(drawingCalibrations.versionId, versionId),
+          eq(drawingCalibrations.status, status),
+          onPages(pages),
           documentVisibleTo(reader)
         )
       )
       .orderBy(asc(drawingCalibrations.createdAt), asc(drawingCalibrations.id))
-      .limit(window.limit + 1)
-      .offset(window.offset)
-  )
+      .$dynamic()
+    return window ? query.limit(window.limit + 1).offset(window.offset) : query
+  })
   return rows.map(({ row }) => row)
+}
+
+export function listDrawingCalibrations(filter: CalibrationFilter, reader: DocumentReader, window: OffsetPage): Promise<DrawingCalibrationRow[]> {
+  return calibrationsOf(filter, filter.page === undefined ? null : [filter.page], reader, window)
 }
 
 export async function listActiveCalibrationsOfPages(
@@ -78,27 +86,7 @@ export async function listActiveCalibrationsOfPages(
   pages: readonly number[],
   reader: DocumentReader
 ): Promise<DrawingCalibrationRow[]> {
-  if (pages.length === 0) return []
-  const db = getDb()
-  const rows = await withTenant({ organizationId: filter.organizationId }, () =>
-    db
-      .select({ row: drawingCalibrations })
-      .from(drawingCalibrations)
-      .innerJoin(documents, eq(documents.id, drawingCalibrations.documentId))
-      .where(
-        and(
-          eq(drawingCalibrations.organizationId, filter.organizationId),
-          eq(documents.organizationId, filter.organizationId),
-          eq(drawingCalibrations.documentId, filter.documentId),
-          eq(drawingCalibrations.versionId, filter.versionId),
-          eq(drawingCalibrations.status, 'active'),
-          or(inArray(drawingCalibrations.page, [...pages]), eq(drawingCalibrations.scope, 'document')),
-          documentVisibleTo(reader)
-        )
-      )
-      .orderBy(asc(drawingCalibrations.createdAt), asc(drawingCalibrations.id))
-  )
-  return rows.map(({ row }) => row)
+  return pages.length === 0 ? [] : calibrationsOf({ ...filter, status: 'active' }, pages, reader, null)
 }
 
 export async function findDrawingCalibration(

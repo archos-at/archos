@@ -115,7 +115,7 @@ function applicabilityWords(use: EditionUse): string {
     return applicability.basis.length > 0 ? `; applies to this project by its building's ${facts(applicability.basis)}` : '; applies to this project'
   }
   return applicability.open.length > 0
-    ? `; applies only if the building's ${facts(applicability.open)} put it in scope, which the project does not state yet`
+    ? `; applies only if the building's ${facts(applicability.open)} put it in scope, which nobody has confirmed for the project yet`
     : "; whether its scope covers this project is not settled: it needs a person's check"
 }
 

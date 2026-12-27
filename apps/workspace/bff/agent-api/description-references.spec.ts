@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { BACKEND_OPERATIONS } from './backend-operations'
 import { AGENT_OPERATIONS, RENAMED_OPERATIONS } from './catalog'
 import { inputSchemaOf } from './discovery-input-schema'
-import { type Credential, isOfferedTo } from './exposure'
+import { type Credential, isAnyValueOfferedTo } from './exposure'
 import { RENAMED_BACKEND_OPERATIONS } from './policy'
 
 const ALL = [...AGENT_OPERATIONS, ...BACKEND_OPERATIONS]
@@ -17,7 +17,7 @@ const SENSITIVE = new Set(AGENT_OPERATIONS.filter((op) => op.sensitivity).map((o
 const RENAMED = new Set([...Object.keys(RENAMED_OPERATIONS), ...Object.keys(RENAMED_BACKEND_OPERATIONS)])
 
 const seenBy = (credential: Credential, name: string): boolean =>
-  isOfferedTo(credential, name) && !(credential === 'turn' && SENSITIVE.has(name))
+  isAnyValueOfferedTo(credential, name) && !(credential === 'turn' && SENSITIVE.has(name))
 
 type SchemaNode = { readonly description?: unknown; readonly properties?: Record<string, SchemaNode>; readonly [key: string]: unknown }
 
@@ -55,9 +55,7 @@ function brokenReferences(): string[] {
   return [...broken].sort()
 }
 
-const BASELINE: readonly string[] = [
-  'turn: project-folder-access-get → project-folder-access-set',
-]
+const BASELINE: readonly string[] = []
 
 describe('descriptions and schemas name only operations the door offers', () => {
   it('has no reference beyond the baseline, and the baseline holds no fixed one', () => {

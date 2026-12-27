@@ -2,6 +2,7 @@
 
 import { type FC, type ReactNode, type RefObject, useMemo, useState } from 'react'
 import { ChevronRight, TableOfContents } from 'lucide-react'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { PRESSABLE } from '@/components/ui/press'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
@@ -10,6 +11,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
 import { markdownHeadings, type MarkdownHeading } from '@/shared/components/MarkdownRenderer/headings'
 import { OutlineProvider } from '@/shared/components/MarkdownRenderer/outline-context'
+import { scrollTravel } from '@/components/motion/reduced-motion'
 
 export const MIN_SECTIONS = 4
 
@@ -30,6 +32,7 @@ export const AnswerOutline: FC<{
 }> = ({ markdown, scopeRef, enabled, children }) => {
   const t = useTranslations(chatCopy)
   const [open, setOpen] = useState(false)
+  useBackCloses(open, () => setOpen(false))
   const headings = useMemo(() => (enabled ? outlineHeadings(markdown) : []), [enabled, markdown])
   const offered = headings.length > 0
 
@@ -39,8 +42,7 @@ export const AnswerOutline: FC<{
     window.requestAnimationFrame(() => {
       const target = headingElement(scopeRef.current, id)
       if (!target) return
-      const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-      target.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+      target.scrollIntoView({ block: 'start', behavior: scrollTravel() })
     })
   }
 
@@ -52,7 +54,7 @@ export const AnswerOutline: FC<{
         onClick={() => setOpen(true)}
         data-testid="outline-entry"
         className={cn(
-          'text-muted-foreground hover:text-foreground bg-muted/50 hidden min-h-11 w-full items-center gap-2 rounded-control px-3 text-left text-sm font-medium outline-none pointer-coarse:flex print:hidden',
+          'text-muted-foreground hover:text-foreground bg-muted/50 hidden min-h-11 w-full items-center gap-2 rounded-control px-3 text-left text-sm font-medium pointer-coarse:flex print:hidden',
           PRESSABLE,
           FOCUS_RING
         )}
@@ -83,7 +85,7 @@ export const AnswerOutline: FC<{
                   type="button"
                   onClick={() => jump(heading.id)}
                   className={cn(
-                    'text-foreground hover:bg-hover flex min-h-11 w-full items-center px-5 py-2 text-left outline-none',
+                    'text-foreground hover:bg-hover flex min-h-11 w-full items-center px-5 py-2 text-left',
                     heading.level === 3 ? 'text-muted-foreground pl-9 text-sm' : 'text-base font-medium',
                     PRESSABLE,
                     FOCUS_RING

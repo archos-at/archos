@@ -11,8 +11,7 @@
  * filename)` lookup never resolves one at all. It runs under
  * `task db:test:rls`, through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/documents/quarantine-listing.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/documents/quarantine-listing.integration.spec.ts
  */
 
 import { sql } from 'drizzle-orm'
@@ -181,16 +180,8 @@ describe.skipIf(!url)('quarantined documents in listings, against Postgres', () 
     expect(forReviewer?.documentCount).toBe(4)
   })
 
-  it("narrows the projects grid's count the same way, per project reviewed", async () => {
-    const count = (reviewedProjectIds: string[], userId = MEMBER) =>
-      inTenant(() => repo.countDocumentsByProject(ORG, [projectId], [], { kind: 'projects', userId, reviewedProjectIds }))
-    expect(await count([])).toEqual({ [projectId]: 1 })
-    expect(await count([], UPLOADER)).toEqual({ [projectId]: 2 })
-    expect(await count([projectId])).toEqual({ [projectId]: 4 })
-  })
-
   it('narrows the Bürobibliothek listing the same way', async () => {
-    const page = await repo.listDocumentPage({ kind: 'office_shelf' }, ORG, { reader: member })
+    const page = await repo.listDocumentLevelPage({ kind: 'office_shelf' }, ORG, { reader: member, level: { sort: 'added', dir: 'desc', limit: 500 } })
     expect(names(page.rows)).toEqual(['office_shelf-ready.pdf'])
   })
 

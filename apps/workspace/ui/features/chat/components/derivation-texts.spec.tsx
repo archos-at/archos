@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { fireEvent, render, screen } from '@/test-utils'
 import { I18nProvider } from '@/i18n/context'
 import { describe, expect, test } from 'vitest'
@@ -46,7 +47,7 @@ const expectPersonWords = (root: HTMLElement) => {
 
 const inLocale = (locale: 'de' | 'en', ui: React.ReactElement) =>
   render(
-    <I18nProvider initialLocale={locale} fixedLocale>
+    <I18nProvider initialLocale={locale}>
       {ui}
     </I18nProvider>
   )

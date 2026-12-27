@@ -23,7 +23,6 @@ EventKind = Literal[
     "quote_unverified",
     "answer_ungrounded",
     "registry_empty",
-    "citation_fallback",
     "confidence_capped",
     "retrieval_precision",
 ]
@@ -36,7 +35,6 @@ SEVERITY_BY_KIND: dict[str, EventSeverity] = {
     "registry_empty": "error",
     "citations_removed": "warn",
     "quote_unverified": "warn",
-    "citation_fallback": "info",
     "confidence_capped": "info",
     "retrieval_precision": "info",
 }
@@ -125,7 +123,6 @@ def build_turn_events(
     removed_citations: list[dict[str, Any]] | None = None,
     unverified_quote_count: int = 0,
     grounded: bool = True,
-    fallback_used: bool = False,
     confidence_capped_reason: str | None = None,
     source_origins: list[str | None] | None = None,
     source_lanes: list[str | None] | None = None,
@@ -204,8 +201,6 @@ def build_turn_events(
                 },
             )
         )
-    if fallback_used:
-        events.append(CitationEvent(kind="citation_fallback", detail={"source_count": source_count}))
     if confidence_capped_reason:
         events.append(
             CitationEvent(
@@ -268,41 +263,30 @@ def _events_enabled() -> bool:
 
 
 def _read_identity() -> dict[str, str | None]:
-    try:
-        from agent.project_context import get_conversation_id_from_context
-        from agent.project_context import get_organization_id_from_context
+    from agent.project_context import get_conversation_id_from_context
+    from agent.project_context import get_organization_id_from_context
 
-        return {
-            "organization_id": get_organization_id_from_context(),
-            "conversation_id": get_conversation_id_from_context(),
-        }
-    except Exception:  # pragma: no cover - context module is import-safe in practice
-        logger.debug("Could not read identity for citation events", exc_info=True)
-        return {"organization_id": None, "conversation_id": None}
+    return {
+        "organization_id": get_organization_id_from_context(),
+        "conversation_id": get_conversation_id_from_context(),
+    }
 
 
 def _active_profiler() -> Any | None:
-    try:
-        from agent.common.profiler import agent_profiler_var
+    from agent.common.profiler import agent_profiler_var
 
-        return agent_profiler_var.get()
-    except Exception:  # pragma: no cover - defensive
-        logger.debug("Could not read the active agent profiler", exc_info=True)
-        return None
+    return agent_profiler_var.get()
 
 
-def _resolve_context(
-    identity: dict[str, str | None] | None,
-    job_id: str | None,
-) -> dict[str, str | None]:
+def _resolve_context() -> dict[str, str | None]:
     profiler = _active_profiler()
-    resolved = dict(identity) if identity is not None else _read_identity()
+    resolved = _read_identity()
     for key in ("organization_id", "conversation_id"):
         if not resolved.get(key) and profiler is not None:
             resolved[key] = getattr(profiler, key, None)
     turn_id = getattr(profiler, "turn_id", None) if profiler is not None else None
     resolved["turn_id"] = str(turn_id) if turn_id else str(uuid.uuid4())
-    resolved["job_id"] = job_id or (getattr(profiler, "job_id", None) if profiler is not None else None)
+    resolved["job_id"] = getattr(profiler, "job_id", None) if profiler is not None else None
     return resolved
 
 
@@ -329,19 +313,12 @@ def _score_in_langfuse(events: list[CitationEvent], agent: str) -> None:
         logger.debug("Could not score citation health in Langfuse", exc_info=True)
 
 
-def emit_events(
-    events: list[CitationEvent],
-    *,
-    agent: str,
-    job_id: str | None = None,
-    identity: dict[str, str | None] | None = None,
-    wait: bool = False,
-) -> dict[str, Any] | None:
+def emit_events(events: list[CitationEvent], *, agent: str) -> dict[str, Any] | None:
     _score_in_langfuse(events, agent)
     if not events or not _events_enabled():
         return None
     try:
-        resolved = _resolve_context(identity, job_id)
+        resolved = _resolve_context()
         payload = {
             "organizationId": resolved.get("organization_id"),
             "conversationId": resolved.get("conversation_id"),
@@ -355,10 +332,7 @@ def emit_events(
         return None
 
     try:
-        if wait:
-            _post_batch(payload)
-        else:
-            _submit_batch(payload)
+        _submit_batch(payload)
     except Exception:
         logger.warning("Could not dispatch citation-event batch", exc_info=True)
     return payload
@@ -372,15 +346,12 @@ def record_turn(
     removed_citations: list[dict[str, Any]] | None = None,
     unverified_quote_count: int = 0,
     grounded: bool = True,
-    fallback_used: bool = False,
     confidence_capped_reason: str | None = None,
     source_origins: list[str | None] | None = None,
     source_lanes: list[str | None] | None = None,
     source_tools: list[str | None] | None = None,
     retrieved_source_labels: list[str] | None = None,
     cited_source_labels: list[str] | None = None,
-    job_id: str | None = None,
-    identity: dict[str, str | None] | None = None,
 ) -> dict[str, Any] | None:
     try:
         events = build_turn_events(
@@ -389,7 +360,6 @@ def record_turn(
             removed_citations=removed_citations,
             unverified_quote_count=unverified_quote_count,
             grounded=grounded,
-            fallback_used=fallback_used,
             confidence_capped_reason=confidence_capped_reason,
             source_origins=source_origins,
             source_lanes=source_lanes,
@@ -400,7 +370,7 @@ def record_turn(
     except Exception:
         logger.warning("Could not build citation events", exc_info=True)
         return None
-    return emit_events(events, agent=agent, job_id=job_id, identity=identity)
+    return emit_events(events, agent=agent)
 
 
 def record_empty_registry(
@@ -408,8 +378,6 @@ def record_empty_registry(
     agent: str,
     unavailable_tools: list[str] | None = None,
     available_count: int = 0,
-    job_id: str | None = None,
-    identity: dict[str, str | None] | None = None,
 ) -> dict[str, Any] | None:
     try:
         tools = list(unavailable_tools or [])[:_MAX_DETAIL_LABELS]
@@ -420,4 +388,4 @@ def record_empty_registry(
     except Exception:
         logger.warning("Could not build the empty-registry citation event", exc_info=True)
         return None
-    return emit_events([event], agent=agent, job_id=job_id, identity=identity)
+    return emit_events([event], agent=agent)

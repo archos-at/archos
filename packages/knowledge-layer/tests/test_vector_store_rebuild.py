@@ -7,15 +7,16 @@ import random
 import uuid
 
 import pytest
-from knowledge_layer.vector_store import ChunkRecord
 from knowledge_layer.vector_store import QdrantStore
 from knowledge_layer.vector_store import hybrid_search
 from knowledge_layer.vector_store import rebuild
 from knowledge_layer.vector_store import schema
+from knowledge_layer_testing.chunk_writer import ChunkRecord
+from knowledge_layer_testing.chunk_writer import upsert
 
 pytestmark = pytest.mark.usefixtures("few_payload_indexes")
 
-SCRIPT = pathlib.Path(__file__).resolve().parents[3] / "scripts" / "qdrant_rebuild.py"
+SCRIPT = pathlib.Path(__file__).resolve().parents[3] / "scripts" / "maintenance" / "qdrant_rebuild.py"
 DIM = 8
 IDENTITY = {"embed_fingerprint": "fp-rebuild", "embed_model": "model-rebuild"}
 
@@ -67,7 +68,7 @@ def _load_script():
 
 def test_copy_carries_every_point_into_another_shard_count(store):
     records = _records(40)
-    store.upsert("proj_rebuild", records)
+    upsert(store, "proj_rebuild", records)
     alias = schema.ALIASES[schema.Physical.OFFICE]
     target = alias + "_v2"
 
@@ -85,7 +86,7 @@ def test_copy_carries_every_point_into_another_shard_count(store):
 def test_switch_serves_the_new_collection_and_switching_back_is_the_rollback(store):
     records = _records(12)
     records[0].text = "Sprinkleranlage Treppenhaus Abschnitt 0"
-    store.upsert("proj_rebuild", records)
+    upsert(store, "proj_rebuild", records)
     alias = schema.ALIASES[schema.Physical.OFFICE]
     rebuild.copy_collection(store.client, schema.Physical.OFFICE, alias + "_v2", shards=2)
 
@@ -108,7 +109,7 @@ def test_switch_serves_the_new_collection_and_switching_back_is_the_rollback(sto
 
 def test_copy_keeps_the_live_shape_by_default_and_refuses_existing_targets(store, monkeypatch):
     monkeypatch.setenv("QDRANT_SHARD_NUMBER", "3")
-    store.upsert("proj_rebuild", _records(3))
+    upsert(store, "proj_rebuild", _records(3))
     alias = schema.ALIASES[schema.Physical.OFFICE]
     with pytest.raises(ValueError):
         rebuild.copy_collection(store.client, schema.Physical.OFFICE, alias + schema.FIRST_VERSION)
@@ -124,20 +125,20 @@ def test_copy_retries_a_transient_failure_instead_of_leaving_a_half_copy(store, 
     from knowledge_layer.vector_store import store as store_module
     from qdrant_client.http.exceptions import UnexpectedResponse
 
-    store.upsert("proj_rebuild", _records(20))
+    upsert(store, "proj_rebuild", _records(20))
     alias = schema.ALIASES[schema.Physical.OFFICE]
     pauses: list[float] = []
     monkeypatch.setattr(store_module, "_sleep", pauses.append)
     real = store.client.upsert
     calls = {"n": 0}
 
-    def upsert(*args, **kwargs):
+    def second_fails(*args, **kwargs):
         calls["n"] += 1
         if calls["n"] == 2:
             raise UnexpectedResponse(503, "Service Unavailable", b"", httpx.Headers())
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(store.client, "upsert", upsert)
+    monkeypatch.setattr(store.client, "upsert", second_fails)
 
     report = rebuild.copy_collection(store.client, schema.Physical.OFFICE, alias + "_v2", page_size=7)
 
@@ -146,7 +147,7 @@ def test_copy_retries_a_transient_failure_instead_of_leaving_a_half_copy(store, 
 
 
 def test_cli_copies_then_switches_and_exits_two_when_unreachable(store, monkeypatch):
-    store.upsert("proj_rebuild", _records(5))
+    upsert(store, "proj_rebuild", _records(5))
     alias = schema.ALIASES[schema.Physical.OFFICE]
     script = _load_script()
 

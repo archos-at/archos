@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import pytest
 
+from agent.citations.extraction import extract_sources_from_tool_result
+from agent.citations.registry import SourceRegistry
 from agent.citations.sanitize import sanitize_report
 
 
@@ -49,3 +51,13 @@ def test_a_signed_query_is_taken_off_a_source_that_stays():
     assert result.removed_citation_numbers == set()
     assert "X-Amz-Signature" not in result.sanitized_report
     assert "- [1] [Web] Eine Seite – https://bucket.example.com/doc.pdf\n" in result.sanitized_report
+
+
+def test_an_unreadable_address_in_a_tool_result_costs_no_other_source():
+    registry = SourceRegistry()
+    text = "Seen at https://[::1/x and https://www.example.org/a"
+    for entry in extract_sources_from_tool_result("some_tool", text):
+        registry.add(entry)
+
+    assert registry.has_url("https://www.example.org/a")
+    assert registry.resolve_url("https://[::1/y") is None

@@ -22,6 +22,12 @@ const RULES: readonly Rule[] = [
     path: /^\/annotations\/([0-9a-fA-F-]{36})\/replies$/,
     to: (match) => `${GUEST_API}/review/items/${match[1]}/replies`,
   },
+  { methods: ['POST'], path: /^\/annotations\/photos$/, to: () => `${GUEST_API}/review/photos` },
+  {
+    methods: ['DELETE'],
+    path: /^\/annotations\/photos\/([0-9a-fA-F-]{36})$/,
+    to: (match) => `${GUEST_API}/review/photos/${match[1]}`,
+  },
   { methods: ['GET'], path: /^\/review$/, to: () => `${GUEST_API}/review` },
   { methods: ['POST'], path: /^\/review\/visit$/, to: () => `${GUEST_API}/review/visit` },
   { methods: ['POST'], path: /^\/review\/response$/, to: () => `${GUEST_API}/review/response` },

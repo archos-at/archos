@@ -85,7 +85,7 @@ const Open: FC<{ block: string; fromEnd?: number }> = ({ block, fromEnd = 1 }) =
 
 export default function CardRevealsPreviewPage() {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main data-testid="card-reveals-preview" className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-8">
         <Block
           title="Rechenweg – Herkunft aufgeklappt"

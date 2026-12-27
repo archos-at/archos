@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { addsRegisterEvidence } from './register-evidence'
 import type { ProjectProfile } from './types'

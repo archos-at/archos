@@ -4,8 +4,7 @@
  * The Verweis and „Hier lassen“ of migration 0256 against a REAL Postgres,
  * through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/office-shelf/project-norms/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/office-shelf/project-norms/repository.integration.spec.ts
  *
  * What must hold: deleting the office shelf copy keeps the reference and
  * shows it as removed; a kept norm is forgotten with its document; and

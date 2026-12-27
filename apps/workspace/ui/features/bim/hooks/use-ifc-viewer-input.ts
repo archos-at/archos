@@ -1,6 +1,6 @@
 import { capturePosthogException } from '@/lib/analytics/posthog'
 import { useCallback, useEffect, useRef } from 'react'
-import { prefersReducedMotion } from '../lib/reduced-motion'
+import { prefersReducedMotion } from '@/components/motion'
 import type { BimViewerElement } from '../lib/model-index'
 import type { Vec3 } from '../lib/viewpoint'
 import { quietUnderfoot } from '../lib/pick-through'
@@ -8,12 +8,13 @@ import { useIfcViewerMarquee } from './use-ifc-viewer-marquee'
 import { continuesWheelGesture, dragSlopFor, isDoubleTap, keyboardCameraStep, pointerDragged, wheelZoomDelta, wheelZooms } from '../lib/viewer-camera'
 import { HOVER_BUDGET_MS, KEY_ORBIT_PX, KEY_PAN_PX } from '../components/ifc-viewer-canvas-helpers'
 import type { IfcViewerState } from './use-ifc-viewer-state'
+import type { StageGlide } from './use-stage-glide'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
 import type { IfcViewerCamera } from './use-ifc-viewer-camera'
 import type { IfcViewerMeasure } from './use-ifc-viewer-measure'
 import type { IfcViewerWalk } from './use-ifc-viewer-walk'
 
-export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcViewerCamera & IfcViewerMeasure & IfcViewerWalk) {
+export function useIfcViewerInput(viewer: IfcViewerState & StageGlide & IfcViewerFrame & IfcViewerCamera & IfcViewerMeasure & IfcViewerWalk) {
   const {
     anchorRef,
     cameraLoopRef,
@@ -38,7 +39,9 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     placeMeasureAnchor,
     placeMeasurePoint,
     endMeasureChain,
+    raycastAt,
     ready,
+    letThePersonTakeOver,
     rendererRef,
     requestFrame,
     runCameraLoop,
@@ -176,22 +179,16 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
   }, [setHovering, onHoverRef, outline])
 
   const testHover = useCallback((clientX: number, clientY: number) => {
-    const renderer = rendererRef.current
     const canvas = canvasRef.current
-    if (!renderer?.raycastScene || !canvas || !hoverAffordableRef.current) return
+    if (!rendererRef.current || !canvas || !hoverAffordableRef.current) return
     if (hoverFrameRef.current !== null) return
     hoverFrameRef.current = requestAnimationFrame(() => {
       hoverFrameRef.current = null
-      const active = rendererRef.current
-      if (!active?.raycastScene) return
+      if (!rendererRef.current) return
       const rect = canvas.getBoundingClientRect()
       const started = performance.now()
       try {
-        const hit = active.raycastScene(clientX - rect.left, clientY - rect.top, {
-          isolatedIds: isolatedRef.current,
-          ...hiddenPickOption(),
-        })
-        const expressId = hit?.intersection?.expressId
+        const expressId = raycastAt(clientX, clientY)?.intersection.expressId
         const found = expressId === undefined ? null : elementsRef.current.find((candidate) => candidate.expressId === expressId)
         const element = found && !quietUnderfoot(found.ifcType, planarRef.current) ? found : null
         setHovering(element !== null)
@@ -206,7 +203,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
         endHover()
       }
     })
-  }, [hiddenPickOption, endHover, outline])
+  }, [raycastAt, endHover, outline])
 
   useEffect(() => {
     hoverAffordableRef.current = !compact
@@ -229,12 +226,18 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
       const current = pinchState()
       if (!current) return
       pinchRef.current = current
+      const spread = previous.distance > 0 && current.distance > 0 ? Math.log(previous.distance / current.distance) * 1000 : 0
+      if (walkingRef.current && standingRef.current) {
+        lookBy(current.centreX - previous.centreX, current.centreY - previous.centreY)
+        stepBy(spread)
+        return
+      }
       const rect = event.currentTarget.getBoundingClientRect()
-      if (previous.distance > 0 && current.distance > 0) {
+      if (spread !== 0) {
         renderer
           .getCamera()
           .zoom(
-            Math.log(previous.distance / current.distance) * 1000,
+            spread,
             false,
             current.centreX - rect.left,
             current.centreY - rect.top,
@@ -312,20 +315,9 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
   }, [hiddenPickOption])
 
   const surfaceAt = useCallback((clientX: number, clientY: number): Vec3 | null => {
-    const renderer = rendererRef.current
-    const canvas = canvasRef.current
-    if (!renderer?.raycastScene || !canvas) return null
-    const rect = canvas.getBoundingClientRect()
-    try {
-      const hit = renderer.raycastScene(clientX - rect.left, clientY - rect.top, {
-        isolatedIds: isolatedRef.current,
-        ...hiddenPickOption(),
-      })
-      return hit ? { ...hit.intersection.point } : null
-    } catch {
-      return null
-    }
-  }, [hiddenPickOption])
+    const hit = raycastAt(clientX, clientY)
+    return hit ? { ...hit.intersection.point } : null
+  }, [raycastAt])
 
   const handlePointerUp = async (event: React.PointerEvent<HTMLCanvasElement>) => {
     const wasPinching = pinchRef.current !== null
@@ -387,23 +379,15 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
   }
 
   const stageContextTarget = (clientX: number, clientY: number): void => {
-    const renderer = rendererRef.current
     const canvas = canvasRef.current
     const stage = onContextTargetRef.current
-    if (!renderer || !canvas || !stage) return
+    if (!rendererRef.current || !canvas || !stage) return
     const rect = canvas.getBoundingClientRect()
-    const x = clientX - rect.left
-    const y = clientY - rect.top
-    let hit: ReturnType<NonNullable<typeof renderer.raycastScene>> = null
-    try {
-      hit = renderer.raycastScene(x, y, { isolatedIds: isolatedRef.current, ...hiddenPickOption() })
-    } catch {
-      hit = null
-    }
+    const hit = raycastAt(clientX, clientY)
     const expressId = hit?.intersection.expressId
     stage({
-      x,
-      y,
+      x: clientX - rect.left,
+      y: clientY - rect.top,
       element: expressId === undefined ? null : (elementsRef.current.find((candidate) => candidate.expressId === expressId) ?? null),
       atMetres: hit ? hit.intersection.point.y : null,
     })
@@ -498,6 +482,11 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
       return
     }
     event.preventDefault()
+    if (walkingRef.current && standingRef.current) {
+      if (step.kind === 'zoom') stepBy(step.amount)
+      return
+    }
+    letThePersonTakeOver()
     const camera = renderer.getCamera()
     if (step.kind === 'zoom') {
       const rect = event.currentTarget.getBoundingClientRect()
@@ -512,23 +501,11 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
 
   return {
     marqueeRef,
-    dragRef,
-    lastTapRef,
-    touchFramedAtRef,
-    pointersRef,
-    pinchRef,
-    pinchState,
-    endPointer,
     handlePointerDown,
     handlePointerCancel,
     handlePointerMove,
-    pickAt,
     handlePointerUp,
-    frameAt,
     handleDoubleClick,
-    hoverAffordableRef,
-    hoverFrameRef,
-    testHover,
     endHover,
     handleKeyDown,
     handleContextMenu,

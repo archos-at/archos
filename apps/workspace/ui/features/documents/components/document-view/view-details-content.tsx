@@ -13,7 +13,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
 import { QuarantineFindings } from '../quarantine-findings'
-import { failedWithPreviousVersion, isCitable } from '../document-status'
+import { failedWithPreviousVersion, isReadyToAskAbout } from '../document-status'
 import { AgentReading } from '../agent-reading'
 import { PageReadings } from '../page-readings'
 import { IngestFailureNotice } from '../ingest-failure-notice'
@@ -21,6 +21,8 @@ import { AssignmentFaces } from '../assignment-faces'
 import { AuthorshipLine } from '../authorship-line'
 import { DocumentRevisions } from '../document-revisions'
 import { DocumentVersionStateBadge } from '../document-version-badge'
+import { approvalSubjectOf } from '../file-list-columns'
+import { ModelCopyNote } from '../model-copy-note'
 import { SitePhotoFindings } from '../site-photo-findings'
 import { AssignPopover } from '../assign-popover'
 import { AnnotationsSummary } from '../review/annotations-summary'
@@ -28,7 +30,8 @@ import { EarlierMarks } from '../review/earlier-marks'
 import { exportMenuFor } from '../review/review-export-menu'
 import { AskColleagueButton } from '../ask-colleague-button'
 import { HeldReview } from '../held-review'
-import { ModelDetailsRows } from '@/features/bim/model-view'
+import { isFiledMail } from '@/shared/config/project-formats'
+import { ModelCopying, ModelDetailsRows } from '@/features/bim/model-view'
 import { IfcFileFacts } from './ifc-viewers'
 import { MailProvenanceRow, MailThreadTab, ThreadRailViews } from '../mail-thread'
 import { isFindable } from '../../lib/in-flight-wording'
@@ -39,7 +42,7 @@ import { ChangesRow } from './change-panel'
 export function ViewDetailsContent({ state, detailsLead }: { state: DocumentViewState; detailsLead?: ReactNode }): JSX.Element {
   const { mailFocus, mailThread, railView, setRailView, viewerUserId } = state
   const { previewUrl, surface } = state
-  const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, file, fileFacts, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, indexedReady, isFailed, isHeld, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, pagesInWell, projectId, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, scope, setShownFinding, setShownPage, showIndexedHeading, showMetadataPanel, showMark, showPage, shownFinding, t, wellSeen } = state
+  const { actions, assigneeNames, canCollaborate, canManage, details, detailsFailed, detailsLoading, file, fileFacts, handleReingest, hasOwnershipBlock, hasVisualContent, heldVerdict, indexedReady, isFailed, isHeld, isPhoto, onAssigneesChanged, onLifecycleChanged, onOpenDocument, onReingested, onRevisionChanged, onTagsUpdated, openMarks, pagesInWell, projectId, responsibleNames, retryDetails, review, reviewEnabled, reviewViewer, scope, setShownFinding, setShownPage, showIndexedHeading, showMark, showPage, shownFinding, t, wellSeen } = state
   return (
     <div data-testid="file-preview-rail" className="flex flex-col">
               <ThreadRailViews
@@ -67,11 +70,9 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                     {fileFacts}
                   </span>
                 )}
+                {file.modelCopy && <ModelCopyNote copy={file.modelCopy} className="min-w-0 text-xs" />}
                 <DocumentVersionStateBadge
-                  versionState={mailThread ? null : file.versionState}
-                  versionCount={file.versionCount}
-                  lifecycle={file.lifecycle ?? undefined}
-                  authoredBy={file.authoredBy}
+                  subject={mailThread ? { modelCopy: null, lifecycle: file.lifecycle ?? undefined } : approvalSubjectOf(file)}
                   className="shrink-0"
                   testId="file-preview-lifecycle-badge"
                 />
@@ -90,7 +91,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 {canCollaborate && (
                   <InspectorGroup className="mb-2" data-testid="file-preview-responsible">
                     <Item className="gap-2.5 px-3 py-2 hover:bg-transparent">
-                      <AssignmentFaces assignees={file.assignees} faceOnly />
+                      <AssignmentFaces assignees={file.assignees} />
                       <ItemContent>
                         <ItemTitle className="text-name">
                           {responsibleNames || t('assignment.unassigned')}
@@ -107,7 +108,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                     </Item>
                   </InspectorGroup>
                 )}
-                {projectId && canCollaborate && isCitable(file) && (
+                {projectId && canCollaborate && isReadyToAskAbout(file) && (
                   <AskColleagueButton projectId={projectId} file={file} documentId={file.id} />
                 )}
               </div>
@@ -115,7 +116,8 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
               {surface.kind === 'model' && (
                 <>
                   <IfcFileFacts documentId={file.id} projectId={projectId} className="mb-3" />
-                  <ModelDetailsRows model={state.model} onOpen={state.openModelTool} className="mb-5" />
+                  <ModelDetailsRows model={state.model} onOpen={state.openModelTool} className="mb-3" />
+                  <ModelCopying projectId={projectId ?? null} documentId={file.id} mayChange={canManage === true} className="mb-5" />
                 </>
               )}
               {showIndexedHeading && (
@@ -161,18 +163,18 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 <RoomsDetails rooms={state.rooms} measure={state.takesRooms ? state.takeRoom : null} className="mt-5" />
               )}
 
-              {reviewEnabled && (
+              {state.discussed && (
                 <AnnotationsSummary
-                  review={review}
+                  review={state.discussion}
                   onShowMark={showMark}
-                  earlier={
+                  earlier={reviewEnabled &&
                     <EarlierMarks
                       review={review}
                       documentName={actions.name}
                       revisionLabel={file.versionCount && file.versionCount > 1 ? t('review.revision', { number: file.versionCount }) : null}
                     />
                   }
-                  protocol={exportMenuFor(review.annotations, file.id, state.protocolFiling)}
+                  protocol={exportMenuFor(state.discussion.annotations, file.id, state.protocolFiling)}
                   className="mt-5"
                 />
               )}
@@ -186,7 +188,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 />
               )}
 
-              {showMetadataPanel && hasVisualContent && (
+              {hasVisualContent && (
                 <PageReadings
                   details={details}
                   loading={detailsLoading}
@@ -265,6 +267,19 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                       </Button>
                     )
                   )}
+                </div>
+              )}
+
+              {!isHeld && isFiledMail(file.filename) && (
+                <div className="mt-6" data-testid="preview-filed-mail">
+                  <HeldReview
+                    key={file.id}
+                    documentId={file.id}
+                    scope={scope}
+                    actions={actions}
+                    onReleased={(status) => onReingested?.(file.id, status)}
+                    intro={t('preview.filedMailHeld')}
+                  />
                 </div>
               )}
 

@@ -10,14 +10,14 @@ export const ANNOTATION_LIFECYCLE = defineLifecycle<
   bornAs: ['open'],
   states: {
     proposed: { on: { accept: 'open', dismiss: 'dismissed', setAside: 'dismissed' } },
-    open: { on: { resolve: 'resolved', setAside: 'dismissed' } },
+    open: { on: { resolve: 'resolved', dismiss: 'dismissed', setAside: 'dismissed' } },
     resolved: { on: { reopen: 'open' } },
     dismissed: { on: { reopen: 'open', undoSetAside: 'proposed' } },
   },
 })
 
-/** Only a finding is set aside, with its reason (set-aside.ts); a PATCH dismisses only a proposal. */
-export const dismissesByUpdate = (from: AnnotationStatus): boolean => from === 'proposed'
+/** Only a finding is set aside, with its reason (set-aside.ts); a PATCH dismisses only a proposal, a BCF file also an open mark that is no finding. */
+export const dismissesByUpdate = (from: AnnotationStatus, byFile = false): boolean => from === 'proposed' || (byFile && from === 'open')
 
 export const AGENT_WAKE_LIFECYCLE = defineLifecycle<
   AgentWakeStatus,

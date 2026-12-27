@@ -1,9 +1,10 @@
+// @disk-inputs: app/**, bff/**, i18n/**, shared/**, types/**, ui/**, utils/**
 /**
  * @vitest-environment node
  */
 import { describe, expect, it, vi } from 'vitest'
 import { assignPerson, listAssignees, listAssignmentCandidates, releasePerson } from './client'
-import { nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
+import { nodesOf, parseSource, productionSources, sourcesNaming, ts } from '@/test-utils/source-ast'
 
 const ANNA = { userId: 'user_anna', name: 'Anna Berger', email: null, profilePictureUrl: null }
 
@@ -65,11 +66,11 @@ const namesAssignmentsPath = (file: string) =>
 
 describe('the browser reaches the assignments through their client only', () => {
   it('names no /api/assignments path outside the client', () => {
-    const uiFiles = productionSources().filter((file) => UI_DIRS.some((dir) => file.startsWith(dir)))
-    expect(uiFiles.length).toBeGreaterThan(0)
+    const inUi = (file: string) => UI_DIRS.some((dir) => file.startsWith(dir))
+    expect(productionSources().filter(inUi).length).toBeGreaterThan(0)
     expect(namesAssignmentsPath(CLIENT)).toBe(true)
 
-    const offenders = uiFiles.filter(namesAssignmentsPath)
+    const offenders = sourcesNaming([ASSIGNMENTS_PATH]).filter(inUi).filter(namesAssignmentsPath)
     expect(offenders).toEqual([])
   })
 })

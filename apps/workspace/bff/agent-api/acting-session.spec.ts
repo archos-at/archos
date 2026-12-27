@@ -15,7 +15,7 @@ import {
   currentActingSession,
   runAsActingSession,
 } from './acting-session'
-import { callsTo, nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
+import { callsTo, nodesOf, parseSource, productionSources, ts, sourcesNaming } from '@/test-utils/source-ast'
 
 const ALLOWED = new Set(['bff/agent-api/acting-session.ts', 'bff/agent-api/dispatch.ts'])
 const ENTRY = 'runAsActingSession'
@@ -30,7 +30,7 @@ describe('the acting session', () => {
     expect(callsTo(dispatcher, ENTRY)).not.toHaveLength(0)
     expect(productionSources()).toContain('bff/agent-api/dispatch.ts')
 
-    const callers = productionSources().filter((file) => !ALLOWED.has(file) && mentionsEntry(parseSource(file)))
+    const callers = sourcesNaming([ENTRY]).filter((file) => !ALLOWED.has(file) && mentionsEntry(parseSource(file)))
     expect(callers).toEqual([])
   })
 
@@ -70,6 +70,7 @@ describe('the acting session', () => {
       conversationId: 'conv_1',
       answerMessageId: '5a5a5a5a-0000-4000-8000-000000000001',
       focus: { documentId: '5a5a5a5a-0000-4000-8000-0000000000d1', versionId: null, region: { page: 1, x: 0, y: 0, w: 0.5, h: 0.5 } },
+      kind: 'chat' as const,
     }
     await runAsActingSession(session, async () => expect(actingTurn()).toEqual(turn), 'agent', { turn })
     await runAsActingSession(session, async () => expect(actingTurn()).toBeUndefined(), 'agent')

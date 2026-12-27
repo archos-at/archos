@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
 import { axisSpacings, axesInRenderFrame, axisSegments, hasGrid, hiddenBehind, visibleSegment } from './plan-axes'

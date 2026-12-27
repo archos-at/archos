@@ -1,3 +1,5 @@
+import type { Locale } from '@/i18n/config'
+import { decodePointerSegment } from './json-pointer'
 import { normalizeProfilePatchOperation } from './legacy-names'
 import type { ProjectPrimitiveValue, ProjectProfilePatchOperation } from './types'
 import { flattenIntakeQuestions, isIntakeAnswerProvided } from './intake-conditions'
@@ -17,13 +19,16 @@ export function humanizeProfileKey(key: string): string {
 
 export function labelForProfileKey(definition: ProjectIntakeDefinition, key: string): string {
   const procedureDate = procedureDateOf(key)
-  if (procedureDate) return procedureDateQuestion(procedureDate).label
-  const base = key.split('@')[0]
-  for (const question of flattenIntakeQuestions(definition)) {
-    const target = resolveWriteTarget(question.writesTo)
-    if (target?.key === base) return question.label
+  if (procedureDate) {
+    const question = procedureDateQuestion(procedureDate)
+    return (definition.procedureDates?.find((worded) => worded.id === question.id) ?? question).label
   }
-  return humanizeProfileKey(key)
+  return questionForProfileKey(definition, key)?.label ?? humanizeProfileKey(key)
+}
+
+export function questionForProfileKey(definition: ProjectIntakeDefinition, key: string): ProjectIntakeQuestion | undefined {
+  const base = key.split('@')[0]
+  return flattenIntakeQuestions(definition).find((question) => resolveWriteTarget(question.writesTo)?.key === base)
 }
 
 export function validateProfilePatchVocabulary(patch: ProjectProfilePatchOperation[]): void {
@@ -36,7 +41,7 @@ export function validateProfilePatchVocabulary(patch: ProjectProfilePatchOperati
       assertProcedureDate(procedureDate, unwrapPatchValue(operation.value))
       continue
     }
-    const question = questionForKey(key)
+    const question = questionForProfileKey(projectIntakeDefinitionV1, key)
     if (!question) continue
     assertVocabulary(question, unwrapPatchValue(operation.value))
   }
@@ -46,7 +51,7 @@ function extractVocabKey(path: string): string | null {
   const parts = path.split('/')
   const section = parts[1]
   if (section === 'facts' || section === 'assumptions' || section === 'goals') {
-    if (parts.length === 3 && parts[2] && parts[2] !== '-') return decodeVocabSegment(parts[2])
+    if (parts.length === 3 && parts[2] && parts[2] !== '-') return decodePointerSegment(parts[2])
     if (
       section !== 'goals' &&
       parts.length === 4 &&
@@ -54,17 +59,10 @@ function extractVocabKey(path: string): string | null {
       parts[2] &&
       parts[2] !== '-'
     ) {
-      return decodeVocabSegment(parts[2])
+      return decodePointerSegment(parts[2])
     }
   }
   return null
-}
-
-function questionForKey(key: string): ProjectIntakeQuestion | undefined {
-  const base = decodeVocabSegment(key).split('@')[0]
-  return flattenIntakeQuestions(projectIntakeDefinitionV1).find(
-    (question) => resolveWriteTarget(question.writesTo)?.key === base
-  )
 }
 
 function assertProcedureDate(base: Parameters<typeof isProcedureDateValue>[0], value: unknown): void {
@@ -131,19 +129,16 @@ function assertVocabulary(question: ProjectIntakeQuestion, value: unknown): void
   }
 }
 
-function decodeVocabSegment(segment: string): string {
-  return segment.replaceAll('~1', '/').replaceAll('~0', '~')
-}
-
 export function formatIntakeAnswer(
   question: ProjectIntakeQuestion,
   answer: ProjectPrimitiveValue | undefined
 ): string {
+  const locale = question.locale ?? 'de'
   if (
     question.type === 'boolean' ||
     (question.type === 'yes_no_open' && typeof answer === 'boolean')
   ) {
-    return answer ? 'Ja' : answer === false ? 'Nein' : '—'
+    return answer === undefined || answer === null ? '—' : YES_NO[locale][answer ? 'yes' : 'no']
   }
   if (!isIntakeAnswerProvided(answer)) return '—'
 
@@ -160,10 +155,18 @@ export function formatIntakeAnswer(
     return optionLabel(answer)
   }
   if (typeof answer === 'number') {
-    const number = GERMAN_NUMBER.format(answer)
+    const number = NUMBER[locale].format(answer)
     return question.unit ? `${number} ${question.unit}` : number
   }
   return String(answer)
 }
 
-const GERMAN_NUMBER = new Intl.NumberFormat('de-AT', { maximumFractionDigits: 2 })
+const NUMBER: Readonly<Record<Locale, Intl.NumberFormat>> = {
+  de: new Intl.NumberFormat('de-AT', { maximumFractionDigits: 2 }),
+  en: new Intl.NumberFormat('en', { maximumFractionDigits: 2 }),
+}
+
+const YES_NO: Readonly<Record<Locale, { yes: string; no: string }>> = {
+  de: { yes: 'Ja', no: 'Nein' },
+  en: { yes: 'Yes', no: 'No' },
+}

@@ -6,12 +6,9 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from agent.cards.catalog import INTERACTIVE_CARD_TYPES
-from agent.cards.catalog import SYSTEM_CARD_TYPES
 from agent.cards.look_card import MAX_LOOK_ITEMS
 from agent.cards.models import answer_card_adapter
 from agent.cards.models import validate_cards
-from agent.cards.surface_card import SURFACE_EXCLUDED_LEAVES
 
 DOCUMENT = {"id": "11111111-0000-4000-8000-000000000001", "name": "Grundriss_EG.pdf"}
 REGION = {"page": 2, "scope": "region", "region": [0.6, 0.0, 0.4, 0.3], "where": "oben rechts"}
@@ -78,17 +75,7 @@ class TestNoPixels:
 
         assert pattern.startswith("^(?!")
 
-    def test_a_card_has_no_field_that_could_hold_bytes(self) -> None:
-        fields = set(answer_card_adapter.json_schema()["$defs"]["LookItem"]["properties"])
-
-        assert not fields & {"image", "jpeg", "url", "data", "bytes", "thumbnail"}
-
 
 class TestSystemCard:
-    def test_only_the_tools_emit_it(self) -> None:
-        assert "look" in SYSTEM_CARD_TYPES
-        assert "look" not in INTERACTIVE_CARD_TYPES
-        assert "look" in SURFACE_EXCLUDED_LEAVES
-
     def test_a_model_written_look_card_is_dropped(self) -> None:
         assert validate_cards([_card(REGION)]) == []

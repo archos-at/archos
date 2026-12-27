@@ -8,7 +8,7 @@ import type { RunStatus } from '@/lib/runs/run-ledger-types'
 import {
   hasFinishedRun,
   hasLiveRun,
-  hasNoUserChatMessages,
+  isEmptyChat,
   liveRunMessages,
 } from './session-activity'
 import type { ChatMessage } from '../types'
@@ -33,19 +33,24 @@ const ledgerAt = (runId: string, status: RunStatus) => {
   return setRunStatus(status === 'interrupted' ? setRunStatus(created, 'running') : created, status)
 }
 
-describe('hasNoUserChatMessages', () => {
-  it('returns true when there are no user messages', () => {
-    expect(hasNoUserChatMessages([])).toBe(true)
+describe('isEmptyChat', () => {
+  it('is true without messages, or with notices alone', () => {
+    expect(isEmptyChat({ messages: [] })).toBe(true)
     expect(
-      hasNoUserChatMessages([
-        makeMessage({ messageType: 'status' }),
-        makeMessage({ id: 'a', messageType: 'agent_response' }),
-      ])
+      isEmptyChat({ messages: [makeMessage({ messageType: 'status' }), makeMessage({ id: 'e', messageType: 'error' })] })
     ).toBe(true)
   })
 
-  it('returns false when a user message exists', () => {
-    expect(hasNoUserChatMessages([makeMessage({ role: 'user', messageType: 'user' })])).toBe(false)
+  it.each([['user'], ['agent_response'], ['assistant'], ['prompt'], [undefined]] as const)(
+    'is false once it holds a message of type %s',
+    (messageType) => {
+      expect(isEmptyChat({ messages: [makeMessage({ messageType })] })).toBe(false)
+    }
+  )
+
+  it('is false for a chat that hides its messages or that the agent began, even with none to show', () => {
+    expect(isEmptyChat({ messages: [], contentLocked: true })).toBe(false)
+    expect(isEmptyChat({ messages: [], startedByAgent: true })).toBe(false)
   })
 })
 

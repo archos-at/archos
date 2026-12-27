@@ -7,7 +7,6 @@ import {
   type ReactNode,
 } from 'react'
 import { Button } from '@/components/ui/button'
-import { Kbd } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
@@ -18,15 +17,13 @@ export interface ViewerIconButtonProps
   onClick?: () => void
   active?: boolean
   disabled?: boolean
-  side?: 'top' | 'bottom' | 'left' | 'right'
   adornment?: ReactNode
-  shortcut?: string
   className?: string
 }
 
 export const ViewerIconButtonBase = forwardRef<HTMLButtonElement, ViewerIconButtonProps>(
   function ViewerIconButtonBase(
-    { label, icon: Icon, onClick, active, disabled, side: _side, adornment, shortcut, className, ...rest },
+    { label, icon: Icon, onClick, active, disabled, adornment, className, ...rest },
     ref
   ) {
     return (
@@ -35,7 +32,6 @@ export const ViewerIconButtonBase = forwardRef<HTMLButtonElement, ViewerIconButt
         type="button"
         {...(active === undefined ? {} : { 'aria-pressed': active })}
         aria-label={label}
-        aria-keyshortcuts={shortcut}
         title={label}
         disabled={disabled}
         onClick={onClick}
@@ -56,15 +52,14 @@ export const ViewerIconButtonBase = forwardRef<HTMLButtonElement, ViewerIconButt
 )
 
 export const ViewerIconButton = forwardRef<HTMLButtonElement, ViewerIconButtonProps>(
-  function ViewerIconButton({ side = 'top', ...props }, ref) {
+  function ViewerIconButton(props, ref) {
     return (
       <Tooltip>
         <TooltipTrigger asChild>
           <ViewerIconButtonBase ref={ref} {...props} />
         </TooltipTrigger>
-        <TooltipContent side={side} sideOffset={8}>
+        <TooltipContent side="top" sideOffset={8}>
           {props.label}
-          {props.shortcut && <Kbd className="ml-1">{props.shortcut}</Kbd>}
         </TooltipContent>
       </Tooltip>
     )

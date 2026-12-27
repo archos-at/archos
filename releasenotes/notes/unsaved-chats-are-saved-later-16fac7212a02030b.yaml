@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-22
+fixes:
+  - >
+    A question and its answer are now saved later when saving fails, for
+    example without a connection, after your sign-in has expired or when you
+    close the tab. Until then the chat says that it is not saved yet.

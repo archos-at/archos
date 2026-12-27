@@ -1,0 +1,21 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    The summary of an upload now counts every file, also in a folder with more than five hundred. Uploading a large
+    folder a second time stays one upload, however long it takes.
+  - >
+    When a file is held back by the content check, the people who may release it are told even if that did not work at
+    first. If your request for a release cannot be sent, you now read that, instead of that nobody may decide.
+  - >
+    A search that finds more than it can count now says so and lets you go on. The exported plan list names the status
+    in words and gives the day by your office's clock.
+  - >
+    Asking for a sheet by a short number such as „A1“ or „01“ now finds it.
+  - >
+    A document returned with a long comment is now revised like any other. If its text cannot be read, you are told
+    that, and nothing is written in its place.
+  - >
+    If the only IFC model of a project could not be read, the answer now says so. Until now it said that the model was
+    still being processed.

@@ -1,4 +1,4 @@
-use passages::{Kind, Label, Passage, Source, cut_named};
+use passages::{Kind, Label, Mark, Passage, Source, cut_named};
 use reader::{Block, Colour, Ink, Line, Page, Rect, TextBlock, Tint};
 
 const BLUE: Colour = Colour([0, 0, 255]);
@@ -52,17 +52,24 @@ fn change_list(legend: bool) -> Vec<Page> {
     vec![cover, body]
 }
 
+fn run(passage: &Passage, mark: &Mark) -> String {
+    passage.text.chars().skip(mark.start).take(mark.end - mark.start).collect()
+}
+
+fn marks_by_page(passages: &[Passage]) -> Vec<(u32, Kind, String)> {
+    passages
+        .iter()
+        .flat_map(|passage| passage.changes.iter().flat_map(move |changes| changes.marks.iter().map(move |mark| (passage.page, mark.kind, run(passage, mark)))))
+        .collect()
+}
+
 fn marked(passages: &[Passage]) -> Vec<(String, Kind, String)> {
     let clause =
         |passage: &Passage| serde_json::to_value(&passage.place).ok().and_then(|place| place.get("clause_id")?.as_str().map(str::to_owned)).unwrap_or_default();
-    let run = |passage: &Passage, start: usize, end: usize| passage.text.chars().skip(start).take(end - start).collect::<String>();
     passages
         .iter()
         .flat_map(|passage| {
-            passage
-                .changes
-                .iter()
-                .flat_map(move |changes| changes.marks.iter().map(move |mark| (clause(passage), mark.kind, run(passage, mark.start, mark.end))))
+            passage.changes.iter().flat_map(move |changes| changes.marks.iter().map(move |mark| (clause(passage), mark.kind, run(passage, mark))))
         })
         .collect()
 }
@@ -91,10 +98,7 @@ fn with_table(mut pages: Vec<Page>, tints: Vec<Vec<Vec<Tint>>>) -> Vec<Page> {
 
 fn table_marks(passages: &[Passage]) -> Vec<Option<Vec<(Kind, String)>>> {
     let tables = passages.iter().filter(|passage| passage.text.contains("REI 90"));
-    let run = |passage: &Passage, start: usize, end: usize| passage.text.chars().skip(start).take(end - start).collect::<String>();
-    tables
-        .map(|passage| passage.changes.as_ref().map(|changes| changes.marks.iter().map(|mark| (mark.kind, run(passage, mark.start, mark.end))).collect()))
-        .collect()
+    tables.map(|passage| passage.changes.as_ref().map(|changes| changes.marks.iter().map(|mark| (mark.kind, run(passage, mark))).collect())).collect()
 }
 
 #[test]
@@ -168,14 +172,7 @@ fn a_change_list_without_punkte_keeps_its_marks_on_each_page_but_not_on_its_runn
         definitions_page(5, "Aufenthaltsraum", "Raum zum Aufenthalt von Personen.", &[]),
     ];
     let passages = cut_named(&pages, Source::Law, Label { file_name: DEFINITIONS, doc_class: None });
-    let run = |passage: &Passage, start: usize, end: usize| passage.text.chars().skip(start).take(end - start).collect::<String>();
-    let marks: Vec<(u32, Kind, String)> = passages
-        .iter()
-        .flat_map(|passage| {
-            passage.changes.iter().flat_map(move |changes| changes.marks.iter().map(move |mark| (passage.page, mark.kind, run(passage, mark.start, mark.end))))
-        })
-        .collect();
-    assert_eq!(marks, [(3, Kind::Content, "und Kinderwagen".to_owned()), (4, Kind::Editorial, "Wärmeabgabe".to_owned())]);
+    assert_eq!(marks_by_page(&passages), [(3, Kind::Content, "und Kinderwagen".to_owned()), (4, Kind::Editorial, "Wärmeabgabe".to_owned())]);
     assert!(passages.iter().all(|passage| passage.changes.is_some()), "{passages:?}");
 }
 
@@ -245,16 +242,8 @@ fn the_new_gk_5_column_of_a_table_and_its_new_footnotes_come_out_marked() {
     let mut pages = change_list(true);
     pages.extend([stairs, escape]);
     let passages = cut_named(&pages, Source::Law, Label { file_name: NAME, doc_class: None });
-    let run = |passage: &Passage, start: usize, end: usize| passage.text.chars().skip(start).take(end - start).collect::<String>();
-    let marks: Vec<(u32, Kind, String)> = passages
-        .iter()
-        .flat_map(|passage| {
-            passage.changes.iter().flat_map(move |changes| changes.marks.iter().map(move |mark| (passage.page, mark.kind, run(passage, mark.start, mark.end))))
-        })
-        .filter(|(page, ..)| *page > 2)
-        .collect();
     assert_eq!(
-        marks,
+        marks_by_page(&passages).into_iter().filter(|(page, ..)| *page > 2).collect::<Vec<_>>(),
         [
             (3, Kind::Content, "(4) Gilt nur bei Rauchabzug an oberster Stelle.".to_owned()),
             (4, Kind::Content, "(1) gemäß Arbeitsstättenverordnung (AStV)\n(2) gemessen in der Gehlinie\n(3) bei Sprinkleranlage 50 m".to_owned()),
@@ -263,17 +252,6 @@ fn the_new_gk_5_column_of_a_table_and_its_new_footnotes_come_out_marked() {
         ],
         "{passages:#?}"
     );
-}
-
-fn marks_by_page(pages: &[Page]) -> Vec<(u32, Kind, String)> {
-    let passages = cut_named(pages, Source::Law, Label { file_name: NAME, doc_class: None });
-    let run = |passage: &Passage, start: usize, end: usize| passage.text.chars().skip(start).take(end - start).collect::<String>();
-    passages
-        .iter()
-        .flat_map(|passage| {
-            passage.changes.iter().flat_map(move |changes| changes.marks.iter().map(move |mark| (passage.page, mark.kind, run(passage, mark.start, mark.end))))
-        })
-        .collect()
 }
 
 #[test]
@@ -301,7 +279,7 @@ fn a_clause_that_runs_on_from_the_legend_page_keeps_the_marks_of_its_next_page()
             line(8, "Löschwasser ist bereitzustellen.", &[]),
         ],
     );
-    let marks = marks_by_page(&[legend, next]);
+    let marks = marks_by_page(&cut_named(&[legend, next], Source::Law, Label { file_name: NAME, doc_class: None }));
     assert_eq!(marks, [(1, Kind::Editorial, "sofern sie neu errichtet werden.".to_owned()), (2, Kind::Content, "Begriffsbestimmungen".to_owned())]);
 }
 
@@ -342,6 +320,6 @@ fn a_table_that_runs_on_from_the_legend_page_keeps_the_marks_of_its_next_page() 
             ),
         ],
     );
-    let marks = marks_by_page(&[legend, next]);
+    let marks = marks_by_page(&cut_named(&[legend, next], Source::Law, Label { file_name: NAME, doc_class: None }));
     assert_eq!(marks, [(2, Kind::Editorial, "Begriffsbestimmungen".to_owned()), (1, Kind::Content, "REI 90 und A2".to_owned())]);
 }

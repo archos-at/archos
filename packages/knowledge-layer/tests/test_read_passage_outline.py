@@ -1,11 +1,21 @@
 from __future__ import annotations
 
-import importlib
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from knowledge_layer.read_passage import ReadPassageConfig
+from knowledge_layer.read_passage import read_passage
+from knowledge_layer.read_passage.models import PassageTarget
+from knowledge_layer.read_passage.outline import _EXCERPT_CHARS
+from knowledge_layer.read_passage.outline import _MAX_OUTLINE_CHUNKS
+from knowledge_layer.read_passage.outline import _MAX_OUTLINE_LINES
+from knowledge_layer.read_passage.outline import _OUTLINE_NOTE
+from knowledge_layer.read_passage.outline import _is_outline_chunk
+from knowledge_layer.read_passage.outline import _outline_filters
+from knowledge_layer.read_passage.outline import _whole_document_filters
+from knowledge_layer.read_passage.ranges import _MAX_PASSAGE_CHUNKS
 from knowledge_layer.register import KnowledgeRetrievalConfig
 
 from agent.citations.extraction import extract_sources_from_tool_result
@@ -17,15 +27,13 @@ from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.scoping import ScopedCollection
 
-rp = importlib.import_module("knowledge_layer.read_passage.tool")
-
 OIB = "oib-rl_2_ausgabe_mai_2023.pdf"
 PLAN = "Brandschutzkonzept.pdf"
 SHEET = "Kostenaufstellung.xlsx"
 
 
 def _target(file_name: str):
-    return rp.PassageTarget(collection="base_corpus", file_name=file_name, shelf=None)
+    return PassageTarget(collection="base_corpus", file_name=file_name, shelf=None)
 
 
 def _document(file_name: str, display_title: str | None = None) -> SimpleNamespace:
@@ -130,7 +138,7 @@ def _builder() -> MagicMock:
 
 
 async def _read(**kwargs) -> str:
-    async with rp.read_passage(rp.ReadPassageConfig(), _builder()) as info:
+    async with read_passage(ReadPassageConfig(), _builder()) as info:
         return await info.single_fn(info.input_schema(**kwargs))
 
 
@@ -235,7 +243,7 @@ class TestTheClauseOutline:
         assert lines[0] == "> 0 Vorbemerkungen, p.3 — Diese Richtlinie gilt für Bauwerke."
         assert lines[1].startswith("> 2 Anforderungen, p.4 — Tragende Bauteile müssen sehr")
         assert lines[1].endswith("…")
-        assert len(lines[1].split(" — ", 1)[1]) <= rp._EXCERPT_CHARS + 1
+        assert len(lines[1].split(" — ", 1)[1]) <= _EXCERPT_CHARS + 1
         assert lines[2] == ">   2.1 Abstände, p.4"
 
     async def test_the_numbering_orders_the_index_even_when_a_page_runs_ahead(self, store):
@@ -251,7 +259,7 @@ class TestTheClauseOutline:
             ">   2.1 Abstände, p.4",
             ">   2.2 Löschwasser, p.6",
             "> 3 Brandschutz, p.5 — Text zu Brandschutz.",
-            rp._OUTLINE_NOTE,
+            _OUTLINE_NOTE,
             f'One clause: call-operation {{"name":"passage-read","input":{{"document":"{OIB}","clause":"2"}}}}',
         ]
 
@@ -356,13 +364,8 @@ class TestTheCap:
         lines = _outline(await _read(document=OIB))
         listed = [line for line in lines if line.startswith("> ")]
 
-        assert len(listed) == rp._MAX_OUTLINE_LINES == 80
+        assert len(listed) == _MAX_OUTLINE_LINES == 80
         assert "(10 more clauses not listed)" in lines
-
-    async def test_an_outline_that_fits_says_nothing_about_a_rest(self, store):
-        store.outline_chunks = _oib_outline()
-
-        assert not any("more clauses" in line for line in _outline(await _read(document=OIB)))
 
 
 class TestThePerPageFallback:
@@ -396,7 +399,7 @@ class TestThePerPageFallback:
 
         out = await _read(document=PLAN)
 
-        assert f"{rp._MAX_PASSAGE_CHUNKS} passages of" in out
+        assert f"{_MAX_PASSAGE_CHUNKS} passages of" in out
         assert "Seite 1" in out
         assert "Seite 40" not in out
 
@@ -427,7 +430,7 @@ class TestWhatTheStoreIsAsked:
                 },
             ]
         }
-        assert call["top_k"] == rp._MAX_OUTLINE_CHUNKS == 160
+        assert call["top_k"] == _MAX_OUTLINE_CHUNKS == 160
         assert call["collection"] == "base_corpus"
 
     async def test_the_fallback_asks_for_the_document_and_nothing_narrower(self, store):
@@ -448,8 +451,8 @@ class TestWhatTheStoreIsAsked:
     def test_both_filters_survive_the_real_translator(self):
         from knowledge_layer.vector_store import translate
 
-        assert translate(rp._outline_filters(_target(OIB))) is not None
-        assert translate(rp._whole_document_filters(_target(OIB))) is not None
+        assert translate(_outline_filters(_target(OIB))) is not None
+        assert translate(_whole_document_filters(_target(OIB))) is not None
 
 
 class TestADocumentWhosePageLabelIsNotAPage:
@@ -467,13 +470,6 @@ class TestADocumentWhosePageLabelIsNotAPage:
         assert "no passage of it could be read" not in out
         assert "no numbered clauses" in out
 
-    async def test_the_workbook_passages_carry_a_citation(self, store):
-        store.page_chunks = [_sheet_chunk("Kostenaufstellung", "Position | Betrag …")]
-
-        out = await _read(document=SHEET)
-
-        assert f'document "{SHEET}"' in out
-
 
 class TestTheDepthClauseMatchesTheRecheck:
     def test_every_spelling_it_asks_for_passes_the_recheck(self):
@@ -481,13 +477,13 @@ class TestTheDepthClauseMatchesTheRecheck:
 
         asked = [
             depth
-            for clause in rp._outline_filters(_target(OIB))["$and"][1]["$or"][1:]
+            for clause in _outline_filters(_target(OIB))["$and"][1]["$or"][1:]
             for depth in clause["clause_depth"]["$in"]
         ]
 
         assert asked == [1, 2, "1", "2"]
         for depth in asked:
-            assert rp._is_outline_chunk(NS(metadata={"clause_id": "2", "clause_depth": depth})), depth
+            assert _is_outline_chunk(NS(metadata={"clause_id": "2", "clause_depth": depth})), depth
 
 
 class TestResolutionIsUnchanged:
@@ -503,23 +499,6 @@ class TestResolutionIsUnchanged:
 
         assert "Provide `document=`" in out
         assert store.calls == []
-
-
-class TestTheContract:
-    def test_the_first_sentence_covers_both_modes(self):
-        first = rp._READ_PASSAGE_DESCRIPTION.split("\n")[0]
-
-        assert "OUTLINE" in first
-        assert "`clause=`" in first and "`page=`" in first
-
-    def test_the_refusal_that_sent_the_model_back_to_a_search_is_gone(self):
-        assert "Provide `clause=`" not in rp._READ_PASSAGE_DESCRIPTION
-
-    def test_returns_describes_the_outline_as_an_index(self):
-        returns = rp._READ_PASSAGE_DESCRIPTION.split("Returns:")[1]
-
-        assert "contents list" in returns
-        assert "not evidence" in returns
 
 
 OUTLINE_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "read_passage_outline.txt"

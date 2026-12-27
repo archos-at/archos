@@ -6,7 +6,7 @@ import type { AgentPrincipal } from './principal'
 
 export const RUN_DESIGN_ROOT = '/workspace/design/'
 
-type WireFile = { path: string; base64: string }
+export type WireFile = { path: string; base64: string }
 
 export interface MountedDesign {
   files: WireFile[]
@@ -17,7 +17,7 @@ export interface MountedDesign {
 
 export const NO_DESIGN: MountedDesign = Object.freeze({ files: [], name: null, revision: null, leftOut: null })
 
-function bytesOf(files: readonly WireFile[]): number {
+export function bytesOf(files: readonly { base64: string }[]): number {
   return files.reduce((sum, { base64 }) => sum + Buffer.byteLength(base64, 'base64'), 0)
 }
 

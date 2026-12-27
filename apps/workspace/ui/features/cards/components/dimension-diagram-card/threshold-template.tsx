@@ -1,14 +1,14 @@
 import type { Translator } from '@/i18n'
 import type { DimensionCheckData } from '@/shared/cards/schemas'
 import { DimensionArrow, ExtensionLine, fitScale } from '../../schematics/kit'
-import { sketchRect } from '../../schematics/rough'
-import { label, pick } from '../../lib/diagram-dimensions'
+import { groundHatch, sketchRect } from '../../schematics/rough'
+import { label, pick, toCentimetres } from '../../lib/diagram-dimensions'
 import { HATCH_LIGHT } from './hatch-styles'
 import type { Template } from './template'
 
 export const thresholdTemplate = (dims: DimensionCheckData[], t: Translator): Template => {
   const heightDim = pick(dims, ['höhe', 'hoehe', 'schwelle', 'height'])
-  const sillCm = heightDim?.value ?? 2
+  const sillCm = toCentimetres(heightDim) ?? 2
   const k = Math.min(fitScale(40, Math.max(sillCm, 2) + 12, 250, 120), 9)
   const x0 = 60
   const spanCm = 40
@@ -36,21 +36,10 @@ export const thresholdTemplate = (dims: DimensionCheckData[], t: Translator): Te
           stroke="var(--foreground)"
           strokeWidth={1.4}
         />
-        {Array.from({ length: 8 }, (_, i) => {
-          const x = x0 - 12 + i * ((spanCm * k + 24) / 7)
-          return (
-            <line
-              key={`fh-${i}`}
-              x1={x}
-              y1={floorY}
-              x2={x - 6}
-              y2={floorY + 6}
-              stroke="var(--muted-foreground)"
-              strokeWidth={0.8}
-              opacity={0.5}
-            />
-          )
-        })}
+        {groundHatch(
+          Array.from({ length: 8 }, (_, i) => x0 - 12 + i * ((spanCm * k + 24) / 7)),
+          floorY
+        )}
         {/* threshold bump */}
         {sketchRect(bumpX, floorY - bumpH, bumpW, bumpH, 'threshold-bump', {
           strokeWidth: 1.3,

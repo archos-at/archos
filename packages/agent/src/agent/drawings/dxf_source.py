@@ -32,6 +32,10 @@ _TAX_CADASTRE_NUMBER_BLOCKS = frozenset({"GN1", "GNP", "RN1"})
 _PARCEL_NUMBER_BLOCKS = _TAX_CADASTRE_NUMBER_BLOCKS | {"GN1G", "GNPG"}
 
 
+# ezdxf also lets the lookup errors of its entity loaders through when an entity lacks a part it needs.
+_READER_FAILS = (ezdxf.DXFError, LookupError, TypeError, AttributeError, ValueError, OSError)
+
+
 class UnreadableDrawingError(ValueError): ...
 
 
@@ -74,12 +78,12 @@ def _read_document(data: bytes) -> Drawing:
     try:
         try:
             return ezdxf.readfile(path)
-        except (ezdxf.DXFError, UnicodeDecodeError, ValueError, OSError) as plain_error:
+        except _READER_FAILS as plain_error:
             logger.info("dxf: plain read failed (%s), trying recovery", type(plain_error).__name__)
         try:
             doc, _auditor = recover.readfile(path)
             return doc
-        except (ezdxf.DXFError, UnicodeDecodeError, ValueError, OSError) as error:
+        except _READER_FAILS as error:
             raise UnreadableDrawingError("Not a readable DXF file") from error
     finally:
         os.unlink(path)

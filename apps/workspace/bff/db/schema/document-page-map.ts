@@ -36,6 +36,3 @@ export const documentPageMap = pgTable(
     ),
   })
 )
-
-export type DocumentPageMapRow = typeof documentPageMap.$inferSelect
-export type NewDocumentPageMapRow = typeof documentPageMap.$inferInsert

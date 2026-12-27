@@ -4,7 +4,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
-import type { RevisionComparisonRow } from '@/lib/db/schema/revision-comparisons'
 import type { ReviewRecord } from '@/lib/drawing-reviews/repository'
 import type { RevisionItemRow, RevisionRow } from './sheet-revisions-repository'
 
@@ -12,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   getAccessibleDocument: vi.fn(),
   listIssuedRevisions: vi.fn(),
   listRevisionItems: vi.fn(),
-  listComparisons: vi.fn(),
+  countDifferencesByVersion: vi.fn(),
   listReviews: vi.fn(),
   loadOrganizationDirectory: vi.fn(),
   currentTitleBlock: vi.fn(),
@@ -24,7 +23,7 @@ vi.mock('./sheet-revisions-repository', () => ({
   listIssuedRevisions: mocks.listIssuedRevisions,
   listRevisionItems: mocks.listRevisionItems,
 }))
-vi.mock('@/lib/drawing-reviews/comparisons-repository', () => ({ listComparisons: mocks.listComparisons }))
+vi.mock('@/lib/drawing-reviews/comparisons-repository', () => ({ countDifferencesByVersion: mocks.countDifferencesByVersion }))
 vi.mock('@/lib/drawing-reviews/repository', () => ({ listReviews: mocks.listReviews }))
 vi.mock('@/lib/drawing-reviews/service', () => ({ reviewView: (record: ReviewRecord) => ({ id: record.id, closedAt: record.closedAt?.toISOString() ?? null }) }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: mocks.loadOrganizationDirectory }))
@@ -69,19 +68,6 @@ const ITEMS = [
   item({ id: 'a2', number: 2, versionId: 'v2' }),
 ]
 
-const comparison = (overrides: Partial<RevisionComparisonRow>): RevisionComparisonRow =>
-  ({
-    documentId: 'doc_1',
-    olderDocumentId: 'doc_1',
-    olderVersionId: 'v3',
-    page: 1,
-    state: 'aligned',
-    differences: 0,
-    leftOut: 0,
-    createdAt: at('2026-12-15'),
-    ...overrides,
-  }) as RevisionComparisonRow
-
 const round = (id: string, revisionNumber: number | null, overrides: Partial<ReviewRecord>): ReviewRecord =>
   ({ id, revisionNumber, dueOn: null, closedAt: null, startedAt: at('2026-11-10'), people: [], ...overrides }) as ReviewRecord
 
@@ -90,7 +76,7 @@ beforeEach(() => {
   mocks.getAccessibleDocument.mockResolvedValue(doc)
   mocks.listIssuedRevisions.mockResolvedValue(ROWS)
   mocks.listRevisionItems.mockResolvedValue(ITEMS)
-  mocks.listComparisons.mockResolvedValue([comparison({ id: 'c4', versionId: 'v4', differences: 1 })])
+  mocks.countDifferencesByVersion.mockResolvedValue([{ versionId: 'v4', changes: 1 }])
   mocks.listReviews.mockResolvedValue([
     round('r4', 4, { dueOn: '2026-12-22', startedAt: at('2026-12-15') }),
     round('r3', 3, { dueOn: '2026-12-11', closedAt: at('2026-12-11'), startedAt: at('2026-11-28') }),
@@ -117,15 +103,14 @@ describe('listSheetRevisions: the list’s facts', () => {
     expect(second.titleBlock).toEqual({ code: null, issuedOn: null })
   })
 
-  it('counts what a revision brought as the changes view counts it, from its newest comparison, whether or not items were written yet', async () => {
-    mocks.listComparisons.mockResolvedValue([
-      comparison({ id: 'c4-p1', versionId: 'v4', differences: 5, leftOut: 1 }),
-      comparison({ id: 'c4-p2', versionId: 'v4', page: 2, differences: 2 }),
-      comparison({ id: 'c4-p3', versionId: 'v4', page: 3, state: 'failed', differences: 0 }),
-      comparison({ id: 'c4-before', versionId: 'v4', olderVersionId: 'v2', differences: 40, createdAt: at('2026-12-01') }),
-      comparison({ id: 'c3', versionId: 'v3', olderVersionId: 'v2', differences: 3, createdAt: at('2026-11-27') }),
+  it('shows what each revision brought by the comparison laid on it, whether or not items were written yet', async () => {
+    mocks.countDifferencesByVersion.mockResolvedValue([
+      { versionId: 'v3', changes: 3 },
+      { versionId: 'v4', changes: 7 },
+      { versionId: 'withdrawn', changes: 40 },
     ])
     const { revisions } = await listSheetRevisions(session, 'doc_1')
+    expect(mocks.countDifferencesByVersion).toHaveBeenCalledWith('org_1', 'doc_1')
     expect(revisions.map((entry) => entry.brought.changes)).toEqual([7, 3, 0, 0])
   })
 

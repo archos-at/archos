@@ -49,6 +49,7 @@ const MATCH: RevisionCandidateMatch = {
   name: 'EG_Index_C.pdf',
   candidates: [{ id: 'doc_b', filename: 'EG_Index_B.pdf', displayName: null, label: 'Index B' }],
   newer: true,
+  higherIndex: true,
   unambiguous: true,
 }
 

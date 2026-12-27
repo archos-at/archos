@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import io
+import time
 from collections.abc import Callable
 from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import dataclass
+
+import numpy as np
 
 from agent.common import decisions
 from agent.common import question_language
@@ -30,6 +33,8 @@ SAMPLE_YES = 0.5
 SURE = 0.9
 NOTHING = kept_sorting.NOTHING
 MAX_ASKED = 20
+MAX_SAMPLES_ASKED = 120
+SAMPLE_BATCH = 48
 
 _SHOWN = (
     "An architect's whole sheet; red frames mark places that are drawn alike. Then some of those places close up. "
@@ -282,8 +287,26 @@ def _asked_samples(sheet: Sheet, boxes: Sequence[Box], deadline: float) -> None:
     sheet.memo.update({("legend_sample", box): (answer.noul("sample") or 0) >= SAMPLE_YES for box, answer in answered})
 
 
+def _loneliest_first(boxes: Sequence[Box]) -> list[Box]:
+    middles = np.array([((box[0] + box[2]) / 2, (box[1] + box[3]) / 2) for box in boxes])
+    apart = np.hypot(*(middles[:, None, :] - middles[None, :, :]).transpose(2, 0, 1))
+    np.fill_diagonal(apart, np.inf)
+    return [boxes[n] for n in np.argsort(-apart.min(axis=1), kind="stable")]
+
+
+def _asked_in_batches(sheet: Sheet, boxes: Sequence[Box], deadline: float) -> None:
+    for start in range(0, len(boxes), SAMPLE_BATCH):
+        if time.monotonic() >= deadline:
+            return
+        _asked_samples(sheet, boxes[start : start + SAMPLE_BATCH], deadline)
+
+
 def samples(sheet: Sheet, boxes: Sequence[Box], deadline: float) -> frozenset[Box]:
     asked = [box for box in boxes if ("legend_sample", box) not in sheet.memo]
     if asked and decisions.enabled():
-        _asked_samples(sheet, asked, deadline)
+        _asked_in_batches(sheet, _loneliest_first(asked)[:MAX_SAMPLES_ASKED], deadline)
     return frozenset(box for box in boxes if sheet.memo.get(("legend_sample", box)))
+
+
+def unchecked_samples(sheet: Sheet, boxes: Sequence[Box]) -> int:
+    return sum(("legend_sample", box) not in sheet.memo for box in boxes) if decisions.enabled() else 0

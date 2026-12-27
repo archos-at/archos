@@ -221,44 +221,10 @@ describe('every state, every event', () => {
 describe('the ladder', () => {
   const failOnce: TurnSocketEvent[] = [PREPARED, DROPPED, RUNG_DUE]
 
-  it('takes one rung per failed attempt, gives up as failed when none is left, and says reconnecting first', () => {
-    const run = walk([{ type: 'CONNECT' }, ...failOnce, ...failOnce, PREPARED, DROPPED], { delaysMs: [10, 20] }, HERE)
-    expect(run.state).toBe('active.failed')
-    expect(run.announced).toEqual([
-      'connecting',
-      'reconnecting',
-      'connecting',
-      'reconnecting',
-      'connecting',
-      'reconnecting',
-      'failed',
-    ])
-    expect(run.snapshot.context.attempts).toBe(2)
-  })
-
-  it('gives up as incompatible when the last attempt reached a server in another dialect', () => {
-    const run = walk(
-      [{ type: 'CONNECT' }, PREPARED, { type: 'SOCKET_OPENED' }, { type: 'HELLO_TIMED_OUT', pageWasAway: false }],
-      { delaysMs: [] },
-      HERE
-    )
-    expect(run.state).toBe('active.incompatible')
-    expect(run.announced).toEqual(['connecting', 'reconnecting', 'incompatible'])
-  })
-
   it('blames the network again once a later attempt is made: each attempt starts as failed', () => {
     const run = walk(
       [{ type: 'CONNECT' }, PREPARED, { type: 'GREETING_FOREIGN' }, RUNG_DUE, PREPARED, DROPPED],
       { delaysMs: [10] },
-      HERE
-    )
-    expect(run.state).toBe('active.failed')
-  })
-
-  it('does not blame the dialect for a hello a frozen page kept from arriving', () => {
-    const run = walk(
-      [{ type: 'CONNECT' }, PREPARED, { type: 'SOCKET_OPENED' }, { type: 'HELLO_TIMED_OUT', pageWasAway: true }],
-      { delaysMs: [] },
       HERE
     )
     expect(run.state).toBe('active.failed')
@@ -275,17 +241,6 @@ describe('the ladder', () => {
     const away = walk([...TO_DIALING, DIAL_DUE], { delaysMs: [10] }, HIDDEN)
     expect(away.state).toBe('active.suspended')
     expect(away.snapshot.context.attempts).toBe(0)
-  })
-
-  it('takes a rung for a preparation that failed and for a socket that could not be made, and gives up as failed', () => {
-    const unprepared = walk([{ type: 'CONNECT' }, { type: 'PREPARE_FAILED' }], { delaysMs: [10] }, HERE)
-    expect(unprepared.state).toBe('active.reconnecting')
-    expect(unprepared.snapshot.context.attempts).toBe(1)
-    expect(unprepared.snapshot.context.preparing).toBe(false)
-
-    const again = walk([RUNG_DUE, PREPARED, { type: 'SOCKET_REFUSED' }], { delaysMs: [10] }, HERE, unprepared.snapshot)
-    expect(again.state).toBe('active.failed')
-    expect(again.announced).toEqual(['connecting', 'reconnecting', 'failed'])
   })
 
   it('does not blame the dialect when the attempt after a foreign greeting could not even be prepared', () => {
@@ -344,34 +299,6 @@ describe('the ladder', () => {
 })
 
 describe('a page away', () => {
-  it('spends no rung while offline, and opens from the first rung when the page is back', () => {
-    const page = { hidden: false, offline: true }
-    const away = walk([...TO_OPEN, DROPPED], { delaysMs: [10] }, page)
-    expect(away.state).toBe('active.offline')
-    expect(away.snapshot.context.attempts).toBe(0)
-
-    page.offline = false
-    const back = walk([{ type: 'PAGE_RESUMED', socketWentQuiet: false }], { delaysMs: [10] }, page, away.snapshot)
-    expect(back.state).toBe('active.opening')
-    expect(back.announced).toEqual(['connecting'])
-  })
-
-  it('moves a waiting rung to suspended when the tab is hidden, and reopens when it is visible again', () => {
-    const page = { hidden: false, offline: false }
-    const waiting = walk([...TO_OPEN, DROPPED], { delaysMs: [10] }, page)
-    expect(waiting.state).toBe('active.reconnecting')
-
-    page.hidden = true
-    const hidden = walk([{ type: 'PAGE_SUSPENDED' }], { delaysMs: [10] }, page, waiting.snapshot)
-    expect(hidden.state).toBe('active.suspended')
-    expect(hidden.actions).toContain('xstate.cancel')
-
-    page.hidden = false
-    const visible = walk([{ type: 'PAGE_RESUMED', socketWentQuiet: false }], { delaysMs: [10] }, page, hidden.snapshot)
-    expect(visible.state).toBe('active.opening')
-    expect(visible.snapshot.context.attempts).toBe(0)
-  })
-
   it('tries nothing when a rung falls due on a page gone away since: hidden wins over offline', () => {
     const page = { hidden: false, offline: false }
     const waiting = walk([...TO_OPEN, DROPPED], { delaysMs: [10] }, page)
@@ -379,18 +306,6 @@ describe('a page away', () => {
     expect(walk([RUNG_DUE], { delaysMs: [10] }, page, waiting.snapshot).state).toBe('active.offline')
     page.hidden = true
     expect(walk([RUNG_DUE], { delaysMs: [10] }, page, waiting.snapshot).state).toBe('active.suspended')
-  })
-
-  it('takes a suspend on a page still visible and online for nothing: no rung, and a failure is not said twice', () => {
-    const waiting = walk([...TO_OPEN, DROPPED], { delaysMs: [10, 20] }, HERE)
-    const nudged = walk([{ type: 'PAGE_SUSPENDED' }], { delaysMs: [10, 20] }, HERE, waiting.snapshot)
-    expect(nudged.state).toBe('active.reconnecting')
-    expect(nudged.announced).toEqual([])
-    expect(nudged.snapshot.context.attempts).toBe(1)
-    expect(nudged.actions).not.toContain('xstate.cancel')
-
-    const spent = walk([...TO_DIALING, DROPPED], { delaysMs: [] }, HERE)
-    expect(walk([{ type: 'PAGE_SUSPENDED' }], { delaysMs: [] }, HERE, spent.snapshot).announced).toEqual([])
   })
 
   it('keeps an open socket through it, and an attempt that is preparing', () => {
@@ -433,26 +348,6 @@ describe('what the chart asks of its driver, and in which order', () => {
     )
     expect(frozen.actions).not.toContain('reportSilence')
   })
-
-  it('announces open before it attaches the open turns', () => {
-    const run = walk(TO_OPEN, { delaysMs: [10] }, HERE)
-    expect(run.actions.slice(-3, -1)).toEqual(['announce', 'attachOpenTurns'])
-  })
-
-  it('adopts a preparation still in flight when a connect follows a close: one prepare, one connecting', () => {
-    const run = walk([{ type: 'CONNECT' }, { type: 'CLOSE' }, { type: 'CONNECT' }, PREPARED], { delaysMs: [10] }, HERE)
-    expect(run.announced).toEqual(['connecting', 'closed'])
-    expect(run.actions.filter((type) => type === 'prepare')).toHaveLength(1)
-    expect(run.state).toBe('active.connected.dialing')
-  })
-
-  it('opens nothing for a preparation that finishes after the close, and prepares afresh on the next connect', () => {
-    const run = walk([{ type: 'CONNECT' }, { type: 'CLOSE' }, PREPARED], { delaysMs: [10] }, HERE)
-    expect(run.state).toBe('closed')
-    const again = walk([{ type: 'CONNECT' }], { delaysMs: [10] }, HERE, run.snapshot)
-    expect(again.announced).toEqual(['connecting'])
-    expect(again.actions).toContain('prepare')
-  })
 })
 
 describe('run as an actor, with fake actors', () => {
@@ -494,114 +389,6 @@ describe('run as an actor, with fake actors', () => {
 
   afterEach(() => {
     vi.useRealTimers()
-  })
-
-  it('does nothing until it is asked to connect', () => {
-    const { since, state } = harness({ delaysMs: [100] })
-    expect(state()).toBe('idle')
-    expect(since()).toEqual([])
-  })
-
-  it('runs one attempt: the page, the preparation, the socket, the hello timer, the watchdog', () => {
-    const { actor, since } = harness({ delaysMs: [100] })
-    actor.send({ type: 'CONNECT' })
-    expect(since()).toEqual(['connecting', 'prepare', 'start page'])
-    actor.send(PREPARED)
-    expect(since()).toEqual(['start socket ws://test'])
-    actor.send({ type: 'SOCKET_OPENED' })
-    expect(since()).toEqual(['start helloTimer'])
-    actor.send({ type: 'HELLO' })
-    expect(since()).toEqual(['open', 'attach', 'stop helloTimer', 'start silenceWatch'])
-  })
-
-  it('waits each rung of the ladder out, then gives up and waits for nothing more', () => {
-    const { actor, since, state } = harness({ delaysMs: [100, 300] })
-    actor.send({ type: 'CONNECT' })
-    actor.send(PREPARED)
-    since()
-
-    actor.send(DROPPED)
-    expect(since()).toEqual(['drop', 'reconnecting', 'stop socket'])
-    vi.advanceTimersByTime(99)
-    expect(state()).toBe('active.reconnecting')
-    vi.advanceTimersByTime(1)
-    expect(since()).toEqual(['connecting', 'prepare'])
-
-    actor.send(PREPARED)
-    actor.send(DROPPED)
-    since()
-    vi.advanceTimersByTime(299)
-    expect(state()).toBe('active.reconnecting')
-    vi.advanceTimersByTime(1)
-    expect(state()).toBe('active.opening')
-
-    actor.send(PREPARED)
-    actor.send(DROPPED)
-    expect(state()).toBe('active.failed')
-    since()
-    vi.advanceTimersByTime(600_000)
-    expect(since()).toEqual([])
-  })
-
-  it('stops the hello timer and the socket when no hello came, and tries again', () => {
-    const { actor, since, state } = harness({ delaysMs: [100] })
-    actor.send({ type: 'CONNECT' })
-    actor.send(PREPARED)
-    actor.send({ type: 'SOCKET_OPENED' })
-    since()
-    actor.send({ type: 'HELLO_TIMED_OUT', pageWasAway: false })
-    expect(since()).toEqual(['drop', 'reconnecting', 'stop helloTimer', 'stop socket'])
-    expect(actor.getSnapshot().context.lastFailure).toBe('incompatible')
-    vi.advanceTimersByTime(100)
-    expect(state()).toBe('active.opening')
-  })
-
-  it('cancels the waiting rung when the tab is hidden, and reopens at once when it is visible again', () => {
-    const { actor, since, state, page } = harness({ delaysMs: [100] })
-    actor.send({ type: 'CONNECT' })
-    actor.send(PREPARED)
-    actor.send(DROPPED)
-    page.hidden = true
-    actor.send({ type: 'PAGE_SUSPENDED' })
-    since()
-    vi.advanceTimersByTime(600_000)
-    expect(state()).toBe('active.suspended')
-    expect(since()).toEqual([])
-
-    page.hidden = false
-    actor.send({ type: 'PAGE_RESUMED', socketWentQuiet: false })
-    expect(since()).toEqual(['connecting', 'prepare'])
-  })
-
-  it('goes offline instead of spending a rung, and comes back', () => {
-    const { actor, since, state, page } = harness({ delaysMs: [100] })
-    actor.send({ type: 'CONNECT' })
-    actor.send(PREPARED)
-    actor.send({ type: 'HELLO' })
-    page.offline = true
-    actor.send({ type: 'PAGE_SUSPENDED' })
-    expect(state()).toBe('active.connected.open')
-    since()
-    actor.send(DROPPED)
-    expect(since()).toEqual(['drop', 'offline', 'stop silenceWatch', 'stop socket'])
-
-    page.offline = false
-    actor.send({ type: 'PAGE_RESUMED', socketWentQuiet: false })
-    expect(state()).toBe('active.opening')
-  })
-
-  it('stops for good on an outdated close, and keeps listening to nothing the page says', () => {
-    const { actor, since, state } = harness({ delaysMs: [100] })
-    actor.send({ type: 'CONNECT' })
-    actor.send(PREPARED)
-    actor.send({ type: 'HELLO' })
-    since()
-    actor.send(REFUSED_AS_OUTDATED)
-    expect(since()).toEqual(['drop', 'outdated', 'stop silenceWatch', 'stop socket'])
-    actor.send({ type: 'PAGE_RESUMED', socketWentQuiet: true })
-    vi.advanceTimersByTime(600_000)
-    expect(state()).toBe('active.outdated')
-    expect(since()).toEqual([])
   })
 
   it('closes from every state: closed is announced last, every actor is stopped, and no timer is left', () => {

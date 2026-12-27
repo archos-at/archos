@@ -48,7 +48,7 @@ def tools():
 def handles(tools):
     import ifc_spatial.tools as engine
 
-    return {path: engine.call(tools, "open_model", {"path": str(path)})["model"] for path in (HOUSE, NO_NORTH)}
+    return {path: engine.call(tools, "open_model", {"path": str(path)})["contentHash"] for path in (HOUSE, NO_NORTH)}
 
 
 @pytest.fixture()
@@ -249,7 +249,7 @@ class TestHonestlyUnanswerable:
     def test_an_invented_global_id_is_an_error_and_not_an_answer(self, ask):
         rendered = ask(operation="element", global_id="0abcdefghijklmnopqrstu")
         assert rendered.startswith("Error:")
-        assert "nicht enthalten" in rendered
+        assert "dieses Modell enthält dieses Bauteil nicht" in rendered
         assert "find_elements" in rendered
         assert "UNDECIDABLE" not in rendered
 
@@ -265,18 +265,13 @@ class TestHonestlyUnanswerable:
         assert "TWO elements" in rendered
         assert "relations/hostedIn" in rendered
 
-    def test_a_measure_that_does_not_exist_is_refused_with_the_list(self, ask):
-        rendered = ask(operation="measure", global_id=WINDOW, measure="brandwiderstand")
-        assert rendered.startswith("Error:")
-        assert "does not exist" in rendered
-        assert "clearHeight" in rendered
-
     def test_a_file_without_rooms_says_so_about_the_export(self, ask):
         import ifc_spatial.tools as engine
 
         tools = engine.create_tools()
-        handle = engine.call(tools, "open_model", {"path": str(FIXTURES / "units-feet.ifc")})
-        rendered = _render("briefing", {"briefing": handle["briefing"]}, source={}, handle="")
+        opened = engine.call(tools, "open_model", {"path": str(FIXTURES / "units-feet.ifc")})
+        briefing = engine.call(tools, "briefing", {"model": opened["contentHash"]})
+        rendered = _render("briefing", briefing, source={}, handle="")
         assert "keine IfcSpace" in rendered
         assert "Räume wurden nicht exportiert" in rendered
         assert "sagt das nichts" in rendered

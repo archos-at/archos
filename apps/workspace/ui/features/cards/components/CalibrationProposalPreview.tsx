@@ -17,7 +17,7 @@ import { useServerProposal } from '../hooks/use-server-proposal'
 import { drawCalibrationClip, type ClipPoint, type DrawnClip } from '../lib/calibration-clip'
 import { CLIP_ASPECT, proposedCalibrationOf, type ProposedCalibration } from '../lib/calibration-proposal'
 import { ProposalReceipt } from './ProposalReceipt'
-import { FailureReasons } from './ProposalReceipts'
+import { FailureReasons } from './FailureReasons'
 
 const FALLBACK_WIDTH = 320
 const MAX_CLIP_HEIGHT = 380

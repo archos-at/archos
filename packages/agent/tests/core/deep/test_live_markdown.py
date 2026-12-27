@@ -14,7 +14,6 @@ from agent.common.answer_markdown_stream import read_answer
 from agent.common.wire_v2 import CardBody
 from agent.common.wire_v2 import StateSnapshotBody
 from agent.common.wire_v2 import TextMessageContentBody
-from agent.core.answer_pipeline import settle_streamed_citations
 from agent.core.live_answer import LiveAnswer
 from agent.turn.answer_stream import MessagesAnswerRelay
 from agent.turn.streaming import TurnTextFold
@@ -30,17 +29,6 @@ async def _relayed(text: str, registry) -> list:
         bodies += await relay.feed(AIMessageChunk(content=text[start : start + 5], id="run-1"), MODEL)
     bodies += await relay.feed(AIMessageChunk(content="", id="run-1", chunk_position="last"), MODEL)
     return bodies + await relay.close()
-
-
-def test_the_streamed_markdown_settles_with_the_numbers_the_terminal_will_give():
-    answer = read_answer("topic: Fluchtweg\n\nFluchtweg 40 m [1], erfunden [2], Treppe [3].\n\n" + SOURCES)
-
-    settled = settle_streamed_citations(answer.prose, answer.sources_text, _registry())
-
-    body, _, section = settled.content.partition("\n\n")
-    assert body == "Fluchtweg 40 m [1], erfunden, Treppe [2]."
-    assert "erfunden.pdf" not in section and "[3]" not in section
-    assert [s["number"] for s in settled.sources] == [1, 2]
 
 
 async def test_the_live_positions_are_the_terminals():

@@ -1,0 +1,6 @@
+---
+# area: administration
+# date: 2026-12-25
+fixes:
+  - >
+    A usage limit stays when your office changes the unit its usage is counted in. It rests while the other unit counts, and holds again as soon as you change back.

@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0337: ifc-spatial-reasoning, reading-drawings and execute back to
 -- the text 0331 and 0333 wrote (revisions bd8dca55..., e182a687...,
 -- 39b954e9...), on the same rows, with a `files` audit row each. An edit made

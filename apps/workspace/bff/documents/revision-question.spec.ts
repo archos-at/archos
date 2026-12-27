@@ -5,20 +5,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ForbiddenError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
-import type { RevisionLinks } from './revision-links'
+import type { NewerRead, RevisionLinks } from './revision-links'
 
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn(), findDocumentForSession: vi.fn() }))
 vi.mock('./can-write', () => ({ canWriteDocument: vi.fn() }))
 vi.mock('@/lib/upload-batches/repository', () => ({ listBatchDocuments: vi.fn() }))
 vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({ shelfReaderFor: vi.fn() }))
-vi.mock('./revision-links-loader', () => ({ loadRevisionLinks: vi.fn() }))
+vi.mock('./shown-revision-links', () => ({ loadShownRevisionLinks: vi.fn() }))
+vi.mock('./revision-link-names', () => ({ readCollectionDocuments: vi.fn() }))
 vi.mock('./revision-service', () => ({ setRevisionLink: vi.fn(), finishChosenRevision: vi.fn().mockResolvedValue(undefined) }))
 
 import { listBatchDocuments } from '@/lib/upload-batches/repository'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { findDocumentForSession, getAccessibleDocument } from './access'
 import { canWriteDocument } from './can-write'
-import { loadRevisionLinks } from './revision-links-loader'
+import { readCollectionDocuments } from './revision-link-names'
+import { loadShownRevisionLinks } from './shown-revision-links'
 import { answerRevisionQuestion, CHOICE_OUTLIVES_ITS_JOB_MS, revisionQuestionOf } from './revision-question'
 import { finishChosenRevision, setRevisionLink } from './revision-service'
 
@@ -52,12 +54,33 @@ const suggesting = (of: string, overrides: Partial<RevisionLinks> = {}): Revisio
   ...overrides,
 })
 
-function shelf(docs: Document[], facts: Record<string, RevisionLinks>) {
+function collection(docs: Document[], facts: Record<string, RevisionLinks>, newer: Record<string, NewerRead>, indexes: Record<string, string>) {
+  return docs.map(({ id, filename }) => ({
+    id,
+    filename,
+    names: {
+      supersededBy: facts[id]?.supersededBy?.id ?? null,
+      supersedes: (facts[id]?.supersedes ?? []).map((ref) => ref.id),
+      suggestion: facts[id]?.suggestion ? { ...facts[id].suggestion, of: facts[id].suggestion.of.id } : null,
+      newer: newer[id] ?? null,
+      change: null,
+    },
+    facts: indexes[id] ? { documentNumber: '201', title: 'Dachdraufsicht', revision: indexes[id] } : null,
+  }))
+}
+
+function shelf(
+  docs: Document[],
+  facts: Record<string, RevisionLinks>,
+  newer: Record<string, NewerRead> = {},
+  indexes: Record<string, string> = {},
+) {
+  vi.mocked(readCollectionDocuments).mockResolvedValue(collection(docs, facts, newer, indexes))
   const byId = new Map(docs.map((row) => [row.id, row]))
   vi.mocked(getAccessibleDocument).mockImplementation(async (_session, id) => byId.get(id) as Document)
   vi.mocked(findDocumentForSession).mockImplementation(async (_session, id) => byId.get(id) ?? null)
   vi.mocked(listBatchDocuments).mockImplementation(async (_org, batchId) => docs.filter((row) => row.uploadBatchId === batchId))
-  vi.mocked(loadRevisionLinks).mockImplementation(
+  vi.mocked(loadShownRevisionLinks).mockImplementation(
     async (_session, subjects) =>
       new Map(subjects.filter((row) => facts[row.id]).map((row) => [row.id, facts[row.id]] as const))
   )
@@ -77,13 +100,17 @@ describe('the link question', () => {
       older: { id: 'old-1', filename: 'old-1.pdf' },
       basis: 'name',
       reason: 'Index B folgt auf A',
+      doubts: [],
+      reversible: false,
+      series: [{ number: null, title: null, count: 2, newest: { id: 'new-1', filename: 'new-1.pdf', index: null } }],
       sheets: [{ newerId: 'new-1', olderId: 'old-1' }],
     })
   })
 
   it('asks nothing once linked, without a suggestion, or of a person who cannot link both', async () => {
     shelf([doc('new-1'), doc('old-1')], {
-      'new-1': suggesting('old-1', { supersedes: [{ id: 'old-0', filename: 'old-0.pdf' }] }),
+      'new-1': suggesting('old-1', { supersedes: [{ id: 'old-1', filename: 'old-1.pdf' }] }),
+      'old-1': { supersededBy: { id: 'new-1', filename: 'new-1.pdf' }, supersedes: [], suggestion: null, changeSummary: null },
     })
     await expect(revisionQuestionOf(session, 'new-1')).resolves.toBeNull()
 
@@ -111,6 +138,9 @@ describe('the link question', () => {
         older: { id: CHOSEN, filename: 'EG_Index_B.pdf' },
         basis: 'upload',
         reason: 'Beim Hochladen als neue Fassung gewählt, aber noch nicht verknüpft.',
+        doubts: [],
+        reversible: false,
+        series: [],
         sheets: [{ newerId: 'new-1', olderId: CHOSEN }],
       })
     })
@@ -218,6 +248,8 @@ describe('the link question', () => {
       return { id: newerId, revision: null, older: { id: newerId.replace('new', 'old'), revision: null } }
     })
 
+    vi.mocked(loadShownRevisionLinks).mockResolvedValue(new Map())
+
     const answer = await answerRevisionQuestion(session, 'new-1', { older: 'old-1', answer: 'yes' }, request)
 
     expect(vi.mocked(setRevisionLink).mock.calls.map((call) => [call[1], call[2], call[3], call[5]])).toEqual([
@@ -238,6 +270,69 @@ describe('the link question', () => {
         { id: 'new-3', revision: null },
         { id: 'old-3', revision: null },
       ],
+    })
+  })
+
+  describe('three states of one sheet', () => {
+    const read = (by: string, doubts: NewerRead['doubts'] = []): NewerRead => ({ by, basis: 'title_block', reason: 'Gleiche Nummer', doubts })
+    const states = ['a', 'b', 'c'].map((id) => doc(id, { uploadBatchId: 'batch-1' }))
+    const indexes = { a: 'A', b: 'B', c: 'C' }
+    const chain = { a: read('b'), b: read('c') }
+    const linkedTo = (id: string): RevisionLinks => ({ supersededBy: { id, filename: `${id}.pdf` }, supersedes: [], suggestion: null, changeSummary: null })
+
+    it.each(['a', 'b', 'c'])('puts one question for all of them, whichever is open (%s)', async (open) => {
+      shelf(states, {}, chain, indexes)
+      const question = await revisionQuestionOf(session, open)
+      expect(question?.series).toEqual([
+        { number: '201', title: 'Dachdraufsicht', count: 3, newest: { id: 'c', filename: 'c.pdf', index: 'C' } },
+      ])
+      expect(new Set(question?.sheets.map((pair) => `${pair.olderId}<${pair.newerId}`))).toEqual(new Set(['a<b', 'b<c']))
+    })
+
+    it('still asks about A once C replaced B', async () => {
+      shelf(states, { b: linkedTo('c') }, { a: read('b') }, indexes)
+      for (const open of ['a', 'b', 'c']) {
+        const question = await revisionQuestionOf(session, open)
+        expect(question).toMatchObject({ sheets: [{ newerId: 'b', olderId: 'a' }], series: [{ count: 3, newest: { id: 'c' } }] })
+      }
+    })
+
+    it('leaves out a state the person may not open, and does not count it', async () => {
+      shelf(states, {}, chain, indexes)
+      vi.mocked(findDocumentForSession).mockImplementation(async (_session, id) => (id === 'c' ? null : (states.find((row) => row.id === id) ?? null)))
+      const question = await revisionQuestionOf(session, 'a')
+      expect(question).toMatchObject({ sheets: [{ newerId: 'b', olderId: 'a' }], series: [{ count: 2, newest: { id: 'b' } }] })
+      expect(JSON.stringify(question)).not.toContain('c.pdf')
+    })
+
+    it('asks about a pair whose reading clashes alone, and never links it with the others', async () => {
+      shelf([...states, doc('other')], {}, { ...chain, other: read('c', ['title']) }, indexes)
+      expect((await revisionQuestionOf(session, 'a'))?.sheets).not.toContainEqual({ newerId: 'c', olderId: 'other' })
+      expect(await revisionQuestionOf(session, 'other')).toMatchObject({
+        doubts: ['title'],
+        reversible: true,
+        sheets: [{ newerId: 'c', olderId: 'other' }],
+      })
+    })
+
+    it('links the other way round where the person says so', async () => {
+      shelf([doc('x'), doc('y')], {}, { x: read('y', ['order']) })
+      vi.mocked(setRevisionLink).mockResolvedValue({ id: 'x', revision: null, older: { id: 'y', revision: null } })
+      const answer = await answerRevisionQuestion(session, 'x', { older: 'x', answer: 'reversed' }, request)
+      expect(vi.mocked(setRevisionLink).mock.calls.map((call) => call.slice(1, 4))).toEqual([['x', 'y', true]])
+      expect(answer.answered).toEqual([{ newerId: 'x', olderId: 'y' }])
+    })
+
+    it('takes a no for the sheet on the screen only, not for the rest of the upload', async () => {
+      const second = ['p', 'q'].map((id) => doc(id, { uploadBatchId: 'batch-1' }))
+      shelf([...states, ...second], {}, { ...chain, p: read('q') }, indexes)
+      vi.mocked(setRevisionLink).mockImplementation(async (_session, id, older) => ({ id, revision: null, older: { id: older, revision: null } }))
+      expect((await revisionQuestionOf(session, 'a'))?.sheets).toHaveLength(3)
+      await answerRevisionQuestion(session, 'a', { older: 'a', answer: 'no' }, request)
+      expect(vi.mocked(setRevisionLink).mock.calls.map((call) => call.slice(1, 4))).toEqual([
+        ['b', 'a', false],
+        ['c', 'b', false],
+      ])
     })
   })
 

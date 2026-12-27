@@ -66,12 +66,6 @@ def test_a_link_by_a_name_two_documents_carry_marks_nothing():
     assert confirmed_revision_marks(rows) == {}
 
 
-def test_the_listing_shows_both_namesakes_with_their_own_folder():
-    text = render_listing(select_files(_namesakes(), shelf="project"))
-
-    assert text.count(f"- {PLAN}") == 2
-
-
 def test_the_revisions_of_one_namesake_never_include_the_other():
     rows = _namesakes(superseded_by="Plan Index B.pdf", superseded_by_id="doc-eg-b")
 

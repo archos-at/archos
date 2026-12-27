@@ -3,6 +3,7 @@ from __future__ import annotations
 import heapq
 import math
 
+from .circulation_records import OUTSIDE
 from .circulation_records import DoorEdge
 from .circulation_records import DoorGraph
 
@@ -21,7 +22,7 @@ def _search(graph: DoorGraph, start: str, unweighted: bool = False) -> _Search:
     queue: list[tuple[float, int, str]] = [(0.0, 0, start)]
     while queue:
         cost, hops, node = heapq.heappop(queue)
-        if (cost, hops) > best.get(node, (math.inf, 0)):
+        if node == OUTSIDE or (cost, hops) > best.get(node, (math.inf, 0)):
             continue
         _relax(adjacency, node, cost, hops, unweighted, best, came, queue)
     return best, came

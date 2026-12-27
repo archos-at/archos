@@ -4,8 +4,7 @@
  *
  * Dedicated container (frontend image, `node purger/index.js`) that polls the
  * deletion_queue in `app` and hard-deletes soft-deleted entities across all
- * stores after their grace period. See
- * docs/adr/0011-deletion-pipeline.md (the design was never committed).
+ * stores after their grace period. See ADR-0011.
  *
  * Environment:
  *   APP_DATABASE_URL   - `app` Postgres DSN
@@ -185,7 +184,6 @@ function main() {
     eraseConversationTraces: createConversationTraceEraser({ env: process.env }),
     forgetHome: createForgetHome({
       filesUrl: (process.env.FILES_URL || 'http://files:8700').replace(/\/$/, ''),
-      filesToken: process.env.FILES_TOKEN || '',
     }),
   }
 

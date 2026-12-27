@@ -9,6 +9,7 @@ import { suggestionsByFolder } from '@/features/documents/lib/filing-suggestions
 import {
   INTAKE_COMPLETED,
   INTAKE_FILING,
+  INTAKE_READING,
   INTAKE_READY,
   INTAKE_WAITING,
 } from '@/app/dev/_fixtures/project-intake'
@@ -29,10 +30,10 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf',
       acceptedMimeTypes: ['application/pdf'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
+      projectFormats: true,
     },
   }),
 }))
@@ -40,6 +41,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
 const onFiles = vi.fn()
 const onNext = vi.fn()
+const onGoTo = vi.fn()
 
 function Framed(props: FilingStepProps): JSX.Element {
   const footer = useStepFooterChannel()
@@ -73,7 +75,7 @@ function setup(view: IntakeView, props: Partial<FilingStepProps> = {}, client?: 
         onFiles={onFiles}
         onReread={() => undefined}
         onNext={onNext}
-        onGoTo={() => undefined}
+        onGoTo={onGoTo}
         client={used}
         {...props}
       />
@@ -87,7 +89,52 @@ const row = (path: string): HTMLElement => {
   return found
 }
 
+const openTree = () => fireEvent.click(screen.getByRole('button', { name: 'Adjust' }))
+
 const footer = (): HTMLElement => screen.getByTestId('intake-setup-footer')
+
+describe('when the reading of the upload starts', () => {
+  const change = (view: IntakeView, props: Partial<FilingStepProps> = {}) => {
+    onGoTo.mockClear()
+    const { rerender, client } = setup(INTAKE_WAITING, props)
+    rerender(
+      <Framed
+        view={view} projectId={view.projectId} busy={false} canDecide canUpload uploading={false} onDecide={async () => true}
+        onFiles={onFiles} onReread={() => undefined} onNext={onNext} onGoTo={onGoTo} client={client} {...props}
+      />
+    )
+  }
+
+  it('goes on to the reading by itself, where the findings arrive', () => {
+    change(INTAKE_READING)
+    expect(onGoTo).toHaveBeenCalledWith('reading')
+  })
+
+  it('goes on as soon as the files have arrived, before the reading of them starts', () => {
+    change({ ...INTAKE_WAITING, counts: { ...INTAKE_WAITING.counts, unreadDocuments: 4 } })
+    expect(onGoTo).toHaveBeenCalledWith('reading')
+  })
+
+  it('stays when a file failed, so the person sees which', () => {
+    change(INTAKE_READING, { uploadsFailed: true })
+    expect(onGoTo).not.toHaveBeenCalled()
+  })
+
+  it('stays when the person came back to it during a reading', () => {
+    onGoTo.mockClear()
+    setup(INTAKE_READING)
+    expect(onGoTo).not.toHaveBeenCalled()
+  })
+})
+
+describe('going on without documents', () => {
+  it('skips the reading step, which has nothing to read, and asks the questions', () => {
+    setup({ ...INTAKE_WAITING, counts: { ...INTAKE_WAITING.counts, documentsRead: 0, unreadDocuments: 0 } })
+    fireEvent.click(within(footer()).getAllByRole('button', { name: /Ohne Unterlagen weiter|without documents/i })[0]!)
+    expect(onGoTo).toHaveBeenCalledWith('questions')
+    expect(onNext).not.toHaveBeenCalled()
+  })
+})
 
 describe('FilingStep', () => {
   beforeEach(() => {
@@ -95,12 +142,16 @@ describe('FilingStep', () => {
   })
 
   describe('choosing the project folder', () => {
-    it('shows a chosen folder as a tree before anything is sent', async () => {
+    it('says what goes up before anything is sent, and shows the folders on demand', async () => {
       setup(INTAKE_WAITING)
       fireEvent.change(screen.getByTestId('project-upload-folder-input'), { target: { files: FILING_PROJECT_FOLDER } })
 
-      expect(await screen.findByTestId('filing-choice')).toBeInTheDocument()
+      const card = await screen.findByTestId('filing-choice-card')
+      expect(card).toHaveTextContent('Wohnbau Nord')
+      expect(screen.queryByTestId('filing-choice')).toBeNull()
       expect(onFiles).not.toHaveBeenCalled()
+      openTree()
+      expect(screen.getByTestId('filing-choice')).toBeInTheDocument()
       expect(row('Wohnbau Nord/01_Grundlagen')).toHaveTextContent('3 · 4 MB')
     })
 
@@ -116,36 +167,111 @@ describe('FilingStep', () => {
   describe('the tree', () => {
     it('proposes backups, temporary folders and old states out, and says so', async () => {
       setup(INTAKE_WAITING, { initialChoice: FILING_PROJECT_FOLDER })
+      expect(screen.getByTestId('filing-summary')).toHaveTextContent(/files stay here: .*(old states|backups)/)
+      openTree()
       expect(row('Wohnbau Nord/Backup')).toHaveAttribute('data-state', 'out')
       expect(row('Wohnbau Nord/Backup')).toHaveTextContent('backup')
       expect(row('Wohnbau Nord/temp')).toHaveAttribute('data-state', 'out')
       expect(row('Wohnbau Nord/03_Einreichung')).toHaveAttribute('data-state', 'partial')
       expect(screen.getByTestId('filing-choice')).toHaveTextContent('15 of 19')
-      expect(screen.getByTestId('filing-summary')).toHaveTextContent(/old states, backups,? and working copies left out/)
-      expect(await within(footer()).findByRole('button', { name: 'Upload 15 files' })).toBeInTheDocument()
+      expect(await within(footer()).findByRole('button', { name: 'Upload 12 files' })).toBeInTheDocument()
     })
 
     it('uploads only the folders switched on, through the project upload', async () => {
       const user = userEvent.setup()
       setup(INTAKE_WAITING, { initialChoice: FILING_PROJECT_FOLDER })
+      openTree()
       await user.click(within(row('Wohnbau Nord/02_Bestand')).getByRole('checkbox', { name: 'Upload “02_Bestand”' }))
       expect(row('Wohnbau Nord/02_Bestand')).toHaveAttribute('data-state', 'out')
 
-      await user.click(await within(footer()).findByRole('button', { name: 'Upload 13 files' }))
+      await user.click(await within(footer()).findByRole('button', { name: 'Upload 10 files' }))
 
       expect(onFiles).toHaveBeenCalledTimes(1)
       const sent = (onFiles.mock.calls[0]?.[0] as File[]).map((file) => file.webkitRelativePath)
       expect(sent).toHaveLength(13)
       expect(sent.some((path) => path.includes('/02_Bestand/') || path.includes('/Backup/') || path.includes('/_alt/'))).toBe(false)
-      expect(screen.queryByTestId('filing-choice')).toBeNull()
-      expect(screen.getByTestId('filing-sent')).toBeInTheDocument()
+    })
+
+    it('keeps the choice until the upload runs, so a cancelled dialog loses nothing', async () => {
+      const user = userEvent.setup()
+      const client = fakeFilingClient(FILING_SCREENING, [])
+      const props = { initialChoice: FILING_PROJECT_FOLDER, client }
+      const { rerender } = setup(INTAKE_WAITING, props, client)
+      const framed = (uploading: boolean) => (
+        <Framed
+          view={INTAKE_WAITING} projectId={INTAKE_WAITING.projectId} busy={false} canDecide canUpload uploading={uploading}
+          onDecide={async () => true} onFiles={onFiles} onReread={() => undefined} onNext={onNext} onGoTo={onGoTo} {...props}
+        />
+      )
+      await user.click(await within(footer()).findByRole('button', { name: 'Upload 12 files' }))
+      rerender(framed(false))
+      expect(screen.getByTestId('filing-choice-card')).toBeInTheDocument()
+      rerender(framed(true))
+      expect(screen.queryByTestId('filing-choice-card')).toBeNull()
+      expect(screen.getByTestId('filing-uploading')).toBeInTheDocument()
+    })
+
+    it('takes a folder dropped before the step was open', async () => {
+      const onFolderTaken = vi.fn()
+      setup(INTAKE_WAITING, { folder: FILING_PROJECT_FOLDER, onFolderTaken })
+      expect(await screen.findByTestId('filing-choice-card')).toBeInTheDocument()
+      expect(onFolderTaken).toHaveBeenCalled()
+      expect(onFiles).not.toHaveBeenCalled()
+    })
+
+    it('says which files are kept without being read, and how a drawing can be read', () => {
+      const pathed = (path: string): File => {
+        const file = new File(['x'], path.split('/').pop()!)
+        Object.defineProperty(file, 'webkitRelativePath', { value: path })
+        return file
+      }
+      setup(INTAKE_WAITING, { initialChoice: ['Haus/EG.pdf', 'Haus/EG.dwg', 'Haus/Post/Anfrage.eml', 'Haus/film.mov'].map(pathed) })
+      expect(screen.getByTestId('filing-uploading-count')).toHaveTextContent('3 files will be uploaded')
+      expect(screen.getByTestId('filing-summary')).toHaveTextContent('1 file stays here')
+      const note = screen.getByTestId('filing-unread-note')
+      expect(note).toHaveTextContent('1 CAD drawing (.dwg) and 1 e-mail (.eml, .msg)')
+      expect(note).toHaveTextContent('as DXF or PDF too')
+    })
+
+    describe('a folder with e-mails', () => {
+      const mail = (): File => {
+        const file = new File(['x'], 'Anfrage.eml')
+        Object.defineProperty(file, 'webkitRelativePath', { value: 'Haus/Post/Anfrage.eml' })
+        return file
+      }
+      const send = async (): Promise<void> => {
+        const button = await screen.findByRole('button', { name: /Upload 1 file/ })
+        await vi.waitFor(() => expect(button).toBeEnabled())
+        fireEvent.click(button)
+      }
+
+      it('keeps them with the uploader and the leads unless the person says otherwise', async () => {
+        const file = mail()
+        setup(INTAKE_WAITING, { initialChoice: [file] })
+        expect(screen.getByRole('radio', { name: /Only me and the project leads/ })).toBeChecked()
+        await send()
+        expect(onFiles).toHaveBeenCalledWith([file])
+      })
+
+      it('hands the answer on with the upload', async () => {
+        const file = mail()
+        setup(INTAKE_WAITING, { initialChoice: [file] })
+        fireEvent.click(screen.getByRole('radio', { name: /Everyone in the project/ }))
+        await send()
+        expect(onFiles).toHaveBeenCalledWith([file], expect.objectContaining({ mailsReleased: true }))
+      })
+    })
+
+    it('asks nothing about e-mails when there are none', () => {
+      setup(INTAKE_WAITING, { initialChoice: FILING_PROJECT_FOLDER })
+      expect(screen.queryByTestId('filing-mail-question')).toBeNull()
     })
 
     it('discards a choice without sending anything', async () => {
       const user = userEvent.setup()
       setup(INTAKE_WAITING, { initialChoice: FILING_PROJECT_FOLDER })
       await user.click(screen.getByRole('button', { name: 'Choose another folder' }))
-      expect(screen.queryByTestId('filing-choice')).toBeNull()
+      expect(screen.queryByTestId('filing-choice-card')).toBeNull()
       expect(screen.getByTestId('intake-upload-zone')).toBeInTheDocument()
       expect(onFiles).not.toHaveBeenCalled()
     })
@@ -154,6 +280,7 @@ describe('FilingStep', () => {
   describe('sensitive data', () => {
     it("names what the office's list keeps on the server of the choice, and where", async () => {
       setup(INTAKE_WAITING, { initialChoice: FILING_PROJECT_FOLDER })
+      openTree()
       expect(await screen.findByTestId('filing-held')).toHaveTextContent('3 files stay on the server')
       expect(screen.getByTestId('filing-screening')).toHaveTextContent('Matches for “Honorar” and “Vertrag”')
       expect(row('Wohnbau Nord/07_Honorare')).toHaveTextContent('2 stay here')
@@ -165,6 +292,7 @@ describe('FilingStep', () => {
       const client = fakeFilingClient(FILING_SCREENING, [])
       const save = vi.spyOn(client, 'saveScreening')
       setup(INTAKE_WAITING, { initialChoice: FILING_PROJECT_FOLDER }, client)
+      openTree()
 
       await user.click(await screen.findByRole('button', { name: 'Adjust for this project' }))
       const editor = await screen.findByTestId('filing-screening-editor')
@@ -181,6 +309,7 @@ describe('FilingStep', () => {
     it('shows the list without a way to change it to a member who does not manage the project', async () => {
       const user = userEvent.setup()
       setup(INTAKE_WAITING, { initialChoice: FILING_PROJECT_FOLDER }, fakeFilingClient(FILING_SCREENING_READONLY, []))
+      openTree()
       expect(await screen.findByText('Only someone who manages the project can change its list.')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Adjust for this project' })).toBeNull()
       await user.click(screen.getByRole('button', { name: 'See who opens what' }))
@@ -203,6 +332,7 @@ describe('FilingStep', () => {
       const client = fakeFilingClient(FILING_SCREENING, [])
       const ensure = vi.spyOn(client, 'ensureFolder')
       setup(INTAKE_WAITING, { initialChoice: FILING_PROJECT_FOLDER }, client)
+      openTree()
 
       expect(screen.getByTestId('filing-access-summary')).toHaveTextContent('Everyone in the project sees every folder')
       await user.click(await screen.findByRole('button', { name: 'Restrict a folder' }))

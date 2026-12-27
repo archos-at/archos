@@ -57,6 +57,7 @@ logger = logging.getLogger(__name__)
 DOOR_LOOKS_PER_CALL = 1
 
 LOOK_BUDGET_KEY = "look_budget"
+REFUSED = "Error: "
 
 GROUNDING_KEY = "grounding"
 
@@ -401,6 +402,8 @@ async def _run_tool(name: str, call: ToolCall, request: Request) -> dict[str, An
             logger.exception("Read tool %s failed for user %s", name, context.user_id)
             raise HTTPException(status_code=502, detail={"error": "tool_failed", "tool": name}) from exc
         sources = _sources(result, recorded.facts.hits)
+        if not sources and isinstance(result, str) and result.startswith(REFUSED):
+            raise HTTPException(status_code=422, detail=result.removeprefix(REFUSED))
         records = recorded.records()
         spent = _looks_spent(call.look_budget)
         grounding = _grounding(result)

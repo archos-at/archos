@@ -1,7 +1,6 @@
 import * as k8s from "@pulumi/kubernetes";
 import type * as pulumi from "@pulumi/pulumi";
 import type { DeployConfig } from "../config";
-import { secretChecksum, secretChecksumAnnotations } from "../platform/rollout";
 
 export const WEB_MAIL_SECRET = "web-mail"; // pragma: allowlist secret
 
@@ -30,14 +29,12 @@ export function webMailEnv(cfg: DeployConfig): k8s.types.input.core.v1.EnvVar[] 
   ];
 }
 
-export function webMailPodAnnotations(cfg: DeployConfig): Record<string, pulumi.Input<string>> {
+export function webMailSecretValues(cfg: DeployConfig): Record<string, string | pulumi.Output<string>> {
   const { smtp, attioApiKey } = cfg.websiteMail;
   if (!smtp && !attioApiKey) return {};
-  return secretChecksumAnnotations(
-    secretChecksum({
-      SMTP_USER: smtp?.user ?? "",
-      SMTP_PASSWORD: smtp?.password ?? "",
-      ATTIO_API_KEY: attioApiKey ?? "",
-    }),
-  );
+  return {
+    SMTP_USER: smtp?.user ?? "",
+    SMTP_PASSWORD: smtp?.password ?? "",
+    ATTIO_API_KEY: attioApiKey ?? "",
+  };
 }

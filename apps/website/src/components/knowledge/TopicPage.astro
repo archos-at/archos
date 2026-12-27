@@ -1,0 +1,76 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import CTABand from '../CTABand.astro';
+import FAQ from '../FAQ.astro';
+import { navigation } from '../../i18n/nav';
+import copy from '../../i18n/pages/knowledge';
+import { topicPath, type Topic } from '../../i18n/knowledge-paths';
+import { localePath, type Locale } from '../../i18n/paths';
+import identity, { withName } from '../../lib/identity';
+import { topicShareCardPath } from '../../lib/share-card-path';
+import { definedTerm, topicPage } from '../../lib/structured-data';
+import { topicCopy, topicEntry } from '../../lib/topics';
+import TopicBlocks from './TopicBlocks.astro';
+import TopicLinks from './TopicLinks.astro';
+import TopicSources from './TopicSources.astro';
+
+interface Props {
+  locale: Locale;
+  topic: Topic;
+}
+
+const { locale, topic } = Astro.props;
+const entry = topicEntry(topic);
+const page = topicCopy(topic, locale);
+const c = withName(copy[locale]);
+const nav = navigation(locale);
+const site = Astro.site ?? new URL(`https://${identity.domain}`);
+const path = topicPath(topic, locale);
+const isTerm = topic.startsWith('glossary/');
+const hub = isTerm ? { name: c.glossary, path: localePath('glossary', locale) } : { name: c.buildingLaw, path: localePath('buildingLaw', locale) };
+const image = { path: topicShareCardPath(topic, locale), alt: page.heading };
+const graph = [
+  topicPage(site, { locale, path, name: page.heading, description: page.answer, checked: entry.checked, sources: entry.sources, image: image.path, about: isTerm }),
+  ...(isTerm ? [definedTerm(site, { locale, path, name: page.name, description: page.answer, set: hub })] : []),
+];
+const buildingLaw = { label: c.buildingLaw, href: localePath('buildingLaw', locale), key: 'buildingLaw' };
+---
+
+<BaseLayout locale={locale} title={page.title} description={page.description} crumbs={[hub]} faq={page.faq} graph={graph} image={image} markdown={path.replace(/\/$/, '.md')}>
+  <article>
+    <header class="ui-container topic-head">
+      <p class="body topic-hub"><a class="ui-link" href={hub.path}>{hub.name}</a></p>
+      <h1 class="display-xl">{page.heading}</h1>
+      <p class="lead topic-answer">{page.answer}</p>
+    </header>
+    <slot name="drawing" />
+    <slot name="facts" />
+    <div class="ui-container topic-body">
+      <TopicBlocks locale={locale} blocks={page.blocks} sources={entry.sources} />
+      <TopicSources locale={locale} checked={entry.checked} sources={entry.sources} product={page.product} />
+    </div>
+  </article>
+  {page.faq.length > 0 && (
+    <section class="ui-container page-section">
+      <FAQ title={c.faq} items={page.faq} />
+    </section>
+  )}
+  <section class="ui-container page-section">
+    <TopicLinks locale={locale} topics={entry.related} />
+  </section>
+  <section class="ui-container page-section">
+    <CTABand title={c.cta.title} text={c.cta.text} primary={nav.demo} secondary={buildingLaw} area="topic_cta" />
+  </section>
+</BaseLayout>
+
+<style>
+  .topic-head { padding-top: var(--space-24); padding-bottom: var(--space-16); }
+  .topic-hub { margin: 0; }
+  .topic-head h1 { margin: var(--space-6) 0 0; max-width: 16ch; }
+  .topic-answer { margin: var(--space-8) 0 0; max-width: 760px; }
+  .topic-body { padding-top: var(--space-16); }
+  @media (max-width: 767px) {
+    .topic-head { padding-top: var(--space-12); padding-bottom: var(--space-8); }
+    .topic-body { padding-top: var(--space-8); }
+  }
+</style>

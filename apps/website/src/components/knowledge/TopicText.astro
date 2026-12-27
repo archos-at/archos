@@ -1,0 +1,14 @@
+---
+import type { Locale } from '../../i18n/paths';
+import { textParts } from '../../lib/knowledge';
+import { targetPath } from '../../lib/knowledge-links';
+
+interface Props {
+  locale: Locale;
+  text: string;
+}
+
+const { locale, text } = Astro.props;
+---
+
+{textParts(text).map((part) => (typeof part === 'string' ? part : <a class="ui-link" href={targetPath(part.target, locale)}>{part.text}</a>))}

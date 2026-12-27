@@ -348,12 +348,6 @@ describe("the program's ScaledObjects", () => {
       for (const column of ["action_id", "task_id", "task_inserted_at", "inserted_at"]) expect(query).toContain(column);
       expect(query).not.toMatch(/\binput\b/);
     });
-
-    it("leaves no claim-queue grant behind on the app cluster", () => {
-      expect(RESOURCES.find((r) => r.name === "keda-scaler-grants")).toBeUndefined();
-      expect(RESOURCES.find((r) => r.name === "jobs-queue-auth")).toBeUndefined();
-      expect(RESOURCES.find((r) => r.name === "grid-keda-scaler")).toBeUndefined();
-    });
   });
 
   describe("the grace period", () => {

@@ -1,3 +1,4 @@
+// @disk-inputs: ../../ci/german_stems.json
 /**
  * @vitest-environment node
  */
@@ -17,7 +18,7 @@ const GERMAN_WORDS: ReadonlyArray<readonly [RegExp, string]> = [
   [/basiswissen/i, 'chat.sourceTabs.shelves.base'],
   [/baurecht/i, 'chat.sourceTabs.law'],
   [/modellmessung/i, 'chat.sourceTabs.model'],
-  [/e-mail-eingang/i, 'files.inboundMail.open'],
+  [/e-mail-eingang/i, 'inboundMail.title'],
   [/postfach/i, 'collaboration.inbox.title'],
   [/gedächtnis/i, 'personalMemory.title'],
   [/aufgabe/i, 'chat.cards.taskCreated.eyebrow'],
@@ -31,10 +32,8 @@ const GERMAN_WORDS: ReadonlyArray<readonly [RegExp, string]> = [
   [/plannummer/i, 'search.filters.planNumber'],
   [/ausgabe/i, 'baseKnowledge.column.edition'],
   [/richtlinie/i, 'baseKnowledge.kind.guideline'],
-  [/prüfbuch/i, 'bim.tabs.complianceNeedsProjectDescription'],
   [/nachweis/i, 'bim.compliance.disclaimer'],
-  [/hauptnutzung/i, 'bim.profile.key.main_use'],
-  [/fluchtniveau/i, 'bim.profile.key.escape_level'],
+  [/fluchtniveau/i, 'bim.profile.key.escape_level_m'],
   [/hochhaus/i, 'intakeProfileStep.class.highRise'],
   [/bundesland/i, 'projects.form.site.federalStateLabel'],
   [/balkon/i, 'chat.cards.schematics.guardrail.context.balcony'],

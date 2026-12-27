@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { documentNameMatchKey } from './name-match'
 import { nextFreeDocumentName } from './next-free-name'

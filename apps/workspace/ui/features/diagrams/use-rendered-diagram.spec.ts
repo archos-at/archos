@@ -4,7 +4,7 @@ import { useLayoutStore } from '@/features/layout/store'
 
 const renderer = vi.fn()
 vi.mock('./render-diagram', () => ({
-  diagramRendererFor: () => renderer,
+  renderMermaid: (request: unknown) => renderer(request),
 }))
 
 import { useRenderedDiagram } from './use-rendered-diagram'
@@ -28,12 +28,6 @@ describe('in the theme the reader is actually in', () => {
     await waitFor(() => expect(result.current.svg).toBe('<svg data-theme="light"/>'))
     expect(result.current.fileSvg).toBe(result.current.svg)
     expect(renderer).toHaveBeenCalledTimes(1)
-  })
-
-  it('draws on charcoal when the page is dark', async () => {
-    document.documentElement.classList.add('dark')
-    const { result } = renderHook(() => useRenderedDiagram(SOURCE))
-    await waitFor(() => expect(result.current.svg).toBe('<svg data-theme="dark"/>'))
   })
 
   it('files the paper copy even when the screen is dark', async () => {

@@ -223,9 +223,10 @@ export async function buildMemoryDigests(
   const omitted = candidates.length - selected.length
   const { digest, kept } = await formatAdmittedDigest(selected, omitted, options.admitRestricted, shelf)
 
-  if (queryText) void markMemoryRecalled(kept.map((item) => item.id))
+  const printed = printedItems(kept, digest)
+  if (queryText) void markMemoryRecalled(printed.map((item) => item.id))
 
-  const beyond = printedItems(kept, digest).filter((item) => !standing.shown.has(item.id))
+  const beyond = printed.filter((item) => !standing.shown.has(item.id))
   return {
     ranked: digest,
     standingProject: standing.project,

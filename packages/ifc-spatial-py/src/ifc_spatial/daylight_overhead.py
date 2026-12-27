@@ -54,8 +54,8 @@ def _overhead(model: SpatialModel, global_id: str, upward: bool, samples: int) -
                 what="kein Rasterpunkt lag über bzw. unter diesem Bauteil",
                 remedy=(
                     f"Das Raster von {samples}×{samples} Punkten über der Hüllbox hat das Bauteil selbst nicht "
-                    f"getroffen — es ist dafür zu schmal oder zu zerklüftet. {direction}() mit einem höheren "
-                    "samples-Wert aufrufen."
+                    "getroffen — es ist dafür zu schmal oder zu zerklüftet. Den Abstand zu einem bestimmten "
+                    "anderen Bauteil misst clearance()."
                 ),
                 elements=[global_id],
             ),
@@ -144,9 +144,8 @@ def _overhead_caveat(word: str, tested: int, samples: int, result: list[dict[str
         "Dach liegen die beiden weit auseinander; `samples` sagt, über wie vielen Punkten es steht. "
         "Ein Abstand von 0 heißt Berührung oder Durchdringung: der Strahl startete bereits in diesem Körper. "
         "Möblierung (IfcFurnishingElement, IfcFurniture) und Luftkörper (IfcSpace, IfcOpeningElement) sind "
-        "ausgenommen — ein unbefiltertes Raster über der Bodenplatte dieses Modells meldet sonst eine Couch "
-        "in 0,135 m als das, was über dem Boden liegt. Ein Raster kann ein schmales Bauteil zwischen zwei "
-        "Punkten verfehlen; die Liste ist damit keine Vollständigkeitsaussage."
+        "ausgenommen — sonst stünde hier das nächste Möbel statt des nächsten Bauteils. Ein Raster "
+        "kann ein schmales Bauteil zwischen zwei Punkten verfehlen; die Liste ist damit keine Vollständigkeitsaussage."
     )
     if not result:
         caveat += (

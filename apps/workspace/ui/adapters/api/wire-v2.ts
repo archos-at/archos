@@ -12,15 +12,7 @@ import {
   wireEventSchema,
 } from './wire-v2.generated'
 
-export {
-  answerSnapshotSchema,
-  clientMessageSchema,
-  helloSchema,
-  keyedCardSchema,
-  traceLaneSchema,
-  turnResultSchema,
-  wireEventSchema,
-} from './wire-v2.generated'
+export { clientMessageSchema, helloSchema, wireEventSchema } from './wire-v2.generated'
 
 export const WIRE_VERSION = 2
 
@@ -41,12 +33,9 @@ export type WireFocusElement = z.input<typeof focusElementSchema>
 export type WireFocusPassage = z.input<typeof focusPassageSchema>
 export type ShownAnswer = z.input<typeof shownAnswerSchema>
 
-export type WireEventType = WireEvent['type']
 export type CustomEvent = Extract<WireEvent, { type: 'CUSTOM' }>
-export type CustomEventName = CustomEvent['name']
 export type StepEvent = Extract<WireEvent, { type: 'STEP_STARTED' | 'STEP_FINISHED' }>
 export type Step = StepEvent['step']
-export type StepKind = Step['kind']
 export type TurnResult = Extract<WireEvent, { type: 'RUN_FINISHED' }>['result']
 
 const [byType, byName] = wireEventSchema.options

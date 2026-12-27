@@ -52,6 +52,11 @@ _SAME_NAME = (
     "otherwise ask for another `title` or `folder`."
 )
 
+_FILING_UNKNOWN = (
+    "Error filing: {error}. It may have been filed all the same: read the project's documents before you say so, and "
+    "tell the user that the draft is in the working directory."
+)
+
 _CALL_FAILED = "Error filing: {error}. Nothing was filed; tell the user that the draft is in the working directory."
 
 
@@ -96,6 +101,8 @@ def _failure(result: ToolResult) -> str:
         return _unknown_folder(details)
     if reason == "same-name":
         return _SAME_NAME
+    if result.failed_on_server:
+        return _FILING_UNKNOWN.format(error=result.reason)
     return _CALL_FAILED.format(error=result.reason)
 
 
@@ -114,7 +121,7 @@ def _checked_path(raw: object) -> str:
         )
     if not path.lower().endswith(".md") and file_content_type(path) is None:
         _refuse(
-            f"Error: `{path}` cannot be filed: only Markdown drafts and .docx, .xlsx, .pptx, .pdf, .svg or .png "
+            f"Error: `{path}` cannot be filed: only Markdown drafts and .docx, .xlsx, .pptx, .pdf, .svg, .png or .dxf "
             "files go into the project. Convert it with execute first (a CSV into .xlsx, for example)."
         )
     return path

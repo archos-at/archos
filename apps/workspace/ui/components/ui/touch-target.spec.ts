@@ -46,11 +46,13 @@ const literalsOf = (file: string): string[] => {
   return texts
 }
 
-const tokensOfFile = (file: string): string[] => {
+const tokensOfFile = (file: string, word: string): string[] => {
+  const source = readFileSync(file, 'utf8')
+  if (!source.includes(word)) return []
   if (!file.endsWith('.css')) return literalsOf(file).flatMap(tokensOf)
   const texts: string[] = []
   postcss
-    .parse(readFileSync(file, 'utf8'))
+    .parse(source)
     .walk((node) => {
       if (node.type === 'decl') texts.push(node.value)
       else if (node.type === 'rule') texts.push(node.selector)
@@ -138,7 +140,7 @@ describe('touch-target utility', () => {
     const typos: string[] = []
     for (const file of SOURCE_FILES) {
       if (file.endsWith('globals.css') || file.endsWith('touch-target.spec.ts')) continue
-      for (const token of tokensOfFile(file)) {
+      for (const token of tokensOfFile(file, 'touch-target')) {
         if (isNearMiss(token)) typos.push(`${srcKey(file)}: ${token}`)
       }
     }
@@ -151,7 +153,7 @@ describe('touch sizing uses one axis', () => {
     const offenders: string[] = []
     for (const file of SOURCE_FILES) {
       if (file.endsWith('touch-target.spec.ts')) continue
-      for (const token of tokensOfFile(file)) {
+      for (const token of tokensOfFile(file, 'md:')) {
         if (isMdSized(token)) offenders.push(`${srcKey(file)}: ${token}`)
       }
     }

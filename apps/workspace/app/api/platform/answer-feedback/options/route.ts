@@ -1,24 +1,14 @@
 import { NextResponse } from 'next/server'
-import { ForbiddenError } from '@/lib/api/errors'
-import { apiRoute } from '@/lib/api/handler'
-import { PlatformAccessDeniedError } from '@/lib/authz/platform'
+import { platformApiRoute } from '@/lib/api/platform-handler'
+import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { requireFeedbackQuery } from '@/lib/feedback/query'
 import { getAnswerFeedbackFilterOptions } from '@/lib/feedback/export-service'
 
-export const GET = apiRoute(
+export const GET = platformApiRoute(
   async ({ request, session }) => {
     const query = requireFeedbackQuery(new URL(request.url).searchParams)
-    try {
-      const options = await getAnswerFeedbackFilterOptions(session, query)
-      return NextResponse.json(options, { headers: { 'Cache-Control': 'no-store' } })
-    } catch (error) {
-      if (error instanceof PlatformAccessDeniedError) throw new ForbiddenError()
-      throw error
-    }
+    const options = await getAnswerFeedbackFilterOptions(session, query)
+    return NextResponse.json(options, { headers: { 'Cache-Control': 'no-store' } })
   },
-  {
-    authz: {
-      enforcedBy: 'getAnswerFeedbackFilterOptions (requirePlatformPermission platform:organizations:view)',
-    },
-  }
+  { permission: PLATFORM_PERMISSIONS.organizationsView }
 )

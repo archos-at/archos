@@ -5,7 +5,8 @@ import { roomEventSchema, type RoomPeer } from '@/lib/annotations/room-types'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import type { RoomPeerState } from '../../hooks/use-document-room'
-import { agentForShort, ReviewPageLayer } from './review-page-layer'
+import { agentForShort } from '../../lib/review-peer-state'
+import { ReviewPageLayer } from './review-page-layer'
 import { ReviewPanel } from './review-panel'
 import { ballGroups, restingFocus } from '../../lib/review-balls'
 import { ThreadCard } from './thread-card'
@@ -44,7 +45,7 @@ function reviewWith(peers: RoomPeerState[]): DocumentReview {
     sendCursor: () => {},
     sendDraft: () => {},
   }
-  const agent: Partial<DocumentReview['piloti']> = { asks: [], openId: null, compose: () => 'ask_1', open: () => {} }
+  const agent: Partial<DocumentReview['agent']> = { asks: [], openId: null, compose: () => 'ask_1', open: () => {} }
   const review: Partial<DocumentReview> = {
     annotations: [],
     tool: 'select',
@@ -53,7 +54,7 @@ function reviewWith(peers: RoomPeerState[]): DocumentReview {
     hoveredId: null,
     focus: null,
     room: room as DocumentReview['room'],
-    piloti: agent as DocumentReview['piloti'],
+    agent: agent as DocumentReview['agent'],
     select: () => {},
     setDraft: () => {},
     hover: () => {},
@@ -187,7 +188,7 @@ function reviewOf(annotations: AnnotationView[]): DocumentReview {
     load: 'ready',
     documentId: 'doc_1',
     agentWakes: false,
-    piloti: { asks: [], dismiss: () => {}, available: false } as unknown as DocumentReview['piloti'],
+    agent: { asks: [], dismiss: () => {}, available: false } as unknown as DocumentReview['agent'],
     select: () => {},
     revision: null,
     carried: [],

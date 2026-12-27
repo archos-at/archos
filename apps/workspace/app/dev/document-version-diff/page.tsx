@@ -76,7 +76,7 @@ export default function DocumentVersionDiffDevPage(): JSX.Element {
     notFound()
   }
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main
         className="bg-background mx-auto max-w-3xl space-y-6 p-6"
         data-testid="document-version-diff-preview"

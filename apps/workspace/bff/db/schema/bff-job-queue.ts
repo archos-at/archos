@@ -23,10 +23,5 @@ export const bffJobQueue = pgTable('bff_job_queue', {
   deadAt: timestamp('dead_at', { withTimezone: true }),
 })
 
-export const bffJobLaneTurns = pgTable('bff_job_lane_turns', {
-  lane: text('lane').primaryKey(),
-  lastClaimedAt: timestamp('last_claimed_at', { withTimezone: true }),
-})
-
 export type BffJobRow = typeof bffJobQueue.$inferSelect
 export type NewBffJobRow = typeof bffJobQueue.$inferInsert

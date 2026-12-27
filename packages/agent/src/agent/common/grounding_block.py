@@ -27,8 +27,8 @@ from agent.common.source_records import SourceRevision
 from agent.common.source_records import SourceVersion
 from agent.common.turn_status import current_retrieval_round
 from agent.common.turn_status import emit_step
-from agent.common.wire_v2 import SourcesStep
-from agent.common.wire_v2 import TraceLane
+from agent.common.wire_steps import SourcesStep
+from agent.common.wire_steps import TraceLane
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +63,7 @@ class GroundingHit(BaseModel):
     status_note: str | None
     body: str
     body_truncated: bool = False
+    read_on: str | None = None
     project: SourceProject | None = None
     regions: tuple[SourceRegion, ...] = ()
     page_end: int | None = None
@@ -99,8 +100,8 @@ class GroundingBlock(BaseModel):
 COVERAGE_GAP_LABEL = "Coverage: insufficient —"
 
 COVERAGE_GAP_NOTE = (
-    "No passage here states what was asked: say so and what you searched. That is not „Nicht geregelt“; "
-    "the rule may sit in a source this search does not cover."
+    "Open a place listed here that fits before you conclude anything. If none states what was asked, say so and what "
+    "you searched. That is not „Nicht geregelt“; the rule may sit in a source this search does not cover."
 )
 
 

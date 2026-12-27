@@ -110,13 +110,8 @@ export function langfuseOtlpBasicAuth(cfg: DeployConfig): pulumi.Output<string> 
 }
 
 export interface Langfuse {
-  web: k8s.apps.v1.Deployment;
-  worker: k8s.apps.v1.Deployment;
   webService: k8s.core.v1.Service;
   secret: k8s.core.v1.Secret;
-  route: k8s.apiextensions.CustomResource;
-  securityPolicy: k8s.apiextensions.CustomResource;
-  otlpTracesEndpoint: pulumi.Output<string>;
 }
 
 export interface LangfuseInputs {
@@ -345,7 +340,7 @@ export function installLangfuse(
   );
 
   const workerLabels = commonLabels(LANGFUSE.worker);
-  const worker = new k8s.apps.v1.Deployment(
+  new k8s.apps.v1.Deployment(
     LANGFUSE.worker,
     {
       metadata: { name: LANGFUSE.worker, namespace, labels: workerLabels },
@@ -426,7 +421,7 @@ export function installLangfuse(
     { provider, dependsOn: webService },
   );
 
-  const securityPolicy = new k8s.apiextensions.CustomResource(
+  new k8s.apiextensions.CustomResource(
     logicalName("grid-langfuse-security-policy"),
     {
       apiVersion: "gateway.envoyproxy.io/v1alpha1",
@@ -442,13 +437,5 @@ export function installLangfuse(
     { provider, dependsOn: [route, secret] },
   );
 
-  return {
-    web,
-    worker,
-    webService,
-    secret,
-    route,
-    securityPolicy,
-    otlpTracesEndpoint: pulumi.output(langfuseOtlpTracesEndpoint()),
-  };
+  return { webService, secret };
 }

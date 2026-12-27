@@ -16,6 +16,7 @@ import {
 let pathname = TOUR_HOME
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname,
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
 }))
 
@@ -31,12 +32,8 @@ vi.mock('next/link', () => ({
   ),
 }))
 
-vi.mock('@/hooks/use-last-project-section', () => ({
-  useRecordProjectSection: () => {},
-  pruneProjectSections: () => {},
-}))
 vi.mock('@/features/collaboration/hooks/use-inbox', () => ({
-  useInboxBadge: () => ({ pending: 0, connected: true, refresh: () => {} }),
+  useInboxBadge: () => ({ pending: 0, unread: 0 }),
 }))
 vi.mock('@/adapters/auth/use-auth', () => ({ useAuth: () => ({ user: null, signOut: vi.fn() }) }))
 vi.mock('@/components/brand/logo', () => ({ Logo: () => <span>wordmark</span> }))
@@ -74,9 +71,6 @@ function shell(tour: TourId, reader: Omit<TourReader, 'phone'>): void {
         organizationName="Musterarchitektur"
         canAccessOfficeShelf={reader.canAccessOfficeShelf}
         canAccessInbox={reader.canAccessInbox}
-        canManageOrganization={reader.canManageOrganization}
-        canViewOrganization
-        showModels={false}
         showAutomation={false}
       />
     </>,

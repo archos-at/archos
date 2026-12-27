@@ -1,6 +1,6 @@
 import type { LaterIndex, SheetEntry } from './sheet-wire'
 
-const MIN_KEY_CHARS = 3
+const MIN_REVISION_KEY_CHARS = 3
 
 export function drawingKey(number: string | null | undefined): string | null {
   if (!number) return null
@@ -8,7 +8,12 @@ export function drawingKey(number: string | null | undefined): string | null {
     .normalize('NFKC')
     .toLocaleLowerCase('de')
     .replace(/[^0-9a-zäöüß]/g, '')
-  return key.length >= MIN_KEY_CHARS && /\d/.test(key) ? key : null
+  return /\d/.test(key) ? key : null
+}
+
+function revisionKey(number: string | null): string | null {
+  const key = drawingKey(number)
+  return key && key.length >= MIN_REVISION_KEY_CHARS ? key : null
 }
 
 type Rank = { kind: 'letter' | 'number'; value: number }
@@ -27,11 +32,11 @@ function laterThan(rank: Rank, other: Rank): boolean {
 export function withLaterIndexes(sheets: readonly Omit<SheetEntry, 'laterIndex'>[]): SheetEntry[] {
   const byKey = new Map<string, Omit<SheetEntry, 'laterIndex'>[]>()
   for (const sheet of sheets) {
-    const key = drawingKey(sheet.drawingNumber)
+    const key = revisionKey(sheet.drawingNumber)
     if (key && revisionRank(sheet.revisionIndex)) byKey.set(key, [...(byKey.get(key) ?? []), sheet])
   }
   return sheets.map((sheet) => {
-    const key = drawingKey(sheet.drawingNumber)
+    const key = revisionKey(sheet.drawingNumber)
     const rank = revisionRank(sheet.revisionIndex)
     let later: LaterIndex | null = null
     let laterRank: Rank | null = null

@@ -1,5 +1,5 @@
 // AUTO-GENERATED from configs/subprocessors/*.yaml — do not edit; run
-// `.venv/bin/python scripts/generate_subprocessor_pages.py`. Strings may hold
+// `.venv/bin/python scripts/generate/subprocessor_pages.py`. Strings may hold
 // `{productName}`: read them through `withProductName`.
 import type { LegalTable } from '../types'
 
@@ -35,7 +35,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "OpenRouter, Inc.",
           "KI-Gateway für alle Sprachmodell-, Embedding-, Bildmodell- und Transkriptionsanfragen",
-          "Chat-Nachrichten; Dokumentinhalte, die eine Frage braucht (Passagen, bei Bedarf ganze Seiten); beim Einlesen jede Seite eines Dokuments; abgerufene Vorschriften; erzeugte Antworten; Audio von Diktaten und ihr Text, den ein schnelles Modell ausformuliert, mit dem maskierten Entwurf davor",
+          "Chat-Nachrichten; Dokumentinhalte, die eine Frage braucht (Passagen, bei Bedarf ganze Seiten); beim Einlesen jede Seite eines Dokuments; abgerufene Vorschriften; erzeugte Antworten; Audio von Diktaten und ihr Text, den ein schnelles Modell ausformuliert, mit dem maskierten Entwurf davor; aus einem in Archicad geöffneten Modell eine Übersicht und die Angaben, die eine Frage braucht (Bauteile, Räume, Eigenschaften, Maße, bei Bedarf Bilder der Ansicht)",
           "USA (Gateway); vorgelagerter Modellanbieter variiert — siehe Hinweis unten",
           "Standardvertragsklauseln (Art. 46 DSGVO); EU-US Data Privacy Framework, soweit der Anbieter zertifiziert ist",
           "Ja"
@@ -43,7 +43,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "Vorgelagerte KI-Modellanbieter (via OpenRouter, z. B. DeepSeek, OpenAI, Anthropic, Google, Meta, Mistral)",
           "Betrieb des von Ihrer Organisation gewählten KI-Modells",
-          "Gleiche Inhalte wie OpenRouter",
+          "Gleiche Inhalte wie OpenRouter, auch die Angaben aus einem in Archicad geöffneten Modell",
           "Abhängig vom gewählten Modell (auch außerhalb EU/EWR möglich)",
           "Standardvertragsklauseln (Art. 46 DSGVO); EU-US Data Privacy Framework, soweit der Anbieter zertifiziert ist",
           "Jeweils eines, je Organisation gewählt"
@@ -67,10 +67,10 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "PostHog, Inc.",
           "Produktanalyse, Sitzungsaufzeichnung, Fehlererfassung, Betriebsprotokolle (ab Warnstufe), Umfragen, Support",
-          "Nutzer-ID (WorkOS), Organisations-ID und -Name, Rolle, Sprache, Seitenaufrufe, Bedienereignisse, Geräte- und Browserangaben, Fehlerberichte und Betriebsprotokolle (ohne deren Text), maskierte Sitzungsaufzeichnungen, Umfrageantworten und Support-Nachrichten (Text maskiert durch die Inhaltsprüfung Ihrer Organisation); KI-Metadaten und Antwort-Bewertungen aus Langfuse. Keine E-Mail-Adresse, kein Name",
+          "Nutzer-ID (WorkOS), Organisations-ID und -Name, Rolle, Sprache, Seitenaufrufe, Bedienereignisse, Geräte- und Browserangaben, Angaben der Rechner mit Archicad (Betriebssystem, Versionen, Sprache von Archicad, Ausgang einer Installation, Dauer der Aufrufe), Fehlerberichte und Betriebsprotokolle (ohne deren Text), maskierte Sitzungsaufzeichnungen, Umfrageantworten und Support-Nachrichten (Text maskiert durch die Inhaltsprüfung Ihrer Organisation); KI-Metadaten und Antwort-Bewertungen aus Langfuse. Keine E-Mail-Adresse, kein Name",
           "EU (Frankfurt); Konzern mit Sitz in den USA",
           "Speicherung in der EU; Zugriff aus den USA auf Grundlage des EU-US Data Privacy Framework und von Standardvertragsklauseln",
-          "Ja (Produktanalyse, Fehlererfassung); Sitzungsaufzeichnung nur falls vom Betreiber aktiviert, dann für jede Sitzung oder einen eingestellten Anteil; abschaltbar in den Profil-Einstellungen"
+          "Ja (Produktanalyse, Fehlererfassung); Sitzungsaufzeichnung nur falls vom Betreiber aktiviert, dann für jede Sitzung oder einen eingestellten Anteil; abschaltbar in den Profil-Einstellungen; was Rechner mit Archicad melden, legt die IT des Büros fest"
         ],
         [
           "Slack Technologies, LLC",
@@ -83,7 +83,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "Tavily",
           "Websuche für Recherchefragen",
-          "Aus Ihren Fragen abgeleitete (KI-generierte) Suchanfragen",
+          "Aus Ihren Fragen abgeleitete (KI-generierte) Suchanfragen und die Adressen gefundener Seiten, die gelesen werden",
           "USA",
           "Standardvertragsklauseln (Art. 46 DSGVO); EU-US Data Privacy Framework, soweit der Anbieter zertifiziert ist",
           "Ja (für Web-Recherche)"
@@ -127,6 +127,14 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
           "Von Ihrer Organisation bestimmt",
           "Keine Vereinbarung mit uns; Ihre Organisation wählt den Empfänger und schließt den Vertrag mit ihm",
           "Optional (nur falls konfiguriert)"
+        ],
+        [
+          "Dienste, die Sie selbst verbinden (Konnektoren)",
+          "Nur wenn Sie oder Ihre Organisation einen Dienst verbinden und ihn in einem Chat verwenden",
+          "Was {productName} dem Dienst für Ihre Frage übergibt, zum Beispiel Suchbegriffe oder der Text eines Eintrags",
+          "Vom verbundenen Dienst bestimmt",
+          "Keine Vereinbarung mit uns; Sie oder Ihre Organisation wählen den Empfänger und schließen den Vertrag mit ihm",
+          "Optional (nur falls verbunden)"
         ],
         [
           "Google Cloud EMEA Limited (Google Workspace)",
@@ -195,13 +203,14 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
       "Jina AI (Deutschland) — Dokumentauszüge zur Neusortierung von Suchtreffern; derzeit mit keinem Codepfad verbunden.",
       "Weights & Biases (USA) — Evaluierungsläufe; derzeit mit keinem Codepfad verbunden.",
       "LangSmith (LangChain) (USA) — vollständige KI-Eingaben und -Antworten, falls Tracing aktiviert wird.",
-      "Datadog RUM (USA) — Browser-Performance-/Nutzungstelemetrie, falls vom Deployment eingebunden.",
       "Anthropic (direkt, ohne OpenRouter) (USA) — Chat-Nachrichten und Dokumentauszüge, falls ein Modell direkt angebunden wird.",
       "Google Gemini (direkt, ohne OpenRouter) (USA) — Chat-Nachrichten und Dokumentauszüge, falls ein Modell direkt angebunden wird."
     ],
     "publicSources": [
       "Rechtsinformationssystem des Bundes (Bundeskanzleramt, Österreich): Suchbegriffe und Kennungen von Rechtsvorschriften, die aus Ihren Fragen abgeleitet sind",
-      "Bundesamt für Eich- und Vermessungswesen (Österreich): das öffentliche Adressregister wird zweimal im Jahr als Ganzes heruntergeladen und bei uns gespeichert; eine eingegebene Adresse wird nur in unserer Datenbank gesucht und nie an das BEV gesendet"
+      "Bundesamt für Eich- und Vermessungswesen (Österreich): das öffentliche Adressregister wird zweimal im Jahr als Ganzes heruntergeladen und bei uns gespeichert; eine eingegebene Adresse wird nur in unserer Datenbank gesucht und nie an das BEV gesendet",
+      "Öffentliches Verzeichnis der MCP-Server: wird als Ganzes heruntergeladen, stündlich ergänzt und bei uns gespeichert; was Sie im Verzeichnis der Konnektoren suchen, wird nur in unserer Datenbank gesucht. Das Bild eines Dienstes holt unser Server einmal für alle von der öffentlichen Seite des Dienstes, ohne Angaben über Sie",
+      "Majestic Million (CC BY 3.0): die öffentliche Rangliste der bekanntesten Websites wird höchstens einmal in der Woche als Ganzes heruntergeladen, um das Verzeichnis der Konnektoren zu ordnen; übermittelt wird nichts von Ihnen"
     ],
     "build": [
       "GitHub (USA) — Quellcode-Hosting, CI-Pipelines, Sicherheits-Scans.",
@@ -236,7 +245,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "OpenRouter, Inc.",
           "AI gateway for all language-model, embedding, vision-model and transcription requests",
-          "Chat messages; the document content a question needs (passages, and whole pages where needed); every page of a document when it is read in; retrieved regulations; generated answers; dictation audio and its transcript, which a fast model writes up with the masked draft before it",
+          "Chat messages; the document content a question needs (passages, and whole pages where needed); every page of a document when it is read in; retrieved regulations; generated answers; dictation audio and its transcript, which a fast model writes up with the masked draft before it; from a model open in Archicad an overview and the details a question needs (building elements, rooms, properties, dimensions, and pictures of the view where needed)",
           "USA (gateway); upstream model provider varies — see notice below",
           "Standard contractual clauses (Art. 46 GDPR); EU-US Data Privacy Framework where the provider is certified",
           "Yes"
@@ -244,7 +253,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "Upstream AI model providers (via OpenRouter, e.g. DeepSeek, OpenAI, Anthropic, Google, Meta, Mistral)",
           "Operating the AI model selected by your organization",
-          "Same content as OpenRouter receives",
+          "Same content as OpenRouter receives, including the details from a model open in Archicad",
           "Depends on selected model (may be outside EU/EEA)",
           "Standard contractual clauses (Art. 46 GDPR); EU-US Data Privacy Framework where the provider is certified",
           "One at a time, selected per organization"
@@ -268,10 +277,10 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "PostHog, Inc.",
           "Product analytics, session replay, error tracking, operational logs (warning level and above), surveys, support",
-          "User ID (WorkOS), organization ID and name, role, language, page views, interaction events, device and browser details, error reports and operational logs (without their text), masked session recordings, survey answers and support messages (text masked by your organization's content screening); AI metadata and answer ratings from Langfuse. No email address, no name",
+          "User ID (WorkOS), organization ID and name, role, language, page views, interaction events, device and browser details, details of computers with Archicad (operating system, versions, language of Archicad, how an installation ended, call durations), error reports and operational logs (without their text), masked session recordings, survey answers and support messages (text masked by your organization's content screening); AI metadata and answer ratings from Langfuse. No email address, no name",
           "EU (Frankfurt); group headquartered in the USA",
           "Stored in the EU; access from the USA under the EU-US Data Privacy Framework and standard contractual clauses",
-          "Yes (product analytics, error tracking); session replay only if the operator enabled it, then for every session or a configured share; can be switched off in profile settings"
+          "Yes (product analytics, error tracking); session replay only if the operator enabled it, then for every session or a configured share; can be switched off in profile settings; what computers with Archicad report is set by the office's IT"
         ],
         [
           "Slack Technologies, LLC",
@@ -284,7 +293,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "Tavily",
           "Web search for research questions",
-          "Search queries derived from your questions (AI-generated from your prompts)",
+          "Search queries derived from your questions (AI-generated from your prompts), and the addresses of found pages that are read",
           "USA",
           "Standard contractual clauses (Art. 46 GDPR); EU-US Data Privacy Framework where the provider is certified",
           "Yes (for web research)"
@@ -328,6 +337,14 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
           "Chosen by your organization",
           "No agreement with us; your organization chooses the recipient and holds the contract with it",
           "Optional (only if configured)"
+        ],
+        [
+          "Services you connect yourself (connectors)",
+          "Only when you or your organization connect a service and use it in a chat",
+          "What {productName} hands the service for your question, such as search terms or the text of an entry",
+          "Set by the connected service",
+          "No agreement with us; you or your organization choose the recipient and hold the contract with it",
+          "Optional (only if connected)"
         ],
         [
           "Google Cloud EMEA Limited (Google Workspace)",
@@ -396,13 +413,14 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
       "Jina AI (Germany) — document excerpts for re-ranking search hits; not wired to any code path today.",
       "Weights & Biases (USA) — evaluation runs; not wired to any code path today.",
       "LangSmith (LangChain) (USA) — full AI prompts and responses, if tracing is enabled.",
-      "Datadog RUM (USA) — browser performance/usage telemetry, if injected by the deployment.",
       "Anthropic (direct, without OpenRouter) (USA) — chat messages and document excerpts, if a model is connected directly.",
       "Google Gemini (direct, without OpenRouter) (USA) — chat messages and document excerpts, if a model is connected directly."
     ],
     "publicSources": [
       "Federal Legal Information System (Federal Chancellery, Austria): search terms and identifiers of legal provisions derived from your questions",
-      "Federal Office of Metrology and Surveying (Austria): the public address register is downloaded whole twice a year and stored with us; an address you type is looked up in our database only and never sent to the BEV"
+      "Federal Office of Metrology and Surveying (Austria): the public address register is downloaded whole twice a year and stored with us; an address you type is looked up in our database only and never sent to the BEV",
+      "Public registry of MCP servers: downloaded whole, updated every hour and stored with us; what you search for among the connectors is looked up in our database only. Our server fetches the picture of a service once for everybody from its public page, without anything about you",
+      "Majestic Million (CC BY 3.0): the public ranking of the best-known websites is downloaded whole once a week at most, to order the directory of connectors; nothing of yours is sent"
     ],
     "build": [
       "GitHub (USA) — source-code hosting, CI pipelines, security scanning.",
@@ -416,3 +434,9 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
     ]
   }
 }
+
+/** Where the application, its databases, its files and their backups run. */
+export const HOSTED_IN: Record<'de' | 'en', string> = {"de": "Österreich (Wien)", "en": "Austria (Vienna)"}
+
+/** The company every request passes on the platform's key, and the own key routed through it. */
+export const MODEL_GATEWAY: { company: string; seatCountryId: string; credentialProvider: string } = {"company": "OpenRouter, Inc.", "seatCountryId": "US", "credentialProvider": "openrouter"}

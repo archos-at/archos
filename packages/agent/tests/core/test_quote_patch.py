@@ -104,16 +104,6 @@ def test_a_source_whose_name_is_inside_the_cited_one_is_not_cited(cited, other):
     assert select([flagged]) == []
 
 
-def test_the_passage_of_the_cited_source_is_the_one_patched_against():
-    registry = SourceRegistry()
-    registry.add(SourceEntry(citation_key="s_bautg.pdf, p.5", chunk_text=PASSAGE, source_type="knowledge_layer"))
-    answer = f"In Salzburg gilt: „{MISQUOTE}“ [1].\n\n## Quellen\n- [1] s_bautg.pdf, p.5\n"
-
-    [flagged] = verify_quoted_spans(answer, registry)
-
-    assert flagged.nearest is not None and select([flagged]) == [flagged]
-
-
 def test_a_slow_patch_leaves_the_quote_as_it_was(monkeypatch):
     monkeypatch.setattr(quote_patch, "PATCH_TIMEOUT_S", 0.01)
     answer = f"Es gilt: „{MISQUOTE}“ [1]."

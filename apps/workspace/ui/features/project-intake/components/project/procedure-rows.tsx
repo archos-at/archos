@@ -1,15 +1,16 @@
 'use client'
 
-import { useEffect, useState, type JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { toast } from 'sonner'
 import { saveProjectStartMonth } from '@/adapters/api/project-record-client'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
-import { Input } from '@/components/ui/input'
+import { DateInput } from '@/components/ui/date-input'
 import { MonthInput } from '@/components/ui/month-input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useLocale, useTranslations } from '@/i18n'
 import { intakeProjectStepCopy } from '@/i18n/namespaces/intake-project-step'
+import { localCalendarDay } from '@/lib/format'
 import type { IntakeDecision, IntakeView, ProcedureDateView } from '@/lib/project-intake/types'
 import { isMonth, type Month } from '@/lib/projects/month'
 import type { ProjectBasics } from '@/lib/projects/participants-client'
@@ -27,8 +28,6 @@ export interface ProcedureRowsProps {
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
   onRecordChanged: () => void
 }
-
-const todayDay = (): string => new Date().toISOString().slice(0, 10)
 
 export function ProcedureRows({ view, projectId, project, peopleRecord, canDecide, busy, onDecide, onRecordChanged }: ProcedureRowsProps): JSX.Element {
   const t = useTranslations(intakeProjectStepCopy)
@@ -211,8 +210,6 @@ function DateRow({
   const t = useTranslations(intakeProjectStepCopy)
   const { locale } = useLocale()
   const day = shownDay(date)
-  const [draft, setDraft] = useState(day ?? '')
-  useEffect(() => setDraft(day ?? ''), [day])
   const suggested = date.state === 'suggested'
   const inputId = `${testId}-input`
 
@@ -227,27 +224,22 @@ function DateRow({
     )
   }
 
-  const commit = (): void => {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(draft) && draft !== day) onAnswer(draft)
-  }
-
   return (
     <FactRow label={label} data-testid={testId} data-state={date.state}>
       <div className="flex flex-wrap items-center gap-2">
-        <Input
-          id={inputId}
-          type="date"
-          aria-label={label}
-          className="h-8 w-[160px]"
-          value={draft}
-          max={todayDay()}
-          disabled={busy}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={commit}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') commit()
-          }}
-        />
+        <div className="flex max-w-64 flex-col gap-1.5">
+          <DateInput
+            id={inputId}
+            aria-label={label}
+            className="h-8 w-[160px]"
+            value={day ?? ''}
+            max={localCalendarDay()}
+            required
+            disabled={busy}
+            onChange={onAnswer}
+            data-testid={inputId}
+          />
+        </div>
         <UnknownButton data-attr="intake-date-unknown" pressed={date.state === 'unknown'} disabled={busy} onClick={() => onAnswer('unknown')} />
       </div>
       {suggested && (

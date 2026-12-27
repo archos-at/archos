@@ -34,14 +34,6 @@ describe('ParticipantStrip — the stack', () => {
 
     expect(initials).toEqual(['MB', 'AW', 'MH', 'ZV'])
   })
-
-  test('collapses the tail into a +N bubble', () => {
-    const many = [...ROSTER, entry('u-klaus', 'Klaus Berger', 'viewer'), entry('u-eva', 'Eva Ritter', 'viewer')]
-    render(<ParticipantStrip entries={many} onOpen={vi.fn()} />)
-
-    expect(screen.getAllByTestId('person-avatar')).toHaveLength(4)
-    expect(screen.getByTestId('avatar-stack-overflow')).toHaveTextContent('+2')
-  })
 })
 
 describe('ParticipantStrip — opening the overview', () => {

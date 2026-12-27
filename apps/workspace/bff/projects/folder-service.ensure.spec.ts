@@ -27,7 +27,6 @@ vi.mock('@/lib/authz/folder-access', async () => ({
   })),
 }))
 vi.mock('@/lib/authz/folder-access-repository', () => ({
-  listProjectDocumentCollections: vi.fn(async () => []),
 }))
 vi.mock('./collection-placement', () => ({
   placeProjectDocuments: vi.fn(async () => ({ moved: 0, failed: [] })),
@@ -182,6 +181,19 @@ describe('ensureProjectFolderPaths', () => {
     )
 
     expect(result).toEqual({ ok: false, error: 'A folder path may be at most 12 levels deep.' })
+  })
+
+  it('creates none of the folders when one path of the request is refused', async () => {
+    const fake = fakeDb([])
+    vi.mocked(getDb).mockReturnValue(fake.db)
+
+    const result = await ensureProjectFolderPaths(
+      { projectId: 'proj-1', parentId: null, paths: ['Statik', 'Statik/aux'] },
+      session,
+    )
+
+    expect(result).toEqual({ ok: false, error: 'Folder name is reserved.' })
+    expect(fake.insert).not.toHaveBeenCalled()
   })
 
   it('refuses more paths than a folder upload can honestly need', async () => {

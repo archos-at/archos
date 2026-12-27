@@ -1,4 +1,5 @@
 import { MESSAGE_INCLUDES, type MessageInclude } from './conversation-wire'
+import { isRecord } from '@/lib/agent-api/json-record'
 
 export interface MessageMentionView {
   targetId: string
@@ -31,10 +32,6 @@ export function parseMessageIncludes(value: string | undefined): ReadonlySet<Mes
 }
 
 const CITATION_KEYS = ['citations', 'readSources'] as const
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 export function metadataFor(
   stored: unknown,

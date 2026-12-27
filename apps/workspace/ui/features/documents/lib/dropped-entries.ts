@@ -48,20 +48,21 @@ const entryFile = (entry: FileSystemEntryLike): Promise<File | null> =>
     )
   })
 
-const readAllEntries = async (entry: FileSystemEntryLike): Promise<FileSystemEntryLike[]> => {
-  const reader = entry.createReader?.()
-  if (!reader) return []
+const readAllEntries = async (entry: FileSystemEntryLike): Promise<{ entries: FileSystemEntryLike[]; failed: boolean }> => {
   const all: FileSystemEntryLike[] = []
+  const reader = entry.createReader?.()
+  if (!reader) return { entries: all, failed: true }
   for (;;) {
-    const batch = await new Promise<FileSystemEntryLike[]>((resolve) => {
+    const batch = await new Promise<FileSystemEntryLike[] | null>((resolve) => {
       reader.readEntries(
         (entries) => resolve(entries),
-        () => resolve([])
+        () => resolve(null)
       )
     })
-    if (batch.length === 0) return all
+    if (batch === null) return { entries: all, failed: true }
+    if (batch.length === 0) return { entries: all, failed: false }
     all.push(...batch)
-    if (all.length > MAX_FILES) return all
+    if (all.length > MAX_FILES) return { entries: all, failed: false }
   }
 }
 
@@ -118,8 +119,9 @@ export async function readDroppedTree(dataTransfer: DataTransfer): Promise<Dropp
         truncated = true
         continue
       }
-      const children = await readAllEntries(entry)
-      for (const child of children) {
+      const { entries, failed } = await readAllEntries(entry)
+      if (failed) unreadable += 1
+      for (const child of entries) {
         queue.push({ entry: child, path: `${path}/${child.name}`, depth: depth + 1 })
       }
     }

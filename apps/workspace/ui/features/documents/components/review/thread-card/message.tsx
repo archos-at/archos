@@ -37,7 +37,7 @@ export function Message({
   mentions?: readonly MarkMention[]
   viewerId: string | null
   proposal?: boolean
-  woken?: { trigger: AgentWakeTrigger; number: number } | null
+  woken?: { trigger: AgentWakeTrigger; number: number | string } | null
   editedAt?: string | null
   actions?: React.ReactNode
   /** What came with the message, under its text: its photos. */

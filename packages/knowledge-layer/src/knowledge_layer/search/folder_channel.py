@@ -32,7 +32,7 @@ def _matches(retriever: Any, scopes: list[str], query_text: str, folder: str | N
     return search_folders(store, scopes, vector, query=query_text, folder=folder)
 
 
-def folder_lines(hits: Sequence[Any], hint: str, answer: Sequence[Any] = ()) -> str:
+def folder_lines(hits: Sequence[Any], hint: str) -> str:
     from knowledge_layer.vector_store import render_folder_hits
 
     return render_folder_hits(list(hits), hint)

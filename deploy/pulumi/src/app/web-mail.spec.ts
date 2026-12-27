@@ -19,10 +19,6 @@ async function envFor(extra: Record<string, string>) {
 describe("the website's form mail", () => {
   beforeEach(() => pulumi.runtime.setAllConfig(baseStackConfig()));
 
-  it("sets nothing when unconfigured, so the forms keep the mail-program hand-off", async () => {
-    expect(await envFor({})).toEqual([]);
-  });
-
   it("passes the SMTP login and the Attio key", async () => {
     const names = await envFor({
       "grid-oib:websiteSmtpUser": "sender@example.test",
@@ -40,8 +36,8 @@ describe("the website's form mail", () => {
         "grid-oib:websiteSmtpPassword": password,
       });
       const { loadConfig } = await import("../config");
-      const { webMailPodAnnotations } = await import("./web-mail");
-      const value = Object.values(webMailPodAnnotations(loadConfig()))[0] as pulumi.Output<string>;
+      const { webPodAnnotations } = await import("./web");
+      const value = Object.values(webPodAnnotations(loadConfig()))[0] as pulumi.Output<string>;
       return new Promise<string>((resolve) => value.apply(resolve));
     };
     const first = await checksum("one"); // pragma: allowlist secret

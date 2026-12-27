@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { ChatThinking } from '@/features/chat/components/ChatThinking'
+import { useChatStore } from '@/features/chat/store'
 import type { StepDetailValue, StoredThinkingStep } from '@/lib/conversations/message-provenance'
 
 const at = (second: number): string => new Date(Date.UTC(2026, 10, 18, 9, 0, second)).toISOString()
@@ -89,7 +90,53 @@ const failedSteps: StoredThinkingStep[] = [
   }),
 ]
 
-const VARIANTS: Record<string, { title: string; steps: StoredThinkingStep[]; live: boolean }> = {
+const action = (id: string, second: number, round: number, fields: StoredThinkingStep['action'], complete = true): StoredThinkingStep =>
+  step(`action:${id}`, second, { kind: 'action', round, isComplete: complete, action: fields })
+
+const DECK = 'oib-richtlinie-2-brandschutz.pptx'
+const deck = { file: DECK, format: 'pptx' }
+
+const deckSteps = (live: boolean): StoredThinkingStep[] => [
+  action('law', 1, 1, {
+    verb: 'law',
+    status: 'ok',
+    query: 'Wiener Bautechnikverordnung 2023',
+    target: 'Wiener Bautechnikverordnung 2023',
+    counts: { hits: 1 },
+  }),
+  action('search', 3, 2, {
+    verb: 'search',
+    status: 'ok',
+    shelf: 'base',
+    query:
+      'OIB-Richtlinie 2 Brandschutz Ausgabe Mai 2023 Gebäudeklassen Feuerwiderstand Brandabschnitte Fluchtwege Feuerwehrzufahrt Tabelle 1a Tabelle 1b',
+    counts: { hits: 25, documents: 8 },
+  }),
+  fileRun('x', 5, 'status.action.calculation', {}, { status: 'ok' }),
+  fileRun('y', 7, 'status.action.fileMake', deck, { writes: [DECK], attempt: 1, status: 'ok', made: [DECK], elapsed_ms: 21000 }),
+  action('sheet', 9, 3, { verb: 'look', status: 'ok', target: `/drafts/${DECK}`, pages: '1-8' }),
+  action(
+    'slide',
+    11,
+    4,
+    { verb: 'look', status: live ? 'running' : 'ok', target: `/drafts/${DECK}`, pages: '6' },
+    !live
+  ),
+]
+
+const anyFile: StoredThinkingStep[] = [
+  action('plan', 1, 1, { verb: 'measure', status: 'ok', target: 'Grundriss_EG.pdf', pages: '1' }),
+  action('site', 2, 2, { verb: 'model', status: 'ok', query: 'dxf parcel 214', target: 'Lageplan.dxf' }),
+  action('model', 3, 3, { verb: 'model', status: 'ok', query: 'find_elements', target: 'Haus_A.ifc', counts: { hits: 14 } }),
+  action('report', 4, 4, { verb: 'look', status: 'ok', target: '/drafts/Baubeschreibung.docx', pages: '2' }),
+  action('list', 5, 5, { verb: 'look', status: 'ok', target: '/drafts/Raumbuch.xlsx', pages: '1' }),
+]
+
+const VARIANTS: Record<string, { title: string; steps: StoredThinkingStep[]; live: boolean; restarted?: boolean }> = {
+  deck: { title: 'a deck made and looked at', steps: deckSteps(false), live: false },
+  'deck-live': { title: 'the deck, while a slide is looked at', steps: deckSteps(true), live: true },
+  files: { title: 'every kind of file is named, made ones are shown', steps: anyFile, live: false },
+  restarted: { title: 'a restart cut the work off', steps: deckSteps(false), live: false, restarted: true },
   live: { title: 'mid-run: the status line names the file, a retry continues the phase', steps: liveSteps, live: true },
   settled: { title: 'settled: one row per file or calculation', steps: settledSteps, live: false },
   failed: { title: 'settled: the last attempt failed, with a retry', steps: failedSteps, live: false },
@@ -102,6 +149,13 @@ export default function DerivationFilesPreviewPage() {
     const params = new URLSearchParams(window.location.search)
     setVariant(params.get('variant') ?? 'settled')
     setOpen(params.get('open') === '1')
+    const before = useChatStore.getState()
+    useChatStore.setState({
+      currentConversation: { id: 'preview', userId: 'preview', title: '', messages: [], createdAt: new Date(0), updatedAt: new Date(0) },
+    })
+    return () => {
+      useChatStore.setState({ currentConversation: before.currentConversation, lastChatBySide: before.lastChatBySide })
+    }
   }, [])
   const shown = VARIANTS[variant] ?? VARIANTS.settled
 
@@ -116,6 +170,9 @@ export default function DerivationFilesPreviewPage() {
             key={`${variant}:${open}`}
             steps={shown.steps}
             isThinking={shown.live}
+            isInterrupted={shown.restarted}
+            restarted={shown.restarted}
+            onContinue={shown.restarted ? () => {} : undefined}
             userQuestion="Mach mir das Raumbuch als Excel"
             defaultOpen={open}
           />

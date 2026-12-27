@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, type RefObject } from 'react'
 import type { ViewpointPin } from '@/lib/annotations/viewpoint-wire'
-import { downsizeSnapshot } from '../lib/snapshot'
+import { freeSpanAround } from '../hooks/use-ifc-viewer-camera'
+import { decodeInBrowser, downsizeSnapshot, pictureFrame } from '../lib/snapshot'
 import { frameOf } from '../lib/render-frame'
 import { boundsCentre } from '../lib/viewer-camera'
 import { captureFrameOptions } from '../lib/viewer-performance'
@@ -14,7 +15,9 @@ import {
   type CaptureState,
 } from '../lib/viewpoint'
 import { finalizeCapture, snapshotPlace, type ViewerBridge } from '../lib/viewpoint-bridge'
-import { onFrameOf, pinPoints, placePins } from '../lib/viewpoint-pins'
+import { onCameraFrameOf } from '../lib/camera-frame'
+import type { BimSection } from '../lib/viewer-camera'
+import { pinPoints, placePins } from '../lib/viewpoint-pins'
 import type { BimViewerElement } from '../lib/model-index'
 import type { IfcViewerCanvasController } from './use-ifc-viewer-canvas-controller'
 import type { RendererLike } from './ifc-viewer-canvas-helpers'
@@ -47,20 +50,14 @@ function capturePin(
       }
   }
   const canvas = controller.canvasRef.current
-  if (!canvas || !renderer.raycastScene) return null
-  try {
-    const hit = renderer.raycastScene(canvas.clientWidth / 2, canvas.clientHeight / 2, {
-      isolatedIds: controller.isolatedRef.current,
-      ...controller.hiddenPickOption(),
-    })
-    if (!hit) return null
-    const element = byExpressId.get(hit.intersection.expressId)
-    return {
-      point: worldPoint(hit.intersection.point, frame),
-      ...(element ? { globalId: element.globalId } : {}),
-    }
-  } catch {
-    return null
+  if (!canvas) return null
+  const stage = canvas.getBoundingClientRect()
+  const hit = controller.raycastAt(stage.left + canvas.clientWidth / 2, stage.top + canvas.clientHeight / 2)
+  if (!hit) return null
+  const element = byExpressId.get(hit.intersection.expressId)
+  return {
+    point: worldPoint(hit.intersection.point, frame),
+    ...(element ? { globalId: element.globalId } : {}),
   }
 }
 
@@ -92,6 +89,8 @@ function captureState(
     elementsByExpressId: byExpressId,
   }
 }
+
+const heightOf = (section: BimSection | null): number => (section && !section.axis && !section.flipped ? section.atMetres : Infinity)
 
 export function useViewpointBridge(
   controller: IfcViewerCanvasController,
@@ -135,14 +134,17 @@ export function useViewpointBridge(
               .getCamera()
               .projectToScreen(renderPoint(pin.point, frameOf(renderer)), size.width, size.height)
           : null
-        renderer.render({ ...live.frameOptions(), ...captureFrameOptions() })
+        const shows = pictureFrame(size, freeSpanAround(canvas), screen)
+        const spot = screen && { x: screen.x - shows.x, y: screen.y - shows.y }
+        const shown = live.frameOptions()
+        renderer.render({ ...shown, ...captureFrameOptions() })
         const png = await renderer.captureScreenshot().catch(() => null)
-        const snapshot = png ? await downsizeSnapshot(png) : null
-        capture = finalizeCapture(captured, { pin, snapshot, place: snapshotPlace(screen, size) })
+        const snapshot = png ? await downsizeSnapshot(png, (url) => decodeInBrowser(url, { of: size, shows })) : null
+        capture = finalizeCapture(captured, { pin, snapshot, place: snapshotPlace(spot, shows), boxed: Boolean(shown.clipBox) })
       } catch {
         capture = null
       }
-      if (!mountedRef.current) return
+      if (!mountedRef.current || capturedRef.current !== captureNonce) return
       bridgeRef.current?.onViewpoint(capture)
       requestFrame()
     })()
@@ -171,27 +173,33 @@ export function useViewpointBridge(
   }, [restore, ready, rendererRef, elementsRef, canvasRef, requestFrame])
 
   const pins = bridge?.pins
-  const pointsRef = useRef<ReturnType<typeof pinPoints>>(new Map())
+  const pointsRef = useRef<{ at: (cutAt: number) => ReturnType<typeof pinPoints>; cutAt: number; points: ReturnType<typeof pinPoints> } | null>(null)
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    return onFrameOf(canvas, (project, size) => {
+    return onCameraFrameOf(canvas, ({ project }) => {
       const layer = pinLayerRef.current
-      if (layer) placePins(layer, pointsRef.current, project, size)
+      const held = pointsRef.current
+      const cutAt = heightOf(controllerRef.current.shownSectionRef.current)
+      if (held && held.cutAt !== cutAt) Object.assign(held, { cutAt, points: held.at(cutAt) })
+      if (layer && project) placePins(layer, held?.points ?? new Map(), project, { width: canvas.clientWidth, height: canvas.clientHeight })
     })
   }, [canvasRef, pinLayerRef])
   useEffect(() => {
     const renderer = rendererRef.current
     if (!ready || !renderer || !pins) {
-      pointsRef.current = new Map()
+      pointsRef.current = null
       return
     }
     const { expressIdByGlobalId } = indexElements(elementsRef.current)
     const scene = renderer.getScene()
-    pointsRef.current = pinPoints(pins, frameOf(renderer), (globalId) => {
+    const boxOf = (globalId: string) => {
       const id = expressIdByGlobalId.get(globalId)
       return id === undefined ? null : scene.getEntityBoundingBox(id)
-    })
+    }
+    const at = (cutAt: number) => pinPoints(pins, frameOf(renderer), boxOf, cutAt)
+    const cutAt = heightOf(controllerRef.current.shownSectionRef.current)
+    pointsRef.current = { at, cutAt, points: at(cutAt) }
     requestFrame()
   }, [pins, ready, rendererRef, elementsRef, requestFrame])
 }

@@ -76,6 +76,10 @@ async def test_memory_is_read_from_the_turn_and_never_written(monkeypatch):
     assert (await in_turn(_turn(store, "conv-b"), lambda: backend.aread(ME_FILE))).error
     listed = await in_turn(a, lambda: backend.als("/context/me/"))
     assert [entry["path"] for entry in listed.entries] == ["/context/me/memory.md"]
+    found = await in_turn(a, lambda: backend.agrep("Wien", path="/context/"))
+    assert [match["path"] for match in found.matches] == ["/context/me/memory.md"]
+    named = await in_turn(a, lambda: backend.aglob("**/*.md", path="/context/"))
+    assert "/context/me/memory.md" in [match["path"] for match in named.matches]
 
 
 async def test_a_turn_without_a_conversation_has_no_drafts_and_no_scratch():

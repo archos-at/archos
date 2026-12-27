@@ -5,7 +5,7 @@
  * migrated schema as `scripts/rls-test-db.sh` makes it (the deployment the releases are carried to):
  *
  *   TEST_CARRY_DATABASE_URL=postgres://app_rw@host:port/<the copy> \
- *     npx vitest run bff/base-knowledge/platform/carry.integration.spec.ts
+ *     bun run test:specs ./bff/base-knowledge/platform/carry.integration.spec.ts
  *
  * Two bundles as a source deployment exports them, the synthetic union XB and country XA (whose territory lies
  * in XB, and whose edition has one text): a bundle whose digest is not the manifest's is refused before anything
@@ -78,14 +78,17 @@ vi.mock('./capture-fetch', async (importOriginal) => {
     },
   }
 })
-const queue = vi.hoisted(() => ({ down: false }))
+const queue = vi.hoisted(() => ({ down: false, waitsMs: 0 }))
 vi.mock('@/lib/jobs-queue/enqueue', () => ({
-  enqueueJob: async (job: { kind: string; organizationId: string; payload: { runId: string } }) => {
+  enqueueJob: async (job: { kind: string; organizationId: string; payload: { runId: string; corpusFile?: string } }) => {
     if (queue.down) throw new Error('the queue is down')
     const [{ insertJob }, { BFF_JOB_PRIORITY }] = await Promise.all([import('@/lib/jobs-queue/repository'), import('@/lib/jobs-queue/types')])
     await insertJob({ kind: job.kind, organizationId: job.organizationId, priority: BFF_JOB_PRIORITY.bulk, payload: job.payload })
+    if (job.kind !== 'platform_text_index') return
     const { runPlatformTextIndex } = await import('./indexing')
-    await runPlatformTextIndex(job.organizationId, job.payload, { last: true })
+    const run = () => runPlatformTextIndex(job.organizationId, job.payload, { last: true })
+    if (queue.waitsMs > 0) setTimeout(() => void run(), queue.waitsMs)
+    else await run()
   },
 }))
 
@@ -253,6 +256,38 @@ describe.skipIf(!URL_)('a reviewed release carried to this deployment by the pro
     const onSource = await carry.runCarry(manifests.parseManifest(manifestWith()), read, ctx('dev'))
     expect(onSource.map((outcome) => outcome.status)).toEqual(['skipped', 'skipped'])
     expect(await rows(counts)).toEqual(before)
+  })
+
+  it('indexes a replaced text once although its job is slow to start, and takes the old one out', async () => {
+    const pdf = Buffer.from('%PDF-1.7 Building Code of Xanadu, edition 2026, second print')
+    const file = `${TEXT_KEY}-${sha(pdf).slice(0, 12)}.pdf`
+    const bundle = {
+      ...countryBundle,
+      releaseSeq: 13,
+      records: countryBundle.records.map((record) => (record.type === 'manifestation' ? { ...record, corpusFile: file } : record)),
+      texts: [{ ...countryBundle.texts[0]!, fileName: file, sha256: sha(pdf) }],
+    }
+    const manifest = manifests.parseManifest({
+      ...manifestWith(),
+      bundles: [{ file: 'xa-13.json.gz', countryId: 'XA', seq: 13, sha256: sha(json(bundle)), records: 4, captures: 1, texts: { [file]: { docClass: 'law', displayTitle: 'Building Code of Xanadu, edition 2026' } } }],
+    })
+    served.set(TEXT_URL, pdf)
+    queue.waitsMs = 200
+
+    const outcomes = await carry.runCarry(manifest, async () => gzipSync(json(bundle)), ctx())
+
+    expect(outcomes.map((outcome) => outcome.status)).toEqual(['carried'])
+    expect(corpus.get(file)).toMatchObject({ state: 'ingested', countryId: 'XA' })
+    expect(
+      await rows(sql`
+        SELECT j.kind, count(*)::int AS jobs FROM bff_job_queue j
+        WHERE j.payload->>'corpusFile' = ${TEXT_FILE}
+           OR j.payload->>'runId' IN (SELECT id::text FROM knowledge_index_runs WHERE corpus_file = ${file})
+        GROUP BY j.kind ORDER BY j.kind`),
+    ).toEqual([
+      { kind: 'platform_text_deindex', jobs: 1 },
+      { kind: 'platform_text_index', jobs: 1 },
+    ])
   })
 
   it('refuses `carried` on a request nobody carried', async () => {

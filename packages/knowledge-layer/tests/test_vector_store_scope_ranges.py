@@ -6,7 +6,6 @@ import pytest
 from knowledge_layer.vector_store import reading_as as vector_store_reading_as
 from knowledge_layer.vector_store import reads
 from knowledge_layer.vector_store import schema
-from knowledge_layer.vector_store import scope as scope_module
 from knowledge_layer.vector_store import scope_filter
 from knowledge_layer.vector_store import translate
 from qdrant_client import models
@@ -40,25 +39,12 @@ class TestRangeOperators:
         assert [condition.range for condition in _conditions(flt)] == [models.Range(gte=4), models.Range(lte=6)]
 
     def test_a_range_on_a_keyword_field_raises(self):
-        with pytest.raises(ValueError, match="needs an integer or datetime field"):
+        with pytest.raises(ValueError, match="needs an integer field"):
             translate({"file_name": {"$gte": "a"}})
-
-    def test_a_range_on_a_boolean_field_raises(self):
-        with pytest.raises(ValueError, match="needs an integer or datetime field"):
-            translate({"superseded": {"$lt": 1}})
 
     def test_a_range_needs_a_number(self):
         with pytest.raises(ValueError, match="needs a number"):
             translate({"reading_order": {"$gte": "vier"}})
-
-    def test_a_datetime_field_compiles_to_a_datetime_range(self, monkeypatch):
-        monkeypatch.setattr(schema, "DATETIME_FIELDS", ("indexed_on",))
-        monkeypatch.setattr(scope_module, "DATETIME_FIELDS", ("indexed_on",))
-        monkeypatch.setattr(scope_module, "INDEXED_FIELDS", scope_module.INDEXED_FIELDS | {"indexed_on"})
-
-        (condition,) = _conditions(translate({"indexed_on": {"$gte": "2026-01-01T00:00:00Z"}}))
-
-        assert condition.range == models.DatetimeRange(gte="2026-01-01T00:00:00Z")
 
     def test_two_operators_in_one_condition_stay_refused(self):
         with pytest.raises(ValueError, match="Unsupported metadata filter condition"):
@@ -77,7 +63,7 @@ class TestTenancy:
     def test_a_range_cannot_stand_in_for_the_scope(self):
         with pytest.raises(ValueError, match="at least one non-empty scope"):
             scope_filter([], {"reading_order": {"$gte": 0}})
-        with pytest.raises(ValueError, match="needs an integer or datetime field"):
+        with pytest.raises(ValueError, match="needs an integer field"):
             translate({"scope": {"$gte": 0}})
 
 

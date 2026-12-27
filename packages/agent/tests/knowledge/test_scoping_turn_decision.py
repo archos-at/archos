@@ -85,7 +85,7 @@ def test_no_restricted_use_is_bound_when_the_decision_draws_on_none():
 def test_the_search_keeps_an_empty_turn_scope_empty_instead_of_the_config_path(bound):
     from knowledge_layer.search import resolve_scoped_collections
 
-    config = MagicMock(collection_name="base_corpus", use_fixed_collection=False, include_base_collection=True)
+    config = MagicMock(collection_name="base_corpus", include_base_collection=True)
     config.include_session_collection = True
     config.project_collections = ["proj_config"]
     bound(signed_decision(may={"shelves": []}))
@@ -137,7 +137,7 @@ def test_a_required_turn_without_a_decision_reads_nothing_from_a_signed_scope_th
     monkeypatch.setenv("REQUIRE_AUTH", "true")
     monkeypatch.setenv("INTERNAL_API_TOKEN", SECRET)
     bound(None)
-    config = MagicMock(collection_name="base_corpus", use_fixed_collection=False, include_base_collection=True)
+    config = MagicMock(collection_name="base_corpus", include_base_collection=True)
     config.include_session_collection = True
     config.project_collections = ["proj_config"]
     signed = MagicMock(envelope_signature="sig", collection_scope_entries=[{"collection": 5}])
@@ -152,7 +152,7 @@ def test_an_empty_signed_scope_outside_a_turn_stays_empty_instead_of_the_config_
     from agent.turn.inventory import resolve_scope
 
     monkeypatch.setenv("INTERNAL_API_TOKEN", SECRET)
-    config = MagicMock(collection_name="base_corpus", use_fixed_collection=False, include_base_collection=True)
+    config = MagicMock(collection_name="base_corpus", include_base_collection=True)
     config.include_session_collection = True
     config.project_collections = ["proj_config"]
     signed = MagicMock(envelope_signature="sig", collection_scope_entries=[])

@@ -1,5 +1,6 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { bindingOn, lawMapOf, nextChange, reviewCounts, summaryOn } from './law-map'
+import { bindingOn, lawMapOf, nextChange, summaryOn } from './law-map'
 import type { CaptureView, RevisionView } from './wire'
 
 type Decision = 'accepted' | 'rejected' | null
@@ -81,8 +82,6 @@ describe('lawMapOf', () => {
 
   it('reads the review state from the claims', () => {
     expect(map.statements.map((statement) => statement.review)).toEqual(['accepted', 'open', 'rejected'])
-    expect(reviewCounts(map, 'XA')).toEqual({ accepted: 1, open: 1, rejected: 1 })
-    expect(reviewCounts(map, 'XA-2')).toEqual({ accepted: 0, open: 0, rejected: 1 })
   })
 
   it('lists the building act as the region’s statute, not as a column', () => {

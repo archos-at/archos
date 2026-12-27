@@ -1,5 +1,6 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { cutOverFloor, groundLevel, heightAboveFloor, modeOf, modelCamera, planCamera } from './plan-mode'
+import { groundLevel, heightAboveFloor, modeOf, modelCamera, planCamera } from './plan-mode'
 
 const level = (name: string, elevation: number | null) => ({ name, elevation, elementCount: 1 })
 
@@ -25,7 +26,5 @@ describe('a plan', () => {
   it('measures its cut from the storey floor', () => {
     expect(heightAboveFloor({ atMetres: 4.6, flipped: false }, 3.2)).toBe(1.4)
     expect(heightAboveFloor(null, 3.2)).toBeNull()
-    expect(cutOverFloor(3.2)).toBe(4.2)
-    expect(cutOverFloor(3.2, 1.4)).toBe(4.6)
   })
 })

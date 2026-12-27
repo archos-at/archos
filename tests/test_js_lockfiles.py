@@ -1,17 +1,14 @@
-import subprocess
 from pathlib import Path
 
 import pytest
+from repo_files import repo_files
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FOREIGN_LOCKFILES = ("package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb")
 
 
 def _tracked(*patterns: str) -> list[Path]:
-    out = subprocess.run(
-        ["git", "ls-files", "--", *patterns], cwd=REPO_ROOT, capture_output=True, text=True, check=True
-    ).stdout
-    return [REPO_ROOT / line for line in out.splitlines() if "node_modules" not in line]
+    return [REPO_ROOT / path for path in repo_files(REPO_ROOT, *patterns) if "node_modules" not in path]
 
 
 def _projects() -> list[Path]:

@@ -25,12 +25,11 @@ vi.mock('@/shared/components/MarkdownRenderer', () => ({
 
 const gap = chatCopy.messages.en.answerSources.gapLabel
 
-describe.each(['default', 'inline'] as const)('the %s answer variant', (variant) => {
+describe('what stands under an answer without a cited document', () => {
   test('an answer from the project file listing carries neither the warning nor the gap badge', () => {
     render(
       <AgentResponse
         content="The project contains 7 files, all at the top level."
-        variant={variant}
         routingDecision="shallow"
         restsOnRecords
       />
@@ -44,7 +43,6 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
     render(
       <AgentResponse
         content="Der HWB liegt bei 25 kWh/m²a."
-        variant={variant}
         routingDecision="shallow"
         lookupFoundNothing
       />

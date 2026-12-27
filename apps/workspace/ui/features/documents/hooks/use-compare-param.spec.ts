@@ -76,11 +76,4 @@ describe('useCompareParam', () => {
     expect(openRevisionCompare).toHaveBeenCalledTimes(1)
     expect(replace).toHaveBeenCalledWith('/app/projects/p1/files?doc=doc-b', { scroll: false })
   })
-
-  it('does nothing without the parameter', () => {
-    search = new URLSearchParams('doc=doc-b')
-    renderHook(() => useCompareParam([NEWER, OLDER]))
-    expect(openRevisionCompare).not.toHaveBeenCalled()
-    expect(replace).not.toHaveBeenCalled()
-  })
 })

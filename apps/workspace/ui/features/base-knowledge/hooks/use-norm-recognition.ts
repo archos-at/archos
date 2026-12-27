@@ -76,7 +76,10 @@ export function useNormRecognition(): NormRecognitionState {
           setShown({ recognition: answer, source })
           return
         }
-        if (answer.plain.length === 0) return
+        if (answer.plain.length === 0) {
+          if (asNorm) toast(t('norms.alreadyNorm'))
+          return
+        }
         if (announcePlain && unique.length === ids.length) {
           toast(plainNotice(t, answer.plain), {
             action: { label: t('norms.showInFolders'), onClick: () => router.push(plainHref(answer.plain)) },

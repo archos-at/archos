@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FC, type MouseEvent } from 'react'
 import { MoreHorizontal, Trash2 } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -20,7 +21,7 @@ import type { DraftLifeState } from '../hooks/use-draft-life'
 export const DRAFT_ACTION = cn(
   'inline-flex min-h-11 items-center rounded-control font-medium text-primary',
   'transition-colors duration-quick ease-out motion-reduce:transition-none',
-  'hover:text-primary/80 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-2',
+  'hover:text-primary/80 focus-visible:ring-ring/50 focus-visible:ring-2',
   'aria-disabled:cursor-default aria-disabled:opacity-60',
 )
 
@@ -249,11 +250,13 @@ export const DraftMenu: FC<{
           onRemoved()
         }}
       >
-        {life.deleteFailed && (
-          <p className="text-destructive text-sm" role="alert" data-testid="draft-delete-error">
-            {t('cards.fileDraft.deleteError')}
-          </p>
-        )}
+        <Arrival>
+          {life.deleteFailed && (
+            <p className="text-destructive text-sm" role="alert" data-testid="draft-delete-error">
+              {t('cards.fileDraft.deleteError')}
+            </p>
+          )}
+        </Arrival>
       </ConfirmDialog>
     </>
   )

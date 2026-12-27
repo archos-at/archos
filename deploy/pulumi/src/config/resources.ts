@@ -1,4 +1,5 @@
 import { cpuRequest } from "./cpu-requests";
+import { quantityBytes } from "./quantity";
 
 export interface ResourceSpec {
   requestsCpu: string;
@@ -21,22 +22,27 @@ export function cpuMillicores(quantity: string): number {
     : Number(trimmed) * 1000;
 }
 
-export function memoryBytes(quantity: string): number {
-  const match = /^([0-9]+(?:\.[0-9]+)?)(Ki|Mi|Gi|Ti|k|M|G|T)?$/.exec(
-    quantity.trim(),
-  );
-  if (!match) return NaN;
-  const multipliers: Record<string, number> = {
-    Ki: 1024,
-    Mi: 1024 ** 2,
-    Gi: 1024 ** 3,
-    Ti: 1024 ** 4,
-    k: 1000,
-    M: 1000 ** 2,
-    G: 1000 ** 3,
-    T: 1000 ** 4,
-  };
-  return Number(match[1]) * (match[2] ? multipliers[match[2]] : 1);
+export interface CpuScaledTier {
+  resources: ResourceSpec;
+  minReplicas: number;
+  maxReplicas: number;
+  hpaCpuTargetPercent: number;
+}
+
+export interface QueueWorkerTier {
+  resources: ResourceSpec;
+  minReplicas: number;
+  maxReplicas: number;
+  concurrency: number;
+  drainSeconds: number;
+}
+
+function memoryBytes(quantity: string): number {
+  try {
+    return quantityBytes(quantity);
+  } catch {
+    return NaN;
+  }
 }
 
 export function assertMemoryFitsLimit(tier: string, r: ResourceSpec): void {

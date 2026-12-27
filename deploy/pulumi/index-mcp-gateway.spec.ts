@@ -322,8 +322,8 @@ describe("the platform MCP gateway, switched on", () => {
     expect(spec.retry).toMatchObject({ retryOn: { triggers: ["connect-failure", "refused-stream", "reset-before-request"] } });
     const rules = (spec.rateLimit as { global: { rules: Array<{ limit: unknown }> } }).global.rules;
     expect(rules.map((r) => r.limit)).toEqual([
-      { requests: 300, unit: "Minute" },
-      { requests: 300, unit: "Minute" },
+      { requests: 3000, unit: "Minute" },
+      { requests: 3000, unit: "Minute" },
     ]);
   });
 
@@ -389,6 +389,24 @@ describe("the platform MCP gateway, switched on", () => {
     expect(env.find((e) => e.name === "PLATFORM_MCP_SERVER_URLS")).toEqual({
       name: "PLATFORM_MCP_SERVER_URLS",
       value: `https://${HOST}/langfuse/mcp`,
+    });
+  });
+
+  it("has its metrics scraped, on a port the metrics agent alone is admitted to", () => {
+    const { metadata } = find<{ spec: { template: { metadata: { annotations: Record<string, string> } } } }>(
+      TYPE.deployment,
+      "platform-mcp-gateway",
+    ).spec.template;
+    expect(metadata.annotations).toMatchObject({ "prometheus.io/scrape": "true", "prometheus.io/port": "15020" });
+    expect(find<NetworkPolicy>(TYPE.networkPolicy, "allow-agent-to-platform-mcp-gateway-metrics").spec).toEqual({
+      podSelector: { matchLabels: { "app.kubernetes.io/name": "platform-mcp-gateway" } },
+      policyTypes: ["Ingress"],
+      ingress: [
+        {
+          from: [{ podSelector: { matchLabels: { "app.kubernetes.io/name": "otel-agent" } } }],
+          ports: [{ protocol: "TCP", port: 15020 }],
+        },
+      ],
     });
   });
 

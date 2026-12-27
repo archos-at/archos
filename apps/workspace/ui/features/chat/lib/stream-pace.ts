@@ -152,29 +152,18 @@ export function noteArrival(state: PaceState, length: number, now: number): Pace
   return { ...state, arrivals: [...state.arrivals, length], arrivedAt: [...state.arrivedAt, now] }
 }
 
-export interface PaceTuning {
-  targetLagMs?: number
-  maxLagMs?: number
-}
-
-export function advancePace(
-  state: PaceState,
-  text: string,
-  elapsedMs: number,
-  now: number,
-  { targetLagMs = TARGET_LAG_MS, maxLagMs = MAX_LAG_MS }: PaceTuning = {}
-): PaceState {
+export function advancePace(state: PaceState, text: string, elapsedMs: number, now: number): PaceState {
   const length = text.length
   if (state.shown >= length) return { ...state, shown: length, credit: 0, arrivals: [], arrivedAt: [] }
 
   const backlog = length - state.shown
-  const perSecond = Math.max(MIN_CHARS_PER_SECOND, (backlog * 1000) / targetLagMs)
+  const perSecond = Math.max(MIN_CHARS_PER_SECOND, (backlog * 1000) / TARGET_LAG_MS)
   const credit = state.credit + (perSecond * elapsedMs) / 1000
   const limit = Math.min(length, state.shown + Math.floor(credit))
 
   let due = state.shown
   state.arrivals.forEach((boundary, i) => {
-    if (now - (state.arrivedAt[i] ?? now) >= maxLagMs) due = Math.max(due, boundary)
+    if (now - (state.arrivedAt[i] ?? now) >= MAX_LAG_MS) due = Math.max(due, boundary)
   })
 
   const first = state.shown === 0 ? (nextCleanCut(text, 0) ?? 0) : 0

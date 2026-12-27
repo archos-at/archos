@@ -12,6 +12,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { useLayoutStore } from '@/features/layout/store'
 import { selectSourceCatalogSettled } from '@/features/layout/source-catalog'
 import { useDocumentsStore } from '@/features/documents/store'
+import { holdsDrawnDesign } from '@/features/design-systems/drawn-design'
 import { useChatStore } from '../store'
 
 interface NoSourcesBannerProps {
@@ -50,7 +51,8 @@ export const NoSourcesBanner: FC<NoSourcesBannerProps> = ({ isAuthenticated = fa
     setIsDismissedByUser(true)
   }
 
-  const visible = isAuthenticated && shouldShow && !isDismissedByUser
+  const looksAtDraft = useChatStore((state) => holdsDrawnDesign(state.currentConversation?.messages.at(-1)?.cards))
+  const visible = isAuthenticated && shouldShow && !looksAtDraft && !isDismissedByUser
 
   return (
     <AnimatePresence initial={false}>
@@ -63,7 +65,7 @@ export const NoSourcesBanner: FC<NoSourcesBannerProps> = ({ isAuthenticated = fa
               type="button"
               onClick={handleDismiss}
               aria-label={t('actions.dismiss')}
-              className="text-muted-foreground hover:text-foreground duration-quick absolute right-3 top-3 rounded-control transition-colors ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+              className="text-muted-foreground hover:text-foreground duration-quick absolute right-3 top-3 rounded-control transition-colors ease-out focus-visible:ring-2 focus-visible:ring-ring/60"
             >
               <X className="size-4" aria-hidden="true" />
             </button>

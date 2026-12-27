@@ -16,8 +16,10 @@ vi.mock('@/lib/conversation-context', () => ({
   resolveConversationScope: vi.fn(),
 }))
 
-vi.mock('@/lib/project-profile/prompt-view', () => ({
+vi.mock('@/lib/project-profile/prompt-view-load', () => ({
   loadProjectPromptView: vi.fn(),
+}))
+vi.mock('@/lib/project-profile/prompt-view', () => ({
   loadProjectFederalState: vi.fn().mockResolvedValue(null),
 }))
 
@@ -31,7 +33,7 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import { resolveConversationScope } from '@/lib/conversation-context'
 import { scopeWith } from '@/lib/conversation-context/context.fixtures'
 import type { ScopedCollection } from '@/lib/retrieval-scope/collection-scope'
-import { loadProjectPromptView } from '@/lib/project-profile/prompt-view'
+import { loadProjectPromptView } from '@/lib/project-profile/prompt-view-load'
 
 const mockGetUserSession = vi.mocked(getUserSession)
 const mockRequireProjectAccess = vi.mocked(requireProjectAccess)

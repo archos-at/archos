@@ -69,11 +69,13 @@ export function useHandback({
 
   const handleHandback = useCallback(() => {
     if (!handback) return
+    const { currentConversation, getComposerDraft } = useChatStore.getState()
+    const hasDraft = currentConversation !== null && getComposerDraft(currentConversation.id).trim() !== ''
     const agentName = tCollaboration('mentions.picker.agentName')
     setComposerPrefill(`@${agentName} ${tCollaboration('mentions.handback.prefill')}`, [
       { targetId: AGENT_MENTION_ID, display: agentName },
     ])
-    setHandbackDismissedFor(handback.anchorId)
+    if (!hasDraft) setHandbackDismissedFor(handback.anchorId)
   }, [handback, setComposerPrefill, tCollaboration])
 
   const handleAskAgent = useCallback(() => {

@@ -5,9 +5,14 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Sequence
+from contextlib import closing
 from dataclasses import dataclass
 from dataclasses import field
+from typing import Any
 from typing import Literal
+
+from agent.common.pdfium import open_pdf
+from agent.common.pdfium import pdfium_pause
 
 ORDER_AGREES = 0.5
 TEXTS_AGREE = 0.3
@@ -51,14 +56,17 @@ class _Pairs:
         return len(a & b) / max(1, min(len(a), len(b)))
 
 
-def _lines(pdf: bytes) -> list[list[str]]:
-    import pypdfium2 as pdfium
+def _text(page: Any) -> str:
+    with closing(page), closing(page.get_textpage()) as text:
+        return text.get_text_range()
 
-    document = pdfium.PdfDocument(pdf)
-    try:
-        texts = [document[index].get_textpage().get_text_range() for index in range(len(document))]
-    finally:
-        document.close()
+
+def _lines(pdf: bytes) -> list[list[str]]:
+    texts: list[str] = []
+    with open_pdf(pdf) as document:
+        for index in range(len(document)):
+            texts.append(_text(document[index]))
+            pdfium_pause()
     return [[" ".join(line.split()) for line in text.splitlines() if line.strip()] for text in texts]
 
 

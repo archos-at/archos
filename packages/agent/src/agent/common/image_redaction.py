@@ -7,7 +7,7 @@ from typing import Any
 _SLASH = r"\\{0,3}/"
 _DATA_URL = re.compile(
     rf"data:image{_SLASH}[A-Za-z0-9.+-]+(?:;[A-Za-z0-9.=_-]+)*?"
-    rf"(?:;base64,(?:[A-Za-z0-9+=_-]|{_SLASH}|\\{{1,3}}[rn]|[\r\n])+"
+    rf"(?:;base64,(?:[A-Za-z0-9+=_-]++|{_SLASH}|\\{{1,3}}[rn]|[\r\n])+"
     r"|,[^\s\"'<>()\[\]{}]+)"
 )
 

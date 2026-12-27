@@ -4,13 +4,10 @@ from typing import Any
 
 ANSWER_CONFIDENCE_FIELDS = (
     "answer_confidence",
-    "answer_confidence_reason",
     "answer_confidence_capped_reason",
 )
 
 TEMPORARY_CONVERSATION_KEY = "temporary_conversation"
-
-TEMPORARY_CONVERSATION_SKIP = "temporary_conversation"
 
 
 def is_temporary_conversation(usage_context: dict | None) -> bool:

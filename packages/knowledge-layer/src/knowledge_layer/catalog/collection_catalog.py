@@ -1,6 +1,5 @@
 import json
 import logging
-import uuid
 from typing import Any
 
 from agent.knowledge.schema import CollectionInfo
@@ -59,16 +58,6 @@ class CollectionCatalog:
 
         return get_store()
 
-    def _chunk_ids_of(self, collection_name: str, stored_names: list[str]) -> list[tuple[str, str]]:
-        from knowledge_layer.vector_store import named_chunks
-
-        if not stored_names:
-            return []
-        return [
-            (chunk_id, stored)
-            for chunk_id, stored, _claimed in self._chunks_matching(collection_name, named_chunks(stored_names))
-        ]
-
     def _chunks_of_document(
         self, collection_name: str, document_id: str, stored_names: list[str]
     ) -> list[tuple[str, str, bool]]:
@@ -117,15 +106,6 @@ class CollectionCatalog:
             metadata={"embed_model": self.embed_model_name},
         )
 
-    def create_collection(
-        self,
-        name: str,
-        description: str | None = None,
-        metadata: dict[str, Any] | None = None,
-    ) -> CollectionInfo:
-        info = self._collection_info(name)
-        return info.model_copy(update={"description": description}) if description else info
-
     def delete_collection(self, name: str) -> bool:
         try:
             self._store().delete_scope(name)
@@ -156,22 +136,6 @@ class CollectionCatalog:
     def get_collection(self, name: str) -> CollectionInfo:
         return self._collection_info(name)
 
-    def _listed(self, file_id: str, collection_name: str) -> FileInfo | None:
-        try:
-            uuid.UUID(file_id)
-        except ValueError:
-            return None
-        return next((f for f in self.list_files(collection_name) if f.file_id == file_id), None)
-
-    def delete_file(self, file_id: str, collection_name: str, *, permanent: bool = False) -> bool:
-        listed = self._listed(file_id, collection_name)
-        if listed is not None and listed.document_id:
-            return self.delete_document(listed.document_id, listed.file_name, collection_name, permanent=permanent)
-        file_name = listed.file_name if listed is not None else file_id
-        chunks = self._chunk_ids_of(collection_name, self._spellings_in(collection_name, file_name))
-        names = [file_name, *sorted({stored for _, stored in chunks} - {file_name})]
-        return self._purge(collection_name, chunks, names=names, permanent=permanent)
-
     def delete_document(
         self,
         document_id: str,
@@ -179,24 +143,15 @@ class CollectionCatalog:
         collection_name: str,
         *,
         permanent: bool = False,
-        by_id_only: bool = False,
     ) -> bool:
-        spellings = [] if by_id_only else self._spellings_in(collection_name, file_name, unclaimed=True)
+        spellings = self._spellings_in(collection_name, file_name)
         found = self._chunks_of_document(collection_name, document_id, spellings)
         chunks = [(chunk_id, stored) for chunk_id, stored, _claimed in found]
         names = [file_name, *sorted({stored for _, stored in chunks} - {file_name})]
-        return self._purge(
-            collection_name,
-            chunks,
-            names=names,
-            document_id=document_id,
-            permanent=permanent,
-            unstamped_names=not by_id_only,
-        )
+        return self._purge(collection_name, chunks, names=names, document_id=document_id, permanent=permanent)
 
-    def _spellings_in(self, collection_name: str, file_name: str, *, unclaimed: bool = False) -> list[str]:
-        store = self._store()
-        names = store.unclaimed_file_names(collection_name) if unclaimed else store.file_counts(collection_name)
+    def _spellings_in(self, collection_name: str, file_name: str) -> list[str]:
+        names = self._store().unclaimed_file_names(collection_name)
         return sorted(stored for stored in names if stored == file_name or _stored_name_matches(file_name, stored))
 
     def _purge(
@@ -205,9 +160,8 @@ class CollectionCatalog:
         chunks: list[tuple[str, str]],
         *,
         names: list[str],
-        document_id: str | None = None,
+        document_id: str,
         permanent: bool,
-        unstamped_names: bool = True,
     ) -> bool:
         from agent.knowledge import unregister_summary
 
@@ -218,9 +172,8 @@ class CollectionCatalog:
             logger.info(f"Deleted {len(chunks)} chunks for file {file_name}")
         else:
             logger.warning(f"No chunks found for file_name={file_name}; clearing its summary")
-        if document_id:
-            unregister_summary(collection_name, file_name, permanent=permanent, document_id=document_id)
-        for name in names if unstamped_names else []:
+        unregister_summary(collection_name, file_name, permanent=permanent, document_id=document_id)
+        for name in names:
             unregister_summary(collection_name, name, permanent=permanent)
         return bool(chunks)
 
@@ -229,16 +182,9 @@ class CollectionCatalog:
         return files_from_payloads(collection_name, (record.payload for record in records))
 
     def list_files(self, collection_name: str) -> list[FileInfo]:
-        try:
-            result = list(self._indexed_files(collection_name).values())
-            logger.info(f"Listed {len(result)} files in {collection_name}")
-            return result
-        except Exception as e:
-            logger.error(f"Failed to list files in {collection_name}: {e}")
-            return []
-
-    def get_file_status(self, file_id: str, collection_name: str) -> FileInfo | None:
-        return next((f for f in self.list_files(collection_name) if f.file_id == file_id), None)
+        result = list(self._indexed_files(collection_name).values())
+        logger.info(f"Listed {len(result)} files in {collection_name}")
+        return result
 
     def get_document_visual_details(
         self, collection_name: str, file_name: str, *, document_id: str | None = None
@@ -249,11 +195,7 @@ class CollectionCatalog:
             **vector_store.document_chunks(file_name, document_id),
             "content_type": {"$in": ["drawing", "image", "chart"]},
         }
-        try:
-            records = list(self._store().scroll(collection_name, visual, *vector_store.office_read(collection_name)))
-        except Exception as e:
-            logger.warning("Visual details lookup failed for %s in %s: %s", file_name, collection_name, e)
-            return []
+        records = self._store().scroll(collection_name, visual, *vector_store.office_read(collection_name))
 
         items: list[dict[str, Any]] = []
         for record in records:

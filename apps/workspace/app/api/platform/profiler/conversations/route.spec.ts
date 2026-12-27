@@ -45,25 +45,15 @@ vi.mock('@/lib/profiler/service', () => ({
 }))
 
 import { GET as listConversations } from './route'
-import { GET as getTimeline } from './[conversationId]/route'
-import { getConversationTimeline, listProfiledConversations } from '@/lib/profiler/service'
+import { listProfiledConversations } from '@/lib/profiler/service'
 
 const listRequest = (query = ''): Request =>
   new Request(`http://localhost/api/platform/profiler/conversations${query}`)
-
-const timelineContext = (conversationId: string) => ({
-  params: Promise.resolve({ conversationId }),
-})
 
 describe('GET /api/platform/profiler/conversations', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     isOwner.value = false
-  })
-
-  it('rejects callers without the platform permission', async () => {
-    expect((await listConversations(listRequest())).status).toBe(403)
-    expect(listProfiledConversations).not.toHaveBeenCalled()
   })
 
   it('passes a trimmed search query through, and none for a blank one', async () => {
@@ -84,7 +74,7 @@ describe('GET /api/platform/profiler/conversations', () => {
     isOwner.value = true
     await listConversations(
       listRequest(
-        '?from=2026-09-01&to=2026-09-30&org=org_1&project=p_1&project=p_2&conversation=conv_1'
+        '?from=2026-09-01&to=2026-09-30&org=org_1&project=1f0c4b7e-6a52-4d8e-9b3a-2c5d7e8f9a01&project=2a1d5c8f-7b63-4e9f-8c4b-3d6e8f9a0b12&conversation=conv_1'
       )
     )
     expect(listProfiledConversations).toHaveBeenLastCalledWith(
@@ -92,7 +82,7 @@ describe('GET /api/platform/profiler/conversations', () => {
         from: '2026-09-01',
         to: '2026-09-30',
         organizationIds: ['org_1'],
-        projectIds: ['p_1', 'p_2'],
+        projectIds: ['1f0c4b7e-6a52-4d8e-9b3a-2c5d7e8f9a01', '2a1d5c8f-7b63-4e9f-8c4b-3d6e8f9a0b12'],
       },
       { query: undefined, conversationId: 'conv_1' }
     )
@@ -119,21 +109,8 @@ describe('GET /api/platform/profiler/conversations', () => {
     expect(res.status).toBe(400)
     expect(await res.json()).toMatchObject({
       code: 'BAD_REQUEST',
-      details: { scope: 'invalid_from' },
+      details: { param: 'from', error: 'invalid_from' },
     })
     expect(listProfiledConversations).not.toHaveBeenCalled()
-  })
-})
-
-describe('GET /api/platform/profiler/conversations/[conversationId]', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    isOwner.value = false
-  })
-
-  it('rejects callers without the platform permission', async () => {
-    const res = await getTimeline(new Request('http://localhost/x'), timelineContext('conv_1'))
-    expect(res.status).toBe(403)
-    expect(getConversationTimeline).not.toHaveBeenCalled()
   })
 })

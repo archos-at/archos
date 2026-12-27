@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from agent.drawings import sheet_figures
 from agent.drawings import sheet_scale
@@ -10,7 +11,10 @@ from agent.drawings.sheet_scale import Calibration
 from agent.drawings.sheet_scale import ScaleReading
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Figure
+from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import contains
+from agent.drawings.sheet_types import page_box
 
 MAX_REGIONS = 24
 MAX_CHECKED = 12
@@ -22,6 +26,7 @@ MAX_STAMP_LINES = 8
 class Listing:
     head: tuple[str, ...]
     quoted: tuple[str, ...] = ()
+    records: tuple[dict[str, Any], ...] = ()
 
 
 def printed(figure: Figure) -> str:
@@ -33,6 +38,10 @@ def _place(sheet: Sheet, figure: Figure) -> str:
     x, y = sheet.share(figure.centre)
     turned = f" | {figure.angle}°" if figure.angle else ""
     return f"x={x:.4f} y={y:.4f}{turned}"
+
+
+def _placed(sheet: Sheet, figure: Figure) -> dict[str, Any]:
+    return {"place": list(sheet.share(figure.centre)), "angle": figure.angle}
 
 
 def _box(sheet: Sheet, box: Box) -> str:
@@ -48,13 +57,31 @@ def scale_line(reading: ScaleReading) -> str:
     return f"1:{reading.ratio:.4g}, {reading.state}, from {reading.label}{behind}{warned}"
 
 
+_PROBES = (0.5, 0.1, 0.9, 0.3, 0.7)
+
+
+def _size_of(box: Box) -> float:
+    return (box[2] - box[0]) * (box[3] - box[1])
+
+
+def _own_place(box: Box, boxes: Sequence[Box]) -> Point:
+    """A point of the region that no smaller region lies over, else its centre."""
+    smaller = [other for other in boxes if _size_of(other) < _size_of(box)]
+    places = [
+        (box[0] + (box[2] - box[0]) * across, box[1] + (box[3] - box[1]) * down)
+        for down in _PROBES
+        for across in _PROBES
+    ]
+    return next((place for place in places if not any(contains(found, place) for found in smaller)), places[0])
+
+
 def _region_rows(sheet: Sheet, calibrations: Sequence[Calibration]) -> list[str]:
     boxes = [calibration.box for calibration in calibrations] + [region.box for region in sheet.regions]
-    boxes = list(dict.fromkeys(boxes)) or [sheet_scale.page_box(sheet)]
+    boxes = list(dict.fromkeys(boxes)) or [page_box(sheet)]
     rows = []
     for box in boxes[:MAX_REGIONS]:
-        centre = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
-        rows.append(f"  region {_box(sheet, box)}: {scale_line(sheet_scale.scale_at(sheet, centre, calibrations))}")
+        reading = sheet_scale.scale_at(sheet, _own_place(box, boxes), calibrations)
+        rows.append(f"  region {_box(sheet, box)}: {scale_line(reading)}")
     if len(boxes) > MAX_REGIONS:
         rows.append(f"  ({len(boxes) - MAX_REGIONS} more regions are not listed)")
     return rows
@@ -108,7 +135,9 @@ def figures(
     )
     head = f"Printed figures, as printed (text | kind | centre as shares of the page | direction).{cut}"
     return Listing(
-        (head,), tuple(f"{printed(figure)} | {found_kind} | {_place(sheet, figure)}" for figure, found_kind in shown)
+        (head,),
+        tuple(f"{printed(figure)} | {found_kind} | {_place(sheet, figure)}" for figure, found_kind in shown),
+        tuple({"text": printed(figure), "kind": found_kind, **_placed(sheet, figure)} for figure, found_kind in shown),
     )
 
 
@@ -119,14 +148,16 @@ def rooms(sheet: Sheet, limit: int = 50) -> Listing:
     shown = stamps[:limit]
     cut = f" {len(shown)} of {len(stamps)} are listed." if len(shown) < len(stamps) else ""
     lines = []
+    records = []
     for block in shown:
         first = sheet.figures[block[0]]
-        stamp = " / ".join(printed(sheet.figures[index]) for index in block[:MAX_STAMP_LINES])
-        lines.append(f"{stamp} | {_place(sheet, first)}")
+        stamp = [printed(sheet.figures[index]) for index in block[:MAX_STAMP_LINES]]
+        lines.append(f"{' / '.join(stamp)} | {_place(sheet, first)}")
+        records.append({"lines": stamp, **_placed(sheet, first)})
     head = (
         f"Room stamps, as printed (lines top to bottom | place of the first line). Printed values, not measured.{cut}"
     )
-    return Listing((head,), tuple(lines))
+    return Listing((head,), tuple(lines), tuple(records))
 
 
 def _checked(sheet: Sheet, checks: Sequence[sheet_scale.FigureCheck], scale: float) -> list[str]:

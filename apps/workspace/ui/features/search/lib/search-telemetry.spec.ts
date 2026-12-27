@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
 import { SEARCH_FIXTURE_DOCUMENTS, SEARCH_FIXTURE_RESPONSE } from '@/app/dev/_fixtures/search'

@@ -53,6 +53,7 @@ export const changesResponse = (
   status: 'compared',
   askAgainInSeconds: null,
   unlisted: 0,
+  pagesCut: false,
   comparisons,
   changes,
   answers: [],

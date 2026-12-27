@@ -1,7 +1,7 @@
 import 'server-only'
-import { getBackendUrl } from '@/lib/backend-proxy'
 import { DOCUMENT_TYPE_TAGS, type DocumentTypeTag } from '@/lib/documents/tag-vocabulary'
 import { folderPathKey } from '@/lib/projects/folders'
+import { askAgent } from './ask-agent'
 import {
   filingFitResponseSchema,
   type FilingConventionInput,
@@ -12,20 +12,11 @@ import {
   type MailFilingInput,
   type MailFilingJudgement,
   type MailPlacement,
+  type RawMove,
 } from './types'
 
 const TIMEOUT_MS = { name: 30_000, content: 60_000, mail: 60_000 } as const
 const SORT_TIMEOUT_MS = 90_000
-
-type RawMove = {
-  id: string
-  folder: string
-  reason: string
-  new?: boolean
-  description?: string | null
-  confidence?: number | null
-  type?: string | null
-}
 
 const MAX_REASON = 300
 
@@ -58,7 +49,7 @@ export function keepKnownMoves(moves: readonly RawMove[], input: FilingJudgement
   return kept
 }
 
-const folderBody = (folder: FilingFolderInput) => ({
+export const folderBody = (folder: FilingFolderInput) => ({
   path: folder.path,
   description: folder.description,
   doc_types: folder.docTypes,
@@ -90,30 +81,8 @@ export function filingFitBody(input: FilingJudgementInput): object {
   }
 }
 
-interface Answered {
-  moves: RawMove[]
-  traceId: string | null
-  error: string | null
-}
-
-async function askFilingFit(organizationId: string, body: object, timeoutMs: number): Promise<Answered> {
-  try {
-    const response = await fetch(`${getBackendUrl()}/v1/filing-fit`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-organization-id': organizationId },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
-    })
-    if (!response.ok) return { moves: [], traceId: null, error: `backend_${response.status}` }
-    const parsed = filingFitResponseSchema.safeParse(await response.json())
-    if (!parsed.success) return { moves: [], traceId: null, error: 'response_malformed' }
-    const { moves, error, trace_id: traceId } = parsed.data
-    if (error) return { moves: [], traceId: traceId ?? null, error }
-    return { moves, traceId: traceId ?? null, error: null }
-  } catch {
-    return { moves: [], traceId: null, error: 'backend_unreachable' }
-  }
-}
+const askFilingFit = (organizationId: string, body: object, timeoutMs: number) =>
+  askAgent(organizationId, '/v1/filing-fit', body, filingFitResponseSchema, timeoutMs)
 
 export async function judgeFiling(organizationId: string, input: FilingJudgementInput): Promise<FilingJudgement> {
   if (input.documents.length === 0 || (input.folders.length === 0 && input.conventions.length === 0)) {
@@ -121,8 +90,8 @@ export async function judgeFiling(organizationId: string, input: FilingJudgement
   }
   const timeoutMs = input.purpose === 'sort' ? SORT_TIMEOUT_MS : TIMEOUT_MS[input.basis]
   const answered = await askFilingFit(organizationId, filingFitBody(input), timeoutMs)
-  if (answered.error) return { moves: [], traceId: answered.traceId, error: answered.error }
-  return { moves: keepKnownMoves(answered.moves, input), traceId: answered.traceId, error: null }
+  if (answered.error !== null) return { moves: [], traceId: answered.traceId, error: answered.error }
+  return { moves: keepKnownMoves(answered.data.moves, input), traceId: answered.traceId, error: null }
 }
 
 export function mailFilingBody(input: MailFilingInput): object {
@@ -173,6 +142,6 @@ export async function judgeMailFiling(organizationId: string, input: MailFilingI
     return { placements: [], traceId: null, error: null }
   }
   const answered = await askFilingFit(organizationId, mailFilingBody(input), TIMEOUT_MS.mail)
-  if (answered.error) return { placements: [], traceId: answered.traceId, error: answered.error }
-  return { placements: keepMailPlacements(answered.moves, input), traceId: answered.traceId, error: null }
+  if (answered.error !== null) return { placements: [], traceId: answered.traceId, error: answered.error }
+  return { placements: keepMailPlacements(answered.data.moves, input), traceId: answered.traceId, error: null }
 }

@@ -11,4 +11,3 @@ export type KeptMove = z.infer<typeof keptMoveSchema>
 export const applyRootSortRequestSchema = z.object({
   keep: z.array(keptMoveSchema).min(1).max(MAX_ROOT_SORT_DOCUMENTS),
 })
-export type ApplyRootSortRequest = z.infer<typeof applyRootSortRequestSchema>

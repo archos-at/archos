@@ -7,6 +7,7 @@ FILE_CONTENT_TYPES = {
     ".pdf": "application/pdf",
     ".svg": "image/svg+xml",
     ".png": "image/png",
+    ".dxf": "application/dxf",
 }
 
 SHOWN_CONTENT_TYPES = {**FILE_CONTENT_TYPES, ".csv": "text/csv", ".json": "application/json", ".html": "text/html"}

@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import {
   boolean,
   index,
@@ -36,6 +37,9 @@ export const inboxItems = pgTable(
     anchorId: text('anchor_id'),
     actorUserId: text('actor_user_id'),
     groupKey: text('group_key').notNull(),
+    matterKey: text('matter_key'),
+    askedBy: text('asked_by'),
+    askedAt: timestamp('asked_at', { withTimezone: true }),
     actionable: boolean('actionable').notNull(),
     count: integer('count').notNull().default(1),
     payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
@@ -45,6 +49,7 @@ export const inboxItems = pgTable(
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     inertAt: timestamp('inert_at', { withTimezone: true }),
+    snoozedUntil: timestamp('snoozed_until', { withTimezone: true }),
   },
   (table) => ({
     groupUniq: uniqueIndex('uniq_inbox_items_recipient_group').on(
@@ -57,6 +62,7 @@ export const inboxItems = pgTable(
       table.updatedAt
     ),
     targetIdx: index('idx_inbox_items_target').on(table.resourceType, table.resourceId),
+    askedIdx: index('idx_inbox_items_asked').on(table.organizationId, table.askedBy).where(sql`${table.askedBy} IS NOT NULL AND ${table.resolvedAt} IS NULL AND ${table.inertAt} IS NULL`),
     createdIdx: index('idx_inbox_items_created_at').on(table.createdAt),
   })
 )

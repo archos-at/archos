@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from agent import project_context
-from agent.common import bff_http
 from agent.common.stored_file import MISSING_FILE_MESSAGE
 from agent.common.stored_file import StoredFile
 from agent.common.stored_file import StoredFileUnavailable
@@ -82,14 +81,14 @@ async def load_sheet(document: str, page: int) -> LoadedSheet | str:
 
 async def load_resolved_sheet(resolved: Resolved, page: int) -> LoadedSheet | str:
     if not resolved.collection:
-        return f"'{resolved.file_name}' is a base-corpus document, not a drawing of this project."
+        return f"'{resolved.file_name}' is a base-corpus document, not a drawing the office has filed."
     licence = await licence_of(resolved)
     if licence is not None and licence.licensed:
         return f"'{resolved.file_name}' is a licensed copy: {TOOL} does not read it. Look at the page instead."
-    header, signature = project_context.get_request_envelope_from_context()
-    if not (header and signature):
+    signed = project_context.get_signed_envelope_from_context()
+    if signed is None:
         return NO_ENVELOPE
-    headers = bff_http.SignedEnvelope(header=header, signature=signature).headers()
+    headers = signed.headers()
     try:
         located, sheet = await asyncio.wait_for(
             asyncio.to_thread(

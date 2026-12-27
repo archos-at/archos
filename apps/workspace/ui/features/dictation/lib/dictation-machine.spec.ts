@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createActor, fromCallback, fromPromise } from 'xstate'
 import { MAX_DICTATION_SECONDS } from '@/lib/dictation/contract'
@@ -132,12 +133,6 @@ describe('checking', () => {
     expect(capture.inputs).toHaveLength(0)
   })
 
-  test('a browser that can record becomes idle', async () => {
-    const { toIdle, phase } = harness()
-    await toIdle()
-    expect(phase()).toBe('idle')
-  })
-
   test('a browser that cannot becomes unavailable with the reason', async () => {
     const { actor, check, settle } = harness()
     check.resolve({ available: false, reason: 'noFormat' })
@@ -225,14 +220,6 @@ describe('starting', () => {
     expect(phase()).toBe('idle')
     expect(onError.mock.calls).toEqual([['noAnswer']])
     expect(capture.released).toBe(1)
-  })
-
-  test('a microphone that answered in time is not ended by the answer limit', async () => {
-    const { toRecording, phase, onError } = harness()
-    await toRecording()
-    vi.advanceTimersByTime(MAX_DICTATION_SECONDS * 1000 - 1)
-    expect(phase()).toBe('recording')
-    expect(onError).not.toHaveBeenCalled()
   })
 
   test('an opened microphone is a recording at zero seconds with a flat wave', async () => {

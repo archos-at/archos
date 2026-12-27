@@ -63,13 +63,6 @@ async def test_which_edition_binds_is_read_from_the_binding_data_without_a_searc
     assert portal.documents_requested == []
 
 
-async def test_the_answer_is_the_same_every_time():
-    first, _ = await _ask(instrument="Code 4", jurisdiction="Southmark")
-    second, _ = await _ask(instrument="Code 4", jurisdiction="Southmark")
-
-    assert first == second
-
-
 async def test_the_edition_of_another_family_is_not_named():
     output, _ = await _ask(instrument="Code 4", jurisdiction="Northmark")
 

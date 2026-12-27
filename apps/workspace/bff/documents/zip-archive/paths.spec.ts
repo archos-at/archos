@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { folderLayout, selectionLayout, subtreeOf, zipSegment, type ZipDocument, type ZipFolder } from './paths'
 
@@ -8,6 +9,7 @@ const doc = (id: string, filename: string, folderId: string | null, extra: Parti
   displayName: null,
   folderId,
   fileSize: 10,
+  isPage: false,
   ...extra,
 })
 
@@ -30,6 +32,21 @@ describe('folderLayout', () => {
       BY_ID
     )
     expect(layout.entries.map((entry) => entry.path)).toEqual(['Pläne/Plan.pdf', 'Pläne/plan 2.pdf', 'Pläne/LP5 2'])
+  })
+})
+
+describe('a page in an archive', () => {
+  const page = (id: string, filename: string, displayName: string | null = null): ZipDocument => doc(id, filename, 'plans', { displayName, isPage: true })
+
+  it('is a PDF under its title, whatever it is stored as', () => {
+    const layout = folderLayout(
+      FOLDERS[0],
+      subtreeOf('plans', FOLDERS),
+      [page('a', 'Unbenannte Seite.md', 'Bemusterung'), page('b', 'Protokoll 3.12.md'), doc('c', 'Bemusterung.pdf', 'plans'), doc('d', 'Notiz.md', 'plans')],
+      BY_ID
+    )
+    expect(layout.entries.map((entry) => entry.path)).toEqual(['Pläne/Bemusterung.pdf', 'Pläne/Protokoll 3.12.pdf', 'Pläne/Bemusterung 2.pdf', 'Pläne/Notiz.md'])
+    expect(layout.entries.map((entry) => entry.isPage)).toEqual([true, true, false, false])
   })
 })
 

@@ -1,12 +1,8 @@
+import type { MeshData } from '@ifc-lite/geometry'
 import type { Vec3 } from './viewpoint'
 import { EYE_HEIGHT_METRES, type Pose } from './walk'
 
-export interface SolidMesh {
-  expressId: number
-  ifcType?: string
-  positions: Float32Array
-  indices: Uint32Array
-}
+export type SolidMesh = Pick<MeshData, 'expressId' | 'ifcType' | 'positions' | 'indices' | 'origin'>
 
 interface Box {
   minX: number
@@ -30,13 +26,14 @@ const PROBE_HEIGHTS = [0.45, 0.9, 1.4]
 const MAX_DROP_METRES = 1.2
 const WALKABLE_NORMAL_Y = 0.7
 const EPSILON = 1e-7
+const NO_ORIGIN: NonNullable<SolidMesh['origin']> = [0, 0, 0]
 
-function boxOf(positions: Float32Array): Box {
+function boxOf({ positions, origin = NO_ORIGIN }: SolidMesh): Box {
   const box = { minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity }
   for (let i = 0; i + 2 < positions.length; i += 3) {
-    const x = positions[i]!
-    const y = positions[i + 1]!
-    const z = positions[i + 2]!
+    const x = positions[i]! + origin[0]
+    const y = positions[i + 1]! + origin[1]
+    const z = positions[i + 2]! + origin[2]
     if (x < box.minX) box.minX = x
     if (x > box.maxX) box.maxX = x
     if (y < box.minY) box.minY = y
@@ -63,7 +60,7 @@ export class WalkSpace {
   constructor(meshes: Iterable<SolidMesh>, private readonly passes: (expressId: number) => boolean = () => false) {
     for (const mesh of meshes) {
       if (mesh.ifcType && PASSABLE.test(mesh.ifcType)) continue
-      this.meshes.push({ mesh, box: boxOf(mesh.positions) })
+      this.meshes.push({ mesh, box: boxOf(mesh) })
     }
   }
 
@@ -76,18 +73,18 @@ export class WalkSpace {
     const bottom = feetY - MAX_DROP_METRES
     const found: { y: number | null } = { y: null }
     for (const mesh of this.near({ minX: x, maxX: x, minY: bottom, maxY: top, minZ: z, maxZ: z })) {
-      const p = mesh.positions
+      const { positions: p, origin: o = NO_ORIGIN } = mesh
       forEachTriangle(mesh, (a, b, c) => {
         const e1x = p[b]! - p[a]!, e1y = p[b + 1]! - p[a + 1]!, e1z = p[b + 2]! - p[a + 2]!
         const e2x = p[c]! - p[a]!, e2y = p[c + 1]! - p[a + 1]!, e2z = p[c + 2]! - p[a + 2]!
         const ny = e1z * e2x - e1x * e2z
         const length = Math.hypot(e1y * e2z - e1z * e2y, ny, e1x * e2y - e1y * e2x)
         if (length < EPSILON || Math.abs(ny) / length < WALKABLE_NORMAL_Y) return
-        const px = x - p[a]!, pz = z - p[a + 2]!
+        const px = x - o[0] - p[a]!, pz = z - o[2] - p[a + 2]!
         const u = (px * e2z - pz * e2x) / -ny
         const v = (e1x * pz - e1z * px) / -ny
         if (u < 0 || v < 0 || u + v > 1) return
-        const y = p[a + 1]! + u * e1y + v * e2y
+        const y = o[1] + p[a + 1]! + u * e1y + v * e2y
         if (y <= top && y >= bottom && (found.y === null || y > found.y)) found.y = y
       })
     }
@@ -102,14 +99,14 @@ export class WalkSpace {
       const oy = feet.y + height
       const box = { minX: Math.min(feet.x, endX), maxX: Math.max(feet.x, endX), minY: oy, maxY: oy, minZ: Math.min(feet.z, endZ), maxZ: Math.max(feet.z, endZ) }
       for (const mesh of this.near(box)) {
-        const p = mesh.positions
+        const { positions: p, origin: o = NO_ORIGIN } = mesh
         forEachTriangle(mesh, (a, b, c) => {
           const e1x = p[b]! - p[a]!, e1y = p[b + 1]! - p[a + 1]!, e1z = p[b + 2]! - p[a + 2]!
           const e2x = p[c]! - p[a]!, e2y = p[c + 1]! - p[a + 1]!, e2z = p[c + 2]! - p[a + 2]!
           const hx = -uz * e2y, hy = uz * e2x - ux * e2z, hz = ux * e2y
           const det = e1x * hx + e1y * hy + e1z * hz
           if (Math.abs(det) < EPSILON) return
-          const sx = feet.x - p[a]!, sy = oy - p[a + 1]!, sz = feet.z - p[a + 2]!
+          const sx = feet.x - o[0] - p[a]!, sy = oy - o[1] - p[a + 1]!, sz = feet.z - o[2] - p[a + 2]!
           const u = (sx * hx + sy * hy + sz * hz) / det
           if (u < 0 || u > 1) return
           const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x

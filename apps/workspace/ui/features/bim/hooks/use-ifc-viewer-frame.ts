@@ -5,7 +5,6 @@ import { rendererSectionPlane } from '../lib/viewer-camera'
 import { sectionBoxAround } from '../lib/section-box'
 import { axisOf, extentOf } from '../lib/section-axis'
 import { capStyle, selectedCapHighlight } from '../lib/plan-cut'
-import { notifyFrame } from '../lib/viewpoint-pins'
 import { notifyCameraFrame, pixelsPerMetre } from '../lib/camera-frame'
 import { drawHiddenIds, pickHiddenIds, volumeIds } from '../lib/pick-through'
 import type { Vec3 } from '../lib/viewpoint'
@@ -21,6 +20,7 @@ import {
 } from '../lib/viewer-scene'
 import type { RendererLike } from '../components/ifc-viewer-canvas-helpers'
 import type { IfcViewerState } from './use-ifc-viewer-state'
+import type { StageGlide } from './use-stage-glide'
 
 /** How long after a frame the renderer's own redraw requests are honoured: shaders, LOD builds and restored batches land asynchronously. */
 const RENDER_REQUEST_WATCH_MS = 3000
@@ -38,38 +38,55 @@ function reportPace(renderer: RendererLike, pace: FramePaceSummary): void {
   })
 }
 
-export function useIfcViewerFrame(viewer: IfcViewerState) {
+function unpainted(): (marked: ReadonlySet<number> | null | undefined, coloured: ReadonlyMap<number, unknown> | undefined) => Set<number> | null {
+  let held: { marked: unknown; coloured: unknown; ids: Set<number> } | null = null
+  return (marked, coloured) => {
+    if (!marked || marked.size === 0) return null
+    if (held?.marked !== marked || held.coloured !== coloured) held = { marked, coloured, ids: new Set([...marked].filter((id) => !coloured?.has(id))) }
+    return held.ids.size > 0 ? held.ids : null
+  }
+}
+
+export function useIfcViewerFrame(viewer: IfcViewerState & StageGlide) {
   const {
     boxedRef,
     canvasRef,
+    colouredRef,
     compactRef,
+    drawRef,
     elementsRef,
+    flyingRef,
+    glassRef,
     hiddenRef,
     hoveredIdRef,
     interactingRef,
     isolatedRef,
     overlayBaseRef,
     overlayRef,
+    paintRef,
     pickedRef,
     rendererRef,
-    sectionRef,
     selectedRef,
+    shownSectionRef,
     streamingRef,
     themeRef,
     xrayRef,
   } = viewer
-  const drawnPastRef = useRef<{ elements: unknown; hidden: unknown; isolated: unknown; selected: number | null; picked: unknown; volumes: ReadonlySet<number>; ids: Set<number> } | null>(null)
+  const drawnPastRef = useRef<{ elements: unknown; hidden: unknown; isolated: unknown; selected: number | null; picked: unknown; coloured: unknown; passed: unknown; isCut: boolean; volumes: ReadonlySet<number>; ids: Set<number> } | null>(null)
   const drawHiddenOption = useCallback((): { hiddenIds?: Set<number> } => {
     const elements = elementsRef.current
     const hidden = hiddenRef.current
     const isolated = isolatedRef.current
     const selected = selectedRef.current
     const picked = pickedRef.current
+    const isCut = shownSectionRef.current !== null
+    const coloured = glassRef.current.alpha < 1 && glassRef.current.keep ? colouredRef.current : undefined
+    const { flatsTheCutPasses: passed } = glassRef.current
     const cached = drawnPastRef.current
-    if (cached?.elements !== elements || cached.hidden !== hidden || cached.isolated !== isolated || cached.selected !== selected || cached.picked !== picked) {
+    if (cached?.elements !== elements || cached.hidden !== hidden || cached.isolated !== isolated || cached.selected !== selected || cached.picked !== picked || cached.coloured !== coloured || cached.passed !== passed || cached.isCut !== isCut) {
       const volumes = cached?.elements === elements ? cached.volumes : volumeIds(elements)
-      const shown = [...(picked ?? []), ...(selected === null ? [] : [selected])]
-      drawnPastRef.current = { elements, hidden, isolated, selected, picked, volumes, ids: drawHiddenIds(hidden, volumes, isolated, shown) }
+      const shown = [...(picked ?? []), ...(coloured?.keys() ?? []), ...(selected === null || (isCut && colouredRef.current?.has(selected)) ? [] : [selected])]
+      drawnPastRef.current = { elements, hidden, isolated, selected, picked, coloured, passed, isCut, volumes, ids: new Set([...drawHiddenIds(hidden, volumes, isolated, shown), ...(passed ?? [])]) }
     }
     const ids = drawnPastRef.current?.ids
     return ids && ids.size > 0 ? { hiddenIds: ids } : {}
@@ -88,6 +105,17 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
     return ids && ids.size > 0 ? { hiddenIds: ids } : {}
   }, [])
 
+  const raycastAt = useCallback(
+    (clientX: number, clientY: number, options?: Parameters<RendererLike['raycastScene']>[2]) => {
+      const renderer = rendererRef.current
+      const canvas = canvasRef.current
+      if (!renderer || !canvas) return null
+      const rect = canvas.getBoundingClientRect()
+      return renderer.raycastScene(clientX - rect.left, clientY - rect.top, { isolatedIds: isolatedRef.current, ...hiddenPickOption(), ...options })
+    },
+    [hiddenPickOption]
+  )
+
   const renderFailedRef = useRef(false)
   const drawOverlay = useCallback((renderer: RendererLike) => {
     const canvas = canvasRef.current
@@ -99,7 +127,6 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
       const camera = renderer.getCamera()
       const project = (point: Vec3) => camera.projectToScreen(point, width, height)
       overlayRef.current?.update(project)
-      notifyFrame(canvas, project, { width, height })
       const pose = { position: camera.getPosition(), target: camera.getTarget(), up: camera.getUp() }
       notifyCameraFrame(canvas, { ...pose, pixelsPerMetre: pixelsPerMetre(pose, project), project })
     } catch {
@@ -126,33 +153,33 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
     return boxRef.current.box
   }, [])
 
+  const markedRef = useRef(unpainted())
   const frameOptions = useCallback((): RenderOptions => {
     const renderer = rendererRef.current
     const theme = themeRef.current
-    const section = sectionRef.current
+    const section = shownSectionRef.current
+    const { keep, alpha } = glassRef.current
     const box = sectionBox(renderer)
+    const coloured = colouredRef.current
+    const picks = markedRef.current(xrayRef.current?.size ? xrayRef.current : pickedRef.current, coloured)
+    const selected = selectedRef.current
+    const painted = selected !== null && coloured?.has(selected) === true
+    const hovered = hoveredIdRef.current
     return {
       isolatedIds: isolatedRef.current,
       ...drawHiddenOption(),
-      selectedId: selectedRef.current,
-      hoverOutline:
-        hoveredIdRef.current !== null && hoveredIdRef.current !== selectedRef.current
-          ? { id: hoveredIdRef.current }
-          : null,
-      ghostExceptIds: xrayRef.current && xrayRef.current.size > 0 ? xrayRef.current : null,
-      ...(xrayRef.current && xrayRef.current.size > 0
-        ? { selectedIds: xrayRef.current }
-        : pickedRef.current && pickedRef.current.size > 0
-          ? { selectedIds: pickedRef.current as Set<number> }
-          : {}),
-      ghostAlpha: 0.1,
+      selectedId: painted ? null : selected,
+      hoverOutline: hovered !== null && hovered !== selected ? { id: hovered } : painted ? { id: selected } : null,
+      ghostExceptIds: keep && keep.size > 0 ? keep : null,
+      ...(picks ? { selectedIds: picks } : {}),
+      ghostAlpha: alpha,
       clearColor: VIEWER_CLEAR_COLOR[theme],
       environment: viewerEnvironment(theme),
       visualEnhancement: compactRef.current ? viewerEnhancementCompact() : viewerEnhancement(),
       sectionPlane: section
         ? { ...rendererSectionPlane(section, extentOf(renderer?.getModelBounds(), axisOf(section))), capStyle: capStyle(theme) }
         : undefined,
-      capHighlight: section ? capHighlight(selectedRef.current, theme) : null,
+      capHighlight: section ? capHighlight(painted ? null : selected, theme) : null,
       ...(box ? { clipBox: box } : {}),
     }
   }, [capHighlight, drawHiddenOption, sectionBox])
@@ -210,9 +237,16 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
     if (frameRef.current !== null) return
     frameRef.current = requestAnimationFrame(() => {
       frameRef.current = null
-      drawFrame()
+      drawFrame(interactingRef.current || flyingRef.current)
     })
   }, [drawFrame])
+
+  /** A glide changes what the next frame shows; a flying camera draws that frame anyway, so nothing is drawn twice. */
+  drawRef.current = () => {
+    if (cameraLoopRef.current === null) requestFrame()
+  }
+
+  paintRef.current = () => drawFrame(false)
 
   const stopFrames = useCallback(() => {
     for (const ref of [frameRef, cameraLoopRef]) {
@@ -261,13 +295,11 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
 
   return {
     hiddenPickOption,
-    drawOverlay,
+    raycastAt,
     frameOptions,
     drawFrame,
     requestFrame,
-    frameRef,
     cameraLoopRef,
-    lastFrameRef,
     runCameraLoop,
     stopFrames,
   }

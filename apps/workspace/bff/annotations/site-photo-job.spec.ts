@@ -5,15 +5,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BadRequestError, UpstreamError } from '@/lib/api/errors'
 import type { Document } from '@/lib/db/schema/documents'
 
-vi.mock('@/lib/jobs-queue/repository', () => ({ insertJobIfAbsent: vi.fn() }))
+vi.mock('@/lib/jobs-queue/enqueue', () => ({ enqueueJobIfAbsent: vi.fn() }))
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: (_scope: unknown, fn: () => unknown) => fn() }))
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/budgets/unasked-spend', () => ({ unaskedSpendAllowed: vi.fn() }))
 vi.mock('./site-photo', () => ({ checkSitePhoto: vi.fn() }))
 
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import { unaskedSpendAllowed } from '@/lib/budgets/unasked-spend'
-import { insertJobIfAbsent } from '@/lib/jobs-queue/repository'
+import { enqueueJobIfAbsent } from '@/lib/jobs-queue/enqueue'
 import { checkSitePhoto } from './site-photo'
 import { runSitePhotoCheckJob } from './site-photo-job'
 import { queueSitePhotoCheck, sitePhotoCheckJobId } from './site-photo-queue'
@@ -38,8 +38,8 @@ const payload = { photoId: PHOTO_ID, projectId: 'p1', uploader: { userId: 'user-
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(insertJobIfAbsent).mockResolvedValue(true)
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(session as never)
+  vi.mocked(enqueueJobIfAbsent).mockResolvedValue(true)
+  vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(session as never)
   vi.mocked(unaskedSpendAllowed).mockResolvedValue(true)
 })
 
@@ -47,7 +47,7 @@ describe('queueSitePhotoCheck', () => {
   it('queues one check per uploaded photo, as the person who uploaded it', async () => {
     expect(await queueSitePhotoCheck('org-1', photo())).toBe(true)
 
-    expect(insertJobIfAbsent).toHaveBeenCalledWith({
+    expect(enqueueJobIfAbsent).toHaveBeenCalledWith({
       kind: 'site_photo_check',
       organizationId: 'org-1',
       priority: expect.any(Number),
@@ -64,7 +64,7 @@ describe('queueSitePhotoCheck', () => {
     ['an archived photo', photo({ lifecycle: 'archived' })],
   ])('queues nothing for %s', async (_, document) => {
     expect(await queueSitePhotoCheck('org-1', document)).toBe(false)
-    expect(insertJobIfAbsent).not.toHaveBeenCalled()
+    expect(enqueueJobIfAbsent).not.toHaveBeenCalled()
   })
 })
 
@@ -72,14 +72,14 @@ describe('runSitePhotoCheckJob', () => {
   it('checks the photo as the uploader and records the upload as the checker', async () => {
     await runSitePhotoCheckJob('org-1', payload)
 
-    expect(resolvePinnedRequesterSession).toHaveBeenCalledWith({ userId: 'user-1', email: null, organizationId: 'org-1' })
+    expect(resolvePinnedRequesterSessionStrict).toHaveBeenCalledWith({ userId: 'user-1', email: null, organizationId: 'org-1' })
     expect(checkSitePhoto).toHaveBeenCalledWith(session, PHOTO_ID, { by: 'upload' })
   })
 
   it('asks no model once the budget is spent, or the uploader left', async () => {
     vi.mocked(unaskedSpendAllowed).mockResolvedValueOnce(false)
     await runSitePhotoCheckJob('org-1', payload)
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValueOnce(null)
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValueOnce(null)
     await runSitePhotoCheckJob('org-1', payload)
 
     expect(checkSitePhoto).not.toHaveBeenCalled()

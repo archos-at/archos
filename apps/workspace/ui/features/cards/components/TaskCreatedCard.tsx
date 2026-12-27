@@ -22,7 +22,6 @@ interface TaskCreatedCardProps {
   title: string
   goal: string
   dueAt?: string | null
-  conversationId?: string | null
 }
 
 export const TaskCreatedCard: FC<TaskCreatedCardProps> = ({

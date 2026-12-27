@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Copy, Download, FolderInput, X } from 'lucide-react'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { DocumentSelectionMenuContext, type DocumentSelectionMenu } from './document-actions'
+import { SelectionMenuProvider, type DocumentSelectionMenu } from './document-actions'
 import { FolderPickerSheet } from './folder-picker-sheet'
 import { CopyPickerSheet } from './copy-picker-sheet'
 import type { CopyPlace } from '../lib/copy-shelf'
@@ -34,6 +34,7 @@ interface SelectionGroupOptions {
   moveItems: (keys: readonly SelectionKey[], folderId: string | null, folderName?: string) => Promise<number>
   copyItems: CopyItems
   mayCopy?: boolean
+  pagesOnly?: boolean
   reloadSummary: () => Promise<unknown> | void
   downloadZip?: (documentIds: readonly string[], folderIds?: readonly string[]) => void
   binMany: (keys: readonly SelectionKey[]) => Promise<void>
@@ -74,6 +75,7 @@ export function useSelectionGroup({
   mayWriteFolder,
   mayChange = true,
   mayCopy = mayChange,
+  pagesOnly = false,
 }: SelectionGroupOptions): SelectionGroup {
   const t = useTranslations(filesCopy)
   const { exit } = selection
@@ -220,6 +222,7 @@ export function useSelectionGroup({
       title={t(mixed ? 'copyRun.titleManyMixed' : 'copyRun.titleMany', { count: selection.selectedKeys.size })}
       description={t('copyRun.description')}
       destinations={copySheetOpen ? outsideOf(destinations, folderIdsOf(selection.selectedKeys)) : destinations}
+      pagesOnly={pagesOnly}
       onPick={(folderId, folderName, place) => void copySelection(folderId, folderName, place)}
     />
     </>
@@ -296,7 +299,7 @@ export function outsideOf(destinations: Destinations, folderIds: readonly string
 export function SelectionGroupProvider({ group, children }: { group: SelectionGroup; children: ReactNode }): ReactNode {
   return (
     <DocumentDragGroupContext.Provider value={group.dragGroup}>
-      <DocumentSelectionMenuContext.Provider value={group.selectionMenu}>{children}</DocumentSelectionMenuContext.Provider>
+      <SelectionMenuProvider menu={group.selectionMenu}>{children}</SelectionMenuProvider>
     </DocumentDragGroupContext.Provider>
   )
 }

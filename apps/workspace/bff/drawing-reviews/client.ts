@@ -15,9 +15,11 @@ import {
 } from './wire'
 import {
   alignByPointsResponseSchema,
+  compareAgainResponseSchema,
   revisionChangesResponseSchema,
   type AlignByPointsRequest,
   type AlignByPointsResponse,
+  type CompareAgainResponse,
   type RevisionChangesResponse,
 } from './changes-wire'
 
@@ -62,6 +64,9 @@ export const remindHolder = (documentId: string, annotationId: string, { peerId,
 
 export const readRevisionChanges = (documentId: string, run: AnnotationFetch = defaultFetch): Promise<RevisionChangesResponse> =>
   request(run, `${reviewPath(documentId)}/changes`, { method: 'GET' }, (value) => revisionChangesResponseSchema.parse(value))
+
+export const compareAgain = (documentId: string, { peerId, run = defaultFetch }: WriteOptions = {}): Promise<CompareAgainResponse> =>
+  request(run, `${reviewPath(documentId)}/changes/again`, json('POST', {}, peerId), (value) => compareAgainResponseSchema.parse(value))
 
 export const alignByPoints = (documentId: string, input: AlignByPointsRequest, { peerId, run = defaultFetch }: WriteOptions = {}): Promise<AlignByPointsResponse> =>
   request(run, `${reviewPath(documentId)}/changes/align`, json('POST', input, peerId), (value) => alignByPointsResponseSchema.parse(value))

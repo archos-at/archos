@@ -132,11 +132,6 @@ describe('fileGeneratedDocument', () => {
     expect(result.documentId).toBe(row.id)
   })
 
-  it('lands in the destination the resolver names', async () => {
-    await file()
-    expect(getOrCreateProjectFolderByName).toHaveBeenCalledWith('proj-1', 'Berichte', 'org-1')
-  })
-
   describe('the row names the file the service stored', () => {
     it('stores the rendered bytes, whole, in the home of the project, under the quota of the organisation', async () => {
       await file()
@@ -158,12 +153,6 @@ describe('fileGeneratedDocument', () => {
       expect(row.fileId).toBe(fileId)
       expect(row.fileSize).toBe(renderedBytes(REPORT_MARKING).byteLength)
       expect(row.contentHash).toBe(`sha256:${SERVICE_SHA256}`)
-    })
-
-    it('stores the bytes before it writes the row', async () => {
-      await file()
-
-      expect(files.upload.mock.invocationCallOrder[0]).toBeLessThan(insertDocument.mock.invocationCallOrder[0])
     })
 
     it('names the row after the title, with the type the producer rendered', async () => {

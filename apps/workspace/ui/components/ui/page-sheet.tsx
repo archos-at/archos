@@ -17,17 +17,26 @@ import {
 } from '@/components/motion'
 import { useDragControls, type PanInfo } from 'motion/react'
 import { pullDismisses } from '@/components/ui/sheet-pull'
+import { useIsMobile } from '@/hooks/use-is-mobile'
 
 export const PAGE_SHEET_OVERLAY_CLASS = 'bg-overlay fixed inset-0 z-50 backdrop-blur-sm'
 export const PAGE_SHEET_PANEL_CLASS =
-  'bg-background fixed inset-x-0 bottom-0 top-[max(0.75rem,env(safe-area-inset-top))] z-50 flex flex-col overflow-hidden rounded-surface pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] shadow-xl outline-none md:inset-x-5 md:top-5 md:mx-auto [--shell-inset-bottom:env(safe-area-inset-bottom)]'
+  'bg-background fixed inset-x-0 bottom-0 top-[max(0.75rem,env(safe-area-inset-top))] z-50 flex flex-col overflow-hidden rounded-surface pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] shadow-xl md:inset-x-5 md:top-5 md:mx-auto [--shell-inset-bottom:env(safe-area-inset-bottom)]'
 
 const PANEL_WIDTH = 'md:max-w-[1400px]'
+const WINDOW_CLASS =
+  'md:inset-0 md:top-0 md:m-auto md:h-[min(768px,calc(100dvh-2rem))] md:w-[min(1200px,calc(100vw-5rem))]'
 
 const SLIDE_MOTION = {
   initial: { y: '100%' },
   animate: { y: 0, transition: motionSheetEnter },
   exit: { y: '100%', transition: motionSheetExit },
+}
+
+const WINDOW_MOTION = {
+  initial: { opacity: 0, scale: 0.98 },
+  animate: { opacity: 1, scale: 1, transition: motionEntrance },
+  exit: { opacity: 0, scale: 0.98, transition: motionSheetExit },
 }
 
 interface PageSheetProps {
@@ -36,10 +45,10 @@ interface PageSheetProps {
   title: string
   subtitle?: string
   closeLabel: string
-  headerActions?: React.ReactNode
   headerless?: boolean
+  /** `window` stands in the middle with the page around it; on a phone both are the sheet from below. */
+  presentation?: 'sheet' | 'window'
   initialFocusRef?: React.RefObject<HTMLElement | null>
-  onExitComplete?: () => void
   bodyClassName?: string
   children: React.ReactNode
 }
@@ -50,15 +59,17 @@ export function PageSheet({
   title,
   subtitle,
   closeLabel,
-  headerActions,
   headerless = false,
+  presentation = 'sheet',
   initialFocusRef,
-  onExitComplete,
   bodyClassName,
   children,
 }: PageSheetProps): JSX.Element {
   const dragControls = useDragControls()
   const pulledRef = React.useRef(false)
+  const phone = useIsMobile()
+  const asWindow = presentation === 'window'
+  const floats = asWindow && !phone
 
   const startDrag = React.useCallback(
     (event: React.PointerEvent) => {
@@ -80,12 +91,12 @@ export function PageSheet({
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-      <AnimatePresence onExitComplete={onExitComplete}>
+      <AnimatePresence>
         {open && (
           <DialogPrimitive.Portal forceMount>
             <DialogPrimitive.Overlay asChild forceMount>
               <motion.div
-                className={PAGE_SHEET_OVERLAY_CLASS}
+                className={cn(PAGE_SHEET_OVERLAY_CLASS, floats && 'backdrop-blur-none')}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1, transition: motionEntrance }}
                 exit={{ opacity: 0, transition: motionSheetExit }}
@@ -101,9 +112,9 @@ export function PageSheet({
               }}
             >
               <motion.div
-                className={cn(PAGE_SHEET_PANEL_CLASS, PANEL_WIDTH)}
-                {...SLIDE_MOTION}
-                drag="y"
+                className={cn(PAGE_SHEET_PANEL_CLASS, asWindow ? WINDOW_CLASS : PANEL_WIDTH)}
+                {...(floats ? WINDOW_MOTION : SLIDE_MOTION)}
+                drag={floats ? false : 'y'}
                 dragListener={false}
                 dragControls={dragControls}
                 dragConstraints={{ top: 0, bottom: 0 }}
@@ -117,11 +128,13 @@ export function PageSheet({
                 }}
                 onDragEnd={handleDragEnd}
               >
-                <PageSheetGrabber
-                  label={closeLabel}
-                  onPointerDown={startDrag}
-                  pulledRef={pulledRef}
-                />
+                {!floats && (
+                  <PageSheetGrabber
+                    label={closeLabel}
+                    onPointerDown={startDrag}
+                    pulledRef={pulledRef}
+                  />
+                )}
                 {headerless ? (
                   <>
                     <DialogPrimitive.Title data-slot="page-sheet-title" className="sr-only">
@@ -153,10 +166,7 @@ export function PageSheet({
                         </DialogPrimitive.Description>
                       )}
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {headerActions}
-                      <PageSheetClose label={closeLabel} />
-                    </div>
+                    <PageSheetClose label={closeLabel} />
                   </header>
                 )}
                 <div className={cn('min-h-0 flex-1', bodyClassName)}>{children}</div>
@@ -173,20 +183,15 @@ function PageSheetGrabber({
   label,
   onPointerDown,
   pulledRef,
-  className,
 }: {
   label: string
   onPointerDown: (event: React.PointerEvent) => void
   pulledRef: React.RefObject<boolean>
-  className?: string
 }): JSX.Element {
   return (
     <div
       data-slot="page-sheet-grabber"
-      className={cn(
-        'flex shrink-0 cursor-grab touch-none justify-center py-2 select-none active:cursor-grabbing pointer-coarse:py-0',
-        className
-      )}
+      className="flex shrink-0 cursor-grab touch-none justify-center py-2 select-none active:cursor-grabbing pointer-coarse:py-0"
       onPointerDown={onPointerDown}
     >
       <DialogPrimitive.Close
@@ -195,7 +200,7 @@ function PageSheetGrabber({
           if (pulledRef.current) event.preventDefault()
         }}
         className={cn(
-          'flex h-4 w-14 cursor-grab items-center justify-center rounded-control outline-none active:cursor-grabbing pointer-coarse:h-11 pointer-coarse:w-24',
+          'flex h-4 w-14 cursor-grab items-center justify-center rounded-control active:cursor-grabbing pointer-coarse:h-11 pointer-coarse:w-24',
           FOCUS_RING
         )}
       >
@@ -211,7 +216,7 @@ export function PageSheetClose({ label }: { label: string }): JSX.Element {
     <DialogPrimitive.Close
       data-slot="page-sheet-close"
       className={cn(
-        'text-muted-foreground hover:bg-hover hover:text-foreground flex size-9 shrink-0 items-center justify-center rounded-control outline-none transition-colors duration-quick ease-out motion-reduce:transition-none pointer-coarse:size-11',
+        'text-muted-foreground hover:bg-hover hover:text-foreground flex size-9 shrink-0 items-center justify-center rounded-control transition-colors duration-quick ease-out motion-reduce:transition-none pointer-coarse:size-11',
         FOCUS_RING,
       )}
     >

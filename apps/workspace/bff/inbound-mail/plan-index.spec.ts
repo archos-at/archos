@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { indexChange, planName, planNamePattern, revisionByDefault, revisionCandidateOf } from './plan-index'
 

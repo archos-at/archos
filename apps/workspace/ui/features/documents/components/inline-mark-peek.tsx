@@ -55,6 +55,7 @@ export function InlineMarkPeek({ page, review }: { page: number; review: Documen
         />
       </PopoverAnchor>
       <PopoverContent
+        anchoredOnPhone
         side="right"
         align="start"
         sideOffset={10}

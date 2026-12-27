@@ -73,12 +73,6 @@ describe('PlatformRetrievalSettings', () => {
     expect(JSON.parse(String(put?.[1]?.body)).settings).toEqual({ 'knowledge.top_k': 20 })
   })
 
-  test('shows an empty state when the catalog has no settings', async () => {
-    fetchMock.mockResolvedValue(json({ definitions: [], settings: [] }))
-    render(<PlatformRetrievalSettings />)
-    expect(await screen.findByText('No retrieval settings')).toBeInTheDocument()
-  })
-
   test('read-only staff get disabled fields and no save', async () => {
     render(
       <PlatformAccessProvider permissions={[PLATFORM_PERMISSIONS.settingsView]}>

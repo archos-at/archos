@@ -34,7 +34,6 @@ function decided() {
         shelves: [{ collection: 'base_corpus', shelf: 'base', countries: ['AT'] }],
         personalMemory: true,
         personalShelf: true,
-        projectMemory: { readableFolderIds: ['folder-only-the-bff-sees'] },
         workspaceRead: 'all',
       },
     },
@@ -55,18 +54,17 @@ describe('the conversation decision on the wire', () => {
     )
   })
 
-  it('signs a chat that already read its owner’s shelf as recorded-restricted, so a later turn writes nothing shared (ADR-0193)', () => {
+  it('signs a chat that already read its owner’s shelf or a connector as recorded-restricted, so a later turn writes nothing shared (ADR-0193)', () => {
     const context = closedContext('chat', 's_conv_1')
-    const signed = (personalShelf: boolean) =>
-      decisionOf({ ...context, recorded: { ...context.recorded, personalShelf } }, { organizationId: 'org_1', userId: 'user_1' }, ANSWER, NOW)
-    expect(signed(false).recordedRestricted).toBe(false)
-    expect(signed(true).recordedRestricted).toBe(true)
+    const signed = (read: Partial<typeof context.recorded>) =>
+      decisionOf({ ...context, recorded: { ...context.recorded, ...read } }, { organizationId: 'org_1', userId: 'user_1' }, ANSWER, NOW)
+    expect(signed({}).recordedRestricted).toBe(false)
+    expect(signed({ personalShelf: true }).recordedRestricted).toBe(true)
+    expect(signed({ connectors: true }).recordedRestricted).toBe(true)
   })
 
-  it('keeps project memory in the BFF, and carries version 0 as 0, not as a missing row', () => {
-    const body = decided()
-    expect(body.may).not.toHaveProperty('projectMemory')
-    expect(body.audienceVersion).toBe(0)
+  it('carries version 0 as 0, not as a missing row', () => {
+    expect(decided().audienceVersion).toBe(0)
   })
 
   it('signs a decision as the CommonJS signer signs the envelope: one HMAC over the same JSON', () => {

@@ -1,7 +1,9 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest'
+import { ApiRequestError } from '@/adapters/api/api-error'
 import { useChatStore } from './store'
 import {
   clearAwaitingServerMessages,
+  isAwaitingServerMessages,
   markAwaitingServerMessages,
 } from './stores/chat-storage'
 import type { Conversation } from './types'
@@ -32,7 +34,6 @@ const mockConversationsClient = vi.hoisted(() => ({
   delete: vi.fn().mockResolvedValue(undefined),
   listMessages: vi.fn().mockResolvedValue([]),
   createMessage: vi.fn().mockResolvedValue(undefined),
-  createMessages: vi.fn().mockResolvedValue(undefined),
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({
@@ -102,6 +103,22 @@ describe('useChatStore', () => {
         expect(useChatStore.getState().conversations.some((c) => c.id === 'upload-only-1')).toBe(false)
       )
       expect(useChatStore.getState().currentConversation).toBeNull()
+    })
+
+    test('startNewSessionDraft keeps a chat whose message still waits in the composer', () => {
+      const conv = uploadOnlyConv('with-draft')
+      useChatStore.setState({
+        currentUserId: 'user-1',
+        currentConversation: conv,
+        conversations: [conv],
+        composerDrafts: { 'with-draft': 'Was steht im Plan?' },
+      })
+
+      useChatStore.getState().startNewSessionDraft()
+
+      expect(mockDiscardSessionResources).not.toHaveBeenCalled()
+      expect(useChatStore.getState().conversations.map((c) => c.id)).toContain('with-draft')
+      useChatStore.setState({ composerDrafts: {} })
     })
 
     test('startNewSessionDraft keeps session after user has chatted', () => {
@@ -204,6 +221,30 @@ describe('useChatStore', () => {
         expect(useChatStore.getState().conversations.some((c) => c.id === 'u-only')).toBe(false)
       )
       expect(useChatStore.getState().currentConversation?.id).toBe('other')
+    })
+
+    test('selectConversation asks to erase the chat it leaves only while it is empty, and keeps one the server refuses', async () => {
+      useChatStore.setState({ currentUserId: 'user-1' })
+      const left: Conversation = {
+        id: 'written-elsewhere',
+        userId: 'user-1',
+        title: 'New chat',
+        messages: [],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }
+      const next: Conversation = { ...left, id: 'next' }
+      useChatStore.setState({ conversations: [left, next], currentConversation: left })
+      mockConversationsClient.delete.mockRejectedValueOnce(
+        new ApiRequestError('This chat is not empty.', 409, 'not_empty'),
+      )
+
+      useChatStore.getState().selectConversation('next')
+
+      await vi.waitFor(() => expect(isAwaitingServerMessages('written-elsewhere')).toBe(true))
+      expect(mockConversationsClient.delete).toHaveBeenCalledWith('written-elsewhere', { onlyIfEmpty: true })
+      expect(useChatStore.getState().conversations.map((c) => c.id)).toContain('written-elsewhere')
+      clearAwaitingServerMessages('written-elsewhere')
     })
 
     test('selectConversation keeps a conversation whose messages are still on the server', () => {

@@ -11,6 +11,11 @@ def _lane_doc_key(name: str) -> str:
     return (name or "").strip().casefold()
 
 
+def _locus_key(doc: dict[str, Any]) -> tuple[str, str, str]:
+    detail = str(doc.get("detail") or "").strip().casefold()
+    return (_lane_doc_key(str(doc["name"])), detail, str(doc.get("connector_id") or ""))
+
+
 def _hits_by_round(lane_hits: Sequence[dict[str, Any]]) -> dict[int, list[dict[str, Any]]]:
     buckets: dict[int, list[dict[str, Any]]] = {}
     current: int | None = None
@@ -30,27 +35,22 @@ def _hits_by_round(lane_hits: Sequence[dict[str, Any]]) -> dict[int, list[dict[s
 
 def _docs_for_round(hits: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     docs: list[dict[str, Any]] = []
-    signatures: set[tuple[str, str]] = set()
+    signatures: set[tuple[str, str, str]] = set()
     for hit in hits:
         name = str(hit.get("name") or "").strip()
         if not name:
             continue
-        detail = str(hit.get("detail") or "").strip()
-        signature = (_lane_doc_key(name), detail.casefold())
+        signature = _locus_key(hit)
         if signature in signatures:
             continue
         signatures.add(signature)
         doc: dict[str, Any] = {"name": name}
-        for field in ("title", "detail", "shelf"):
+        for field in ("title", "detail", "shelf", "connector_id"):
             value = hit.get(field)
             if isinstance(value, str) and value.strip():
                 doc[field] = value.strip()
         docs.append(doc)
     return docs
-
-
-def _locus_key(doc: dict[str, Any]) -> tuple[str, str]:
-    return (_lane_doc_key(doc["name"]), str(doc.get("detail") or "").strip().casefold())
 
 
 def _opened_documents(announced: dict[str, Any], hits: Sequence[dict[str, Any]]) -> set[str]:
@@ -66,7 +66,7 @@ def _opened_documents(announced: dict[str, Any], hits: Sequence[dict[str, Any]])
 
 def _with_repeat_marks(
     docs: Sequence[dict[str, Any]],
-    seen_loci: set[tuple[str, str]],
+    seen_loci: set[tuple[str, str, str]],
     opened_docs: set[str],
 ) -> list[dict[str, Any]]:
     return [
@@ -90,7 +90,7 @@ def _new_documents(docs: Sequence[dict[str, Any]]) -> list[str]:
 def _round_entry(
     announced: dict[str, Any],
     docs: list[dict[str, Any]],
-    seen_loci: set[tuple[str, str]],
+    seen_loci: set[tuple[str, str, str]],
     opened_docs: set[str],
 ) -> dict[str, Any]:
     marked = _with_repeat_marks(docs, seen_loci, opened_docs)
@@ -120,13 +120,15 @@ def build_retrieval_ledger(
     if not rounds:
         return None
     hits_by_round = _hits_by_round(lane_hits or [])
-    seen_loci: set[tuple[str, str]] = set()
+    seen_loci: set[tuple[str, str, str]] = set()
     opened_docs: set[str] = set()
     entries: list[dict[str, Any]] = []
     for announced in rounds:
         hits = hits_by_round.get(announced.get("index"), [])
         docs = _docs_for_round(hits)
+        if not docs and not announced.get("corpora"):
+            continue
         entries.append(_round_entry(announced, docs, seen_loci, opened_docs))
         opened_docs.update(_opened_documents(announced, hits))
         seen_loci.update(_locus_key(doc) for doc in docs)
-    return entries
+    return entries or None

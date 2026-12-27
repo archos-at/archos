@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { fetchOwnFeedback } from '@/lib/product-feedback/client'
 import { FEEDBACK_THREAD_PARAM, type OwnProductFeedbackListResponse, type ProductFeedbackKind } from '@/lib/product-feedback/types'
 import { FeedbackThreadsDialog, type FeedbackThreadsApi } from './feedback-threads'
+import { settleAddress } from '@/shared/utils/settle-address'
 
 export const UPDATES_REFRESH_MS = 5 * 60 * 1000
 
@@ -87,7 +88,7 @@ function ThreadFromAddress({ onThread }: { onThread: (reportId: string) => void 
     const rest = new URLSearchParams(params?.toString() ?? '')
     rest.delete(FEEDBACK_THREAD_PARAM)
     const query = rest.toString()
-    router.replace(`${pathname ?? '/app/projects'}${query ? `?${query}` : ''}`, { scroll: false })
+    settleAddress(() => router.replace(`${pathname ?? '/app/projects'}${query ? `?${query}` : ''}`, { scroll: false }))
   }, [reportId, onThread, params, pathname, router])
 
   return null

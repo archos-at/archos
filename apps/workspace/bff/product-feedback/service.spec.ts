@@ -9,6 +9,9 @@ vi.mock('@/lib/authz/platform', () => ({
 }))
 vi.mock('@/lib/db/tenant-context', () => ({
   withPlatformAccess: vi.fn(async (_reason: string, fn: () => unknown) => await fn()),
+  runWithTenantSlot: vi.fn(async (fn: () => unknown) => await fn()),
+  enterTenantContext: vi.fn(),
+  withTenant: vi.fn(async (_tenant: unknown, fn: () => unknown) => await fn()),
 }))
 vi.mock('@/lib/organizations/service', () => ({ getOrganizationDisplayName: vi.fn() }))
 vi.mock('@/lib/organizations/display-names', () => ({ getOrganizationDisplayNames: vi.fn() }))
@@ -468,6 +471,7 @@ describe('the triage list reads PostHog', () => {
       limit: 2,
       offset: 0,
     })
+    expect(countFeedbackTicketsByStatus).toHaveBeenCalledWith(config, expect.any(Function), { kind: 'bug' })
     expect(list.source).toBe('posthog')
     expect(list.counts).toEqual(counts)
     expect(list.viewerNotInPosthog).toBe(false)
@@ -524,6 +528,19 @@ describe('the triage list reads PostHog', () => {
     expect(list.counts).toBeNull()
     expect(list.reports[0]?.ticket).toBeNull()
     expect(repository.listProductFeedback).toHaveBeenCalledWith(expect.objectContaining({ before: undefined }))
+  })
+
+  it('goes on in the local log with the cursor it handed out while PostHog stays unreadable', async () => {
+    vi.mocked(listFeedbackTickets).mockRejectedValue(new PosthogSupportUnavailableError('down', 502))
+    vi.mocked(repository.listProductFeedback).mockResolvedValue([stored()])
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    const first = await listProductFeedbackForPlatform(session, { limit: 1 })
+    await listProductFeedbackForPlatform(session, { limit: 1, cursor: first.nextCursor ?? undefined })
+
+    expect(repository.listProductFeedback).toHaveBeenLastCalledWith(
+      expect.objectContaining({ before: { createdAt: at, id: REPORT_ID } })
+    )
   })
 })
 
@@ -892,6 +909,18 @@ describe("the reporter's own threads", () => {
 
     expect(list.live).toBe(false)
     expect(list.reports[0]).toEqual(expect.objectContaining({ status: null, hasUpdate: false }))
+  })
+
+  it('leaves the thread unseen when an agent reads it through the door', async () => {
+    const { callOperation } = await import('@/lib/agent-api/dispatch')
+    const { AGENT_OPERATIONS } = await import('@/lib/agent-api/catalog')
+    const read = AGENT_OPERATIONS.find((op) => op.name === 'feedback-thread-get')!
+
+    const answer = await callOperation(read, { params: { reportId: REPORT_ID } }, session, 'agent')
+
+    expect(answer).toMatchObject({ status: 200 })
+    expect(listCustomerVisibleMessages).toHaveBeenCalled()
+    expect(repository.markOwnProductFeedbackSeen).not.toHaveBeenCalled()
   })
 
   it("shows the report as the reporter typed it, then the team's reply, and marks the thread seen", async () => {

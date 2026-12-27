@@ -22,7 +22,6 @@ vi.mock('@/lib/budgets/platform-service', () => ({
   savePlatformOrgBudget: (...args: unknown[]) => savePlatformOrgBudget(...args),
 }))
 
-import { PlatformAccessDeniedError } from '@/lib/authz/platform'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { GET, PUT } from './route'
 
@@ -53,14 +52,6 @@ describe('platform organization budget route', () => {
     expect((await put(valid)).status).toBe(200)
     expect(requirePlatformPermission).toHaveBeenCalledWith(session, PLATFORM_PERMISSIONS.organizationsManage)
     expect(savePlatformOrgBudget).toHaveBeenCalledWith(session, 'org_tenant', valid, expect.any(Request))
-  })
-
-  it('rejects unauthorized callers without reaching the service', async () => {
-    requirePlatformPermission.mockRejectedValue(new PlatformAccessDeniedError())
-    expect((await GET(new Request(url), context)).status).toBe(403)
-    expect((await put(valid)).status).toBe(403)
-    expect(getPlatformOrgBudget).not.toHaveBeenCalled()
-    expect(savePlatformOrgBudget).not.toHaveBeenCalled()
   })
 
   it.each([

@@ -16,6 +16,7 @@ export const SYSTEM_READERS = {
   'run-ledger': 'a background run writes and reads its ledger and report in the message it owns in its chat, for no reader',
   'bin-purge': 'a binned folder’s chunks, and once its restore-until date has passed its files, are erased for good, on whichever shelf it lies, for no reader',
   'conversation-memory': 'whether a chat keeps memory, and what it drew on, is read before a memory is written from it, for no reader',
+  'legal-hold': 'whether what a legal hold names exists in the office, also a chat or file only its owner reads, for no reader',
   'collaboration-cleanup': 'a member leaving a project, or a project deleted, voids the grants, requests and inbox items of every chat in it, for no reader',
 } as const
 

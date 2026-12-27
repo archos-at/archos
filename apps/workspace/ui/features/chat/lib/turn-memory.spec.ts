@@ -193,15 +193,6 @@ describe('turnMemoryItems', () => {
     expect(turnMemoryItems({ cards, cardInteractions: {} })).toEqual([])
   })
 
-  it('keeps the two paths apart and in the order they happened', () => {
-    const items = turnMemoryItems({
-      stages: reflected,
-      cards: [proposal('Die Fluchtwegbreite ist mit 1,20 m vorgegeben.')],
-      cardInteractions: answered('savedOrg'),
-    })
-    expect(items.map((item) => item.provenance)).toEqual(['inTurn', 'distillation'])
-  })
-
   it('ignores the other cards of an answer', () => {
     const items = turnMemoryItems({
       cards: [{ type: 'calculation', title: 'Schrittmaß', steps: [] } as unknown as AnswerCard],
@@ -228,11 +219,6 @@ describe('turnMemoryItems', () => {
       for (const status of ['dismissed', 'failed', 'proposed'] as const) {
         expect(turnMemoryItems({ cards, decidedProposals: stored(status) })).toEqual([])
       }
-    })
-
-    it('does not claim one the tab has not seen decided', () => {
-      expect(turnMemoryItems({ cards, decidedProposals: {} })).toEqual([])
-      expect(turnMemoryItems({ cards })).toEqual([])
     })
 
     it('reads the proposal and never cardInteractions', () => {

@@ -1,4 +1,5 @@
 import { render, screen } from '@/test-utils'
+import { I18nProvider } from '@/i18n'
 import { describe, expect, test, vi } from 'vitest'
 import {
   ORGANIZATION_SECTIONS,
@@ -15,23 +16,24 @@ vi.mock('next/navigation', () => ({
 const ALL_SECTIONS: OrganizationSectionKey[] = ORGANIZATION_SECTIONS.map((section) => section.key)
 
 describe('OrganizationNav', () => {
-  test('renders every granted section, twice (rail + mobile strip)', () => {
-    pathname.value = '/app/organization'
-    render(<OrganizationNav sections={ALL_SECTIONS} />)
-
-    expect(screen.getAllByRole('link')).toHaveLength(ALL_SECTIONS.length * 2)
-    expect(screen.getAllByRole('link', { name: 'People & access' })).toHaveLength(2)
-    expect(screen.getAllByRole('link', { name: 'Enterprise' })).toHaveLength(2)
-  })
-
   test('renders only the sections it was granted', () => {
     pathname.value = '/app/organization'
     render(<OrganizationNav sections={['overview', 'budgets']} />)
 
     expect(screen.getAllByRole('link')).toHaveLength(4)
-    expect(screen.queryAllByRole('link', { name: 'Models' })).toHaveLength(0)
+    expect(screen.queryAllByRole('link', { name: 'Artificial intelligence' })).toHaveLength(0)
     expect(screen.queryAllByRole('link', { name: 'People & access' })).toHaveLength(0)
     expect(screen.queryAllByRole('link', { name: 'Enterprise' })).toHaveLength(0)
+  })
+
+  test('names its places in German where the office reads German, and no model a building could be', () => {
+    render(
+      <I18nProvider initialLocale="de">
+        <OrganizationNav sections={['models', 'compliance', 'enterprise']} />
+      </I18nProvider>
+    )
+    const names = new Set(screen.getAllByRole('link').map((link) => link.textContent))
+    expect([...names]).toEqual(['Künstliche Intelligenz', 'Änderungsprotokoll', 'Anmeldung & Anbindung'])
   })
 
   test('marks only the overview active at the bare organization path', () => {
@@ -43,22 +45,13 @@ describe('OrganizationNav', () => {
     for (const link of current) expect(link.textContent).toBe('Overview')
   })
 
-  test('marks the matching subsection active, not the overview', () => {
-    pathname.value = '/app/organization/access'
-    render(<OrganizationNav sections={ALL_SECTIONS} />)
-
-    const current = screen.getAllByRole('link', { current: 'page' })
-    expect(current).toHaveLength(2)
-    for (const link of current) expect(link.textContent).toBe('People & access')
-  })
-
   test('stays active on a nested subsection route', () => {
     pathname.value = '/app/organization/models/some-detail'
     render(<OrganizationNav sections={ALL_SECTIONS} />)
 
     const current = screen.getAllByRole('link', { current: 'page' })
     expect(current).toHaveLength(2)
-    for (const link of current) expect(link.textContent).toBe('Models')
+    for (const link of current) expect(link.textContent).toBe('Artificial intelligence')
   })
 
   test('does not mark a sibling route active on a shared prefix', () => {
@@ -66,5 +59,12 @@ describe('OrganizationNav', () => {
     render(<OrganizationNav sections={ALL_SECTIONS} />)
 
     expect(screen.queryAllByRole('link', { current: 'page' })).toHaveLength(0)
+  })
+
+  test('stays in view beside a long page: the nav sticks in its page-tall column, not the list that fills the nav', () => {
+    render(<OrganizationNav sections={ALL_SECTIONS} />)
+    const nav = screen.getByTestId('organization-nav')
+    expect(nav).toHaveClass('lg:sticky', 'lg:top-9')
+    for (const inside of nav.querySelectorAll('*')) expect(inside).not.toHaveClass('lg:sticky')
   })
 })

@@ -5,7 +5,6 @@ import { isUuid } from '@/lib/ids'
 import { emptyProjectProfile } from '@/lib/project-profile/patch-engine'
 import { salvageProjectProfile } from '@/lib/project-profile/salvage'
 import { withOptionalTenant, withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
-import { DELETION_LIFECYCLE, deletionQueue } from '@/lib/db/schema/deletion-queue'
 import { projectIntakes } from '@/lib/db/schema/project-intakes'
 import { projects, type Project } from '@/lib/db/schema/projects'
 import type { GeocodeResult } from '@/lib/geocoding/types'
@@ -13,7 +12,7 @@ import type { DbTransaction } from '@/lib/db/executor'
 import { publishProjectChanged, publishProjectListChanged } from '@/lib/realtime/door-events'
 import type { ProjectOutcome, ProjectStatus } from './project-status'
 
-function announceProject(organizationId: string, projectId: string, { listed = false } = {}): void {
+export function announceProject(organizationId: string, projectId: string, { listed = false } = {}): void {
   publishProjectChanged(organizationId, projectId)
   if (listed) publishProjectListChanged(organizationId)
 }
@@ -37,6 +36,17 @@ export async function listProjectsInOrg(
       .orderBy(order === 'oldest' ? asc(projects.createdAt) : desc(projects.createdAt))
       .limit(boundedLimit)
   )
+}
+
+export async function organizationHasProject(organizationId: string): Promise<boolean> {
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.organizationId, organizationId), isNull(projects.deletedAt)))
+      .limit(1)
+  )
+  return rows.length > 0
 }
 
 export async function listProjectNamesInOrg(
@@ -271,33 +281,6 @@ export async function renameProjectInOrg(
   return row ?? null
 }
 
-export async function softDeleteProjectAndEnqueue(
-  project: Pick<Project, 'id' | 'name' | 'organizationId' | 'collectionName'>,
-  requestedBy: string,
-  purgeAfter: Date
-): Promise<void> {
-  const db = getDb()
-  const now = new Date()
-  await withTenant({ organizationId: project.organizationId }, () =>
-    db.transaction(async (tx) => {
-      await tx.update(projects).set({ deletedAt: now }).where(eq(projects.id, project.id))
-      await tx
-        .insert(deletionQueue)
-        .values({
-          entityType: 'project',
-          entityId: project.id,
-          displayName: project.name,
-          organizationId: project.organizationId,
-          requestedBy,
-          purgeAfter,
-          payload: { collectionName: project.collectionName },
-        })
-        .onConflictDoNothing()
-    })
-  )
-  announceProject(project.organizationId, project.id, { listed: true })
-}
-
 export type ProjectProfileState = Pick<
   Project,
   'profile' | 'profileVersion' | 'profilePromptView' | 'profileDisplay' | 'profileUpdatedAt'
@@ -424,40 +407,6 @@ export async function findProjectWorkosResourceId(
   return row?.workosResourceId ?? null
 }
 
-export async function restoreProjectIfPending(
-  projectId: string,
-  organizationId: string
-): Promise<boolean> {
-  const db = getDb()
-  const restored = await withTenant({ organizationId }, () =>
-    db.transaction(async (tx) => {
-      const [entry] = await tx
-        .update(deletionQueue)
-        .set({ status: 'restored' })
-        .where(
-          and(
-            eq(deletionQueue.entityType, 'project'),
-            eq(deletionQueue.entityId, projectId),
-            eq(deletionQueue.organizationId, organizationId),
-            inArray(deletionQueue.status, DELETION_LIFECYCLE.sourcesOf('restore')),
-            isNull(deletionQueue.claimedAt)
-          )
-        )
-        .returning()
-
-      if (!entry) return false
-
-      await tx
-        .update(projects)
-        .set({ deletedAt: null })
-        .where(and(eq(projects.id, projectId), eq(projects.organizationId, organizationId)))
-      return true
-    })
-  )
-  if (restored) announceProject(organizationId, projectId, { listed: true })
-  return restored
-}
-
 export async function findProjectPromptView(
   projectId: string,
   organizationId: string | null | undefined
@@ -511,24 +460,4 @@ export async function findProjectCollectionName(
       .limit(1)
   )
   return row?.collectionName ?? null
-}
-
-export async function findProjectIdByCollectionName(
-  collectionName: string,
-  organizationId: string
-): Promise<string | null> {
-  const db = getDb()
-  const [row] = await withTenant({ organizationId }, () =>
-    db
-      .select({ id: projects.id })
-      .from(projects)
-      .where(
-        and(
-          eq(projects.collectionName, collectionName),
-          eq(projects.organizationId, organizationId)
-        )
-      )
-      .limit(1)
-  )
-  return row?.id ?? null
 }

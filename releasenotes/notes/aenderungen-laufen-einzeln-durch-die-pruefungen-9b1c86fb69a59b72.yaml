@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-25
+improvements:
+  - >
+    On the website's page about AI in the building model, each proposed change
+    now moves through the checks at its own pace.

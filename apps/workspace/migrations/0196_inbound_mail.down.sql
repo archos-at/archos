@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0196. ORDER: roll the frontend back first; the newer build receives
 -- mail, runs the filing and follow jobs and sweeps these tables.
 --

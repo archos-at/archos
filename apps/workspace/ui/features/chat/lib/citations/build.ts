@@ -151,7 +151,7 @@ const addWrittenEntries = (
       .map((name) => accumulator.findByFile(normalizeFileName(name)))
       .find((doc) => doc !== undefined)
     if (byFile) {
-      accumulator.attachLocus(byFile, { page: ref.page, number: entry.number, isCited: true })
+      accumulator.mergeLocus(byFile, { page: ref.page, number: entry.number, isCited: true })
       continue
     }
     const origin = entry.sourceKind ? ENTRY_KIND_TO_ORIGIN[entry.sourceKind] : undefined

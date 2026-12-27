@@ -1,3 +1,4 @@
+import { firstQuantity } from './schedule'
 import { healthCaveat } from './validate'
 import type { BimElement, BimModelSummary } from './types'
 
@@ -75,7 +76,7 @@ export function buildStoreyBreakdown(
     entry.elementCount += 1
     if (element.ifcType === 'IfcSpace') {
       entry.spaceCount += 1
-      const area = firstQuantity(element, ['NetFloorArea', 'NetArea'])
+      const area = firstQuantity(element.quantities, ['NetFloorArea', 'NetArea'])
       if (area !== null) entry.netFloorArea = (entry.netFloorArea ?? 0) + area
     }
   }
@@ -89,16 +90,6 @@ export function buildStoreyBreakdown(
       },
     ])
   )
-}
-
-function firstQuantity(element: BimElement, keys: readonly string[]): number | null {
-  for (const set of Object.values(element.quantities)) {
-    for (const key of keys) {
-      const value = set[key]
-      if (typeof value === 'number' && Number.isFinite(value)) return value
-    }
-  }
-  return null
 }
 
 function propertyValueSummary(
@@ -215,7 +206,7 @@ export function buildModelDigest(
       ...table(
         ['Name', 'Geschoß', 'Netto-Grundfläche'],
         named.map((element) => {
-          const netArea = firstQuantity(element, ['NetFloorArea', 'NetArea'])
+          const netArea = firstQuantity(element.quantities, ['NetFloorArea', 'NetArea'])
           return [
             element.name ?? '—',
             element.storeyName ?? '—',

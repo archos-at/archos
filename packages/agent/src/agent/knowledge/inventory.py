@@ -3,7 +3,6 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable
 from collections.abc import Sequence
-from contextvars import ContextVar
 from datetime import datetime
 from typing import Any
 
@@ -11,16 +10,10 @@ from agent.common.source_kinds import SHELF_QUALIFIERS
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import parse_shelf
 from agent.knowledge.inventory_notes import INVENTORY_ORDER as _INVENTORY_ORDER
-from agent.knowledge.inventory_notes import focus_paragraph
-from agent.knowledge.inventory_notes import in_flight_paragraph
-
-_listing_shelf: ContextVar[Shelf | None] = ContextVar("listing_shelf", default=None)
-
-_inventory_drops: ContextVar[dict[Shelf | None, int]] = ContextVar("inventory_drops", default={})
-
-_turn_documents: ContextVar[tuple[Any, ...]] = ContextVar("turn_documents", default=())
-
-_norm_families: ContextVar[tuple[Any, ...]] = ContextVar("norm_families", default=())
+from agent.knowledge.turn_inventory import get_inventory_drops
+from agent.knowledge.turn_inventory import get_norm_families
+from agent.knowledge.turn_inventory import get_turn_documents
+from agent.knowledge.unread_shelves import turn_unread_lines
 
 _USER_SHELF_ORDER: tuple[Shelf, ...] = (Shelf.OFFICE_SHELF, Shelf.PROJECT, Shelf.SESSION)
 
@@ -280,10 +273,6 @@ def _sort_key(doc: Any) -> str:
     return _file_name_of(doc).lower()
 
 
-def _is_user_priority(shelf: Shelf | None) -> bool:
-    return shelf is None or shelf in _USER_SHELF_ORDER
-
-
 def allocate_inventory(docs: Sequence[Any], max_documents: int | None) -> list[Any]:
     return allocate_inventory_detailed(docs, max_documents)[0]
 
@@ -317,10 +306,6 @@ def allocate_inventory_detailed(
         return kept, drops(kept)
 
     nonempty = [shelf for shelf in user_shelves if groups.get(shelf)]
-    if not nonempty:
-        kept = base_docs[:max_documents]
-        return kept, drops(kept)
-
     share = max(1, max_documents // len(nonempty))
     kept = []
     remainder_pool: list[Any] = []
@@ -358,30 +343,6 @@ def shelf_hint_from_query(query: str) -> Shelf | None:
     return None
 
 
-def set_inventory_drops(drops: dict[Shelf | None, int] | None) -> None:
-    _inventory_drops.set({shelf: n for shelf, n in (drops or {}).items() if n > 0})
-
-
-def get_inventory_drops() -> dict[Shelf | None, int]:
-    return _inventory_drops.get()
-
-
-def set_turn_documents(docs: Sequence[Any] | None) -> None:
-    _turn_documents.set(tuple(docs or ()))
-
-
-def get_turn_documents() -> tuple[Any, ...]:
-    return _turn_documents.get()
-
-
-def set_norm_families(families: Sequence[Any] | None) -> None:
-    _norm_families.set(tuple(families or ()))
-
-
-def get_norm_families() -> tuple[Any, ...]:
-    return _norm_families.get()
-
-
 def _family_lines(families: Sequence[Any]) -> list[str]:
     if not families:
         return []
@@ -396,14 +357,6 @@ def _family_lines(families: Sequence[Any]) -> list[str]:
         "but not described."
     )
     return lines
-
-
-def set_listing_shelf(shelf: Shelf | str | None) -> None:
-    _listing_shelf.set(parse_shelf(shelf))
-
-
-def get_listing_shelf() -> Shelf | None:
-    return _listing_shelf.get()
 
 
 def _parse_scope_shelves(values: Sequence[Any] | None) -> list[Shelf]:
@@ -432,7 +385,6 @@ def _implied_shelves(groups: dict[Shelf, list[Any]]) -> list[Shelf]:
     implied.add(Shelf.BASE)
     if present & {Shelf.OFFICE_SHELF, Shelf.PROJECT, Shelf.SESSION}:
         implied.add(Shelf.OFFICE_SHELF)
-        implied.add(Shelf.BASE)
     if present & {Shelf.PROJECT, Shelf.SESSION}:
         implied.add(Shelf.PROJECT)
     return [shelf for shelf in _INVENTORY_ORDER if shelf in implied]
@@ -450,7 +402,13 @@ def _folded_base_lines(count: int) -> list[str]:
         "OIB corpus and that you reach them through search. Do not invent "
         "file names.",
         *_family_lines(get_norm_families()),
+        *turn_unread_lines(Shelf.BASE),
     ]
+
+
+def _listed_lines(shelf: Shelf, rows: Sequence[Any], shared: frozenset[tuple[str, str]]) -> list[str]:
+    listed = [_row_line(doc, shared) for doc in rows]
+    return turn_unread_lines(shelf) + listed or ["(empty — no files on this shelf)"]
 
 
 _SHELF_LINES: tuple[str, ...] = (
@@ -492,8 +450,6 @@ def render_inventory_block(
     docs: Sequence[Any],
     *,
     in_scope_shelves: Sequence[Any] | None = None,
-    focus_shelf: Shelf | str | None = None,
-    in_flight: Sequence[str] | None = None,
 ) -> str:
     groups: dict[Shelf, list[Any]] = {shelf: [] for shelf in _INVENTORY_ORDER}
     unknown: list[Any] = []
@@ -509,20 +465,10 @@ def render_inventory_block(
     scoped = _parse_scope_shelves(in_scope_shelves)
     if not scoped:
         scoped = _implied_shelves(groups)
-    focused = parse_shelf(focus_shelf)
 
-    show: list[Shelf] = []
-    for shelf in _INVENTORY_ORDER:
-        if focused is not None:
-            if shelf == focused:
-                show.append(shelf)
-            continue
-        if shelf in scoped or groups[shelf]:
-            show.append(shelf)
-    if not show and not unknown and not (in_flight or []):
+    show = [shelf for shelf in _INVENTORY_ORDER if shelf in scoped or groups[shelf]]
+    if not show and not unknown:
         return ""
-    if focused is not None:
-        unknown = []
 
     lines = [
         "## Knowledge-base inventory (index — NOT sources)",
@@ -554,24 +500,17 @@ def render_inventory_block(
     if shared:
         lines.extend((_SHARED_NAMES_NOTE, ""))
 
-    for paragraph in (in_flight_paragraph(in_flight), focus_paragraph(focused)):
-        if paragraph:
-            lines.extend((paragraph, ""))
-
     dropped = get_inventory_drops()
     for shelf in show:
         rows = groups.get(shelf, [])
         lines.append(f"### {_heading(shelf)}")
         lines.append(_SHELF_BLURBS[shelf])
         base_total = len(rows) + dropped.get(Shelf.BASE, 0)
-        if shelf is Shelf.BASE and focused is not Shelf.BASE and base_total:
+        if shelf == Shelf.BASE and base_total:
             lines.extend(_folded_base_lines(base_total))
             lines.append("")
             continue
-        if not rows:
-            lines.append("(empty — no files on this shelf)")
-        else:
-            lines.extend(_row_line(doc, shared) for doc in rows)
+        lines.extend(_listed_lines(shelf, rows, shared))
         missing = dropped.get(shelf, 0)
         if missing > 0:
             lines.append(

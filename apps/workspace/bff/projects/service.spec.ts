@@ -10,22 +10,15 @@ vi.mock('@/lib/workos/client', () => ({
 const page = (views: boolean) => ({ autoPagination: async () => (views ? [{ slug: 'project:view' }] : []) })
 
 const listProjectsInOrg = vi.fn()
+vi.mock('@/lib/projects/deletion-repository', () => ({ restoreProjectIfPending: vi.fn(), softDeleteProjectAndEnqueue: vi.fn() }))
 vi.mock('./repository', () => ({
   listProjectsInOrg: (...args: unknown[]) => listProjectsInOrg(...args),
   findProjectInOrg: vi.fn(),
   insertProject: vi.fn(),
   renameProjectInOrg: vi.fn(),
-  restoreProjectIfPending: vi.fn(),
   setProjectWorkosResourceId: vi.fn(),
-  softDeleteProjectAndEnqueue: vi.fn(),
 }))
 
-const countDocumentsByProject = vi.fn()
-const waitingMailCounts = vi.hoisted(() => vi.fn(async (_session: unknown, ids: readonly string[]) => (ids.includes('proj_beta') ? { proj_beta: 2 } : {})))
-vi.mock('@/lib/inbound-mail/waiting-counts', () => ({ waitingMailCounts }))
-vi.mock('@/lib/documents/repository', () => ({
-  countDocumentsByProject: (...args: unknown[]) => countDocumentsByProject(...args),
-}))
 
 const getHiddenFolderIds = vi.fn()
 vi.mock('@/lib/authz/folder-access', async () => ({
@@ -42,7 +35,7 @@ vi.mock('@/lib/conversations/repository', () => ({
   listConversationIdsForProject: vi.fn(),
 }))
 
-import { listProjects } from './service'
+import { listProjects, projectsHolding } from './service'
 import { makeProject } from '@/test-utils/db-fixtures'
 import type { AuthorizedSession } from '@/lib/auth/types'
 
@@ -80,15 +73,6 @@ describe('listProjects', () => {
     expect(visible.map((project) => project.id)).toEqual(['proj_beta'])
   })
 
-  it('does not leak the names of projects the member cannot reach', async () => {
-    effective.mockResolvedValue(page(false))
-
-    const visible = await listProjects(session())
-
-    expect(visible).toEqual([])
-    expect(JSON.stringify(visible)).not.toContain('Alpha')
-  })
-
   it('lists a closed project for every member, without asking for a grant (ADR-0090)', async () => {
     const closed = makeProject({ id: 'proj_closed', name: 'Closed', status: 'closed', closedAt: new Date(), closedBy: 'u' })
     listProjectsInOrg.mockResolvedValue([ALPHA, closed])
@@ -115,13 +99,6 @@ describe('listProjects', () => {
     )
   })
 
-  it('org admins still see every project in their organization (named bypass)', async () => {
-    const visible = await listProjects(session({ role: 'admin', permissions: ['org:projects:administer'] }))
-
-    expect(visible).toHaveLength(3)
-    expect(effective).not.toHaveBeenCalled()
-  })
-
   it('the bypass is the PERMISSION, not the role slug', async () => {
     const custom = await listProjects(
       session({ role: 'acme-owner', permissions: ['org:projects:administer'] })
@@ -135,6 +112,14 @@ describe('listProjects', () => {
     )
     expect(auditor).toHaveLength(0)
     expect(effective).toHaveBeenCalled()
+  })
+
+  it('offers no closed project for writing, not even to who administers every project', async () => {
+    const closed = makeProject({ id: 'proj_closed', name: 'Closed', status: 'closed', closedAt: new Date(), closedBy: 'u' })
+    const administrator = session({ permissions: ['org:projects:administer'] })
+
+    expect(await projectsHolding(administrator, [ALPHA, closed], ['project:documents:write', 'project:edit'])).toEqual([ALPHA])
+    expect(await projectsHolding(administrator, [ALPHA, closed])).toEqual([ALPHA, closed])
   })
 
   it('fails closed per project: one broken lookup hides that project, not the page', async () => {

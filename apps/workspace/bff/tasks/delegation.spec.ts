@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/base-knowledge/context/service', () => ({ knowledgeContextForTurn: vi.fn(async () => undefined) }))
-vi.mock('@/lib/conversations/personal-shelf-use', () => ({ personalShelfUseOf: vi.fn(async () => null) }))
+vi.mock('@/lib/conversations/personal-use', () => ({ personalUseOf: vi.fn(async () => null) }))
 vi.mock('./repository', () => ({
   insertDefinition: vi.fn(),
   insertDefinitionWithRun: vi.fn(),
@@ -18,8 +18,9 @@ vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/jobs/service', () => ({
   submitAgentRun: vi.fn(),
-  createTaskThread: vi.fn(async () => 's_definition_thread'),
 }))
+vi.mock('./run-chat', () => ({ openRunChat: vi.fn(async () => 's_run_chat'), discardRunChat: vi.fn(async () => undefined) }))
+vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: vi.fn(async () => 'Europe/Vienna') }))
 vi.mock('@/lib/skills/service', () => ({ resolveSkillSnapshot: vi.fn() }))
 vi.mock('@/lib/conversations/restricted-use', () => ({
   recordedRestrictedFolders: vi.fn(async () => []),
@@ -38,13 +39,13 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import type { TaskDefinition, TaskRun } from '@/lib/db/schema/task-model'
 import { JobSubmitError } from '@/lib/jobs/backend-client'
 import { AGENT_RUN_INPUT_MAX_CHARS } from '@/lib/jobs/types'
-import { createTaskThread, submitAgentRun } from '@/lib/jobs/service'
+import { submitAgentRun } from '@/lib/jobs/service'
 import { resolveSkillSnapshot } from '@/lib/skills/service'
 import * as repository from './repository'
+import { discardRunChat, openRunChat } from './run-chat'
 import { recordSubmission } from './run-moves'
 import {
   delegateTask,
-  TASK_GOAL_MAX_CHARS,
 } from './delegation'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -102,7 +103,7 @@ beforeEach(() => {
   })
   vi.mocked(repository.updateRun).mockImplementation(async (_id, _org, patch) => ({ ...insertedRun, ...patch }) as TaskRun)
   storedRunWrites()
-  vi.mocked(createTaskThread).mockResolvedValue('s_definition_thread')
+  vi.mocked(openRunChat).mockResolvedValue('s_run_chat')
   vi.mocked(submitAgentRun).mockImplementation(async (spec) => ({
     backendJobId: 'backend-1',
     conversationId: spec.conversationId,
@@ -167,7 +168,7 @@ describe('delegateTask', () => {
     expect(updated).toMatchObject({
       status: 'running',
       backendJobId: 'backend-1',
-      conversationId: 's_definition_thread',
+      conversationId: 's_run_chat',
     })
   })
 
@@ -179,7 +180,7 @@ describe('delegateTask', () => {
       conversationId: 's_live_chat',
     })
 
-    expect(createTaskThread).not.toHaveBeenCalled()
+    expect(openRunChat).not.toHaveBeenCalled()
     expect(vi.mocked(submitAgentRun).mock.calls[0][0]).toMatchObject({
       conversationId: 's_live_chat',
       runId: 'run-1',
@@ -190,13 +191,23 @@ describe('delegateTask', () => {
     })
   })
 
-  it('gives a delegation nobody typed the definition’s own thread', async () => {
+  it('gives a delegation from no chat a chat of its own, opened with the goal', async () => {
     await delegateTask(session, { projectId: PROJECT, kind: 'document', goal: 'Schreib das' })
 
-    expect(createTaskThread).toHaveBeenCalledWith(insertedDefinition)
+    expect(openRunChat).toHaveBeenCalledWith(expect.objectContaining({ runId: 'run-1', assignment: 'Schreib das' }))
     expect(vi.mocked(submitAgentRun).mock.calls[0][0]).toMatchObject({
-      conversationId: 's_definition_thread',
+      conversationId: 's_run_chat',
     })
+  })
+
+  it('removes the chat of a delegation that could not start, and never the one a person typed in', async () => {
+    vi.mocked(submitAgentRun).mockRejectedValue(new JobSubmitError('down', 503))
+
+    await delegateTask(session, { projectId: PROJECT, kind: 'document', goal: 'Schreib das', conversationId: 's_live_chat' })
+    expect(discardRunChat).not.toHaveBeenCalled()
+
+    await delegateTask(session, { projectId: PROJECT, kind: 'document', goal: 'Schreib das' })
+    expect(discardRunChat).toHaveBeenCalledWith('run-1', 'org_1')
   })
 
   it('names the submission-check skill in the prompt and pastes no body', async () => {
@@ -227,6 +238,18 @@ describe('delegateTask', () => {
     expect(insertedDefinition.requesterUserId).toBe('user_author')
   })
 
+  it('fences a draft that holds a code block of its own with a longer fence', async () => {
+    await delegateTask(session, {
+      projectId: PROJECT,
+      kind: 'revision',
+      goal: 'Kürzen',
+      subject: { documentId: 'doc-3', versionId: 'ver-1', comment: 'Kürzen' },
+      sourceText: '# Befund\n\n```\nA\n```',
+    })
+
+    expect(insertedDefinition.plan.prompt).toContain('````markdown\n# Befund\n\n```\nA\n```\n````')
+  })
+
   describe('a document longer than one run can carry', () => {
     const revise = (sourceText: string) =>
       delegateTask(session, {
@@ -252,7 +275,7 @@ describe('delegateTask', () => {
       expect(submitAgentRun).not.toHaveBeenCalled()
       expect(run?.status).toBe('failed')
       expect(run?.error).toContain('zu lang')
-      expect(run?.error).toContain(`Mit ${PRODUCT_NAME} besprechen`)
+      expect(run?.error).toContain(`„${PRODUCT_NAME} fragen“ am Dokument`)
       expect(insertedDefinition.plan.prompt).not.toContain('Absatz.')
     })
 
@@ -280,12 +303,38 @@ describe('delegateTask', () => {
     ).rejects.toBeInstanceOf(UnprocessableError)
   })
 
-  it('refuses an empty or over-long goal before anything is written', async () => {
+  it('takes a reviewer’s whole comment as the goal, longer than what the delegate route takes', async () => {
+    const comment = 'Die Fluchtweglänge stimmt nicht. '.repeat(120).trim()
+
+    const { run } = await delegateTask(session, {
+      projectId: PROJECT,
+      kind: 'revision',
+      goal: comment,
+      subject: { documentId: 'doc-3', versionId: 'ver-1', comment },
+      sourceText: '# Befund',
+    })
+
+    expect(run?.status).toBe('running')
+    expect(insertedDefinition.plan.prompt).toContain(comment)
+  })
+
+  it('fails a revision whose earlier text could not be read, on the run in words, and submits nothing', async () => {
+    const { run } = await delegateTask(session, {
+      projectId: PROJECT,
+      kind: 'revision',
+      goal: 'Abschnitt 3 präzisieren',
+      subject: { documentId: 'doc-3', versionId: 'ver-1', comment: 'Abschnitt 3 präzisieren' },
+      sourceText: null,
+    })
+
+    expect(submitAgentRun).not.toHaveBeenCalled()
+    expect(run?.status).toBe('failed')
+    expect(run?.error).toContain('ließ sich nicht lesen')
+  })
+
+  it('refuses an empty goal before anything is written', async () => {
     await expect(
       delegateTask(session, { projectId: PROJECT, kind: 'document', goal: '   ' }),
-    ).rejects.toBeInstanceOf(UnprocessableError)
-    await expect(
-      delegateTask(session, { projectId: PROJECT, kind: 'document', goal: 'x'.repeat(TASK_GOAL_MAX_CHARS + 1) }),
     ).rejects.toBeInstanceOf(UnprocessableError)
     expect(repository.insertDefinition).not.toHaveBeenCalled()
   })
@@ -376,6 +425,15 @@ describe('delegateTask', () => {
         metadata: expect.objectContaining({ kind: 'compliance_check', trigger: 'delegated' }),
       }),
     )
+  })
+})
+
+describe('a one-off with a deadline', () => {
+  it('keeps the office’s time zone with it, so the deadline reads as the day that was asked', async () => {
+    const dueAt = new Date('2026-09-18T21:59:59.999Z')
+    await delegateTask(session, { projectId: PROJECT, kind: 'document', goal: 'Prüf das', dueAt })
+
+    expect(insertedDefinition).toMatchObject({ trigger: 'once', dueAt, scheduleTimezone: 'Europe/Vienna', nextRunAt: null })
   })
 })
 

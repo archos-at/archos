@@ -17,6 +17,8 @@ from agent.citations.session import get_or_create_session_registry
 from agent.citations.session import persist_session_registry
 from agent.citations.session import reset_session_registry
 from agent.citations.session import set_session_registry
+from agent.citations.turn_pages import begin_turn_pages
+from agent.citations.turn_pages import end_turn_pages
 from agent.common.image_view_budget import begin_image_view_budget
 from agent.common.image_view_budget import end_image_view_budget
 from agent.common.image_view_budget import get_image_view_budget
@@ -83,14 +85,17 @@ async def turn_registries(
     temporary: bool = False,
     personal_memory: str | None = None,
     answer_message_id: str | None = None,
+    resumes: bool = False,
 ) -> AsyncIterator[TurnRegistries]:
     earlier = shown_notes or ShownNotes()
     cards = get_or_create_card_registry(conversation_id)
-    cards.clear()
+    if not resumes:
+        cards.clear()
     registries = TurnRegistries(cards=cards, shown_notes=earlier)
     session_token = set_session_registry(session_registry)
     card_token = set_card_registry(cards)
     image_token = begin_image_view_budget()
+    pages_token = begin_turn_pages()
     memory_token = begin_turn_memory_log(
         memory_digest, temporary=temporary, personal_memory=personal_memory, answer_message_id=answer_message_id
     )
@@ -107,6 +112,7 @@ async def turn_registries(
         unbind_shown_notes(shown_token)
         end_turn_memory_log(memory_token)
         end_image_view_budget(image_token)
+        end_turn_pages(pages_token)
         reset_card_registry(card_token)
         reset_session_registry(session_token)
         schedule_registry_persist(conversation_id)
@@ -129,7 +135,3 @@ def schedule_registry_persist(conversation_id: str) -> None:
     task = asyncio.get_running_loop().create_task(_persist(conversation_id))
     _persist_tasks.add(task)
     task.add_done_callback(_persist_tasks.discard)
-
-
-def pending_persist_tasks() -> frozenset[asyncio.Task]:
-    return frozenset(_persist_tasks)

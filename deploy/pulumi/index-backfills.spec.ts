@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeAll, vi } from "vitest";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import * as pulumi from "@pulumi/pulumi";
 import { baseStackConfig, forProject } from "./src/test-support/stack-config";
 import { DependencyGraph } from "./src/test-support/dependency-graph";
@@ -129,6 +131,18 @@ describe("the backfill Jobs around the rollout", () => {
     }
   });
 
+  it("runs files-database SQL as that database's owner", () => {
+    const files = loadBackfills().filter((b) => b.kind === "sql" && b.database === "files");
+    expect(files.map((b) => b.name)).toContain("files-chat-homes");
+    for (const b of files) {
+      const container = podOf(job(b.phase === "after-switch" ? AFTER : BEFORE)).initContainers!.find((c) => c.name === b.name)!;
+      const urls = (container.env ?? []).filter((e) => /DATABASE_URL$/.test(e.name));
+      expect(urls).toEqual([
+        { name: "APP_MIGRATION_DATABASE_URL", valueFrom: { secretKeyRef: expect.objectContaining({ key: "FILES_MIGRATION_DATABASE_URL" }) } },
+      ]);
+    }
+  });
+
   it("runs a Qdrant backfill in the backend image: dry run, apply, check", () => {
     for (const b of loadBackfills().filter((x) => x.kind === "qdrant")) {
       const container = podOf(job(b.phase === "after-switch" ? AFTER : BEFORE)).initContainers!.find((c) => c.name === b.name)!;
@@ -139,7 +153,7 @@ describe("the backfill Jobs around the rollout", () => {
     expect(QDRANT_CALLERS).toContain(BACKFILL_POD);
   });
 
-  it("runs a backend backfill in the backend image with the backend's own Qdrant, metadata database and BFF credentials, and the web app's file token", () => {
+  it("runs a backend backfill in the backend image with the backend's own Qdrant, metadata database and BFF credentials", () => {
     const backend = loadBackfills().filter((x) => x.kind === "backend");
     expect(backend.map((b) => b.name)).toEqual(
       expect.arrayContaining(["document-metadata-document-id", "qdrant-document-id-stamp"]),
@@ -154,11 +168,32 @@ describe("the backfill Jobs around the rollout", () => {
       expect(names).toEqual(expect.arrayContaining(["QDRANT_URL", "QDRANT_API_KEY", "SUMMARY_DB", "FRONTEND_INTERNAL_URL", "INTERNAL_API_TOKEN", "FILES_ACTOR"]));
       expect(names.every((name) => (BACKEND_BACKFILL_ENV as readonly string[]).includes(name))).toBe(true);
       for (const e of container.env ?? []) {
-        if (e.name === "FILES_TOKEN") expect(e.valueFrom?.secretKeyRef?.key, "a backfill adopts objects, which only the web token may").toBe("FILES_WEB_TOKEN");
-        else if (e.name === "FILES_ACTOR") expect(e.value, "a backfill asks the BFF for a maintenance token, which may adopt").toBe("maintenance");
+        if (e.name === "FILES_ACTOR") expect(e.value, "a backfill asks the BFF for a maintenance token, which may adopt").toBe("maintenance");
         else expect(e, e.name).toEqual(apiEnv.get(e.name));
       }
-      expect(apiEnv.get("FILES_TOKEN")?.valueFrom?.secretKeyRef?.key).toBe("FILES_AGENT_TOKEN");
+    }
+  });
+
+  it("runs a workspace backfill in the web image with the settings of the jobs pool", () => {
+    const pool = podOf(workloads().find((r) => r.type === DEPLOYMENT && r.name === "bff-jobs")!).containers[0];
+    for (const b of loadBackfills().filter((x) => x.kind === "workspace")) {
+      const container = podOf(job(b.phase === "after-switch" ? AFTER : BEFORE)).initContainers!.find((c) => c.name === b.name)!;
+      expect(container.image).toBe(pool.image);
+      expect(container.env).toEqual(pool.env);
+      expect(container.command).toEqual(b.command);
+      expect(existsSync(resolve(__dirname, "../../apps/workspace", b.command[1])), b.command[1]).toBe(true);
+    }
+  });
+
+  it("counts through a read of its own database that cannot hold up the deploy", () => {
+    const key = { app: undefined, jobs: "LISTEN_DB_URL", checkpoints: "CHECKPOINT_DB", files: "FILES_MIGRATION_DATABASE_URL" } as const;
+    for (const b of loadBackfills()) {
+      if (b.kind !== "count") continue;
+      const container = podOf(job(b.phase === "after-switch" ? AFTER : BEFORE)).initContainers!.find((c) => c.name === b.name)!;
+      expect(container.command).toEqual(["sh", "/backfills/run-count.sh", b.name, b.phase, `/backfills/${b.name}.count.sql`]);
+      const [url] = (container.env ?? []).filter((e) => e.name === "APP_MIGRATION_DATABASE_URL");
+      expect(url.valueFrom).toMatchObject({ secretKeyRef: { key: key[b.database] ?? "APP_MIGRATION_DATABASE_URL" } });
+      expect(container.env?.some((e) => e.name === "PGOPTIONS"), "PgBouncer refuses startup options").toBe(b.database !== "checkpoints");
     }
   });
 

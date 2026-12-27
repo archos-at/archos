@@ -204,6 +204,7 @@ describe('/api/projects/[id]/members', () => {
           profilePictureUrl: 'https://cdn.example.com/admin.png',
           role: 'project-admin',
           roleAssignmentId: 'ra_admin',
+          officeAccess: false,
         },
         {
           organizationMembershipId: 'om_contributor',
@@ -213,6 +214,7 @@ describe('/api/projects/[id]/members', () => {
           profilePictureUrl: null,
           role: 'project-contributor',
           roleAssignmentId: null,
+          officeAccess: false,
         },
         {
           organizationMembershipId: 'om_editor',
@@ -222,6 +224,7 @@ describe('/api/projects/[id]/members', () => {
           profilePictureUrl: null,
           role: 'project-editor',
           roleAssignmentId: null,
+          officeAccess: false,
         },
         {
           organizationMembershipId: 'om_narrow',
@@ -231,6 +234,7 @@ describe('/api/projects/[id]/members', () => {
           profilePictureUrl: null,
           role: 'project-editor',
           roleAssignmentId: null,
+          officeAccess: false,
         },
         {
           organizationMembershipId: 'om_viewer',
@@ -240,6 +244,7 @@ describe('/api/projects/[id]/members', () => {
           profilePictureUrl: 'https://cdn.example.com/viewer.png',
           role: 'project-viewer',
           roleAssignmentId: 'ra_viewer',
+          officeAccess: false,
         }
       ],
       nextCursor: null,

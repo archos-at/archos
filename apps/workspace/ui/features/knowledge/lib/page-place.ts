@@ -1,11 +1,13 @@
 import type { Box } from './pdf-raster'
+import { draftFileType } from '@/lib/conversations/draft-media'
 import type { PageRegion } from '@/shared/page-region'
 
 export interface PlaceDocument {
   id: string | null
   name: string
   title?: string
-  shelf: 'stored' | 'base' | 'session'
+  /** A draft's `id` is its conversation, its `name` the path there. */
+  shelf: 'stored' | 'base' | 'session' | 'draft'
 }
 
 export const placeShelf = (shelf: string | null | undefined): PlaceDocument['shelf'] =>
@@ -86,8 +88,23 @@ export function placeClip(
   }
 }
 
+export const draftPreviewKind = (path: string): 'pages' | 'picture' | null => {
+  const { preview } = draftFileType(path)
+  return preview === 'image' ? 'picture' : preview === 'office' || preview === 'pdf' ? 'pages' : null
+}
+
+function draftUrl(document: PlaceDocument, kind: 'pages' | 'picture'): string | null {
+  if (!document.id || draftPreviewKind(document.name) !== kind) return null
+  const route = kind === 'pages' ? 'rendition' : 'download'
+  return `/api/conversations/${encodeURIComponent(document.id)}/draft/${route}?path=${encodeURIComponent(document.name)}`
+}
+
+export const draftPictureUrl = (place: PagePlace): string | null =>
+  place.document.shelf === 'draft' ? draftUrl(place.document, 'picture') : null
+
 export function placeFileUrl(place: PagePlace): string | null {
   const { document, revisionId } = place
+  if (document.shelf === 'draft') return draftUrl(document, 'pages')
   if (document.shelf === 'base') return `/api/knowledge-base/documents/${encodeURIComponent(document.name)}`
   if (!document.id) return null
   const id = encodeURIComponent(document.id)
@@ -107,6 +124,6 @@ export function citedPlaceOf(place: PagePlace): CitedPlace | null {
 }
 
 export function placePreviewUrl(place: PagePlace): string | null {
-  if (place.document.shelf === 'base' || !place.document.id) return null
+  if (place.document.shelf === 'base' || place.document.shelf === 'draft' || !place.document.id) return null
   return `/api/documents/${encodeURIComponent(place.document.id)}/preview`
 }

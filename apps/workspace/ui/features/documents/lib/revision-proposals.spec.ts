@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { countNewRevisions, groupByFolder, groupRevisionProposals, masterTarget, soleProposal } from './revision-proposals'
 import type { RevisionTarget, PlannedFile } from './folder-upload-plan'
@@ -20,6 +21,7 @@ function planned(
             candidates: [target('b')],
             of: target('b'),
             newer: proposal.newer ?? true,
+            higherIndex: true,
             unambiguous: proposal.unambiguous,
             chosen: proposal.chosen,
           },

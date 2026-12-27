@@ -1,17 +1,14 @@
 import type { InboxItemView } from '@/lib/inbox/types'
 import { markOf } from '../hooks/use-inbox-mark'
-import { isOpenRequest } from './inbox-queue'
+import { dueDayOf } from './inbox-due'
 
-export function isOverdue(item: InboxItemView): boolean {
-  return isOpenRequest(item) && item.variant === 'overdue'
-}
+const UNDATED = '9999-12-31'
 
-export function newestFirstOverdueOnTop(items: readonly InboxItemView[]): InboxItemView[] {
+/** What is due first, the overdue before the rest; then the undated, newest first. The server pages in the same order. */
+export function earliestDueFirst(items: readonly InboxItemView[]): InboxItemView[] {
+  const dueOf = (item: InboxItemView): string => dueDayOf(item) ?? UNDATED
   return [...items].sort(
-    (a, b) =>
-      Number(isOverdue(b)) - Number(isOverdue(a)) ||
-      Date.parse(b.updatedAt) - Date.parse(a.updatedAt) ||
-      b.id.localeCompare(a.id)
+    (a, b) => dueOf(a).localeCompare(dueOf(b)) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || b.id.localeCompare(a.id)
   )
 }
 

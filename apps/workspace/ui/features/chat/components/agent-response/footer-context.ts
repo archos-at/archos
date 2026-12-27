@@ -7,6 +7,10 @@ export interface AnswerFooterControls {
   panel: FooterPanel | null
   send: (event: AnswerFooterEvent) => void
   drawerId: string
+  standingSources: number
+  setStandingSources: (standing: number) => void
+  /** What the phone's menu says about the details; absent when the answer has none. */
+  details?: { needsAttention: boolean }
 }
 
 export const AnswerFooterContext = createContext<AnswerFooterControls | null>(null)

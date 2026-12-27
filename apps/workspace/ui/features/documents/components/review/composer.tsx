@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type MutableRefObject, type RefObject } from 'react'
 import { ArrowUp, Check, Plus, Sparkles } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -134,7 +135,7 @@ export function Composer({
   const drop = usePhotoDrop(photos)
 
   useEffect(() => {
-    if (autoFocus) ref.current?.focus()
+    if (autoFocus) ref.current?.focus({ preventScroll: true })
   }, [autoFocus])
 
   useEffect(() => {
@@ -145,7 +146,7 @@ export function Composer({
     const caret = pendingCaret.current
     if (caret === null) return
     pendingCaret.current = null
-    node.focus()
+    node.focus({ preventScroll: true })
     node.setSelectionRange(caret, caret)
   }, [body])
 
@@ -245,6 +246,7 @@ export function Composer({
       setFailed(t('review.photos.wait'))
       return
     }
+    if (photos?.failed) return
     setBusy(true)
     setFailed(null)
     const photoIds = photos?.take() ?? []
@@ -267,7 +269,7 @@ export function Composer({
           : []
       )
     } catch (error) {
-      photos?.settle(false)
+      photos?.settle(false, error)
       if (error instanceof SendHeldBack) return
       const rateLimited = error instanceof AnnotationRequestError && error.reason === MENTION_ERROR_REASONS.rateLimited
       setFailed(
@@ -355,12 +357,13 @@ export function Composer({
   const field = (
     <div
       ref={fieldRef}
+      data-composer={bare ? undefined : ''}
       className={cn(
-        !bare && 'bg-input-background focus-within:border-foreground/40 rounded-bubble border px-2.5 py-1.5 transition-colors duration-quick ease-out',
+        !bare && 'scroll-my-3 bg-input-background focus-within:border-foreground/40 rounded-bubble border px-2.5 py-1.5 transition-colors duration-quick ease-out',
         !bare && drop.dragging && 'border-foreground/40'
       )}
     >
-      <div className="flex items-end gap-1.5">
+      <div className={cn('flex items-end gap-1.5', !bare && 'pointer-coarse:flex-wrap pointer-coarse:justify-end')}>
         <textarea
           ref={ref}
           data-testid={testId}
@@ -382,7 +385,7 @@ export function Composer({
           enterKeyHint="send"
           className={cn(
             'placeholder:text-muted-foreground min-h-6 flex-1 resize-none border-0 bg-transparent py-0.5 shadow-none outline-none! ring-0 focus-visible:ring-0 pointer-coarse:min-h-11 pointer-coarse:py-2.5 pointer-coarse:text-base',
-            bare ? 'px-0 text-[15px] leading-6' : 'text-[13px] leading-5'
+            bare ? 'px-0 text-[15px] leading-6' : 'text-[13px] leading-5 pointer-coarse:min-w-0 pointer-coarse:basis-60'
           )}
         />
         {!bare && photos && <PhotoButton photos={photos} className="size-6 rounded-full pointer-coarse:size-11" testId={`${testId}-photo`} />}
@@ -392,7 +395,7 @@ export function Composer({
             type="button"
             size="icon"
             className="size-6 shrink-0 rounded-full pointer-coarse:size-11 [&_svg]:size-3.5 pointer-coarse:[&_svg]:size-4"
-            disabled={!body.trim() || busy || photos?.uploading}
+            disabled={!body.trim() || busy || photos?.uploading || photos?.failed}
             aria-label={submitLabel}
             title={`${submitLabel} (Enter)`}
             data-testid={`${testId}-send`}
@@ -424,6 +427,7 @@ export function Composer({
           <PopoverAnchor asChild>{field}</PopoverAnchor>
         )}
         <PopoverContent
+          anchoredOnPhone
           side={pickerSide === 'above' ? 'top' : 'bottom'}
           align="start"
           sideOffset={4}
@@ -472,7 +476,9 @@ export function Composer({
         </p>
       )}
       {photos && <DraftPhotos photos={photos} testId={`${testId}-photos`} />}
-      {failed && <FieldError className="mt-1">{failed}</FieldError>}
+      <Arrival>
+        {failed && <FieldError className="mt-1">{failed}</FieldError>}
+      </Arrival>
     </div>
   )
 }

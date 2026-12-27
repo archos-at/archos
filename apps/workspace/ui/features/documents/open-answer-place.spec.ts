@@ -7,7 +7,9 @@ import type { AnswerLetter } from '@/shared/cards/answer-places'
 
 const pointLater = () => pointAnswerPlace('m2', 'B', 'text', 'doc-b')
 
-const preview = vi.hoisted(() => ({ file: null as { id: string } | null, hidden: false }))
+const preview = vi.hoisted(() => ({ file: null as { id: string } | null, hidden: false, mode: 'peek' }))
+const screenIs = vi.hoisted(() => ({ phone: false }))
+vi.mock('@/hooks/use-is-mobile', () => ({ isMobileLayoutNow: () => screenIs.phone }))
 vi.mock('./stores/file-preview-store', () => ({ useFilePreviewStore: { getState: () => preview } }))
 
 import { openAnswerPlace, type AnswerPlaceOpeners } from './open-answer-place'
@@ -84,6 +86,16 @@ describe('a letter in the answer text', () => {
       stillWanted: expect.any(Function),
       beforeOpen: expect.any(Function),
     })
+  })
+
+  it('takes the whole screen on a phone, again after the reader went back to the answer', async () => {
+    screenIs.phone = true
+    preview.file = { id: 'doc-1' }
+    const open = vi.fn(async () => true)
+    await openAnswerPlace(target('m1', letter('doc-1', 'B')), openers({ open }))
+    screenIs.phone = false
+
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ presentation: 'expanded' }))
   })
 
   it('opens a letter read on Index B in the dialog at its Fassung while the view shows Index C, never doing nothing', async () => {

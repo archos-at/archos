@@ -12,6 +12,7 @@ import { BackendTrafficPolicy } from "@kubernetes-models/envoy-gateway/gateway.e
 import { objectName } from "../names";
 
 type Policy = { metadata: { name: string }; spec: Record<string, unknown> };
+type Rule = { clientSelectors: { path?: { value: string } }[]; limit: { requests: number; unit: string }; shadowMode: boolean };
 const POLICIES: Policy[] = [];
 const OTHERS: Array<Policy & { kind: string }> = [];
 const OBJECTS: Array<Record<string, unknown>> = [];
@@ -67,10 +68,22 @@ describe("BackendTrafficPolicies", () => {
     ]);
   });
 
+  it("refuses over every per-client limit, with room for an office behind one address", () => {
+    const limits = (route: string) => {
+      const spec = POLICIES.find((p) => p.metadata.name.endsWith(`-${route}-timeouts`))!.spec;
+      return (spec.rateLimit as { global: { rules: Rule[] } }).global.rules.map((r) => {
+        expect(r.shadowMode, route).toBe(false);
+        return `${r.clientSelectors[0]?.path?.value ?? "/"} ${r.limit.requests}/${r.limit.unit}`;
+      });
+    };
+    expect(new Set(limits("app"))).toEqual(new Set(["/api/auth 60/Minute", "/websocket 120/Minute", "/ 3000/Minute"]));
+    expect(new Set(limits("s3"))).toEqual(new Set(["/ 300/Minute"]));
+    expect(new Set(limits("web"))).toEqual(new Set(["/ 600/Minute", "/api/enquiry 5/Hour"]));
+  });
+
   it("enforces the website's enquiry limit per client IP, even in shadow mode", () => {
-    type Rule = { clientSelectors: { path?: { value: string } }[]; limit: { requests: number; unit: string }; shadowMode: boolean };
-    const website = POLICIES.find((p) => "compressor" in p.spec)?.spec;
-    const rules = (website?.rateLimit as { global: { rules: Rule[] } }).global.rules;
+    const website = POLICIES.find((p) => p.metadata.name.endsWith("-web-timeouts"))!.spec;
+    const rules = (website.rateLimit as { global: { rules: Rule[] } }).global.rules;
     const enquiry = rules.filter((r) => r.clientSelectors[0]?.path?.value === "/api/enquiry");
     expect(enquiry).toHaveLength(2);
     for (const rule of enquiry) {

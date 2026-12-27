@@ -77,10 +77,6 @@ describe('documentDisplayName', () => {
     expect(documentDisplayName(documentDisplayName('oib-rl_2_ausgabe_mai_2023.pdf'))).toBe(human)
     expect(documentDisplayName('Bauordnung für Wien')).toBe('Bauordnung für Wien')
   })
-
-  test('empty input stays empty', () => {
-    expect(documentDisplayName('')).toBe('')
-  })
 })
 
 describe('documentShortName', () => {

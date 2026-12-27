@@ -15,6 +15,7 @@ import { inboundMailDomain, redactProjectAddresses } from './address'
 import { classifyAutomaticMail } from './automatic-mail'
 import { queueFollowIfEligible } from './follow-candidate'
 import { NULL_SENDER } from './contract'
+import { errorName } from './error-name'
 import {
   type InboundMailContentFinding,
   type InboundMailIgnoredCounts,
@@ -493,10 +494,4 @@ async function queueSuggestion(mail: InboundMailRow): Promise<void> {
 
 function sha256Hex(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex')
-}
-
-function errorName(error: unknown): string {
-  if (!(error instanceof Error)) return typeof error
-  const code = 'code' in error && typeof error.code === 'string' ? `:${error.code}` : ''
-  return `${error.name}${code}`
 }

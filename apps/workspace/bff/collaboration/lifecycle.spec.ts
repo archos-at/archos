@@ -57,11 +57,11 @@ vi.mock('@/lib/session-documents/cleanup', async (importOriginal) => ({
   deleteSessionCollection: vi.fn(async () => ({ ok: true })),
 }))
 
-vi.mock('@/lib/conversations/restricted-use', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/conversations/restricted-use')>()),
-  peopleWhoMayRead: vi.fn(async (_org: string, _id: string, userIds: readonly string[]) => new Set(userIds)),
-  lockedConversationIds: vi.fn(async () => new Set<string>()),
-}))
+vi.mock('@/lib/conversations/restricted-use', async (importOriginal) =>
+  (await import('@/test-utils/restricted-use')).openRestrictedUse(await importOriginal<typeof import('@/lib/conversations/restricted-use')>()),
+)
+
+vi.mock('@/lib/conversations/working-directory', () => ({ discardConversationDrafts: vi.fn(async () => true) }))
 
 vi.mock('@/lib/conversations/repository', () => ({
   deleteConversationInOrg: vi.fn().mockResolvedValue(undefined),
@@ -110,11 +110,11 @@ vi.mock('@/lib/mentions/repository', () => ({
 vi.mock('@/lib/inbox/repository', () => ({
   INBOX_LIST_LIMIT: 50,
   archiveInboxItem: vi.fn(),
-  countPendingInboxItems: vi.fn(),
+  countInboxBadge: vi.fn(),
   deleteItemsForResource: vi.fn(),
   deleteOrphanedInboxItems: vi.fn(),
   listInboxItems: vi.fn(),
-  countInboxFilters: vi.fn(async () => ({ requests: 0, unread: 0 })),
+  countInboxFilters: vi.fn(async () => ({ requests: 0, news: 0, unread: 0 })),
   markAnchorItemsRead: vi.fn(),
   markInboxItemsUnread: vi.fn(),
   unarchiveInboxItem: vi.fn(),
@@ -129,15 +129,14 @@ vi.mock('@/lib/inbox/repository', () => ({
   upsertInboxItems: vi.fn(),
 }))
 
+vi.mock('@/lib/projects/deletion-repository', () => ({ restoreProjectIfPending: vi.fn(), softDeleteProjectAndEnqueue: vi.fn() }))
 vi.mock('@/lib/projects/repository', () => ({
   findProjectInOrg: vi.fn(),
   findProjectWorkosResourceId: vi.fn(),
   insertProject: vi.fn(),
   listProjectsInOrg: vi.fn(),
   renameProjectInOrg: vi.fn(),
-  restoreProjectIfPending: vi.fn(),
   setProjectWorkosResourceId: vi.fn(),
-  softDeleteProjectAndEnqueue: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('@/lib/sharing/directory', async (importActual) => ({
@@ -175,9 +174,8 @@ import { getDb } from '@/lib/db'
 import type { MentionRequest } from '@/lib/db/schema/mention-requests'
 import type { ResourceRole, ResourceVisibility } from '@/lib/db/schema/resource-shares'
 import { publishToUsers } from '@/lib/events/bus'
-import { INBOX_TYPE_DEFINITIONS } from '@/lib/inbox/registry'
 import {
-  countPendingInboxItems,
+  countInboxBadge,
   deleteItemsForResource,
   deleteOrphanedInboxItems,
   markItemsInertForResource,
@@ -326,7 +324,7 @@ beforeEach(() => {
   vi.mocked(loadOrganizationDirectory).mockResolvedValue(new Map())
   vi.mocked(consumeLimit).mockResolvedValue(allowedDecision(SHARE_LIMIT))
   vi.mocked(countGrantsForResource).mockResolvedValue(0)
-  vi.mocked(countPendingInboxItems).mockResolvedValue(0)
+  vi.mocked(countInboxBadge).mockResolvedValue({ pending: 0, unread: 0 })
   vi.mocked(canUserAccessProject).mockResolvedValue(true)
   vi.mocked(upsertGrant).mockResolvedValue({} as never)
   vi.mocked(deleteGrant).mockResolvedValue(true)
@@ -467,16 +465,13 @@ describe('the orphan sweep (matrix A6)', () => {
 })
 
 describe('inbox retention (matrix A7, spec IB-15)', () => {
-  it('deletes only items older than the LONGEST registered retention window', async () => {
+  it('deletes only items older than a year', async () => {
     vi.mocked(pruneInboxItemsOlderThan).mockResolvedValue(12)
     const now = new Date('2026-07-30T12:00:00.000Z')
 
     const result = await pruneExpiredInboxItems(now)
 
-    const longestDays = Math.max(
-      ...Object.values(INBOX_TYPE_DEFINITIONS).map((definition) => definition.retentionDays),
-    )
-    const expected = new Date(now.getTime() - longestDays * 24 * 60 * 60 * 1000)
+    const expected = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000)
     expect(pruneInboxItemsOlderThan).toHaveBeenCalledWith(expected, 1000)
     expect(result).toEqual({ deleted: 12, cutoff: expected.toISOString() })
     expect(expected.getTime()).toBeLessThan(now.getTime())

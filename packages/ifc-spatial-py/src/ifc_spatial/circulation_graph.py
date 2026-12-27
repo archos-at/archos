@@ -192,7 +192,7 @@ def _trapdoor(model: SpatialModel, door: Any, predefined: str | None) -> dict[st
         "ifcType": door.is_a(),
         "predefinedType": predefined,
         "why": (
-            "PredefinedType = TRAPDOOR: eine Boden- oder Deckenluke connects zwar, ist aber "
+            "PredefinedType = TRAPDOOR: eine Boden- oder Deckenluke verbindet zwar, ist aber "
             "nicht begehbar — ein Fluchtweg führt nicht über eine Leiter."
         ),
     }
@@ -214,7 +214,7 @@ def _touches_no_room(model: SpatialModel, door: Any) -> dict[str, Any]:
         "name": model.label(door),
         "ifcType": door.is_a(),
         "why": (
-            "Diese Tür berührt keinen der modellierten Räume. Sie connects in dieser Datei "
+            "Diese Tür berührt keinen der modellierten Räume. Sie verbindet in dieser Datei "
             "nichts — möglicherweise fehlt der Raum dahinter im Export."
         ),
     }
@@ -237,12 +237,13 @@ def _place_exit(
                 "name": model.label(door),
                 "ifcType": door.is_a(),
                 "why": (
-                    f"Diese Tür berührt nur einen Raum, liegt aber nicht außen ({why}). Der Bereich "
-                    "auf der anderen Seite ist im Export nicht als IfcSpace modelliert. Als Ausgang "
-                    "ins Freie wird sie deshalb NICHT gewertet — das wäre ein erfundener Ausweg."
+                    f"Diese Tür berührt nur einen Raum, liegt aber nicht {'erkennbar ' if outside is None else ''}"
+                    f"außen ({why}). Der Bereich auf der anderen Seite ist im Export nicht als IfcSpace mit "
+                    "Körper modelliert. Als Ausgang ins Freie wird sie deshalb NICHT gewertet — das wäre ein "
+                    "erfundener Ausweg."
                 ),
                 "remedy": (
-                    "Den Bereich hinter dieser Tür als IfcSpace modellieren, oder an der zugehörigen "
+                    "Den Bereich hinter dieser Tür als IfcSpace mit Körper modellieren, oder an der zugehörigen "
                     "Wand Pset_WallCommon.IsExternal setzen, wenn sie tatsächlich ins Freie führt."
                 ),
             }
@@ -292,13 +293,13 @@ def _graph_caveat(graph: DoorGraph, derived_any: bool) -> str:
     if graph.unresolved:
         caveat += (
             f" Bei {len(graph.unresolved)} Tür(en) ließen sich die angrenzenden Räume NICHT bestimmen; sie "
-            "sind keine Kante und stehen unter „unbestimmt“. Jede davon ist ein möglicher Weg, den dieser "
+            "sind keine Kante und stehen unter „undetermined“. Jede davon ist ein möglicher Weg, den dieser "
             "Graph nicht kennt — die Wege sind insofern höchstens so gut wie dieser Export."
         )
     if graph.excluded:
         caveat += (
             f" {len(graph.excluded)} Tür(en) wurden bewusst nicht als Kante geführt; die Begründung steht "
-            "je Tür unter „ausgeschlossen“."
+            "je Tür unter „excluded“."
         )
     if any(edge.ambiguous for edge in graph.edges):
         caveat += (

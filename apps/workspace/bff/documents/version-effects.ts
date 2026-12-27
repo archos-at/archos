@@ -7,18 +7,18 @@ import { captureServer } from '@/lib/analytics/posthog-server'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { filedInOf } from '@/lib/audit/document-names'
 import { publishToUsers } from '@/lib/events/bus'
-import { emitInboxItems, resolveInboxItemsFor } from '@/lib/inbox/service'
+import { emitInboxItems, resolveInboxItemsAnchoredOn } from '@/lib/inbox/service'
 import { inboxGroupKey } from '@/lib/inbox/registry'
 import { folderRestrictsReading } from '@/lib/conversations/restricted-egress'
 import { hasPassedScreening } from '@/lib/documents/document-reader'
-import { documentDisplayName } from './display-name'
+import { documentTitle } from './display-name'
 import { announceNewRevision } from './revision-notify'
 import { isNamespacedAgentDocument } from './agent-namespace'
 import { resolveReviewers } from './reviewers'
 import { readVersionTextForTask } from './version-content'
 import { findPreviousVersion } from './version-repository'
 import type { DocumentVersionEffect, DocumentVersionTransition } from './lifecycle-types'
-import { declareDocuments } from '../files/declaration'
+import { declareOrLeaveToReconcile } from './declare-changed'
 import { ingestPublishedUpload } from './version-ingest'
 import { standingAfter } from './version-standing'
 
@@ -67,12 +67,6 @@ function normaliseDueAt(value: string | null | undefined): string | null {
   return parsed.toISOString()
 }
 
-function reviewExcerpt(orderMessage: string | null, dueAtIso: string | null): string | null {
-  if (!orderMessage) return null
-  if (!dueAtIso) return orderMessage
-  return `${orderMessage} — Frist: ${dueAtIso.slice(0, 10)}`
-}
-
 async function findPreviousVersionId(
   documentId: string,
   organizationId: string,
@@ -85,6 +79,8 @@ async function findPreviousVersionId(
     return null
   }
 }
+
+const DECIDED: Partial<Record<DocumentVersionTransition['op'], string>> = { approve: 'approved', request_changes: 'changes_requested', reject: 'rejected' }
 
 const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
   audit: async ({ session, document, version, transition, input }) => {
@@ -135,30 +131,42 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
         payload: {
           versionId: context.version.id,
           versionNumber: context.version.versionNumber,
-          subject: documentDisplayName(context.document),
+          subject: documentTitle(context.document),
           orderMessage,
           dueAt,
+          dueOn: dueAt?.slice(0, 10) ?? null,
           previousVersionId,
-          excerpt: reviewExcerpt(orderMessage, dueAt),
+          excerpt: orderMessage,
         },
       })),
     )
   },
 
-  resolveReviewInbox: async (context) => {
-    const { reviewers } = await resolveReviewers(
-      context.session,
-      context.document,
-      context.input.reviewerUserIds,
-    )
-    const groupKey = reviewGroupKey(context.document.id, context.version.id)
-    await resolveInboxItemsFor(
-      [...new Set([...reviewers, context.session.userId])].map((recipientUserId) => ({
-        organizationId: context.session.organizationId,
-        recipientUserId,
-        groupKey,
-      })),
-    )
+  resolveReviewInbox: async ({ session, version }) => {
+    await resolveInboxItemsAnchoredOn({
+      organizationId: session.organizationId,
+      types: ['document.review_requested'],
+      anchorId: version.id,
+    })
+  },
+
+  tellSubmitter: async ({ session, document, version, transition, input }) => {
+    const submitter = version.submittedBy ?? version.createdBy
+    const variant = DECIDED[transition.op]
+    if (!submitter || !variant) return
+    await emitInboxItems([
+      {
+        organizationId: session.organizationId,
+        recipientUserId: submitter,
+        type: 'document.review_decided',
+        resourceType: 'document',
+        resourceId: document.id,
+        anchorId: version.id,
+        actorUserId: session.userId,
+        groupKey: inboxGroupKey('document.review_decided', 'document', document.id, version.id),
+        payload: { subject: documentTitle(document), variant, excerpt: input.comment?.trim() || null },
+      },
+    ])
   },
 
   eventHint: async ({ session, document, version, transition }) => {
@@ -184,14 +192,15 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
       )
       return
     }
-    await declareDocuments(session.organizationId, [document.id], { readAgain: true })
+    await declareOrLeaveToReconcile(session.organizationId, [document.id], 'published version', { readAgain: true })
   },
 
-  announceNewRevision: async ({ session, document, version, previous }) => {
+  announceNewRevision: async ({ session, document, version, previous, transition }) => {
     if (!previous) return
     void announceNewRevision({
       organizationId: session.organizationId,
-      actorUserId: session.userId,
+      actorUserId: transition.op === 'approve' ? (version.submittedBy ?? version.createdBy) : session.userId,
+      approvedBy: transition.op === 'approve' ? session.userId : null,
       newerId: document.id,
       olderId: document.id,
       versionId: version.id,
@@ -214,7 +223,10 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
         return
       }
       const { delegateTask } = await import('@/lib/tasks/delegation')
-      const source = await readVersionTextForTask(session, document.id, version.id).catch(() => null)
+      const source = await readVersionTextForTask(session, document.id, version.id).catch((error: unknown) => {
+        console.warn(`[documents] the text of version ${version.id} could not be read for its revision task`, error)
+        return null
+      })
       await delegateTask(session, {
         projectId: document.projectId,
         kind: 'revision',

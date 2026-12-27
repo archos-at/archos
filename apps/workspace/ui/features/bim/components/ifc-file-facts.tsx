@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { useMemo } from 'react'
-import { Boxes, Layers3, Ruler, ScrollText, Square } from 'lucide-react'
+import { Boxes, FileBox, Layers3, Ruler, ScrollText, Square } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
@@ -30,6 +30,7 @@ export function IfcFileFacts({ documentId, projectId, className }: IfcFileFactsP
     [projectId, models, documentModel, documentId]
   )
   const summary = model?.status === 'ready' ? model.summary : null
+  const filename = model?.filename
 
   const rows = useMemo(() => {
     if (!summary) return []
@@ -50,8 +51,9 @@ export function IfcFileFacts({ documentId, projectId, className }: IfcFileFactsP
     if (summary.schema) {
       entries.push({ label: t('overview.schema'), value: summary.schema, icon: ScrollText })
     }
+    if (filename) entries.push({ label: t('facts.file'), value: filename, icon: FileBox })
     return entries
-  }, [summary, t, locale])
+  }, [summary, filename, t, locale])
 
   if (rows.length === 0) return null
 
@@ -68,7 +70,7 @@ export function IfcFileFacts({ documentId, projectId, className }: IfcFileFactsP
               <row.icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
               {row.label}
             </span>
-            <span className="min-w-0 text-right text-xs font-medium tabular-nums text-foreground">
+            <span className="min-w-0 text-right [overflow-wrap:anywhere] text-xs font-medium tabular-nums text-foreground">
               {row.value}
             </span>
           </div>

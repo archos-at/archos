@@ -6,8 +6,13 @@ import type { CitationSource } from '@/features/chat/types'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import {
   MOCKUP_QUESTION,
+  correctedCallScene,
+  correctingLiveScene,
   failedCallCitations,
   failedCallScene,
+  givenUpCallScene,
+  repeatedScriptScene,
+  workspaceCallsScene,
   filesystemCitations,
   filesystemEdgesScene,
   filesystemScene,
@@ -96,6 +101,26 @@ const citations: CitationSource[] = [
   },
 ]
 
+const OFTEN_CITED_PAGES = [2, 4, 5, 6, 7, 9, 11, 12, 13, 14, 16, 18, 20, 23]
+const oftenCited: CitationSource[] = [
+  ...OFTEN_CITED_PAGES.map((page, i) => ({
+    ...citations[0]!,
+    id: `often-${page}`,
+    content: `[KB] OIB-RL_2_Brandschutz.pdf, p.${page}`,
+    citationKey: `OIB-RL_2_Brandschutz.pdf, p.${page}`,
+    page,
+    number: i + 1,
+  })),
+  {
+    ...citations[1]!,
+    id: 'often-adopting',
+    content: '[RIS] Wiener Bautechnikverordnung 2023 § 1',
+    title: 'Wiener Bautechnikverordnung 2023',
+    clause: '§ 1',
+    number: OFTEN_CITED_PAGES.length + 1,
+  },
+]
+
 const defaultCommon = {
   steps: [step],
   isThinking: false as const,
@@ -104,8 +129,35 @@ const defaultCommon = {
     'Wie viele Rettungswege brauche ich für ein Bürogebäude der Gebäudeklasse 4 in Wien?',
   answerConfidence: 'high' as const,
   citations,
-  enabledDataSources: ['OIB-Korpus', 'RIS', 'Projektdokumente'],
   messageFiles: [{ id: 'f1', fileName: 'Grundriss_EG.pdf' }],
+}
+
+const oftenCitedCommon = {
+  ...defaultCommon,
+  steps: [
+    {
+      ...step,
+      id: 'kb-often',
+      traceLanes: [
+        {
+          key: 'building_law_oib',
+          label: 'OIB-Richtlinie',
+          hitCount: 1,
+          signal: 'law' as const,
+          sources: [{ name: 'OIB-RL_2_Brandschutz.pdf', detail: 'p.18' }],
+        },
+        {
+          key: 'building_law_ris',
+          label: 'Bundesrecht',
+          hitCount: 1,
+          signal: 'law' as const,
+          sources: [{ name: 'Wiener Bautechnikverordnung 2023', detail: '§ 1' }],
+        },
+      ],
+    },
+  ],
+  citations: oftenCited,
+  userQuestion: 'Was regelt die OIB-Richtlinie 2 zum Brandschutz?',
 }
 
 const denseStep: StoredThinkingStep = {
@@ -261,7 +313,6 @@ const branchesCommon = {
   defaultOpen: true,
   userQuestion:
     'Für ein sechsgeschossiges Bürogebäude der Gebäudeklasse 5 in Wien mit einer Bruttogeschossfläche von 1.200 m² pro Ebene: Wie viele bauliche Rettungswege sind nach OIB-Richtlinie 2 erforderlich, und welche Anforderungen gelten für die maximale Fluchtweglänge sowie die Ausbildung der Treppenhäuser?',
-  enabledDataSources: ['OIB-Korpus', 'RIS', 'Projektdokumente'],
   escalationReason: 'shallow→deep',
 }
 
@@ -280,7 +331,6 @@ const liveCommon = {
   isThinking: true as const,
   defaultOpen: true,
   userQuestion: defaultCommon.userQuestion,
-  enabledDataSources: defaultCommon.enabledDataSources,
 }
 
 const workCommon = {
@@ -289,6 +339,7 @@ const workCommon = {
   citations: mockupCitations(),
   messageFiles: [],
   userQuestion: MOCKUP_QUESTION,
+  answerDurationMs: 95_000,
 }
 const workLiveCommon = {
   ...workCommon,
@@ -296,6 +347,28 @@ const workLiveCommon = {
   citations: undefined,
   answerConfidence: undefined,
   isThinking: true as const,
+}
+const todosStep = (last: 'in_progress' | 'pending'): StoredThinkingStep => ({
+  id: 'todos',
+  userMessageId: 'msg-1',
+  kind: 'todos',
+  isComplete: true,
+  timestamp: '2024-01-15T14:30:04Z',
+  todos: [
+    { text: 'Fluchtwege im Regelgeschoss prüfen', status: 'completed' },
+    { text: 'Brandabschnitte der Garage mit der Baubeschreibung vergleichen', status: 'completed' },
+    { text: 'Aktenvermerk für die Behörde schreiben', status: last },
+  ],
+})
+const todosLiveCommon = {
+  ...workLiveCommon,
+  steps: [...workLiveCommon.steps, todosStep('in_progress')],
+  defaultOpen: false,
+}
+const todosOpenCommon = {
+  ...workCommon,
+  steps: [...workCommon.steps, todosStep('pending')],
+  defaultOpen: false,
 }
 const foldedCommon = { ...workCommon, defaultOpen: false }
 const noResearchCommon = {
@@ -311,6 +384,30 @@ const failedCommon = {
   steps: foldScene(failedCallScene()),
   citations: failedCallCitations(),
   userQuestion: 'Wie viele Stellplätze braucht die Tiefgarage nach dem Wiener Garagengesetz?',
+}
+const refusedCommon = {
+  ...workCommon,
+  citations: [],
+  userQuestion: 'Wie viele Stellplätze braucht die Tiefgarage nach der Bauordnung für Wien?',
+}
+const REFUSED_CALLS = {
+  corrected: { ...refusedCommon, steps: foldScene(correctedCallScene()) },
+  'corrected-live': {
+    ...refusedCommon,
+    steps: foldScene(correctingLiveScene()),
+    answerConfidence: undefined,
+    isThinking: true as const,
+  },
+  'given-up': { ...refusedCommon, steps: foldScene(givenUpCallScene()) },
+  'script-repeated': { ...refusedCommon, steps: foldScene(repeatedScriptScene()) },
+}
+const isRefusedCall = (variant: string | null): variant is keyof typeof REFUSED_CALLS =>
+  variant !== null && Object.hasOwn(REFUSED_CALLS, variant)
+const workspaceCallsCommon = {
+  ...workCommon,
+  steps: foldScene(workspaceCallsScene()),
+  citations: [],
+  userQuestion: 'Welche Projekte laufen, und kann der alte Chat weg?',
 }
 const singleReadCommon = {
   ...workCommon,
@@ -364,8 +461,15 @@ export default function DerivationPreviewPage() {
   const variant = useSearchParams().get('variant')
 
   const narrow = variant === 'phone' || variant === 'fs' || variant === 'fs-edges'
-  const common =
-    variant === 'work' || variant === 'phone'
+  const common = isRefusedCall(variant)
+    ? REFUSED_CALLS[variant]
+    : variant === 'often-cited'
+      ? oftenCitedCommon
+    : variant === 'todos-live'
+      ? todosLiveCommon
+      : variant === 'todos-open'
+        ? todosOpenCommon
+        : variant === 'work' || variant === 'phone'
       ? workCommon
       : variant === 'fs'
         ? filesystemCommon
@@ -381,6 +485,8 @@ export default function DerivationPreviewPage() {
                   ? storedCommon(ASKED_BACK)
                   : variant === 'cited-question'
                     ? storedCommon(CITED_QUESTION)
+              : variant === 'workspace'
+                ? workspaceCallsCommon
               : variant === 'failed'
                 ? failedCommon
                 : variant === 'single-read'
@@ -402,8 +508,15 @@ export default function DerivationPreviewPage() {
                                 : variant === 'spine-folded'
                                   ? spineCommon(3)
                                   : defaultCommon
-  const label =
-    variant === 'fs'
+  const label = isRefusedCall(variant)
+    ? `/dev/derivation?variant=${variant} — calls refused because their input did not fit`
+    : variant === 'often-cited'
+      ? '/dev/derivation?variant=often-cited — one document the answer cites fourteen times'
+    : variant === 'todos-live'
+      ? '/dev/derivation?variant=todos-live — the to-do list while the agent works'
+      : variant === 'todos-open'
+        ? '/dev/derivation?variant=todos-open — an answer that left an item open'
+        : variant === 'fs'
       ? "/dev/derivation?variant=fs — ls, glob, grep and read_file over the office's documents"
       : variant === 'fs-edges'
         ? '/dev/derivation?variant=fs-edges — no hit, incomplete, not there, guessed, the places'

@@ -1,6 +1,10 @@
 import pytest
+from knowledge_layer.vision_credentials import resolve_office_vlm_credential
 from knowledge_layer.vision_credentials import resolve_vlm_api_key
+from knowledge_layer.vision_credentials import resolve_vlm_credential
 from knowledge_layer.vision_credentials import vlm_configured
+
+from agent.common import model_overrides
 
 
 @pytest.fixture(autouse=True)
@@ -39,8 +43,17 @@ def test_unresolved_placeholder_is_treated_as_unset(monkeypatch):
     assert vlm_configured() is False
 
 
-def test_openrouter_base_infers_openrouter_key(monkeypatch):
-    monkeypatch.setenv("VLM_BASE_URL", "https://openrouter.ai/api/v1")
-    monkeypatch.setenv("OPENROUTER_API_KEY", "or-secret")
-    assert resolve_vlm_api_key() == "or-secret"
-    assert vlm_configured() is True
+def test_the_offices_own_vision_model_replaces_the_default(monkeypatch):
+    monkeypatch.setattr(model_overrides, "resolve_org_model_overrides", lambda _org: {"vision": "vendor/eyes"})
+
+    assert resolve_office_vlm_credential("org_1").model == "vendor/eyes"
+    assert resolve_office_vlm_credential(None).model == resolve_vlm_credential(None).model
+
+
+def test_an_office_whose_models_cannot_be_read_looks_with_the_default(monkeypatch):
+    def down(_org):
+        raise OSError("settings down")
+
+    monkeypatch.setattr(model_overrides, "resolve_org_model_overrides", down)
+
+    assert resolve_office_vlm_credential("org_1").model == resolve_vlm_credential("org_1").model

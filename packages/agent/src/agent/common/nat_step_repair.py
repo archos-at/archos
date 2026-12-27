@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 import weakref
 from typing import Any
@@ -20,10 +21,17 @@ from nat.plugins.langchain.callback_handler import LangchainProfilerHandler
 
 logger = logging.getLogger(__name__)
 
+GRAPH_STEP = re.compile(r"^(model|tools|\w+Middleware\.(before|after)_(model|agent))$")
+STATE_ELSEWHERE = "[graph state, on the generation and tool observations]"
+
 
 class SpanClosingProfilerHandler(LangchainProfilerHandler):
     def for_new_run(self) -> SpanClosingProfilerHandler:
         return SpanClosingProfilerHandler()
+
+    async def on_chain_start(self, serialized: Any, inputs: Any, *, run_id: UUID, **kwargs: Any) -> None:
+        shown = STATE_ELSEWHERE if GRAPH_STEP.match(kwargs.get("name") or "") else inputs
+        await super().on_chain_start(serialized, shown, run_id=run_id, **kwargs)
 
     async def on_llm_error(self, error: BaseException, *, run_id: UUID, **kwargs: Any) -> None:
         run_id_str = str(run_id)

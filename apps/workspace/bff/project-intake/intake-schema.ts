@@ -1,4 +1,5 @@
 import { jsonSchemaDocument, type JsonSchemaNode } from '@/lib/api/zod-json-schema'
+import { profileEvidenceSchema } from '@/lib/project-profile/evidence-schema'
 import {
   internalIntakeFinishResponseSchema,
   internalIntakeNeedsResponseSchema,
@@ -9,7 +10,6 @@ import {
   internalIntakeWithdrawResponseSchema,
   intakeViewSchema,
   needSchema,
-  profileEvidenceSchema,
 } from './types'
 
 export const INTAKE_WIRE_SCHEMAS = {

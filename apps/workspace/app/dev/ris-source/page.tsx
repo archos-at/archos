@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { notFound, useSearchParams } from 'next/navigation'
-import { RisDocumentDialog } from '@/features/knowledge/components/ris-document-dialog'
+import { LawTextDialog } from '@/features/knowledge/components/ris-document-dialog'
 import { SourceSignalChip } from '@/features/layout/components/SourceSignalChip'
 
 const URL = 'https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrW&Gesetzesnummer=20000006'
@@ -69,17 +69,15 @@ export default function RisSourcePreview() {
 
   return (
     <div className="bg-background min-h-dvh p-6" data-testid="ris-source-preview">
-      {stubbed && (
-        <RisDocumentDialog
-          open
-          onOpenChange={() => {}}
-          url={URL}
-          title="Bauordnung für Wien § 108"
-          highlight={PASSAGE}
-          highlightColor="var(--source-law)"
-          headerChip={<SourceSignalChip signal="law">Rechtsquelle (RIS)</SourceSignalChip>}
-        />
-      )}
+      <LawTextDialog
+        open={stubbed}
+        onOpenChange={() => {}}
+        url={URL}
+        title="Bauordnung für Wien § 108"
+        highlight={PASSAGE}
+        highlightColor="var(--source-law)"
+        headerChip={<SourceSignalChip signal="law">Rechtsquelle (RIS)</SourceSignalChip>}
+      />
     </div>
   )
 }

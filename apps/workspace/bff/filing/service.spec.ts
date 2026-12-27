@@ -73,6 +73,7 @@ const batch = (overrides: Partial<UploadBatch> = {}): UploadBatch => ({
   sealedAt: new Date('2026-10-01T10:00:00Z'),
   completedAt: null,
   createdAt: new Date('2026-10-01T09:59:00Z'),
+  lastActivityAt: null,
   ...DEFAULT_UPLOAD_BATCH_EFFECTS,
   ...overrides,
 })

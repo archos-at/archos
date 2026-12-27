@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-22
+fixes:
+  - >
+    When an answer is removed because its folder was closed to you or
+    deleted, its text now also disappears in browsers that had already shown
+    it, as soon as you open the chat again.
