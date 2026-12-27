@@ -53,7 +53,6 @@ function TextOf({ o, recordId }: { o: Outline; recordId: string }): JSX.Element 
 
 const marks = (unit: ReviewUnit | undefined) => ({ attention: unit?.review === 'open', confirmed: unit?.review === 'accepted' })
 
-/** The yes or no, after every entry it covers; a kind's records are already said in words above it. */
 function Decide({ o, unitKey, yes }: { o: Outline; unitKey: string; yes: string }): JSX.Element | null {
   const unit = o.units.get(unitKey)
   if (!unit) return null

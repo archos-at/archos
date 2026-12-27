@@ -54,7 +54,6 @@ export function LawMapPage({ countryId, today = new Date().toISOString().slice(0
   const { user } = useAuth()
   const tPlatform = useTranslations(platformCopy)
   const router = useRouter()
-  // A request is drawn on its own country's map: a link that names another country's lands there.
   const elsewhere = loaded && loaded.countryId !== countryId ? loaded : null
   useEffect(() => {
     if (elsewhere) router.replace(lawMapHref(elsewhere.countryId, elsewhere.id))

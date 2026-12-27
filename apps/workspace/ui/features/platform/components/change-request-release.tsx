@@ -132,7 +132,6 @@ export function ReleaseBar({ view, canManage, onChanged, className }: { view: Ch
     return post('publish', { channel: step }, t(`countryKnowledge.done.${step}`))
   }
 
-  // A reviewer who holds none of the due roles is told why there is nothing to give, not shown an empty bar.
   const noRole = canManage && secondReviewDue && !authored && reviewRole === null ? t('countryKnowledge.noDueRole', { roles: dueRoles.map((role) => t(`countryKnowledge.roles.${role}`)).join(', ') }) : null
   if (!primary && !canReview && !noRole) return null
   return (

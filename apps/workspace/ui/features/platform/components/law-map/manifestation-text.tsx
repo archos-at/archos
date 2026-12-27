@@ -113,11 +113,11 @@ export function ManifestationText({ requestId, countryId, recordId, text, canAtt
                 event.target.value = ''
               }}
             />
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => picker.current?.click()}>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => picker.current?.click()} data-testid="manifestation-text-upload">
               <Upload aria-hidden />
               {t(text ? 'countryKnowledge.text.replace' : 'countryKnowledge.text.upload')}
             </Button>
-            <Button size="sm" variant="secondary" disabled={busy} aria-expanded={fromUrl} onClick={() => setFromUrl((open) => !open)}>
+            <Button size="sm" variant="secondary" disabled={busy} aria-expanded={fromUrl} onClick={() => setFromUrl((open) => !open)} data-testid="manifestation-text-url-open">
               <Link2 aria-hidden />
               {t('countryKnowledge.text.fromUrl')}
             </Button>
@@ -145,7 +145,7 @@ export function ManifestationText({ requestId, countryId, recordId, text, canAtt
                 aria-label={t('countryKnowledge.text.urlLabel')}
                 required
               />
-              <Button type="submit" size="sm" disabled={busy || !sourceId.trim() || !url.trim()}>
+              <Button type="submit" size="sm" disabled={busy || !sourceId.trim() || !url.trim()} data-testid="manifestation-text-url-fetch">
                 {t('countryKnowledge.text.fetch')}
               </Button>
             </form>

@@ -87,7 +87,6 @@ describe('LawMapPage', () => {
     expect(await screen.findByText('From the change request "Xanadu" · Published')).toBeInTheDocument()
     expect(screen.getByTestId('law-map-progress')).toHaveTextContent('6 of 9 entries confirmed')
     expect(screen.getByTestId('approval-state')).toHaveTextContent('Approved without a second review · Second review due as: counsel')
-    // A reviewer who holds no due role is told why there is nothing to give.
     expect(screen.getByTestId('release-bar')).toHaveTextContent('you hold none of these roles')
   })
 
@@ -100,7 +99,6 @@ describe('LawMapPage', () => {
     const entry = screen.getByTestId('entry-XA-1')
     expect(within(entry).getByText('Nordland')).toBeInTheDocument()
     expect(within(entry).getByText('Xanadu (XA)')).toBeInTheDocument()
-    // Its source, once for the unit.
     expect(screen.getAllByText('the words on the page')).toHaveLength(1)
   })
 

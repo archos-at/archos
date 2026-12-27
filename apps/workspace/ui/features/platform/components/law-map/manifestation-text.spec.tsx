@@ -6,13 +6,6 @@ import { ManifestationText } from './manifestation-text'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }))
 
-/**
- * The text of an edition on its change request (ADR-0165, "Texts are attached
- * in the request"), as the law map's edition shows it: the reviewer opens it
- * beside the edition, and in a draft whoever may write platform knowledge
- * attaches it there, by upload or by URL.
- */
-
 const ID = '0b8f6d2e-6a51-4d6c-9a0e-4b2f9f1c2d3e'
 const BASE = `/api/platform/knowledge/change-requests/${ID}`
 const RECORD = 'manifestation:xa-guide-1-2020-text'

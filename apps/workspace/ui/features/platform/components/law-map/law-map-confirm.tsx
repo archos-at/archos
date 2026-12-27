@@ -30,13 +30,12 @@ export function ConfirmBar({ unit, context, yes }: { unit: ReviewUnit; context: 
   const [wrong, setWrong] = useState<string | null>(null)
   const [waits, setWaits] = useState(false)
   const reviewing = context.canReview && context.open
-  // A confirmed unit can still be sent back until the request is decided, as each claim could be before.
   if (unit.review === 'accepted' && wrong === null) {
     return (
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span className="text-success">{t('review.accepted')}</span>
         {reviewing && !waits ? (
-          <Button size="sm" variant="link" onClick={() => setWrong('')}>
+          <Button size="sm" variant="link" onClick={() => setWrong('')} data-testid={`send-back-${unit.key}`}>
             {t('somethingWrong')}
           </Button>
         ) : null}
