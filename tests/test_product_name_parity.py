@@ -48,6 +48,12 @@ def _svg_title(path: Path) -> str:
     return match.group(1)
 
 
+def _svg_symbol(path: Path) -> str:
+    match = re.search(r'<g id="mark">\s*<path [^>]*d="([^"]+)"', path.read_text(encoding="utf-8"))
+    assert match, f"no symbol in {path}"
+    return match.group(1)
+
+
 def _ui_product_name(workspace: Path) -> str:
     script = "import { PRODUCT_NAME } from './bff/brand.ts'; console.log(PRODUCT_NAME)"
     out = subprocess.run(["bun", "-e", script], cwd=workspace, capture_output=True, text=True, check=True)
@@ -174,7 +180,7 @@ def test_rename_drill_reaches_the_literal_copies(drill: Path) -> None:
 WEBSITE_DEPS = ROOT / "apps" / "website" / "node_modules"
 
 
-def test_rename_drill_redraws_the_icon(drill: Path) -> None:
+def test_rename_drill_keeps_the_symbol(drill: Path) -> None:
     if not all((WEBSITE_DEPS / dep).is_dir() for dep in ("fontkit", "sharp")):
         pytest.skip("build-brand-assets.mjs borrows fontkit and sharp from apps/website (bun install there)")
     site = drill / "apps" / "website"
@@ -184,9 +190,8 @@ def test_rename_drill_redraws_the_icon(drill: Path) -> None:
         (site / "node_modules").symlink_to(WEBSITE_DEPS, target_is_directory=True)
     script = "packages/brand/build-brand-assets.mjs"
     subprocess.run(["node", script], cwd=drill, check=True, capture_output=True)
-    initial = f'data-initial="{DRILL_NAME[0].upper()}"'
     for icon in (Path("packages/brand/mark.svg"), *ICONS):
-        assert initial in (drill / icon).read_text(encoding="utf-8"), icon
+        assert _svg_symbol(drill / icon) == _svg_symbol(ROOT / icon), icon
     for icon in ICONS:
         assert _svg_title(drill / icon) == DRILL_NAME, icon
     assert (site / "public" / "media" / "share-card.png").is_file()

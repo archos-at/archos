@@ -49,26 +49,24 @@ Machines cannot judge a source. Review holds this rule; `RETRACTED_CLAIMS` in
 
 ## App icon
 
-**Derived, pending designer sign-off.** The design system defines the logo as the wordmark
-alone, „ohne Bildmarke“, and hands over no icon; a browser tab, a home screen and an agent's
-connector list still need a square. So the icon is typographic, taken from the wordmark itself:
+The logo stays the wordmark alone. A browser tab, a home screen and an agent's connector list
+need a square, and there the symbol stands in: two equal walls around one room, seen in
+isometry. One wall stands for the planners, one for ARCHOS, the room between them is the
+project. It is in use now and may still be refined.
 
-- **The letter**: the wordmark's first letter, the product name's initial („A“), in Switzer
-  Semibold, outlined to paths (no font at runtime). It follows `identity.json`: a rename
-  redraws it (`node packages/brand/build-brand-assets.mjs`, whose `--check` fails until then).
+- **Form**: one wall, set twice, the second turned by 180°. Angles of 30° and 90°, arms 1 : 2,
+  wall height 1.25 short arms. `packages/brand/build-brand-assets.mjs` draws it.
 - **Colour**: ink `#0f0e0d` on the warm white `#fafaf9`. Inverted (warm white on ink) for a
   dark colour scheme (the SVG favicon switches by `prefers-color-scheme`) and for the maskable
-  launcher icon. No hue, no gradient, no outline.
-- **Clear space**: on a launcher icon (home screen, manifest, Apple touch icon, 180 px and up)
-  the letter's cap height is X = one third of the tile, so X stays free on every side, as for
-  the wordmark; the maskable icon's letter sits well inside the 80 % safe circle. At tab size
-  (16 to 48 px: `favicon.svg`, `favicon.ico`, the workspace's `icon.svg`) a third would be a
-  five-pixel smudge, so there the letter is 10/16 of the tile (10 px tall at 16 px) and the
-  tile's edge is its clear space.
+  launcher icon. No hue, no gradient, no shading, no outline.
+- **Size on the tile**: on a launcher icon (home screen, manifest, Apple touch icon, 180 px and
+  up) the symbol is 5/12 of the tile wide, well inside the 80 % safe circle. At tab size
+  (16 to 48 px: `favicon.svg`, `favicon.ico`, the workspace's `icon.svg`) it is 3/4 of the tile,
+  with a wider gap between the walls, so it stays open at 16 px.
 - **Shape**: a square with a corner of 20/96 where the platform does not cut its own; full
   bleed for iOS and maskable icons.
-- **Never beside the wordmark.** The icon replaces the word where the word would fall below its
-  minimum size (the app's collapsed icon rail, a PDF cover's foot); it is never set next to it.
+- **Never beside the wordmark.** The symbol replaces the word where the word would fall below
+  its minimum size (an icon, a PDF cover's foot); it is never set next to it.
 
 The share card (`apps/website/public/media/share-card.png`, 1200 × 630, every page's
 `og:image`) is the stacked lockup on the warm white: the wordmark, the tagline below it at the
