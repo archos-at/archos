@@ -2,14 +2,16 @@
 
 import type { JSX } from 'react'
 import Link from 'next/link'
+import { insideTheProgram } from '@/components/shell/inside-program'
 import { FIRST_PLACE } from '@/components/shell/landing'
 import { useOrganizationSwitch } from '@/components/shell/organization-switcher'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { WRAPPING_LABEL } from '@/components/ui/control-height'
 import { Arrival } from '@/components/motion/height-arrival'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import { PROGRAM_LANGUAGE_PARAMETER } from '@/lib/cad/program-page'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
 import { useSignInLink } from '@/shared/hooks/use-sign-in-link'
 import { useHostPairing } from '../hooks/use-pairing'
@@ -130,7 +132,8 @@ function SwitchOffice({
   variant?: 'default' | 'secondary'
 }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const { pending, failed, switchTo } = useOrganizationSwitch(DOORWAY_PATH)
+  const { locale } = useLocale()
+  const { pending, failed, switchTo } = useOrganizationSwitch(insideTheProgram() ? `${DOORWAY_PATH}?${PROGRAM_LANGUAGE_PARAMETER}=${locale}` : DOORWAY_PATH)
   return (
     <>
       <BusyButton
