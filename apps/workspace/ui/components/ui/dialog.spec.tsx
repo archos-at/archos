@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
+import { ActionMenu } from './action-menu'
 import {
   Dialog,
   DialogContent,
@@ -99,6 +101,65 @@ describe('focus on open', () => {
     renderWithField()
 
     expect(screen.getByRole('dialog')).toHaveFocus()
+  })
+})
+
+describe('focus on close, where the dialog has no trigger of its own', () => {
+  function Opened({ openers, onCloseAutoFocus }: { openers: (open: () => void) => ReactNode; onCloseAutoFocus?: (event: Event) => void }) {
+    const [open, setOpen] = useState(false)
+    return (
+      <>
+        {openers(() => setOpen(true))}
+        <button type="button">Daneben</button>
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
+            <DialogTitle>Ordner löschen?</DialogTitle>
+          </DialogContent>
+        </Dialog>
+      </>
+    )
+  }
+  const button = (open: () => void) => (
+    <button type="button" onClick={open}>
+      Löschen
+    </button>
+  )
+  const closeAgain = async () => {
+    await screen.findByRole('dialog')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  }
+
+  it('goes back to the button that opened it', async () => {
+    render(<Opened openers={button} />)
+    await userEvent.click(screen.getByText('Löschen'))
+    await closeAgain()
+
+    await waitFor(() => expect(screen.getByText('Löschen')).toHaveFocus())
+  })
+
+  it('goes back to the button of the menu it was picked in', async () => {
+    const menu = (open: () => void) => (
+      <ActionMenu
+        mode="dropdown"
+        trigger={<button type="button">Mehr</button>}
+        entries={[{ type: 'item', id: 'delete', label: 'Löschen', movesFocus: true, onSelect: open }]}
+      />
+    )
+    render(<Opened openers={menu} />)
+    await userEvent.click(screen.getByText('Mehr'))
+    await userEvent.click(await screen.findByText('Löschen'))
+    await closeAgain()
+
+    await waitFor(() => expect(screen.getByText('Mehr')).toHaveFocus())
+  })
+
+  it('stays where the caller put it', async () => {
+    render(<Opened openers={button} onCloseAutoFocus={() => screen.getByText('Daneben').focus()} />)
+    await userEvent.click(screen.getByText('Löschen'))
+    await closeAgain()
+
+    await waitFor(() => expect(screen.getByText('Daneben')).toHaveFocus())
   })
 })
 

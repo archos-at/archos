@@ -59,8 +59,6 @@ export const platformLessons = pgTable(
     embedding: real('embedding').array(),
     embeddingModel: text('embedding_model'),
     embeddedAt: timestamp('embedded_at', { withTimezone: true }),
-    helpfulVotes: integer('helpful_votes').notNull().default(0),
-    harmfulVotes: integer('harmful_votes').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -107,8 +105,6 @@ export const platformLessonEvents = pgTable(
 )
 
 export type PlatformLesson = typeof platformLessons.$inferSelect
-export type NewPlatformLesson = typeof platformLessons.$inferInsert
 export type PlatformLessonReport = typeof platformLessonReports.$inferSelect
-export type NewPlatformLessonReport = typeof platformLessonReports.$inferInsert
 export type PlatformLessonEvent = typeof platformLessonEvents.$inferSelect
 export type NewPlatformLessonEvent = typeof platformLessonEvents.$inferInsert

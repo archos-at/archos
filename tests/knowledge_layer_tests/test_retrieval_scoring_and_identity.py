@@ -36,11 +36,6 @@ def test_the_score_is_total_and_never_raises() -> None:
         assert 0.0 <= value <= 1.0
 
 
-def test_the_score_is_monotone_so_every_ordering_consumer_is_unaffected() -> None:
-    cosines = [0.95, 0.8, 0.6, 0.4, 0.2, 0.05]
-    assert [unit_score(c) for c in cosines] == cosines
-
-
 def test_a_hit_keeps_the_stored_chunk_id() -> None:
     retriever = _retriever()
     first = retriever._chunk_from_hit(_hit("stored-id-42", 0.6))

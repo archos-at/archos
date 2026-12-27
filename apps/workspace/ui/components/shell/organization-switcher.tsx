@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react'
 import { ArrowLeftRight, Check } from 'lucide-react'
 import { useAuth } from '@workos-inc/authkit-nextjs/components'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import {
   DropdownMenuItem,
   DropdownMenuSub,
@@ -15,6 +16,8 @@ import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { isFrameworkControlFlow } from '@/lib/analytics/control-flow-error'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
+import { cn } from '@/lib/utils'
+import { ACCOUNT_MENU_ROW } from './account-menu-row'
 import { FIRST_PLACE } from './landing'
 
 const AFTER_SWITCH = FIRST_PLACE
@@ -29,7 +32,7 @@ export interface OrganizationSwitch {
   switchTo: (organizationId: string) => Promise<void>
 }
 
-export function useOrganizationSwitch(): OrganizationSwitch {
+export function useOrganizationSwitch(after: string = AFTER_SWITCH): OrganizationSwitch {
   const { switchToOrganization } = useAuth()
   const [pending, setPending] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
@@ -46,9 +49,9 @@ export function useOrganizationSwitch(): OrganizationSwitch {
         setFailed(true)
         return
       }
-      window.location.assign(AFTER_SWITCH)
+      window.location.assign(after)
     },
-    [switchToOrganization],
+    [after, switchToOrganization],
   )
   return { pending, failed, switchTo }
 }
@@ -63,11 +66,11 @@ export function OrganizationSwitcherMenu({
 
   return (
     <DropdownMenuSub>
-      <DropdownMenuSubTrigger className="gap-2" data-testid="user-menu-switch-organization">
-        <ArrowLeftRight className="size-4 text-muted-foreground" aria-hidden />
+      <DropdownMenuSubTrigger className={ACCOUNT_MENU_ROW} data-testid="user-menu-switch-organization">
+        <ArrowLeftRight aria-hidden />
         {t('userMenu.switchOrganization')}
       </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="w-56">
+      <DropdownMenuSubContent className="w-60 phone:px-4">
         {organizations.map((organization) => (
           <DropdownMenuItem
             key={organization.id}
@@ -76,7 +79,7 @@ export function OrganizationSwitcherMenu({
               event.preventDefault()
               void switchTo(organization.id)
             }}
-            className="gap-2"
+            className={cn(ACCOUNT_MENU_ROW, organization.current && 'data-[disabled]:opacity-100')}
           >
             <span className="flex-1 truncate">{organization.name}</span>
             {organization.current && <Check className="size-4" aria-label={t('userMenu.currentOrganization')} />}
@@ -85,11 +88,13 @@ export function OrganizationSwitcherMenu({
             )}
           </DropdownMenuItem>
         ))}
-        {failed && (
-          <p role="alert" className="px-2 py-1.5 text-xs text-destructive">
-            {t('userMenu.switchOrganizationFailed')}
-          </p>
-        )}
+        <Arrival>
+          {failed && (
+            <p role="alert" className="px-2 py-1.5 text-xs text-destructive">
+              {t('userMenu.switchOrganizationFailed')}
+            </p>
+          )}
+        </Arrival>
       </DropdownMenuSubContent>
     </DropdownMenuSub>
   )

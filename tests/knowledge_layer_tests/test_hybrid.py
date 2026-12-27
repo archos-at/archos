@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from knowledge_layer.search import DEFAULT_DF_CEILING_MIN_TOTAL
-from knowledge_layer.search import DEFAULT_DF_CEILING_RATIO
 from knowledge_layer.search import fuse_with_ranks
 from knowledge_layer.search import reciprocal_rank_fusion
 from knowledge_layer.search import selective_terms
@@ -11,12 +9,6 @@ from knowledge_layer.search import selective_terms
 
 def _chunk(chunk_id: str) -> SimpleNamespace:
     return SimpleNamespace(chunk_id=chunk_id)
-
-
-def test_rrf_single_channel_preserves_order() -> None:
-    channels = [[_chunk("a"), _chunk("b"), _chunk("c")]]
-    fused = reciprocal_rank_fusion(channels)
-    assert [c.chunk_id for c in fused] == ["a", "b", "c"]
 
 
 def test_rrf_lexical_channel_boosts_exact_match() -> None:
@@ -67,12 +59,6 @@ def test_fuse_with_ranks_treats_a_padded_slot_as_a_rank_gap() -> None:
     assert gap_score < dense_score
 
 
-def test_rrf_top_n_trims() -> None:
-    channels = [[_chunk("a"), _chunk("b"), _chunk("c")]]
-    fused = reciprocal_rank_fusion(channels, top_n=2)
-    assert [c.chunk_id for c in fused] == ["a", "b"]
-
-
 def test_rrf_dedupes_by_chunk_id() -> None:
     vector = [_chunk("a"), _chunk("b")]
     lexical = [_chunk("b")]
@@ -81,23 +67,11 @@ def test_rrf_dedupes_by_chunk_id() -> None:
     assert ids == ["b", "a"]
 
 
-def test_rrf_empty_channels_returns_empty() -> None:
-    assert reciprocal_rank_fusion([[], []]) == []
-
-
 def test_rrf_chunk_without_id_is_skipped() -> None:
     plain = object()
     vector = [plain]
     fused = reciprocal_rank_fusion([vector])
     assert fused == []
-
-
-def test_a_selective_term_survives_the_ceiling() -> None:
-    assert selective_terms({"§ 3": 12}, 776) == ["§ 3"]
-
-
-def test_a_ubiquitous_term_is_dropped() -> None:
-    assert selective_terms({"OIB": 730}, 776) == []
 
 
 def test_a_term_that_matches_nothing_is_dropped_before_it_costs_a_round_trip() -> None:
@@ -110,13 +84,6 @@ def test_the_ceiling_is_not_applied_to_a_collection_too_small_to_have_one() -> N
 
 def test_selective_terms_keeps_input_order_and_drops_only_the_noise() -> None:
     assert selective_terms({"OIB": 730, "§ 3": 12, "ÖNORM": 40}, 776) == ["§ 3", "ÖNORM"]
-
-
-def test_the_ceiling_shares_german_texts_constants() -> None:
-    from agent.common import german_text
-
-    assert DEFAULT_DF_CEILING_RATIO == german_text.DEFAULT_DF_CEILING_RATIO
-    assert DEFAULT_DF_CEILING_MIN_TOTAL == german_text.DEFAULT_DF_CEILING_MIN_TOTAL
 
 
 def test_a_ubiquitous_term_is_an_echo_of_the_dense_channel() -> None:

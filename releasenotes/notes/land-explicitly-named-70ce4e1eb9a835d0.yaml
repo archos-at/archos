@@ -1,0 +1,7 @@
+---
+# area: building-law
+# date: 2026-12-20
+fixes:
+  - >
+    When you ask ARCHOS to search documents or look up a law for a named Land or for Austria, such as Wien or Salzburg,
+    it now answers for that place instead of saying the place cannot be resolved.

@@ -79,7 +79,8 @@ const conversation = {
   temporary: false,
   audienceVersion: 0,
   personalShelfUsedAt: null,
-  startedInPersonal: false,
+    connectorsUsedAt: null,
+  startedByAgent: false, startedInPersonal: false,
   createdAt: new Date(),
   updatedAt: new Date(),
 }

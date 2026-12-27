@@ -8,7 +8,6 @@ vi.mock('@/lib/runs/service', () => ({ applyRunLedgerOp: vi.fn() }))
 
 import { NotFoundError } from '@/lib/api/errors'
 import { applyRunLedgerOp } from '@/lib/runs/service'
-import { createRunLedgerClient, RunLedgerError } from '@/lib/runs/run-ledger-client'
 import { emptyRunLedger } from '@/lib/runs/run-ledger'
 import { POST } from './route'
 
@@ -17,24 +16,6 @@ const RUN = '6f1a0f7e-2b1f-4a4e-9a4e-2f0f1a6d9c31'
 const T0 = new Date('2026-09-16T08:00:00.000Z')
 
 const LEDGER = emptyRunLedger(RUN, T0)
-
-const PATTERN = /^\/api\/internal\/runs\/([^/]+)\/ledger$/
-
-function transport(headers: Record<string, string>) {
-  return async (path: string, init?: RequestInit) => {
-    const url = new URL(path, 'https://example.test')
-    const matched = PATTERN.exec(url.pathname)
-    if (!matched) throw new Error(`no route for ${url.pathname}`)
-    const request = new Request(url, {
-      ...init,
-      headers: { ...(init?.headers as Record<string, string>), ...headers },
-    })
-    return POST(request, { params: Promise.resolve({ runId: matched[1] }) })
-  }
-}
-
-const client = createRunLedgerClient(transport({ 'x-internal-token': SECRET }))
-const anonymous = createRunLedgerClient(transport({}))
 
 function call(body: unknown, headers: Record<string, string> = { 'x-internal-token': SECRET }) {
   return POST(
@@ -54,7 +35,7 @@ beforeEach(() => {
 })
 
 describe('POST /api/internal/runs/[runId]/ledger', () => {
-  it('appends what the client sent, under the run id from the PATH', async () => {
+  it('appends what the body says, under the run id from the PATH', async () => {
     const step = {
       id: 'batch-1',
       phase: 'researching' as const,
@@ -63,20 +44,13 @@ describe('POST /api/internal/runs/[runId]/ledger', () => {
       docs: [],
     }
 
-    await expect(client.append(RUN, { steps: [step], status: 'running' })).resolves.toEqual({
-      runId: RUN,
-      ledger: LEDGER,
-    })
+    const response = await call({ op: 'append', steps: [step], status: 'running' })
+    expect(await response.json()).toEqual(JSON.parse(JSON.stringify({ runId: RUN, ledger: LEDGER })))
     expect(applyRunLedgerOp).toHaveBeenCalledWith(RUN, {
       op: 'append',
       steps: [step],
       status: 'running',
     })
-  })
-
-  it('refuses a request without the service token, before the service is reached', async () => {
-    await expect(anonymous.append(RUN, {})).rejects.toBeInstanceOf(RunLedgerError)
-    expect(applyRunLedgerOp).not.toHaveBeenCalled()
   })
 
   it('refuses a body that names its own run', async () => {
@@ -85,13 +59,11 @@ describe('POST /api/internal/runs/[runId]/ledger', () => {
     expect(applyRunLedgerOp).not.toHaveBeenCalled()
   })
 
-  it('hands a refusal to the caller as a typed error it can act on', async () => {
+  it('hands a refusal to the caller with a status and a code it can act on', async () => {
     vi.mocked(applyRunLedgerOp).mockRejectedValue(new NotFoundError('Unknown run'))
 
-    await expect(client.append(RUN, {})).rejects.toMatchObject({
-      name: 'RunLedgerError',
-      status: 404,
-      code: 'NOT_FOUND',
-    })
+    const response = await call({ op: 'append' })
+    expect(response.status).toBe(404)
+    expect(await response.json()).toMatchObject({ code: 'NOT_FOUND' })
   })
 })

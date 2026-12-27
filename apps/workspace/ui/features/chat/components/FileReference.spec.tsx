@@ -46,7 +46,7 @@ const renderReference = (options: {
   resolve?: (name: string) => StoredFile | null
 }) =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <FileReferenceProvider resolve={options.resolve ?? (() => stored())}>
         <FileReferenceLink href={options.href} fallback={<a href={options.href}>fallback</a>}>
           {options.label ?? 'pd8280-2.pdf'}
@@ -65,6 +65,13 @@ describe('FileReferenceLink', () => {
   afterEach(() => {
     resetFilePeekBinding()
     vi.restoreAllMocks()
+  })
+
+  it('names a page by its title, never by the file it is stored as', () => {
+    const page = file({ filename: 'Bemusterung.md', displayName: 'Bemusterung Fassade.md', contentType: 'text/markdown', authoredBy: 'user' })
+    renderReference({ href: fileReferenceHref('Bemusterung.md'), label: 'Bemusterung', resolve: () => stored({ file: page }) })
+    const named = screen.getByRole('button', { name: /Bemusterung Fassade/ })
+    expect(named.getAttribute('aria-label')).not.toContain('.md')
   })
 
   it('renders a resolved filename as a chip carrying the answer’s own spelling', () => {

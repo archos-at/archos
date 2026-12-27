@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { REQUEST_ID_HEADER, resolveRequestId, shortRequestId } from './request-id'
+import { REQUEST_ID_HEADER, resolveRequestId } from './request-id'
 import { errorResponse } from './handler'
 import { BadRequestError, TooManyRequestsError } from './errors'
 
@@ -21,15 +21,6 @@ describe('resolveRequestId', () => {
     expect(resolveRequestId(makeRequest({ 'x-request-id': 'a'.repeat(500) }))).toMatch(
       /^[0-9a-f-]{36}$/,
     )
-  })
-})
-
-describe('shortRequestId', () => {
-  it('is a literal prefix, so grepping what the user read aloud finds the log line', () => {
-    const id = '3f2a1b4c-9d8e-4f70-bc21-0a5d6e7f8091'
-
-    expect(shortRequestId(id)).toBe('3f2a1b4c')
-    expect(id.startsWith(shortRequestId(id))).toBe(true)
   })
 })
 
@@ -86,7 +77,7 @@ describe('errorResponse', () => {
     )
 
     expect(response.status).toBe(429)
-    expect(response.headers.get('Retry-After')).toBeTruthy()
+    expect(response.headers.get('Retry-After')).toBe('30')
     expect(response.headers.get(REQUEST_ID_HEADER)).toBeTruthy()
   })
 })

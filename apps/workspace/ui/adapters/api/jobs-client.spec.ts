@@ -23,14 +23,6 @@ afterEach(() => {
 })
 
 describe('listProjectRuns', () => {
-  it('reads the project run feed at the requested page size', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json({ runs: [], nextCursor: null }))
-
-    await listProjectRuns('proj/1', { limit: 200 })
-
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj%2F1/runs?limit=200')
-  })
-
   it('throws the typed error with the status and the server message', async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ error: 'boom', code: 'INTERNAL' }, { status: 500 }))
 

@@ -33,8 +33,8 @@ export function useUploadOrchestrator({
 
   const knowledgeLayerAvailable = useLayoutStore((state) => state.knowledgeLayerAvailable)
   useEffect(() => {
-    if (collectionName) void UploadOrchestrator.loadFilesForSession(collectionName)
-  }, [knowledgeLayerAvailable, collectionName])
+    if (collectionName && session) void UploadOrchestrator.loadFilesForSession(collectionName)
+  }, [knowledgeLayerAvailable, collectionName, session])
 
   const shelf = useMemo<LiveShelf | null>(
     () =>

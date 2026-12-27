@@ -92,7 +92,9 @@ def _asked(older_pdf: bytes, newer_pdf: bytes, page: int, searches: Sequence[Sea
     return out
 
 
-async def place(older_pdf: bytes, newer_pdf: bytes, searches: Sequence[Search]) -> list[tuple[Share, float] | None]:
+async def place(
+    older_pdf: bytes, newer_pdf: bytes, searches: Sequence[Search], *, organization_id: str | None
+) -> list[tuple[Share, float] | None]:
     asked = list(searches[:MAX_MARKS])
     by_page: dict[int, list[int]] = {}
     for index, search in enumerate(asked):
@@ -103,7 +105,12 @@ async def place(older_pdf: bytes, newer_pdf: bytes, searches: Sequence[Search]) 
         prepared.update(zip(indices, built, strict=True))
     order = sorted(prepared)
     answered = await asyncio.gather(
-        *(decisions.decide_many([prepared[i][0]], prepared[i][1], slot=SLOT, timeout=TIMEOUT_S) for i in order)
+        *(
+            decisions.decide_many(
+                [prepared[i][0]], prepared[i][1], slot=SLOT, timeout=TIMEOUT_S, organization_id=organization_id
+            )
+            for i in order
+        )
     )
     found = {i: chosen(decided[0], prepared[i][2]) for i, decided in zip(order, answered, strict=True)}
     return [found.get(index) for index in range(len(searches))]

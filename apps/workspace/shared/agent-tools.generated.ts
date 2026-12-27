@@ -1,4 +1,4 @@
-// AUTO-GENERATED from the Python sources named below — do not edit; run `uv run python scripts/generate_tool_declarations.py`
+// AUTO-GENERATED from the Python sources named below — do not edit; run `uv run python scripts/generate/tool_declarations.py`
 
 /** The step kind (`thinking.stepName.<kind>`) of each tool the agent binds, by the basename the turn records: `declare(ToolDeclaration(...))` beside each tool (`packages/agent/src/agent/common/tool_declaration.py`). */
 export const TOOL_STEP_KINDS: Readonly<Record<string, string>> = {
@@ -12,6 +12,7 @@ export const TOOL_STEP_KINDS: Readonly<Record<string, string>> = {
   "propose_file_change": "fileProposal",
   "read_file": "draft",
   "read_passage": "reading",
+  "read_web_page": "webSearch",
   "show_view": "view",
   "surface_documents": "documents",
   "web_search": "webSearch",

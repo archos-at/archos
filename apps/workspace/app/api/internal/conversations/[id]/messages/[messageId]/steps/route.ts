@@ -13,8 +13,8 @@ export const PUT = internalApiRoute<Params>(
   async ({ request, params }) => {
     const messageId = messageIdSchema.safeParse(params.messageId)
     if (!messageId.success) throw new BadRequestError('Invalid message id')
-    const { organizationId, frames } = await parseJsonBody(request, internalTurnStepsSchema)
-    return withSystemReader(organizationId, 'agent-host', () => recordTurnSteps(organizationId, params.id, messageId.data, frames))
+    const { organizationId, frames, interrupted } = await parseJsonBody(request, internalTurnStepsSchema)
+    return withSystemReader(organizationId, 'agent-host', () => recordTurnSteps(organizationId, params.id, messageId.data, frames, interrupted))
   },
   { tenancy: { fromPayload: 'body.organizationId' } }
 )

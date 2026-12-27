@@ -1,5 +1,5 @@
 import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import { SHAREABLE_RESOURCE_TYPES, type ShareableResourceType } from './resource-shares'
+import type { ShareableResourceType } from './resource-shares'
 
 export const resourceAssignments = pgTable(
   'resource_assignments',
@@ -29,8 +29,3 @@ export const resourceAssignments = pgTable(
     ),
   })
 )
-
-export type ResourceAssignment = typeof resourceAssignments.$inferSelect
-export type NewResourceAssignment = typeof resourceAssignments.$inferInsert
-
-export const ASSIGNMENT_RESOURCE_TYPES = SHAREABLE_RESOURCE_TYPES

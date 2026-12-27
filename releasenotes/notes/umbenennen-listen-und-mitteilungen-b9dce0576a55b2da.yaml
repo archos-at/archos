@@ -1,0 +1,10 @@
+---
+# area: general
+# date: 2026-12-25
+fixes:
+  - >
+    A chat rename that was not saved is now taken back and says so, and a bare chat link no
+    longer opens a chat {productName} started on its own.
+  - >
+    A list or PDF search that could not be read now says so or keeps what it found instead of
+    looking empty, and quick changes to notification rules are all kept.

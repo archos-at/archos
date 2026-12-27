@@ -10,44 +10,64 @@ import {
   HEALTH_PORT,
   OTLP_HTTP_PORT,
   boundedDelivery,
+  collectorContainer,
   composeCollectorConfig,
   renderCollectorConfig,
 } from "./collector-config";
 import { cpuRequest } from "../config/cpu-requests";
 
-const COMPONENT = "otel-agent";
 const KUBELET_PORT = 10250;
 const SCRAPE_INTERVAL = "30s";
 export const GATEWAY_EXPORTER = "otlp_http/gateway";
 const KUBELET_RECEIVER = "kubelet_stats";
-
-export interface OtelAgent {
-  daemonSet: k8s.apps.v1.DaemonSet;
-  configMap: k8s.core.v1.ConfigMap;
-}
 
 export function installOtelAgent(
   cfg: DeployConfig,
   provider: k8s.Provider,
   namespace: pulumi.Input<string>,
   dependsOn: pulumi.Resource[],
-): OtelAgent {
-  const labels = commonLabels(COMPONENT);
-  const identity = installCollectorIdentity(COMPONENT, NODE_AGENT_RULES, provider, namespace);
-  const config = renderCollectorConfig(
-    composeCollectorConfig([nodeStats(), annotatedPods(), toGateway()], { otlpReceiver: false }),
-  );
+): void {
+  installNodeCollector(cfg, provider, {
+    component: "otel-agent",
+    namespace,
+    rules: NODE_AGENT_RULES,
+    fragments: [nodeStats(), annotatedPods(), toGateway()],
+    dependsOn,
+    env: [{ name: "K8S_NODE_IP", valueFrom: { fieldRef: { fieldPath: "status.hostIP" } } }],
+    memoryLimit: "256Mi",
+  });
+}
+
+export interface NodeCollector {
+  component: string;
+  namespace: pulumi.Input<string>;
+  rules: Parameters<typeof installCollectorIdentity>[1];
+  fragments: CollectorFragment[];
+  dependsOn: pulumi.Resource[];
+  memoryLimit: string;
+  env?: k8s.types.input.core.v1.EnvVar[];
+  volumeMounts?: k8s.types.input.core.v1.VolumeMount[];
+  volumes?: k8s.types.input.core.v1.Volume[];
+  podSecurityContext?: k8s.types.input.core.v1.PodSecurityContext;
+  securityContext?: k8s.types.input.core.v1.SecurityContext;
+}
+
+export function installNodeCollector(cfg: DeployConfig, provider: k8s.Provider, own: NodeCollector): void {
+  const { component, namespace } = own;
+  const labels = commonLabels(component);
+  const identity = installCollectorIdentity(component, own.rules, provider, namespace);
+  const config = renderCollectorConfig(composeCollectorConfig(own.fragments, { otlpReceiver: false }));
 
   const configMap = new k8s.core.v1.ConfigMap(
-    COMPONENT,
-    { metadata: { name: `${COMPONENT}-config`, namespace, labels }, data: { "collector.yaml": config } },
+    component,
+    { metadata: { name: `${component}-config`, namespace, labels }, data: { "collector.yaml": config } },
     { provider },
   );
 
-  const daemonSet = new k8s.apps.v1.DaemonSet(
-    COMPONENT,
+  new k8s.apps.v1.DaemonSet(
+    component,
     {
-      metadata: { name: COMPONENT, namespace, labels },
+      metadata: { name: component, namespace, labels },
       spec: {
         selector: { matchLabels: labels },
         updateStrategy: { type: "RollingUpdate", rollingUpdate: { maxUnavailable: 1 } },
@@ -60,43 +80,29 @@ export function installOtelAgent(
             enableServiceLinks: false,
             serviceAccountName: identity.serviceAccount.metadata.name,
             automountServiceAccountToken: true,
-            securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001 },
+            securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, ...own.podSecurityContext },
             terminationGracePeriodSeconds: gracefulShutdown(ROLLOUT.observability).terminationGracePeriodSeconds,
             tolerations: [{ operator: "Exists" }],
             containers: [
               {
-                name: "collector",
-                image: cfg.observability.collectorImage,
-                imagePullPolicy: "IfNotPresent",
-                args: ["--config=/etc/otelcol/collector.yaml"],
+                ...collectorContainer(cfg.observability.collectorImage),
                 ports: [{ containerPort: HEALTH_PORT, name: "health" }],
-                env: [
-                  { name: "K8S_NODE_NAME", valueFrom: { fieldRef: { fieldPath: "spec.nodeName" } } },
-                  { name: "K8S_NODE_IP", valueFrom: { fieldRef: { fieldPath: "status.hostIP" } } },
-                ],
-                volumeMounts: [{ name: "config", mountPath: "/etc/otelcol", readOnly: true }],
+                env: [{ name: "K8S_NODE_NAME", valueFrom: { fieldRef: { fieldPath: "spec.nodeName" } } }, ...(own.env ?? [])],
+                ...(own.securityContext ? { securityContext: own.securityContext } : {}),
+                volumeMounts: [{ name: "config", mountPath: "/etc/otelcol", readOnly: true }, ...(own.volumeMounts ?? [])],
                 resources: {
                   requests: { cpu: cpuRequest("50m"), memory: "64Mi" },
-                  limits: { cpu: "250m", memory: "256Mi" },
-                },
-                readinessProbe: { httpGet: { path: "/", port: HEALTH_PORT }, periodSeconds: 10, timeoutSeconds: 5 },
-                livenessProbe: {
-                  httpGet: { path: "/", port: HEALTH_PORT },
-                  periodSeconds: 20,
-                  timeoutSeconds: 5,
-                  failureThreshold: 6,
+                  limits: { cpu: "250m", memory: own.memoryLimit },
                 },
               },
             ],
-            volumes: [{ name: "config", configMap: { name: configMap.metadata.name } }],
+            volumes: [{ name: "config", configMap: { name: configMap.metadata.name } }, ...(own.volumes ?? [])],
           },
         },
       },
     },
-    { provider, dependsOn: [...dependsOn, configMap, ...identity.bindings] },
+    { provider, dependsOn: [...own.dependsOn, configMap, ...identity.bindings] },
   );
-
-  return { daemonSet, configMap };
 }
 
 export function nodeStats(): CollectorFragment {

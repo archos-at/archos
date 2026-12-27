@@ -59,11 +59,19 @@ export function FeedbackFilterRow({ filters, onFiltersChange, options }: Feedbac
   useEffect(() => {
     latest.current = filters
   }, [filters])
-  useEffect(() => setQuery(committed), [committed])
+  const ownCommits = useRef<string[]>([])
+  useEffect(() => {
+    const own = ownCommits.current.indexOf(committed)
+    ownCommits.current = own < 0 ? [] : ownCommits.current.slice(own + 1)
+    if (own < 0) setQuery(committed)
+  }, [committed])
   useEffect(() => {
     const trimmed = query.trim()
     if (trimmed === committed) return
-    const timer = setTimeout(() => onFiltersChange({ ...latest.current, query: trimmed || null }), SEARCH_DEBOUNCE_MS)
+    const timer = setTimeout(() => {
+      ownCommits.current.push(trimmed)
+      onFiltersChange({ ...latest.current, query: trimmed || null })
+    }, SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timer)
   }, [query, committed, onFiltersChange])
 

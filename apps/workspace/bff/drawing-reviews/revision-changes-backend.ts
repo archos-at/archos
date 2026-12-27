@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { z } from 'zod'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { internalServiceHeaders } from '@/lib/internal-auth'
@@ -20,7 +21,6 @@ const shiftSchema = z.object({ x: finite, y: finite })
 const lineChange = z.enum(['changed', 'added', 'removed'])
 
 export const ENGINE_CHANGE_KINDS = ['added', 'removed', 'changed', 'moved', 'markup'] as const
-export type EngineChangeKind = (typeof ENGINE_CHANGE_KINDS)[number]
 
 const figureSchema = z.object({
   kind: lineChange,
@@ -62,7 +62,6 @@ export const declaredSchema = z.object({
   index: z.object({ before: z.string().max(40).nullable(), after: z.string().max(40).nullable() }).nullable(),
   lines: z.array(z.string()).transform((lines) => lines.slice(0, MAX_DECLARED_LINES).map((line) => line.slice(0, 120))),
 })
-export type Declared = z.infer<typeof declaredSchema>
 
 const UNREADABLE = { reason: 'unreadable', side: null, count: null } as const
 
@@ -174,7 +173,7 @@ async function slice(
       count: SLICE_PAGES,
     })
   )
-  const response = await fetch(`${backendUrl}${REVISION_CHANGES_PATH}`, {
+  const response = await agentHostFetch(`${backendUrl}${REVISION_CHANGES_PATH}`, {
     method: 'POST',
     headers: { ...internalServiceHeaders(backendUrl), 'x-organization-id': input.organizationId },
     body: form,

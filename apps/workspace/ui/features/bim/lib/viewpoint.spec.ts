@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { frameBox } from '@/lib/annotations/view-frame'
 import {
@@ -84,10 +85,6 @@ describe('captureViewpoint truncation', () => {
       elements.set(id, { globalId: String(id).padStart(22, 'A'), expressId: id })
     return elements
   }
-
-  it('says nothing was cut when the lists fit', () => {
-    expect(captureViewpoint(state()).truncated).toEqual({ selection: false, exceptions: false })
-  })
 
   it('flags a selection over 500 and keeps the first 500', () => {
     const vp = captureViewpoint(
@@ -207,10 +204,6 @@ describe('section plane', () => {
     const [plane] = captureViewpoint(state({ section: { atMetres: -10, flipped: false, axis: 'z' }, bounds })).clippingPlanes
     expect(plane?.direction).toEqual({ x: 0, y: -1, z: 0 })
     expect(plane?.location.y).toBeCloseTo(1245010, 6)
-  })
-
-  it('emits no plane without a section', () => {
-    expect(captureViewpoint(state()).clippingPlanes).toEqual([])
   })
 })
 

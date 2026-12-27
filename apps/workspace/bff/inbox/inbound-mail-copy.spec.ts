@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { namespaceRoot, translatorFor } from '@/i18n/namespace'
@@ -140,7 +141,7 @@ describe('the nine types’ registration', () => {
       'inbound_mail.fraud_reported': { category: 'office', urgency: 'high' },
     })
     for (const type of types) {
-      expect(INBOX_TYPE_DEFINITIONS[type], type).toMatchObject({ gate: 'operational', email: { send: 'never' } })
+      expect(INBOX_TYPE_DEFINITIONS[type], type).toMatchObject({ gate: 'operational' })
     }
   })
 

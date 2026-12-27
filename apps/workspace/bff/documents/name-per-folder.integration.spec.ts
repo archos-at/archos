@@ -4,8 +4,7 @@
  * A document's name is unique within its folder (migration 0271), against a
  * REAL Postgres through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/documents/name-per-folder.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/documents/name-per-folder.integration.spec.ts
  *
  * The unit suites pin the upload, move and rename against a doubled handle;
  * this one proves what only the database can: the index takes one name in two
@@ -185,6 +184,13 @@ describe.skipIf(!url)('a document name is unique per folder, against Postgres (0
 
     expect(await repo.findFreeDocumentName(ORG, { folderId: plans }, 'PLAN.pdf')).toBe('PLAN 3.pdf')
     expect(await repo.findFreeDocumentName(ORG, { folderId: archive }, 'plan.pdf')).toBe('plan 2.pdf')
+  })
+
+  it('lets a document keep the number it has when it asks for the taken name again', async () => {
+    const numbered = await admit('Besprechung 2.md', plans)
+
+    expect(await repo.findFreeDocumentName(ORG, { folderId: plans }, 'Besprechung.md')).toBe('Besprechung 3.md')
+    expect(await repo.findFreeDocumentName(ORG, { folderId: plans }, 'Besprechung.md', { excluding: numbered })).toBe('Besprechung 2.md')
   })
 
   it('never moves the row a replacement lands on: the folder is what it expects', async () => {

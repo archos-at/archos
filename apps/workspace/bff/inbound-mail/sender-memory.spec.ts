@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { filePart, heldMail, textPart } from './__fixtures__/review'
 import { dominantSenderFolder, modelSuggestion, senderMemoryAddress, senderMemoryFallback } from './sender-memory'

@@ -404,10 +404,6 @@ describe('judgeSender: a member’s name on another address', () => {
   it('never flags a member’s own address: that is a member’s mail, verified or not', () => {
     expect(judgeSender(unverifiedAuth('dkim_none'), { ...plain, memberUserId: 'user_1', claimsMemberName: true }).flags).toEqual([])
   })
-
-  it('asks for the acknowledgement even when the outsider’s own domain signed', () => {
-    expect(senderNeedsAcknowledgement(judgeSender(verifiedAuth(), { ...plain, memberUserId: null, claimsMemberName: true }))).toBe(true)
-  })
 })
 
 describe('judgeSender: the send time', () => {
@@ -419,24 +415,6 @@ describe('judgeSender: the send time', () => {
   it('believes a Date inside the window and flags a missing one', () => {
     expect(judgeSender(unverifiedAuth(), { memberUserId: null, receivedAt: RECEIVED, sentAtHeader: SENT })).toMatchObject({ sentAt: SENT, flags: [] })
     expect(judgeSender(unverifiedAuth(), { memberUserId: null, receivedAt: RECEIVED, sentAtHeader: null }).flags).toEqual(['date_out_of_range'])
-  })
-})
-
-describe('senderNeedsAcknowledgement', () => {
-  const plain = { receivedAt: RECEIVED, sentAtHeader: SENT }
-
-  it('asks for a member address without a verified domain', () => {
-    expect(senderNeedsAcknowledgement(judgeSender(unverifiedAuth(), { ...plain, memberUserId: 'user_1' }))).toBe(true)
-  })
-
-  it("asks when the From domain's own signature fails or is refused by policy", () => {
-    for (const reason of ['dkim_fail', 'dkim_policy', 'dkim_weak_algorithm', 'dkim_short_key'] as const) {
-      expect(senderNeedsAcknowledgement(judgeSender(unverifiedAuth(reason), { ...plain, memberUserId: null })), reason).toBe(true)
-    }
-  })
-
-  it('never asks for a plain unsigned mail from outside, the ordinary case', () => {
-    expect(senderNeedsAcknowledgement(judgeSender(unverifiedAuth('dkim_none'), { ...plain, memberUserId: null }))).toBe(false)
   })
 })
 

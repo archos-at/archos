@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@/test-utils'
+import userEvent from '@testing-library/user-event'
 import type { ReviewPersonView } from '@/lib/drawing-reviews/wire'
 import { VisibilityPicker } from './visibility-chip'
 
@@ -28,15 +29,31 @@ describe('who outside the office sees an annotation', () => {
     expect(screen.queryByTestId('thread-visibility')).toBeNull()
   })
 
-  it('is a press with its chevron where it can be changed, and plain words where it cannot', () => {
+  it('is a button where it can be changed, and plain words where it cannot', () => {
     const { unmount } = render(<VisibilityPicker people={WITH_GUEST} sharedWith={[]} editable onChange={vi.fn()} />)
-    const press = screen.getByRole('button', { name: 'Office only' })
-    expect(press.className).toMatch(/shadow-press/)
-    expect(press.querySelectorAll('svg')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Office only' })).toBeInTheDocument()
     unmount()
 
     render(<VisibilityPicker people={WITH_GUEST} sharedWith={['p-gast']} editable={false} onChange={vi.fn()} />)
     expect(screen.getByTestId('thread-visibility')).toHaveTextContent('Visible to: MEP')
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('builds a second tick on the first one while that is still on its way, and sends them in order', async () => {
+    const two = [...WITH_GUEST, person('p-zwei', 'Zora Zweit', true)]
+    let answer = () => {}
+    const onChange = vi.fn(() => new Promise<void>((resolve) => (answer = resolve)))
+    render(<VisibilityPicker people={two} sharedWith={['p-gast', 'p-zwei']} editable onChange={onChange} />)
+    await userEvent.click(screen.getByRole('button'))
+    const [gerd, zora] = screen.getAllByRole('checkbox')
+
+    await userEvent.click(gerd!)
+    await userEvent.click(zora!)
+    expect(gerd).not.toBeChecked()
+    expect(zora).not.toBeChecked()
+    expect(onChange.mock.calls).toEqual([[['p-zwei']]])
+
+    answer()
+    await vi.waitFor(() => expect(onChange.mock.calls).toEqual([[['p-zwei']], [[]]]))
   })
 })

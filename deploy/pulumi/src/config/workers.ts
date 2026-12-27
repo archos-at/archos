@@ -3,7 +3,7 @@ import { GOTENBERG_SLOTS_PER_REPLICA, renditionCeiling } from "../rendition-sizi
 import type { FilesConfig } from "./files";
 import type { ImagesConfig } from "./images";
 import { bool, num } from "./readers";
-import type { ResourceSpec } from "./resources";
+import type { QueueWorkerTier } from "./resources";
 
 export interface GotenbergConfig {
   enabled: boolean;
@@ -11,20 +11,7 @@ export interface GotenbergConfig {
   replicas: number;
 }
 
-export interface FolderCardsWorkerConfig {
-  resources: ResourceSpec;
-  minReplicas: number;
-  maxReplicas: number;
-  concurrency: number;
-  drainSeconds: number;
-}
-
-export interface BffJobsConfig {
-  resources: ResourceSpec;
-  minReplicas: number;
-  maxReplicas: number;
-  concurrency: number;
-  drainSeconds: number;
+export interface BffJobsConfig extends QueueWorkerTier {
   maxPerOrg: number;
 }
 
@@ -61,7 +48,7 @@ export function loadWorkers(
   cfg: pulumi.Config,
   files: Pick<FilesConfig, "replicas" | "bulkMaxReplicas">,
   images: Pick<ImagesConfig, "registry" | "tag">,
-): { gotenberg: GotenbergConfig; folderCardsWorker: FolderCardsWorkerConfig; bffJobs: BffJobsConfig; keda: KedaConfig; providerLimits: ProviderLimitsConfig } {
+): { gotenberg: GotenbergConfig; folderCardsWorker: QueueWorkerTier; bffJobs: BffJobsConfig; keda: KedaConfig; providerLimits: ProviderLimitsConfig } {
   const bffJobsMinReplicas = num(cfg, "bffJobsMinReplicas", 1);
   assertBffJobsRunsSchedules(cfg.getBoolean("bffJobsEnabled") !== false, bffJobsMinReplicas);
   const folderCardsMinReplicas = num(cfg, "folderCardsWorkerMinReplicas", 1);

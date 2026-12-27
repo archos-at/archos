@@ -2,6 +2,9 @@ import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { useConnectionPresence } from './use-connection-presence'
 
+const router = vi.hoisted(() => ({ holdsAJump: false }))
+vi.mock('next/offline', () => ({ useOffline: () => router.holdsAJump }))
+
 let onlineValue = true
 
 function setOnline(value: boolean, event: 'online' | 'offline'): void {
@@ -18,6 +21,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  router.holdsAJump = false
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -25,8 +29,9 @@ afterEach(() => {
 describe('useConnectionPresence — navigator.onLine transitions', () => {
   test('returns to connected when connectivity is restored', () => {
     vi.useFakeTimers()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }))
     const { result } = renderHook(() =>
-      useConnectionPresence({ enablePing: false, debounceMs: 100 }),
+      useConnectionPresence({ debounceMs: 100 }),
     )
 
     act(() => {
@@ -77,5 +82,24 @@ describe('useConnectionPresence — health ping', () => {
       await Promise.resolve()
     })
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('useConnectionPresence — a jump that cannot load', () => {
+  test('asks the server at once when a jump is held, and again when it is let go', async () => {
+    const ping = vi.fn().mockResolvedValue({ ok: true })
+    vi.stubGlobal('fetch', ping)
+    const { result, rerender } = renderHook(() => useConnectionPresence({ debounceMs: 0, pingIntervalMs: 100_000 }))
+    await waitFor(() => expect(ping).toHaveBeenCalledTimes(1))
+
+    ping.mockRejectedValue(new TypeError('Failed to fetch'))
+    router.holdsAJump = true
+    rerender()
+    await waitFor(() => expect(result.current).toBe('reconnecting'))
+
+    ping.mockResolvedValue({ ok: true })
+    router.holdsAJump = false
+    rerender()
+    await waitFor(() => expect(result.current).toBe('connected'))
   })
 })

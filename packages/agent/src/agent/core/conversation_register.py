@@ -14,30 +14,27 @@ from pydantic import Field
 from agent.citations.office_lines import set_turn_office_labels
 from agent.common import get_langchain_llm
 from agent.common import turn_file_kinds
-from agent.common.bff_http import SignedEnvelope
 from agent.common.knowledge_context import set_turn_knowledge_context
 from agent.common.knowledge_context import trace_metadata as knowledge_trace_metadata
 from agent.common.knowledge_context import turn_knowledge_context
 from agent.common.profiler import flush_after_answer
 from agent.common.profiler import track_agent_profile
-from agent.common.retrieval_status import documents_loading_step
+from agent.common.retrieval_status import turn_setup_step
 from agent.common.turn_decision import MISSING_TRACE
 from agent.common.turn_decision import TurnDecision
 from agent.common.turn_decision import TurnFocus
 from agent.common.turn_decision import bind_turn_decision
+from agent.common.turn_decision import current_turn_decision
 from agent.common.turn_decision import fetch_turn_decision
+from agent.common.wire_steps import StatusStep
 from agent.common.wire_v2 import EventBody
 from agent.common.wire_v2 import RunFinishedBody
-from agent.common.wire_v2 import StatusStep
 from agent.common.wire_v2 import StepFinishedBody
 from agent.conversation_context import register_context_appender
 from agent.core.deep.build import build_deep_chat
 from agent.core.deep.harness import DeepChatHarness
+from agent.core.deep.resume import answers_a_question
 from agent.core.models import ConversationState
-from agent.knowledge.inventory import get_turn_documents
-from agent.knowledge.inventory import set_inventory_drops
-from agent.knowledge.inventory import set_norm_families
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.restricted_use import CrossProjectTurn
 from agent.knowledge.restricted_use import bind_cross_project_turn
 from agent.knowledge.restricted_use import bind_restricted_use
@@ -45,15 +42,17 @@ from agent.knowledge.restricted_use import nothing_drawable
 from agent.knowledge.restricted_use import restricted_use_from_decision
 from agent.knowledge.restricted_use import without_restricted
 from agent.knowledge.scoping import get_scoped_collections_from_context
+from agent.knowledge.turn_inventory import get_turn_documents
+from agent.knowledge.turn_inventory import set_inventory_drops
+from agent.knowledge.turn_inventory import set_norm_families
+from agent.knowledge.turn_inventory import set_turn_documents
 from agent.memory.shown_notes import ShownNotes
 from agent.observability.langfuse_trace_attributes import record_trace_metadata
 from agent.observability.turn_outcome import record_turn_facts
 from agent.project_context import RequestContext
 from agent.stages import schedule_post_answer_stages
-from agent.stages.confidence_check import ConfidenceStagePayload
 from agent.stages.confidence_check import DeferredCheck
 from agent.stages.confidence_check import confidence_slot
-from agent.stages.confidence_check import judge_answer
 from agent.stages.follow_ups import FOLLOW_UPS_STAGE_ID
 from agent.stages.memory_reflection import MEMORY_REFLECTION_STAGE_ID
 from agent.tools.canvas.policy import withhold_restricted_for_thread
@@ -108,7 +107,6 @@ logger = logging.getLogger(__name__)
 
 
 class ChatDeepResearcherConfig(FunctionBaseConfig, name="chat_deepresearcher_agent"):
-    verbose: bool = Field(default=False, description="Enable verbose logging")
     checkpoint_db: str = Field(
         default="./checkpoints.db",
         description="SQLite database path or Postgres DSN for persistent checkpoints.",
@@ -120,15 +118,6 @@ class ChatDeepResearcherConfig(FunctionBaseConfig, name="chat_deepresearcher_age
             "answer is returned a background task reviews the turn against the project's existing "
             "memory and records any durable finding the in-turn memory notes missed. Unset "
             "disables reflection entirely (no extra LLM call)."
-        ),
-    )
-    confidence_check_in_series: bool = Field(
-        default=False,
-        description=(
-            "Hold the answer check (ADR-0139) in series: the terminal frame waits for the judge and "
-            "carries the level, as before S9. Off (the default), the terminal frame says the level is "
-            "pending and the post-answer `confidence` stage delivers it. Golden runs that compare "
-            "against a run from before S9 set it on, so both sides wait for the same thing."
         ),
     )
     follow_ups_llm: LLMRef | None = Field(
@@ -182,23 +171,23 @@ def _turn_state(
         answer_excerpt=inputs.answer_excerpt,
         beside_file_name=inputs.beside_file_name,
         beside_document_id=inputs.beside_document_id,
+        answer_read_in=inputs.answer_read_in,
         project_context=context.project_context,
         project_memory=context.project_memory,
         office_memory=context.office_memory,
         recalled_memory=context.recalled_memory,
+        decision_log=context.decision_log,
         proposal_decisions=context.proposal_decisions,
         review_decisions=context.review_decisions,
+        conversation_run=context.conversation_run,
         folder_descriptions=context.folder_descriptions,
         office_folder_descriptions=context.office_folder_descriptions,
         office_standards=context.office_standards,
         context_unavailable=list(context.unavailable) or None,
         platform_lessons=context.platform_lessons,
         org_instructions=context.org_instructions,
-        reference_projects=context.reference_projects,
         workspace_block=context.workspace,
-        tasks_allowed=context.tasks_allowed,
         licensed_text_allowed=context.licensed_text_allowed,
-        confined=context.confined,
     )
 
 
@@ -211,12 +200,12 @@ async def _finished(
     message_id: str,
     stage_llms: dict,
     deferred: DeferredCheck | None = None,
-    in_series: bool = False,
 ) -> RunFinishedBody:
     if inputs.focus_region is not None:
         record_turn_facts(focus_region_viewed=registries.regions_viewed > 0)
     if inputs.answer_excerpt:
         record_turn_facts(answer_excerpt_chars=len(inputs.answer_excerpt))
+    record_turn_facts(answer_read_in=inputs.answer_read_in)
     if outcome.refusal is not None:
         return refused(outcome.refusal, message_id=message_id)
     assert outcome.state is not None
@@ -225,7 +214,6 @@ async def _finished(
         context.stage_facts,
         state=outcome.state,
         query_text=inputs.query_text,
-        cards=cards,
         remembered_this_turn=registries.memory_writes,
         noted_this_turn=registries.memory_notes,
         registry_collections=registries.source_collections,
@@ -235,10 +223,6 @@ async def _finished(
     )
     result = build_result(outcome.state, cards, message_id)
     if deferred is not None and not result.confidence_pending:
-        deferred = None
-    if deferred is not None and in_series:
-        graded = ConfidenceStagePayload.model_validate(await judge_answer(deferred))
-        result = result.model_copy(update={**dict(graded), "confidence_pending": False})
         deferred = None
     schedule_post_answer_stages(replace(facts, confidence=deferred) if deferred else facts, llms=stage_llms)
     return finished(result)
@@ -257,7 +241,11 @@ async def _load_setup(
         spanned(
             "setup.project_context",
             load_turn_context(
-                request, conversation_id=thread_id, query_text=inputs.query_text, resolve_stages=resolve_stages
+                request,
+                conversation_id=thread_id,
+                query_text=inputs.query_text,
+                resolve_stages=resolve_stages,
+                asked_on_computer=inputs.asked_on_computer,
             ),
         ),
         load_inventory(without_restricted(scope)),
@@ -283,7 +271,6 @@ class _TurnRuntime:
     metadata: dict[str, Any]
     ledgers: TurnLedgers
     stage_llms: dict
-    confidence_in_series: bool = False
 
 
 @dataclass(frozen=True)
@@ -323,7 +310,7 @@ async def _prepare_turn(
     if (waiting := pending_uploads(inventory)) is not None:
         yield StepFinishedBody(step=waiting)
         inventory = await wait_for_uploads(without_restricted(scope), inventory)
-    set_turn_documents(inventory.all_documents or inventory.available_documents)
+    set_turn_documents(inventory.all_documents or inventory.available_documents, unread=inventory.unread)
     set_norm_families(inventory.norm_families)
     set_inventory_drops(inventory.inventory_drops)
     turn_file_kinds.set_stated(context.project_models)
@@ -346,6 +333,7 @@ async def _answer(turn: _Turn, *, message_id: str, stream: bool) -> AsyncIterato
         temporary=turn.context.temporary,
         personal_memory=turn.context.personal_memory,
         answer_message_id=message_id if turn.context.stage_facts.ws_parent_id else None,
+        resumes=answers_a_question(),
     ) as registries:
         answering = answer_turn(
             turn.agent,
@@ -373,7 +361,6 @@ async def _answer(turn: _Turn, *, message_id: str, stream: bool) -> AsyncIterato
         message_id=message_id,
         stage_llms=runtime.stage_llms,
         deferred=handed_over[0] if handed_over else None,
-        in_series=runtime.confidence_in_series,
     )
 
 
@@ -394,11 +381,9 @@ async def _bind_turn_decision(
 async def _decide_turn(
     request: RequestContext | None, conversation_id: str | None, answer_id: str | None, focus: TurnFocus | None = None
 ) -> TurnDecision | None:
-    header = getattr(request, "envelope_header", None)
-    signature = getattr(request, "envelope_signature", None)
-    if not header or not signature:
+    envelope = getattr(request, "signed_envelope", None)
+    if envelope is None:
         return None
-    envelope = SignedEnvelope(header, signature)
     return await asyncio.to_thread(
         fetch_turn_decision,
         envelope,
@@ -410,7 +395,13 @@ async def _decide_turn(
     )
 
 
-def _turn_runner(agent: AnsweringAgent, config: ChatDeepResearcherConfig, stage_llms: dict):
+def _setup_step(request: RequestContext | None, header_scope) -> StatusStep | None:
+    decision = current_turn_decision()
+    reads_open_work = decision is not None and decision.reads_open_work(getattr(request, "project_id", None))
+    return turn_setup_step(shelves_in_scope(header_scope or ()), reads_open_work=reads_open_work)
+
+
+def _turn_runner(agent: AnsweringAgent, stage_llms: dict):
     any_stage_llm = any(llm is not None for llm in stage_llms.values())
 
     async def _run(query: object) -> Annotated[AsyncGenerator[EventBody], Streaming(convert=fold_turn)]:
@@ -418,13 +409,14 @@ def _turn_runner(agent: AnsweringAgent, config: ChatDeepResearcherConfig, stage_
         thread_id = thread_id_for_turn(conversation_id)
         request = RequestContext.from_context()
         inputs = extract_turn_inputs(query)
-        logger.info("ChatDeepResearcherAgent: %s (data sources: %s)", inputs.query_text, inputs.data_sources)
+        asked, sources = len(inputs.query_text), inputs.data_sources
+        logger.info("ChatDeepResearcherAgent: a question of %d characters (data sources: %s)", asked, sources)
         await _bind_turn_decision(request, conversation_id, inputs.decision_focus)
         if inputs.reply_in_thread:
             withhold_restricted_for_thread()
         bind_cross_project_turn(CrossProjectTurn())
         header_scope = get_scoped_collections_from_context()
-        if (loading := documents_loading_step(shelves_in_scope(header_scope or ()))) is not None:
+        if (loading := _setup_step(request, header_scope)) is not None:
             yield StepFinishedBody(step=loading)
         turn_metadata: dict[str, Any] = {}
         identity = turn_identity(request, conversation_id)
@@ -444,9 +436,7 @@ def _turn_runner(agent: AnsweringAgent, config: ChatDeepResearcherConfig, stage_
                     header_scope,
                     conversation_id=conversation_id,
                     resolve_stages=any_stage_llm,
-                    runtime=_TurnRuntime(
-                        thread_id, identity, turn_metadata, ledgers, stage_llms, config.confidence_check_in_series
-                    ),
+                    runtime=_TurnRuntime(thread_id, identity, turn_metadata, ledgers, stage_llms),
                 )
                 async with contextlib.aclosing(setup) as items:
                     async for item in items:
@@ -481,5 +471,5 @@ async def chat_deepresearcher_agent(config: ChatDeepResearcherConfig, builder: B
     }
     agent = await _build_agent(config, builder)
     register_context_appender(agent.append_context_message)
-    run = _turn_runner(agent, config, stage_llms)
-    yield FunctionInfo.from_fn(run, description="Piloti: one answering agent, escalation to deep research.")
+    run = _turn_runner(agent, stage_llms)
+    yield FunctionInfo.from_fn(run, description="Piloti: one answering agent.")

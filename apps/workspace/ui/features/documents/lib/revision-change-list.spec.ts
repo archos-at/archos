@@ -63,7 +63,8 @@ describe('comparedSummary', () => {
       changes: 3,
       guarded: 1,
       declared: { before: 'A', after: 'B' },
-      everyPageAligned: false,
+      everythingCompared: false,
+      broke: false,
     })
   })
 

@@ -41,12 +41,16 @@ describe('buildPatchPreviewRows', () => {
     ])
   })
 
-  it('renders an em dash for a before that is not yet set', () => {
+  it('shows the answer of one building, or one use of it, in the same words as its label', () => {
+    const profile = ProjectProfileSchema.parse({ facts: { 'uses@bldg1': fact(['office']) } })
     const rows = buildPatchPreviewRows(
-      [op('add', '/facts/heat_supply', 'heat_pump')],
-      baseProfile
+      [op('add', '/facts/uses@bldg1', ['residential']), op('add', '/facts/zone_area@bldg1@residential', 400)],
+      profile
     )
-    expect(rows).toEqual([{ label: 'Geplante Wärmeversorgung', before: '—', after: 'Wärmepumpe' }])
+    expect(rows).toEqual([
+      { label: 'Welche Nutzungen enthält dieses Bauwerk (Zielzustand)?', before: 'Büro / Verwaltung', after: 'Wohnen' },
+      { label: 'Fläche der Zone (BGF)', before: '—', after: '400 m²' },
+    ])
   })
 
   it('renders remove as an em dash after value', () => {

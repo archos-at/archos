@@ -34,16 +34,9 @@ import { listCalibrationsQuerySchema } from '@/lib/drawing-calibrations/list-wir
 import { setCalibrationRequestSchema } from '@/lib/drawing-calibrations/wire'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { keepRoomsRequestSchema, measureRequestSchema } from '@/lib/drawing-tape/wire'
-
-const documentParams = z.object({
-  id: z.string().describe('The document id, from a project document listing or workspace-search.'),
-})
+import { documentParams, versionParams } from './document-params'
 
 const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
-
-const versionParams = documentParams.extend({
-  versionId: z.string().describe('The version id, from document-version-get `view: list`.'),
-})
 
 const calibrationParams = documentParams.extend({
   calibrationId: z.string().describe('The calibration id, from document-read `how: calibrations`.'),
@@ -143,6 +136,7 @@ export const reviewOperations = [
       '`fields.ifMatch`, the `contentHash` last read (else 409). A draft not yours from this chat: a proposal. Then the ' +
       'person files or submits it.',
     method: 'POST',
+    destructive: true,
     path: '/api/documents/[id]/versions/[versionId]/file',
     params: versionParams,
     body: uploadBodySchemaWith({
@@ -324,6 +318,7 @@ export const reviewOperations = [
   },
   {
     name: 'annotation-recheck',
+    startsModel: true,
     domain: 'review',
     summary: 'Recheck an older revision’s open marks here',
     description:
@@ -347,7 +342,6 @@ export const reviewOperations = [
     method: 'DELETE',
     path: '/api/documents/[id]/annotations/[annotationId]',
     params: annotationParams,
-    destructive: true,
     load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/route'),
   },
   {
@@ -384,7 +378,6 @@ export const reviewOperations = [
     method: 'DELETE',
     path: '/api/documents/[id]/annotations/[annotationId]/replies/[replyId]',
     params: replyParams,
-    destructive: true,
     load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/replies/[replyId]/route'),
   },
   {
@@ -459,6 +452,7 @@ export const reviewOperations = [
 
   {
     name: 'document-revision-compare',
+    startsModel: true,
     domain: 'review',
     summary: 'Compare a document visually with the one it replaces',
     description:
@@ -476,7 +470,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Confirm or take back a revision link',
     description:
-      'States that this document replaces `older` (`linked: true`) or takes that link back (`linked: false`). ' +
+      'States that this document replaces `older` (`linked: true`) or refuses it for good (`linked: false`); with `reopen: true` too, the decision is undone and the pair asked about again. ' +
       'Both documents must be in the same collection and the caller needs write access.',
     method: 'PUT',
     path: '/api/documents/[id]/revision',
@@ -489,7 +483,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Find documents a new file could replace',
     description:
-      'For file names about to be added to one `shelf` (`names`, optional target `folders`), lists existing documents each could be a new revision of. Read-only; feeds document-revision-change `act: link`.',
+      'For file names about to be added to one `shelf` (`names`, optional target `folders`), lists existing documents each could be a new revision of. `unambiguous` is true only for a higher index in the name and one candidate; otherwise, as with a newer date alone, ask the person before linking. Read-only; feeds document-revision-change `act: link`.',
     method: 'POST',
     path: '/api/documents/revision-candidates',
     body: revisionCandidatesRequestSchema,

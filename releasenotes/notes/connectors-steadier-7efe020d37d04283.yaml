@@ -1,0 +1,29 @@
+---
+# area: agents
+# date: 2026-12-23
+improvements:
+  - >
+    When a connected program refuses a call, the chat now says why in your language and quotes the program. A tool you
+    always allow says why it asks after all: the chat has read confidential sources.
+  - >
+    If a program you connected turns out to need a registered app, you add the app to the connector you have. What you
+    set for its tools stays.
+fixes:
+  - >
+    A second click on the sign-in button no longer spoils a sign-in to a connected program that is already on its way.
+  - >
+    On a phone, "All connectors" now always leads to the list, and a tool setting or a switch in a chat no longer jumps
+    back to what it was before.
+  - >
+    The first message of a new chat no longer gets lost when you switched a connector on or off before sending it.
+  - >
+    After signing in to a connected program, "Back to your profile" leads to your profile again and not to the
+    program's sign-in page.
+  - >
+    You can cancel adding a connector while its address does not answer. Nothing stays behind, and you no longer wait
+    half a minute.
+  - >
+    After you allow or decline a call, you can go on typing right away.
+  - >
+    In your profile, "Open automatically" under "Places in the viewer" no longer reads as off after loading the page
+    while it is on.

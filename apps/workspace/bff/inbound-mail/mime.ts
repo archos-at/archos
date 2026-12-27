@@ -4,8 +4,8 @@ import PostalMime, { addressParser, type Address, type Attachment, type Email } 
 import { domainOf, normalizeMessageId, parseInReplyTo, parseReferences, threadIndexGuid } from '@/lib/mail-thread/mail-threading'
 import { singleLine, truncateGraphemes } from '@/lib/text/graphemes'
 import { uploadExtensionOf } from '@/shared/config/file-upload'
-import { asciiLower } from './address'
-import type { NotStagedReason, PartRiskFlag } from './contract'
+import type { NotStagedReason, PartRiskFlag } from './inbound-mail-vocabulary'
+import { asciiLower } from './mail-domain'
 import { NameLedger, safeFilename, safeMediaType } from './mime-names'
 import { ARCHIVE_EXTENSIONS, isEncryptedMessage, type MessageContext, riskFlagsOf, structuralSkip } from './mime-part-kinds'
 

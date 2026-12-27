@@ -58,7 +58,7 @@ export const BranchOptions: FC<BranchOptionsProps> = ({
             className={cn(
               'flex items-start gap-2.5 rounded-control border px-3.5 py-3 text-left',
               'transition-[border-color,opacity] duration-quick ease-out motion-reduce:transition-none',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+              'focus-visible:ring-2 focus-visible:ring-ring/50',
               isSelected && 'border-primary',
               interactive ? 'cursor-pointer hover:border-input' : 'cursor-default',
               dimmed && 'opacity-60'

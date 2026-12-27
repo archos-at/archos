@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState, type FC } from 'react'
+import { useCallback, type FC } from 'react'
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FileExtChip } from '@/features/documents/chat-card-parts'
@@ -25,53 +25,6 @@ interface FileDraftViewerProps {
   urls: DraftFileUrls
 }
 
-const TextViewer: FC<FileDraftViewerProps> = ({ open, onClose, type, title, path, version, bytes, conversationId }) => {
-  const [content, setContent] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    if (!open) return
-    let cancelled = false
-    setLoading(true)
-    setFailed(false)
-    fetchConversationDraft(conversationId, path).then(
-      (draft) => {
-        if (cancelled) return
-        setContent(draft.content ?? null)
-        setFailed(draft.content === undefined)
-        setLoading(false)
-      },
-      () => {
-        if (cancelled) return
-        setContent(null)
-        setFailed(true)
-        setLoading(false)
-      },
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [open, conversationId, path, version, attempt])
-
-  return (
-    <DocumentDraftPreviewDialog
-      open={open}
-      onClose={onClose}
-      title={title}
-      path={path}
-      version={version}
-      bytes={bytes}
-      content={content}
-      loading={loading}
-      failed={failed}
-      onRetry={() => setAttempt((count) => count + 1)}
-      contentType={type.preview === 'table' ? 'text/csv' : 'text/plain'}
-    />
-  )
-}
-
 const HtmlViewer: FC<FileDraftViewerProps> = ({ open, onClose, name, title, path, conversationId, urls }) => {
   const loadSource = useCallback(
     () => fetchConversationDraft(conversationId, path).then((draft) => draft.content ?? ''),
@@ -90,11 +43,24 @@ const HtmlViewer: FC<FileDraftViewerProps> = ({ open, onClose, name, title, path
 }
 
 export const FileDraftViewer: FC<FileDraftViewerProps> = (props) => {
-  const { open, onClose, type, name, title, urls } = props
+  const { open, onClose, type, name, title, path, version, bytes, conversationId, urls } = props
   const t = useTranslations(chatCopy)
 
   if (type.preview === 'html') return <HtmlViewer {...props} />
-  if (type.preview === 'table' || type.preview === 'text') return <TextViewer {...props} />
+  if (type.preview === 'table' || type.preview === 'text') {
+    return (
+      <DocumentDraftPreviewDialog
+        open={open}
+        onClose={onClose}
+        title={title}
+        path={path}
+        version={version}
+        bytes={bytes}
+        conversationId={conversationId}
+        contentType={type.preview === 'table' ? 'text/csv' : 'text/plain'}
+      />
+    )
+  }
 
   const isImage = type.preview === 'image'
   const description =

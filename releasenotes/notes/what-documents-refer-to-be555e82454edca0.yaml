@@ -1,0 +1,24 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    The project shows again which documents refer to each other, and names a plan or a report that is cited but
+    missing. Since early December these lists had stayed empty.
+  - >
+    The search finds documents again by the standard or plan they cite, by the day a photo was taken, and by what a new
+    revision states differently from the one it replaces.
+  - >
+    A figure written as 1.250 or 1 250 is now found as 1250.
+  - >
+    A site photo now carries the day it was taken, where the camera wrote it down, and no longer the day of its upload.
+  - >
+    Suggested file names are kept when one of the files cannot be read. Undoing a sort takes back every file it moved,
+    also after an interruption.
+  - >
+    Adding a file to a standard the office already has no longer empties the details entered for it.
+  - >
+    Umlauts no longer go missing in a PDF when the text came from a Mac.
+  - >
+    The BCF file of a meeting's minutes opens in other programs again, also when a point has a person and a date. A
+    correction is listed in the minutes of the revision it was made on.

@@ -56,7 +56,17 @@
               { "===": [{ "var": "building_position" }, "freestanding"] },
               { "var": "access_three_sides" },
               { "<=": [{ "var": "gfa_above_ground" }, 400] },
-              { "<=": [{ "var": "use_units" }, 2] }
+              {
+                "or": [
+                  { "<=": [{ "var": "use_units" }, 1] },
+                  {
+                    "and": [
+                      { "<=": [{ "var": "use_units" }, 2] },
+                      { "all": [{ "var": "uses" }, { "in": [{ "var": "" }, ["residential", "garage"]] }] }
+                    ]
+                  }
+                ]
+              }
             ]
           },
           "then": "at-oib-2023:GK1",
@@ -144,6 +154,32 @@
             "uses": ["residential"]
           },
           "expect": { "then": "at-oib-2023:GK1" }
+        },
+        {
+          "facts": {
+            "building_type": "building",
+            "building_position": "freestanding",
+            "access_three_sides": true,
+            "storeys_above_ground": 2,
+            "escape_level_m": 3.2,
+            "gfa_above_ground": 350,
+            "use_units": 2,
+            "uses": ["residential", "garage"]
+          },
+          "expect": { "then": "at-oib-2023:GK1" }
+        },
+        {
+          "facts": {
+            "building_type": "building",
+            "building_position": "freestanding",
+            "access_three_sides": true,
+            "storeys_above_ground": 2,
+            "escape_level_m": 3.2,
+            "gfa_above_ground": 350,
+            "use_units": 2,
+            "uses": ["office"]
+          },
+          "expect": { "then": "at-oib-2023:GK2" }
         },
         {
           "facts": { "building_type": "building", "storeys_above_ground": 6, "escape_level_m": 18 },

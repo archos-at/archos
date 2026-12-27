@@ -14,7 +14,7 @@ const guests = [
 async function guestMenu(update: DocumentReview['update']) {
   const review = { round: { review: { people: guests } }, documentId: 'doc-1', update } as unknown as DocumentReview
   const { unmount } = render(
-    <I18nProvider initialLocale="en" fixedLocale>
+    <I18nProvider initialLocale="en">
       <DropdownMenu open>
         <DropdownMenuTrigger asChild>
           <span />

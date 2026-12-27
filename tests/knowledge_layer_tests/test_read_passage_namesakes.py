@@ -129,6 +129,28 @@ class TestReadingOneOfTwoDocumentsOfOneName:
         assert "Inhalt von A" in text
 
 
+class TestOpeningADocumentByWhatIsPrintedForIt:
+    FILED = "generated/5316fa68-501b-4593-b9d7-5cf0debf6f6e/Vermerk.md"
+
+    @pytest.mark.parametrize(
+        "document", ["/project/Berichte/Vermerk.md", "Berichte/Vermerk.md", f"Berichte/{FILED}", FILED, "Vermerk.md"]
+    )
+    async def test_every_printed_path_and_name_opens_it(self, two_plans, monkeypatch, document):
+        filed = _document("doc-filed", "Berichte")
+        filed.file_name = self.FILED
+        two_plans[:] = [filed, _document("doc-a", "A")]
+        passage = _chunk("doc-filed", "Inhalt des Vermerks").model_copy(update={"file_name": self.FILED})
+        monkeypatch.setattr("agent.knowledge.factory.get_active_retriever", lambda: _Retriever([passage]))
+
+        assert "Inhalt des Vermerks" in await _read(document=document, page=1)
+
+    async def test_the_printed_path_tells_two_documents_of_one_name_apart(self, two_plans):
+        text = await _read(document="/project/B/Plan.md", page=1)
+
+        assert "Inhalt von B" in text
+        assert "Inhalt von A" not in text
+
+
 class TestGuessingADocumentWhoseNamesakeElsewhereIsLive:
     async def test_a_binned_document_in_a_subfolder_is_guessed_as_the_live_one_by_its_folder(self, two_plans):
         two_plans[:] = [_document("doc-a", "A")]

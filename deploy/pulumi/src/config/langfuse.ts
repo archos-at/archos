@@ -20,13 +20,6 @@ function langfuseOrgRole(value: string | undefined): LangfuseOrgRole {
   );
 }
 
-export function refuseLangfuseV4WriteMode(value: string | undefined): void {
-  if (value === undefined) return;
-  throw new Error(
-    `langfuseV4WriteMode was removed: Langfuse writes v4 events only. Drop "${value}" with \`pulumi config rm grid-oib:langfuseV4WriteMode\`.`,
-  );
-}
-
 export interface LangfuseConfig {
   enabled: boolean;
   domain: string;
@@ -155,10 +148,6 @@ export function loadLangfuse(
     const s3Collides = [
       ["seaweedfsSecretKey", cfg.get("seaweedfsSecretKey")],
       [
-        "seaweedfsBackendReadSecretKey",
-        cfg.get("seaweedfsBackendReadSecretKey"),
-      ],
-      [
         "seaweedfsTenantAdminSecretKey",
         cfg.get("seaweedfsTenantAdminSecretKey"),
       ],
@@ -176,13 +165,13 @@ export function loadLangfuse(
     domain: langfuseDomain,
     webImage:
       cfg.get("langfuseWebImage") ??
-      "ghcr.io/langfuse/langfuse@sha256:11c3cbb0eda3f8181cacf1e47fd09d6a83bd56c6a575847f4ab6141d4ff6cc7f",
+      "ghcr.io/langfuse/langfuse@sha256:4992628a2ba61e49224819c66a7de2aac7a0c7255ee51e1023ee492480ca0a47",
     workerImage:
       cfg.get("langfuseWorkerImage") ??
-      "ghcr.io/langfuse/langfuse-worker@sha256:8a798ae65d7db5b4dc45135f1c23ed7f2128850fe676328e09d134c434683e9b",
+      "ghcr.io/langfuse/langfuse-worker@sha256:870d9eda1a14f7667a13c2078a966a5968e932ac156f23651737d488a7729a85",
     clickhouseImage:
       cfg.get("clickhouseImage") ??
-      "clickhouse/clickhouse-server@sha256:13f4949b03320e04fe1d2f75ed38734530e78b55469168cc6d5062f198563269",
+      "clickhouse/clickhouse-server@sha256:a177480fd7ddf7b67b89cf9eef6843c75bedda23e38f536ae0331f7457ecc1c1",
     v4HistoricBackfill: bool(cfg, "langfuseV4HistoricBackfill", false),
     clickhouseStorageSize: cfg.get("clickhouseStorageSize") ?? "50Gi",
     queueMaxmemory: cfg.get("langfuseQueueMaxmemory") ?? "512mb",

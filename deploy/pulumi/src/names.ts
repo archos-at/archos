@@ -14,7 +14,6 @@ const TABLE = {
 
   appSecret: ["grid-secrets", "app-secrets"],
   registryPullSecret: ["grid-registry-pull", "registry-pull"],
-  kedaScalerSecret: ["grid-keda-scaler", "keda-scaler"],
   rateLimitRedisAuthSecret: ["grid-ratelimit-redis-auth", "ratelimit-redis-auth"],
 
   pgCluster: ["grid-pg", "postgres"],
@@ -49,20 +48,12 @@ const TABLE = {
   formerAppRedirectRoute: ["grid-former-app-redirect", "former-app-redirect"],
   formerAppTimeouts: ["grid-former-app-timeouts", "former-app-timeouts"],
   formerPlatformMcpTls: ["grid-former-platform-mcp-tls", "former-platform-mcp-tls"],
-
-  migrateJob: ["grid-app-migrate", "app-migrate"],
-  auditSchemasJob: ["grid-app-audit-schemas", "app-audit-schemas"],
-  authzCatalogJob: ["grid-app-authz-catalog", "app-authz-catalog"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type NameKey = keyof typeof TABLE;
 
 export function objectName(key: NameKey, project?: string): string {
   return TABLE[key][isLegacyProject(project) ? 0 : 1];
-}
-
-export function brandFreeNames(): Record<NameKey, string> {
-  return Object.fromEntries(Object.entries(TABLE).map(([k, v]) => [k, v[1]])) as Record<NameKey, string>;
 }
 
 export function logicalName(legacy: string, project?: string): string {

@@ -53,7 +53,6 @@ mod tests {
     #[test]
     fn a_process_outside_any_limit_is_budgeted_by_the_memory_installed() {
         let budget = Budget::of(&Cgroup::at("/nowhere"), 0);
-        assert!(budget.limit >= LEAST_WORK, "{budget:?}");
-        assert!(budget.work <= budget.limit, "{budget:?}");
+        assert_eq!(Some(budget.limit), installed(), "{budget:?}");
     }
 }

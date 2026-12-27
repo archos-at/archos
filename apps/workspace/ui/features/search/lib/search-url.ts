@@ -1,19 +1,21 @@
+import { ANNOTATION_KINDS, ANNOTATION_STATUSES } from '@/lib/annotations/types'
 import { DOSSIER_DOCUMENT_TYPES, DOSSIER_FACT_KEYS, DOSSIER_PARTY_ROLES, type DossierFactKey } from '@/lib/documents/dossier'
 import { ALLOWED_TAGS } from '@/lib/documents/tag-vocabulary'
+import { REGISTER_COLUMNS, SEARCH_VIEWS, type RegisterColumn, type SavedSearchDisplay, type SearchView } from '@/lib/search/saved-search-wire'
 import {
   SEARCH_KINDS,
   SEARCH_READ_STATES,
   SEARCH_SORTS,
+  narrowsAnnotations,
+  type AnnotationFilters,
   type DocumentFilters,
   type FactFilter,
   type SearchBody,
   type SearchKind,
   type SearchSort,
 } from '@/lib/search/search-wire'
-import { effectiveSort, normalizeRegisterColumns, REGISTER_COLUMNS, type RegisterColumn } from './search-sort'
-
-export const SEARCH_VIEWS = ['list', 'register'] as const
-export type SearchView = (typeof SEARCH_VIEWS)[number]
+import { effectiveSort, normalizeRegisterColumns } from './search-sort'
+import { isUuid } from '@/lib/ids'
 
 export type SortDirection = 'asc' | 'desc'
 
@@ -24,7 +26,9 @@ export interface SearchUrlState {
   sort: SearchSort | null
   dir: SortDirection | null
   filters: DocumentFilters
+  annotationFilters?: AnnotationFilters
   projectId: string | null
+  nearProjectId?: string | null
   columns: RegisterColumn[] | null
 }
 
@@ -34,7 +38,7 @@ export const EMPTY_SEARCH_STATE: SearchUrlState = {
   kinds: null,
   sort: null,
   dir: null,
-  filters: {},
+  filters: { currentOnly: true },
   projectId: null,
   columns: null,
 }
@@ -55,8 +59,16 @@ export const SEARCH_PARAMS = {
   current: 'current',
   party: 'party',
   place: 'place',
+  municipality: 'municipality',
+  inProject: 'inProject',
   fact: 'fact',
   cites: 'cites',
+  citedBy: 'citedBy',
+  citing: 'citing',
+  documentFrom: 'docFrom',
+  documentTo: 'docTo',
+  photographedFrom: 'photoFrom',
+  photographedTo: 'photoTo',
   uploadedFrom: 'upFrom',
   uploadedTo: 'upTo',
   uploader: 'uploader',
@@ -68,7 +80,12 @@ export const SEARCH_PARAMS = {
   pagesMin: 'pagesMin',
   pagesMax: 'pagesMax',
   archived: 'archived',
+  annotationStatus: 'markStatus',
+  annotationKind: 'markKind',
+  annotationAssigned: 'markAssigned',
+  annotationCreated: 'markCreated',
   project: 'project',
+  nearProject: 'near',
   columns: 'cols',
 } as const
 
@@ -91,7 +108,6 @@ export const NUMERIC_FACT_KEYS: ReadonlySet<DossierFactKey> = new Set<DossierFac
 ])
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const EXTENSION = /^[a-z0-9]{1,8}$/
 const SHORT_TEXT_MAX = 120
 
@@ -114,6 +130,10 @@ function list<T extends string>(params: URLSearchParams, name: string, accept: (
     return accepted === null ? [] : [accepted]
   })).slice(0, max)
   return values.length > 0 ? values : undefined
+}
+
+function uuid(value: string | null): string | undefined {
+  return value !== null && isUuid(value) ? value : undefined
 }
 
 function day(value: string | null): string | undefined {
@@ -173,14 +193,14 @@ export function writePartyParam(party: PartyFilter): string {
   return `${party.role ?? ''}:${party.name ?? ''}`
 }
 
-export function compactFilters(filters: DocumentFilters): DocumentFilters {
+export function compactFilters<T extends DocumentFilters | AnnotationFilters>(filters: T): T {
   const out: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(filters)) {
     if (value === undefined || value === false || value === '') continue
     if (Array.isArray(value) && value.length === 0) continue
     out[key] = value
   }
-  return out as DocumentFilters
+  return out as T
 }
 
 export function parseSearchParams(params: URLSearchParams): SearchUrlState {
@@ -191,18 +211,19 @@ export function parseSearchParams(params: URLSearchParams): SearchUrlState {
   const sort = oneOf(SEARCH_SORTS, params.get(P.sort))
   const dir = oneOf(['asc', 'desc'] as const, params.get(P.dir))
   const project = params.get(P.project)
+  const near = params.get(P.nearProject)
   const pagesMin = count(params.get(P.pagesMin))
   const pagesMax = count(params.get(P.pagesMax))
   const current = params.get(P.current)
 
-  const filters = compactFilters({
+  const filters = compactFilters<DocumentFilters>({
     documentTypes: list(params, P.documentType, (value) => oneOf(DOSSIER_DOCUMENT_TYPES, value), 24),
     tags: list(params, P.tag, (value) => (ALLOWED_TAGS.has(value) ? value : null), 20),
     planNumber: shortText(params.get(P.planNumber)),
     planIndex: list(params, P.planIndex, (value) => shortText(value) ?? null, 20),
     planDate: range(day(params.get(P.planFrom)), day(params.get(P.planTo))),
     scale: list(params, P.scale, (value) => shortText(value) ?? null, 20),
-    currentOnly: (view === 'register' ? current !== '0' : current === '1') ? true : undefined,
+    currentOnly: current !== '0' ? true : undefined,
     parties: (() => {
       const parties = params.getAll(P.party).flatMap((value) => {
         const party = parsePartyParam(value)
@@ -211,6 +232,8 @@ export function parseSearchParams(params: URLSearchParams): SearchUrlState {
       return parties.length > 0 ? parties.slice(0, 8) : undefined
     })(),
     place: shortText(params.get(P.place)),
+    municipalities: list(params, P.municipality, (value) => shortText(value) ?? null, 20),
+    projectIds: list(params, P.inProject, (value) => uuid(value) ?? null, 50),
     facts: (() => {
       const facts = params.getAll(P.fact).flatMap((value) => {
         const fact = parseFactParam(value)
@@ -219,6 +242,10 @@ export function parseSearchParams(params: URLSearchParams): SearchUrlState {
       return facts.length > 0 ? facts.slice(0, 8) : undefined
     })(),
     cites: list(params, P.cites, (value) => shortText(value) ?? null, 8),
+    citedBy: uuid(params.get(P.citedBy)),
+    citing: uuid(params.get(P.citing)),
+    documentDate: range(day(params.get(P.documentFrom)), day(params.get(P.documentTo))),
+    photographed: range(day(params.get(P.photographedFrom)), day(params.get(P.photographedTo))),
     uploaded: range(day(params.get(P.uploadedFrom)), day(params.get(P.uploadedTo))),
     uploadedBy: list(params, P.uploader, (value) => (value !== '' && value.length <= 100 ? value : null), 20),
     states: list(params, P.state, (value) => oneOf(SEARCH_READ_STATES, value), SEARCH_READ_STATES.length),
@@ -232,6 +259,12 @@ export function parseSearchParams(params: URLSearchParams): SearchUrlState {
         : undefined,
     includeArchived: params.get(P.archived) === '1' ? true : undefined,
   })
+  const annotationFilters = compactFilters<AnnotationFilters>({
+    statuses: list(params, P.annotationStatus, (value) => oneOf(ANNOTATION_STATUSES, value), ANNOTATION_STATUSES.length),
+    kinds: list(params, P.annotationKind, (value) => oneOf(ANNOTATION_KINDS, value), ANNOTATION_KINDS.length),
+    assignedToMe: params.get(P.annotationAssigned) === '1',
+    createdByMe: params.get(P.annotationCreated) === '1',
+  })
 
   return {
     text,
@@ -240,7 +273,9 @@ export function parseSearchParams(params: URLSearchParams): SearchUrlState {
     sort,
     dir,
     filters,
-    projectId: project !== null && UUID.test(project) ? project : null,
+    ...(narrowsAnnotations(annotationFilters) ? { annotationFilters } : {}),
+    projectId: uuid(project) ?? null,
+    ...(uuid(near) ? { nearProjectId: uuid(near) } : {}),
     columns: parseColumnsParam(params.get(P.columns)),
   }
 }
@@ -254,15 +289,8 @@ export function parseColumnsParam(value: string | null): RegisterColumn[] | null
   return named.length > 0 ? normalizeRegisterColumns(named) : null
 }
 
-export function currentOnlyDefault(view: SearchView): boolean {
-  return view === 'register'
-}
-
-export function withView(state: SearchUrlState, view: SearchView): SearchUrlState {
-  if (view === state.view) return state
-  const current = Boolean(state.filters.currentOnly)
-  const currentOnly = current === currentOnlyDefault(state.view) ? currentOnlyDefault(view) : current
-  return { ...state, view, filters: compactFilters({ ...state.filters, currentOnly: currentOnly || undefined }) }
+export function withOlderRevisions(state: SearchUrlState, shown: boolean): SearchUrlState {
+  return { ...state, filters: compactFilters({ ...state.filters, currentOnly: !shown }) }
 }
 
 export function writeSearchParams(state: SearchUrlState, base: URLSearchParams = new URLSearchParams()): URLSearchParams {
@@ -276,6 +304,7 @@ export function writeSearchParams(state: SearchUrlState, base: URLSearchParams =
     for (const value of values ?? []) params.append(name, value)
   }
   const f = state.filters
+  const a = state.annotationFilters
 
   set(P.text, state.text.trim() === '' ? undefined : state.text)
   if (state.view !== 'list') set(P.view, state.view)
@@ -283,6 +312,7 @@ export function writeSearchParams(state: SearchUrlState, base: URLSearchParams =
   set(P.sort, state.sort)
   set(P.dir, state.dir)
   set(P.project, state.projectId)
+  set(P.nearProject, state.nearProjectId)
   add(P.documentType, f.documentTypes)
   add(P.tag, f.tags)
   set(P.planNumber, f.planNumber)
@@ -290,13 +320,19 @@ export function writeSearchParams(state: SearchUrlState, base: URLSearchParams =
   set(P.planFrom, f.planDate?.from)
   set(P.planTo, f.planDate?.to)
   add(P.scale, f.scale)
-  if (state.view === 'register') {
-    if (!f.currentOnly) set(P.current, 0)
-  } else if (f.currentOnly) set(P.current, 1)
+  if (!f.currentOnly) set(P.current, 0)
   add(P.party, f.parties?.map(writePartyParam))
   set(P.place, f.place)
+  add(P.municipality, f.municipalities)
+  add(P.inProject, f.projectIds)
   add(P.fact, f.facts?.map(writeFactParam))
   add(P.cites, f.cites)
+  set(P.citedBy, f.citedBy)
+  set(P.citing, f.citing)
+  set(P.documentFrom, f.documentDate?.from)
+  set(P.documentTo, f.documentDate?.to)
+  set(P.photographedFrom, f.photographed?.from)
+  set(P.photographedTo, f.photographed?.to)
   set(P.uploadedFrom, f.uploaded?.from)
   set(P.uploadedTo, f.uploaded?.to)
   add(P.uploader, f.uploadedBy)
@@ -308,13 +344,13 @@ export function writeSearchParams(state: SearchUrlState, base: URLSearchParams =
   set(P.pagesMin, f.pages?.min)
   set(P.pagesMax, f.pages?.max)
   if (f.includeArchived) set(P.archived, 1)
+  add(P.annotationStatus, a?.statuses)
+  add(P.annotationKind, a?.kinds)
+  if (a?.assignedToMe) set(P.annotationAssigned, 1)
+  if (a?.createdByMe) set(P.annotationCreated, 1)
   const columns = normalizeRegisterColumns(state.columns)
   if (columns) set(P.columns, columns.join(','))
   return params
-}
-
-export function hasSearchParams(params: URLSearchParams): boolean {
-  return ALL_SEARCH_PARAM_NAMES.some((name) => params.has(name))
 }
 
 export function withoutSearchParams(params: URLSearchParams): URLSearchParams {
@@ -330,17 +366,29 @@ export interface SearchBodyOptions {
   facets?: boolean
 }
 
+export function preferredProject(state: SearchUrlState): string | null {
+  return effectiveSort(state).sort === 'relevance' && state.projectId === null ? (state.nearProjectId ?? null) : null
+}
+
+export function shownAnnotationFilters(state: SearchUrlState): AnnotationFilters {
+  return state.view === 'list' ? compactFilters(state.annotationFilters ?? {}) : {}
+}
+
 export function toSearchBody(state: SearchUrlState, options: SearchBodyOptions = {}): SearchBody {
   const text = state.text.trim()
   const filters = compactFilters(state.filters)
+  const annotationFilters = shownAnnotationFilters(state)
   const kinds = options.kinds ?? (state.view === 'register' ? ['document' as const] : state.kinds ?? undefined)
   const order = state.view === 'register' ? effectiveSort(state) : null
   const sort = order && order.sort !== 'relevance' ? order.sort : state.sort === 'relevance' && text === '' ? null : state.sort
   const dir = order && order.sort !== 'relevance' ? order.dir : state.dir
+  const near = preferredProject(state)
   return {
     ...(text !== '' ? { text } : {}),
+    ...(near ? { nearProjectId: near } : {}),
     ...(kinds ? { kinds } : {}),
     ...(Object.keys(filters).length > 0 ? { filters } : {}),
+    ...(narrowsAnnotations(annotationFilters) ? { annotationFilters } : {}),
     ...(sort ? { sort } : {}),
     ...(sort && dir ? { dir } : {}),
     ...(options.limit !== undefined ? { limit: options.limit } : {}),
@@ -349,25 +397,37 @@ export function toSearchBody(state: SearchUrlState, options: SearchBodyOptions =
   }
 }
 
-export function fromSearchBody(body: SearchBody, projectId: string | null = null): SearchUrlState {
+export function savedDisplay(state: SearchUrlState): SavedSearchDisplay {
+  const columns = state.view === 'register' ? normalizeRegisterColumns(state.columns) : null
+  return { view: state.view, ...(columns ? { columns } : {}) }
+}
+
+export function fromSearchBody(body: SearchBody, projectId: string | null = null, display?: SavedSearchDisplay): SearchUrlState {
   const documentsOnly = body.kinds?.length === 1 && body.kinds[0] === 'document'
-  const registerOrder = body.sort !== undefined && body.sort !== 'relevance'
+  const register = display ? display.view === 'register' : documentsOnly && body.sort !== undefined && body.sort !== 'relevance'
   return {
     text: body.text ?? '',
-    view: documentsOnly && registerOrder ? 'register' : 'list',
-    kinds: documentsOnly && registerOrder ? null : body.kinds ?? null,
+    view: register ? 'register' : 'list',
+    kinds: register ? null : body.kinds ?? null,
     sort: body.sort ?? null,
     dir: body.dir ?? null,
     filters: compactFilters(body.filters ?? {}),
+    ...(narrowsAnnotations(body.annotationFilters) ? { annotationFilters: body.annotationFilters } : {}),
     projectId,
-    columns: null,
+    ...(body.nearProjectId ? { nearProjectId: body.nearProjectId } : {}),
+    columns: normalizeRegisterColumns(display?.columns ?? null),
   }
 }
 
+export function severalKinds(state: SearchUrlState): SearchKind[] | null {
+  return state.view === 'list' && state.kinds !== null && state.kinds.length > 1 ? state.kinds : null
+}
+
 export function activeFilterCount(state: SearchUrlState): number {
-  let total = state.projectId ? 1 : 0
-  for (const [key, value] of Object.entries(compactFilters(state.filters))) {
-    if (key === 'currentOnly' && state.view === 'register') continue
+  const olderShown = !state.filters.currentOnly && state.view === 'list'
+  let total = Number(state.projectId !== null) + Number(olderShown) + Number(severalKinds(state) !== null)
+  for (const [key, value] of Object.entries({ ...compactFilters(state.filters), ...shownAnnotationFilters(state) })) {
+    if (key === 'currentOnly') continue
     total += Array.isArray(value) ? value.length : 1
   }
   return total
@@ -380,7 +440,6 @@ const READ_FILTER_FIELDS: ReadonlyArray<keyof DocumentFilters> = [
   'planIndex',
   'planDate',
   'scale',
-  'currentOnly',
   'parties',
   'place',
   'municipalities',

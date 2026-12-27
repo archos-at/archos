@@ -134,16 +134,12 @@ export function TextCardSections() {
 
       {/* The card IS the figure, so the thing to review is the figure: a short
           verdict at 30px, a long compound at the 24px step it drops to above 24
-          characters, and the confidence gauge at all three of its levels —
-          including the answer with no confidence at all, where the gauge is
-          absent rather than empty. */}
+          characters, and one without a reference. */}
       <Section id="verdict_header">
         <VerdictHeaderCard
           verdict="1,10 m"
           subject="Erforderliche Geländerhöhe"
           reference={OIB4}
-          confidence="high"
-          confidence_reason={null}
         />
       </Section>
 
@@ -152,8 +148,6 @@ export function TextCardSections() {
           verdict="Hauptgeschoßfußbodenoberkante über 22 m"
           subject="Einstufung als Hochhaus"
           reference={OIB2}
-          confidence="medium"
-          confidence_reason="Die Wiener Bauordnung misst den Bezugspunkt abweichend; für ein Grundstück in Wien ist der Wert gesondert zu prüfen."
         />
       </Section>
 
@@ -162,8 +156,6 @@ export function TextCardSections() {
           verdict="Nicht geregelt"
           subject="Mindestbreite einer Wartungsleiter"
           reference={null}
-          confidence="low"
-          confidence_reason={null}
         />
       </Section>
     </>

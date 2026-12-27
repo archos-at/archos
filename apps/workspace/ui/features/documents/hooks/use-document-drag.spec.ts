@@ -11,7 +11,6 @@ import {
   downloadUrlOf,
   draggedFolderId,
   folderDragProps,
-  isExternalFileDrag,
   isInternalDragActive,
   SPRING_OPEN_MS,
   useFolderDropTarget,
@@ -24,16 +23,6 @@ const transfer = (types: string[], data: Record<string, string> = {}) =>
     getData: (key: string) => data[key] ?? '',
     setData: vi.fn(),
   }) as unknown as DataTransfer
-
-describe('telling an internal drag from an upload', () => {
-  it('recognises a desktop file drag', () => {
-    expect(isExternalFileDrag(transfer(['Files']))).toBe(true)
-  })
-
-  it('does not mistake an in-app document drag for one', () => {
-    expect(isExternalFileDrag(transfer([DOCUMENT_DRAG_TYPE]))).toBe(false)
-  })
-})
 
 describe('dragging a file out of the browser', () => {
   it('names the file and where to fetch it, so the desktop or a mail can take it', () => {

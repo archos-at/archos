@@ -1,12 +1,9 @@
 import 'server-only'
-import { and, count, eq, inArray, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
-import { OFFICE_SHELF, projectShelf, shelfFolderWhere, type DocumentShelf } from '../shelf'
-import { documents } from '@/lib/db/schema/documents'
+import { shelfFolderWhere, type DocumentShelf } from '../shelf'
 import { projectFolders } from '@/lib/db/schema/project-folders'
-import { documentVisibleTo, type DocumentReader } from '../visibility'
-import { outsideHiddenFolders } from './list'
 
 export async function findFolderPathsInProject(
   folderIds: readonly string[],
@@ -44,44 +41,6 @@ export async function findFolderPathOnShelf(
       .limit(1),
   )
   return row?.path ?? null
-}
-
-export function findFolderPathInProject(
-  folderId: string,
-  projectId: string,
-  organizationId: string,
-): Promise<string | null> {
-  return findFolderPathOnShelf(projectShelf(projectId), folderId, organizationId)
-}
-
-export function findFolderPathInOfficeShelf(folderId: string, organizationId: string): Promise<string | null> {
-  return findFolderPathOnShelf(OFFICE_SHELF, folderId, organizationId)
-}
-
-export async function countDocumentsByProject(
-  organizationId: string,
-  projectIds: string[],
-  hiddenFolderIds: readonly string[] | undefined,
-  reader: DocumentReader,
-): Promise<Record<string, number>> {
-  if (projectIds.length === 0) return {}
-  const db = getDb()
-  const rows = await withTenant({ organizationId }, () =>
-    db
-      .select({ projectId: documents.projectId, total: count() })
-      .from(documents)
-      .where(
-        and(
-          eq(documents.organizationId, organizationId),
-          inArray(documents.projectId, projectIds),
-          eq(documents.scope, 'project'),
-          ...outsideHiddenFolders(hiddenFolderIds),
-          documentVisibleTo(reader),
-        ),
-      )
-      .groupBy(documents.projectId),
-  )
-  return Object.fromEntries(rows.map((row) => [row.projectId, Number(row.total)]))
 }
 
 export async function folderIsInBin(organizationId: string, folderId: string | null): Promise<boolean> {

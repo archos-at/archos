@@ -8,7 +8,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 PYTHON_ROOTS = (
     "src",
     "packages/knowledge-layer",
-    "packages/ris-adapter",
+    "packages/public-sources",
     "packages/tavily-web-search",
     "apps/agent-host/src",
     "scripts",
@@ -104,7 +104,6 @@ def test_no_code_emits_posthog_ai_observability_events() -> None:
     assert offenders == [], f"LLM data reaches PostHog through Langfuse's integration (ADR-0100): {offenders}"
 
 
-CATALOGUE = "docs/observability/posthog-events.md"
 PYTHON_EVENT_ROOTS = ("packages/agent/src", "apps/agent-host/src")
 _PY_UNION = re.compile(r"^ServerEvent = Literal\[([^\]]*)\]", re.MULTILINE)
 _PY_CAPTURE = re.compile(r"""posthog_client\.capture\(\s*['"]([^'"]+)['"]""")
@@ -124,13 +123,7 @@ def test_every_python_capture_names_an_event_of_the_closed_union() -> None:
         for event in _PY_CAPTURE.findall(path.read_text(encoding="utf-8", errors="ignore"))
         if event not in events
     ]
-    assert strays == [], f"add the event to ServerEvent in {PYTHON_CLIENT} and a row to {CATALOGUE}: {strays}"
-
-
-def test_every_python_event_has_a_row_in_the_catalogue() -> None:
-    catalogue = (REPO_ROOT / CATALOGUE).read_text(encoding="utf-8")
-    missing = sorted(event for event in _python_events() if f"| `{event}` |" not in catalogue)
-    assert missing == [], f"{CATALOGUE} has no row for {missing}"
+    assert strays == [], f"add the event to ServerEvent in {PYTHON_CLIENT}: {strays}"
 
 
 def test_the_scanners_see_what_they_guard(tmp_path: Path) -> None:

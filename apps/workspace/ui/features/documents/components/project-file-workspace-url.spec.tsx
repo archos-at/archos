@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type ReactNode } from 'react'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
@@ -7,9 +6,9 @@ import { ProjectFileWorkspace } from './project-file-workspace'
 import { FilePreviewHost } from './file-preview-host'
 import type { DocumentWireRow } from '../lib/file-item'
 import { SETTLING_POLL_MS } from '../hooks/use-settling-refresh'
-import { useProjectDocuments } from '../hooks/use-project-documents'
+import { useDocumentUpload } from '../hooks/use-document-upload'
 import { useFilePreviewStore } from '../stores/file-preview-store'
-import { findFileButton, renderWorkspace, resetPreviewStore } from './project-file-workspace.fixtures'
+import { findFileButton, inProjectFrame, renderWorkspace, resetPreviewStore } from './project-file-workspace.fixtures'
 
 const mockUploadFiles = vi.fn()
 
@@ -56,8 +55,8 @@ vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
   PdfViewerDialog: () => null,
 }))
 
-vi.mock('../hooks/use-project-documents', () => ({
-  useProjectDocuments: vi.fn().mockImplementation(() => ({
+vi.mock('../hooks/use-document-upload', () => ({
+  useDocumentUpload: vi.fn().mockImplementation(() => ({
     uploadFiles: mockUploadFiles,
     retryFile: vi.fn(),
     isUploading: false,
@@ -67,26 +66,12 @@ vi.mock('../hooks/use-project-documents', () => ({
   })),
 }))
 
-vi.mock('@/components/shell/project-section-frame', () => ({
-  ProjectSectionActions: ({ children }: { children: ReactNode }) => children,
-  ProjectSectionTabActions: () => null,
-  useSectionTabActionsSlot: () => false,
-  ProjectSectionPlace: () => null,
-  useSectionPlaceSlot: () => false,
-  useSectionToolTier: () => null,
-  SectionLevelTools: () => null,
-  useSectionNewFolder: () => null,
-  useSectionPrimaryYields: () => false,
-  useInSectionToolRow: () => false,
-}))
-
 vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({
     authRequired: true,
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -146,21 +131,6 @@ describe('ProjectFileWorkspace — an .ifc opens as a building', () => {
     expect(
       routerPush.mock.calls.some((call) => String(call[0]).includes('model=Haus-A.ifc'))
     ).toBe(false)
-  })
-
-  it('leaves every other file opening the preview dialog', async () => {
-    renderWorkspace(
-      <ProjectFileWorkspace
-        projectId="proj-1"
-        projectName="Test"
-        collectionName="test-coll"
-        showModels
-      />
-    )
-    fireEvent.click(await findFileButton(/Einreichplan\.pdf/i))
-
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
-    expect(routerReplace).not.toHaveBeenCalled()
   })
 
   it('falls back to the ordinary preview when the org has no IFC feature', async () => {
@@ -231,18 +201,12 @@ describe('ProjectFileWorkspace — folders are addressable', () => {
     searchParams = new URLSearchParams('folder=f-2')
     render()
 
-    const back = await screen.findByTestId('folder-back')
-    expect(back).toHaveTextContent('Planung')
+    const back = await screen.findByTestId('page-header-up')
+    expect(back).toHaveAccessibleName(/Planung/)
 
     fireEvent.click(back)
     const href = String(routerPush.mock.calls.at(-1)?.[0])
     expect(new URLSearchParams(href.split('?')[1]).get('folder')).toBe('f-1')
-  })
-
-  it('leaves the root with no way up, because there is nowhere to go', async () => {
-    render()
-    await screen.findByRole('button', { name: 'Open folder “Planung”' })
-    expect(screen.queryByTestId('folder-back')).not.toBeInTheDocument()
   })
 })
 
@@ -313,12 +277,9 @@ describe('ProjectFileWorkspace — the open file is on the URL', () => {
     searchParams = new URLSearchParams()
     rerender(
       <>
-        <ProjectFileWorkspace
-          projectId="proj-1"
-          projectName="Test"
-          collectionName="test-coll"
-          initialFiles={[doc]}
-        />
+        {inProjectFrame(
+          <ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" initialFiles={[doc]} />,
+        )}
         <FilePreviewHost />
       </>,
     )
@@ -364,7 +325,7 @@ describe('ProjectFileWorkspace — the open file is on the URL', () => {
     )
     await waitFor(() => expect(useFilePreviewStore.getState().file?.id).toBe('doc-eg'))
 
-    vi.mocked(useProjectDocuments).mock.calls.at(-1)?.[0]?.onComplete?.()
+    vi.mocked(useDocumentUpload).mock.calls.at(-1)?.[0]?.onComplete?.()
     await waitFor(() => expect(documentCalls).toBe(1))
 
     await waitFor(() =>
@@ -403,7 +364,7 @@ describe('ProjectFileWorkspace — the open file is on the URL', () => {
     await vi.advanceTimersByTimeAsync(SETTLING_POLL_MS)
     await waitFor(() => expect(useFilePreviewStore.getState().file?.status).toBe('completed'))
 
-    vi.mocked(useProjectDocuments).mock.calls.at(-1)?.[0]?.onComplete?.()
+    vi.mocked(useDocumentUpload).mock.calls.at(-1)?.[0]?.onComplete?.()
     await waitFor(() => expect(documentCalls).toBe(1))
     await waitFor(() => expect(screen.getAllByText('Reading').length).toBeGreaterThan(0))
 

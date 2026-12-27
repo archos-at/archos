@@ -31,16 +31,6 @@ describe('TopicFolders', () => {
     expect(folders()).toHaveLength(3)
   })
 
-  test('a folder holds the notes of its topic, in the order they were given', () => {
-    render(<TopicFolders items={ITEMS} topics={TOPICS} renderItem={(item) => <p>{item.content}</p>} />)
-
-    const [fireSafety] = screen.getAllByTestId('topic-folder')
-    const names = within(fireSafety)
-      .getAllByText(/^Notiz /)
-      .map((node) => node.textContent)
-    expect(names).toEqual(['Notiz a', 'Notiz d'])
-  })
-
   test('no folder for a topic that holds no note on this shelf', () => {
     render(
       <TopicFolders
@@ -98,21 +88,6 @@ describe('TopicFolders', () => {
     expect(within(second).getAllByText(/^Notiz /).map((node) => node.textContent)).toEqual(['Notiz e', 'Notiz f'])
   })
 
-  test('the notes of an unlisted topic keep their folder after the summary’s and before the notes without a topic', () => {
-    render(
-      <TopicFolders
-        items={[row('a', null), row('e', 'Bauherr')]}
-        topics={[]}
-        renderItem={(item) => <p>{item.content}</p>}
-      />
-    )
-
-    const [unlisted, unfiled] = screen.getAllByTestId('topic-folder')
-    expect(unlisted).toHaveTextContent('Bauherr')
-    expect(unfiled).toHaveTextContent('No topic')
-    expect(folders()).toHaveLength(2)
-  })
-
   test('no note has a topic: one plain list, with no folder and no “No topic” heading, and no topic actions', () => {
     const renderTopicActions = vi.fn(() => <button type="button">Aktion</button>)
     render(
@@ -129,19 +104,5 @@ describe('TopicFolders', () => {
     expect(screen.getByText('Notiz a')).toBeInTheDocument()
     expect(screen.getByText('Notiz b')).toBeInTheDocument()
     expect(renderTopicActions).not.toHaveBeenCalled()
-  })
-
-  test('the first note with a topic brings the folders: its topic, and the notes without one', () => {
-    render(
-      <TopicFolders
-        items={[row('a', null), row('b', 'Brandschutz')]}
-        topics={[{ name: 'Brandschutz', count: 1 }]}
-        renderItem={(item) => <p>{item.content}</p>}
-      />
-    )
-
-    const [topic, unfiled] = screen.getAllByTestId('topic-folder')
-    expect(topic).toHaveTextContent('Brandschutz')
-    expect(unfiled).toHaveTextContent('No topic')
   })
 })

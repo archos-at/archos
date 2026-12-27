@@ -4,8 +4,7 @@
  * Which edition applied, against a REAL Postgres (migration 0206, ADR-0171),
  * every office read through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/base-knowledge/time/time.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/time/time.integration.spec.ts
  *
  * The platform records are seeded the only way they can be (migration 0205):
  * through a change request, reviewed, approved and released to stable. The

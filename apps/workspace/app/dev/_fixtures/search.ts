@@ -18,6 +18,7 @@ function doc(partial: Partial<DocumentHit> & Pick<DocumentHit, 'id' | 'name'>): 
     folderPath: 'Einreichung',
     status: 'success',
     contentType: 'application/pdf',
+    isPage: false,
     uploadedAt: '2026-10-20T08:12:00.000Z',
     uploadedBy: 'user_lena',
     documentType: 'submission_drawing',
@@ -145,6 +146,39 @@ export const SEARCH_FIXTURE_RESPONSE: SearchResponse = {
       totalIsLowerBound: false,
       nextCursor: null,
     },
+    decision: {
+      hits: [
+        {
+          kind: 'decision',
+          id: 'd1000000-0000-4000-8000-000000000001',
+          projectId: PROJECT_LAKE_TOWN,
+          projectName: 'Wohnhaus Seestadt Baufeld J7',
+          number: 12,
+          statement: 'Stiege 2 bekommt einen eigenen Ausgang in den Hof',
+          standing: 'confirmed',
+          folder: 'Brandschutz',
+          appliesTo: null,
+          day: '2026-10-20',
+          excerpt: null,
+        },
+        {
+          kind: 'decision',
+          id: 'd1000000-0000-4000-8000-000000000002',
+          projectId: PROJECT_LAKE_TOWN,
+          projectName: 'Wohnhaus Seestadt Baufeld J7',
+          number: 15,
+          statement: 'Fluchtweg im Erdgeschoß führt durch das Foyer',
+          standing: 'unconfirmed',
+          folder: 'Brandschutz',
+          appliesTo: 'Haus B',
+          day: '2026-10-24',
+          excerpt: null,
+        },
+      ],
+      total: 2,
+      totalIsLowerBound: false,
+      nextCursor: null,
+    },
     folder: {
       hits: [
         {
@@ -166,6 +200,7 @@ export const SEARCH_FIXTURE_RESPONSE: SearchResponse = {
       hits: [
         {
           kind: 'conversation',
+          excerpt: null,
           id: 'c0000000-0000-4000-8000-000000000001',
           title: 'Fluchtweglängen nach OIB-RL 2 für GK 4',
           projectId: PROJECT_LAKE_TOWN,
@@ -219,7 +254,8 @@ export const SEARCH_FIXTURE_RESPONSE: SearchResponse = {
     ],
   },
   setAside: {},
-  unread: 3,
+  withoutDetails: 3,
+  stillReading: 0,
   building: ['office_shelf'],
   contentPartial: false,
 }

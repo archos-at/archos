@@ -43,7 +43,6 @@ export interface ViewerSheetProps {
   placement?: 'bottom' | 'side'
   children: ReactNode
   footer?: ReactNode
-  bodyClassName?: string
   className?: string
 }
 
@@ -56,7 +55,6 @@ export function ViewerSheet({
   placement = 'bottom',
   children,
   footer,
-  bodyClassName,
   className,
 }: ViewerSheetProps): JSX.Element {
   if (placement === 'side') {
@@ -67,7 +65,6 @@ export function ViewerSheet({
         closeLabel={closeLabel}
         onClose={onClose}
         footer={footer}
-        bodyClassName={bodyClassName}
         className={cn('w-[min(20rem,42vw)]', className)}
       >
         {children}
@@ -82,7 +79,6 @@ export function ViewerSheet({
       onClose={onClose}
       collapse={collapse}
       footer={footer}
-      bodyClassName={bodyClassName}
       className={className}
     >
       {children}
@@ -98,7 +94,6 @@ function BottomSheet({
   collapse,
   children,
   footer,
-  bodyClassName,
   className,
 }: Omit<ViewerSheetProps, 'placement'>): JSX.Element {
   const snap = collapse?.snap
@@ -178,7 +173,7 @@ function BottomSheet({
               }
               collapse.onSnapChange(expanded ? 'peek' : 'full')
             }}
-            className="focus-visible:ring-ring/60 min-h-11 min-w-0 flex-1 touch-none px-3 pb-2 pt-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+            className="focus-visible:ring-ring/60 min-h-11 min-w-0 flex-1 touch-none px-3 pb-2 pt-2 text-left focus-visible:ring-2 focus-visible:ring-inset"
             {...handleProps}
           >
             {bar}
@@ -209,10 +204,7 @@ function BottomSheet({
       <ViewerSectionBody
         id={bodyId}
         hidden={!expanded}
-        className={cn(
-          'border-border min-h-0 flex-1 overflow-y-auto overscroll-contain border-t',
-          bodyClassName
-        )}
+        className="border-border min-h-0 flex-1 overflow-y-auto overscroll-contain border-t"
       >
         {children}
       </ViewerSectionBody>

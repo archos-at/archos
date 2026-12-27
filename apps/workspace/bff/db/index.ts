@@ -1,6 +1,8 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { namingTransactionFailures } from "../../workers/database-unavailable.js";
+import { bindingJavaScriptValues } from "../../workers/driver-values.js";
+import { committing } from "./after-commit";
 import {
   MissingTenantContextError,
   ORGANIZATION_SETTING,
@@ -89,13 +91,17 @@ function tenantScopedClient(base: ReturnType<typeof postgres>): ReturnType<typeo
             const requestedAt = performance.now();
             started[key] ??= target.begin(async (connection) => {
               reportSlotWait(performance.now() - requestedAt);
-              await applyContext(connection, context);
+              // The context starts first and so arrives first; the statement leaves with it instead of
+              // a round trip later. A context Postgres refuses aborts the transaction, so the
+              // statement behind it fails too and never runs without its tenant.
+              const applied = connection.unsafe(contextStatement(context)).execute();
               const pending = connection.unsafe(
                 query,
                 params as never,
                 options as never,
               ) as unknown as PendingQuery<unknown>;
-              return positional ? await pending.values() : await pending;
+              const [, rows] = await Promise.all([applied, positional ? pending.values() : pending]);
+              return rows;
             }) as Promise<unknown>;
             return started[key];
           };
@@ -113,11 +119,13 @@ function tenantScopedClient(base: ReturnType<typeof postgres>): ReturnType<typeo
           const context = getTenantContext();
           if (!context) return Promise.reject(new MissingTenantContextError());
           const requestedAt = performance.now();
-          return target.begin(async (connection) => {
-            reportSlotWait(performance.now() - requestedAt);
-            await applyContext(connection, context);
-            return fn(connection);
-          });
+          return committing((inside) =>
+            target.begin(async (connection) => {
+              reportSlotWait(performance.now() - requestedAt);
+              await applyContext(connection, context);
+              return inside(() => fn(connection));
+            }) as Promise<unknown>,
+          );
         };
       }
 
@@ -151,7 +159,11 @@ export function createDb() {
   const connectionString = process.env.APP_DATABASE_URL;
 
   if (!connectionString) {
-    throw new Error("APP_DATABASE_URL is not defined");
+    throw new Error(
+      "APP_DATABASE_URL is not defined, so this query has no database. In a spec, mock the module in this stack " +
+        "that asked: a project document's folder decision with openFolderAccessModule, a conversation's readers " +
+        "with openRestrictedUse (both in tests/test-utils), anything else by its repository.",
+    );
   }
 
   client = namingTransactionFailures(
@@ -163,6 +175,7 @@ export function createDb() {
     }),
   );
   dbInstance = drizzle(tenantScopedClient(client));
+  bindingJavaScriptValues(client);
 
   return dbInstance;
 }

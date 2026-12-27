@@ -1,7 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { act, fireEvent, render, screen, waitFor } from '@/test-utils'
-import { takeLastUndo } from '../../../lib/last-undo'
 import { measureResponseSchema, type TapeCount } from '@/lib/drawing-tape/wire'
 import { CountFindings, countFindingMarks } from './count-findings'
 
@@ -31,6 +30,10 @@ const choose = async (finding: string) => {
   await user.click(await screen.findByTestId(`measure-count-findings-${finding}`))
   return user
 }
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('findings from a count', () => {
   it('raises no finding on the example boxed in the legend', () => {
@@ -86,17 +89,22 @@ describe('findings from a count', () => {
     ])
   })
 
-  it('sends nothing when the person undoes in time, by the button or by Ctrl+Z', async () => {
+  it('sends nothing when the person undoes in time, by the button or by Ctrl+Z inside the review dialog', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const onCreate = vi.fn(async () => [])
-    render(<CountFindings boxes={COUNT.boxes} page={1} name="" onCreate={onCreate} undoMs={200} />)
+    render(
+      <div role="dialog">
+        <CountFindings boxes={COUNT.boxes} page={1} name="" onCreate={onCreate} undoMs={60_000} />
+      </div>
+    )
 
     const user = await choose('met')
     await user.click(screen.getByTestId('measure-count-findings-undo'))
     expect(screen.getByTestId('measure-count-findings-undone')).toBeInTheDocument()
 
     await choose('undecidable')
-    takeLastUndo()?.()
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    fireEvent.keyDown(screen.getByTestId('measure-count-findings-held'), { key: 'z', ctrlKey: true })
+    await act(() => vi.advanceTimersByTimeAsync(120_000))
     expect(onCreate).not.toHaveBeenCalled()
   })
 

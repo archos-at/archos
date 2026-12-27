@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { createMachine, initialTransition, transition } from 'xstate'
 import { defineLifecycle, type Lifecycle } from './define-lifecycle'

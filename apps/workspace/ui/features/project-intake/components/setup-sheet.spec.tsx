@@ -1,29 +1,34 @@
 import { act, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { INTAKE_COMPLETED, INTAKE_READY } from '@/app/dev/_fixtures/project-intake'
-import { ProjectIntakeRequestError, type ProjectIntakeClient } from '@/lib/project-intake/client'
+import { INTAKE_COMPLETED, INTAKE_READING, INTAKE_READY } from '@/app/dev/_fixtures/project-intake'
+import { RequestError } from '@/lib/api/json-client'
+import type { ProjectIntakeClient } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
+import { useChatStore } from '@/features/chat/store'
 import { useSetupProgressStore } from '@/components/shell/setup-progress'
 import type { IntakeSetupSessionProps } from './intake-setup'
-import { ProjectSetupSheet } from './setup-sheet'
+import { ProjectSetupWindow } from './setup-sheet'
 
-const address = vi.hoisted(() => ({ search: '', replace: vi.fn() }))
+const address = vi.hoisted(() => ({ search: '', pathname: '/app/projects/p1/files', replace: vi.fn() }))
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: address.replace, push: vi.fn() }),
-  usePathname: () => '/app/projects/p1/files',
+  usePathname: () => address.pathname,
   useSearchParams: () => new URLSearchParams(address.search),
 }))
 vi.mock('./intake-setup', () => ({
   NoIntakeSetup: () => <p>no intake</p>,
-  IntakeSetupSession: ({ onStepShown, onLeave }: IntakeSetupSessionProps) => (
+  IntakeSetupSession: ({ onStepShown, onLeave, onAsk }: IntakeSetupSessionProps) => (
     <section data-testid="setup-session">
       <button type="button" onClick={() => onStepShown?.('profile')}>
         show profile
       </button>
       <button type="button" onClick={onLeave}>
         leave
+      </button>
+      <button type="button" onClick={() => onAsk?.('Was fehlt?')}>
+        ask
       </button>
     </section>
   ),
@@ -39,7 +44,7 @@ const client = {
 }
 
 const sheet = (setupOpen = true) => (
-  <ProjectSetupSheet
+  <ProjectSetupWindow
       projectId="p1"
       projectName="Haus am See"
       collectionName="proj_1"
@@ -56,22 +61,23 @@ function mount(setupOpen = true) {
 beforeEach(() => {
   vi.clearAllMocks()
   address.search = ''
-  useSetupProgressStore.setState({ shown: null })
+  address.pathname = '/app/projects/p1/files'
+  useSetupProgressStore.setState({ published: {} })
   client.get.mockResolvedValue(INTAKE_READY)
   client.saveStep.mockImplementation(async (_project, step) => step)
 })
 
-describe('ProjectSetupSheet', () => {
+describe('ProjectSetupWindow', () => {
   it('stays closed without `?setup`, and publishes where an open setup stands for the sidebar and the chat', async () => {
     mount()
-    await waitFor(() => expect(useSetupProgressStore.getState().shown?.progress.step).toBe('questions'))
+    await waitFor(() => expect(useSetupProgressStore.getState().published.p1).toMatchObject({ step: 'questions' }))
     expect(screen.queryByTestId('setup-session')).toBeNull()
   })
 
   it('resumes on the step the project was left on', async () => {
-    client.get.mockResolvedValue({ ...INTAKE_READY, setupStep: 'filing' } satisfies IntakeView)
+    client.get.mockResolvedValue({ ...INTAKE_READY, mode: 'closing', setupStep: 'filing' } satisfies IntakeView)
     mount()
-    await waitFor(() => expect(useSetupProgressStore.getState().shown?.progress.step).toBe('filing'))
+    await waitFor(() => expect(useSetupProgressStore.getState().published.p1?.step).toBe('filing'))
   })
 
   it('opens over the page on `?setup`, keeps each step it shows, and closes back to the page', async () => {
@@ -81,10 +87,33 @@ describe('ProjectSetupSheet', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'show profile' }))
     expect(client.saveStep).toHaveBeenCalledWith('p1', 'profile')
-    expect(useSetupProgressStore.getState().shown?.progress.step).toBe('profile')
+    expect(useSetupProgressStore.getState().published.p1?.step).toBe('profile')
 
     await userEvent.click(screen.getByRole('button', { name: 'leave' }))
     expect(address.replace).toHaveBeenCalledWith('/app/projects/p1/files?folder=f1', { scroll: false })
+  })
+
+  it.each<[string, IntakeView]>([
+    ['the files are read', INTAKE_READY],
+    ['files are still being read', INTAKE_READING],
+  ])('waits in the sidebar when it is left while %s: closing finishes nothing', async (_, view) => {
+    client.get.mockResolvedValue(view)
+    address.search = 'setup=reading'
+    mount()
+    await userEvent.click(await screen.findByRole('button', { name: 'leave' }))
+    expect(address.replace).toHaveBeenCalledWith('/app/projects/p1/files', { scroll: false })
+    expect(client.complete).not.toHaveBeenCalled()
+    expect(useSetupProgressStore.getState().published.p1).not.toBeNull()
+  })
+
+  it('hands the question to the chat once the window is closed', async () => {
+    address.search = 'setup=reading'
+    address.pathname = '/app/projects/p1/chat'
+    const { rerender } = mount()
+    await userEvent.click(await screen.findByRole('button', { name: 'ask' }))
+    address.search = ''
+    rerender(sheet())
+    await waitFor(() => expect(useChatStore.getState().composerPrefill).toEqual({ text: 'Was fehlt?', send: true }))
   })
 
   it('writes the kept step into an address that only asks to resume', async () => {
@@ -109,17 +138,18 @@ describe('ProjectSetupSheet', () => {
     const { unmount } = mount()
     await waitFor(() => expect(client.get).toHaveBeenCalled())
     await act(async () => undefined)
-    expect(useSetupProgressStore.getState().shown).toBeNull()
+    expect(useSetupProgressStore.getState().published.p1).toBeNull()
     unmount()
 
     client.get.mockClear()
     mount(false)
     await act(async () => undefined)
     expect(client.get).not.toHaveBeenCalled()
+    expect(useSetupProgressStore.getState().published.p1).toBeNull()
   })
 
   it('offers another try after a failed load, and shows the setup once it loads', async () => {
-    client.get.mockRejectedValueOnce(new ProjectIntakeRequestError(500, 'INTERNAL', 'down'))
+    client.get.mockRejectedValueOnce(new RequestError(500, 'INTERNAL', 'down'))
     address.search = 'setup=questions'
     mount()
     await userEvent.click(await screen.findByRole('button', { name: /try again|retry/i }))
@@ -128,11 +158,11 @@ describe('ProjectSetupSheet', () => {
   })
 
   it('loads again when the sheet is opened after a failed load, without a reload of the page', async () => {
-    client.get.mockRejectedValueOnce(new ProjectIntakeRequestError(500, 'INTERNAL', 'down'))
+    client.get.mockRejectedValueOnce(new RequestError(500, 'INTERNAL', 'down'))
     const { rerender } = mount()
     await waitFor(() => expect(client.get).toHaveBeenCalledTimes(1))
     await act(async () => undefined)
-    expect(useSetupProgressStore.getState().shown).toBeNull()
+    expect(useSetupProgressStore.getState().published.p1).toBeUndefined()
 
     address.search = 'setup=resume'
     rerender(sheet())
@@ -141,7 +171,7 @@ describe('ProjectSetupSheet', () => {
   })
 
   it('finds an intake started after it first found none, the next time the sheet opens', async () => {
-    client.get.mockRejectedValueOnce(new ProjectIntakeRequestError(404, 'NOT_FOUND', 'none'))
+    client.get.mockRejectedValueOnce(new RequestError(404, 'NOT_FOUND', 'none'))
     address.search = 'setup=resume'
     const { rerender } = mount()
     expect(await screen.findByText('no intake')).toBeInTheDocument()
@@ -152,12 +182,5 @@ describe('ProjectSetupSheet', () => {
     rerender(sheet())
     expect(await screen.findByTestId('setup-session')).toBeInTheDocument()
     expect(client.get).toHaveBeenCalledTimes(2)
-  })
-
-  it('says a project without an intake has none', async () => {
-    client.get.mockRejectedValue(new ProjectIntakeRequestError(404, 'NOT_FOUND', 'none'))
-    address.search = 'setup=resume'
-    mount()
-    expect(await screen.findByText('no intake')).toBeInTheDocument()
   })
 })

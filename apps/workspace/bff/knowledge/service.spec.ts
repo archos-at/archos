@@ -193,6 +193,12 @@ describe('withdrawCorpusFile', () => {
     await expect(withdrawCorpusFile('rolled-back.pdf')).rejects.toBeInstanceOf(UpstreamError)
   })
 
+  it('names an unreachable backend as such', async () => {
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'))
+
+    await expect(withdrawCorpusFile('rolled-back.pdf')).rejects.toBeInstanceOf(UpstreamError)
+  })
+
   it('takes a file with no chunks as withdrawn once its row is, and a 404 as a backend that wrote nothing', async () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ released: false, chunks: 0 }), { status: 200 }))
     await expect(withdrawCorpusFile('rolled-back.pdf')).resolves.toBeUndefined()

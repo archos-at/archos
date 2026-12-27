@@ -1,7 +1,8 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
 import type { InboxItemView } from '@/lib/inbox/types'
-import { isOpenRequest } from './inbox-queue'
+import { isOpenRequest, outlastsDone } from './inbox-queue'
 
 const row = (id: string, overrides: Partial<InboxItemView> = {}): InboxItemView => ({
   id,
@@ -35,5 +36,13 @@ describe('isOpenRequest', () => {
     expect(isOpenRequest(row('a', { state: 'resolved' }))).toBe(false)
     expect(isOpenRequest(row('a', { state: 'inert' }))).toBe(false)
     expect(isOpenRequest(row('a', { archived: true }))).toBe(false)
+  })
+})
+
+describe('outlastsDone', () => {
+  it('is a request somebody goes on waiting for, not a mention the reader only puts away', () => {
+    expect(outlastsDone(row('a'))).toBe(true)
+    expect(outlastsDone(row('a', { type: 'document.mentioned' }))).toBe(false)
+    expect(outlastsDone(row('a', { state: 'resolved' }))).toBe(false)
   })
 })

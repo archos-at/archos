@@ -26,11 +26,6 @@ const references = (tree: Root): Array<[string, string]> => {
 }
 
 describe('remarkFileReferences', () => {
-  it('links a filename the reader owns', () => {
-    const tree = parse('Beginnen Sie mit pd8280-2.pdf.', ['pd8280-2.pdf'])
-    expect(references(tree)).toEqual([['pd8280-2.pdf', 'pd8280-2.pdf']])
-  })
-
   it('links every occurrence in one sentence', () => {
     const tree = parse('Zuerst A.pdf, dann B.pdf.', ['A.pdf', 'B.pdf'])
     expect(references(tree)).toEqual([

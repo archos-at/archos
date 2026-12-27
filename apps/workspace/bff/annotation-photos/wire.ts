@@ -50,5 +50,11 @@ export const annotationPhotoQuerySchema = z.object({
 export const annotationPhotosPath = (documentId: string): string =>
   `/api/documents/${encodeURIComponent(documentId)}/annotations/photos`
 
+const photoPath = (photos: string, photoId: string, size?: PhotoSize): string =>
+  `${photos}/${encodeURIComponent(photoId)}${size === 'thumbnail' ? '?size=thumbnail' : ''}`
+
 export const annotationPhotoPath = (documentId: string, photoId: string, size?: PhotoSize): string =>
-  `${annotationPhotosPath(documentId)}/${encodeURIComponent(photoId)}${size === 'thumbnail' ? '?size=thumbnail' : ''}`
+  photoPath(annotationPhotosPath(documentId), photoId, size)
+
+/** What an `<img>` on a guest's page asks: the page's own fetch table never sees that request. */
+export const guestPhotoPath = (photoId: string, size?: PhotoSize): string => photoPath('/api/guest/review/photos', photoId, size)

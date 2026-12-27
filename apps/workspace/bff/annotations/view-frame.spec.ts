@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { cameraSchema } from './viewpoint-wire'
 import { FRAME_FIELD_OF_VIEW_DEGREES, frameBox, showsBox, unionBox } from './view-frame'

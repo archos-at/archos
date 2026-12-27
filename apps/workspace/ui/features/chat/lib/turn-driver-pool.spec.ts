@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { initialTurnView, type TurnView } from '@/lib/turns/turn-fold'
 import type { TurnDriver } from './turn-driver'
@@ -16,6 +17,7 @@ const setup = () => {
         close: vi.fn(),
         busy: () => busy.has(conversationId),
         ask: vi.fn(),
+        reply: vi.fn(),
         deliver: vi.fn(),
         cancel: vi.fn(),
         steer: vi.fn(() => true),

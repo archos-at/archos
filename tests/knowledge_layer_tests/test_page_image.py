@@ -51,7 +51,7 @@ async def test_a_page_is_the_picture_the_file_service_draws_at_the_wanted_long_s
     (asked,) = service.asked
     assert (asked.route, asked.path) == (PICTURE, f"/v1/files/{FILE_ID}/pages/2/picture")
     assert asked.query == {"long_side": "400"}
-    assert asked.headers["x-organization-id"] == "org-1"
+    assert asked.organization == "org-1"
     assert service.off_contract == []
 
 
@@ -123,4 +123,4 @@ async def test_the_office_is_the_turns_when_no_route_names_one(service, monkeypa
 
     await page_image.load_page_jpeg(COLLECTION, "Grundriss.pdf", 1)
 
-    assert [asked.headers["x-organization-id"] for asked in service.asked] == [ORGANISATION]
+    assert [asked.organization for asked in service.asked] == [ORGANISATION]

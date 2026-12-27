@@ -202,6 +202,24 @@ describe('FeedbackThreadsDialog: one thread', () => {
     expect(await screen.findByText('Still there?')).toBeInTheDocument()
   })
 
+  test('a second reply stays on screen when the answer to it lists only the first', async () => {
+    const user = userEvent.setup()
+    const mine = (content: string) => ({ id: content, author: 'reporter' as const, authorName: null, content, createdAt: '2026-11-20T10:00:00.000Z' })
+    const reply = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true as const, thread: THREAD })
+      .mockResolvedValueOnce({ ok: true as const, thread: { ...THREAD, messages: [...THREAD.messages, mine('First reply')] } })
+    render(<FeedbackThreadsDialog open onOpenChange={vi.fn()} api={fakeApi({ reply })} initialReportId={REPORT.id} />)
+
+    await user.type(await screen.findByTestId('feedback-reply-input'), 'First reply{Control>}{Enter}{/Control}')
+    expect(await screen.findByText('First reply')).toBeInTheDocument()
+    await user.type(screen.getByTestId('feedback-reply-input'), 'Second reply{Control>}{Enter}{/Control}')
+    await waitFor(() => expect(reply).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.getByTestId('feedback-reply-input')).toHaveValue(''))
+    expect(screen.getAllByText('First reply')).toHaveLength(1)
+    expect(screen.getByText('Second reply')).toBeInTheDocument()
+  })
+
   test('keeps the draft and says so when the reply could not be sent', async () => {
     const user = userEvent.setup()
     const api = fakeApi({ reply: vi.fn(async () => ({ ok: false as const, reason: 'failed' as const })) })
@@ -255,23 +273,6 @@ describe('FeedbackThreadsDialog: a modal with two panes', () => {
 
     expect(await screen.findByTestId(`feedback-thread-${REPORT.id}`)).toHaveAttribute('aria-current', 'true')
     expect(screen.getByTestId(`feedback-thread-${DONE.id}`)).not.toHaveAttribute('aria-current')
-  })
-
-  test('below md one pane shows at a time, and back returns to the list', async () => {
-    const user = userEvent.setup()
-    render(<FeedbackThreadsDialog open onOpenChange={vi.fn()} api={fakeApi()} />)
-
-    await screen.findByTestId('feedback-group-active')
-    expect(screen.getByTestId('feedback-detail-pane').className).toMatch(/max-md:hidden/)
-    expect(screen.getByTestId('feedback-list-pane').className).not.toMatch(/max-md:hidden/)
-
-    await user.click(screen.getByTestId(`feedback-thread-${REPORT.id}`))
-    await screen.findByText('Since when does it happen?')
-    expect(screen.getByTestId('feedback-list-pane').className).toMatch(/max-md:hidden/)
-
-    await user.click(screen.getByTestId('feedback-pane-back'))
-    expect(screen.queryByText('Since when does it happen?')).not.toBeInTheDocument()
-    expect(screen.getByTestId('feedback-list-pane').className).not.toMatch(/max-md:hidden/)
   })
 })
 

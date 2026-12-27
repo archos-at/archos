@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { changeWords, factsWords, wordedRegions } from './revision-change-words'
 

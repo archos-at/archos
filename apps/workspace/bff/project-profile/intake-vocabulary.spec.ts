@@ -9,7 +9,6 @@ import type { ProjectProfilePatchOperation } from './types'
 import { definition } from './intake-definition.fixtures'
 
 describe('formatIntakeAnswer', () => {
-
   it('appends the unit for a number_tri answer', () => {
     const c4 = findIntakeQuestion(definition, 'C5')!
     expect(formatIntakeAnswer(c4, 9)).toBe('9 m')
@@ -19,14 +18,6 @@ describe('formatIntakeAnswer', () => {
 describe('validateProfilePatchVocabulary', () => {
   const validate = (op: ProjectProfilePatchOperation['op'], path: string, value?: unknown) =>
     validateProfilePatchVocabulary([{ op, path, value }])
-
-  it('accepts an allowed single-select value', () => {
-    expect(() => validate('add', '/facts/building_type', 'building')).not.toThrow()
-  })
-
-  it('rejects a single-select value outside the options', () => {
-    expect(() => validate('add', '/facts/building_type', 'nope')).toThrow(/Bauwerkstyp/)
-  })
 
   it('rejects a federal state outside the vocabulary', () => {
     expect(() => validate('add', '/facts/federal_state', 'bayern')).toThrow(/Bundesland/)

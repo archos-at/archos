@@ -14,6 +14,13 @@ const rowKinds = (): (string | null)[] =>
   screen.getAllByTestId('document-version-diff-row').map((row) => row.getAttribute('data-kind'))
 
 describe('DocumentVersionDiff', () => {
+  it('does not call two texts identical when only their beginnings were compared', () => {
+    render(<DocumentVersionDiff from={{ versionNumber: 1, content: 'eins\n' }} to={{ versionNumber: 2, content: 'eins\n' }} startsOnly />)
+
+    expect(screen.getByTestId('document-version-diff-identical')).toHaveTextContent('The compared beginnings are identical.')
+    expect(screen.getByTestId('document-version-diff-starts-only')).toBeInTheDocument()
+  })
+
   it('marks a replaced line as one removal and one addition, in reading order', () => {
     renderDiff('Gebäudeklasse 4\n', 'Gebäudeklasse 5\n')
 

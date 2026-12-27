@@ -4,7 +4,7 @@ import importlib.util
 from pathlib import Path
 
 _SPEC = importlib.util.spec_from_file_location(
-    "check_ci_filter_reads", Path(__file__).resolve().parents[1] / "scripts" / "check_ci_filter_reads.py"
+    "check_ci_filter_reads", Path(__file__).resolve().parents[1] / "ci" / "checks" / "check_ci_filter_reads.py"
 )
 assert _SPEC and _SPEC.loader
 reads = importlib.util.module_from_spec(_SPEC)
@@ -15,7 +15,7 @@ def test_every_file_a_test_reads_is_in_its_tiers_filter_and_no_more():
     absent, stale = reads.drift()
     listed = [f"{tier} lacks {path} (read by {test})" for tier, paths in absent.items() for path, test in paths.items()]
     listed += [f"{tier} still lists {path}" for tier, paths in stale.items() for path in paths]
-    assert listed == [], "run `python scripts/check_ci_filter_reads.py --fix`"
+    assert listed == [], "run `python ci/checks/check_ci_filter_reads.py --fix`"
 
 
 def test_python_chains_skip_comments_and_docstrings():

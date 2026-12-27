@@ -17,6 +17,7 @@ export function useRouteFocus(targetId = 'main-content'): void {
     const target = document.getElementById(targetId)
     if (!target) return
     if (target.contains(document.activeElement)) return
+    if (document.activeElement?.hasAttribute('data-waiting-text')) return
 
     target.focus({ preventScroll: true })
   }, [pathname, targetId])

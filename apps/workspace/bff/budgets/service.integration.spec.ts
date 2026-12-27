@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 
@@ -181,8 +182,34 @@ describe.skipIf(!url)('budgets service against live Postgres', () => {
     )
   })
 
+  it.each([
+    { scope: 'organization' as const, subjectId: null },
+    { scope: 'member' as const, subjectId: 'user_1' },
+    { scope: 'project' as const, subjectId: 'project_1' },
+  ])('keeps one $scope limit per unit, so a new one leaves the other unit’s standing', async ({ scope, subjectId }) => {
+    const { findActivePolicy, insertPolicySuperseding } = await import('./repository')
+    const org = `org_unit_${scope}_${Date.now()}`
+    const save = (unit: 'credit' | 'token', monthlyLimit: string) =>
+      insertPolicySuperseding({ organizationId: org, scope, subjectId, unit, dailyLimit: null, monthlyLimit, createdBy: 'admin_1', note: null })
+    const holds = async (unit: 'credit' | 'token') => (await findActivePolicy(org, scope, subjectId, unit))?.id
+
+    await inTenant(org, async () => {
+      const credits = await save('credit', '500')
+      const tokens = await save('token', '100000')
+      expect(tokens.supersedesId).toBeNull()
+      expect(await holds('credit')).toBe(credits.id)
+      expect(await holds('token')).toBe(tokens.id)
+
+      const raised = await save('credit', '700')
+      expect(raised.supersedesId).toBe(credits.id)
+      expect(await holds('credit')).toBe(raised.id)
+      expect(await holds('token')).toBe(tokens.id)
+    })
+  })
+
   it('books voice dictation at its real cost, bills nobody and leaves every budget alone', async () => {
-    const { getSpendSummary, getSpendTotals, recordUsageEvents } = await import('./service')
+    const { getDailySpendTrend, getSpendSummary, getSpendTotals, recordUsageEvents } = await import('./service')
+    const { consumed } = await import('./spend-windows')
     const org = `org_dictation_${Date.now()}`
     const dictation = {
       organizationId: org,
@@ -218,6 +245,11 @@ describe.skipIf(!url)('budgets service against live Postgres', () => {
       const totals = await getSpendTotals(org, { userId: 'user_1' })
       expect(totals.month.events).toBe(0)
       expect(totals.month.tokens).toBe(0)
+      for (const window of ['day', 'month'] as const) {
+        expect(consumed(summary[window], 'token')).toBe(consumed(totals[window], 'token'))
+      }
+      const trend = await getDailySpendTrend({ organizationId: org, days: 1 })
+      expect(trend.map((day) => consumed(day, 'token'))).toEqual([0])
     })
 
     const { getDb } = await import('@/lib/db')

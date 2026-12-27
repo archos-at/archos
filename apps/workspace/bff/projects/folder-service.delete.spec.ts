@@ -19,14 +19,9 @@ vi.mock('./folder-bin', () => ({
     purgeAfter: new Date('2026-10-20T03:00:00Z'),
   })),
 }))
-vi.mock('@/lib/documents/shelf-folders', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/documents/shelf-folders')>()),
-  deleteShelfFolder: vi.fn(async () => ({ ok: true, result: { documentsMoved: 0, foldersMoved: 0 } })),
-}))
 
 const { deleteProjectFolder } = await import('./folder-service')
 const { moveFolderToBin } = await import('./folder-bin')
-const { deleteShelfFolder } = await import('@/lib/documents/shelf-folders')
 
 const session = { userId: 'user-1', organizationId: 'org-1', roles: [], permissions: [] } as unknown as AuthorizedSession
 
@@ -40,19 +35,5 @@ describe('deleteProjectFolder', () => {
 
     expect(moveFolderToBin).toHaveBeenCalledWith(session, { shelf: { kind: 'project', projectId: 'proj-1' }, folderId: 'f-1' }, request)
     expect(result).toEqual({ documentsBinned: 2, foldersBinned: 1, purgeAfter: new Date('2026-10-20T03:00:00Z') })
-  })
-
-  it('never re-files the contents into the parent: the shelf delete is the office shelf’s', async () => {
-    await deleteProjectFolder({ projectId: 'proj-1', folderId: 'f-1' }, session)
-
-    expect(deleteShelfFolder).not.toHaveBeenCalled()
-  })
-
-  it('passes a refusal of the bin through unchanged (a protected subtree, a missing folder)', async () => {
-    const refusal = Object.assign(new Error('This folder holds content you may not delete.'), { status: 403 })
-    vi.mocked(moveFolderToBin).mockRejectedValueOnce(refusal)
-
-    await expect(deleteProjectFolder({ projectId: 'proj-1', folderId: 'f-1' }, session)).rejects.toBe(refusal)
-    expect(deleteShelfFolder).not.toHaveBeenCalled()
   })
 })

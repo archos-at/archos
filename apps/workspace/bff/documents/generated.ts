@@ -101,16 +101,6 @@ export interface FiledGeneratedDocument {
 
 export { GENERATED_DOCUMENT_FOLDER_NAME }
 
-export interface GeneratedDocumentDestination {
-  folderName: string
-}
-
-export function resolveGeneratedDocumentDestination(
-  _producer: GeneratedDocumentProducer,
-): GeneratedDocumentDestination {
-  return { folderName: GENERATED_DOCUMENT_FOLDER_NAME }
-}
-
 const EXTENSION_BY_CONTENT_TYPE: Readonly<Record<string, string>> = {
   ...Object.fromEntries(Object.entries(AGENT_FILE_TYPES).map(([type, { extension }]) => [type, extension])),
   'text/markdown': 'md',
@@ -181,19 +171,14 @@ export async function fileGeneratedDocument(
   const chosen = input.folderId === undefined ? undefined : await chosenFolder(session, projectId, input.folderId)
   const existingDestination =
     chosen === undefined
-      ? await findRootProjectFolderByName(
-          projectId,
-          resolveGeneratedDocumentDestination(producer).folderName,
-          session.organizationId,
-        )
+      ? await findRootProjectFolderByName(projectId, GENERATED_DOCUMENT_FOLDER_NAME, session.organizationId)
       : chosen
   if (origin) {
-    const destination = existingDestination
     await requireMayFileFrom(origin, {
       organizationId: session.organizationId,
       projectId,
       projectCollection: project.collectionName,
-      folderId: destination?.id ?? null,
+      folderId: existingDestination?.id ?? null,
     })
   }
 
@@ -204,7 +189,7 @@ export async function fileGeneratedDocument(
     throw new UnmarkedRenderingError(producer, rendered.contentType)
   }
 
-  const folder = chosen === undefined ? await defaultDestination(session, projectId, producer, existingDestination) : chosen
+  const folder = chosen === undefined ? await defaultDestination(session, projectId, existingDestination) : chosen
 
   const documentId = crypto.randomUUID()
   const storedName = input.filename ?? generatedFilename(title, rendered.contentType, new Date())
@@ -290,11 +275,9 @@ export async function fileGeneratedDocument(
 async function defaultDestination(
   session: AuthorizedSession,
   projectId: string,
-  producer: GeneratedDocumentProducer,
   checked: ChosenFolder,
 ): Promise<FolderRow> {
-  const destination = resolveGeneratedDocumentDestination(producer)
-  const folder = await getOrCreateProjectFolderByName(projectId, destination.folderName, session.organizationId)
+  const folder = await getOrCreateProjectFolderByName(projectId, GENERATED_DOCUMENT_FOLDER_NAME, session.organizationId)
   if (folder.id !== checked?.id) await requireFolderWrite(session, projectId, [folder.id])
   return folder
 }

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Activity } from 'react'
 import { render, renderHook } from '@/test-utils'
 import type { FileItem } from '../file-types'
+import { useFilePreviewStore } from '../stores/file-preview-store'
 import { useDocParamSync } from './use-preview-channel'
 
 const replace = vi.fn()
@@ -98,5 +99,49 @@ describe('a document a chat holds parked', () => {
     renderHook(() => useDocParamSync({ openId: 'd1', parkedId: null, files: [FILE], onUrlOpen: vi.fn(), onUrlShow, onUrlClose: vi.fn() }))
 
     expect(onUrlShow).not.toHaveBeenCalled()
+  })
+})
+
+describe('stepping from file to file', () => {
+  const FILES = ['d1', 'd2', 'd3'].map((id) => ({ id }) as FileItem)
+  const onUrlOpen = vi.fn()
+  const renderAt = (openId: string | null) => {
+    currentSearch = `doc=${openId}`
+    return renderHook(
+      (props: { openId: string | null }) =>
+        useDocParamSync({ openId: props.openId, parkedId: null, files: FILES, onUrlOpen, onUrlShow: vi.fn(), onUrlClose: vi.fn() }),
+      { initialProps: { openId } }
+    )
+  }
+  const step = (id: string) => useFilePreviewStore.setState({ steppedTo: id })
+  afterEach(() => useFilePreviewStore.setState({ steppedTo: null }))
+
+  it('replaces the address, so Back leaves the document instead of walking every step again', () => {
+    const { rerender } = renderAt('d1')
+    step('d2')
+    rerender({ openId: 'd2' })
+    expect(replace).toHaveBeenCalledWith('/app/projects/p1/files?doc=d2', { scroll: false })
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('is not thrown back by the address of a step that arrives late', () => {
+    const { rerender } = renderAt('d1')
+    step('d2')
+    rerender({ openId: 'd2' })
+    step('d3')
+    rerender({ openId: 'd3' })
+    currentSearch = 'doc=d2'
+    rerender({ openId: 'd3' })
+    expect(onUrlOpen).not.toHaveBeenCalled()
+  })
+
+  it('stays closed when the address of the last step arrives after the close', () => {
+    const { rerender } = renderAt('d1')
+    step('d2')
+    rerender({ openId: 'd2' })
+    rerender({ openId: null })
+    currentSearch = 'doc=d2'
+    rerender({ openId: null })
+    expect(onUrlOpen).not.toHaveBeenCalled()
   })
 })

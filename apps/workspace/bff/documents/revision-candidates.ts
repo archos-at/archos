@@ -12,7 +12,6 @@ import { findRevisionCandidate, parseRevisionName, revisionSeriesKeyOf } from '.
 import { projectShelf, type DocumentShelf } from './shelf'
 import { shelfCollectionName } from './shelf-collection'
 
-export const REVISION_PROBE_MAX_SERIES = 200
 const WORDS_PER_QUERY = 50
 const MIN_WORD_LENGTH = 3
 
@@ -32,7 +31,6 @@ function seriesOf(names: readonly string[]): Map<string, DroppedSeries> {
       known.names.push(name)
       continue
     }
-    if (series.size >= REVISION_PROBE_MAX_SERIES) continue
     const word = (revision.key.match(/[a-z0-9]+/g) ?? []).reduce((longest, run) => (run.length > longest.length ? run : longest), '')
     if (word.length >= MIN_WORD_LENGTH) series.set(key, { names: [name], word })
   }
@@ -113,6 +111,7 @@ export async function revisionCandidatesOnShelf(
           label,
         })),
         newer: candidate.newer,
+        higherIndex: candidate.higherIndex,
         unambiguous: candidate.unambiguous,
       })
     }

@@ -6,8 +6,7 @@
  * country or why it has none, and its entitlements, read as the platform role;
  * the platform organization left out; read only for `platform:organizations:view`.
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/base-knowledge/platform/organization-countries.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/platform/organization-countries.integration.spec.ts
  */
 
 import { beforeAll, describe, expect, it, vi } from 'vitest'

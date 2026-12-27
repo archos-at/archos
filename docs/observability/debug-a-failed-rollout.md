@@ -73,7 +73,7 @@ keeps 10% of info lines (`LOG_SHIPPER.infoSamplePercent`). A line has no level
 of its own, so the shipper reads one from the text (`LEVEL_PATTERNS` in
 `deploy/pulumi/src/platform/log-shipper.ts`); an unrecognised stderr line counts
 as warn, so a crash's stack trace survives. Every line of a backfill pod
-(`app-backfill-*`, [`backfills.md`](../deployment/backfills.md)) is kept,
+(`app-backfill-*`) is kept,
 whatever its level, so each `backfill.count` line of a deploy arrives; another
 short-lived Job whose info lines must all arrive goes in
 `LOG_SHIPPER.unsampledPodPrefixes`, since a JSON line without a level counts as
@@ -87,6 +87,3 @@ Estimated volume (not measured, from the workloads and CronJob schedules): about
 9,000 events a day, most of them the Normal events of `housekeeping-ghost-jobs`
 running every 2 minutes, and 2,000 to 10,000 container lines a day after
 sampling, so 10,000 to 20,000 rows and 5 to 15 MB a day per stack.
-
-How it is wired: [`deployment/kubernetes.md`](../deployment/kubernetes.md) §9,
-"Container logs and Kubernetes events".

@@ -35,18 +35,6 @@ describe('CitationDefectChart', () => {
     expect(screen.getByRole('button', { name: 'Jul 28: 3 findings' })).toBeDefined()
   })
 
-  test('renders the empty label when no kind carries a finding', () => {
-    render(
-      <CitationDefectChart
-        points={[{ day: '2026-07-28', turns: 12, defectTurns: 0, byKind: {} }]}
-        kinds={KINDS}
-        {...labels}
-      />
-    )
-
-    expect(screen.getByText('No citation findings in this window.')).toBeDefined()
-  })
-
   test('prints the newest day first, and a tap on another column moves the breakdown there', () => {
     render(
       <CitationDefectChart

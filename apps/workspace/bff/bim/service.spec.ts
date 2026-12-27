@@ -47,6 +47,9 @@ vi.mock('@/lib/files/client', async (original) => ({
 const declareDocuments = vi.fn(async (_organization: string, _documents: readonly string[], _declaring?: { priority?: string }) => [])
 vi.mock('@/lib/files/declaration', () => ({ declareDocuments }))
 
+const queueModelPicture = vi.fn(async (_organization: string, _document: string, _model: unknown): Promise<void> => undefined)
+vi.mock('./model-picture-store', () => ({ queueModelPicture }))
+
 interface Completed {
   run: unknown
   elements: unknown[]
@@ -58,6 +61,7 @@ const completed: Completed[] = []
 const failed: Array<{ modelId: string; runId: string; reason: string }> = []
 let rowStillHeld = true
 let replacedFiles: string[] = []
+let servedFiles: string[] = []
 
 vi.mock('./extraction-repository', () => ({
   startBimModel: async (input: unknown) => {
@@ -66,7 +70,7 @@ vi.mock('./extraction-repository', () => ({
   },
   completeBimModel: async (input: Completed) => {
     completed.push(input)
-    return rowStillHeld
+    return rowStillHeld ? { replacedFiles: servedFiles } : null
   },
   failBimModel: async (run: { modelId: string; runId: string }, _org: string, reason: string) => {
     failed.push({ modelId: run.modelId, runId: run.runId, reason })
@@ -107,14 +111,39 @@ beforeEach(() => {
   failed.length = 0
   rowStillHeld = true
   replacedFiles = []
+  servedFiles = []
   upload = text(VALID_IFC)
   uploadSize = null
   refuseType = null
   declareDocuments.mockClear()
   declareDocuments.mockResolvedValue([])
+  queueModelPicture.mockReset()
+  queueModelPicture.mockResolvedValue(undefined)
 })
 
 describe('runBimExtraction', () => {
+  it('has the picture of the model it read drawn', async () => {
+    await runBimExtraction(baseInput())
+
+    expect(queueModelPicture).toHaveBeenCalledTimes(1)
+    expect(queueModelPicture).toHaveBeenCalledWith('org_1', 'd1', expect.objectContaining({ modelId: 'model-1', runId: 'run-1' }))
+  })
+
+  it('queues no picture for a model another run has taken over', async () => {
+    rowStillHeld = false
+
+    await runBimExtraction(baseInput()).catch(() => undefined)
+
+    expect(queueModelPicture).not.toHaveBeenCalled()
+  })
+
+  it('keeps the model it read when its picture cannot be queued', async () => {
+    queueModelPicture.mockRejectedValue(new Error('the queue is away'))
+
+    expect(await runBimExtraction(baseInput())).toMatchObject({ status: 'ready' })
+    expect(forgotten).toEqual([])
+  })
+
   it('reads the upload from the file service, persists the model and declares its document at the priority its read was asked at', async () => {
     const outcome = await runBimExtraction(baseInput())
 
@@ -156,6 +185,17 @@ describe('runBimExtraction', () => {
     await runBimExtraction(baseInput())
 
     expect(forgotten).toEqual(['old-index', 'old-source', 'old-digest'])
+  })
+
+  it('forgets the files of the version it served meanwhile only once the new one is ready', async () => {
+    servedFiles = ['served-source']
+    upload = text('this is not an IFC file')
+    await runBimExtraction(baseInput())
+    expect(forgotten).toEqual([])
+
+    upload = text(VALID_IFC)
+    await runBimExtraction(baseInput())
+    expect(forgotten).toEqual(['served-source'])
   })
 
   it('records a failure instead of throwing when the bytes are not IFC', async () => {

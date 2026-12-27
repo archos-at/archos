@@ -20,7 +20,7 @@
 FROM node:22-slim AS base
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=oven/bun:1.4.5-slim /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=oven/bun:1.5.0-slim /usr/local/bin/bun /usr/local/bin/bun
 
 FROM base AS deps
 WORKDIR /app
@@ -45,18 +45,23 @@ RUN bun run build
 FROM base AS runner
 WORKDIR /app
 ENV NODE_ENV=production
+ARG PUBLIC_SITE_URL
+ENV PUBLIC_SITE_URL=$PUBLIC_SITE_URL
 ENV ASTRO_TELEMETRY_DISABLED=1
 ENV HOST=0.0.0.0
 ENV PORT=4321
 RUN groupadd --system --gid 1001 nodejs \
     && useradd --system --uid 1001 --gid nodejs website \
     && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/bun
-COPY --from=builder --chown=website:nodejs /app/dist ./dist
-COPY --from=prod-deps --chown=website:nodejs /app/node_modules ./node_modules
-COPY --from=builder --chown=website:nodejs /app/package.json ./package.json
-COPY --from=builder --chown=website:nodejs /app/runtime ./runtime
+# The largest layer first, unchanged while bun.lock is. Every COPY is `--link`, so a
+# rebuilt `dist` leaves the other layers' digests alone; that is why the owner is
+# numeric: `website:nodejs` above, 1001:1001.
+COPY --link --from=prod-deps --chown=1001:1001 /app/node_modules ./node_modules
+COPY --link --from=builder --chown=1001:1001 /app/dist ./dist
+COPY --link --from=builder --chown=1001:1001 /app/package.json ./package.json
+COPY --link --from=builder --chown=1001:1001 /app/runtime ./runtime
 # The route fates: runtime/gone.mjs reads the 410 rows at request time.
-COPY --from=builder --chown=website:nodejs /app/redirects.mjs ./redirects.mjs
+COPY --link --from=builder --chown=1001:1001 /app/redirects.mjs ./redirects.mjs
 USER website
 EXPOSE 4321
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=5 \

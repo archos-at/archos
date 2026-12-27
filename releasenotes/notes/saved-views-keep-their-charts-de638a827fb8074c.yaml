@@ -1,0 +1,6 @@
+---
+# area: general
+# date: 2026-12-25
+fixes:
+  - >
+    Views that ARCHOS drew some time ago show their charts, icons and 3D models again. After an update of ARCHOS they could stay empty.

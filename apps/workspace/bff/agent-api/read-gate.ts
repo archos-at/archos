@@ -14,22 +14,29 @@ import {
 import type { AgentOperation } from './operation'
 import type { TargetInput } from './operation-targets'
 import type { AgentPrincipal } from './principal'
+import { admitPersonalShelfForTurn } from '@/lib/documents/personal-shelf-door'
 import { admitPersonalShelfRead } from './personal-shelf-read'
 
-export const AUDIENCE_READS: Readonly<Record<string, { carries: ReadCarries; reason: string }>> = {
+interface AudienceRead {
+  readonly carries: ReadCarries
+  readonly reason: string
+  /** The read answers for every reader only when it is asked with these. */
+  readonly only?: Readonly<Record<string, string>>
+}
+
+export const AUDIENCE_READS: Readonly<Record<string, AudienceRead>> = {
   'document-get': { carries: 'document', reason: 'the document as its listing row, which every reader of it sees' },
   'document-text-get': { carries: 'document', reason: 'the document’s own text, which every reader of it reads' },
   'annotation-list': { carries: 'document', reason: 'the document’s annotations and their threads, which every reader of it sees' },
   'project-get': { carries: 'projectFacts', reason: 'the project row, gated by project:view alone' },
   'project-profile-get': { carries: 'projectFacts', reason: 'the project’s profile, gated by project:view alone' },
+  'project-decision-list': { carries: 'projectFacts', only: { forEverybody: 'true' }, reason: 'the decisions everybody in the project reads, without internal ones' },
 }
 
-export const LINK_BEARING_OPERATIONS: ReadonlySet<string> = new Set([
-  'document-download',
-  'document-preview-get',
-  'document-thumbnail-get',
-  'bim-model-source-get',
-])
+const carriesOf = (name: string, { query = {} }: TargetInput): ReadCarries | undefined => {
+  const read = AUDIENCE_READS[name]
+  return Object.entries(read?.only ?? {}).every(([key, value]) => query[key] === value) ? read?.carries : undefined
+}
 
 export function sharedConversationReadRefusal(): string {
   return READ_REFUSALS.shared
@@ -71,12 +78,16 @@ function buildGate(principal: AgentPrincipal): ReadGate {
     async beforeRead(op, input = {}) {
       if (op.selfJudged) return null
       if (principal.credential === 'turn' && !principal.conversationId) {
-        return op.path ? judgeTurnWithoutConversation(principal, { path: op.path, spansProjects: op.spansProjects }, input) : null
+        if (!op.path) return null
+        const judged = await judgeTurnWithoutConversation(principal, { path: op.path, spansProjects: op.spansProjects }, input)
+        if ('refusal' in judged) return judged.refusal
+        if (judged.ownShelf) admitPersonalShelfForTurn(principal.session)
+        return null
       }
       const now = await audienceOnce()
       if (!now) return null
       const shape = op.path ? { path: op.path, spansProjects: op.spansProjects } : null
-      const judged = await judgeWorkspaceRead(principal, now, shape, input, AUDIENCE_READS[op.name]?.carries, () =>
+      const judged = await judgeWorkspaceRead(principal, now, shape, input, carriesOf(op.name, input), () =>
         (ownFolders ??= ownRestrictingFolders(principal)),
       )
       if ('refusal' in judged) return judged.refusal

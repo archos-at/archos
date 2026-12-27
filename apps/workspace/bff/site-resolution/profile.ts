@@ -1,4 +1,5 @@
 import type { ProfileEvidence } from '@/lib/project-profile/evidence-schema'
+import { SITE_SUBDIVISIONS } from '@/lib/project-profile/intake-stages/project-basis'
 import type { ProjectAssumption, ProjectFact, ProjectProfile, ProjectProfilePatchOperation } from '@/lib/project-profile/types'
 import { TYPED_ADDRESS_REASON, postalCodeSuggestion } from '@/lib/projects/intake-seed'
 import type { RegisterSite, SiteResolution } from './wire'
@@ -66,14 +67,11 @@ function unverifiedOperations(
     evidence: [{ kind: 'person', userId, at: now.toISOString() }],
   }
   const operations: ProjectProfilePatchOperation[] = [{ op: 'add', path: '/assumptions/site_address', value: typed }]
-  const stated = resolution.statedCountry
-  if (stated && stated !== 'AT') {
-    if (kept.has('country')) return operations
-    const country: ProjectAssumption = { ...typed, value: stated.toLowerCase(), evidence: typed.evidence }
-    operations.push({ op: 'add', path: '/assumptions/country', value: country })
-    return operations
-  }
-  const suggested = kept.has('federal_state') || kept.has('country') ? null : postalCodeSuggestion(resolution.typed, now)
+  if (kept.has('country')) return operations
+  const stated = resolution.statedCountry?.toLowerCase()
+  if (stated) operations.push({ op: 'add', path: '/assumptions/country', value: { ...typed, value: stated } })
+  if (stated && stated !== SITE_SUBDIVISIONS.country) return operations
+  const suggested = kept.has('federal_state') ? null : postalCodeSuggestion(resolution.typed, now)
   if (suggested) operations.push({ op: 'add', path: '/assumptions/federal_state', value: suggested })
   return operations
 }

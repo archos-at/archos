@@ -1,4 +1,5 @@
 import 'server-only'
+import { setTimeout as sleep } from 'node:timers/promises'
 import type {
   AgentCard,
   CancelTaskRequest,
@@ -30,6 +31,7 @@ import type { AgentPrincipal } from '@/lib/agent-api/principal'
 import type { ActingOrigin } from '@/lib/agent-api/acting-session'
 import { actingDoorOf } from '@/lib/agent-api/call-origin'
 import { recordOperationCalled } from '@/lib/agent-api/telemetry'
+import { MEMBERSHIP_RETRY_MS, membershipNow } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { ASK_WAIT_SECONDS, isTerminalAskState, type AskView } from '@/lib/agent-asks/ask-wire'
 import { askInputOf, artifactsOf, taskOf } from './task-mapping'
@@ -149,11 +151,20 @@ export class AgentA2ARequestHandler implements A2ARequestHandler {
     return viewOf(await this.run('agent-ask-get', { params: { id }, query: { waitSeconds } }, recorded), 'task')
   }
 
+  private async next(told: AskView, waitSeconds: number): Promise<AskView> {
+    const view = await this.read(told.id, waitSeconds, false)
+    const membership = await membershipNow(this.session)
+    if (membership === 'left') throw new TaskNotFoundError('You are no longer a member of this organization.')
+    if (membership === 'member') return view
+    await sleep(MEMBERSHIP_RETRY_MS)
+    return told
+  }
+
   private async settle(view: AskView, deadline: number): Promise<AskView> {
     let current = view
     while (!isTerminalAskState(current.state) && Date.now() < deadline) {
       const left = Math.ceil((deadline - Date.now()) / 1_000)
-      current = await this.read(current.id, Math.max(1, Math.min(ASK_WAIT_SECONDS, left)), false)
+      current = await this.next(current, Math.max(1, Math.min(ASK_WAIT_SECONDS, left)))
     }
     return current
   }
@@ -172,7 +183,7 @@ export class AgentA2ARequestHandler implements A2ARequestHandler {
     let view = first
     let lastState = view.state
     while (!isTerminalAskState(view.state) && Date.now() < deadline) {
-      view = await this.read(view.id, STREAM_POLL_SECONDS, false)
+      view = await this.next(view, STREAM_POLL_SECONDS)
       if (view.state !== lastState && !isTerminalAskState(view.state)) yield statusUpdate(view)
       lastState = view.state
     }

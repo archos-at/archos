@@ -7,12 +7,16 @@ import type { FilesZipWanted } from '@/lib/files-contract/types.generated'
 import { getAccessibleDocument } from '../access'
 import { contentDisposition } from '../content-disposition'
 import { answered, passedOn } from '../file-answers'
+import { documentNameMatchKey } from '../name-match'
+import { nextFreeDocumentName } from '../next-free-name'
+import { drawPages, onceRead } from './drawn-pages'
+import type { ZipEntry } from './paths'
 import { planZip, ZipRefusedError } from './plan'
 import { ZIP_REQUEST_FIELD, zipRequestSchema, type ZipChecked, type ZipRequest } from './zip-request'
 
 export async function checkZipDownload(session: AuthorizedSession, request: ZipRequest): Promise<ZipChecked> {
   const plan = await planZip(session, request)
-  return { files: plan.entries.length, bytes: plan.bytes, filename: plan.name }
+  return { files: plan.entries.length, pages: plan.entries.filter((entry) => entry.isPage).length, bytes: plan.bytes, filename: plan.name }
 }
 
 export function zipRequestIn(form: FormData): ZipRequest {
@@ -44,20 +48,40 @@ async function zipEntryIfReadable(session: AuthorizedSession, documentId: string
   }
 }
 
+type Packed = ZipEntry & { file: string }
+
+function packedPages(packed: readonly Packed[], drawnAs: ReadonlyMap<string, string>): FilesZipWanted['entries'] {
+  const taken = new Set(packed.map(({ path }) => documentNameMatchKey(path)))
+  return packed.map(({ documentId, isPage, file, path }) => {
+    if (!isPage) return { file, path }
+    const pdf = drawnAs.get(documentId)
+    if (pdf) return { file: pdf, path }
+    const asText = path.replace(/\.pdf$/, '.md')
+    const free = taken.has(documentNameMatchKey(asText)) ? nextFreeDocumentName(asText, taken) : asText
+    taken.add(documentNameMatchKey(free))
+    return { file, path: free }
+  })
+}
+
 export async function streamZipDownload(session: AuthorizedSession, request: ZipRequest, signal?: AbortSignal): Promise<Response> {
   const plan = await planZip(session, request)
-  const entries: FilesZipWanted['entries'] = []
+  const packed: Packed[] = []
   let missing = 0
   for (const entry of plan.entries) {
     const file = await zipEntryIfReadable(session, entry.documentId)
     if (file === null) missing += 1
-    else if (file !== 'unreadable') entries.push({ file, path: entry.path })
+    else if (file !== 'unreadable') packed.push({ ...entry, file })
   }
-  if (entries.length === 0 && missing > 0) throw new FileMissingError()
-  if (entries.length === 0) throw new ZipRefusedError('nothing-to-download', 'There is no file here to download')
+  if (packed.length === 0 && missing > 0) throw new FileMissingError()
+  if (packed.length === 0) throw new ZipRefusedError('nothing-to-download', 'There is no file here to download')
 
-  const archive = await answered(files.zip(session.organizationId, { entries, directories: plan.directories }, signal))
-  return passedOn(archive, {
+  const pages = await drawPages(session, packed.filter((entry) => entry.isPage).map((entry) => entry.documentId), signal)
+  const wanted = { entries: packedPages(packed, pages.fileOf), directories: plan.directories }
+  const archive = await answered(files.zip(session.organizationId, wanted, signal)).catch(async (error: unknown) => {
+    await pages.forget()
+    throw error
+  })
+  return passedOn(packed.some((entry) => entry.isPage) ? onceRead(archive, pages.forget) : archive, {
     'Content-Type': 'application/zip',
     'Content-Disposition': contentDisposition('attachment', plan.name),
     'Cache-Control': 'private, no-store',

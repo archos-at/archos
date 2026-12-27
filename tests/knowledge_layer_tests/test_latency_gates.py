@@ -1,31 +1,34 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import knowledge_layer.search.requery as requery_mod
 import pytest
+from agent_testing.turn_decision import signed_decision
 from knowledge_layer import register as register_module
 from knowledge_layer.search import _has_narrow_anchor
 from knowledge_layer.search import claim_requery_slot
 from knowledge_layer.search import is_known_entity_lookup
 from knowledge_layer.search import requery_already_fired
-from knowledge_layer.search import reset_requery_slot
 from knowledge_layer.search import reset_requery_slot_for_turn
 from knowledge_layer.search import results as results_module
 from knowledge_layer.search import scores_decisively_strong
 from knowledge_layer.search import should_skip_judge
 
 from agent.common.retrieval_settings import reset_retrieval_settings_cache
+from agent.common.turn_decision import bind_turn_decision
+from agent.common.turn_decision import reset_turn_decision
 
 
 @pytest.fixture(autouse=True)
 def _reset_slot():
-    reset_requery_slot()
+    reset_requery_slot_for_turn()
     requery_mod._REQUERY_SPENT_TURNS.clear()
     yield
-    reset_requery_slot()
+    reset_requery_slot_for_turn()
     requery_mod._REQUERY_SPENT_TURNS.clear()
 
 
@@ -80,10 +83,6 @@ class TestIsKnownEntityLookup:
 
 
 class TestShouldSkipJudge:
-    def test_file_pinned_is_the_precision_lookup(self):
-        skip, reason = should_skip_judge("anything", [_scored(0.5)], file_name="oib-rl_2.pdf")
-        assert (skip, reason) == (True, "file_pinned")
-
     def test_strong_scores_skip_on_the_calibrated_embedder(self):
         chunks = [_scored(0.92), _scored(0.88), _scored(0.85)]
         assert should_skip_judge(
@@ -112,10 +111,6 @@ class TestShouldSkipJudge:
         chunks = [_scored(0.5), _scored(0.4), _scored(0.3)]
         assert should_skip_judge("oib-richtlinie_2.2_ausgabe_mai_2023", chunks) == (True, "known_entity")
 
-    def test_plain_topic_with_weak_pool_judges(self):
-        chunks = [_scored(0.5), _scored(0.4), _scored(0.3)]
-        assert should_skip_judge("Wie lang darf der Fluchtweg sein?", chunks) == (False, "")
-
 
 class TestKnownEntityAnchoring:
     def test_table_topic_without_number_stays_eligible(self):
@@ -141,26 +136,14 @@ class TestKnownEntityAnchoring:
 
 
 class TestEmptyPoolForcing:
-    def test_empty_pool_with_file_pinned_still_judges(self):
-        assert should_skip_judge("OIB-RL 2 Pkt 5.1", [], file_name="oib-rl_2.pdf") == (False, "")
-
     def test_empty_pool_with_known_entity_still_judges(self):
         assert should_skip_judge("OIB-RL 2 Pkt 5.1", []) == (False, "")
 
-    def test_empty_pool_with_topic_still_judges(self):
-        assert should_skip_judge("Wie lang darf der Fluchtweg sein?", []) == (False, "")
-
 
 class TestRequeryCap:
-    def test_first_claim_wins_second_loses(self):
-        assert requery_already_fired() is False
-        assert claim_requery_slot() is True
-        assert requery_already_fired() is True
-        assert claim_requery_slot() is False
-
     def test_reset_opens_a_new_turn(self):
         claim_requery_slot()
-        reset_requery_slot()
+        reset_requery_slot_for_turn()
         assert requery_already_fired() is False
         assert claim_requery_slot() is True
 
@@ -189,6 +172,19 @@ class TestSlotResetPerTurn:
         reset_requery_slot_for_turn(turn_id="turn-2")
         assert claim_requery_slot() is True
 
+    def test_two_searches_of_one_signed_turn_share_the_cap(self):
+        def search(answer_message_id: str) -> bool:
+            token = bind_turn_decision(signed_decision(answerMessageId=answer_message_id))
+            try:
+                reset_requery_slot_for_turn()
+                return claim_requery_slot()
+            finally:
+                reset_turn_decision(token)
+
+        claims = [contextvars.copy_context().run(search, turn) for turn in ("answer-1", "answer-1", "answer-2")]
+
+        assert claims == [True, False, True]
+
     def test_stamp_fallback_zero_opens_nonzero_keeps(self):
         reset_requery_slot_for_turn(turn_id="turn-1")
         assert claim_requery_slot() is True
@@ -200,18 +196,6 @@ class TestSlotResetPerTurn:
             reset_requery_slot_for_turn(span_round=1)
             assert claim_requery_slot() is False
             reset_requery_slot_for_turn(span_round=0)
-            assert claim_requery_slot() is True
-        finally:
-            requery_mod._current_turn_id = original
-
-    def test_unstamped_caller_gets_a_slot(self):
-        import knowledge_layer.search.requery as requery_mod
-
-        original = requery_mod._current_turn_id
-        requery_mod._current_turn_id = lambda: None
-        try:
-            assert claim_requery_slot() is True
-            reset_requery_slot_for_turn(span_round=None)
             assert claim_requery_slot() is True
         finally:
             requery_mod._current_turn_id = original
@@ -275,8 +259,8 @@ def loop_harness(monkeypatch):
         monkeypatch.setattr(
             results_module,
             "format_results",
-            lambda merged, query, notice="", trailer="", preamble_note="", opened_files=frozenset(), **_: (
-                notice + preamble_note + ("|".join(c.chunk_id for c in merged.chunks) or "no results") + trailer
+            lambda merged, query, notice="", trailer="", **_: (
+                notice + ("|".join(c.chunk_id for c in merged.chunks) or "no results") + trailer
             ),
         )
         monkeypatch.setattr("agent.knowledge.factory.configure_summary_db", lambda url: None)

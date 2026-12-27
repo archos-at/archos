@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-22
+fixes:
+  - >
+    A source under an answer notices at once when its document gets a newer
+    revision, or when its folder is deleted or restored. Until now it showed
+    the old state until the page was loaded again.

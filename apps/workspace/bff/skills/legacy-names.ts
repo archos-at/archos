@@ -10,6 +10,7 @@ export const LEGACY_SKILL_NAMES: Readonly<Record<string, string>> = {
   'office-excel': 'xlsx', // drop after release 2027-W06
   'office-powerpoint': 'pptx', // drop after release 2027-W06
   'office-design': 'document-design', // drop after release 2027-W06
+  execute: 'making-files', // drop after release 2027-W12
 }
 
 const CURRENT_SKILL_NAME: Readonly<Record<string, string>> = {

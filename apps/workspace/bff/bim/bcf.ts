@@ -1,9 +1,13 @@
 import 'server-only'
-import { createHash } from 'node:crypto'
+import { v5 as uuidv5 } from 'uuid'
+import { IFC_GLOBAL_ID } from '@/lib/annotations/viewpoint-wire'
+import type { BcfComment, BcfTopic, BcfViewpoint } from '@/lib/bcf/model'
+import { isoDate, writeBcf } from '@/lib/bcf/write'
 import { fileSlug } from '@/lib/text/latinize'
-import { createZip, type ZipEntry } from './zip'
-import { rulesWithOpenWork } from './rules'
-import type { BimElementVerdict, BimRuleResultWithConfirmation } from './rules'
+import { revisionSeriesKey } from './revision-series'
+import { hasGaps } from './reading-summary'
+import type { BimUnreadElement } from './reading-types'
+import type { BimConfirmedReadings } from './rule-confirmations'
 
 const BCF_NAMESPACE = '8f3d6a1e-5c47-4b9e-9a2d-7e1c0b4f8a53'
 
@@ -20,7 +24,7 @@ export interface BcfExportInput {
   projectId: string
   projectName: string | null
   model: BcfModelRef
-  results: readonly BimRuleResultWithConfirmation[]
+  results: readonly BimConfirmedReadings[]
   author: string
 }
 
@@ -30,71 +34,31 @@ export interface BcfExport {
   topics: number
 }
 
-function xml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;')
-}
+/** One building's topics: the same over the revisions of its model, others for another model of the project. */
+const guidOf = ({ projectId, model }: BcfExportInput, ...names: string[]): string =>
+  uuidv5([projectId, revisionSeriesKey(model.filename), ...names].join(':'), BCF_NAMESPACE)
 
-// eslint-disable-next-line no-control-regex
-const ILLEGAL_XML = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\ufffe\uffff]/g
-
-const clean = (value: string): string => value.replace(ILLEGAL_XML, '')
-
-const text = (value: string): string => xml(clean(value))
-
-const isoDate = (value: Date): string => `${value.toISOString().slice(0, 19)}Z`
-
-function uuidV5(namespace: string, name: string): string {
-  const namespaceBytes = Buffer.from(namespace.replace(/-/g, ''), 'hex')
-  const hash = createHash('sha1').update(namespaceBytes).update(Buffer.from(name, 'utf8')).digest()
-  const bytes = Uint8Array.from(hash.subarray(0, 16))
-  bytes[6] = (bytes[6] & 0x0f) | 0x50
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
-  const hex = Buffer.from(bytes).toString('hex')
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
-}
-
-const topicGuid = (projectId: string, ruleId: string): string =>
-  uuidV5(BCF_NAMESPACE, `${projectId}:${ruleId}`)
-
-const childGuid = (projectId: string, ruleId: string, kind: string): string =>
-  uuidV5(BCF_NAMESPACE, `${projectId}:${ruleId}:${kind}`)
-
-function verdictLines(verdicts: readonly BimElementVerdict[], total: number, capped: boolean): string[] {
-  const lines = verdicts.slice(0, DESCRIPTION_ROWS).map((verdict) => {
-    const where = verdict.storeyName ? ` (${verdict.storeyName})` : ''
-    return `- ${verdict.name ?? verdict.globalId}${where}: ${verdict.reading}`
+function elementLines(found: readonly BimUnreadElement[], total: number, capped: boolean): string[] {
+  const lines = found.slice(0, DESCRIPTION_ROWS).map((element) => {
+    const where = element.storeyName ? ` (${element.storeyName})` : ''
+    return `- ${element.name ?? element.globalId}${where}: ${element.reading}`
   })
-  const shown = Math.min(verdicts.length, DESCRIPTION_ROWS)
+  const shown = Math.min(found.length, DESCRIPTION_ROWS)
   if (total > shown) {
     lines.push(`- … ${capped ? 'mindestens ' : ''}${total - shown} weitere`)
   }
   return lines
 }
 
-export function bcfDescription(result: BimRuleResultWithConfirmation, model: BcfModelRef): string {
+export function bcfDescription(result: BimConfirmedReadings, model: BcfModelRef): string {
   const sections: string[] = [
-    `Anforderung: ${result.thresholdDe}`,
-    `Quelle: ${result.richtlinie}, Punkt ${result.clause}`,
     `Revision: ${model.filename} (${isoDate(model.updatedAt).slice(0, 10)})`,
     '',
-    `Ergebnis: ${result.passed} erfüllt, ${result.failed} nicht erfüllt, ${result.undecidable} nicht entscheidbar.`,
+    `${result.read} Bauteile mit Wert, ${result.unread} ohne Wert im Modell.`,
+    '',
+    'Ohne Wert:',
+    ...elementLines(result.unknowns, result.unread, result.truncated),
   ]
-
-  if (result.failures.length > 0) {
-    sections.push('', 'Nicht erfüllt:', ...verdictLines(result.failures, result.failed, result.truncated))
-  }
-  if (result.unknowns.length > 0) {
-    sections.push(
-      '',
-      'Nicht entscheidbar:',
-      ...verdictLines(result.unknowns, result.undecidable, result.truncated)
-    )
-  }
   if (result.missing.length > 0) {
     sections.push(
       '',
@@ -105,33 +69,21 @@ export function bcfDescription(result: BimRuleResultWithConfirmation, model: Bcf
 
   sections.push(
     '',
-    'Aus dem Prüfbuch exportiert. Orientierung, keine Rechtsberatung — die Werte stammen aus dem Modell und ersetzen keine Prüfung.'
+    'Aus dem Prüfbuch exportiert: Angaben, die im Modell fehlen. Ob eine Anforderung erfüllt ist, steht hier nicht.'
   )
   return sections.join('\n')
 }
 
-function topicTitle(result: BimRuleResultWithConfirmation): string {
-  const verdict = result.failed > 0 ? 'nicht erfüllt' : 'nicht entscheidbar'
-  return `${result.richtlinie}, Punkt ${result.clause} — ${result.titleDe} (${verdict})`
-}
+const topicTitle = (result: BimConfirmedReadings): string => `${result.titleDe} (Angabe fehlt)`
 
-const IFC_GLOBAL_ID = /^[0-9A-Za-z_$]{22}$/
-
-function topicComponents(result: BimRuleResultWithConfirmation): string[] {
-  const ids = [...result.failures, ...result.unknowns]
-    .map((verdict) => verdict.globalId)
+function flaggedElements(result: BimConfirmedReadings): string[] {
+  const ids = result.unknowns
+    .map((element) => element.globalId)
     .filter((id) => IFC_GLOBAL_ID.test(id))
   return [...new Set(ids)]
 }
 
-interface TopicComment {
-  guid: string
-  date: Date
-  author: string
-  body: string
-}
-
-function topicComments(result: BimRuleResultWithConfirmation, projectId: string): TopicComment[] {
+function commentsOf(result: BimConfirmedReadings, input: BcfExportInput): BcfComment[] {
   const confirmation = result.confirmation
   if (!confirmation) return []
   const parsed = new Date(confirmation.confirmedAt)
@@ -141,121 +93,69 @@ function topicComments(result: BimRuleResultWithConfirmation, projectId: string)
   const note = confirmation.note ? ` Anmerkung: ${confirmation.note}` : ''
   return [
     {
-      guid: childGuid(projectId, result.ruleId, 'confirmation'),
+      guid: guidOf(input, result.ruleId, 'confirmation'),
       date: Number.isNaN(parsed.getTime()) ? new Date(0) : parsed,
       author: confirmation.confirmedBy,
-      body: `Im Prüfbuch manuell bestätigt.${stale}${note}`,
+      text: `Im Prüfbuch manuell bestätigt.${stale}${note}`,
+      modifiedDate: null,
+      modifiedAuthor: null,
+      viewpointGuid: null,
     },
   ]
 }
 
-function markupXml(
-  result: BimRuleResultWithConfirmation,
-  input: BcfExportInput,
-  guid: string,
-  hasViewpoint: boolean
-): string {
-  const { model, projectId, author } = input
-  const created = isoDate(model.updatedAt)
-  const settled = result.confirmation !== null && !result.confirmationStale
-  const status = settled ? 'Closed' : 'Open'
-  const type = result.failed > 0 ? 'Issue' : 'Request'
-  const priority = result.failed > 0 ? 'High' : 'Normal'
-
-  const lines: string[] = [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<Markup xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
-    '  <Header>',
-    `    <File${model.ifcProjectGlobalId ? ` IfcProject="${text(model.ifcProjectGlobalId)}"` : ''} isExternal="true">`,
-    `      <Filename>${text(model.filename)}</Filename>`,
-    `      <Date>${created}</Date>`,
-    '    </File>',
-    '  </Header>',
-    `  <Topic Guid="${guid}" TopicType="${type}" TopicStatus="${status}">`,
-    `    <Title>${text(topicTitle(result))}</Title>`,
-    `    <Priority>${priority}</Priority>`,
-    `    <Labels>${text(result.richtlinie)}</Labels>`,
-    `    <Labels>${result.failed > 0 ? 'nicht erfüllt' : 'nicht entscheidbar'}</Labels>`,
-    `    <CreationDate>${created}</CreationDate>`,
-    `    <CreationAuthor>${text(author)}</CreationAuthor>`,
-    `    <Description>${text(bcfDescription(result, model))}</Description>`,
-    '  </Topic>',
-  ]
-
-  for (const comment of topicComments(result, projectId)) {
-    lines.push(
-      `  <Comment Guid="${comment.guid}">`,
-      `    <Date>${isoDate(comment.date)}</Date>`,
-      `    <Author>${text(comment.author)}</Author>`,
-      `    <Comment>${text(comment.body)}</Comment>`,
-      '  </Comment>'
-    )
-  }
-
-  if (hasViewpoint) {
-    lines.push(
-      `  <Viewpoints Guid="${childGuid(projectId, result.ruleId, 'viewpoint')}">`,
-      '    <Viewpoint>viewpoint.bcfv</Viewpoint>',
-      '  </Viewpoints>'
-    )
-  }
-
-  lines.push('</Markup>', '')
-  return lines.join('\n')
-}
-
-function viewpointXml(result: BimRuleResultWithConfirmation, projectId: string, globalIds: string[]): string {
+function viewpointsOf(result: BimConfirmedReadings, input: BcfExportInput): BcfViewpoint[] {
+  const selection = flaggedElements(result)
+  if (selection.length === 0) return []
   return [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    `<VisualizationInfo Guid="${childGuid(projectId, result.ruleId, 'viewpoint')}" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">`,
-    '  <Components>',
-    '    <Selection>',
-    ...globalIds.map((id) => `      <Component IfcGuid="${text(id)}" />`),
-    '    </Selection>',
-    '    <Visibility DefaultVisibility="true" />',
-    '  </Components>',
-    '</VisualizationInfo>',
-    '',
-  ].join('\n')
+    {
+      guid: guidOf(input, result.ruleId, 'viewpoint'),
+      view: { clippingPlanes: [], components: { selection, defaultVisibility: true, exceptions: [], coloring: [] } },
+      snapshot: null,
+    },
+  ]
 }
 
-const VERSION_XML = [
-  '<?xml version="1.0" encoding="UTF-8"?>',
-  '<Version VersionId="2.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
-  '  <DetailedVersion>2.1</DetailedVersion>',
-  '</Version>',
-  '',
-].join('\n')
-
-function slug(value: string, fallback: string): string {
-  return fileSlug(value, { lowercase: false }) || fallback
+function topicOf(result: BimConfirmedReadings, input: BcfExportInput): BcfTopic {
+  const { model, author } = input
+  const settled = result.confirmation !== null && !result.confirmationStale
+  return {
+    guid: guidOf(input, result.ruleId),
+    title: topicTitle(result),
+    description: bcfDescription(result, model),
+    topicType: 'Request',
+    topicStatus: settled ? 'Closed' : 'Open',
+    priority: 'Normal',
+    labels: ['Angabe fehlt'],
+    assignedTo: null,
+    dueDate: null,
+    stage: null,
+    serverAssignedId: null,
+    creationDate: model.updatedAt,
+    creationAuthor: author,
+    modifiedDate: null,
+    modifiedAuthor: null,
+    files: [{ ifcProject: model.ifcProjectGlobalId, filename: model.filename, date: model.updatedAt }],
+    relatedTopics: [],
+    comments: commentsOf(result, input),
+    viewpoints: viewpointsOf(result, input),
+  }
 }
 
 export function buildComplianceBcf(input: BcfExportInput): BcfExport {
-  const entries: ZipEntry[] = [{ path: 'bcf.version', content: VERSION_XML }]
-  const topics = rulesWithOpenWork(input.results)
-
-  for (const result of topics) {
-    const guid = topicGuid(input.projectId, result.ruleId)
-    const globalIds = topicComponents(result)
-    entries.push({ path: `${guid}/`, content: '' })
-    entries.push({
-      path: `${guid}/markup.bcf`,
-      content: markupXml(result, input, guid, globalIds.length > 0),
-    })
-    if (globalIds.length > 0) {
-      entries.push({
-        path: `${guid}/viewpoint.bcfv`,
-        content: viewpointXml(result, input.projectId, globalIds),
-      })
-    }
-  }
-
-  const stem = slug(input.projectName ?? '', 'project')
+  const topics = input.results.filter(hasGaps).map((result) => topicOf(result, input))
+  const stem = fileSlug(input.projectName ?? '', { lowercase: false }) || 'project'
   const revision = isoDate(input.model.updatedAt).slice(0, 10)
   return {
     filename: `compliance-checks-${stem}-${revision}.bcfzip`,
-    bytes: createZip(entries),
+    bytes: writeBcf(
+      {
+        projectName: input.projectName,
+        topics,
+        extensions: { topicTypes: [], topicStatuses: [], priorities: [], topicLabels: [], stages: [], users: [] },
+      },
+      '2.1'
+    ),
     topics: topics.length,
   }
 }

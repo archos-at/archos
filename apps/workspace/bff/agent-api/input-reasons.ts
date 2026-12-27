@@ -2,7 +2,8 @@ import type { OperationInput } from './dispatch'
 import { type Place, shownFieldsOf, subjectOf } from './flat-call'
 import { sourceWords } from './id-sources'
 import type { Fault } from './input-faults'
-import { type Fields, fieldsOf, isObject, schemasAt } from './input-fields'
+import { type Fields, fieldsOf, schemasAt } from './input-fields'
+import { isRecord } from './json-record'
 import { adviceKey, goesIn } from './input-repair'
 import { describedWords, givenWords, pathWords, takesWords } from './input-words'
 import type { AgentOperation } from './operation'
@@ -27,7 +28,7 @@ function fieldsBeside(route: AgentOperation, shown: Fields['known'], input: Oper
   const field = first === undefined ? undefined : shown.get(String(first))
   if (!field) return shown
   const slotValue = input[slot]
-  const held = isObject(slotValue) ? slotValue[String(first)] : undefined
+  const held = isRecord(slotValue) ? slotValue[String(first)] : undefined
   const at = rest.reduce<unknown>((value, step) => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[String(step)] : undefined), held)
   const inner = field.schemas.flatMap((schema) => schemasAt(schema, rest, held)).map((schema) => fieldsOf(schema, at))
   return inner.find((fields) => fields !== null)?.known ?? shown

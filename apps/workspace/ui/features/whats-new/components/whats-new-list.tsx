@@ -118,10 +118,8 @@ function AreaFilter({ list, address, t }: { list: LocalizedReleaseNoteList; addr
   )
 }
 
-export function weekTitle(week: LocalizedReleaseNoteWeek, locale: string, unreleased: string): string {
-  if (week.kind === 'version' && week.version) return week.version
-  if (!week.date) return unreleased
-  return formatDayRange(week.date, week.dateEnd ?? week.date, locale === 'de' ? 'de-AT' : 'en-GB', 'long')
+export function weekTitle(week: Pick<LocalizedReleaseNoteWeek, 'date' | 'dateEnd'>, locale: string): string {
+  return formatDayRange(week.date, week.dateEnd, locale === 'de' ? 'de-AT' : 'en-GB', 'long')
 }
 
 export function groupByArea(
@@ -146,7 +144,7 @@ function Week({
   t: Translator
 }): JSX.Element {
   const headingId = `week-${week.id}`
-  const title = weekTitle(week, locale, t('unreleased'))
+  const title = weekTitle(week, locale)
   const sections = RELEASE_NOTE_SECTIONS.map((section) => ({
     section,
     notes: week.notes.filter((note) => note.section === section),
@@ -156,7 +154,9 @@ function Week({
       aria-labelledby={headingId}
       rail={
         <>
-          <WeekHeading id={headingId}>{week.date ? <time dateTime={week.date}>{title}</time> : title}</WeekHeading>
+          <WeekHeading id={headingId}>
+            <time dateTime={week.date}>{title}</time>
+          </WeekHeading>
           <WeekTally>
             {sections.map(({ section, notes }) => (
               <WeekTallyItem key={section} count={notes.length}>

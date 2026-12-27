@@ -1,6 +1,7 @@
 'use client'
 
 import { type FC, type ReactNode } from 'react'
+import { MessageFiles } from '@/features/chat/components/MessageFiles'
 import { UserMessage } from '@/features/chat/components/UserMessage'
 import { ChatThinking } from '@/features/chat/components/ChatThinking'
 import { AgentResponse } from '@/features/chat/components/AgentResponse'
@@ -19,7 +20,18 @@ export function LiveTurn() {
       <div className="text-muted-foreground font-mono text-xs">
         ↓ LIVE — thinking, Herleitung one live line, answer absent
       </div>
-      <UserMessage content={question} timestamp={new Date('2024-01-15T14:30:00')} />
+      <UserMessage
+        content={question}
+        timestamp={new Date('2024-01-15T14:30:00')}
+        files={
+          <MessageFiles
+            files={[
+              { id: 'f1', fileName: 'Grundriss_EG.pdf' },
+              { id: 'f2', fileName: 'Raumprogramm_Kindergarten_Bauteil_B_Stand_November.xlsx' },
+            ]}
+          />
+        }
+      />
       <div className="w-[680px] max-w-full">
         <ChatThinking
           {...commonThinking}

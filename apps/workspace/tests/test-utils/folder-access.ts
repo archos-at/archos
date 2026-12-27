@@ -14,7 +14,6 @@ type FolderAccessModule = Pick<
   | 'loadCustomFolderTree'
   | 'placementCollectionFor'
   | 'getProjectFolderAccess'
-  | 'currentRestrictedCollections'
   | 'clearanceOfMember'
   | 'requireFolderWrite'
   | 'canWriteFolder'
@@ -53,7 +52,6 @@ export function openFolderAccessModule(): FolderAccessModule & typeof rule {
     loadCustomFolderTree: vi.fn(async () => null),
     placementCollectionFor: vi.fn(async (_org: string, _project: string, collection: string) => collection),
     getProjectFolderAccess: vi.fn(async (_session, _project: string, collection: string) => openFolderAccess(collection)),
-    currentRestrictedCollections: vi.fn(async () => []),
     clearanceOfMember: vi.fn(async () => ({ levels: {}, seesEverything: false })),
     requireFolderWrite: vi.fn(async () => undefined),
     canWriteFolder: vi.fn(async () => true),

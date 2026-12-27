@@ -20,7 +20,7 @@ export function NotRaisedEarlier({ items }: { items: readonly NotRaisedView[] })
   return (
     <details className="group/earlier text-meta text-muted-foreground" data-testid="not-raised-earlier">
       <summary
-        className="flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded-control outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-11"
+        className="flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded-control focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-11"
         data-attr="not-raised-earlier-show"
       >
         <span role="status">{t('earlier', { count: items.length })}</span>

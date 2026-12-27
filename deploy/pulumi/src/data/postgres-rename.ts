@@ -93,7 +93,7 @@ function renameJob(
         template: {
           metadata: { labels, annotations: secretChecksumAnnotations(secretChecksum(wiring.passwords)) },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             restartPolicy: "OnFailure",
             ...onNodeGroup(cfg.nodeGroups.app),
             containers: [

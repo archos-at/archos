@@ -4,8 +4,7 @@
  * The base knowledge records against a REAL Postgres (migration 0202,
  * ADR-0163), through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/base-knowledge/store/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/store/repository.integration.spec.ts
  *
  * What the SQL itself must hold, whatever the service does: another office
  * reads none of an office's records (with a positive control: the owner does);
@@ -84,7 +83,7 @@ describe.skipIf(!url)('base knowledge records against Postgres', () => {
 
   afterAll(async () => {
     await withPlatformAccess('base knowledge spec cleanup', () =>
-      db.execute(sql`DELETE FROM documents WHERE organization_id IN (${ORG}, ${OTHER_ORG})`)
+      db.execute(sql`DELETE FROM documents WHERE organization_id IN (${ORG}, ${OTHER_ORG}, ${`${ORG}_many`})`)
     )
   })
 
@@ -109,6 +108,21 @@ describe.skipIf(!url)('base knowledge records against Postgres', () => {
       db.execute(sql`SELECT 1 FROM knowledge_revisions WHERE record_id = ${ids.workId}`)
     )
     expect(leaked).toHaveLength(0)
+  })
+
+  it('reads every norm of an office that has more than five hundred', async () => {
+    const office = `${ORG}_many`
+    const documents = await as(office, () =>
+      db.execute<{ id: string }>(sql`
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope)
+        SELECT ${office}, 'user_bk', 'norm-' || n || '.pdf', gen_random_uuid(), ${`archiv_${office}`}, 'completed', 'office_shelf'
+          FROM generate_series(1, 501) AS n
+        RETURNING id`)
+    )
+    const context = { organizationId: office, createdBy: 'user_bk', provenance: { proposedBy: 'reading' as const }, terms: {} }
+    await Promise.all(documents.map(({ id }) => repo.insertProposedEntry(id, VALUES, context)))
+
+    expect(await repo.readOfficeEntries(office)).toHaveLength(501)
   })
 
   it('keeps one entry per document: a second proposal that lost the race is a conflict', async () => {

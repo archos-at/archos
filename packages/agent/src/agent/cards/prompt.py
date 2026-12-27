@@ -35,7 +35,7 @@ def build_card_generation_prompt() -> str:
         + _POST_HOC_GROUNDING
         + "\n\nFields marked * are required; omit optional fields you cannot fill (do NOT pass null "
         "for optional objects).\n\n"
-        + render_card_doctrine(include_ifc_triggers=False, include_craft=False)
+        + render_card_doctrine()
         + "\n\n"
         + _POST_HOC_CRAFT
         + "\n\n"

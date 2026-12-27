@@ -65,7 +65,7 @@ export function SiteMark({ descriptionId, place, reason, testId, className, ...f
             role="img"
             tabIndex={0}
             aria-label={headline}
-            className={cn('focus-visible:ring-ring/50 inline-flex rounded-full outline-none focus-visible:ring-[3px]', TONE[facts.check])}
+            className={cn('focus-visible:ring-ring/50 inline-flex rounded-full focus-visible:ring-[3px]', TONE[facts.check])}
           >
             <Icon className="size-4" aria-hidden />
           </span>

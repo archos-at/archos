@@ -31,4 +31,11 @@ describe('useCompletionToast', () => {
     expect(calls.at(-1)?.[0]).toMatch(/^3 files/)
     expect(new Set(calls.map(([, options]) => options.id)).size).toBe(1)
   })
+
+  it('says nothing about a page, which is read again after each pause in writing', () => {
+    const page = (status: string): FileItem => ({ ...file('p', status), filename: 'Dach.md', contentType: 'text/markdown', authoredBy: 'user' }) as FileItem
+    const { rerender } = renderHook(({ files }) => useCompletionToast(files, SHELF), { initialProps: { files: [page('processing')] } })
+    rerender({ files: [page('completed')] })
+    expect(toast.success).not.toHaveBeenCalled()
+  })
 })

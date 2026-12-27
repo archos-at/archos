@@ -1,10 +1,11 @@
 import 'server-only'
-import { and, asc, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
 import { type DocumentListCursor } from '../list-cursor'
 import { declaredStatusesIn } from '../document-status'
 import { documents, type Document } from '@/lib/db/schema/documents'
+import { inMilliseconds } from '@/lib/db/predicates'
 import { heldAtRest } from '../visibility'
 import { cursorCreatedAtColumn } from './list'
 import { dispatchedHash } from './reconcile'
@@ -21,18 +22,14 @@ export async function listQuarantinedDocuments(
   cursor: QuarantineCursor | null = null,
 ): Promise<Document[]> {
   const db = getDb()
-  const after = cursor
-    ? or(
-        lt(documents.updatedAt, cursor.updatedAt),
-        and(eq(documents.updatedAt, cursor.updatedAt), lt(documents.id, cursor.id)),
-      )
-    : undefined
+  const updatedAt = inMilliseconds(documents.updatedAt)
+  const after = cursor ? sql`(${updatedAt}, ${documents.id}) < (${cursor.updatedAt}, ${cursor.id}::uuid)` : undefined
   return withTenant({ organizationId }, () =>
     db
       .select()
       .from(documents)
       .where(and(eq(documents.organizationId, organizationId), heldAtRest(), after))
-      .orderBy(desc(documents.updatedAt), desc(documents.id))
+      .orderBy(desc(updatedAt), desc(documents.id))
       .limit(QUARANTINE_LIST_LIMIT),
   )
 }

@@ -1,0 +1,10 @@
+---
+import { STATE_SLUGS } from '../../i18n/knowledge-paths';
+import StateView from '../../views/StateView.astro';
+
+export const getStaticPaths = () => STATE_SLUGS.map((slug) => ({ params: { slug }, props: { slug } }));
+
+const { slug } = Astro.props;
+---
+
+<StateView locale="de" slug={slug} />

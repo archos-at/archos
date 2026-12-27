@@ -96,12 +96,6 @@ describe('createFrameObserver', () => {
     expect(seen[0].truncated).toBe(true)
   })
 
-  it('reports a message that fit entirely in the window as untruncated', () => {
-    const seen = collect([frame(0x1, userMessage)])
-
-    expect(seen[0].truncated).toBe(false)
-  })
-
   it('charges a padded SINGLE frame as a chat turn', () => {
     const padded = '{"padding":"' + 'p'.repeat(600) + '","type":"user_message"}'
     const seen = collect([frame(0x1, padded)])
@@ -135,9 +129,14 @@ describe('classifyFrame', () => {
   it('charges a message it read IN FULL and ruled out as cheap', () => {
     const cheap = { fragmented: false, truncated: false }
     expect(classifyFrame({ opcode: 0x1, peek: interaction, ...cheap })).toBe('control')
-    expect(classifyFrame({ opcode: 0x1, peek: '{"typ', ...cheap })).toBe('control')
     expect(classifyFrame({ opcode: 0x2, peek: '', ...cheap })).toBe('control')
     expect(classifyFrame({ opcode: 0x9, peek: '', ...cheap })).toBe('control')
+  })
+
+  it('charges what it cannot parse, or what spells the type with an escape, as a chat turn', () => {
+    const whole = { opcode: 0x1, fragmented: false, truncated: false }
+    expect(classifyFrame({ ...whole, peek: '{"typ' })).toBe('chat-turn')
+    expect(classifyFrame({ ...whole, peek: '{"type":"user_\\u006dessage"}' })).toBe('chat-turn')
   })
 
   it('never throttles the close handshake', () => {

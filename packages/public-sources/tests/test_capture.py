@@ -71,3 +71,31 @@ async def test_an_upstream_error_is_no_capture():
 def test_a_pdf_has_no_text_and_plain_text_is_kept():
     assert page_text(b"%PDF-1.7", "application/pdf") is None
     assert page_text(b"Wien", "text/plain") == "Wien"
+
+
+@pytest.mark.parametrize(
+    ("head", "content_type"),
+    [
+        ('<html><head><meta charset="iso-8859-1"></head>', "text/html"),
+        (
+            '<html><head><meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1"></head>',
+            "text/html",
+        ),
+        ('<?xml version="1.0" encoding="iso-8859-1"?><html>', "application/xhtml+xml"),
+    ],
+)
+def test_a_page_that_names_its_charset_only_in_its_markup_keeps_its_umlauts(head, content_type):
+    page = f"{head}<body><p>§ 5 Gebäude müssen für Türen</p></body></html>".encode("iso-8859-1")
+    assert page_text(page, content_type) == "§ 5 Gebäude müssen für Türen"
+
+
+def test_the_charset_of_the_header_goes_before_the_one_in_the_markup_and_an_unknown_one_is_read_as_utf_8():
+    page = '<html><head><meta charset="{}"></head><body><p>Gebäude</p></body></html>'
+    assert page_text(page.format("iso-8859-1").encode(), "text/html; charset=utf-8") == "Gebäude"
+    assert page_text(page.format("no-such-charset").encode(), "text/html") == "Gebäude"
+    assert page_text(b'<meta charset="iso-8859-1"> \xc3\xa4', "text/plain") == '<meta charset="iso-8859-1"> ä'
+
+
+def test_a_block_inside_a_block_starts_a_line_of_its_own():
+    page = b"<div>Abstand der Geb.<p>Die Hoehe ist</p>frei</div><ul><li>eins<ul><li>zwei</li></ul></li></ul>"
+    assert page_text(page, "text/html") == "Abstand der Geb.\nDie Hoehe ist\nfrei\neins\nzwei"

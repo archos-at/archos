@@ -6,7 +6,6 @@ export const BUILDINGS_STAGE: ProjectIntakeStage = {
   id: 'C',
   title: 'Bauwerke',
   scope: 'building',
-  repeatable: true,
   description:
     'Je Bauwerk: Neubau oder Bestand, ggf. Bestandsblock, dann Zielgeometrie. Die Zielgeometrie beschreibt immer den Zustand nach Umsetzung aller Maßnahmen; daraus wird die Gebäudeklasse abgeleitet.',
   questions: [

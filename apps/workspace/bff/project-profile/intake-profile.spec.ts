@@ -24,6 +24,8 @@ describe('buildIntakeProfile', () => {
     expect(profile.facts.federal_state?.value).toBe('tyrol')
     expect(profile.facts.federal_state?.source).toBe('onboarding')
     expect(profile.facts.federal_state?.confidence).toBe('confirmed')
+    expect(profile.unknowns).not.toContain('federal_state')
+    expect(profile.unknowns).not.toContain('site_details')
     expect(profile.facts.site_address?.value).toBe('Innrain 1, 6020 Innsbruck')
     expect(profile.facts.work_type?.value).toEqual(['new_build'])
   })
@@ -41,15 +43,6 @@ describe('buildIntakeProfile', () => {
       projectName: 'Seed',
     })
     expect(profile.facts.project_name?.value).toBe('Renamed Project')
-  })
-
-  it('captures the federal state as a confirmed fact (jurisdiction is a hard fact)', () => {
-    const profile = buildIntakeProfile({ A2_country: 'at', A2_land: 'tyrol' }, definition)
-
-    expect(profile.facts.federal_state?.value).toBe('tyrol')
-    expect(profile.facts.federal_state?.confidence).toBe('confirmed')
-    expect(profile.unknowns).not.toContain('federal_state')
-    expect(profile.unknowns).not.toContain('site_details')
   })
 
   it('records the missing federal state as an unknown', () => {
@@ -92,7 +85,7 @@ describe('buildIntakeProfile', () => {
 
   it('derives country=at from an AT bundesland for legacy profiles', () => {
     const profile = buildIntakeProfile(
-      { A2_country: 'at', A2_land: 'vienna', A2_adr: 'Test', A5: ['new_build'] },
+      { A2_land: 'vienna', A2_adr: 'Test', A5: ['new_build'] },
       definition,
       { projectName: 'Test' }
     )

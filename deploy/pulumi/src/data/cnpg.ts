@@ -1,11 +1,13 @@
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
+import type { DeployConfig } from "../config";
 import type { BarmanBackups } from "../config/barman-backups";
 import { onNodeGroup } from "../platform/scheduling";
 import { scrapeAnnotations } from "../platform/scrape";
 import { commonLabels } from "../platform/namespaces";
 import { PORT, POSTGRES_TUNING } from "../constants";
 import { scaledCpuRequest } from "../config/cpu-requests";
+import { moveVolumesToConfigured } from "./volume-move";
 
 export const CNPG_INSTANCE_LABEL = "cnpg.io/cluster";
 
@@ -144,4 +146,104 @@ export function installCnpgScheduledBackup(
     },
     { provider, dependsOn },
   );
+}
+
+export function installBasicAuthSecret(
+  logical: string,
+  metadata: { name: string; namespace: pulumi.Input<string> },
+  username: pulumi.Input<string>,
+  password: pulumi.Input<string>,
+  options: pulumi.CustomResourceOptions,
+): k8s.core.v1.Secret {
+  return new k8s.core.v1.Secret(
+    logical,
+    { metadata, type: "kubernetes.io/basic-auth", stringData: { username, password } },
+    options,
+  );
+}
+
+export interface ManagedCnpgCluster {
+  name: string;
+  namespace: string;
+  configPrefix: string;
+  instances: number;
+  storageSize: string;
+  resources: CnpgClusterSpec["resources"];
+  parameters: Record<string, string>;
+  bootstrap: CnpgClusterSpec["bootstrap"];
+  roles: CnpgManagedRole[];
+  backups: BarmanBackups;
+  secrets: pulumi.Resource[];
+  dependsOn: pulumi.Resource[];
+}
+
+export function installCnpgCluster(
+  cfg: DeployConfig,
+  provider: k8s.Provider,
+  spec: ManagedCnpgCluster,
+): { cluster: k8s.apiextensions.CustomResource; ready: pulumi.Resource[] } {
+  const { name, namespace, backups, configPrefix } = spec;
+  const backupSecretName = `${name}-backup-s3`; // pragma: allowlist secret
+  const backupSecret =
+    backups.enabled && backups.accessKey && backups.secretKey
+      ? installBackupSecret(`${name}-backup-s3`, backupSecretName, namespace, provider, {
+          accessKey: backups.accessKey,
+          secretKey: backups.secretKey,
+        })
+      : undefined;
+  if (backups.enabled && !backupSecret) {
+    throw new Error(
+      `${configPrefix}BackupsEnabled needs ${configPrefix}BackupAccessKey and ${configPrefix}BackupSecretKey: ` +
+        "the archive goes to object storage outside the cluster.",
+    );
+  }
+
+  const cluster = new k8s.apiextensions.CustomResource(
+    name,
+    {
+      apiVersion: "postgresql.cnpg.io/v1",
+      kind: "Cluster",
+      metadata: { name, namespace, labels: commonLabels("postgres") },
+      spec: cnpgClusterSpec({
+        instances: spec.instances,
+        storageSize: spec.storageSize,
+        storageClass: cfg.storage.className,
+        primaryUpdateStrategy: cfg.postgres.primaryUpdateStrategy,
+        dataNodeGroup: cfg.nodeGroups.data,
+        resources: spec.resources,
+        parameters: spec.parameters,
+        bootstrap: spec.bootstrap,
+        roles: spec.roles,
+        enableSuperuserAccess: false,
+        backups,
+        backupSecretName,
+      }),
+    },
+    {
+      provider,
+      dependsOn: [...spec.secrets, ...(backupSecret ? [backupSecret] : []), ...spec.dependsOn],
+      protect: cfg.protectDataResources,
+    },
+  );
+
+  const move = moveVolumesToConfigured(cfg, provider, {
+    namespace,
+    workload: cluster,
+    name,
+    replicas: spec.instances,
+    size: spec.storageSize,
+    kind: "cnpg",
+  });
+  const ready: pulumi.Resource[] = [cluster, move];
+
+  if (backups.enabled) {
+    installCnpgScheduledBackup(
+      `${name}-scheduled-backup`,
+      { name: `${name}-nightly`, cluster: name, schedule: backups.schedule },
+      provider,
+      namespace,
+      ready,
+    );
+  }
+  return { cluster, ready };
 }

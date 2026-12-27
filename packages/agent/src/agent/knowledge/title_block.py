@@ -6,6 +6,7 @@ from collections.abc import Callable
 from collections.abc import Mapping
 from collections.abc import Sequence
 from datetime import date
+from functools import lru_cache
 from typing import Any
 
 TITLE_BLOCK_FIELDS = ("document_number", "revision", "revision_date", "scale", "title")
@@ -101,8 +102,11 @@ def same_document(first: Mapping[str, Any] | None, second: Mapping[str, Any] | N
 
 
 def revision_rank(revision: Any) -> tuple[str, int] | None:
-    if not isinstance(revision, str):
-        return None
+    return _rank_of(revision) if isinstance(revision, str) else None
+
+
+@lru_cache(maxsize=4096)
+def _rank_of(revision: str) -> tuple[str, int] | None:
     text = revision.strip()
     if len(text) == 1 and _LETTER.fullmatch(text):
         return "letter", ord(text.upper()) - ord("A") + 1

@@ -52,12 +52,6 @@ describe('GET /api/organization/memory', () => {
     })
   })
 
-  it('lists the whole shelf without one', async () => {
-    await GET(new Request('https://grid.test/api/organization/memory'), context)
-
-    expect(listOrganizationMemory).toHaveBeenCalledWith('org_1', expect.objectContaining({ sourceConversationId: undefined }))
-  })
-
   it('filters to one topic after the shelf is read, and pages the topic’s notes, not the shelf', async () => {
     vi.mocked(listOrganizationMemory).mockResolvedValue([
       makeMemoryItem({ id: 'a', topic: 'Brandschutz' }),

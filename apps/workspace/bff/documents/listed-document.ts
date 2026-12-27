@@ -6,6 +6,7 @@ import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { getAccessibleDocument } from './access'
 import { findShelfDocumentListRow } from './repository'
 import { documentShelf } from './shelf'
+import { withNewestRevision } from './shown-revision-links'
 import { toListedDocuments, type ListedDocument } from './shelf-listing'
 
 export async function getListedDocument(
@@ -22,7 +23,7 @@ export async function getListedDocument(
     includeArchived: true,
   })
   if (!row) throw new NotFoundError()
-  const [listed] = await toListedDocuments(session, [row], reader)
+  const [listed] = await withNewestRevision(session, shelf, await toListedDocuments(session, [row], reader))
   if (!listed) throw new NotFoundError()
   return { ...listed, projectId: shelf.kind === 'project' ? shelf.projectId : null }
 }

@@ -29,7 +29,7 @@ const RadioGroupItem = React.forwardRef<
     ref={ref}
     data-slot="radio-group-item"
     className={cn(
-      'aspect-square size-4 shrink-0 rounded-full border border-(--ds-line-strong) text-primary outline-none disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=unchecked]:hover:bg-hover',
+      'aspect-square size-4 shrink-0 rounded-full border border-(--ds-line-strong) text-primary disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=unchecked]:hover:bg-hover',
       PRESSABLE_SMALL,
       FOCUS_RING,
       className,

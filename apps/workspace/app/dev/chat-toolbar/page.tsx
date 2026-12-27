@@ -1,5 +1,6 @@
 'use client'
 
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
 import { notFound } from 'next/navigation'
@@ -11,7 +12,7 @@ import { ChatToolbar } from '@/features/layout/components/ChatToolbar'
 import { CHAT_COLUMN } from '@/components/ui/thread-column'
 import { useChatStore } from '@/features/chat/store'
 import { emptyRunLedger, setRunStatus } from '@/lib/runs/run-ledger'
-import { markConversationMinted, markConversationOnServer } from '@/features/chat/lib/conversation-on-server'
+import { markConversationMinted, markConversationOnServer } from '@/features/chat/conversation-on-server'
 import type { ResourceAccessEntry, ResourceSharingState } from '@/lib/sharing/types'
 
 const config: AppConfig = {
@@ -19,7 +20,7 @@ const config: AppConfig = {
   fileUpload: getFileUploadConfigFromEnv(),
 }
 
-const ME = 'default-user'
+const ME = NO_SIGN_IN_USER_ID
 const CONV_ID = 'conv-toolbar-preview'
 
 const person = (userId: string, name: string) => ({
@@ -88,11 +89,11 @@ const ROWS = [
     started: true,
     state: sharingState('conv-project', 'project', [
       ME_ENTRY,
-      entry('u-anna', 'Anna Berger', 'collaborator', 'visibility-project'),
-      entry('u-tom', 'Tom Kainz', 'collaborator', 'visibility-project'),
-      entry('u-lena', 'Lena Fuchs', 'collaborator', 'visibility-project'),
-      entry('u-paul', 'Paul Huber', 'collaborator', 'visibility-project'),
-      entry('u-ida', 'Ida Moser', 'collaborator', 'visibility-project'),
+      entry('u-anna', 'Anna Berger', 'collaborator', 'grant'),
+      entry('u-tom', 'Tom Kainz', 'collaborator', 'grant'),
+      entry('u-lena', 'Lena Fuchs', 'collaborator', 'grant'),
+      entry('u-paul', 'Paul Huber', 'collaborator', 'grant'),
+      entry('u-ida', 'Ida Moser', 'collaborator', 'grant'),
     ]),
   },
 ] as const
@@ -243,7 +244,7 @@ export default function ChatToolbarPreviewPage(): JSX.Element {
   }, [])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppConfigProvider config={config}>
         <main
           className="bg-background flex min-h-dvh flex-col gap-8 p-6"

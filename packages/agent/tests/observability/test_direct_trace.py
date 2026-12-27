@@ -187,14 +187,36 @@ class TestObservedSpan:
         assert child["langfuse.observation.metadata.finish_reason"] == "stop"
         assert parent["langfuse.trace.name"] == "ingest-file"
 
+    def test_a_body_that_raises_is_an_error_span(self, exporter):
+        with pytest.raises(RuntimeError), direct_trace.observed_span("folder-cards-trigger"):
+            raise RuntimeError("unreachable")
+
+        (span,) = _spans(exporter)
+        assert span.attributes["langfuse.observation.level"] == "ERROR"
+        assert span.attributes["langfuse.observation.status_message"] == "RuntimeError"
+        assert span.status.status_code is StatusCode.ERROR
+
+
+TRACE = "daf12afab6900789c3ab89274a2a360f"
+PARENT = "f1ac1027947a45e6"
+
+
+async def test_a_generation_under_a_forwarded_traceparent_joins_the_trace_of_its_trigger(exporter):
+    with direct_trace.continued_from(f"00-{TRACE}-{PARENT}-01"):
+        async with direct_trace.observed_generation("folder-card", model="m", messages=_MESSAGES) as generation:
+            generation.finish(_RESPONSE)
+
+    (span,) = _spans(exporter)
+    assert format(span.context.trace_id, "032x") == TRACE
+    assert format(span.parent.span_id, "016x") == PARENT
+    assert "langfuse.trace.name" not in span.attributes, "the trace keeps the name its trigger gave it"
+    assert span.attributes["langfuse.observation.metadata.feature"] == "folder-card"
+
 
 class TestObservedStep:
-    TRACE = "daf12afab6900789c3ab89274a2a360f"
-    PARENT = "f1ac1027947a45e6"
-
     def test_a_step_under_a_forwarded_traceparent_is_a_child_of_the_door_call_and_holds_its_decisions(self, exporter):
         with (
-            direct_trace.continued_from(f"00-{self.TRACE}-{self.PARENT}-01"),
+            direct_trace.continued_from(f"00-{TRACE}-{PARENT}-01"),
             step_trace.observed_step(
                 "tool.law_lookup",
                 trace_name="backend-tool-call",
@@ -206,8 +228,8 @@ class TestObservedStep:
 
         spans = {span.name: span for span in _spans(exporter)}
         tool, decision = spans["tool.law_lookup"], spans["decide.passages"]
-        assert format(tool.context.trace_id, "032x") == self.TRACE
-        assert format(tool.parent.span_id, "016x") == self.PARENT
+        assert format(tool.context.trace_id, "032x") == TRACE
+        assert format(tool.parent.span_id, "016x") == PARENT
         assert decision.parent.span_id == tool.context.span_id
         attributes = dict(tool.attributes)
         assert "langfuse.trace.name" not in attributes

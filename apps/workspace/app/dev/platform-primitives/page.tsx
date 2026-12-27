@@ -150,10 +150,10 @@ function Preview(): JSX.Element {
                         }
                       />
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="w-full max-w-0">
                       <button
                         type="button"
-                        className="text-left hover:underline focus-visible:ring-2 pointer-coarse:min-h-11 focus-visible:ring-ring/60 focus-visible:outline-none"
+                        className="max-w-full text-left hover:underline focus-visible:ring-2 pointer-coarse:min-h-11 focus-visible:ring-ring/60"
                         onClick={() => setDetail(row)}
                       >
                         <span className="block truncate text-sm font-medium">{row.title}</span>

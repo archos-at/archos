@@ -25,13 +25,7 @@ def test_the_reading_rides_the_listing_under_its_wire_names():
     assert json.loads(files[1].model_dump_json())["dossier"] is None
 
 
-def test_a_value_the_file_already_carries_is_not_overwritten():
-    file = _file("BSK.pdf", coverage={"pages": 1})
-    _merge_summaries([file], [AvailableDocument(file_name="BSK.pdf", coverage=COVERAGE)])
-    assert file.coverage == {"pages": 1}
-
-
-async def test_a_listing_read_without_the_metadata_store_says_so(monkeypatch):
+async def _listed(monkeypatch, read_summaries, *files):
     from unittest.mock import MagicMock
 
     from fastapi import APIRouter
@@ -46,14 +40,11 @@ async def test_a_listing_read_without_the_metadata_store_says_so(monkeypatch):
     async def present(*args, **kwargs):
         return None
 
-    async def store_down(collection):
-        raise RuntimeError("summary store unreachable")
-
     ingestor = MagicMock()
     ingestor.backend_name = "test"
-    ingestor.list_files.return_value = [_file("BSK.pdf")]
+    ingestor.list_files.return_value = list(files)
     monkeypatch.setattr(routes, "require_collection", present)
-    monkeypatch.setattr(routes, "get_available_documents_async", store_down)
+    monkeypatch.setattr(routes, "get_available_documents_async", read_summaries)
     set_active_ingestor(ingestor)
     try:
         app = FastAPI()
@@ -61,10 +52,35 @@ async def test_a_listing_read_without_the_metadata_store_says_so(monkeypatch):
         routes.add_document_routes(router)
         app.include_router(router)
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.get("/v1/collections/proj_a/documents")
+            return await client.get("/v1/collections/proj_a/documents")
     finally:
         clear_active_ingestor()
+
+
+async def test_a_listing_read_without_the_metadata_store_says_so(monkeypatch):
+    from agent_host.routes import documents as routes
+
+    async def store_down(collection):
+        raise RuntimeError("summary store unreachable")
+
+    response = await _listed(monkeypatch, store_down, _file("BSK.pdf"))
 
     assert response.status_code == 200
     assert [row["file_name"] for row in response.json()] == ["BSK.pdf"]
     assert response.headers[routes.READING_UNAVAILABLE_HEADER] == "1"
+
+
+async def test_a_suggestion_that_cannot_be_derived_leaves_the_links_read(monkeypatch):
+    from agent_host.routes import documents as routes
+
+    async def read(collection):
+        return [AvailableDocument(file_name="B.pdf", supersedes=["A.pdf"])]
+
+    def fails(files, summaries):
+        raise ValueError("no series")
+
+    monkeypatch.setattr(routes, "_attach_derived_suggestions", fails)
+    response = await _listed(monkeypatch, read, _file("B.pdf"))
+
+    assert [row["supersedes"] for row in response.json()] == [["A.pdf"]]
+    assert routes.READING_UNAVAILABLE_HEADER not in response.headers

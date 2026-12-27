@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import lindenstrasse from './__fixtures__/lindenstrasse.gold.json'
 import { byExactAddress, bySenderDomain, bySubject, byMailThread } from './baselines'

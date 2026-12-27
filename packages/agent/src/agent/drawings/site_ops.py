@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
 from dataclasses import field
 
@@ -11,8 +12,6 @@ from shapely.ops import unary_union
 from .parcels import Parcel
 from .site import Footprint
 from .site import Site
-
-OPERATIONS = ("overview", "parcels", "parcel", "setbacks", "buildable", "distance", "texts", "layers")
 
 _EDGE_M = 0.5
 
@@ -75,13 +74,10 @@ def _parcel_or_refusal(site: Site, name: str) -> Parcel | SiteAnswer:
     refusal = _needs_parcels(site)
     if refusal:
         return refusal
+    twice = _named_twice(site, (name or "",))
+    if twice:
+        return twice
     candidates = site.matching(name or "")
-    if len(candidates) > 1:
-        kgs = ", ".join(f"'{candidate.number} KG {candidate.community}'" for candidate in candidates)
-        return undecidable(
-            f"'{name}' names {len(candidates)} parcels, one in each cadastral community (KG).",
-            f"name the KG with the number: {kgs}.",
-        )
     parcel = candidates[0] if candidates else None
     if parcel is None:
         known = ", ".join(p.number for p in site.parcels[:20])
@@ -95,6 +91,17 @@ def _parcel_or_refusal(site: Site, name: str) -> Parcel | SiteAnswer:
             "upload an extract that contains the whole parcel.",
         )
     return parcel
+
+
+def _named_twice(site: Site, names: Iterable[str]) -> SiteAnswer | None:
+    name = next((name for name in names if len(site.matching(name)) > 1), None)
+    if name is None:
+        return None
+    kgs = ", ".join(f"'{found.number} KG {found.community}'" for found in site.matching(name))
+    return undecidable(
+        f"'{name}' names {len(site.matching(name))} parcels, one in each cadastral community (KG).",
+        f"name the KG with the number: {kgs}.",
+    )
 
 
 _UNIT_NAMES = {
@@ -257,7 +264,7 @@ def _rectangle(polygon: Polygon) -> tuple[float, float]:
     return max(sides), min(sides)
 
 
-def _fraction(limit: float | None) -> float | None:
+def fraction(limit: float | None) -> float | None:
     if limit is None:
         return None
     return limit / 100 if limit > 1 else limit
@@ -280,15 +287,25 @@ def buildable(
             "pass 'setback_m' (and per neighbour 'setbacks'), 'coverage_limit' or 'density_limit' from the "
             "Bebauungsplan or the building code; they are not read from the drawing.",
         )
+    twice = _named_twice(site, setbacks_by_neighbour or ())
+    if twice:
+        return twice
+    unplaced = _unplaced_setbacks(site, found, setbacks_by_neighbour or {})
+    if unplaced:
+        neighbours = ", ".join(label for label, _edge in shared_edges(site, found) if label) or "none"
+        return undecidable(
+            f"'setbacks' names {', '.join(repr(key) for key in unplaced)}: not one neighbour of this parcel.",
+            f"name each neighbour by its number (with the KG where asked); its neighbours are {neighbours}.",
+        )
     polygon = found.polygon
     answer = SiteAnswer(
         [accuracy_note(site, [found]), "The setbacks and limits are the ones given, not read from law or plan."]
     )
-    remaining = _inset(site, found, setback_m or 0.0, {**(setbacks_by_neighbour or {})})
+    remaining = inset(site, found, setback_m or 0.0, {**(setbacks_by_neighbour or {})})
     if setback_m is not None or setbacks_by_neighbour:
         answer.lines.append(_remaining_line(remaining, polygon))
     built = sum(fp.polygon.intersection(polygon).area for fp in site.on_parcel(found))
-    coverage = _fraction(coverage_limit)
+    coverage = fraction(coverage_limit)
     if coverage is not None:
         allowed = coverage * polygon.area
         answer.lines.append(
@@ -300,6 +317,13 @@ def buildable(
             f"Density limit {density_limit:g}: at most {_m2(density_limit * polygon.area)} gross floor area."
         )
     return answer
+
+
+def _unplaced_setbacks(site: Site, parcel: Parcel, by_neighbour: dict[str, float]) -> list[str]:
+    neighbours = {label for label, _edge in shared_edges(site, parcel) if label}
+    return [
+        name for name in by_neighbour if (found := site.parcel(name)) is None or site.label(found) not in neighbours
+    ]
 
 
 def _remaining_line(remaining: BaseGeometry, polygon: BaseGeometry) -> str:
@@ -316,7 +340,7 @@ def _remaining_line(remaining: BaseGeometry, polygon: BaseGeometry) -> str:
     )
 
 
-def _inset(site: Site, parcel: Parcel, default_m: float, by_neighbour: dict[str, float]) -> BaseGeometry:
+def inset(site: Site, parcel: Parcel, default_m: float, by_neighbour: dict[str, float]) -> BaseGeometry:
     keyed = {site.label(found): value for name, value in by_neighbour.items() if (found := site.parcel(name))}
     unit = site.metres_per_unit or 1.0
     bands = [
@@ -331,7 +355,10 @@ def distance(site: Site, first: str, second: str) -> SiteAnswer:
     refusal = _needs_metres(site)
     if refusal:
         return refusal
-    shapes = [_shape(site, ref) for ref in (first, second)]
+    twice = _named_twice(site, (first, second))
+    if twice:
+        return twice
+    shapes = [named_shape(site, ref) for ref in (first, second)]
     for ref, shape in zip((first, second), shapes, strict=True):
         if shape is None:
             return undecidable(
@@ -342,7 +369,7 @@ def distance(site: Site, first: str, second: str) -> SiteAnswer:
     return SiteAnswer([accuracy_note(site), f"Shortest distance {first} – {second}: {_m(gap)}.{note}"])
 
 
-def _shape(site: Site, ref: str) -> BaseGeometry | None:
+def named_shape(site: Site, ref: str) -> BaseGeometry | None:
     words = ref.strip().lower().split()
     if len(words) == 2 and words[0] in {"building", "gebäude", "gebaeude"} and words[1].isdigit():
         footprint: Footprint | None = site.footprint(int(words[1]))

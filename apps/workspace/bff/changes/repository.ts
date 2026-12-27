@@ -2,6 +2,7 @@ import 'server-only'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { pilotiChanges, type NewAgentChangeRow, type AgentChangeRow } from '@/lib/db/schema/piloti-changes'
+import { atInstant } from '@/lib/db/predicates'
 import { withTenant } from '@/lib/db/tenant-context'
 
 export type { AgentChangeRow }
@@ -81,7 +82,7 @@ export async function releaseUndo(
           eq(pilotiChanges.organizationId, organizationId),
           eq(pilotiChanges.id, claim.id),
           eq(pilotiChanges.undoneBy, by),
-          eq(pilotiChanges.undoneAt, at)
+          atInstant(pilotiChanges.undoneAt, at)
         )
       )
   )

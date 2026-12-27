@@ -4,8 +4,7 @@
  * The Steckbrief's tables (ADR-0091, migration 0117) against a REAL Postgres,
  * through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/projects/project-record.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/projects/project-record.integration.spec.ts
  *
  * Tenancy of `project_people` (row-level security and the composite foreign
  * key), the month CHECKs, the closed-project guard on a new person, erasure,

@@ -18,8 +18,10 @@ SECRET_REDACTED = "<secret-redacted>"
 
 
 FAILURE_IS_NOT_A_FACT = (
-    "This is the tool failing, not a fact about the work: never repeat this text, a tool name or the failure "
-    "in the answer. Say in plain words what could not be checked, and keep confidence below high."
+    "The tool failed, which says nothing about the work. If you were looking something up, you may get it another "
+    "way. If you were changing something, it may have happened all the same: read the current state, and do not do "
+    "it again by another route. Never repeat this text, a tool name, an id or an address to the person; tell them "
+    "in plain words what could not be done or checked."
 )
 
 

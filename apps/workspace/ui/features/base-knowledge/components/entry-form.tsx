@@ -74,9 +74,31 @@ function TerritoryField({ values, onTerritories, disabled, territories, optional
   )
 }
 
+function AuthoritiesField({ addressees, onAddressees, territoryId, disabled }: {
+  addressees: EntryValues['addressees']
+  onAddressees: (addressees: EntryValues['addressees']) => void
+  territoryId: string | null
+  disabled: boolean
+}): JSX.Element {
+  const t = useTranslations(baseKnowledgeCopy)
+  const [text, setText] = useState(() => addressees.map((addressee) => addressee.name).join('; '))
+  const write = (next: string) => {
+    if (territoryId === null) return
+    setText(next)
+    const names = [...new Set(next.split(';').map((name) => name.trim()).filter(Boolean))]
+    onAddressees(names.map((name) => ({ name, territoryId: addressees.find((addressee) => addressee.name === name)?.territoryId ?? territoryId })))
+  }
+  return (
+    <Field>
+      <FieldLabel htmlFor="bk-authority">{t('field.authority')}</FieldLabel>
+      <Input id="bk-authority" value={text} disabled={disabled || territoryId === null} onChange={(event) => write(event.target.value)} />
+      <FieldDescription>{t(territoryId === null ? 'field.authorityNeedsTerritory' : 'field.authorityHint')}</FieldDescription>
+    </Field>
+  )
+}
+
 export function EntryForm({ values, onChange, disabled, showLicence, territories }: EntryFormProps): JSX.Element {
   const t = useTranslations(baseKnowledgeCopy)
-  const { locale } = useLocale()
   const [more, setMore] = useState(false)
   const set = <K extends keyof EntryValues>(key: K, value: EntryValues[K]) => onChange({ ...values, [key]: value })
   const directive = values.kind === 'authority_directive'
@@ -131,19 +153,12 @@ export function EntryForm({ values, onChange, disabled, showLicence, territories
       </div>
       {placed && <TerritoryField values={values} onTerritories={setTerritories} disabled={disabled} territories={territories} optional={false} />}
       {directive && (
-        <Field>
-          <FieldLabel htmlFor="bk-authority">{t('field.authority')}</FieldLabel>
-          <Input
-            id="bk-authority"
-            value={values.addressees[0]?.name ?? ''}
-            disabled={disabled || authorityTerritory === null}
-            onChange={(event) =>
-              authorityTerritory &&
-              set('addressees', event.target.value.trim() ? [{ name: event.target.value, territoryId: authorityTerritory }] : [])
-            }
-          />
-          <FieldDescription>{t(authorityTerritory === null ? 'field.authorityNeedsTerritory' : 'field.authorityHint')}</FieldDescription>
-        </Field>
+        <AuthoritiesField
+          addressees={values.addressees}
+          onAddressees={(addressees) => set('addressees', addressees)}
+          territoryId={authorityTerritory}
+          disabled={disabled}
+        />
       )}
       {showLicence && (
         <Field>
@@ -196,8 +211,6 @@ export function EntryForm({ values, onChange, disabled, showLicence, territories
                   id="bk-in-force"
                   value={values.inForceFrom ?? ''}
                   onChange={(day) => set('inForceFrom', day || null)}
-                  locale={locale}
-                  tokens={{ day: t('field.dateTokens.day'), month: t('field.dateTokens.month'), year: t('field.dateTokens.year') }}
                 />
               )}
               <FieldDescription>{t('field.inForceFromHint')}</FieldDescription>

@@ -4,8 +4,6 @@ import logging
 from collections.abc import Iterable
 from typing import Any
 
-from langchain_core.messages import BaseMessage
-
 from .data_source_registry import get_all_sources
 from .data_source_registry import get_source
 from .data_source_registry import get_source_id_for_tool
@@ -13,6 +11,8 @@ from .door_operations import KNOWLEDGE_SOURCE
 from .door_operations import WORKSPACE_CALL
 from .door_operations import member_named
 from .door_operations import source_of_call
+from .tool_calls import FILESYSTEM_READ_TOOLS
+from .tool_calls import tool_basename
 
 DEFAULT_DATA_SOURCES: list[str] = ["web_search"]
 
@@ -20,25 +20,13 @@ DISABLED_SOURCES_HEADER = "x-disabled-sources"
 
 logger = logging.getLogger(__name__)
 
-FILESYSTEM_READ_TOOLS = frozenset({"ls", "glob", "grep", "read_file"})
-
 ESTATE_SOURCE = KNOWLEDGE_SOURCE
-
-_GROUP_SEPARATORS = ("__", ".")
-
-
-def _basename(tool_name: str) -> str:
-    base = tool_name or ""
-    for separator in _GROUP_SEPARATORS:
-        if separator in base:
-            base = base.rsplit(separator, 1)[-1]
-    return base
 
 
 def source_id_for_call(tool_name: str, args: Any = None) -> str | None:
     from agent.common.estate_paths import reaches_agent_files_only
 
-    base = _basename(tool_name)
+    base = tool_basename(tool_name)
     if base in FILESYSTEM_READ_TOOLS:
         if reaches_agent_files_only(base, args):
             return None
@@ -148,41 +136,3 @@ def filter_tools_by_sources(
 def _source_switched_off(tool_name: str, unavailable: frozenset[str]) -> bool:
     source_id = get_source_id_for_tool(tool_name)
     return source_id is not None and source_id.lower() in unavailable
-
-
-def all_mapped_tools_filtered_out(
-    tools: list[Any],
-    selected_tools: list[Any],
-    data_sources: list[str] | None,
-) -> bool:
-    if data_sources is None:
-        return False
-    had_mapped = any(get_source_id_for_tool(getattr(t, "name", "")) is not None for t in tools)
-    if not had_mapped:
-        return False
-    still_has_mapped = any(get_source_id_for_tool(getattr(t, "name", "")) is not None for t in selected_tools)
-    return not still_has_mapped
-
-
-def extract_messages_and_sources(payload: Any) -> tuple[list[BaseMessage], list[str] | None]:
-    if isinstance(payload, dict):
-        if "payload" in payload and isinstance(payload["payload"], dict):
-            payload = payload["payload"]
-        messages = payload.get("messages")
-        if isinstance(messages, list):
-            return messages, parse_data_sources(payload.get("data_sources"))
-    if isinstance(payload, list):
-        return payload, None
-    raise ValueError("Invalid payload format: expected dict with 'messages' or list")
-
-
-def format_data_source_tools(data_sources: list[str]) -> list[dict[str, str]]:
-    tools_info: list[dict[str, str]] = []
-    for source_id in data_sources:
-        meta = get_source(source_id)
-        if meta:
-            tools_info.append({"name": meta.name, "description": meta.description})
-        else:
-            label = source_id.replace("_", " ").title()
-            tools_info.append({"name": label, "description": f"Search {source_id.replace('_', ' ')}."})
-    return tools_info

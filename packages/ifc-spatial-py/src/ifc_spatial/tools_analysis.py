@@ -1,20 +1,16 @@
 from __future__ import annotations
 
 import base64
-import os
-import tempfile
+import hashlib
 import time
 from collections.abc import Callable
-from functools import partial
 from typing import Any
 
 from ifc_spatial.tools_constants import ENVELOPE_ASPECTS
 from ifc_spatial.tools_constants import FIRE_ASPECTS
 from ifc_spatial.tools_helpers import _jsonable
 from ifc_spatial.tools_helpers import _require
-from ifc_spatial.tools_helpers import _short
 from ifc_spatial.tools_session import run
-from ifc_spatial.tools_types import ToolDef
 from ifc_spatial.tools_types import ToolError
 
 from . import circulation as circ
@@ -22,7 +18,6 @@ from . import daylight as dl
 from . import envelope_geometry as env
 from . import fire as fi
 from . import operators as op
-from .briefing import content_hash
 from .model import SpatialModel
 
 
@@ -134,19 +129,15 @@ def draw(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) -> Any:
     data = drawing.main(settings, [model.file])
     seconds = time.perf_counter() - started
 
-    directory = tempfile.mkdtemp(prefix="ifc-spatial-")
-    path = os.path.join(directory, f"plan-{_short(content_hash(model))}.svg")
-    with open(path, "wb") as handle:
-        handle.write(data)
-
     return {
-        "path": path,
+        "file": {
+            "name": f"plan-{hashlib.sha256(data).hexdigest()[:8]}.svg",
+            "mediaType": "image/svg+xml",
+            "text": data.decode("utf-8"),
+        },
         "bytes": len(data),
         "seconds": round(seconds, 2),
-        "note": (
-            "Die Zeichnung liegt als Datei vor und kann dem Nutzer gezeigt werden. "
-            "Maße nicht aus dem Bild ablesen — dafür measure/distance verwenden."
-        ),
+        "note": "Maße nicht aus dem Bild ablesen — dafür measure/distance verwenden.",
     }
 
 
@@ -161,40 +152,12 @@ def sun_position(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) -
     return run(lambda: dl.sun_position(model, when.strip()))
 
 
-def _fire_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="fire", handler=partial(fire_op, resolve))
+def overhang(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) -> Any:
+    return op.overhang(resolve(args.get("model")), _require(args, "projecting"), _require(args, "facade"))
 
 
-def _envelope_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="envelope", handler=partial(envelope_op, resolve))
-
-
-def _view_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="view", handler=partial(view, resolve))
-
-
-def _draw_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="draw", handler=partial(draw, resolve))
-
-
-def _overhang_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(
-        name="overhang",
-        handler=lambda args: _jsonable(
-            op.overhang(resolve(args.get("model")), _require(args, "projecting"), _require(args, "facade"))
-        ),
-    )
-
-
-def _light_incidence_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="light_incidence", handler=lambda args: _light_incidence(resolve(args.get("model")), args))
-
-
-def _sun_position_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="sun_position", handler=partial(sun_position, resolve))
-
-
-def _light_incidence(model: SpatialModel, args: dict[str, Any]) -> Any:
+def light_incidence(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) -> Any:
+    model = resolve(args.get("model"))
     opening = _require(args, "globalId")
 
     angle = args.get("angle")

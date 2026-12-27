@@ -16,7 +16,7 @@ __pycache__/
 .Python
 # Anchored, like every directory name below a source tree could also carry (a route,
 # a package): an unanchored `logs/` or `build/` matches at any depth and silently
-# hides a source directory of that name (the `coverage/` route did, see gotchas).
+# hides a source directory of that name (the `coverage/` route did).
 /build/
 apps/*/build/
 !apps/code-runner/build/

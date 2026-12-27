@@ -5,7 +5,9 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
 import { useLayoutStore } from '@/features/layout/store'
-import { RoundCalls } from '../WorkList'
+import { useMediaQuery } from '@/hooks/use-media-query'
+import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
+import { LEADS_LINE, RoundCalls } from '../WorkList'
 import { FileWorkList } from '../FileWorkList'
 import { type LinkSelection } from '../../../lib/work-list'
 import { BareSourceCard, RECEDED, SourceCard } from '../SourceCard'
@@ -26,7 +28,7 @@ const Eyebrow: FC<{ children: React.ReactNode }> = ({ children }) => (
   <SectionLabel as="div">{children}</SectionLabel>
 )
 
-const SPINE_NODE = 'relative w-[var(--banner-w)] max-w-full text-left'
+const SPINE_NODE = 'relative flow-root w-[var(--banner-w)] max-w-full text-left'
 
 const MARK = 20
 
@@ -59,9 +61,9 @@ const FramingFlowNode: FC<{ data: FramingData }> = ({ data }) => (
     style={{ paddingLeft: GUTTER }}
   >
     <SpineMark>?</SpineMark>
-    <p className="text-foreground text-sm leading-5">{data.question}</p>
+    {data.question && <p className="text-foreground text-sm leading-5">{data.question}</p>}
     {data.escalation && (
-      <p className="text-warning mt-1.5 text-xs leading-relaxed">{data.escalation}</p>
+      <p className={cn('text-warning text-xs leading-5', data.question && 'mt-1.5')}>{data.escalation}</p>
     )}
   </div>
 )
@@ -69,11 +71,10 @@ const FramingFlowNode: FC<{ data: FramingData }> = ({ data }) => (
 const FilesFlowNode: FC<{ data: FilesData }> = ({ data }) => (
   <div className={SPINE_NODE} style={{ paddingLeft: GUTTER }}>
     <SpineMark>{data.step}</SpineMark>
-    <Eyebrow>
-      <span className="sr-only">{data.label} · </span>
-      {data.heading}
-    </Eyebrow>
-    <FileWorkList works={data.works} className="mt-1" />
+    <span className="sr-only">
+      {data.label} · {data.heading}
+    </span>
+    <FileWorkList works={data.works} className={LEADS_LINE} />
   </div>
 )
 
@@ -90,11 +91,16 @@ const RoundFlowNode: FC<{ data: RoundData }> = ({ data }) => {
         aria-label={data.toggleLabel}
         data-testid="reasoning-round-toggle"
         className={cn(
-          'absolute inset-0 z-10 cursor-pointer rounded-surface outline-none',
+          'absolute inset-0 z-10 cursor-pointer rounded-surface',
           FOCUS_RING_INSET
         )}
       />
     )}
+    {data.calls ? (
+      <span className="sr-only">
+        {data.label} · {data.sub}
+      </span>
+    ) : (
     <div className="flex items-start justify-between gap-2">
       <Eyebrow>
         <span className="sr-only">{data.label} · </span>
@@ -110,9 +116,10 @@ const RoundFlowNode: FC<{ data: RoundData }> = ({ data }) => {
         />
       )}
     </div>
+    )}
     {/* The model's sentence, when it wrote one: it names the intent. A step
         without one loses nothing — its rows say what it did. */}
-    {data.text ? <p className="text-foreground mt-0.5 text-sm leading-5">{data.text}</p> : null}
+    {data.text ? <p className={cn('text-foreground text-sm leading-5', !data.calls && 'mt-0.5')}>{data.text}</p> : null}
     {/* A step stored before the action rows (ADR-0132) still names its tools. */}
     {!data.calls && data.actions.length > 0 ? (
       <ul className="text-muted-foreground mt-1 flex flex-wrap text-xs leading-4">
@@ -130,6 +137,7 @@ const RoundFlowNode: FC<{ data: RoundData }> = ({ data }) => {
         compact={data.compact}
         linking={data.linking}
         ruled={false}
+        leads={!data.text}
         foldable={!data.live && !everyDetail && !data.everyStep}
         opened={data.stepOpen}
         onOpenedChange={data.onStepOpenChange}
@@ -149,11 +157,11 @@ const RoundFlowNode: FC<{ data: RoundData }> = ({ data }) => {
 
 const SourceColumnFlowNode: FC<{ data: SourceColumnData }> = ({ data }) => {
   const stack = (
-    <div role="list" aria-label={data.groupLabel} className="flex w-full flex-col gap-2">
+    <div role="list" aria-label={data.groupLabel} className="phone:gap-0 flex w-full flex-col gap-2">
       {data.cards.map((slot) => (
         <div
           key={slot.type === 'card' ? slot.fan.key : `fold:${slot.key}`}
-          className="flex flex-col"
+          className="phone:border-base phone:[&:not(:last-child)]:border-b flex flex-col"
         >
           {slot.type === 'fold' ? (
             <UncitedFoldCard slot={slot} brief={data.brief} onToggle={() => data.onToggleFold(slot.key)} />
@@ -167,8 +175,8 @@ const SourceColumnFlowNode: FC<{ data: SourceColumnData }> = ({ data }) => {
 
   return (
     <div
-      className="max-w-full"
-      style={{ width: data.colW !== undefined ? `${data.colW}px` : 'var(--source-w)' }}
+      className="phone:-mt-2 max-w-full"
+      style={{ width: `${data.colW}px` }}
     >
       {stack}
     </div>
@@ -199,7 +207,7 @@ const FanSlotCard: FC<{
   ) : (
     <BareSourceCard
       name={fan.workspace ? fan.name : fanName(fan, t)}
-      {...(fan.workspace ? { workspace: true, ...(fan.title ? { title: fan.title } : {}) } : {})}
+      {...(fan.workspace ? { workspace: true, title: fan.title, connectorId: fan.connectorId } : {})}
       {...(fan.loci ? { loci: fan.loci } : {})}
     />
   )
@@ -212,6 +220,7 @@ const UncitedFoldCard: FC<{
 }> = ({ slot, brief, onToggle }) => {
   const t = useTranslations(chatCopy)
   const tabId = useId()
+  const oneLine = useMediaQuery(PHONE_QUERY, false) || brief
   const U = 'thinking.node.uncited.'
   if (slot.expanded) {
     return (
@@ -221,7 +230,7 @@ const UncitedFoldCard: FC<{
           onClick={onToggle}
           aria-expanded
           className={cn(
-            'text-muted-foreground duration-snap pointer-fine:hover:text-foreground inline-flex min-h-8 items-center gap-1 rounded-control px-1 text-left text-[13px] leading-[19px] transition-[color,scale] ease-out outline-none active:scale-[0.985] motion-reduce:transition-none pointer-coarse:min-h-11',
+            'text-muted-foreground duration-snap pointer-fine:hover:text-foreground inline-flex min-h-8 items-center gap-1 rounded-control px-1 text-left text-[13px] leading-[19px] transition-[color,scale] ease-out active:scale-[0.985] motion-reduce:transition-none pointer-coarse:min-h-11',
             FOCUS_RING
           )}
         >
@@ -236,7 +245,7 @@ const UncitedFoldCard: FC<{
       role="listitem"
       data-testid="uncited-fold"
       className={cn(
-        'duration-quick flex min-w-0 flex-col transition-opacity ease-out motion-reduce:transition-none',
+        'animate-arrive duration-quick flex min-w-0 flex-col transition-opacity ease-out motion-reduce:animate-none motion-reduce:transition-none',
         slot.receded && RECEDED
       )}
     >
@@ -247,19 +256,19 @@ const UncitedFoldCard: FC<{
         aria-describedby={tabId}
         className={cn(
           brief ? 'min-h-10 justify-center py-2 pointer-coarse:min-h-11' : 'min-h-11 py-2.5',
-          'duration-snap pointer-fine:hover:bg-hover flex w-full min-w-0 flex-col rounded-surface px-3 text-left transition-[background-color,scale] ease-out outline-none active:scale-[0.985] motion-reduce:transition-none',
+          'duration-snap pointer-fine:hover:bg-hover phone:px-0 flex w-full min-w-0 flex-col rounded-surface px-3 text-left transition-[background-color,scale] ease-out active:scale-[0.985] motion-reduce:transition-none',
           FOCUS_RING
         )}
       >
         <span
           id={tabId}
           aria-hidden="true"
-          className={cn('text-muted-foreground text-xs leading-4 font-medium', !brief && 'mb-0.5')}
+          className={cn('text-muted-foreground text-xs leading-4 font-medium', !oneLine && 'mb-0.5')}
         >
           {t(`${U}${slot.live ? 'pillLive' : 'pill'}`)}
-          {brief && ` · ${t(`${U}${slot.live ? 'nameLive' : 'name'}`, { count: slot.count })}`}
+          {oneLine && ` · ${t(`${U}${slot.live ? 'nameLive' : 'name'}`, { count: slot.count })}`}
         </span>
-        <span className={cn('text-foreground/80 text-sm leading-5 font-medium', brief && 'sr-only')}>
+        <span className={cn('text-foreground/80 text-sm leading-5 font-medium', oneLine && 'sr-only')}>
           {t(`${U}${slot.live ? 'nameLive' : 'name'}`, { count: slot.count })}
         </span>
         <span
@@ -320,16 +329,17 @@ const FindingsFlowNode: FC<{ data: FindingsData }> = ({ data }) => (
               {/* A cited line leads with the answer's own marker, so „1“
                   here peeks and opens what „1“ in the prose does. */}
               {group.lines.map((line) => (
-                <p key={line.text}>
+                <p
+                  key={line.text}
+                  className={line.numbers.length > 0 ? 'flex flex-wrap items-baseline gap-x-1.5 gap-y-1 pointer-coarse:py-2' : undefined}
+                >
                   {line.numbers.length > 0 && (
-                    <>
-                      <CitationMarkers
-                        numbers={line.numbers}
-                        className="font-medium tabular-nums"
-                      />{' '}
-                    </>
-                  )}
-                  {line.text}
+                    <CitationMarkers
+                      numbers={line.numbers}
+                      className="-ml-0.5 max-w-full shrink-0 font-medium tabular-nums"
+                    />
+                  )}{' '}
+                  <span className={line.numbers.length > 0 ? 'min-w-0 grow basis-48' : undefined}>{line.text}</span>
                 </p>
               ))}
             </dd>
@@ -341,9 +351,7 @@ const FindingsFlowNode: FC<{ data: FindingsData }> = ({ data }) => (
       <p className="border-base text-muted-foreground mt-1.5 border-t pt-1.5 text-xs leading-relaxed">
         {data.truncation.before}
         {data.truncation.step && (
-          <span className={data.truncation.mono ? 'font-mono' : undefined}>
-            {data.truncation.step}
-          </span>
+          <span>{data.truncation.step}</span>
         )}
         {data.truncation.after}
       </p>

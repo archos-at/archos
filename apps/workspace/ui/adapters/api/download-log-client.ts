@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { DOWNLOAD_LOG_KINDS, DOWNLOAD_LOG_SCOPES } from '@/lib/download-log/kinds'
-import { ApiRequestError } from './api-error'
+import { refusalOf } from './api-error'
 import { PROJECT_STATUSES } from '@/lib/projects/project-status'
 
 const EntrySchema = z.object({
@@ -42,15 +42,6 @@ export interface DownloadLogFilters {
 
 export const NO_FILTERS: DownloadLogFilters = { userId: '', document: '', from: '', to: '', kind: '' }
 
-async function requestError(response: Response, fallback: string): Promise<ApiRequestError> {
-  const body: unknown = await response.json().catch(() => null)
-  const message = (body as { error?: { message?: unknown } } | null)?.error?.message
-  return new ApiRequestError(
-    typeof message === 'string' && message ? message : `${fallback}: ${response.status}`,
-    response.status
-  )
-}
-
 export async function fetchDownloadLog(
   filters: DownloadLogFilters,
   cursor: string | null,
@@ -62,7 +53,7 @@ export async function fetchDownloadLog(
   }
   if (cursor) query.set('cursor', cursor)
   const response = await fetch(`/api/organization/download-log?${query.toString()}`, { signal })
-  if (!response.ok) throw await requestError(response, 'Failed to load the download log')
+  if (!response.ok) throw await refusalOf(response, 'Failed to load the download log')
   return PageSchema.parse(await response.json())
 }
 
@@ -72,6 +63,6 @@ export async function saveDownloadLogRetention(days: number): Promise<{ days: nu
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ days }),
   })
-  if (!response.ok) throw await requestError(response, 'Failed to save the retention')
+  if (!response.ok) throw await refusalOf(response, 'Failed to save the retention')
   return z.object({ days: z.number(), previous: z.number() }).parse(await response.json())
 }

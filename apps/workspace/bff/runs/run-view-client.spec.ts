@@ -3,7 +3,6 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import {
-  addRunDocument,
   cancelRun,
   fetchLiveRunView,
   fetchRunView,
@@ -59,38 +58,5 @@ describe('cancelRun', () => {
       cancelRun('p1', 'run-1', respond(409, { error: 'This run has already ended' }))
     ).rejects.toMatchObject({ status: 409 })
     await expect(cancelRun('p1', 'run-1', respond(404, {}))).rejects.toBeInstanceOf(RunViewError)
-  })
-})
-
-describe('addRunDocument', () => {
-  it('posts only the plan document’s fields, whatever row the caller holds', async () => {
-    const run = respond(200, view)
-    const row = {
-      name: 'Einreichplan.pdf',
-      title: 'Einreichplan EG',
-      shelf: 'project',
-      file: { id: 'doc-1' },
-      source: 'project',
-    }
-
-    await addRunDocument('p1', 'run-1', row, run)
-
-    expect(run.mock.calls[0][0]).toBe('/api/projects/p1/runs/run-1/documents')
-    expect(JSON.parse(String(run.mock.calls[0][1]?.body))).toEqual({
-      name: 'Einreichplan.pdf',
-      title: 'Einreichplan EG',
-      shelf: 'project',
-    })
-  })
-
-  it('carries the API’s code and sentence on a refusal, and the status alone on a bare one', async () => {
-    const refusal = 'Eine genannte Unterlage liegt in einem Ordner mit eingeschränktem Zugriff …'
-    await expect(
-      addRunDocument('p1', 'run-1', { name: 'a.pdf' }, respond(403, { error: refusal, code: 'CONVERSATION_CONFINED' }))
-    ).rejects.toMatchObject({ status: 403, code: 'CONVERSATION_CONFINED', message: refusal })
-    await expect(addRunDocument('p1', 'run-1', { name: 'a.pdf' }, respond(502, {}))).rejects.toMatchObject({
-      status: 502,
-      code: null,
-    })
   })
 })

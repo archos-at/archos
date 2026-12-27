@@ -42,6 +42,7 @@ from .quote_patch import patch_quotes
 from .quote_patch import select as select_quotes
 from .retrieval_attempts import _passage_lookup_attempted
 from .retrieval_attempts import _require_retrieval
+from .retrieval_attempts import project_read
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +65,6 @@ class FinalAnswer:
     unverified_quote_count: int = 0
     source_lookup_attempted: bool = False
     answer_meta: dict[str, Any] | None = None
-    skills_applied: tuple[str, ...] = ()
     cited: tuple[CitedSource, ...] = ()
     removed_citations: tuple[dict[str, Any], ...] = ()
     quote_stamps: tuple[dict[str, Any], ...] = ()
@@ -228,7 +228,7 @@ def settle_streamed_citations(
         return None
     verified = _verify(prose.rstrip() + "\n\n" + sources_text.strip(), registry)
     grounding = _ground(verified, registry)
-    sanitized = sanitize_report(validate_dialect(grounding.content, kind).text)
+    sanitized = sanitize_report(validate_dialect(grounding.content, kind).text, registry.handed_links)
     content, _ = drop_restated_mindmaps(sanitized.sanitized_report)
     cited = _renumbered(grounding.cited, sanitized.renumber_map)
     return SettledStream(
@@ -270,7 +270,7 @@ def _held_to_dialect(content: str, meta: AnswerMeta | None) -> DialectResult:
 
 
 def _lookup_found_nothing(sources: Sequence[SourceEntry], turn: Sequence[Any], tools: Sequence[BaseTool]) -> bool:
-    if any(not is_look_place(source) for source in sources):
+    if any(not is_look_place(source) for source in sources) or project_read(turn):
         return False
     return _require_retrieval(_passage_lookup_attempted(turn), tools)
 

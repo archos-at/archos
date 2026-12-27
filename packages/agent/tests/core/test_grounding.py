@@ -34,7 +34,7 @@ def run():
 
     def call(path: Path, operation: str, **args) -> tuple[str, bool]:
         if path not in handles:
-            handles[path] = engine.call(tools, "open_model", {"path": str(path)})["model"]
+            handles[path] = engine.call(tools, "open_model", {"path": str(path)})["contentHash"]
         payload = engine.call(tools, operation, {"model": handles[path], **args})
         return _grounded(lambda: _render(operation, payload, source={}, handle=""))
 

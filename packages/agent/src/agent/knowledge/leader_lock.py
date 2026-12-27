@@ -9,7 +9,6 @@ import threading
 logger = logging.getLogger(__name__)
 
 LOCK_DB_ENV = "LOCK_DB_URL"
-LISTEN_DB_ENV = "LISTEN_DB_URL"
 
 _DATABASE_ENVS = ("SUMMARY_DB", "NAT_JOB_STORE_DB_URL")
 
@@ -18,21 +17,15 @@ def _postgres_configured() -> bool:
     return any((os.environ.get(name) or "").startswith("postgres") for name in _DATABASE_ENVS)
 
 
-def require_direct_dsns(*, listen: bool) -> None:
+def require_direct_dsn() -> None:
     if not _postgres_configured():
         return
-    needed = [LOCK_DB_ENV, *([LISTEN_DB_ENV] if listen else [])]
-    problems = []
-    for name in needed:
-        value = os.environ.get(name)
-        if not value:
-            problems.append(f"{name} is not set")
-        elif not value.startswith("postgres"):
-            problems.append(f"{name} is not a PostgreSQL URL")
-    if problems:
+    value = os.environ.get(LOCK_DB_ENV)
+    problem = "not set" if not value else None if value.startswith("postgres") else "not a PostgreSQL URL"
+    if problem:
         raise RuntimeError(
-            f"{'; '.join(problems)}, but this process uses Postgres. LISTEN/NOTIFY and session advisory locks need a "
-            "direct (non-pooled) connection: set each to the primary's DSN, not the pooler's (ADR-0083)."
+            f"{LOCK_DB_ENV} is {problem}, but this process uses Postgres. Session advisory locks need a direct "
+            "(non-pooled) connection: set it to the primary's DSN, not the pooler's (ADR-0083)."
         )
 
 

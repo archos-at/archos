@@ -219,11 +219,11 @@ function createFrameObserver(onFrame) {
  * The rule that decides the rest is **whether the whole message was read**, not
  * whether it was recognised:
  *
- *   - Read in FULL and not a `user_message` → definitively not one. Cheap, and
+ *   - Read in FULL, parsed, and not a `user_message` → definitively not one. Cheap, and
  *     that is a fact rather than an assumption. This is the honest client's
  *     path: interaction and control messages are small, so the window sees all
  *     of them.
- *   - NOT read in full (padded past `MAX_PEEK`, or fragmented) → nothing can be
+ *   - NOT read in full (padded past `MAX_PEEK`, or fragmented), or not JSON → nothing can be
  *     concluded, so charge the expensive rule.
  *
  * Both un-read cases exist because a client controls its own bytes. It can pad
@@ -247,7 +247,11 @@ function classifyFrame(frame) {
   if (frame.opcode !== OPCODE.TEXT) return 'control'
   if (/"type"\s*:\s*"user_message"/.test(frame.peek)) return 'chat-turn'
   if (frame.fragmented || frame.truncated) return 'chat-turn'
-  return 'control'
+  try {
+    return JSON.parse(frame.peek)?.type === 'user_message' ? 'chat-turn' : 'control'
+  } catch {
+    return 'chat-turn'
+  }
 }
 
 module.exports = { createFrameObserver, classifyFrame, MAX_PEEK, OPCODE }

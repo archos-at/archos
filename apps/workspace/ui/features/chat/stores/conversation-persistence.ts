@@ -3,52 +3,61 @@ import type { ChatMessage, ChatStore, Conversation } from '../types'
 import type { SessionsSlice } from './sessions-store'
 import type { CardInteractions } from '@/features/cards/card-decision'
 import type { MessageStages } from '@/lib/conversations/message-stages'
+import { ANSWER_PROVENANCE_FIELDS } from '@/lib/conversations/message-provenance'
 import { encodeCitations } from '../lib/citations'
-import { markConversationOnServer } from '../lib/conversation-on-server'
+import { turnRowIndex } from '../lib/turn-row'
+import { isConfirmedOnServer, markConversationOnServer } from '../conversation-on-server'
+import { conversationById } from '../lib/conversation-records'
+import { addUnsaved, forgetUnsaved, type ChatWrite, type NewChat } from '../lib/unsaved-chats'
+import { pageOwner } from '@/shared/session/page-owner'
 import { recordCreateFailed, recordCreateStarted, recordCreatedTemporary } from '../lib/temporary-created'
-import { getConversationsClient, isRightsLost } from '../lib/conversations-client-access'
+import { getConversationsClient } from '../lib/conversations-client-access'
 
 const ensuredServerConversations = new Map<string, Promise<void>>()
 
-const ensureServerConversation = (conversation: Conversation): Promise<void> => {
-  const inFlight = ensuredServerConversations.get(conversation.id)
+const ensureServerConversation = (conversationId: string, chat: NewChat): Promise<void> => {
+  const inFlight = ensuredServerConversations.get(conversationId)
   if (inFlight) return inFlight
 
   const promise = (async () => {
     const conversationsClient = await getConversationsClient()
-    recordCreateStarted(conversation.id, conversation.temporary === true)
+    recordCreateStarted(conversationId, chat.temporary === true)
     const created = await conversationsClient.create(
-      conversation.id,
-      conversation.title || undefined,
-      conversation.projectId ?? null,
-      conversation.subjectResourceId
-        ? { resourceType: 'document', resourceId: conversation.subjectResourceId }
-        : null,
-      conversation.temporary
+      conversationId,
+      chat.title,
+      chat.projectId,
+      chat.subjectDocumentId ? { resourceType: 'document', resourceId: chat.subjectDocumentId } : null,
+      chat.temporary
     )
-    recordCreatedTemporary(conversation.id, created?.temporary === true)
-    markConversationOnServer(conversation.id)
+    recordCreatedTemporary(conversationId, created?.temporary === true)
+    markConversationOnServer(conversationId)
   })()
 
   const tracked = promise.catch((err) => {
-    ensuredServerConversations.delete(conversation.id)
-    recordCreateFailed(conversation.id)
+    ensuredServerConversations.delete(conversationId)
+    recordCreateFailed(conversationId)
     throw err
   })
-  ensuredServerConversations.set(conversation.id, tracked)
+  ensuredServerConversations.set(conversationId, tracked)
   return tracked
 }
 
+const newChatOf = (conversation: Conversation): NewChat => ({
+  title: conversation.title || undefined,
+  projectId: conversation.projectId ?? null,
+  subjectDocumentId: conversation.subjectResourceId ?? null,
+  temporary: conversation.temporary,
+})
+
 const conversationOf = (
-  { currentConversation, conversations }: Pick<ChatStore, 'currentConversation' | 'conversations'>,
+  state: Pick<ChatStore, 'currentConversation' | 'conversations'>,
   conversationId?: string
-): Conversation | null => {
-  if (conversationId === undefined || conversationId === currentConversation?.id) return currentConversation
-  return conversations.find((conversation) => conversation.id === conversationId) ?? null
-}
+): Conversation | null =>
+  conversationId === undefined ? state.currentConversation : (conversationById(state, conversationId) ?? null)
 
 export const forgetServerConversation = (conversationId: string): void => {
   ensuredServerConversations.delete(conversationId)
+  forgetUnsaved(conversationId)
 }
 
 export const createConversationPersistenceSlice: StateCreator<
@@ -58,6 +67,7 @@ export const createConversationPersistenceSlice: StateCreator<
   Pick<
     SessionsSlice,
     | '_ensureConversationExists'
+    | '_createUnsavedChat'
     | '_appendMessage'
     | '_persistPromptState'
     | '_persistStageOutput'
@@ -65,13 +75,22 @@ export const createConversationPersistenceSlice: StateCreator<
     | '_cutStoppedAnswer'
     | '_persistCardInteractions'
   >
-> = (_set, get) => ({
+> = (_set, get) => {
+  const save = (conversation: Conversation, write: ChatWrite): Promise<void> =>
+    addUnsaved(conversation.id, newChatOf(conversation), write, {
+      owner: pageOwner(),
+      confirmed: isConfirmedOnServer(conversation.id),
+    })
+
+  return {
+  _createUnsavedChat: ensureServerConversation,
+
   _ensureConversationExists: async () => {
     const { currentConversation } = get()
     if (!currentConversation) return
 
     try {
-      await ensureServerConversation(currentConversation)
+      await ensureServerConversation(currentConversation.id, newChatOf(currentConversation))
     } catch (err) {
       console.warn('[ensureConversationExists] Failed:', err)
     }
@@ -81,26 +100,24 @@ export const createConversationPersistenceSlice: StateCreator<
     const currentConversation = conversationOf(get(), conversationId)
     if (!currentConversation) return
 
-    try {
-      const conversationsClient = await getConversationsClient()
-
-      await ensureServerConversation(currentConversation)
-
-      await conversationsClient.createMessage(currentConversation.id, {
+    await save(currentConversation, {
+      kind: 'message',
+      message: {
         id: message.id,
         role: message.role,
         content: message.content,
         messageType: message.messageType,
         metadata: {
           ...(message.errorData && { errorData: message.errorData }),
-          ...(message.fileData && { fileData: message.fileData }),
           ...(message.cards && { cards: message.cards }),
           ...(message.answerMeta && { answerMeta: message.answerMeta }),
-          ...(message.stopped && { provenance: { stopped: true } }),
+          ...(message.stopped && {
+            provenance: { stopped: true, ...(message.interrupted && { interrupted: true }) },
+          }),
           ...(message.cardInteractions && { cardInteractions: message.cardInteractions }),
-          ...(message.enabledDataSources && { enabledDataSources: message.enabledDataSources }),
           ...(message.messageFiles && { messageFiles: message.messageFiles }),
           ...(message.answerExcerpt && { answerExcerpt: message.answerExcerpt }),
+          ...(message.replacesMessageId && { replacesMessageId: message.replacesMessageId }),
           ...(message.messageType === 'prompt'
             ? {
                 prompt: {
@@ -108,9 +125,11 @@ export const createConversationPersistenceSlice: StateCreator<
                   ...(message.promptParentId && { promptParentId: message.promptParentId }),
                   ...(message.promptInputType && { promptInputType: message.promptInputType }),
                   ...(message.promptOptions && { promptOptions: message.promptOptions }),
+                  ...(message.promptQuestions && { promptQuestions: message.promptQuestions }),
                   ...(message.promptPlaceholder && {
                     promptPlaceholder: message.promptPlaceholder,
                   }),
+                  ...(message.promptProposalId && { promptProposalId: message.promptProposalId }),
                   ...(get().currentUserId ? { promptFor: get().currentUserId } : {}),
                 },
               }
@@ -128,11 +147,8 @@ export const createConversationPersistenceSlice: StateCreator<
           message.timestamp instanceof Date
             ? message.timestamp.toISOString()
             : String(message.timestamp),
-      })
-    } catch (err) {
-      if (isRightsLost(err)) get()._lockConversation(currentConversation.id)
-      else console.warn('[appendMessage] Failed:', err)
-    }
+      },
+    })
   },
 
   _persistPromptState: async (messageId: string, response: string) => {
@@ -149,14 +165,8 @@ export const createConversationPersistenceSlice: StateCreator<
   },
 
   _persistStageOutput: async (conversationId: string, messageId: string, stages: MessageStages) => {
-    try {
-      const conversationsClient = await getConversationsClient()
-      await conversationsClient.updateMessageStages(conversationId, messageId, {
-        ...stages,
-      })
-    } catch (err) {
-      console.warn('[persistStageOutput] Failed:', err)
-    }
+    const conversation = conversationOf(get(), conversationId)
+    if (conversation) await save(conversation, { kind: 'stages', messageId, stages: { ...stages } })
   },
 
   _persistTurnProvenance: async (after?: Promise<unknown>, turn?: { conversationId: string; turnId: string }) => {
@@ -165,98 +175,38 @@ export const createConversationPersistenceSlice: StateCreator<
     if (!currentConversation) return
 
     const messages = currentConversation.messages
-    const userMessage = currentUserMessageId
-      ? messages.find((message) => message.id === currentUserMessageId)
+    const turnRow = currentUserMessageId
+      ? messages[turnRowIndex(messages, { conversationId: currentConversation.id, turnId: currentUserMessageId })]
       : undefined
     const assistantMessage = [...messages].reverse().find((message) => message.role === 'assistant')
 
     const targets: Array<[string, Record<string, unknown>]> = []
 
-    if (userMessage?.thinkingSteps?.length) {
-      targets.push([userMessage.id, { thinkingSteps: userMessage.thinkingSteps }])
+    if (turnRow?.thinkingSteps?.length) {
+      targets.push([turnRow.id, { thinkingSteps: turnRow.thinkingSteps }])
     }
 
     if (assistantMessage) {
-      const provenance: Record<string, unknown> = {}
-      if (assistantMessage.answerConfidence) {
-        provenance.answerConfidence = assistantMessage.answerConfidence
-      }
-      if (assistantMessage.answerConfidenceCappedReason) {
-        provenance.answerConfidenceCappedReason = assistantMessage.answerConfidenceCappedReason
-      }
-      if (assistantMessage.answerConfidenceReason) {
-        provenance.answerConfidenceReason = assistantMessage.answerConfidenceReason
-      }
-      if (assistantMessage.routingDecision) {
-        provenance.routingDecision = assistantMessage.routingDecision
-      }
-      if (assistantMessage.escalationReason) {
-        provenance.escalationReason = assistantMessage.escalationReason
-      }
-      if (assistantMessage.answerDurationMs) {
-        provenance.answerDurationMs = assistantMessage.answerDurationMs
-      }
-      if (assistantMessage.reasoningEffort) {
-        provenance.reasoningEffort = assistantMessage.reasoningEffort
-      }
-      if (assistantMessage.citationsRemoved) {
-        provenance.citationsRemoved = assistantMessage.citationsRemoved
-      }
-      if (assistantMessage.skillsActivated?.length) {
-        provenance.skillsActivated = assistantMessage.skillsActivated
-      }
-      if (assistantMessage.skillsHidden?.length) {
-        provenance.skillsHidden = assistantMessage.skillsHidden
-      }
-      if (assistantMessage.researchTruncated) provenance.researchTruncated = true
-      if (assistantMessage.stopped) provenance.stopped = true
-      if (assistantMessage.truncationReason)
-        provenance.truncationReason = assistantMessage.truncationReason
-      if (assistantMessage.degradedReasons?.length)
-        provenance.degradedReasons = assistantMessage.degradedReasons
-      if (assistantMessage.deepResearchJobId) {
-        provenance.deepResearchJobId = assistantMessage.deepResearchJobId
-      }
-      if (assistantMessage.retrievalLedger && assistantMessage.retrievalLedger.length > 0) {
-        provenance.retrievalLedger = assistantMessage.retrievalLedger
-      }
-      if (assistantMessage.quoteStamps && assistantMessage.quoteStamps.length > 0) {
-        provenance.quoteStamps = assistantMessage.quoteStamps
-      }
-      if (assistantMessage.confidenceCheck) provenance.confidenceCheck = assistantMessage.confidenceCheck
-      if (assistantMessage.answerConfidenceVersion) {
-        provenance.answerConfidenceVersion = assistantMessage.answerConfidenceVersion
-      }
-      if (assistantMessage.confidencePending) provenance.confidencePending = true
-      if (assistantMessage.lookupFoundNothing) provenance.lookupFoundNothing = true
+      const provenance = Object.fromEntries(
+        ANSWER_PROVENANCE_FIELDS.map((field) => [field, assistantMessage[field]] as const).filter(([, value]) =>
+          Array.isArray(value) ? value.length > 0 : Boolean(value)
+        )
+      )
 
       if (Object.keys(provenance).length > 0) targets.push([assistantMessage.id, provenance])
     }
 
     if (targets.length === 0) return
 
-    try {
-      await after?.catch(() => undefined)
-      const conversationsClient = await getConversationsClient()
-      for (const [messageId, provenance] of targets) {
-        await conversationsClient.updateMessageProvenance(
-          currentConversation.id,
-          messageId,
-          provenance
-        )
-      }
-    } catch (err) {
-      console.warn('[persistTurnProvenance] Failed:', err)
+    await after?.catch(() => undefined)
+    for (const [messageId, provenance] of targets) {
+      await save(currentConversation, { kind: 'provenance', messageId, provenance })
     }
   },
 
   _cutStoppedAnswer: async (conversationId: string, messageId: string, turnId: string, shown: string) => {
-    try {
-      const conversationsClient = await getConversationsClient()
-      await conversationsClient.cutStoppedAnswer(conversationId, messageId, { turnId, shown })
-    } catch (err) {
-      console.warn('[cutStoppedAnswer] Failed:', err)
-    }
+    const conversation = conversationOf(get(), conversationId)
+    if (conversation) await save(conversation, { kind: 'stopped', messageId, turnId, shown })
   },
 
   _persistCardInteractions: async (
@@ -275,4 +225,5 @@ export const createConversationPersistenceSlice: StateCreator<
       console.warn('[persistCardInteractions] Failed:', err)
     }
   },
-})
+}
+}

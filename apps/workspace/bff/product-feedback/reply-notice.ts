@@ -13,6 +13,7 @@ import {
   findProductFeedbackByTicketId,
   rewindReporterNotifiedAt,
 } from './repository'
+import { excerptAround } from '@/lib/text/excerpt'
 
 export const FEEDBACK_REPLY_INBOX_TYPE = 'feedback.replied' as const
 
@@ -24,11 +25,6 @@ export type FeedbackReplyNotice =
   | { status: 'unknown-ticket' }
   | { status: 'nothing-new' }
   | { status: 'notified'; replies: number }
-
-function clip(text: string, max: number): string {
-  const flat = text.replace(/\s+/g, ' ').trim()
-  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat
-}
 
 const timeOf = (message: SupportMessage): number => new Date(message.createdAt).getTime()
 
@@ -60,8 +56,8 @@ export function replyEmission(
     groupKey: inboxGroupKey(FEEDBACK_REPLY_INBOX_TYPE, 'product_feedback', report.id),
     occurrences: replies.length,
     payload: {
-      subject: clip(plainExcerptText(report.message), SUBJECT_MAX),
-      excerpt: latest ? clip(plainExcerptText(latest.content), EXCERPT_MAX) : undefined,
+      subject: excerptAround(plainExcerptText(report.message), null, SUBJECT_MAX),
+      excerpt: latest ? excerptAround(plainExcerptText(latest.content), null, EXCERPT_MAX) : undefined,
       related: latest?.authorName ?? undefined,
       kind: report.kind,
     },

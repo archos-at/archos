@@ -33,14 +33,6 @@ def test_lazy_init_falls_back_to_nat_job_store(monkeypatch, tmp_path):
     assert store.db_url == url
 
 
-def test_lazy_init_uses_default_only_when_no_env(monkeypatch, tmp_path):
-    monkeypatch.chdir(tmp_path)
-
-    store = factory._get_document_metadata_store()
-
-    assert store.db_url == factory._DEFAULT_METADATA_DB
-
-
 def test_configure_summary_db_is_not_overridden_by_env(monkeypatch, tmp_path):
     monkeypatch.setenv("SUMMARY_DB", f"sqlite+aiosqlite:///{tmp_path / 'env.db'}")
     configured = f"sqlite+aiosqlite:///{tmp_path / 'configured.db'}"

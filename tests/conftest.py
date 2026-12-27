@@ -4,6 +4,7 @@ import sys
 from typing import Any
 
 import pytest
+from agent_testing.background_posts import background_posts_inline  # noqa: F401 - autouse
 from knowledge_layer_testing.vector_store_fixtures import fresh_qdrant_store  # noqa: F401 - a store of its own
 from knowledge_layer_testing.vector_store_fixtures import local_qdrant_store  # noqa: F401 - an in-process store
 from knowledge_layer_testing.vector_store_fixtures import qdrant_store  # noqa: F401 - the shared store fixture
@@ -40,6 +41,17 @@ def _no_retrieval_round_from_another_test():
     from agent.common import turn_status
 
     turn_status._retrieval_round.set(None)
+
+
+@pytest.fixture(autouse=True)
+def _no_turn_inputs_from_another_test():
+    from agent.common.client_tools import set_turn_client_tools
+    from agent.common.focus_file import set_turn_intent
+    from agent.common.reasoning_settings import set_turn_reasoning_effort
+
+    set_turn_intent()
+    set_turn_reasoning_effort(None)
+    set_turn_client_tools(None)
 
 
 @pytest.fixture(autouse=True)

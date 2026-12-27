@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0283. ORDER: roll the frontend back first; the newer build bins
 -- personal folders, writes deletion_queue.owner_user_id and runs bin_entry_runs.
 --

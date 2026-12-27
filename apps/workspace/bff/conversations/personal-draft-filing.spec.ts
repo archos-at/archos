@@ -156,6 +156,26 @@ describe('fileDraftToPersonalShelf', () => {
     expect(filed.outcome).toBe('unchanged')
   })
 
+  it('records the newer draft version when its bytes are the ones already saved', async () => {
+    vi.mocked(findPersonalShelfDocument).mockResolvedValue({ id: 'doc-1', filename: 'A.md', folderId: null } as never)
+    vi.mocked(uploadToPersonalShelf).mockResolvedValue({
+      documentId: 'doc-1',
+      status: 'uploaded',
+      filename: 'A.md',
+      unchanged: true,
+    })
+    const filing = { documentId: 'doc-1', versionId: 'v0', contentHash: 'h', state: 'draft', filedAtVersion: 1, kind: '' as const }
+
+    const filed = await fileDraftToPersonalShelf(context({ filing }), { path: PATH, title: 'A' }, 'ref-1', filingName)
+
+    expect(filed.outcome).toBe('unchanged')
+    expect(recordFiling).toHaveBeenCalledWith(
+      expect.objectContaining({ facts: expect.objectContaining({ version: 2 }) }),
+      'doc-1',
+      expect.objectContaining({ id: 'ver-1' }),
+    )
+  })
+
   it('writes nothing when the chat may not file into the asker’s shelf', async () => {
     vi.mocked(requireMayFileFrom).mockRejectedValueOnce(new ConflictError('confined'))
 

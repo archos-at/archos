@@ -127,13 +127,6 @@ def test_a_mixed_round_opens_only_what_its_locator_call_returned():
     assert ledger[1]["new_docs"] == ["b.pdf"]
 
 
-def test_the_tool_stamp_never_reaches_the_wire():
-    announcements = [_announcement(0, ["knowledge_search"], ["knowledge"], query="Fluchtweg")]
-    ledger = build_retrieval_ledger(announcements, [_hit(0, "a.pdf", "p.1", tool="knowledge_search")])
-    assert ledger is not None
-    assert ledger[0]["docs"] == [{"name": "a.pdf", "detail": "p.1", "repeat": False}]
-
-
 def test_hits_with_no_tool_stamp_fall_back_to_the_coarse_rule():
     announcements = [
         _announcement(0, ["knowledge_search", "read_passage"], ["knowledge"], query="Fluchtweg"),
@@ -153,19 +146,6 @@ def test_an_action_tool_beside_a_locator_still_counts_as_opening():
     hits = [_hit(0, "a.pdf", "Pkt. 1"), _hit(1, "a.pdf", "Pkt. 9")]
     ledger = build_retrieval_ledger(announcements, hits)
     assert ledger is not None
-    assert [doc["repeat"] for doc in ledger[1]["docs"]] == [True]
-
-
-def test_the_same_passage_opened_twice_is_a_repeat():
-    announcements = [
-        _announcement(0, ["read_passage"], ["knowledge"]),
-        _announcement(1, ["read_passage"], ["knowledge"]),
-    ]
-    hits = [_hit(0, "oib-rl_2.pdf", "p.12"), _hit(1, "oib-rl_2.pdf", "p.12")]
-    ledger = build_retrieval_ledger(announcements, hits)
-    assert ledger is not None
-    assert ledger[0]["new_docs"] == ["oib-rl_2.pdf"]
-    assert ledger[1]["new_docs"] == []
     assert [doc["repeat"] for doc in ledger[1]["docs"]] == [True]
 
 
@@ -286,3 +266,19 @@ def test_builder_output_matches_the_wire_fixture():
         ),
     ]
     assert build_retrieval_ledger(announcements, hits) == fixture
+
+
+def test_readings_from_two_connectors_stay_two_readings():
+    def read(connector_id, title):
+        return {**_hit(0, "connector-call"), "title": title, "shelf": "workspace", "connector_id": connector_id}
+
+    ledger = build_retrieval_ledger(
+        [_announcement(0, ["call-operation"], ["workspace"])],
+        [read("drive", "Google Drive"), read("drive", "Google Drive"), read("notion", "Notion")],
+    )
+
+    assert ledger is not None
+    assert [(doc["connector_id"], doc["title"]) for doc in ledger[0]["docs"]] == [
+        ("drive", "Google Drive"),
+        ("notion", "Notion"),
+    ]

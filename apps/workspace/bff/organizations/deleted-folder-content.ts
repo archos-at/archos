@@ -11,8 +11,6 @@ export const DELETED_FOLDER_CONTENT_SETTING = 'deletedFolderContent'
 
 export const DEFAULT_DELETED_FOLDER_CONTENT: DeletedFolderContentPolicy = 'unchanged'
 
-export { deletedFolderContentSchema } from './organization-wire'
-
 const CACHE_TTL_MS = 30_000
 const cacheKey = (organizationId: string): string => `deleted-folder-content:${organizationId}`
 

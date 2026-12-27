@@ -1,7 +1,7 @@
 import 'server-only'
 import { ApiError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
 import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
@@ -14,7 +14,7 @@ import { resolveRunContext, runRequestContextInput, warnIfRunEnvelopeLarge } fro
 import { buildRequestContextEnvelope } from '@/lib/request-context'
 import * as taskRepository from '@/lib/tasks/repository'
 import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
-import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
+import { isOrgFeatureEnabledStrict } from '@/lib/workos/feature-flags'
 import type { RunEnvelopeRefusal, RunEnvelopeResponse } from './run-envelope-types'
 
 export type RunEnvelopeOutcome =
@@ -77,13 +77,13 @@ export async function renewRunEnvelope(runId: string, now: number = Date.now()):
 }
 
 async function signFor(run: TaskRun, now: number): Promise<RunEnvelopeOutcome> {
-  const session = await resolvePinnedRequesterSession({
+  const session = await resolvePinnedRequesterSessionStrict({
     userId: run.requesterUserId,
     email: run.requesterEmail,
     organizationId: run.organizationId,
   })
   if (!session) return refuse('requester-may-not-act', 'The requester is no longer a member of the organization')
-  if (!(await isOrgFeatureEnabled(capabilityOf(run), run.organizationId))) {
+  if (!(await isOrgFeatureEnabledStrict(capabilityOf(run), run.organizationId))) {
     return refuse('requester-may-not-act', 'The organization no longer has this capability')
   }
   if (!(await mayChatInProject(session, run.projectId))) {

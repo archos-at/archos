@@ -117,13 +117,7 @@ describe('createZip', () => {
     expect(view.getUint32(at + 38, true) & 0x10).toBe(0x10)
   })
 
-  it('refuses a traversing path, not just an absolute one', () => {
-    expect(() => createZip([{ path: '../../etc/passwd', content: 'x' }])).toThrow(
-      /Invalid zip entry path/
-    )
-  })
-
-  it.each(['', '/absolute.txt', 'windows\\path.txt'])('refuses the path %j', (path) => {
+  it.each(['', '/absolute.txt', 'windows\\path.txt', '../../etc/passwd'])('refuses the path %j', (path) => {
     expect(() => createZip([{ path, content: 'x' }])).toThrow(/Invalid zip entry path/)
   })
 })

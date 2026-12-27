@@ -8,7 +8,12 @@ import {
   createProjectIntakeClient,
   type ProjectIntakeClient,
 } from '@/lib/project-intake/client'
-import type { BuildingOperation, IntakeDecision, IntakeView } from '@/lib/project-intake/types'
+import {
+  MAX_INTAKE_DECISIONS,
+  type BuildingRequestOperation,
+  type IntakeDecision,
+  type IntakeView,
+} from '@/lib/project-intake/types'
 
 export const INTAKE_POLL_MS = 5000
 export const INTAKE_WATCH_MS = 3 * 60 * 1000
@@ -24,7 +29,7 @@ export interface UseIntake {
   busy: boolean
   stale: boolean
   decide: (decisions: IntakeDecision[]) => Promise<boolean>
-  changeBuilding: (operation: BuildingOperation) => Promise<string | null>
+  changeBuilding: (operation: BuildingRequestOperation) => Promise<string | null>
   reread: () => Promise<void>
   complete: () => Promise<boolean>
   refresh: () => Promise<void>
@@ -77,10 +82,16 @@ export function useIntake({ projectId, initial, client }: UseIntakeOptions): Use
 
   const decide = useCallback(
     async (decisions: IntakeDecision[]): Promise<boolean> => {
-      const answer = await guarded(() => api.current.decide(projectId, decisions), t('errors.decide'))
-      if (!answer) return false
-      setView(answer.intake)
-      const refused = answer.results.filter((result) => !result.ok).length
+      const refused = await guarded(async () => {
+        let count = 0
+        for (let from = 0; from < decisions.length; from += MAX_INTAKE_DECISIONS) {
+          const answer = await api.current.decide(projectId, decisions.slice(from, from + MAX_INTAKE_DECISIONS))
+          setView(answer.intake)
+          count += answer.results.filter((result) => !result.ok).length
+        }
+        return count
+      }, t('errors.decide'))
+      if (refused === null) return false
       if (refused > 0) toast.error(t('errors.refused', { count: refused }))
       return refused === 0
     },
@@ -88,7 +99,7 @@ export function useIntake({ projectId, initial, client }: UseIntakeOptions): Use
   )
 
   const changeBuilding = useCallback(
-    async (operation: BuildingOperation): Promise<string | null> => {
+    async (operation: BuildingRequestOperation): Promise<string | null> => {
       const answer = await guarded(() => api.current.changeBuilding(projectId, operation), t('errors.building'))
       if (!answer) return null
       setView(answer.intake)

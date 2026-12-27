@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any
 from typing import Protocol
 
+from agent.cards.registry import awaits_decision
 from agent.common.answer_markdown_stream import MarkdownAnswerStream
 from agent.common.wire_v2 import AnswerRetractedBody
 from agent.common.wire_v2 import AnswerSnapshot
@@ -36,7 +37,7 @@ RELAY_WINDOW_S = 0.05
 
 
 class Live(Protocol):
-    def masthead(self, fields: dict[str, Any], prose: str = "") -> dict[str, Any] | None: ...
+    def masthead(self, fields: dict[str, Any]) -> dict[str, Any] | None: ...
 
     def settle(self, prose: str, sources_text: str, fields: dict[str, Any] | None) -> Any: ...
 
@@ -92,17 +93,28 @@ def token_text(token: Any) -> str:
 
 
 MODEL_NODE = "model"
+SUMMARIZATION = "summarization"
 _HANDED_MARKER_RE = re.compile(r"\[\[card:(\d+)\]\]")
 _PASSAGE_ID_HINT_RE = re.compile(r"\[S\d", re.IGNORECASE)
 
 LiveForCall = Callable[[frozenset[int]], Live | None]
+ToolCards = Callable[[], list[dict[str, Any]]]
 
 
 class MessagesAnswerRelay:
-    def __init__(self, message_id: str, live: LiveForCall | None = None, *, node: str = MODEL_NODE) -> None:
+    def __init__(
+        self,
+        message_id: str,
+        live: LiveForCall | None = None,
+        *,
+        tool_cards: ToolCards | None = None,
+        node: str = MODEL_NODE,
+    ) -> None:
         self._message_id = message_id
         self._live_for_call = live
         self._node = node
+        self._tool_cards = tool_cards
+        self._sent_cards: dict[int, str] = {}
         self._handed: set[int] = set()
         self._seen: set[str] = set()
         self._closed = False
@@ -111,9 +123,17 @@ class MessagesAnswerRelay:
         self._begin(None)
 
     @classmethod
-    def for_turn(cls, live: LiveForCall | None = None) -> MessagesAnswerRelay | None:
+    def for_turn(
+        cls, live: LiveForCall | None = None, tool_cards: ToolCards | None = None
+    ) -> MessagesAnswerRelay | None:
         prose = _PROSE.get()
-        return None if prose is None else cls(prose.message_id, live)
+        return None if prose is None else cls(prose.message_id, live, tool_cards=tool_cards)
+
+    def new_proposals(self) -> list[EventBody]:
+        if self._tool_cards is None or self._closed:
+            return []
+        cards = enumerate(self._tool_cards())
+        return [body for index, card in cards if awaits_decision(card) for body in self._card(index, card)]
 
     async def feed(self, message: Any, metadata: dict[str, Any] | None = None) -> list[EventBody]:
         kind = getattr(message, "type", None)
@@ -122,7 +142,9 @@ class MessagesAnswerRelay:
             return []
         if kind not in {"ai", "AIMessageChunk"} or self._closed:
             return []
-        if metadata is not None and metadata.get("langgraph_node") != self._node:
+        if metadata is not None and (
+            metadata.get("langgraph_node") != self._node or metadata.get("lc_source") == SUMMARIZATION
+        ):
             return []
         out: list[EventBody] = []
         if message.id != self._call:
@@ -151,11 +173,17 @@ class MessagesAnswerRelay:
         tool_cards = self._guarded("tool cards", lambda live: live.tool_cards()) or []
         cards = [*tool_cards, *(self._fence_card(payload) for payload in self._reader.cards)]
         for index, card in enumerate(cards):
-            body: EventBody = CardRefusedBody(value=CardRefusedValue(index=index))
-            if card is not None:
-                body = CardBody(value=CardValue(index=index, key=card_key(card), card=card))
-            out.append(body)
+            out += self._card(index, card)
         return out
+
+    def _card(self, index: int, card: dict[str, Any] | None) -> list[EventBody]:
+        if card is None:
+            return [CardRefusedBody(value=CardRefusedValue(index=index))]
+        key = card_key(card)
+        if self._sent_cards.get(index) == key:
+            return []
+        self._sent_cards[index] = key
+        return [CardBody(value=CardValue(index=index, key=key, card=card))]
 
     def _begin(self, call: str | None) -> None:
         self._call = call

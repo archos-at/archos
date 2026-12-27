@@ -6,8 +6,7 @@
  * database's one rule of each vote (ADR-0093, ADR-0087, ADR-0088), against a
  * REAL Postgres through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/feedback/restricted-feedback.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/feedback/restricted-feedback.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  *
@@ -20,7 +19,8 @@
  *   - `listProfiledConversations`, the staff profiler's list and search;
  *   - `isRestrictedUseVote`, which decides whether a vote's Langfuse score
  *     carries its comment and expected answer.
- * The aggregates still count the vote: a count quotes nothing. Marks are
+ * The aggregates still count the vote: a count quotes nothing, unless it counts
+ * the votes that hold a searched word. Marks are
  * written by triggers (migration 0124): on a message written into such a
  * conversation, on its first admission (every message it holds, every vote
  * naming it), and on a vote cast on either. They survive the chat's deletion
@@ -190,6 +190,18 @@ describe.skipIf(!url)('answer feedback from a restricted conversation, against P
     return { turns, exported, reports, health }
   }
 
+  async function votesHolding(word: string) {
+    const { withPlatformAccess } = await import('@/lib/db/tenant-context')
+    const { getFeedbackHealth } = await import('./repository')
+    const { countFeedbackVotes, getFeedbackExportTotals } = await import('./export-repository')
+    const search: FeedbackQuery = { ...DOWN_IN_ORG, ratings: { ...DOWN_IN_ORG.ratings, query: word } }
+    return withPlatformAccess('test: a word search over the aggregates', async () => ({
+      health: (await getFeedbackHealth(search, { turnLimit: 0 })).totals.down,
+      count: await countFeedbackVotes(search),
+      totals: (await getFeedbackExportTotals(search)).down,
+    }))
+  }
+
   it('marks every message of the conversation from its first admission, and leaves their votes out of the drill-in, the export and the lessons input', async () => {
     const openAnswer = await seedVotedChat(OPEN_CHAT, 'Wie hoch muss die Brüstung sein?', OPEN_ANSWER, false)
     await conversation(RESTRICTED_CHAT, RESTRICTED_TITLE)
@@ -215,6 +227,8 @@ describe.skipIf(!url)('answer feedback from a restricted conversation, against P
     }
     expect(reports.map((report) => report.answer)).toEqual([OPEN_ANSWER])
     expect(health.totals.down).toBe(4)
+    expect(await votesHolding('Honorar des Zimmerers')).toEqual({ health: 0, count: 0, totals: 0 })
+    expect(await votesHolding('Brüstung')).toEqual({ health: 1, count: 1, totals: 1 })
 
     expect(await scoredWithoutWords(answer)).toBe(true)
     expect(await scoredWithoutWords(earlier, COLLEAGUE)).toBe(true)
@@ -365,7 +379,7 @@ describe.skipIf(!url)('answer feedback from a restricted conversation, against P
     const before = await marksIn(RESTRICTED_CHAT)
     const refusal = (attempt: Promise<unknown>) =>
       attempt.then(
-        () => 'went through',
+        () => 'went through: secure_table grants every write each time it runs, so repeat the REVOKE after the call in that migration',
         (error: { cause?: { message?: string }; message?: string }) => error.cause?.message ?? error.message
       )
     expect(

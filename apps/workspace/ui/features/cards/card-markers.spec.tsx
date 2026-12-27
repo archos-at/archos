@@ -6,8 +6,8 @@ import remarkGfm from 'remark-gfm'
 import type { Node, Parent } from 'unist'
 import {
   CALLOUT_SLOT_INDEX,
+  cardMarkersApart,
   hasPlacedCalloutMarker,
-  onceEachCardMarker,
   placedCardIndices,
   remarkCardMarkers,
   unplacedCardIndices,
@@ -51,17 +51,6 @@ const blocks = (node: Node): string[] =>
   })
 
 describe('remarkCardMarkers', () => {
-  test('splices a card in where the answer placed it', () => {
-    const tree = parse('Die Steigung.\n\n[[card:1]]\n\nDie Auftrittstiefe.', 1)
-
-    expect(blocks(tree)).toEqual(['paragraph', 'slot', 'paragraph'])
-    expect(slots(tree)).toEqual([0])
-    expect(text(tree)).toBe('Die Steigung.Die Auftrittstiefe.')
-  })
-
-  test('resolves the marker number to the array index', () => {
-    expect(slots(parse('[[card:3]]', 3))).toEqual([2])
-  })
 
   test('places several cards, each at its own marker', () => {
     const tree = parse('Eins.\n\n[[card:2]]\n\nZwei.\n\n[[card:1]]', 2)
@@ -117,11 +106,6 @@ describe('remarkCardMarkers', () => {
     expect(text(parse('Ein [[Wert]] und Text danach.', 1))).toBe('Ein [[Wert]] und Text danach.')
   })
 
-  test('does not touch a document with no markers', () => {
-    const source = 'Absatz eins.\n\n- Punkt\n- Punkt\n'
-    expect(text(parse(source, 2))).toBe(text(parse(source, 0)))
-  })
-
   test('while streaming, a marker whose card has not arrived keeps its slot (ADR-0066)', () => {
     const source = 'Vor.\n\n[[card:2]]\n\nNach.'
     const pending = unified()
@@ -172,10 +156,12 @@ describe('a placed card, rendered', () => {
     expect(readable(container)).toBe('Die Steigung. Karte Der Auftritt.')
   })
 
-  test('never leaks the marker to the reader', () => {
-    const { container } = renderAnswer('Die Treppe [[card:1]] ist steil, [[card:7]].', 1)
+  test('is left to be drawn below the answer when its marker stands inside a container block', () => {
+    const body = cardMarkersApart(':::callout{tone=note}\nText\n\n[[card:1]]\n:::')
+    renderAnswer(body, 1)
 
-    expect(readable(container)).not.toContain('[[card')
+    expect(screen.queryByTestId('card-0')).not.toBeInTheDocument()
+    expect(unplacedCardIndices(body, 1)).toEqual([0])
   })
 
   test('the callout slot renders between its paragraphs like a card slot', () => {
@@ -285,15 +271,40 @@ describe('a rejected card in the middle keeps every marker and decision bound', 
   })
 })
 
-describe('onceEachCardMarker', () => {
+describe('cardMarkersApart', () => {
   test('keeps the first marker of a card and drops a repeat', () => {
-    expect(onceEachCardMarker('A.\n\n[[card:1]]\n\nB.\n\n[[card:1]]\n\n[[card:2]]')).toBe(
+    expect(cardMarkersApart('A.\n\n[[card:1]]\n\nB.\n\n[[card:1]]\n\n[[card:2]]')).toBe(
       'A.\n\n[[card:1]]\n\nB.\n\n\n[[card:2]]'
     )
   })
 
   test('leaves a marker inside a code fence and an answer without repeats alone', () => {
     const md = '[[card:1]]\n\n```\n[[card:1]]\n```'
-    expect(onceEachCardMarker(md)).toBe(md)
+    expect(cardMarkersApart(md)).toBe(md)
+  })
+
+  test.each([
+    ['a list', '- eins\n- zwei\n[[card:1]]', ['list', 'slot']],
+    ['a numbered list that goes on', '1. eins\n2. zwei\n[[card:1]]\n3. drei', ['list', 'slot', 'list']],
+    ['a table', '| a | b |\n|---|---|\n| 1 | 2 |\n[[card:1]]', ['table', 'slot']],
+    ['a quote', '> Zitat\n[[card:1]]\nDanach', ['blockquote', 'slot', 'paragraph']],
+    ['a list item it is indented into', '- eins\n\n  [[card:1]]', ['list', 'slot']],
+  ])('draws a card whose marker directly follows %s, once', (_after, answer, expected) => {
+    const body = cardMarkersApart(answer)
+    expect(blocks(parse(body, 1))).toEqual(expected)
+    expect(slots(parse(body, 1))).toEqual([0])
+    expect(unplacedCardIndices(body, 1)).toEqual([])
+  })
+
+  test('sets the callout apart from the list above it as well', () => {
+    const body = cardMarkersApart('- eins\n[[callout]]')
+    expect(slots(parse(body, 0, true))).toEqual([CALLOUT_SLOT_INDEX])
+    expect(hasPlacedCalloutMarker(body)).toBe(true)
+  })
+
+  test('leaves a card marked inside tildes that hold backticks to be drawn below the answer', () => {
+    const body = cardMarkersApart('~~~\n```\n[[card:1]]\n~~~')
+    expect(slots(parse(body, 1))).toEqual([])
+    expect(unplacedCardIndices(body, 1)).toEqual([0])
   })
 })

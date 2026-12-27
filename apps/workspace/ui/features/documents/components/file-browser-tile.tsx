@@ -56,7 +56,7 @@ export const FileTile = memo(function FileTile({
       onSelect={onSelect}
       locale={locale}
       match={match}
-      footerLead={showAssignment ? <AssignmentFaces assignees={file.assignees} /> : undefined}
+      footerLead={showAssignment && file.assignees?.length ? <AssignmentFaces assignees={file.assignees} /> : undefined}
       actions={renderActions?.(file)}
       draggable={draggable}
       selection={selecting ? { checked } : undefined}

@@ -48,6 +48,7 @@ const brandRoot = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(brandRoot, '../..')
 const siteRoot = resolve(repoRoot, 'apps/website')
 const uiRoot = resolve(repoRoot, 'apps/workspace')
+const setupArt = resolve(repoRoot, 'apps/archicad-addon/installer/windows/art')
 const MASTER = resolve(brandRoot, 'mark.svg')
 const LOGO_FONT = resolve(brandRoot, 'fonts/Switzer-Semibold.woff2')
 
@@ -182,6 +183,13 @@ function shareCard() {
 
 const named = namedMark(masterSvg, name)
 
+function setupWordmark() {
+  const word = name.toLocaleUpperCase('de')
+  const { ink } = outline(logoFont, word, { size: 100, tracking: TRACKING })
+  return `${outline(logoFont, word, { size: 100, x: -ink.left, y: -ink.top, tracking: TRACKING }).d}\n`
+}
+const SETUP_WORDMARK = resolve(setupArt, 'wordmark.txt')
+
 if (process.argv.includes('--check')) {
   const problems = []
   if (readFileSync(MASTER, 'utf8') !== masterSvg) {
@@ -194,6 +202,7 @@ if (process.argv.includes('--check')) {
     const text = readFileSync(path, 'utf8')
     if (withInlineGlyph(text, path) !== text) problems.push(`${path} does not draw the master's glyph.`)
   }
+  if (readFileSync(SETUP_WORDMARK, 'utf8') !== setupWordmark()) problems.push(`${SETUP_WORDMARK} is not the wordmark.`)
   for (const p of problems) console.error(p)
   if (problems.length) {
     console.error('Run node packages/brand/build-brand-assets.mjs.')
@@ -255,7 +264,22 @@ const manifestIcons = {
 }
 const card = await sharp(Buffer.from(shareCard())).png({ compressionLevel: 9 }).toBuffer()
 
+const lowerLeftOfInstaller = (mark) =>
+  sharp({ create: { width: 160, height: 160, channels: 4, background: '#0000' } })
+    .composite([{ input: mark, left: 48, top: 0 }])
+    .withMetadata({ density: 144 })
+    .png({ compressionLevel: 9 })
+    .toBuffer()
+
+const setupIcon = ico(
+  await Promise.all([16, 24, 32, 48, 64, 256].map(async (size) => ({ size, data: await png(launcher(INK, PAPER, RADIUS), size) })))
+)
+
 write(MASTER, masterSvg)
+write(SETUP_WORDMARK, setupWordmark())
+write(resolve(setupArt, 'setup.ico'), setupIcon)
+for (const [file, ground, letter] of [['background', INK, PAPER], ['background-dark', PAPER, INK]])
+  write(resolve(setupArt, `../../macos/art/${file}.png`), await lowerLeftOfInstaller(await png(launcher(ground, letter, RADIUS), 112)))
 for (const path of SVG_COPIES) write(path, named)
 write(resolve(siteRoot, 'public/favicon.ico'), favicon)
 write(resolve(siteRoot, 'public/apple-touch-icon.png'), touch)

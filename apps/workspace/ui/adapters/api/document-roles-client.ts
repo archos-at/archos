@@ -6,7 +6,6 @@ export interface RoleBinding {
   documentId: string
   role: DocumentRole
   scopeInstanceId: string | null
-  confidence: 'declared' | 'suggested'
   filename: string
   displayName: string | null
 }

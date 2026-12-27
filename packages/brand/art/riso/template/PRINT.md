@@ -5,7 +5,7 @@ picture has to say. One paragraph. Name the art ids it will fill.
 
 ## Series principle
 
-This work follows the Piloti series look in `../lib/piloti.js`, described in
+This work follows the Piloti series look in `packages/brand/art/riso/lib/piloti.js`, described in
 [`../tafeln/PRINT.md`](../tafeln/PRINT.md#series-principle): line in Hunter,
 colour in screened fields beneath it, the one camera and the low sun from the
 front-left, paper `#F4F2E8`, Kelly only for something alive, Bright Red at most

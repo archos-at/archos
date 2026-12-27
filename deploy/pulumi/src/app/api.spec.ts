@@ -70,7 +70,6 @@ describe("the api tier", () => {
   let wiring: Awaited<ReturnType<typeof wiringFor>>["wiring"];
   let chatEnvValues: Record<string, string> = {};
   let apiEnvValues: Record<string, string> = {};
-  let frontendEnvValues: Record<string, string> = {};
 
   beforeAll(async () => {
     const made = await wiringFor(TUNED);
@@ -78,7 +77,7 @@ describe("the api tier", () => {
     wiring = made.wiring;
     const { installApi } = await import("./api");
     const { installBackend } = await import("./backend");
-    const { apiEnv, chatEnv, frontendEnv } = await import("./config");
+    const { apiEnv, chatEnv } = await import("./config");
     const secrets = {
       secret: new k8s.core.v1.Secret("grid-secrets", {}, { provider: made.provider }),
       checksum: pulumi.output("abc"),
@@ -87,7 +86,6 @@ describe("the api tier", () => {
     installBackend(made.wiring as never, cfg, secrets, []);
     chatEnvValues = literal(chatEnv(made.wiring as never));
     apiEnvValues = literal(apiEnv(made.wiring as never));
-    frontendEnvValues = literal(frontendEnv(made.wiring as never));
     await Promise.all([api.service.id, api.hpa.id, api.pdb.id].map((id) => new Promise((done) => id.apply(done))));
   });
 
@@ -148,11 +146,6 @@ describe("the api tier", () => {
     expect(shared.filter((n) => apiEnvValues[n] !== chatEnvValues[n])).toEqual([]);
   });
 
-  it("gives the frontend the api URL for HTTP and the chat URL for the socket", () => {
-    expect(frontendEnvValues.BACKEND_URL).toBe("http://api:8000");
-    expect(frontendEnvValues.BACKEND_CHAT_URL).toBe("http://chat:8000");
-  });
-
   it("points every HTTP consumer of the backend at the api Service", async () => {
     const { BACKEND_URL, BACKEND_CHAT_URL, purgerEnv } = await import("./config");
 
@@ -166,10 +159,6 @@ describe("the api tier", () => {
     for (const env of [chatEnvValues, apiEnvValues]) {
       expect(Object.keys(env).filter((name) => name.startsWith("LANGFUSE_"))).toEqual([]);
     }
-  });
-
-  it("runs research on the database queue alone: the api workload carries no execution switch", () => {
-    expect(apiEnvValues).not.toHaveProperty("JOB_EXECUTION");
   });
 
   it("is reachable from the frontend and the CronJobs through the namespace-wide ingress allow", async () => {

@@ -11,7 +11,6 @@ from agent.common import files_contract
 from agent.common import files_grant
 
 SERVICE = "http://files.test:8097"
-TOKEN = "an-internal-token-of-this-test"
 FIXTURE = Path(__file__).parents[4] / "apps/workspace/tests/fixtures/files-changed.json"
 DOCUMENT = json.loads(FIXTURE.read_text())["documents"][0]
 DECLARED = files_contract.Declared(
@@ -32,9 +31,7 @@ DECLARED = files_contract.Declared(
 @pytest.fixture
 def service(monkeypatch):
     monkeypatch.setenv("FILES_URL", f"{SERVICE}/")
-    monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
-    monkeypatch.setenv("FILES_TOKEN", TOKEN)
-    monkeypatch.setattr(files_grant, "granted", lambda organization_id: None)
+    monkeypatch.setattr(files_grant, "granted", lambda organization_id: f"granted-to-{organization_id}")
     requests: list[httpx.Request] = []
     answers: list[httpx.Response] = []
 
@@ -65,8 +62,7 @@ def test_a_file_is_put_under_its_id_and_home_with_its_media_type_as_the_named_or
     assert (request.method, str(request.url)) == ("PUT", f"{SERVICE}/v1/files/f-1?home=base_corpus")
     assert request.content == b"abc"
     assert request.headers["content-type"] == "application/pdf"
-    assert request.headers["x-internal-token"] == TOKEN
-    assert request.headers["x-organization-id"] == "platform"
+    assert request.headers["authorization"] == "Bearer granted-to-platform"
 
 
 def test_bytes_the_service_already_holds_are_stored_and_any_other_refusal_is_an_error(service):
@@ -92,7 +88,7 @@ def test_a_declaration_sends_the_whole_declared_object_and_reads_the_document_ba
     sent = json.loads(request.content)
     assert set(sent) == {"file", "scope", "name", "folder", "wanted", "round", "reading"}
     assert sent["reading"]["facts"]["doc_class"] == "law" and sent["reading"]["screening"] == {"check": "off"}
-    assert request.headers["x-organization-id"] == "org-1"
+    assert request.headers["authorization"] == "Bearer granted-to-org-1"
     assert (document.id, document.revision, document.state) == (DOCUMENT["id"], DOCUMENT["revision"], "queued")
 
 

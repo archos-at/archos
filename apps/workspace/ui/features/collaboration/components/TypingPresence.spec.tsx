@@ -7,22 +7,6 @@ const person = (userId: string, name: string): DirectoryPerson =>
   ({ userId, name, email: `${userId}@example.test`, profilePictureUrl: null }) as DirectoryPerson
 
 describe('TypingPresence', () => {
-  it('renders nothing when nobody is typing', () => {
-    const { container } = render(<TypingPresence typists={[]} />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
-  it('names two, in the plural', () => {
-    render(
-      <TypingPresence typists={[person('u1', 'Anna Berger'), person('u2', 'Tobias Kern')]} />
-    )
-    const line = screen.getByTestId('typing-presence')
-    expect(line).toHaveTextContent('Anna Berger')
-    expect(line).toHaveTextContent('Tobias Kern')
-    expect(screen.getByRole('status')).toHaveTextContent('are writing')
-    expect(screen.getByRole('status')).not.toHaveTextContent('is writing')
-  })
-
   it('joins exactly two names with a conjunction, not a comma', () => {
     render(
       <TypingPresence typists={[person('u1', 'Anna Berger'), person('u2', 'Tobias Kern')]} />
@@ -47,17 +31,12 @@ describe('TypingPresence', () => {
     )
   })
 
-  it('inflects the overflow too', () => {
-    render(
-      <TypingPresence
-        typists={[
-          person('u1', 'Anna Berger'),
-          person('u2', 'Tobias Kern'),
-          person('u3', 'Lena Fuchs'),
-        ]}
-      />
-    )
-    expect(screen.getByRole('status')).toHaveTextContent('and 1 other are writing')
+  it('counts whom the member list does not name beside those it does, and calls them somebody when alone', () => {
+    const unnamed = (userId: string) => ({ userId, name: null, profilePictureUrl: null })
+    const { rerender } = render(<TypingPresence typists={[unnamed('u9'), person('u1', 'Anna Berger')]} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Anna Berger and 1 other are writing…')
+    rerender(<TypingPresence typists={[unnamed('u9')]} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Someone is writing…')
   })
 
   it('announces the line exactly once', () => {

@@ -1,0 +1,25 @@
+---
+# area: general
+# date: 2026-12-25
+fixes:
+  - >
+    The revisions of a model stand in the order in which the files came in, each with that date. Until now, reading an
+    older model again made it the newest, and the differences ran backwards.
+  - >
+    When you walk through a model, floors and walls now stop you where you see them, also in models whose parts are
+    stored relative to an origin of their own.
+  - >
+    If you set an annotation while a box is drawn around an element, you are told that the annotation does not keep the
+    box.
+  - >
+    A card that an answer places right after a list, a table or a quotation is shown. Until now it could be missing.
+  - >
+    When you open an earlier conversation, only its last answer opens the file it found. An older answer no longer does
+    so, and no longer makes its file the subject of your next question.
+  - >
+    The card of a note that was written again later says „Revised since“ and no longer shows or files the newer text
+    under the old title. On the card of a file that can no longer be opened, the picture is no longer a button.
+  - >
+    Pressing beside a dialog of a note's card closes the dialog and no longer opens the note.
+  - >
+    „Apply all“ under several proposed actions leaves out those you may not decide.

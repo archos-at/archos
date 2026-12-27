@@ -10,7 +10,10 @@ import { canWriteDocument } from '@/lib/documents/can-write'
 import { collectionFileRef, type CollectionFileRef } from '@/lib/documents/collection-file-ref'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import { hasPassedScreening } from '@/lib/documents/document-reader'
+import type { DocumentMetadata } from '@/lib/documents/reconcile-status/reading-metadata'
+import { projectShelf } from '@/lib/documents/shelf'
 import { postToBackend, refusalFor } from '@/lib/documents/revision-compare-service'
+import { READING_KEY } from '@/lib/files/state-mapping'
 import { listProjectAnnotationPage, type ProjectAnnotationRecord } from './project-repository'
 import { MAX_PROJECT_MARKS_PAGE } from './project-types'
 import { calendarDayIn, formatCalendarDay, OFFICE_TIME_ZONE } from '@/lib/format'
@@ -20,6 +23,7 @@ import { personLocale } from '@/lib/user-preferences/person-locale'
 import { PERSON, requireWritableDocument, type AnnotationActor } from './annotation-access'
 import { viewOf } from './annotation-views'
 import { announce } from './annotation-events'
+import { share } from './carry-place'
 import { replyToAnnotation } from './annotation-replies'
 import { updateAnnotation } from './service'
 import {
@@ -45,8 +49,6 @@ import type { SitePhotoCheckerKind } from './site-photo-verdicts'
 import type { AnnotationKind, AnnotationStatus, AnnotationView } from './types'
 
 const checkUrl = (backendUrl: string): string => `${backendUrl}/v1/site-photo-check`
-
-const share = (value: number | null): number => Math.min(Math.max(Number.isFinite(value) ? (value ?? 0) : 0, 0), 1)
 
 const outsideRestricted = (doc: Pick<Document, 'collectionName'>): boolean =>
   restrictedCollectionBase(doc.collectionName.toLowerCase()) === null
@@ -77,7 +79,7 @@ async function openMarks(
   photo: Document & { projectId: string },
   seen: PlanVisibility
 ): Promise<{ asked: Candidate[]; more: boolean }> {
-  const page = await listProjectAnnotationPage(session.organizationId, photo.projectId, {
+  const page = await listProjectAnnotationPage(session.organizationId, [projectShelf(photo.projectId)], {
     ...seen,
     statuses: ['open'],
     order: 'due',
@@ -223,8 +225,7 @@ export async function readSitePhotoCheck(session: AuthorizedSession, photoId: st
 }
 
 function capturedOf(metadata: unknown): string | null {
-  const capture = (metadata as { capture?: { capturedAt?: unknown } } | null)?.capture
-  return typeof capture?.capturedAt === 'string' ? capture.capturedAt : null
+  return (metadata as { [READING_KEY]?: DocumentMetadata } | null)?.[READING_KEY]?.capture?.capturedAt ?? null
 }
 
 async function closingNote(session: AuthorizedSession, photo: Document): Promise<string> {

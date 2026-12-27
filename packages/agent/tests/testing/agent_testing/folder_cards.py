@@ -123,7 +123,7 @@ class FakeBff:
         return {
             path: {**card, "folder_description": self.descriptions.get((collection, path)), "generated_at": None}
             for (name, path), card in self.cards.items()
-            if name == collection and card["organization_id"] == organization_id
+            if name == collection and card["organization_id"] == organization_id and (name, path) in self.folders
         }
 
     def read_collection(
@@ -132,6 +132,14 @@ class FakeBff:
         described = {path: text for (name, path), text in self.descriptions.items() if name == collection and text}
         owned = {path for name, path in self.folders if name == collection}
         return self.get_cards(organization_id, collection, timeout=timeout), described, owned
+
+    def rename(self, collection: str, before: str, after: str) -> None:
+        self.folders ^= {(collection, before), (collection, after)}
+        self.cards[(collection, after)] = {**self.cards.pop((collection, before)), "folder_path": after}
+
+    def drop_point(self, collection: str, folder_path: str) -> bool:
+        self.points.append(("delete", collection, folder_path, None))
+        return True
 
     def delete_card(self, organization_id: str, collection: str, folder_path: str) -> bool:
         self.deletes.append((collection, folder_path))
@@ -159,9 +167,7 @@ def bff(monkeypatch) -> FakeBff:
         "_restamp_point",
         lambda collection, path, status: fake.points.append(("status", collection, path, status)),
     )
-    monkeypatch.setattr(
-        worker, "_drop_point", lambda collection, path: fake.points.append(("delete", collection, path, None))
-    )
+    monkeypatch.setattr(worker, "_drop_point", fake.drop_point)
     return fake
 
 

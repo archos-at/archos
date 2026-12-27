@@ -108,31 +108,6 @@ describe('implicateMemoryFromFeedback', () => {
     expect(flat).toContain('org-1')
   })
 
-  it("implicates only notes the voter may see: open ones, and restricted ones they are cleared for (ADR-0087)", async () => {
-    vi.mocked(embedNote).mockResolvedValue({ vector: [0.1, 0.2], fingerprint: 'model-a' })
-    const execute = vi.fn(async () => [])
-    vi.mocked(getDb).mockReturnValue(asDb({ execute }))
-
-    await implicateMemoryFromFeedback({
-      organizationId: 'org-1',
-      projectId: 'proj-1',
-      comment: 'Die Antwort war falsch.',
-      readableFolderIds: [],
-    })
-    await implicateMemoryFromFeedback({
-      organizationId: 'org-1',
-      projectId: 'proj-1',
-      comment: 'Die Antwort war falsch.',
-      readableFolderIds: ['proj_x_rbbbbbbbbbbbb', 'proj_x_raaaaaaaaaaaa'],
-    })
-
-    const [uncleared, cleared] = (execute.mock.calls as unknown[][]).map((call) => JSON.stringify(call[0]))
-    expect(uncleared).toContain('m.restricted_folder_ids is null')
-    expect(uncleared).not.toContain('<@')
-    expect(cleared).toContain('m.restricted_folder_ids <@ ')
-    expect(cleared).toContain('{\\"proj_x_raaaaaaaaaaaa\\",\\"proj_x_rbbbbbbbbbbbb\\"}')
-  })
-
   it('returns 0 for a blank comment and never throws on db failure', async () => {
     expect(
       await implicateMemoryFromFeedback({

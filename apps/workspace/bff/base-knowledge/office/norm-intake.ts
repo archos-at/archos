@@ -19,7 +19,7 @@ import { keepAsOrdinaryFiles } from './folder-norms-repository'
 import { isStandardsFolder, standardsFolderRows, standardsRoot } from './folders'
 import { confirmedWorkOf } from './proposal-match'
 import { recognizeNorm } from './reading'
-import { readShelfDocument } from './repository'
+import { visibleOfficeDocuments } from './repository'
 import { recordProposal, storedEntryOf } from './service'
 import { withholdText } from './text-effects'
 
@@ -124,7 +124,8 @@ export async function proposeBaseKnowledge(
 ): Promise<BaseKnowledgeEntry> {
   if (!canManageOfficeShelf(session)) throw new ForbiddenError()
   const organizationId = session.organizationId
-  const document = await readShelfDocument(organizationId, body.documentId, await shelfReaderFor(session, { scope: 'office_shelf', projectId: null }))
+  const reader = await shelfReaderFor(session, { scope: 'office_shelf', projectId: null })
+  const document = (await visibleOfficeDocuments(organizationId, [body.documentId], reader)).get(body.documentId)
   if (!document) throw new NotFoundError('No Archiv document with this id; list the Archiv first.')
   const [root, entries, { folders }] = await Promise.all([standardsRoot(organizationId), readOfficeEntries(organizationId), standardsFolderRows(session)])
   const reading = recognizeNorm({ fileName: document.fileName })

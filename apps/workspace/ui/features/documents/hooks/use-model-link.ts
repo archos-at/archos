@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { handModelView, parseModelView, pickStageModel, useProjectBimModels } from '@/features/bim/model-handoff'
 import type { FileItem } from '../file-types'
 import { modelFile } from '../lib/model-file'
+import { settleAddress } from '@/shared/utils/settle-address'
 
 const MODEL_PARAMS = ['model', 'element', 'hl', 'storey', 'xray', 'tab', 'view', 'cut', 'cutup', 'proj', 'mark']
 
@@ -51,6 +52,6 @@ export function useModelLink({
     const params = new URLSearchParams(searchParams?.toString() ?? '')
     for (const key of MODEL_PARAMS) params.delete(key)
     const query = params.toString()
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+    settleAddress(() => router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false }))
   }, [link, openId, searchParams, pathname, router])
 }

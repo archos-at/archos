@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0211. ORDER: roll the frontend back first; the newer build reads and
 -- writes relations, dated parents and the wider kinds.
 --

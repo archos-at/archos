@@ -3,6 +3,7 @@ import type { DocumentAuthor } from '@/lib/documents/document-authors'
 import type { PhotoCapture } from '@/lib/documents/photo-capture'
 import type { DocumentTypeTag, DisciplineTag } from '@/lib/documents/tag-vocabulary'
 import { EMPTY_REVISION_LINKS, type RevisionLinks, type RevisionRef } from '@/lib/documents/revision-links'
+import type { QuarantineVerdict } from '@/lib/upload-screening/quarantine'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 type ContentType = 'text' | 'table' | 'image' | 'chart' | 'drawing'
@@ -21,6 +22,7 @@ interface DocSpec {
   tags?: readonly (DocumentTypeTag | DisciplineTag)[] | null
   summary?: string | null
   errorMessage?: string | null
+  quarantine?: QuarantineVerdict | null
   authoredBy?: DocumentAuthor
   topics?: readonly string[] | null
   capture?: PhotoCapture | null
@@ -42,6 +44,7 @@ function doc(spec: DocSpec): FileItem {
     folderId: spec.folderId,
     createdAt: spec.createdAt,
     errorMessage: spec.errorMessage ?? null,
+    quarantine: spec.quarantine ?? null,
     summary: spec.summary ?? null,
     pageCount: spec.pageCount ?? null,
     chunkCount: spec.chunkCount ?? null,
@@ -346,7 +349,7 @@ export const FILES: FileItem[] = [
   doc({
     id: 'd-05-01', filename: 'Honorarnote_2026-09.pdf', folderId: 'f-05',
     status: 'quarantined', createdAt: '2026-10-02T08:00:00Z', fileSize: 230_000,
-    errorMessage: 'quarantined:{"reasons":[{"kind":"iban","count":1,"pages":[2]}],"checked":"full"}',
+    quarantine: { reasons: [{ kind: 'iban', count: 1, pages: [2] }], checked: 'full' },
   }),
   doc({
     id: 'd-05-02', filename: 'Schreiben_Bauleitung_2026-10-02.pdf', folderId: 'f-05',

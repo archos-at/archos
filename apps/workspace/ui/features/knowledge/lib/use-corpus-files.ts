@@ -15,12 +15,11 @@ function fetchCorpusFiles(): Promise<CorpusFileCandidate[]> {
         displayTitle: f.displayTitle ?? null,
       })),
     )
-    .catch(() => [])
+    .catch(() => {
+      cache = null
+      return []
+    })
   return cache
-}
-
-export function resetCorpusFilesCache(): void {
-  cache = null
 }
 
 export function useCorpusFiles(): CorpusFileCandidate[] {

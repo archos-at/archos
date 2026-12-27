@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from functools import partial
 from typing import Any
 
 from ifc_spatial.tools_constants import _PROFILE_LIST_CAP
@@ -18,7 +17,6 @@ from ifc_spatial.tools_helpers import _lower
 from ifc_spatial.tools_helpers import _require
 from ifc_spatial.tools_helpers import _select
 from ifc_spatial.tools_session import run
-from ifc_spatial.tools_types import ToolDef
 from ifc_spatial.tools_types import ToolError
 
 from . import clearance as clr
@@ -269,26 +267,9 @@ def distance(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) -> An
     return run(lambda: op.distance(model, str(args.get("a") or ""), str(args.get("b") or ""), mode))
 
 
-def _measure_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="measure", handler=partial(measure, resolve))
+def clearance(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) -> Any:
+    return clr.clear_width(resolve(args.get("model")), _require(args, "a"), _require(args, "b"))
 
 
-def _survey_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="survey", handler=partial(survey, resolve))
-
-
-def _distance_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="distance", handler=partial(distance, resolve))
-
-
-def _clearance_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(
-        name="clearance",
-        handler=lambda args: _jsonable(
-            clr.clear_width(resolve(args.get("model")), _require(args, "a"), _require(args, "b"))
-        ),
-    )
-
-
-def _storey_heights_tool(resolve: Callable[[Any], SpatialModel]) -> ToolDef:
-    return ToolDef(name="storey_heights", handler=lambda args: storey_heights(resolve(args.get("model"))))
+def storey_heights_op(resolve: Callable[[Any], SpatialModel], args: dict[str, Any]) -> Any:
+    return storey_heights(resolve(args.get("model")))

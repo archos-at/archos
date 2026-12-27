@@ -6,9 +6,17 @@ import { NotificationSettingsView } from './notification-settings'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 describe('NotificationSettingsView', () => {
-  test('draws nothing where the deployment sends no notifications', () => {
-    const { container } = render(<NotificationSettingsView push={pushFixture({ phase: 'off' })} />)
-    expect(container).toBeEmptyDOMElement()
+  test('where the deployment sends no notifications, it still decides what lands in the inbox, and promises no push', () => {
+    render(<NotificationSettingsView push={pushFixture({ phase: 'off' })} />)
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+    expect(within(screen.getByTestId('inbox-rule-activity')).getAllByRole('radio').map((option) => option.textContent)).toEqual(['Off', 'Inbox'])
+    expect(screen.getByTestId('inbox-rule-requests')).toHaveTextContent('Always arrives')
+  })
+
+  test('shows no choice as the person’s own before it was read', () => {
+    render(<NotificationSettingsView push={pushFixture({ phase: 'denied', preferencesKnown: false })} />)
+    expect(screen.getByText('Your settings could not be loaded.')).toBeInTheDocument()
+    expect(screen.queryByTestId('inbox-rule-activity')).not.toBeInTheDocument()
   })
 
   test.each([
@@ -62,10 +70,11 @@ describe('NotificationSettingsView', () => {
     expect(removeDevice).toHaveBeenCalledWith('d-laptop')
   })
 
-  test('shows the empty list and no choices before any device exists', () => {
+  test('shows the empty list, and the choices all the same, before any device exists', () => {
     render(<NotificationSettingsView push={pushFixture()} />)
     expect(screen.getByText('No device receives notifications yet.')).toBeInTheDocument()
-    expect(screen.queryByText(`What ${PRODUCT_NAME} notifies you about`)).not.toBeInTheDocument()
+    expect(screen.getByTestId('inbox-rule-activity')).toHaveAttribute('data-rule', 'inbox')
+    expect(screen.queryByRole('switch', { name: 'Show content on the lock screen' })).not.toBeInTheDocument()
   })
 
   test('changes a category and the lock-screen preview through the preferences', async () => {
@@ -75,10 +84,12 @@ describe('NotificationSettingsView', () => {
         push={pushFixture({ devices: FIXTURE_DEVICES, thisDeviceOn: true, thisDeviceId: 'd-iphone', updatePreferences })}
       />
     )
-    expect(screen.getByRole('switch', { name: 'Requests to you' })).toBeChecked()
-    expect(screen.getByRole('switch', { name: 'Activity' })).not.toBeChecked()
-    await userEvent.click(screen.getByRole('switch', { name: 'Activity' }))
-    expect(updatePreferences).toHaveBeenLastCalledWith({ categories: { activity: true } })
+    expect(screen.getByTestId('inbox-rule-requests')).toHaveAttribute('data-rule', 'push')
+    expect(screen.queryByTestId('inbox-rule-requests-off')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('inbox-rule-activity-push'))
+    expect(updatePreferences).toHaveBeenLastCalledWith({ inbox: { activity: true }, categories: { activity: true } })
+    await userEvent.click(screen.getByTestId('inbox-rule-activity-off'))
+    expect(updatePreferences).toHaveBeenLastCalledWith({ inbox: { activity: false } })
     await userEvent.click(screen.getByRole('switch', { name: 'Show content on the lock screen' }))
     expect(updatePreferences).toHaveBeenLastCalledWith({ showContent: false })
   })
@@ -88,9 +99,8 @@ describe('NotificationSettingsView', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('could not be turned on')
   })
 
-  test('holds the controls while an action is running', () => {
+  test('holds the device switch while an action is running', () => {
     render(<NotificationSettingsView push={pushFixture({ busy: true, devices: FIXTURE_DEVICES })} />)
     expect(screen.getByRole('switch', { name: 'Notify me on this device' })).toBeDisabled()
-    expect(screen.getByRole('switch', { name: 'Activity' })).toBeDisabled()
   })
 })

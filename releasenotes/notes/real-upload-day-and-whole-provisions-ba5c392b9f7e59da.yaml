@@ -1,0 +1,16 @@
+---
+# area: agents
+# date: 2026-12-23
+fixes:
+  - >
+    File lists and answers about recent changes now show the day a file was uploaded. Before, a file that ARCHOS
+    had read again showed the day of that reading.
+  - >
+    A long provision of a law now comes whole when you ask for it, such as § 62a of the Vienna building code.
+    Before, ARCHOS read only its first pages.
+  - >
+    A term that is slightly off, such as Wohnungstreppe for Wohnungstreppen, now leads to the nearest entry of the
+    OIB definitions as well.
+  - >
+    ARCHOS no longer pauses between steps while it works with pictures or drawing pages. Another conversation running
+    at the same time had to wait as well.

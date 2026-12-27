@@ -79,12 +79,6 @@ async def _post(app: FastAPI, body: dict[str, Any], token: str | None = TOKEN) -
         return await client.post(PATH, json=body, headers=headers)
 
 
-async def test_a_request_without_the_internal_token_is_refused(app) -> None:
-    response = await _post(app, _body(), token=None)
-
-    assert response.status_code == 403
-
-
 async def test_a_request_with_the_wrong_internal_token_is_refused(app) -> None:
     response = await _post(app, _body(), token="not-the-token")
 

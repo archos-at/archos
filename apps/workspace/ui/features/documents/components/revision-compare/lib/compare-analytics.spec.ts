@@ -7,7 +7,9 @@ import { captureRevisionCompared, fileTypeOf } from './compare-analytics'
 const capture = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: capture }))
 
-beforeEach(() => capture.mockReset())
+beforeEach(() => {
+  capture.mockReset()
+})
 
 describe('captureRevisionCompared', () => {
   it('names the mode and the extension, never the file name', () => {

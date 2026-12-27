@@ -148,7 +148,6 @@ def outcome_metadata(*, outcome: str, result: Any) -> dict[str, Any]:
         "research_truncated": True if getattr(result, "research_truncated", False) else None,
         "skills_activated": list(getattr(result, "skills_activated", None) or []) or None,
         "reasoning_effort": getattr(result, "reasoning_effort", None),
-        "handed_off_to_run": True if getattr(result, "run", None) is not None else None,
         "answer_kind": _answer_kind(getattr(result, "answer_meta", None)),
         **_work_counts(getattr(result, "answer_meta", None)),
     }
@@ -170,8 +169,6 @@ def outcome_tags(metadata: dict[str, Any]) -> list[str]:
         tags.append("quote-not-found")
     if metadata.get("research_truncated"):
         tags.append("research-truncated")
-    if metadata.get("handed_off_to_run"):
-        tags.append("handed-off")
     if metadata.get("answer_precedent_sources"):
         tags.append("cited-precedent")
     if metadata.get("answer_kind") == "work":

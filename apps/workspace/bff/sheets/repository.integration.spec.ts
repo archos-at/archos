@@ -4,8 +4,7 @@
  * The page map (migration 0288) against a REAL Postgres through the restricted
  * runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/sheets/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/sheets/repository.integration.spec.ts
  *
  * What it proves, each a claim about SQL a mocked handle cannot disagree with:
  *   - a reading replaces a document's rows, and an empty one clears them;
@@ -167,6 +166,11 @@ describe.skipIf(!url)('the page map against live Postgres', () => {
     const uploader = await list({ drawingKey: 'ep03' }, readers.memberReader(UPLOADER))
     expect(uploader.map((row) => row.documentName)).toContain('held.pdf')
     expect(await list({ kind: 'photo' })).toEqual([])
+  })
+
+  it('finds a drawing number written with a capital umlaut', async () => {
+    await inOrg(ORG, () => repo.replacePageMap(ORG, ids.older, 'jev', [page(1, { drawingNumber: 'TÜ-03' })]))
+    expect((await list({ drawingKey: 'tü03' })).map((row) => row.documentName)).toEqual(['Planung_alt.pdf'])
   })
 
   it('reads the pages of named documents, with their scale, and nothing of a held one for a screened read', async () => {

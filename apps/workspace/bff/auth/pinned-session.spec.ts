@@ -6,13 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/authz/project-membership', () => ({ resolveSubjectMembership: vi.fn(), lookupSubjectMembership: vi.fn() }))
 vi.mock('@/lib/workos/feature-flags', () => ({ enabledFlagsForOrganization: vi.fn() }))
 vi.mock('./person', () => ({ resolvePerson: vi.fn() }))
-vi.mock('@/lib/authz/org-role-permissions', () => ({ rolePermissions: vi.fn() }))
+vi.mock('@/lib/authz/org-role-permissions', () => ({ rolePermissions: vi.fn(), lookupRolePermissions: vi.fn() }))
 
-import { rolePermissions } from '@/lib/authz/org-role-permissions'
+import { lookupRolePermissions, rolePermissions } from '@/lib/authz/org-role-permissions'
 import { lookupSubjectMembership, resolveSubjectMembership } from '@/lib/authz/project-membership'
 import { enabledFlagsForOrganization } from '@/lib/workos/feature-flags'
 import { resolvePerson } from './person'
-import { resolvePinnedRequesterSession, resolvePinnedRequesterSessionStrict } from './pinned-session'
+import type { AuthorizedSession } from '@/lib/auth/types'
+import { resolvePinnedRequesterSession, resolvePinnedRequesterSessionStrict, membershipNow } from './pinned-session'
 
 const requester = { userId: 'user_owner', email: 'owner@example.test', organizationId: 'org_1' }
 
@@ -23,6 +24,7 @@ beforeEach(() => {
   vi.mocked(enabledFlagsForOrganization).mockResolvedValue([])
   vi.mocked(resolvePerson).mockResolvedValue({ name: null, email: null, organizationName: null })
   vi.mocked(rolePermissions).mockResolvedValue(new Set(['org:projects:create']))
+  vi.mocked(lookupRolePermissions).mockResolvedValue(new Set(['org:projects:create']))
 })
 
 afterEach(() => {
@@ -115,5 +117,25 @@ describe('resolvePinnedRequesterSessionStrict', () => {
   it('throws when WorkOS could not be asked, so a caller does not act on "they left"', async () => {
     vi.mocked(lookupSubjectMembership).mockRejectedValueOnce(new Error('workos 503'))
     await expect(resolvePinnedRequesterSessionStrict(requester)).rejects.toThrow('workos 503')
+  })
+
+  it("throws when the role's permissions could not be read, so an administrator is not taken for someone without rights", async () => {
+    vi.mocked(lookupRolePermissions).mockRejectedValueOnce(new Error('workos 503'))
+    await expect(resolvePinnedRequesterSessionStrict(requester)).rejects.toThrow('workos 503')
+  })
+})
+
+describe('membershipNow', () => {
+  const session = requester as AuthorizedSession
+
+  it('says left only when WorkOS said so', async () => {
+    expect(await membershipNow(session)).toBe('member')
+    vi.mocked(lookupSubjectMembership).mockResolvedValueOnce(null)
+    expect(await membershipNow(session)).toBe('left')
+  })
+
+  it('does not pass for a member when WorkOS could not be asked', async () => {
+    vi.mocked(lookupSubjectMembership).mockRejectedValueOnce(new Error('workos 503'))
+    expect(await membershipNow(session)).toBe('unknown')
   })
 })

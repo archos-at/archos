@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { corpusQuerySchema, narrowCorpus } from './corpus-query'
 import type { KnowledgeBaseStatus, KnowledgeFile } from './service'

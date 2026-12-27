@@ -97,7 +97,6 @@ def record_turn_ledger(
         removed_citations=list(final.removed_citations),
         unverified_quote_count=final.unverified_quote_count,
         grounded=final.citation_grounded,
-        fallback_used=False,
         confidence_capped_reason=capped_reason,
         source_origins=[source_origin_token(entry).strip("[]").lower() or None for entry in turn_sources],
         source_lanes=[source.get("lane") for source in wire],
@@ -133,7 +132,6 @@ def answer_fields(
         "answer_law_unsettled": law_unsettled(source.entry for source in final.cited) or bool(claims),
         "source_lookup_attempted": final.source_lookup_attempted,
         "answer_meta": final.answer_meta,
-        "skills_applied": list(final.skills_applied) or None,
         "verified_sources": (wire + measurement_sources_to_wire(list(turn_measurements))) or None,
         "read_sources": read_but_uncited(turn_sources, final.cited),
     }

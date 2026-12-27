@@ -4,9 +4,8 @@ from datetime import UTC
 from datetime import datetime
 
 from knowledge_layer.catalog import files_from_payloads
-from knowledge_layer.vector_store import ChunkRecord
-from knowledge_layer.vector_store import build_payload
-from knowledge_layer.vector_store import enrichment
+from knowledge_layer_testing.chunk_writer import ChunkRecord
+from knowledge_layer_testing.chunk_writer import build_payload
 from oib_retrieval.chunking.chunk_metadata import stamp_chunk_metadata
 from oib_retrieval.chunking.chunking_choice import text_documents_for_pages
 
@@ -15,11 +14,8 @@ def _pdf_payloads(file_name: str) -> list[dict]:
     pages = [{"page_number": n, "text": "Bescheid über die Baubewilligung " * 30, "tables": []} for n in (1, 2)]
     documents = text_documents_for_pages(pages, file_name, 12_345)
     stamp_chunk_metadata(documents, doc_class="permit", provenance={}, chunk_size=1024, file_name=file_name)
-    extra = enrichment("proj_x", {"organization_id": "org_1"})
     return [
-        build_payload(
-            "proj_x", ChunkRecord(chunk_id=f"c{i}", text=doc.text, embedding=[], metadata=doc.metadata), extra
-        )
+        build_payload("proj_x", ChunkRecord(chunk_id=f"c{i}", text=doc.text, embedding=[], metadata=doc.metadata))
         for i, doc in enumerate(documents)
     ]
 

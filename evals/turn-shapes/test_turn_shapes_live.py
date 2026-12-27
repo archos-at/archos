@@ -44,7 +44,7 @@ _OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
 _NEEDS_THE_KEY = pytest.mark.skipif(
     not os.environ.get("OPENROUTER_API_KEY"),
-    reason="live model eval: needs OPENROUTER_API_KEY (see docs/contributing/testing-and-verification.md)",
+    reason="live model eval: needs OPENROUTER_API_KEY",
 )
 
 
@@ -155,12 +155,10 @@ def _build_agent(extra_tools: list = [], llm=None, filing: Filing | None = None)
     from langgraph.checkpoint.memory import InMemorySaver
     from langgraph.store.memory import InMemoryStore
 
-    graph, tools, backend = compose_deep_chat(
+    graph, tools = compose_deep_chat(
         model=llm, tools=[door(filing), *_TOOLS[1:], *extra_tools], store=InMemoryStore(), checkpointer=InMemorySaver()
     )
-    return DeepChatHarness(
-        DeepChat(graph=graph, provider=chat_provider(llm), tools=tools, backend=backend, research_config=None)
-    )
+    return DeepChatHarness(DeepChat(graph=graph, provider=chat_provider(llm), tools=tools, research_config=None))
 
 
 async def _run_turn(agent: DeepChatHarness, question: str, cards: CardRegistry | None = None) -> ConversationState:
@@ -298,14 +296,15 @@ def drafting_turn():
     from langgraph.store.memory import InMemoryStore
 
     from agent.tools.documents.draft_store import DraftBackend
-    from agent.tools.documents.tools import draft_tools
+    from agent.tools.documents.tools import chat_filesystem
 
     async def _build(case):
         backend = DraftBackend(store=InMemoryStore(), conversation_id="turn-shapes-live")
         for path, content in case.seed.items():
             await backend.awrite(path, content)
             await backend.apresent(path)
-        agent = _build_agent([*draft_tools(backend), _present(backend)], filing=_filing(backend))
+        files = chat_filesystem(backend, evict_tokens=20_000).tools
+        agent = _build_agent([*files, _present(backend)], filing=_filing(backend))
         return agent, CardRegistry()
 
     return _build

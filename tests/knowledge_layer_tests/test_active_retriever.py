@@ -10,7 +10,6 @@ from agent.knowledge.factory import get_active_retriever
 from agent.knowledge.factory import get_retriever
 from agent.knowledge.factory import register_retriever
 from agent.knowledge.factory import set_active_ingestor
-from agent.knowledge.factory import set_active_retriever
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import RetrievalResult
 
@@ -51,13 +50,6 @@ def test_builds_from_active_ingestor_config_and_caches():
     assert retriever.config["embed_model"] == "fake-embed-model"
 
     assert get_active_retriever() is retriever
-
-
-def test_set_active_retriever_overrides_lazy_build():
-    injected = _FakeRetriever(config={"persist_dir": "/injected"})
-    set_active_retriever(injected)
-
-    assert get_active_retriever() is injected
 
 
 def test_falls_back_to_default_backend_without_ingestor(monkeypatch):

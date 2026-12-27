@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { CHIP_GAP_SHARE, STAMP_LINE_SHARE, roomChipAt } from './room-chip'
 

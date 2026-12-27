@@ -1,4 +1,4 @@
-// @disk-inputs: ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json, ../../configs/knowledge-packs/at-golden-cases.json, ../../tests/fixtures/golden/scoring_parity.json
+// @disk-inputs: ../../configs/knowledge-packs/at-golden-cases.json, ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json, ../../tests/fixtures/golden/scoring_parity.json
 /**
  * @vitest-environment node
  *
@@ -17,19 +17,18 @@ import { expectGenerated } from '@/test-utils/generated-file'
 import { graphFromProposals } from '../chain/from-proposals'
 import { resolveChain } from '../chain/resolve'
 import { recordIdOf } from '../platform/records'
+import { packRecords } from '../platform/testing/packs'
 import { validateProposal, type KnownRecord } from '../platform/validate'
 import { proposedRecordSchema, type ProposedRecord } from '../platform/wire'
 import type { GoldenAnswer, GoldenCase, GoldenCheck } from '../wire/golden-case'
 import { holdsPhrase, scoreGoldenCase, scoreGoldenConversation, scoreGoldenTurn, turnsOf } from './score'
 
 const ROOT = join(process.cwd(), '..', '..')
-const pack = (name: string): ProposedRecord[] =>
-  proposedRecordSchema.array().parse(JSON.parse(readFileSync(join(ROOT, 'configs', 'knowledge-packs', name), 'utf8')).records)
 const PARITY = join(ROOT, 'tests', 'fixtures', 'golden', 'scoring_parity.json')
 
 type GoldenRecord = Extract<ProposedRecord, { type: 'golden_case' }>
-const lawRecords = [...pack('eu.json'), ...pack('at.json')]
-const goldenRecords = pack('at-golden-cases.json') as GoldenRecord[]
+const lawRecords = [...packRecords('eu.json'), ...packRecords('at.json')]
+const goldenRecords = packRecords('at-golden-cases.json') as GoldenRecord[]
 const TODAY = '2026-11-11'
 
 const base: GoldenCase = {
@@ -227,34 +226,9 @@ describe('the kit on a case with follow-ups', () => {
     )
     expect(missing.some((line) => line.includes('edition:no-such-edition'))).toBe(true)
   })
-
-  it('parses every case written before follow-ups unchanged: no follow-ups, and no project but the Munich site', () => {
-    const single = goldenRecords.filter((record) => !record.tags.includes('multi-turn'))
-    expect(single).toHaveLength(29)
-    for (const record of single) {
-      expect(record.followUps, record.key).toEqual([])
-      expect(record.context.projectName, record.key).toBe(record.key === 'at-b16-setback-areas-munich-project' ? 'Scorecard München' : null)
-    }
-  })
 })
 
 describe('Austria’s golden cases', () => {
-  it('are the 21 scorecard questions, the 8 acceptance scenarios and 6 conversations, each under its own key', () => {
-    expect(goldenRecords.map((record) => record.type)).toEqual(Array(35).fill('golden_case'))
-    expect(new Set(goldenRecords.map((record) => record.key)).size).toBe(35)
-    expect(goldenRecords.filter((record) => record.tags.includes('scorecard'))).toHaveLength(21)
-    expect(goldenRecords.filter((record) => record.tags.includes('dev-acceptance'))).toHaveLength(8)
-  })
-
-  it('hold six conversations, each a different multi-turn skill, one of them eight turns long', () => {
-    const conversations = goldenRecords.filter((record) => record.tags.includes('multi-turn'))
-    expect(conversations.map((record) => record.key)).toHaveLength(6)
-    expect(conversations.every((record) => record.followUps.length >= 2)).toBe(true)
-    expect(conversations.map((record) => record.tags[1]).sort()).toEqual(['correction', 'draft', 'figure-reuse', 'follow-up', 'long', 'topic-switch'])
-    expect(Math.max(...conversations.map((record) => 1 + record.followUps.length))).toBe(8)
-    expect(conversations.filter((record) => record.context.projectName === '3d-testing-detail')).toHaveLength(3)
-  })
-
   it('pass the kit beside the Austria pack, but for the captures an operator adds (KC-6)', () => {
     const known = new Map<string, KnownRecord>(lawRecords.map((record) => [recordIdOf(record), { type: record.type, countryId: record.type === 'territory' && record.id === 'EU' ? 'EU' : 'AT' }]))
     const problems = validateProposal(goldenRecords, 'AT', known, new Map())

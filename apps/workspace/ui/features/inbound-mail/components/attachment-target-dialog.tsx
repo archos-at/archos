@@ -16,7 +16,7 @@ import { DOCUMENT_TYPE_TAGS, tagLabel, type DocumentTypeTag } from '@/lib/docume
 import { INBOUND_MAIL_FILE_NAME_MAX, type InboundMailPartView } from '@/lib/inbound-mail/inbound-mail-wire'
 import { FolderPickerSheet } from '@/features/documents'
 import { NewMark } from '@/components/ui/filing-chip'
-import { targetForPath, type AttachmentDraft, type FolderOption, type FolderTarget } from '../lib/draft'
+import { folderDestinations, targetForFolderId, targetForPath, type AttachmentDraft, type FolderOption, type FolderTarget } from '../lib/draft'
 import { PlaceFact } from './inbound-mail-atoms'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
@@ -43,13 +43,7 @@ export function AttachmentTargetDialog({ open, onOpenChange, part, draft, folder
   const [revisionOf, setRevisionOf] = useState<string | null>(draft.revisionOf)
   const [folder, setFolder] = useState<FolderTarget | null>(draft.folder)
   const [pickerOpen, setPickerOpen] = useState(false)
-  const destinations = useMemo(
-    () =>
-      folders
-        .filter((option) => option.writable)
-        .map((option) => ({ folder: { id: option.id, name: option.name, parentId: option.parentId }, label: option.path.split('/').join(' / ') })),
-    [folders]
-  )
+  const destinations = useMemo(() => folderDestinations(folders), [folders])
 
   useEffect(() => {
     if (!open) return
@@ -184,8 +178,7 @@ export function AttachmentTargetDialog({ open, onOpenChange, part, draft, folder
         currentFolderId={folder?.kind === 'existing' ? folder.folderId : undefined}
         onPick={(folderId) => {
           setPickerOpen(false)
-          const option = folderId ? folders.find((candidate) => candidate.id === folderId) : null
-          setFolder(option ? targetForPath(option.path, folders, option.id) : targetForPath('', folders))
+          setFolder(targetForFolderId(folderId, folders))
         }}
       />
     </Dialog>

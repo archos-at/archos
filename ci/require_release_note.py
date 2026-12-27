@@ -11,8 +11,7 @@ USAGE = "usage: require_release_note.py <base-sha> <head-sha>"
 NOTES_PREFIX = "releasenotes/notes/"
 
 PRODUCT_PATTERNS = [
-    re.compile(r"^packages/agent/src/agent/"),
-    re.compile(r"^sources/[^/]+/src/"),
+    re.compile(r"^packages/[^/]+/src/"),
     re.compile(r"^apps/agent-host/src/"),
     re.compile(r"^apps/workspace/(app|bff|ui|i18n|shared)/"),
 ]
@@ -38,7 +37,7 @@ def _revs(base: str, head: str) -> str:
 
 
 def changed_files(base: str, head: str) -> list[str]:
-    result = _git("diff", "--name-only", *_revs(base, head).split())
+    result = _git("diff", "--name-only", "--no-renames", *_revs(base, head).split())
     if result.returncode != 0:
         print("Could not diff the pull request against its base — skipping the check.", file=sys.stderr)
         return []
@@ -93,8 +92,7 @@ def main(argv: list[str]) -> int:
         "written for the architect using Piloti. A security fix goes under `security`,\n"
         "a severe fix (data lost, a permission that did not hold) under `incident`, and\n"
         "a note only platform operators can act on under `operators`. Those three are\n"
-        "kept and never published, and they satisfy this check too. The rules are in\n"
-        "docs/contributing/release-notes.md.\n\n"
+        "kept and never published, and they satisfy this check too.\n\n"
         "If this change genuinely cannot be noticed by a user (a refactor, a comment,\n"
         "internal tooling, infrastructure), add the `no-release-note` label to the PR\n"
         "and re-run this job. No new commit is needed: the job reads the label live.",

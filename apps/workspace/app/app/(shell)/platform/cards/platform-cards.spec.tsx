@@ -1,7 +1,6 @@
 import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
-import { rendererSettled } from '@/features/a2ui/A2uiCard'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { PlatformCards } from './platform-cards'
 
 function jsonResponse(body: unknown, ok = true, statusCode = 200) {
@@ -62,8 +61,6 @@ const catalog = {
     },
   ],
 }
-
-beforeAll(rendererSettled)
 
 describe('PlatformCards', () => {
   beforeEach(() => {

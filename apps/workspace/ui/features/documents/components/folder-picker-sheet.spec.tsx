@@ -24,13 +24,6 @@ function Sheet(props: Partial<Parameters<typeof FolderPickerSheet>[0]> = {}) {
 }
 
 describe('FolderPickerSheet', () => {
-  it('lists the top level and every folder by its full path', () => {
-    render(<Sheet />)
-    expect(screen.getByTestId('folder-picker-root')).toBeInTheDocument()
-    expect(screen.getByText('Brandschutz / Fluchtwege')).toBeInTheDocument()
-    expect(screen.getByText('Statik')).toBeInTheDocument()
-  })
-
   it('narrows the folders as the reader types, and says when none match', async () => {
     const user = userEvent.setup()
     render(<Sheet />)

@@ -1,0 +1,22 @@
+---
+# area: agents
+# date: 2026-12-23
+features:
+  - >
+    Your own agent (Claude, Cursor or another MCP client) now works in My
+    files as it does in a project: it searches, browses folders, reads, and
+    measures drawings there. Colleagues' agents still see none of it.
+  - >
+    In a personal chat, the agent can now open My files folder by folder and
+    look for a wording in all of them.
+improvements:
+  - >
+    "Check your projects" on a passage from one of your own files now looks
+    in My files too.
+fixes:
+  - >
+    After your agent renamed or moved something in My files, its answer could
+    not say how to undo that. It now can, as in a project.
+  - >
+    A quote your agent checks in one of your own files now links to My files,
+    not to the Office library.

@@ -6,15 +6,16 @@ import type {
 } from '@/lib/conversations/message-provenance'
 import type { ChatEffort } from '@/lib/reasoning-settings/catalog'
 import { KIND_TO_SIGNAL, asShelf } from '@/lib/source-kinds'
-import { sharedPrefixChars, stoppedAnswer } from './stopped-answer'
+import { awaitsDecision, sharedPrefixChars, stoppedAnswer } from './stopped-answer'
 import { sanitizeMeasure, type StoredMeasure } from '@/lib/conversations/message-measure'
+import { sanitizeOpenModel, type StoredOpenModel } from '@/lib/conversations/message-open-model'
 
 type Named<N extends string> = Extract<WireEvent, { type: 'CUSTOM'; name: N }>
 type StepOf<K extends string> = Extract<Extract<WireEvent, { type: 'STEP_FINISHED' }>['step'], { kind: K }>
 
 export type KeyedCard = NonNullable<TurnResult['cards']>[number]
 export type WireSource = NonNullable<TurnResult['sources']>[number]
-export type InteractionRequestValue = Named<'interaction_request'>['value']
+export type InteractionRequestValue = NonNullable<TurnResult['pending_interaction']>
 export type StageValue = Named<'stage'>['value']
 export type StageId = StageValue['stage']
 export type TurnOutcome = Extract<WireEvent, { type: 'RUN_FINISHED' }>['outcome']
@@ -45,7 +46,7 @@ export interface TurnView {
   lastBeatAt?: number
   beatEveryMs?: number
   result?: TurnResult
-  error?: { code: string; message: string }
+  error?: { code: string | null; message: string }
   effort?: ChatEffort
   shownAtStop?: string
   stoppedLate?: boolean
@@ -134,6 +135,8 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
     }
     case 'clarification':
       return { detail: { max_turns: step.max_turns } }
+    case 'todos':
+      return { todos: step.todos.map(({ text, status }) => ({ text, status })) }
     case 'look': {
       const [x, y, w, h] = step.region ?? []
       return {
@@ -165,13 +168,19 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
           ...some('query', step.query),
           ...some('mode', step.mode),
           ...some('target', step.target),
+          ...some('operation', step.operation),
           ...some('title', step.title),
           ...some('documentId', step.document_id),
+          ...some('connectorId', step.connector_id),
+          ...some('connectorTool', step.connector_tool),
           ...some('pages', step.pages),
           ...some('shelf', step.shelf),
           ...some('mount', step.mount),
           ...(step.incomplete ? { incomplete: true } : {}),
           ...(step.missing ? { missing: true } : {}),
+          ...(step.proposed ? { proposed: true } : {}),
+          ...some('failure', step.failure),
+          ...openModelOf(step),
           ...some('counts', actionCountsOf(step.counts)),
           ...measureOf(step.measure),
           ...(step.elapsed_ms === null ? {} : { elapsedMs: step.elapsed_ms }),
@@ -180,6 +189,11 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
     default:
       return {}
   }
+}
+
+const openModelOf = (step: StepOf<'action'>): { openModel?: StoredOpenModel } => {
+  const openModel = step.failure === 'other_model' ? sanitizeOpenModel(step.open_model) : undefined
+  return openModel ? { openModel } : {}
 }
 
 const measureOf = (shape: StepOf<'action'>['measure']): { measure?: StoredMeasure } => {
@@ -193,6 +207,7 @@ const actionCountsOf = (counts: StepOf<'action'>['counts']): StoredActionCounts 
   ...some('searched', counts?.searched),
   ...some('files', counts?.files),
   ...some('folders', counts?.folders),
+  ...some('items', counts?.items),
 })
 
 const startedAt = (event: Extract<WireEvent, { type: 'STEP_STARTED' | 'STEP_FINISHED' }>, previous?: StoredThinkingStep): string => {
@@ -212,52 +227,12 @@ const foldStep = (view: TurnView, event: Extract<WireEvent, { type: 'STEP_STARTE
     isComplete: event.type === 'STEP_FINISHED',
     kind: step.kind,
     ...(step.scope === 'deep' ? { scope: 'deep' } : {}),
-    ...some('subagentRunId', event.subagent_run_id),
     ...storedFields(step, previous),
   }
   return {
     ...view,
     steps: { ...view.steps, [step.id]: stored },
     stepOrder: previous ? view.stepOrder : [...view.stepOrder, step.id],
-  }
-}
-
-export const subagentStepId = (runId: string): string => `subagent:${runId}`
-
-export type SubagentStatus = 'running' | 'ok' | 'error'
-
-const foldSubagent = (
-  view: TurnView,
-  event: Extract<WireEvent, { type: 'SUBAGENT_STARTED' | 'SUBAGENT_FINISHED' | 'SUBAGENT_ERROR' }>
-): TurnView => {
-  const id = subagentStepId(event.subagent_run_id)
-  const previous = view.steps[id]
-  if (previous?.isComplete) return view
-  const started = event.type === 'SUBAGENT_STARTED' ? event : undefined
-  const name = started?.name ?? (typeof previous?.detail?.name === 'string' ? previous.detail.name : 'subagent')
-  const status: SubagentStatus =
-    event.type === 'SUBAGENT_STARTED' ? 'running' : event.type === 'SUBAGENT_ERROR' ? 'error' : 'ok'
-  const step: StoredThinkingStep = {
-    id,
-    userMessageId: view.turnId,
-    timestamp: previous?.timestamp ?? new Date(event.ts).toISOString(),
-    isComplete: status !== 'running',
-    kind: 'status',
-    slot: `subagent:${name}`,
-    ...(previous?.subagentRunId ? { subagentRunId: previous.subagentRunId } : {}),
-    ...some('subagentRunId', started?.parent_subagent_run_id),
-    detail: {
-      ...previous?.detail,
-      name,
-      status,
-      ...some('description', started?.description),
-      ...(event.type === 'SUBAGENT_ERROR' ? some('code', event.code) : {}),
-    },
-  }
-  return {
-    ...view,
-    steps: { ...view.steps, [id]: step },
-    stepOrder: previous ? view.stepOrder : [...view.stepOrder, id],
   }
 }
 
@@ -268,6 +243,9 @@ const placeCard = (cards: TurnView['cards'], index: number, card: KeyedCard | nu
   next[index] = card
   return next
 }
+
+const proposalsOf = (cards: TurnView['cards']): TurnView['cards'] =>
+  cards.some(awaitsDecision) ? cards.map((card) => (awaitsDecision(card) ? card : undefined)) : []
 
 const settleCards = (cards: TurnView['cards'], final: readonly KeyedCard[]): KeyedCard[] => {
   const byKey = new Map(cards.filter((card): card is KeyedCard => Boolean(card)).map((card) => [card.key, card]))
@@ -333,8 +311,7 @@ const stoppedLate = (view: TurnView, result: TurnResult): TurnView => {
 const afterLocalStop = (view: TurnView, event: WireEvent): TurnView | undefined => {
   if (event.type === 'RUN_FINISHED') {
     const closed = { ...view, result: event.result, steps: closeSteps(view.steps) }
-    const elsewhere = Boolean(event.result.run || event.result.job_admission_rejected)
-    return event.outcome === 'cancelled' || elsewhere ? closed : stoppedLate(closed, event.result)
+    return event.outcome === 'cancelled' ? closed : stoppedLate(closed, event.result)
   }
   if (event.type === 'RUN_ERROR') return { ...view, steps: closeSteps(view.steps) }
   return CONTENT_EVENTS.has(event.type === 'CUSTOM' ? event.name : event.type) ? view : undefined
@@ -363,10 +340,6 @@ const apply = (view: TurnView, event: WireEvent): TurnView => {
     case 'STEP_STARTED':
     case 'STEP_FINISHED':
       return foldStep(view, event)
-    case 'SUBAGENT_STARTED':
-    case 'SUBAGENT_FINISHED':
-    case 'SUBAGENT_ERROR':
-      return foldSubagent(view, event)
     case 'RUN_FINISHED':
       return {
         ...view,
@@ -408,15 +381,11 @@ const applyCustom = (view: TurnView, event: Extract<WireEvent, { type: 'CUSTOM' 
     case 'card_refused':
       return { ...view, cards: placeCard(view.cards, event.value.index, null) }
     case 'answer_retracted':
-      return { ...view, streaming: false, text: '', settled: undefined, sources: [], answerMeta: undefined, cards: [] }
+      return { ...view, streaming: false, text: '', settled: undefined, sources: [], answerMeta: undefined, cards: proposalsOf(view.cards) }
     case 'heartbeat':
       return { ...view, lastBeatAt: event.ts, beatEveryMs: event.value.every_ms }
     case 'stage':
       return { ...view, stages: { ...view.stages, [event.value.stage]: event.value } }
-    case 'interaction_request':
-      return { ...view, interaction: event.value }
-    case 'interaction_resolved':
-      return view.interaction?.interaction_id === event.value.interaction_id ? { ...view, interaction: undefined } : view
     case 'rejected':
       return view
     case 'steer_received':

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { refusalNeedsReload, refusalOf, refusalTerms } from './refusal'

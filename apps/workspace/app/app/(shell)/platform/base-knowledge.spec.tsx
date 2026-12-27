@@ -1,13 +1,14 @@
-import { render, screen, waitFor } from '@/test-utils'
+import { act, render, screen, waitFor } from '@/test-utils'
 import { within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
 import { BaseKnowledge } from './base-knowledge'
+import { MAX_POLLS, POLL_INTERVAL_MS } from '@/features/platform/components/knowledge-ingest-watch'
 import type { KnowledgeBaseStatus } from '@/lib/knowledge/service'
 import { PlatformAccessProvider } from '@/features/platform/platform-access'
 import { platform as dePlatform } from '@/i18n/dictionaries/de/platform'
-import { DOC_CLASS_LABELS } from '@/lib/knowledge/doc-class'
+import { DOCUMENT_CLASS_LABELS } from '@/shared/vocabularies.generated'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 
 vi.mock('sonner', () => ({
@@ -19,7 +20,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.zip',
       acceptedMimeTypes: ['application/pdf', 'application/zip'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -113,6 +113,7 @@ describe('BaseKnowledge', () => {
     vi.mocked(toast.success).mockClear()
   })
   afterEach(() => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
@@ -254,18 +255,6 @@ describe('BaseKnowledge', () => {
     })
   })
 
-  test('reads the whole corpus from the platform route, never from the office listing', async () => {
-    const fetchSpy = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(jsonResponse(STATUS)))
-    vi.stubGlobal('fetch', fetchSpy as unknown as typeof fetch)
-
-    render(<BaseKnowledge />)
-    await screen.findByText('oib-richtlinie-2.pdf')
-
-    const urls = fetchSpy.mock.calls.map(([url]) => url)
-    expect(urls).toContain('/api/platform/knowledge/documents')
-    expect(urls.filter((url) => url.startsWith('/api/knowledge-base'))).toEqual([])
-  })
-
   test('selecting rows reveals bulk actions and reclassifies every selected document', async () => {
     const fetchSpy = vi.fn().mockResolvedValue(jsonResponse(STATUS))
     vi.stubGlobal('fetch', fetchSpy)
@@ -344,6 +333,32 @@ describe('BaseKnowledge', () => {
     })
   })
 
+  test('a re-index longer than the page follows says so, and goes on when asked', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const slow = { ...STATUS, files: STATUS.files.map((one, index) => (index === 0 ? { ...one, state: 'pending' as const } : one)) }
+    const fetchSpy = vi.fn((url: string, _init?: RequestInit) =>
+      Promise.resolve(jsonResponse(url.includes('/reingest') ? { queued: ['oib-richtlinie-2.pdf'] } : slow))
+    )
+    vi.stubGlobal('fetch', fetchSpy as unknown as typeof fetch)
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    render(<BaseKnowledge />)
+    await user.click(await screen.findByRole('checkbox', { name: 'Select oib-richtlinie-2.pdf' }))
+    await user.click(within(await screen.findByTestId('data-toolbar-selection')).getByRole('button', { name: /Re-index/i }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Re-index 1 document' }))
+    await waitFor(() => expect(requestsTo(fetchSpy, '/reingest')).toHaveLength(1))
+
+    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * (MAX_POLLS + 1)))
+    expect(screen.getByTestId('reingest-slow')).toHaveTextContent('This list no longer updates on its own.')
+    const asked = requestsTo(fetchSpy, '/documents').length
+    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3))
+    expect(requestsTo(fetchSpy, '/documents')).toHaveLength(asked)
+
+    await user.click(screen.getByRole('button', { name: 'Keep checking' }))
+    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS))
+    expect(screen.queryByTestId('reingest-slow')).not.toBeInTheDocument()
+    expect(requestsTo(fetchSpy, '/documents').length).toBeGreaterThan(asked)
+  })
+
   test('re-indexing nothing the corpus still has reports it instead of claiming success', async () => {
     const fetchSpy = vi.fn((url: string, _init?: RequestInit) => {
       if (url.includes('/reingest')) {
@@ -406,7 +421,7 @@ describe('BaseKnowledge', () => {
   })
 
   test('the German document-type labels equal the backend vocabulary', () => {
-    expect(dePlatform.knowledge.docClasses).toEqual(DOC_CLASS_LABELS)
+    expect(dePlatform.knowledge.docClasses).toEqual(DOCUMENT_CLASS_LABELS)
   })
 
   test('a failed refresh keeps the loaded table and says so in a toast', async () => {
@@ -542,14 +557,5 @@ describe('BaseKnowledge', () => {
     expect(within(sheet).queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
     expect(within(sheet).queryByRole('textbox')).not.toBeInTheDocument()
     expect(within(sheet).queryByRole('combobox')).not.toBeInTheDocument()
-  })
-
-  test('offers no way to add or delete a text: a text enters the corpus through its country’s change request', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(STATUS)))
-    render(<BaseKnowledge />)
-    await screen.findByTestId('platform-base-knowledge')
-    expect(screen.queryByRole('button', { name: /Add documents/ })).not.toBeInTheDocument()
-    expect(screen.queryByTestId('knowledge-upload-input')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
   })
 })

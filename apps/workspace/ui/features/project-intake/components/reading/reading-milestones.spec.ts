@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
   READING_COMPLETED,
@@ -72,6 +73,16 @@ describe('foundValues', () => {
     expect(shown).toHaveLength(3)
     expect(shown.every((value) => value.source.name.length > 0)).toBe(true)
     expect(shown.some((value) => value.fresh)).toBe(false)
+  })
+
+  it('names no page of a text file', () => {
+    const sourceIn = (fileName: string) => {
+      const evidence = [{ kind: 'document' as const, fileName, page: 2, quote: 'Frist' }]
+      const groups = READING_READY.groups.map((group) => ({ ...group, items: group.items.map((item) => ({ ...item, evidence })) }))
+      return foundValues({ ...READING_READY, groups, derivations: [] }, new Map())[0]?.source
+    }
+    expect(sourceIn('Baubesprechung.md')).toEqual({ fileName: 'Baubesprechung.md', name: 'Baubesprechung', page: null })
+    expect(sourceIn('Baubeschreibung.pdf')?.page).toBe(2)
   })
 
   it('puts what arrived while the page was open first, and marks it fresh', () => {

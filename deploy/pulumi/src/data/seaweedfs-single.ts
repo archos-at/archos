@@ -14,6 +14,7 @@ import { DATA_RESOURCES, PORT, SEAWEED } from "../constants";
 import { scrapeAnnotations } from "../platform/scrape";
 import { growPvcToConfigured } from "./pvc-grow";
 import { moveVolumesToConfigured } from "./volume-move";
+import { S3_CONFIG_SECRET } from "./seaweedfs-identities";
 import type { SeaweedTopology } from "./seaweedfs-types";
 import { cpuRequest } from "../config/cpu-requests";
 
@@ -59,7 +60,7 @@ export function installSingleNodeSeaweedFS(
             annotations: { ...secretChecksumAnnotations(configChecksum), ...scrapeAnnotations(PORT.seaweedMetrics) },
           },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             securityContext: { fsGroup: 1000 },
             terminationGracePeriodSeconds:
               gracefulShutdown(ROLLOUT.dataPlane).terminationGracePeriodSeconds,
@@ -100,7 +101,7 @@ export function installSingleNodeSeaweedFS(
                 },
               },
             ],
-            volumes: [{ name: "s3config", secret: { secretName: s3Secret.metadata.name } }],
+            volumes: [{ name: "s3config", secret: { secretName: S3_CONFIG_SECRET } }],
           },
         },
         volumeClaimTemplates: [

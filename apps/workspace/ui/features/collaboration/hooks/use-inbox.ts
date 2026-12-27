@@ -2,34 +2,35 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { inboxClient, type InboxClient } from '@/lib/inbox/client'
-import type { InboxItemView, InboxListFilter, InboxListResponse } from '@/lib/inbox/types'
+import type { InboxBadgeCounts, InboxItemView, InboxListFilter, InboxListResponse } from '@/lib/inbox/types'
 import { closeNotifications, setAppBadge, type CloseNotificationsRequest } from '@/lib/push/browser'
+import { announceHere } from '../lib/event-hub'
 import { useLiveEvents } from './use-live-events'
 
 export interface UseInboxBadgeResult {
   pending: number
-  connected: boolean
-  refresh: () => void
+  /** News not opened yet; nothing that already waits is in it. */
+  unread: number
 }
 
 export function useInboxBadge(enabled: boolean, client: InboxClient = inboxClient): UseInboxBadgeResult {
-  const [pending, setPending] = useState(0)
+  const [{ pending, unread }, setCounts] = useState<InboxBadgeCounts>({ pending: 0, unread: 0 })
 
   const refresh = useCallback(async () => {
     if (!enabled) return
     try {
       const data = await client.summary()
-      setPending(Math.max(0, data.pending ?? 0))
+      setCounts({ pending: Math.max(0, data.pending), unread: Math.max(0, data.unread) })
     } catch {
-      // Keep the last known count. A failed poll must not blank the badge —
+      // Keep the last known count: a failed poll must not blank the badge.
     }
   }, [enabled, client])
 
-  const { connected } = useLiveEvents({
+  useLiveEvents({
     enabled,
     onEvent: (event) => {
       if (event.kind !== 'inbox.changed') return
-      if (event.pending >= 0) setPending(event.pending)
+      if (event.pending >= 0 && event.unread !== undefined) setCounts({ pending: event.pending, unread: event.unread })
       else void refresh()
     },
     onRefresh: () => void refresh(),
@@ -43,19 +44,14 @@ export function useInboxBadge(enabled: boolean, client: InboxClient = inboxClien
     if (enabled) setAppBadge(pending)
   }, [enabled, pending])
 
-  return { pending, connected, refresh: () => void refresh() }
+  return { pending, unread }
 }
 
 export interface UseInboxListResult {
   items: InboxItemView[]
-  pending: number
   counts: InboxListResponse['counts']
   loading: boolean
   error: boolean
-  mutationError: boolean
-  dismissMutationError: () => void
-  mutating: boolean
-  connected: boolean
   refresh: () => void
   hasMore: boolean
   loadingMore: boolean
@@ -63,14 +59,17 @@ export interface UseInboxListResult {
   loadMore: () => void
   markRead: (itemIds: string[]) => Promise<void>
   markUnread: (itemIds: string[]) => Promise<void>
-  archiveAll: () => Promise<string | null>
+  /** Puts exactly these away in one write; the moment it answers undoes it. */
+  archiveMany: (itemIds: readonly string[]) => Promise<string | null>
+  snooze: (itemId: string, until: string) => Promise<boolean>
+  unsnooze: (itemId: string) => Promise<boolean>
   unarchiveAll: (archivedAt: string) => Promise<boolean>
-  archive: (itemId: string) => Promise<void>
+  archive: (itemId: string) => Promise<boolean>
   unarchive: (itemId: string) => Promise<boolean>
 }
 
 const NO_ITEMS: InboxItemView[] = []
-const NO_COUNTS: InboxListResponse['counts'] = { requests: 0, unread: 0 }
+const NO_COUNTS: InboxListResponse['counts'] = { requests: 0, news: 0, unread: 0, later: 0 }
 
 export function useInboxList(
   enabled: boolean,
@@ -84,12 +83,9 @@ export function useInboxList(
   useEffect(() => {
     itemsRef.current = items
   }, [items])
-  const [pending, setPending] = useState(0)
   const [counts, setCounts] = useState<InboxListResponse['counts']>(NO_COUNTS)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
-  const [mutationError, setMutationError] = useState(false)
-  const [mutating, setMutating] = useState(false)
   const [cursor, setCursor] = useState<string | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
   const [loadMoreFailed, setLoadMoreFailed] = useState(false)
@@ -117,7 +113,6 @@ export function useInboxList(
       setItems(rows.filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true))))
       setLoadedFilter(filter)
       loadedFilterRef.current = filter
-      setPending(Math.max(0, first.pending))
       setCounts(first.counts)
       setCursor(next)
       setError(false)
@@ -133,6 +128,11 @@ export function useInboxList(
       if (seq === requestSeq.current) setLoading(false)
     }
   }, [enabled, filter, client])
+
+  const refreshOpenShelf = useRef(refresh)
+  useEffect(() => {
+    refreshOpenShelf.current = refresh
+  }, [refresh])
 
   const { connected } = useLiveEvents({
     enabled,
@@ -173,21 +173,17 @@ export function useInboxList(
 
   const mutate = useCallback(
     async (run: () => Promise<unknown>, closes?: CloseNotificationsRequest): Promise<boolean> => {
-      setMutating(true)
-      setMutationError(false)
       try {
         await run()
         if (closes) void closeNotifications(closes).catch(() => undefined)
-        await refresh()
+        await refreshOpenShelf.current()
+        if (!connected) announceHere({ kind: 'inbox.changed', pending: -1 })
         return true
       } catch {
-        setMutationError(true)
         return false
-      } finally {
-        setMutating(false)
       }
     },
-    [refresh],
+    [connected],
   )
 
   const optimistic = useCallback(
@@ -198,6 +194,7 @@ export function useInboxList(
       closes?: CloseNotificationsRequest,
     ): Promise<boolean> => {
       const before = itemsRef.current
+      const shelf = loadedFilterRef.current
       setItems((current) =>
         current.flatMap((item) => {
           if (ids !== 'all' && !ids.includes(item.id)) return [item]
@@ -206,7 +203,7 @@ export function useInboxList(
         })
       )
       const ok = await mutate(run, closes)
-      if (!ok) setItems(before)
+      if (!ok && loadedFilterRef.current === shelf) setItems(before)
       return ok
     },
     [mutate],
@@ -237,18 +234,32 @@ export function useInboxList(
     [optimistic, client],
   )
 
-  const archiveAll = useCallback(async (): Promise<string | null> => {
-    let archivedAt: string | null = null
-    const ok = await optimistic(
-      () => null,
-      'all',
-      async () => {
-        archivedAt = (await client.archiveAll()).archivedAt
-      },
-      { all: true },
-    )
-    return ok ? archivedAt : null
-  }, [optimistic, client])
+  const archiveMany = useCallback(
+    async (itemIds: readonly string[]): Promise<string | null> => {
+      let archivedAt: string | null = null
+      const ok = await optimistic(
+        () => null,
+        itemIds,
+        async () => {
+          archivedAt = (await client.archiveMany(itemIds)).archivedAt
+        },
+        { itemIds: [...itemIds] },
+      )
+      return ok ? archivedAt : null
+    },
+    [optimistic, client],
+  )
+
+  const snooze = useCallback(
+    async (itemId: string, until: string): Promise<boolean> =>
+      optimistic((item) => (loadedFilterRef.current === 'later' ? { ...item, snoozedUntil: until } : null), [itemId], () => client.snooze(itemId, until), { itemIds: [itemId] }),
+    [optimistic, client],
+  )
+
+  const unsnooze = useCallback(
+    async (itemId: string): Promise<boolean> => optimistic(() => null, [itemId], () => client.unsnooze(itemId)),
+    [optimistic, client],
+  )
 
   const unarchiveAll = useCallback(
     async (archivedAt: string): Promise<boolean> => mutate(() => client.unarchiveAll(archivedAt)),
@@ -256,9 +267,7 @@ export function useInboxList(
   )
 
   const archive = useCallback(
-    async (itemId: string) => {
-      await optimistic(() => null, [itemId], () => client.archive(itemId), { itemIds: [itemId] })
-    },
+    async (itemId: string): Promise<boolean> => optimistic(() => null, [itemId], () => client.archive(itemId), { itemIds: [itemId] }),
     [optimistic, client],
   )
 
@@ -270,22 +279,19 @@ export function useInboxList(
   const stale = loadedFilter !== filter
   return {
     items: stale ? NO_ITEMS : items,
-    pending,
     counts,
     loading: loading || stale,
     error,
-    mutationError,
-    dismissMutationError: () => setMutationError(false),
-    mutating,
-    connected,
-    refresh: () => void refresh(),
+    refresh: () => void refreshOpenShelf.current(),
     hasMore: cursor !== null,
     loadingMore,
     loadMoreFailed,
     loadMore: () => void loadMore(),
     markRead,
     markUnread,
-    archiveAll,
+    archiveMany,
+    snooze,
+    unsnooze,
     unarchiveAll,
     archive,
     unarchive,

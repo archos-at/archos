@@ -53,6 +53,7 @@ const decision = (
   checked: 'partial',
   uploadedBy: 'uploader',
   auditedAt: null,
+  toldAt: null,
   ...overrides,
 })
 

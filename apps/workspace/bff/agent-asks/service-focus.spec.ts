@@ -154,6 +154,15 @@ describe('an ask about a place on a document', () => {
     expect(insertMessages).not.toHaveBeenCalled()
   })
 
+  it('refuses a place the file cannot have before it writes a conversation', async () => {
+    const focus = { documentId: DOCUMENT, element: { globalId: '2O2Fr$t4X7Zf8NOew3FLOH' } }
+
+    await expect(askAgent(SESSION, { question: 'Ist die breit genug?', focus })).rejects.toMatchObject({ status: 422 })
+
+    expect(insertConversation).not.toHaveBeenCalled()
+    expect(insertAsk).not.toHaveBeenCalled()
+  })
+
   it('refuses to follow up in a conversation of another project', async () => {
     const elsewhere = { id: THREAD, organizationId: ORG, createdBy: USER, projectId: OTHER, deletedAt: null, startedInPersonal: false }
     vi.mocked(findConversationInOrg).mockResolvedValue(elsewhere as Conversation)

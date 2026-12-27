@@ -6,8 +6,8 @@ import { notFound } from 'next/navigation'
 import { I18nProvider } from '@/i18n'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
-import { ChatArea } from '@/features/layout/components'
-import { CHAT_COLUMN_FULL_HEIGHT } from '@/components/ui/thread-column'
+import { InputArea } from '@/features/layout/components'
+import { FloatingThread } from '../_fixtures/floating-thread'
 import { installSharedThreadShim, seedSharedThread } from '../_fixtures/shared-thread'
 
 const config: AppConfig = {
@@ -29,10 +29,10 @@ export default function SharedThreadPreviewPage(): JSX.Element {
   }, [])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppConfigProvider config={config}>
-        <main className={`bg-background flex h-dvh flex-col ${CHAT_COLUMN_FULL_HEIGHT}`} data-testid="shared-thread-preview">
-          {ready && <ChatArea isAuthenticated canCollaborate />}
+        <main className="bg-background flex h-dvh flex-col" data-testid="shared-thread-preview">
+          <FloatingThread ready={ready} canCollaborate composer={<InputArea isAuthenticated connectionMode="sse" canCollaborate />} />
         </main>
       </AppConfigProvider>
     </I18nProvider>

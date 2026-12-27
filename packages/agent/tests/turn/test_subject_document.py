@@ -11,7 +11,7 @@ from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
 from agent.common.bff_http import SignedEnvelope
-from agent.common.wire_v2 import StatusStep
+from agent.common.wire_steps import StatusStep
 from agent.knowledge.restricted_use import RestrictedUse
 from agent.knowledge.restricted_use import bind_restricted_use
 from agent.knowledge.restricted_use import reset_restricted_use
@@ -156,15 +156,41 @@ class TestASecondTurnOfTheSameConversation:
         assert "GK 5" in _stored(store, path)["content"]
         assert len(reads) == 2  # asked, and decided nothing had to be written
 
-    async def test_a_reviewers_change_does_not_clobber_the_working_copy(self, store, monkeypatch) -> None:
+    async def test_a_persons_change_replaces_a_copy_the_agent_never_edited(self, store, monkeypatch) -> None:
+        path = "/drafts/Befund Fluchtwege.md"
+        for number, text in ((9, TEXT), (10, "# Befund\n\nGK 5.\n"), (11, "# Befund\n\nGK 5, geprüft.\n")):
+            body = dict(BODY, contentHash=f"hash-{number}", versionId=f"ver-{number}", content=text)
+            monkeypatch.setattr(subject_document, "get_document_version_content", lambda *_, body=body: body)
+            assert await _loaded_path(OPEN) == path
+            assert _stored(store, path)["content"] == text
+            assert _stored(store, path)[FILED_HASH_KEY] == f"hash-{number}"
+            assert _stored(store, path)[FILED_VERSION_KEY] == f"ver-{number}"
+
+    async def test_a_persons_change_does_not_overwrite_the_agents_own_edits(self, store, monkeypatch) -> None:
         monkeypatch.setattr(subject_document, "get_document_version_content", lambda *_: dict(BODY))
         path = await _loaded_path(OPEN)
+        backend = DraftBackend(store=store, conversation_id=CONVERSATION)
+        assert (await backend.aedit(path, "11 m", "11,5 m")).error is None
 
         moved = dict(BODY, contentHash="hash-10", content="# Befund\n\nAbschnitt 3: GK 5.\n")
         monkeypatch.setattr(subject_document, "get_document_version_content", lambda *_: moved)
-        assert await _load(OPEN) is None
-        assert "GK 4" in _stored(store, path)["content"]
+        assert await _miss(OPEN) == "edited"
+        assert "11,5 m" in _stored(store, path)["content"]
         assert _stored(store, path)[FILED_HASH_KEY] == "hash-9"
+
+    async def test_a_copy_the_agent_filed_since_its_last_edit_follows_the_next_change_too(
+        self, store, monkeypatch
+    ) -> None:
+        monkeypatch.setattr(subject_document, "get_document_version_content", lambda *_: dict(BODY))
+        path = await _loaded_path(OPEN)
+        backend = DraftBackend(store=store, conversation_id=CONVERSATION)
+        await backend.aedit(path, "11 m", "11,5 m")
+        await backend.arecord_filing(path, {FILED_HASH_KEY: "hash-10"}, draft_version=2)
+
+        moved = dict(BODY, contentHash="hash-11", content="# Befund\n\nAbschnitt 3: GK 5.\n")
+        monkeypatch.setattr(subject_document, "get_document_version_content", lambda *_: moved)
+        assert await _loaded_path(OPEN) == path
+        assert _stored(store, path)["content"] == moved["content"]
 
     async def test_a_path_belonging_to_another_document_is_refused(self, store, reads, monkeypatch) -> None:
         await _load(OPEN)

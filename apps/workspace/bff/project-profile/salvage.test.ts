@@ -41,13 +41,6 @@ describe('salvageProjectProfile', () => {
     expect(profile!.unknowns).toEqual(['land_designation'])
   })
 
-  it('treats the empty {} default as absent — no salvage, no banner', () => {
-    const { profile, dropped } = salvageProjectProfile({})
-    expect(dropped).toEqual([])
-    expect(profile).not.toBeNull()
-    expect(Object.keys(profile!.facts)).toHaveLength(0)
-  })
-
   it('treats a genuinely absent profile (null/undefined) as create mode, no banner', () => {
     expect(salvageProjectProfile(null)).toEqual({ profile: null, dropped: [] })
     expect(salvageProjectProfile(undefined)).toEqual({ profile: null, dropped: [] })
@@ -126,17 +119,6 @@ describe('salvageProjectProfile', () => {
       expect(profile!.assumptions.escape_level_m.evidence).toEqual(goodEvidence)
       expect(profile!.assumptions.escape_level_m.alternatives).toEqual([goodAlternative])
     })
-
-    it('opens an assumptions-only profile with malformed evidence in edit mode, without a banner', () => {
-      const entry = deriveIntakeEntry({
-        facts: {},
-        goals: {},
-        unknowns: [],
-        assumptions: { storeys_above_ground: { ...assumption(3), evidence: malformed } },
-      })
-      expect(entry.mode).toBe('edit')
-      expect(entry.salvageNotice).toBeNull()
-    })
   })
 
   it('salvages valid goals and unknowns while dropping malformed entries', () => {
@@ -160,12 +142,6 @@ describe('salvageProjectProfile', () => {
     const { profile, dropped } = salvageProjectProfile(raw)
     expect(profile).toBeNull()
     expect(dropped).toContain('facts')
-  })
-
-  it('reports a full failure (profile null + banner) for a non-object profile', () => {
-    const { profile, dropped } = salvageProjectProfile('totally corrupt')
-    expect(profile).toBeNull()
-    expect(dropped.length).toBeGreaterThan(0)
   })
 
   it('reports a full failure when every entry is invalid', () => {

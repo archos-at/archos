@@ -14,9 +14,13 @@ export function useSwapFade(frameRef: RefObject<HTMLElement | null>, swapKey: un
     const frame = frameRef.current
     if (!frame || transition === motionInstant) return
     const controls = animate(frame, { opacity: [0, 1] }, transition)
+    const handBack = (): void => {
+      frame.style.opacity = ''
+    }
+    void controls.then(handBack)
     return () => {
       controls.stop()
-      frame.style.opacity = ''
+      handBack()
     }
   }, [swapKey, frameRef, transition])
 }

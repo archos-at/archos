@@ -27,7 +27,7 @@ const sessions = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => ({ id, title: `
 const onOpen = vi.fn()
 const rail: RailChats = {
   items: [
-    ...['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, title: `Chat ${id.toUpperCase()}`, href: `/app/personal/chat?session=${id}`, current: id === 'a' })),
+    ...['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, title: `Chat ${id.toUpperCase()}`, href: `/app/personal/chat?session=${id}`, current: id === 'a' })),
   ],
   allHref: '/app/personal/chat',
   onOpen,
@@ -41,7 +41,7 @@ beforeEach(() => {
 })
 
 describe('„Letzte Chats“ on top of the phone’s chat list', () => {
-  test('lists the side’s last five chats first, then the rest without them', () => {
+  test('lists the rail’s chats first, then the rest without them', () => {
     render(withRail(<SessionsPanel sessions={sessions} />))
     const recent = screen.getByTestId('sessions-recent-chats')
     expect(within(recent).getAllByRole('link').map((link) => link.textContent)).toEqual(['Chat A', 'Chat B', 'Chat C', 'Chat D', 'Chat E'])
@@ -51,6 +51,16 @@ describe('„Letzte Chats“ on top of the phone’s chat list', () => {
     expect(rest.some((text) => text.includes('Chat F'))).toBe(true)
     expect(rest.some((text) => text.includes('Chat A'))).toBe(false)
     expect(recent.compareDocumentPosition(screen.getAllByRole('listitem').find((item) => !recent.contains(item))!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  test('the marks are the rail’s: a dot where it is the person’s turn, a name in ink for a new answer, and the state in words', () => {
+    const [, b, c, d] = rail.items
+    const items = [{ ...b!, activity: 'waiting' as const }, { ...c!, activity: 'answered' as const }, d!]
+    render(<RailChatsSource value={{ ...rail, items }}><SessionsPanel sessions={sessions} /></RailChatsSource>)
+    const links = within(screen.getByTestId('sessions-recent-chats')).getAllByRole('link')
+    expect(links.map((link) => link.querySelector('[data-slot="your-turn-dot"]') !== null)).toEqual([true, false, false])
+    expect(links.map((link) => link.querySelector('span')!.className.includes('font-medium'))).toEqual([false, true, false])
+    expect(links[0]).toHaveAccessibleName('Chat B Waiting for your answer')
   })
 
   test('stands down while searching, and on a desktop, where the rail lists them', async () => {

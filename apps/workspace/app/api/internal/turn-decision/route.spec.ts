@@ -3,14 +3,14 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/conversation-context/turn-decision', () => ({ decideTurn: vi.fn() }))
 vi.mock('@/lib/db/tenant-context', async (original) => ({
   ...(await original<typeof import('@/lib/db/tenant-context')>()),
   withTenant: vi.fn(async (_scope: unknown, run: () => Promise<unknown>) => run()),
 }))
 
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { decideTurn } from '@/lib/conversation-context/turn-decision'
 import { buildRequestContextEnvelopeHeaders } from '@/lib/request-context'
@@ -39,7 +39,7 @@ const envelope = () =>
 beforeEach(() => {
   vi.clearAllMocks()
   vi.stubEnv('INTERNAL_API_TOKEN', SECRET)
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(session)
+  vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(session)
   vi.mocked(decideTurn).mockResolvedValue({ decision: 'd', signature: 's'.repeat(64), body: {} as never })
 })
 

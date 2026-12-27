@@ -31,11 +31,9 @@ vi.mock('@/lib/sharing/repository', () => ({
 
 vi.mock('@/lib/sharing/service', () => ({ resolveParticipants: vi.fn() }))
 
-vi.mock('./restricted-use', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./restricted-use')>()),
-  peopleWhoMayRead: vi.fn(async (_organizationId: string, _conversationId: string, userIds: readonly string[]) => new Set(userIds)),
-  lockedConversationIds: vi.fn(async () => new Set<string>()),
-}))
+vi.mock('./restricted-use', async (importOriginal) =>
+  (await import('@/test-utils/restricted-use')).openRestrictedUse(await importOriginal<typeof import('./restricted-use')>()),
+)
 
 vi.mock('./cross-project-use', () => ({ restrictingOtherProjects: vi.fn(async () => []) }))
 
@@ -79,7 +77,7 @@ import { maskChatText } from '@/lib/upload-screening/service'
 import { resolveEngagement, resolveEngagementFor } from './engagement'
 import { restrictingOtherProjects } from './cross-project-use'
 import { lockedConversationIds, peopleWhoMayRead } from './restricted-use'
-import { findConversationRead, findMessageInConversation, insertMessages, mergeMessageMetadata, updateConversationMetaInOrg } from './repository'
+import { findConversationInOrg, findConversationRead, findMessageInConversation, insertMessages, mergeMessageMetadata, updateConversationMetaInOrg } from './repository'
 import { createConversationMessages, generateConversationTitle, persistInternalConversationMessages, updateMessageDetail } from './service'
 import { CONVERSATION_ID, session, stubConversation, stubContainer } from './service.fixtures'
 
@@ -166,6 +164,7 @@ describe('generating a conversation title — severity of a handled failure', ()
   })
 
   it('persists a generated title with only known tag keys', async () => {
+    vi.mocked(findConversationInOrg).mockResolvedValueOnce({ title: 'Fluchtweg?', tags: [] } as never)
     backendReturns({ title: 'Brandschutz Stiegenhaus', tags: ['fire_safety', 'nicht-existent'] })
 
     const result = await generateConversationTitle(session, CONVERSATION_ID, titleInput)
@@ -174,7 +173,18 @@ describe('generating a conversation title — severity of a handled failure', ()
     expect(updateConversationMetaInOrg).toHaveBeenCalledWith(CONVERSATION_ID, 'org_1', {
       title: 'Brandschutz Stiegenhaus',
       tags: ['fire_safety'],
+      replacing: 'Fluchtweg?',
     })
+  })
+
+  it('answers with the name a person gave the chat while the title was being generated', async () => {
+    vi.mocked(findConversationInOrg)
+      .mockResolvedValueOnce({ title: 'Fluchtweg?', tags: [] } as never)
+      .mockResolvedValueOnce({ title: 'Mein Name', tags: [] } as never)
+    vi.mocked(updateConversationMetaInOrg).mockResolvedValue(null)
+    backendReturns({ title: 'Brandschutz Stiegenhaus', tags: ['fire_safety'] })
+
+    expect(await generateConversationTitle(session, CONVERSATION_ID, titleInput)).toEqual({ title: 'Mein Name', tags: [] })
   })
 })
 

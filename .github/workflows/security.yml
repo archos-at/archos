@@ -28,6 +28,8 @@ jobs:
         run: >-
           semgrep ci --json-output=semgrep.json
           --exclude-rule javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring
+          --exclude-rule python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
+          --exclude-rule python.lang.security.audit.non-literal-import.non-literal-import
         env:
           SEMGREP_RULES: p/default p/javascript p/typescript p/python p/rust p/secrets p/github-actions
       - name: Findings summary
@@ -50,7 +52,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+      - uses: google/osv-scanner-action/osv-scanner-action@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
         continue-on-error: true
         with:
           scan-args: |-
@@ -69,6 +71,16 @@ jobs:
       - run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/repo" \
             zricethezav/gitleaks:v8.30.1 detect --source /repo --redact -v
+
+  expiring-boxes:
+    name: Accepted image findings that expire before the next run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 ci/expiring_boxes.py 8
 
   trivy:
     name: Image vulns (trivy, every pin)

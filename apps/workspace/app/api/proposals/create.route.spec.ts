@@ -54,7 +54,7 @@ import { POST } from './route'
 const PROJECT = '6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
 const ANSWER = '9a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d'
 const NEW_ID = '0b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c'
-const TURN = { conversationId: 'conv_1', answerMessageId: ANSWER, focus: null }
+const TURN = { conversationId: 'conv_1', answerMessageId: ANSWER, focus: null, kind: 'chat' } as const
 
 const MOVE: CreateProposalRequest = {
   kind: 'file_operation',

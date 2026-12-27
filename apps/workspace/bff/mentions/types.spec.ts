@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { LEGACY_AGENT_MENTION_ID } from './legacy-mention-ids'
 import { AGENT_MENTION_ID, isAgentMentionId } from './types'

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from agent.common.turn_status import CHANNEL_LIVE
 from agent.common.turn_status import CHANNEL_TECHNICAL
 from agent.common.turn_status import emit_step
-from agent.common.wire_v2 import SkillStep
+from agent.common.wire_steps import SkillStep
 from agent.observability import posthog_client
 
 from .models import Skill
@@ -23,10 +23,6 @@ _ANALYTICS_SCOPE = {"organization": "office", "project": "project", "user": "per
 SELECTION_STEP_ID = "skill_selection"
 
 SKILL_STEP_PREFIX = "skill:"
-
-KEY_SKILL_ACTIVATED = "skill.activated"
-
-ALL_SKILL_KEYS: tuple[str, ...] = ("skill.activated",)
 
 
 def emit_skills_offered(runtime: SkillRuntime) -> None:

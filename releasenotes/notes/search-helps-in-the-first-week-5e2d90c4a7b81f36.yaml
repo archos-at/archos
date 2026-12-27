@@ -1,0 +1,10 @@
+---
+# area: search
+# date: 2026-12-22
+improvements:
+  - >
+    When a search finds nothing because of a typo, ARCHOS offers the spelling
+    that does find something, and Enter takes it.
+  - >
+    Search says when files are still being read, so an empty answer is no longer
+    mistaken for a missing file.

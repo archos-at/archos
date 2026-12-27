@@ -1,0 +1,10 @@
+---
+import { GLOSSARY_SLUGS } from '../../../i18n/knowledge-paths';
+import GlossaryTermView from '../../../views/GlossaryTermView.astro';
+
+export const getStaticPaths = () => GLOSSARY_SLUGS.map((slug) => ({ params: { slug }, props: { slug } }));
+
+const { slug } = Astro.props;
+---
+
+<GlossaryTermView locale="en" slug={slug} />

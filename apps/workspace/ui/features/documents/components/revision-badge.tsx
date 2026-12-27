@@ -61,3 +61,38 @@ export function OlderRevisionBadge({
     </Badge>
   )
 }
+
+/** Nobody confirmed that a newer one replaces it, so it is not called older, and it never passes for the current one. */
+export function hasUnconfirmedNewer(file: Pick<FileItem, 'revision'>): boolean {
+  return !file.revision?.supersededBy && Boolean(file.revision?.newest)
+}
+
+export function useNewestWords(): (file: Pick<FileItem, 'revision'>) => { label: string; title: string } | null {
+  const t = useTranslations(filesCopy)
+  return (file) => {
+    const newest = hasUnconfirmedNewer(file) ? file.revision?.newest : null
+    if (!newest) return null
+    if (newest.standing === 'unclear') return { label: t('revisionBadge.unclear'), title: t('revisionBadge.unclearTitle', { name: newest.filename }) }
+    return {
+      label: newest.index ? t('revisionBadge.newerRead', { index: newest.index }) : t('revisionBadge.newerReadPlain'),
+      title: t('revisionBadge.newerReadTitle', { name: newest.filename }),
+    }
+  }
+}
+
+export function UnconfirmedNewerBadge({ file, className }: { file: FileItem; className?: string }): JSX.Element | null {
+  const words = useNewestWords()(file)
+  if (!words) return null
+  return (
+    <Badge
+      variant="outline"
+      className={cn('text-foreground shrink-0 font-medium', className)}
+      title={words.title}
+      aria-label={`${words.label}. ${words.title}`}
+      data-testid="revision-badge"
+      data-state={file.revision?.newest?.standing}
+    >
+      {words.label}
+    </Badge>
+  )
+}

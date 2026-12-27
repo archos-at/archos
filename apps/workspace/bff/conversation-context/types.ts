@@ -27,7 +27,6 @@ export interface ContextMay {
   otherProjects: { reach: OtherProjectReach; restrictedFolders: boolean }
   personalMemory: boolean
   personalShelf: boolean
-  projectMemory: { readableFolderIds: string[] }
   workspaceRead: WorkspaceRead
   features: { deepResearch: boolean; tasks: boolean; licensedText?: true }
 }
@@ -36,6 +35,7 @@ export interface ContextRecorded {
   folders: string[]
   projects: string[]
   personalShelf: boolean
+  connectors: boolean
 }
 
 export interface ConversationContext {
@@ -95,6 +95,7 @@ export function isConfined(may: Pick<ContextMay, 'restrictedCollections'>, recor
     may.restrictedCollections.length > 0 ||
     recorded.folders.length > 0 ||
     recorded.projects.length > 0 ||
-    recorded.personalShelf
+    recorded.personalShelf ||
+    recorded.connectors
   )
 }

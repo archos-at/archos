@@ -9,7 +9,7 @@ import { Progress } from '@/components/ui/progress'
 import type { MeterTone } from '@/components/ui/segment-meter'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { formatCalendarDate, formatCredits, formatTimeOfDay, formatTokens } from '@/lib/format'
+import { formatCredits, formatDate, formatTimeOfDay, formatTokens } from '@/lib/format'
 import type { ChatUsageNotice, UsageNoticeLevel } from '@/lib/budgets/usage-notice'
 
 const LOOK: Record<
@@ -39,8 +39,8 @@ export const UsageNotice: FC<UsageNoticeProps> = ({ notice, onDismiss }) => {
   )
   const budget = t(`usageNotice.budget.${notice.scope}.${notice.window}`)
   const time = formatTimeOfDay(notice.resetsAt, locale)
-  const date = formatCalendarDate(notice.resetsAt, locale)
-  const runsOut = notice.runsOutAt ? formatCalendarDate(notice.runsOutAt, locale) : null
+  const date = formatDate(notice.resetsAt, locale)
+  const runsOut = notice.runsOutAt ? formatDate(notice.runsOutAt, locale) : null
 
   const amounts = notice.amounts
     ? notice.unit === 'token'

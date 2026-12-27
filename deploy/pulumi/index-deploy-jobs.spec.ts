@@ -2,8 +2,6 @@ import { describe, it, expect, beforeAll } from "vitest";
 import * as pulumi from "@pulumi/pulumi";
 import { baseStackConfig, forProject } from "./src/test-support/stack-config";
 import { DependencyGraph } from "./src/test-support/dependency-graph";
-import { onlineIndexScript } from "./src/app/online-indexes-job";
-import { migrationsDigest } from "./src/app/migrations-job";
 
 const JOB = "kubernetes:batch/v1:Job";
 const CRONJOB = "kubernetes:batch/v1:CronJob";
@@ -34,14 +32,13 @@ pulumi.runtime.setMocks(
   false,
 );
 
-const MIGRATE = `app-migrate-${migrationsDigest()}`;
 const job = (name: string): JobInputs => {
   const hit = RESOURCES.find((r) => r.type === JOB && r.name === name);
   expect(hit, `${JOB} ${name}`).toBeDefined();
   return hit!.inputs as unknown as JobInputs;
 };
 
-describe("deploy Jobs around the migrations and the rollout", () => {
+describe("deploy Jobs after the rollout", () => {
   beforeAll(async () => {
     graph = new DependencyGraph();
     pulumi.runtime.setAllConfig(forProject({ ...baseStackConfig(), "workspace:observabilityEnabled": "false" }, "workspace"));
@@ -52,37 +49,6 @@ describe("deploy Jobs around the migrations and the rollout", () => {
         .map((output) => new Promise((resolve) => output.apply(resolve))),
     );
   }, 120_000);
-
-  describe("the online index Job", () => {
-    it("runs before the migration Job", () => {
-      expect(graph.waitsOn(JOB, MIGRATE, JOB, "app-online-indexes")).toBe(true);
-      expect(graph.waitsOn(JOB, "app-online-indexes", JOB, MIGRATE)).toBe(false);
-    });
-
-    it("builds each index concurrently and only when absent, with psql, as the migration's owner", () => {
-      const container = job("app-online-indexes").spec.template.spec.containers[0];
-      expect(container.image).toMatch(/^postgres:\d+/);
-      const script = container.command.join(" ");
-      expect(script).toContain(
-        'CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "document_versions_id_project_id_key" ON "public"."document_versions" ("id", "project_id")',
-      );
-      expect(script).toContain('DROP INDEX CONCURRENTLY IF EXISTS "public"."document_versions_id_project_id_key"');
-      expect(script).toContain("no-table|no-columns|constraint|valid) ;;");
-      const env = container.env ?? [];
-      expect(env.map((e) => e.name)).toContain("APP_MIGRATION_DATABASE_URL");
-      expect(env.find((e) => e.name === "PGOPTIONS")?.value).toMatch(/statement_timeout=0.*lock_timeout=/);
-      expect(job("app-online-indexes").spec.backoffLimit).toBeGreaterThan(0);
-    });
-
-    it("builds a plain index without UNIQUE, and refuses a name it would have to quote", () => {
-      const plain = { migration: "0001", table: "notes", name: "notes_project_idx", columns: ["project_id"], unique: false };
-      const script = onlineIndexScript([plain]);
-      expect(script).toContain('CREATE INDEX CONCURRENTLY IF NOT EXISTS "notes_project_idx" ON "public"."notes" ("project_id")');
-      expect(script).toContain("indisunique = false");
-      expect(() => onlineIndexScript([{ ...plain, name: 'x"; DROP TABLE notes; --' }])).toThrow(/plain lower-case SQL identifier/);
-      expect(() => onlineIndexScript([{ ...plain, columns: ["Project"] }])).toThrow(/plain lower-case SQL identifier/);
-    });
-  });
 
   describe("the base-corpus sync after the rollout", () => {
     it("is the CronJob's Job, not awaited by the deploy", () => {

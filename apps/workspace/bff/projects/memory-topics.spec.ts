@@ -15,7 +15,6 @@ const h = vi.hoisted(() => ({
   updatedIds: [] as string[][],
 }))
 
-
 vi.mock('drizzle-orm', async (importOriginal) => {
   const actual = await importOriginal<typeof import('drizzle-orm')>()
   return {
@@ -63,7 +62,6 @@ vi.mock('@/lib/db', () => ({
 
 import {
   isRestrictedShelfNote,
-  projectTopicsOf,
   renameProjectShelfTopic,
   resolveProjectTopicForWrite,
 } from './memory-topics'
@@ -105,25 +103,6 @@ beforeEach(() => {
   h.updatedIds = []
 })
 
-describe('projectTopicsOf', () => {
-  it('counts the topics of the notes the list shows: the restricted ones only for a reader cleared for them', async () => {
-    h.rows = [
-      { topic: 'Brandschutz', restrictedFolderIds: null },
-      { topic: 'Bauordnung', restrictedFolderIds: null },
-      { topic: 'Brandschutz', restrictedFolderIds: [CONTRACTS] },
-    ]
-
-    await expect(projectTopicsOf(PROJECT, ORG, [])).resolves.toEqual([
-      { name: 'Bauordnung', count: 1 },
-      { name: 'Brandschutz', count: 1 },
-    ])
-    await expect(projectTopicsOf(PROJECT, ORG, [CONTRACTS])).resolves.toEqual([
-      { name: 'Brandschutz', count: 2 },
-      { name: 'Bauordnung', count: 1 },
-    ])
-  })
-})
-
 describe('renameProjectShelfTopic', () => {
   it('moves the notes the reader sees on the topic, archived ones included, and no others', async () => {
     h.listed = [
@@ -146,21 +125,6 @@ describe('renameProjectShelfTopic', () => {
     expect(result).toEqual({ moved: 3 })
     expect(h.sets).toEqual([{ topic: 'Feuerschutz' }])
     expect(h.updatedIds).toEqual([['open-1', 'archived-1', 'restricted-1']])
-  })
-
-  it('leaves a restricted note alone for a reader who is not cleared for all of its folders', async () => {
-    h.listed = [note('open-1', 'Brandschutz'), note('restricted-1', 'Brandschutz', { restrictedFolderIds: ['f1'] })]
-
-    const result = await renameProjectShelfTopic({
-      projectId: PROJECT,
-      organizationId: ORG,
-      readable: [],
-      from: 'Brandschutz',
-      to: 'Feuerschutz',
-    })
-
-    expect(result).toEqual({ moved: 1 })
-    expect(h.updatedIds).toEqual([['open-1']])
   })
 
   it('merges into an open topic the shelf already has, in any case', async () => {

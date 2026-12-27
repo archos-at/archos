@@ -68,7 +68,7 @@ vi.mock('./operation-targets-repository', () => ({
 vi.mock('@/lib/authz/folder-access', () => ({ isFolderVisibleTo: vi.fn(async () => true) }))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./conversation-audience', () => ({ proposalReachRefusal: vi.fn(async () => null) }))
-vi.mock('./own-shelf-proposal', () => ({ ownShelfOfProposal: vi.fn(async () => null) }))
+vi.mock('./own-shelf-write', () => ({ admitOwnShelfWrite: vi.fn(async () => null) }))
 
 const dispatch = vi.hoisted(() => ({ callOperation: vi.fn() }))
 vi.mock('./dispatch', async (original) => ({
@@ -142,7 +142,7 @@ import {
   settleProposedChange,
 } from '@/lib/proposals/repository'
 import { requireResourceAccess } from '@/lib/sharing/access'
-import { requireProposable, type KindPayload } from '@/lib/proposals/kinds'
+import { MAX_OPERATION_SUMMARY_LENGTH } from '@/lib/proposals/types'
 import { applyProposal, createProposal, dismissProposal, getProposal, listOpenProposals } from '@/lib/proposals/service'
 import { proposalReachRefusal } from './conversation-audience'
 import { MAX_PROPOSED_INPUT_CHARS, proposeOperation } from './operation-proposals'
@@ -204,8 +204,8 @@ beforeEach(() => {
           JSON.stringify((row.payload as { input: unknown }).input) === JSON.stringify(call.input)
       ) ?? null
   )
-  vi.mocked(listShelfProposals).mockImplementation(async (_org, shelf) =>
-    [...store.values()].filter((row) => row.status === 'proposed' && row.scope === shelf.scope)
+  vi.mocked(listShelfProposals).mockImplementation(async (_org, shelves) =>
+    [...store.values()].filter((row) => row.status === 'proposed' && shelves.some(({ scope }) => row.scope === scope))
   )
   vi.mocked(claimProposedChange).mockImplementation(async (_org, id, userId) => {
     const current = store.get(id)
@@ -376,6 +376,18 @@ describe('proposeOperation', () => {
     expect(insertProposedChange).not.toHaveBeenCalled()
   })
 
+  it('takes a summary the route gave over one made from the input, on one line and no longer than a card shows', async () => {
+    const given = await proposeOperation({
+      principal: { session: ASKER, conversationId: 'conv_1' },
+      op: ORG_MEMORY_CREATE,
+      input: { body: { content: 'Holz' } },
+      summary: `Create a page\nin Notion ${'x'.repeat(MAX_OPERATION_SUMMARY_LENGTH)}`,
+    })
+    expect(given.summary).toMatch(/^Create a page in Notion x+…?$/)
+    expect(given.summary.length).toBeLessThanOrEqual(MAX_OPERATION_SUMMARY_LENGTH)
+    expect(store.get(given.proposalId)).toMatchObject({ payload: { summary: given.summary } })
+  })
+
   it('names nested inputs in the summary and counts the ones it leaves out', async () => {
     const op = { ...ORG_MEMORY_CREATE, body: z.object({ content: z.string(), tags: z.array(z.string()), meta: z.object({ a: z.string() }), x: z.string(), y: z.string() }) }
     catalog = [op]
@@ -434,9 +446,6 @@ describe('an organization-scoped operation proposal (a turn in no project)', () 
     await expect(
       createProposal(ASKER, { projectId: null, kind: 'memory', payload: memory, conversationId: 'conv_1', answerMessageId: null })
     ).rejects.toMatchObject({ status: 422 })
-    expect(() => requireProposable({ kind: 'memory', payload: memory } as KindPayload, 'organization')).toThrow(
-      expect.objectContaining({ status: 422 })
-    )
     expect(insertProposedChange).not.toHaveBeenCalled()
   })
 
@@ -510,7 +519,7 @@ describe('an organization-scoped operation proposal (a turn in no project)', () 
     const forColleague = await listOpenProposals(ACCEPTER, { shelf: 'organization', limit: 50 })
     expect(listShelfProposals).toHaveBeenCalledWith(
       'org_1',
-      { scope: 'organization' },
+      [{ scope: 'organization' }],
       expect.objectContaining({ statuses: ['proposed'] })
     )
     expect(forColleague.proposals.map((entry) => entry.proposal.id)).toEqual([withChat.proposalId])

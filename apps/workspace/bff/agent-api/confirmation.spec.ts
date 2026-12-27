@@ -93,6 +93,7 @@ import { createAgentDoorHandler } from './mcp-server'
 import { annotationsOf } from './operation'
 import { describeTargets } from './operation-targets'
 import { proposeOperation } from './operation-proposals'
+import { PersonDecisionRequiredError } from './person-decision'
 import type { AgentPrincipal } from './principal'
 import { recordOperationCalled } from './telemetry'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -221,7 +222,7 @@ describe('a client that declares elicitation, on a destructive write', () => {
     expect(second.result?.content?.[0].text).toBe(DELETED)
     expect(callOperation).toHaveBeenCalledTimes(1)
     expect(vi.mocked(callOperation).mock.calls[0][0].name).toBe('project-delete')
-    expect(vi.mocked(callOperation).mock.calls[0][1]).toEqual({ params: { id: 'p-1' } })
+    expect(vi.mocked(callOperation).mock.calls[0][1]).toEqual({ params: { id: 'p-1' }, idempotencyKey: expect.stringMatching(/^confirmed-/) })
     expect(vi.mocked(callOperation).mock.calls[0][2]).toBe(session)
     expect(recordAuditEventAfterCommit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -259,6 +260,38 @@ describe('a client that declares elicitation, on a destructive write', () => {
     expect(second.result).not.toHaveProperty('structuredContent')
     expect(callOperation).not.toHaveBeenCalled()
     expect(vi.mocked(recordAuditEventAfterCommit).mock.calls[0][0].metadata).toMatchObject({ decision: 'declined', decisionSource: 'elicitation' })
+  })
+})
+
+describe('a write whose own check finds that the person decides it', () => {
+  const MOVE = { name: 'label-add', arguments: { name: 'label-change', input: { act: 'add', params: { id: 'd-1' }, body: { label: 'Statik' } } } }
+  const refusal = new PersonDecisionRequiredError('Moving this')
+  const asksForThePerson = () =>
+    vi.mocked(callOperation).mockResolvedValueOnce({ status: 403, ok: false, body: { error: refusal.message, code: refusal.code, details: refusal.details } })
+
+  it('is put to the person with the reason, and runs on their yes', async () => {
+    asksForThePerson()
+    const { first, state } = await askFor(outside, MOVE)
+    expect(first.result?.resultType).toBe('input_required')
+    expect(JSON.stringify(first.result?.inputRequests)).toContain('Moving this needs your yes. An agent connected to')
+    const second = await modernCall(outside, MOVE, { extra: { inputResponses: accept(true), requestState: state } })
+    expect(second.result?.isError).toBeUndefined()
+    expect(vi.mocked(callOperation).mock.calls[1]?.[4]).toMatchObject({ decisionSource: 'elicitation' })
+  })
+
+  it('runs nothing when the person says no', async () => {
+    asksForThePerson()
+    const { state } = await askFor(outside, MOVE)
+    const second = await modernCall(outside, MOVE, { extra: { inputResponses: accept(false), requestState: state } })
+    expect(second.result?.content?.[0].text).toContain('the person did not confirm')
+    expect(callOperation).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays refused, with the way to a yes, for a client that cannot ask', async () => {
+    asksForThePerson()
+    const only = await modernCall(outside, MOVE, { capabilities: {} })
+    expect(only.result).toMatchObject({ resultType: 'complete', isError: true })
+    expect(only.result?.content?.[0].text).toContain('decide it in the app')
   })
 })
 
@@ -304,7 +337,7 @@ describe('an operation with variants is judged by the variant its input names', 
     const second = await modernCall(outside, label('remove'), { extra: { inputResponses: accept(true), requestState: state } })
     expect(second.result?.isError).toBeUndefined()
     expect(vi.mocked(callOperation).mock.calls[0]?.[0].name).toBe('label-remove')
-    expect(vi.mocked(callOperation).mock.calls[0]?.[1]).toEqual({ params: { id: 'd-1' } })
+    expect(vi.mocked(callOperation).mock.calls[0]?.[1]).toMatchObject({ params: { id: 'd-1' } })
   })
 
   it('describes the operation as destructive, the worst of its variants', async () => {
@@ -318,6 +351,34 @@ describe('what the answer can never do', () => {
     const forged = await modernCall(outside, DELETE_P1, { extra: { inputResponses: accept(true) } })
     expect(forged.result?.resultType).toBe('input_required')
     expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['answerPage 1', { params: { id: 'p-1' }, answerPage: 1 }],
+    ['answerPage 2 with a key', { params: { id: 'p-1' }, answerPage: 2, idempotencyKey: 'k-1' }],
+  ])('is not talked out of asking by a word of the door in the input: %s', async (_label, input) => {
+    const first = await modernCall(outside, { name: 'project-delete', arguments: { name: 'project-delete', input } })
+    expect(first.result?.resultType).toBe('input_required')
+    expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it('refuses a call only the person decides from a client that cannot ask, whatever page it names', async () => {
+    const call = { name: 'held-item-file', arguments: { name: 'held-item-file', input: { params: { id: 'p-1' }, body: { itemId: 'i-1' }, answerPage: 1 } } }
+    const first = await modernCall(outside, call, { capabilities: {} })
+    expect(first.result?.isError).toBe(true)
+    expect(first.result?.content?.[0].text).toContain("runs only on the person's own yes")
+    expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it('gives one yes one key, so a client that sends the confirmed call again repeats nothing', async () => {
+    const { state } = await askFor()
+    for (let sent = 0; sent < 2; sent++) await modernCall(outside, DELETE_P1, { extra: { inputResponses: accept(true), requestState: state } })
+    const { state: other } = await askFor()
+    await modernCall(outside, DELETE_P1, { extra: { inputResponses: accept(true), requestState: other } })
+    const keys = vi.mocked(callOperation).mock.calls.map(([, input]) => input.idempotencyKey)
+    expect(keys[0]).toMatch(/^confirmed-/)
+    expect(keys[1]).toBe(keys[0])
+    expect(keys[2]).not.toBe(keys[0])
   })
 
   it('refuses a tampered state before any handler runs', async () => {
@@ -490,14 +551,6 @@ describe('an operation that runs only on the person’s own yes', () => {
     expect(second.result?.isError).toBeUndefined()
     expect(callOperation).toHaveBeenCalledTimes(1)
     expect(vi.mocked(recordAuditEventAfterCommit).mock.calls[0][0].metadata).toMatchObject({ decision: 'applied', decisionSource: 'elicitation' })
-  })
-
-  it('changes nothing when the person says no', async () => {
-    const { state } = await askFor(outside, FILE_ITEM)
-    const second = await modernCall(outside, FILE_ITEM, { extra: { inputResponses: accept(false), requestState: state } })
-    expect(second.result).toMatchObject({ isError: true })
-    expect(second.result?.content?.[0].text).toMatch(/^Not allowed: the person did not confirm held-item-file, so nothing was changed/)
-    expect(callOperation).not.toHaveBeenCalled()
   })
 
   it('marks writes only in the real catalog: a read the agent runs would never reach the person', async () => {

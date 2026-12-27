@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { CHAT_TURN_DEADLINE_SECONDS } from '../agent-asks/ask-wire'
-import { LOOK_WINDOW_MS, lookBudgetKey, lookBudgetMetadata, looksKeptMsOf, lookPeriodOf, notShownOf, spentOf } from './look-budget'
+import { LOOK_WINDOW_MS, lookBudgetKey, lookBudgetMetadata, looksKeptMsOf, lookPeriodOf, notShownOf, settleLook, spentOf, takeLook } from './look-budget'
 import type { AgentPrincipal } from './principal'
 
 const session = { userId: 'user_1', organizationId: 'org_1' } as AgentPrincipal['session']
@@ -44,6 +44,26 @@ describe('the look budget of a call', () => {
     expect(spentOf({ look_budget: { looks: 2, pages: 1, sheets: 0, regions: 1 } })).toEqual({ looks: 2, pages: 1, sheets: 0, regions: 1 })
     expect(spentOf({ look_budget: { looks: -1, pages: 'x' } })).toEqual({ looks: 0, pages: 0, sheets: 0, regions: 0 })
     expect(spentOf({ result: 'x' })).toBeUndefined()
+  })
+})
+
+describe('looks taken at the same time', () => {
+  const during = (answerMessageId: string) => ({ ...turn, answerMessageId })
+  const shown = (before: { looks: number; pages: number; sheets: number; regions: number }) => ({
+    look_budget: { ...before, looks: before.looks + 1, pages: before.pages + 1 },
+  })
+
+  it('each count the others, so a burst cannot pass the limit', async () => {
+    const burst = await Promise.all(Array.from({ length: 30 }, () => takeLook(during('m_burst'), 0)))
+    expect(burst.map((look) => look.before.looks).sort((a, b) => a - b)).toEqual(Array.from({ length: 30 }, (_, index) => index))
+
+    await Promise.all(burst.map((look) => (look.before.looks < 12 ? settleLook(look, shown(look.before)) : settleLook(look, undefined))))
+    expect((await takeLook(during('m_burst'), 0)).before).toMatchObject({ looks: 12, pages: 12 })
+  })
+
+  it('a look that did not answer is given back', async () => {
+    await settleLook(await takeLook(during('m_failed'), 0), undefined)
+    expect((await takeLook(during('m_failed'), 0)).before).toMatchObject({ looks: 0, period: 'turn' })
   })
 })
 

@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
+from agent.knowledge.law_lookup.address import MAX_ADDRESSED_SECTIONS
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.as_of import parse_day
 from agent.knowledge.law_lookup.as_of import today
@@ -11,8 +12,11 @@ from agent.knowledge.law_lookup.candidates import Candidate
 from agent.knowledge.law_lookup.extract import Selection
 from agent.knowledge.law_lookup.sections import PASSAGE_MAX_CHARS
 from agent.knowledge.law_lookup.sections import SECTION_MAX_CHARS
+from agent.knowledge.law_lookup.sections import WHOLE_SECTION_MAX_CHARS
+from agent.knowledge.law_lookup.sections import Section
 from agent.knowledge.law_lookup.sections import cut_on_subsection
 from agent.knowledge.law_lookup.sections import subsection_body
+from agent.knowledge.law_lookup.sections import subsection_numbers
 from agent.knowledge.law_lookup.source import LawSource
 
 DOC_CLASS = "law"
@@ -38,6 +42,8 @@ class Passage:
     number: str = ""
     kind: str = ""
     in_force: str = ""
+    territory: str = ""
+    rest: tuple[str, ...] = ()
 
 
 IN_FORCE_TODAY = "in force today"
@@ -78,6 +84,7 @@ def _passages_for(
     candidate = selection.fetched.candidate
     document = selection.fetched.document
     title = document_title(candidate, document, law)
+    url = document.url if law.engine.opens_as_page else candidate.citation_url or document.url
     status_note = (law.wording.consolidated_note if law.is_consolidated_url(document.url) else "") or ""
     collection = collection_for(candidate, law)
     out: list[Passage] = []
@@ -85,30 +92,45 @@ def _passages_for(
         body, resolved = subsection_body(section, subsection, law.grammar)
         label = f"{section.label} {law.grammar.subsection_label} {resolved}" if resolved else section.label
         version_date = dates.get((candidate.url, section.number)) or candidate.version_date
+        shown = cut_on_subsection(body, law.grammar, limit if section.number else min(limit, SECTION_MAX_CHARS))
         out.append(
             Passage(
                 title=title,
-                url=document.url,
+                url=url,
                 collection=collection,
                 clause_label=label,
                 citation=citation_for(title, label, version_date, law),
-                body=cut_on_subsection(body, limit),
+                body=shown,
                 score=score_for(rank, address.has_section),
                 status_note=status_note,
                 version_date=version_date,
                 number=section.number,
                 kind=section.kind,
                 in_force=in_force_state(candidate, day),
+                territory=candidate.territory,
+                rest=_rest(section, label, body, shown, law) if shown != body else (),
             )
         )
     return out
+
+
+def _rest(section: Section, label: str, body: str, shown: str, law: LawSource) -> tuple[str, ...]:
+    if not section.number:
+        return ()
+    if len(body) <= WHOLE_SECTION_MAX_CHARS:
+        return (label,)
+    read = set(subsection_numbers(shown, law.grammar))
+    unread = [number for number in subsection_numbers(body, law.grammar) if number not in read]
+    return tuple(
+        f"{section.label} {law.grammar.subsection_label} {number}" for number in unread[:MAX_ADDRESSED_SECTIONS]
+    )
 
 
 def passage_limit(address: Address, picks: int) -> int:
     if not address.has_section:
         return PASSAGE_MAX_CHARS
     if len(address.sections) <= 1:
-        return SECTION_MAX_CHARS
+        return WHOLE_SECTION_MAX_CHARS
     return min(SECTION_MAX_CHARS, max(PASSAGE_MAX_CHARS, LIST_MAX_CHARS // max(picks, 1)))
 
 

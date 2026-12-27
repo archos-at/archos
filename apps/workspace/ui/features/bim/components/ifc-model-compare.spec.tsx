@@ -18,7 +18,9 @@ function candidate(id: string, filename: string): BimModelHeaderView {
     elementCount: 100,
     errorMessage: null,
     summary: null,
-    updatedAt: '2026-01-01T00:00:00.000Z',
+    extractedAt: null,
+    newerVersion: null,
+    arrivedAt: '2026-01-01T00:00:00.000Z',
   }
 }
 
@@ -66,15 +68,6 @@ describe('IfcModelCompare', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('names the revision the numbers are the difference to', async () => {
-    fetchMock.mockResolvedValue(ok(comparison(17)))
-    const user = userEvent.setup()
-    render(<IfcModelCompare modelId="m-v3" candidates={CANDIDATES} />)
-
-    await user.click(screen.getByRole('button', { name: /compare/i }))
-    await waitFor(() => expect(screen.getByText(/Compared against Haus-A_v2.ifc/)).toBeInTheDocument())
-  })
-
   it('keeps naming the revision it actually ran against after the select moves', async () => {
     fetchMock.mockResolvedValue(ok(comparison(17)))
     const user = userEvent.setup()
@@ -88,6 +81,26 @@ describe('IfcModelCompare', () => {
 
     expect(screen.getByText(/Compared against Haus-A_v2.ifc/)).toBeInTheDocument()
     expect(screen.queryByText(/Compared against Haus-A_v1.ifc/)).not.toBeInTheDocument()
+  })
+
+  it('compares with an earlier state of the same model, and says a moved element moved without inventing values', async () => {
+    const moved = {
+      globalId: 'g1',
+      ifcType: 'IfcWall',
+      name: 'AW-01',
+      storeyName: null,
+      changes: [{ field: 'shape', before: null, after: null, delta: null }],
+    }
+    const { comparison: found } = comparison(0)
+    fetchMock.mockResolvedValue(ok({ comparison: { ...found, counts: { added: 0, removed: 0, changed: 1 }, changed: [moved] } }))
+    const state = { id: 's1', versionId: 'v1', at: '2026-01-02T10:00:00Z', by: 'Anna', occasion: 'change' as const, message: 'Fire doors' }
+    render(<IfcModelCompare modelId="m-v3" candidates={[]} states={[state]} />)
+    await userEvent.setup().click(screen.getByRole('button', { name: /compare/i }))
+
+    expect(await screen.findByText('Shape or position')).toBeInTheDocument()
+    expect(screen.queryByText('—')).not.toBeInTheDocument()
+    expect(screen.getByText(/Compared against Version: .*, Anna · Fire doors/)).toBeInTheDocument()
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ op: 'compare', baseStateId: 's1', limit: 20_000 })
   })
 
   it('lets the last comparison asked for win, whatever order the answers arrive in', async () => {

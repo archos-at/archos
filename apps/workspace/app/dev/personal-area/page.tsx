@@ -1,5 +1,6 @@
 'use client'
 
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import type { JSX } from 'react'
 import { Suspense } from 'react'
 import { notFound, useSearchParams } from 'next/navigation'
@@ -97,7 +98,6 @@ function PersonalAreaPreview(): JSX.Element {
           user={USER}
           organizationName={ORGANIZATION}
           authRequired={false}
-          canViewOrganization
           canAccessOfficeShelf
           canAccessInbox
           showAutomation
@@ -105,7 +105,7 @@ function PersonalAreaPreview(): JSX.Element {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
           {!project && (
             <FilePreviewBridge side={null}>
-              <PersonalShelfWorkspace userId="dev-user" />
+              <PersonalShelfWorkspace userId={NO_SIGN_IN_USER_ID} />
             </FilePreviewBridge>
           )}
         </div>
@@ -117,7 +117,7 @@ function PersonalAreaPreview(): JSX.Element {
 export default function PersonalAreaDevPage(): JSX.Element {
   if (process.env.NODE_ENV !== 'development') notFound()
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Suspense fallback={null}>
         <PersonalAreaPreview />
       </Suspense>

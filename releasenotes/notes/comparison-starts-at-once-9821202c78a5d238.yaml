@@ -1,0 +1,10 @@
+---
+# area: documents
+# date: 2026-12-22
+improvements:
+  - >
+    A new revision is compared with the one before as soon as the plan has
+    been read; before, the comparison could wait up to three minutes.
+  - >
+    Points you pick to align a page, and the check of a site photo, start at
+    once too.

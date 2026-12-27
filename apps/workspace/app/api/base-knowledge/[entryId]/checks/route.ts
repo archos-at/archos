@@ -1,5 +1,4 @@
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
-import { onceForKey } from '@/lib/base-knowledge/http/idempotency'
 import { asProblem } from '@/lib/base-knowledge/http/problem'
 import { requireOfficeStandardsEnabled } from '@/lib/base-knowledge/office/access'
 import { recordBaseKnowledgeCheck } from '@/lib/base-knowledge/office/service'
@@ -12,10 +11,7 @@ export const POST = apiRoute<Params>(
     asProblem(async () => {
       requireOfficeStandardsEnabled(session)
       const body = await parseJsonBody(request, recordCheckBodySchema)
-      const operation = 'base-knowledge-check-record'
-      return onceForKey({ request, organizationId: session.organizationId, subject: params.entryId, operation, body }, () =>
-        recordBaseKnowledgeCheck(session, params.entryId, body),
-      )
+      return recordBaseKnowledgeCheck(session, params.entryId, body)
     }),
   { authz: { enforcedBy: 'recordBaseKnowledgeCheck (canManageOfficeShelf)' }, status: 201 }
 )

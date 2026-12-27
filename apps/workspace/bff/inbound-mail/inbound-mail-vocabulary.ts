@@ -1,11 +1,5 @@
 import type { ScreeningDetector } from '@/lib/upload-screening/policy'
 
-export const PERSON_USER_ID_PATTERN = /^user_[0-9A-Z]{26}$/
-
-export function isPersonUserId(value: string): boolean {
-  return PERSON_USER_ID_PATTERN.test(value)
-}
-
 export const INBOUND_MAIL_ADDRESS_REVOKED_REASONS = ['rotated', 'switched_off'] as const
 export type InboundMailAddressRevokedReason = (typeof INBOUND_MAIL_ADDRESS_REVOKED_REASONS)[number]
 
@@ -179,6 +173,3 @@ export const INBOUND_MAIL_ADDRESS_STATS_DAYS = 30
 export const INBOUND_MAIL_MAX_MESSAGE_BYTES = 25 * 1024 * 1024
 
 export const INBOUND_MAIL_MAX_ATTACHMENT_BYTES = Math.floor((INBOUND_MAIL_MAX_MESSAGE_BYTES * 3) / 4)
-
-export const INBOUND_MAIL_STAGING_SEGMENT = '_inbound-mail'
-export const MAIL_ORIGINALS_SEGMENT = '_mail-originals'

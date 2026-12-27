@@ -10,7 +10,6 @@ from agent.tools.documents import draft_store
 from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.documents.draft_store import draft_namespace
-from agent_host.routes.internal_auth import _DEV_DEFAULT_TOKEN
 
 _TOKEN = "real-internal-secret"
 CONVERSATION = "conv-cleanup-1"
@@ -31,9 +30,11 @@ def store(monkeypatch: pytest.MonkeyPatch) -> InMemoryStore:
 @pytest.fixture
 def client(store) -> TestClient:
     from agent_host.routes.drafts import add_draft_routes
+    from agent_host.routes.maintenance import add_maintenance_routes
 
     router = APIRouter()
     add_draft_routes(router)
+    add_maintenance_routes(router)
     app = FastAPI()
     app.include_router(router)
     with TestClient(app) as test_client:
@@ -62,17 +63,6 @@ def _delete(client: TestClient, conversation_id: str = CONVERSATION, token: str 
 
 
 class TestTheGuard:
-    def test_a_missing_token_is_forbidden(self, client, prod_token) -> None:
-        assert _delete(client, token=None).status_code == 403
-
-    def test_a_wrong_token_is_forbidden(self, client, prod_token) -> None:
-        assert _delete(client, token="nope").status_code == 403
-
-    def test_the_dev_default_outside_a_dev_environment_is_disabled(self, client, monkeypatch) -> None:
-        monkeypatch.setenv("INTERNAL_API_TOKEN", _DEV_DEFAULT_TOKEN)
-        monkeypatch.setenv("APP_ENV", "production")
-        assert _delete(client).status_code == 503
-
     async def test_an_unauthenticated_call_deletes_nothing(self, client, prod_token, store) -> None:
         await _write(store, CONVERSATION, "befund")
         assert _delete(client, token=None).status_code == 403
@@ -120,9 +110,6 @@ class TestTheDeletion:
         assert _delete(client, f"x..{OTHER}").status_code == 400
         assert _keys(store, OTHER) == [f"{DRAFT_ROOT}befund.md"]
 
-    def test_a_conversation_that_never_wrote_a_draft_is_a_204(self, client, prod_token) -> None:
-        assert _delete(client).status_code == 204
-
     async def test_deleting_twice_answers_the_same(self, client, prod_token, store) -> None:
         await _write(store, CONVERSATION, "befund")
 
@@ -137,3 +124,34 @@ class TestTheDeletion:
 
         monkeypatch.setattr("agent_host.routes.drafts.delete_conversation_drafts", _explode)
         assert _delete(client).status_code == 500
+
+
+class TestTheProjectPurge:
+    @pytest.fixture(autouse=True)
+    def _no_checkpoints(self, monkeypatch) -> None:
+        monkeypatch.delenv("CHECKPOINT_DB", raising=False)
+
+    @staticmethod
+    def _purge(client: TestClient, *conversations: str):
+        return client.post(
+            "/v1/maintenance/purge-project-resources",
+            json={"collection_name": None, "conversation_ids": list(conversations)},
+            headers={"x-internal-token": _TOKEN},
+        )
+
+    async def test_the_files_of_the_projects_chats_are_gone_and_no_others(self, client, prod_token, store) -> None:
+        for conversation in (CONVERSATION, "conv-cleanup-3", OTHER):
+            await _write(store, conversation, "befund")
+
+        assert self._purge(client, CONVERSATION, "conv-cleanup-3").json()["status"] == "ok"
+
+        assert _keys(store, CONVERSATION) == _keys(store, "conv-cleanup-3") == []
+        assert _keys(store, OTHER) == [f"{DRAFT_ROOT}befund.md"]
+
+    async def test_a_store_that_is_down_stops_the_purge(self, client, prod_token, monkeypatch) -> None:
+        async def _down(dsn: str | None = None) -> InMemoryStore:
+            raise RuntimeError("store is down")
+
+        monkeypatch.setattr(draft_store, "get_draft_store", _down)
+        with pytest.raises(RuntimeError, match="store is down"):
+            self._purge(client, CONVERSATION)

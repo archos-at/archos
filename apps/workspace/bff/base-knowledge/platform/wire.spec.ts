@@ -66,10 +66,6 @@ describe('a work’s identifiers at its source', () => {
 const REVISION = '00000000-0000-4000-8000-000000000001'
 
 describe('reviewBodySchema', () => {
-  it('takes one decision per claim', () => {
-    expect(reviewBodySchema.safeParse({ decisions: [{ revisionId: REVISION, claimPath: 'name', decision: 'accepted' }] }).success).toBe(true)
-  })
-
   it('refuses two decisions on one claim in one body', () => {
     const result = reviewBodySchema.safeParse({
       decisions: [

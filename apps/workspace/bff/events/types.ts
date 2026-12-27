@@ -4,7 +4,9 @@ import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
 export type CollaborationEvent =
   | {
       kind: 'inbox.changed'
+      /** Below zero: count again. */
       pending: number
+      unread?: number
       itemType?: InboxItemType
     }
   | {

@@ -15,6 +15,7 @@ export function fileSearchHit(file: FileItem, passage: { text: string; page: num
     folderPath: '',
     status: file.status ?? 'completed',
     contentType: file.contentType,
+    isPage: file.filename.endsWith('.md'),
     uploadedAt: file.createdAt,
     uploadedBy: null,
     documentType: null,
@@ -41,7 +42,8 @@ export function documentSearchAnswer(hits: DocumentHit[], scope: SearchScope = {
     setAside: {},
     sections: { document: { hits, total: hits.length, totalIsLowerBound: false, nextCursor: null } },
     facets: null,
-    unread: null,
+    withoutDetails: null,
+    stillReading: 0,
     building: [],
     contentPartial: false,
   }

@@ -24,11 +24,9 @@ export interface PdfDocumentViewProps {
   quoteFormat?: (quote: { text: string; page: number }) => string
   onFindSimilar?: (passage: { text: string; page: number }) => void
   onLoadError?: () => void
-  ground?: 'stage' | 'host'
   bleed?: boolean
   pageOverlay?: (page: number) => ReactNode
   toolbarLead?: ReactNode
-  toolbarLeadFirst?: boolean
   toolbarNote?: ReactNode
   /** `compact`: the pill a drawing review shows, tools, then `toolbarZoomLead` with the zoom, then `toolbarTrail`; no rail, search or zoom steps.
    * `plan`: the one view's bar, `toolbarLead` alone, page turning only for a set of pages and the zoom only once zoomed away from the fit; search comes through `searchRequest`. */
@@ -41,7 +39,8 @@ export interface PdfDocumentViewProps {
   stageOverlay?: ReactNode
   onStageMenu?: (at: { x: number; y: number }, fit: () => void) => void
   coveredFootPx?: number
-  focus?: { page: number; x?: number; y: number; key: string | number; instant?: boolean; anchor?: number; box?: PageRegion['box']; fill?: boolean } | null
+  sheetIsAboutFocus?: boolean
+  focus?: { page: number; x?: number; y: number; key: string | number; instant?: boolean; anchor?: number; box?: PageRegion['box']; fill?: boolean; /** Frames the box the same from wherever the reader stands, also when that means stepping back. */ alone?: boolean; whole?: boolean; /** Returns to the view the last box was reached from, unless the reader has moved since. */ back?: 'home' | 'stay' } | null
   onViewport?: (viewport: { page: number; y: number }) => void
   onPainted?: (paint: PagePaint) => void
   className?: string

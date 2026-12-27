@@ -78,18 +78,11 @@ class IfcHighlight(CardModel):
                 "One set of model elements to call out, with a verdict.\n"
                 "\n"
                 "EXACTLY ONE of ``match`` or ``global_ids`` — never both, never neither.\n"
-                "(Stated here because the rendered card catalogue lists a model's fields\n"
-                "from ``model_fields`` and never sees a ``model_validator``: both selectors\n"
-                "therefore appear as plain optionals, and the worked example — one group of\n"
-                "each kind — reads as permission to supply both. A highlight that does is\n"
-                "dropped, taking its whole card with it.)\n"
+                "A highlight with both is dropped, taking its whole card with it.\n"
                 "\n"
-                "Prefer ``match`` whenever the\n"
-                "answer is about a set rather than about elements you named. An id list has\n"
-                'to travel through the model\'s context, so "the 420 external walls" arrived\n'
-                "as whatever fitted and the card highlighted a fraction of the answer while\n"
-                "the legend claimed all of it. A filter is re-run in the browser: the whole\n"
-                "set lights up, and it costs the model a filter it has already written."
+                "Prefer ``match`` whenever the answer is about a set rather than about\n"
+                "elements you named: the filter is re-run in the browser, so the whole set\n"
+                "lights up."
             )
         }
     )
@@ -116,6 +109,13 @@ class IfcHighlight(CardModel):
     label: str = Field(min_length=1, description="What is being shown, e.g. 'Fluchtweg > 40 m'")
     status: Literal["pass", "fail", "warning", "info"] = Field(
         default="info", description="Verdict colour: pass=green, fail=red, warning=amber, info=neutral"
+    )
+    rule_id: str | None = Field(
+        default=None,
+        description=(
+            "The ruleId of the model reading this verdict is about, exactly as bim-model-query reported it. "
+            "Each element then carries the value the model has for it. Leave empty when no reading was judged."
+        ),
     )
 
     @model_validator(mode="after")
@@ -191,20 +191,18 @@ class IfcComplianceCard(CardModel):
     model_config = ConfigDict(
         json_schema_extra={
             "description": (
-                "The Prüfbuch: OIB requirements with their verdict against this model.\n"
+                "The Prüfbuch: the values the model publishes for a building-law check.\n"
                 "\n"
-                "Carries only WHICH requirements to show; the frontend runs the catalogue and\n"
-                "renders the counts, the thresholds and the failing elements itself. The\n"
-                "model therefore cannot state that a building complies, because it never\n"
-                "supplies a verdict — the same reason the schedule card carries no areas.\n"
+                "Carries only WHICH subjects to show; the frontend reads the values and what\n"
+                "is missing from the model itself. It shows no limit and no verdict: state\n"
+                "those in the text, each with the passage it rests on.\n"
                 "\n"
-                "Use when the user asks whether the model meets a requirement, what is still\n"
-                "open, or what they have to add to the model. Prefer it over prose whenever\n"
-                "the answer is a list of requirements: the card stays correct after the model\n"
-                "changes, and a sentence does not.\n"
+                "Use beside an answer that judges the model, or when the user asks what they\n"
+                "have to add to it. The card stays correct after the model changes, and a\n"
+                "sentence does not.\n"
                 "\n"
-                "NEVER present this as proof of compliance (a Nachweis). The catalogue reads only published\n"
-                "property values, it reads no geometry, and escape-route lengths, guardrail\n"
+                "NEVER present this as proof of compliance (a Nachweis). It reads only published\n"
+                "property values and no geometry, and escape-route lengths, guardrail\n"
                 "heights and fire-compartment sizes are not in it at all."
             )
         }
@@ -220,8 +218,8 @@ class IfcComplianceCard(CardModel):
         default_factory=list,
         max_length=20,
         description=(
-            "Rule ids from bim-model-query op='compliance' (e.g. 'oib2-fire-resistance-load-bearing') "
-            "to narrow the card to the requirements this answer is about. Empty shows all. "
+            "Subject ids from bim-model-query op='compliance' (e.g. 'oib2-fire-resistance-load-bearing') "
+            "to narrow the card to what this answer is about. Empty shows all. "
             "Use ONLY ids the tool reported; the card says so when one does not resolve."
         ),
     )
@@ -280,16 +278,11 @@ class IfcModelPickerCard(CardModel):
                 "A clickable list of the project's IFC models — pick one to open in the viewer.\n"
                 "\n"
                 'Emit for "zeig mir das Modell" / "welches Modell" when the user wants to SEE\n'
-                "or OPEN the building and the project may hold several models. The old answer\n"
-                "to that was a prose bullet list of file names the user had to read and retype;\n"
-                "this card renders each model as a tile that opens the BIM viewer on click,\n"
-                "client-side, with no second turn.\n"
+                "or OPEN the building and the project may hold several models. Each model is\n"
+                "a tile that opens the BIM viewer on click.\n"
                 "\n"
-                "It carries only WHICH view to offer — never a list of file names. The renderer\n"
-                "reads the project's actual models from the live model list (the same source\n"
-                "the viewer resolves against), so the model here cannot name a file that does\n"
-                "not exist: there is nothing to invent. An empty project renders nothing and\n"
-                "the written answer stands on its own, which is the fail-open the prose gave."
+                "It carries only WHICH view to offer — never a list of file names: the\n"
+                "renderer reads the project's models itself."
             )
         }
     )

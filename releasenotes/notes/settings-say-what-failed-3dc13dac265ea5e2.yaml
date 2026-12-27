@@ -1,0 +1,16 @@
+---
+# area: administration
+# date: 2026-12-25
+fixes:
+  - >
+    The organization menu no longer offers „Models“ to an office that has no model settings and no keys of its own.
+    Until now the page behind it told even an administrator to ask one.
+  - >
+    The history of an office's keys now writes its dates in the language you chose.
+  - >
+    If your rights in a project cannot be checked for a moment, its automation page now shows an error. Until now it
+    opened without the controls, as if you were not allowed to use them.
+operators:
+  - >
+    In the platform console, the trail of a lesson opened earlier no longer replaces or closes the one you are reading,
+    and a skill page says when its categories could not be loaded.

@@ -1,9 +1,10 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 
 import { capturePosthog } from '@/lib/analytics/posthog'
-import { countsOfResults, countsOfRows, normDialogSettled } from './norm-dialog-telemetry'
+import { countsOfResults, normDialogSettled } from './norm-dialog-telemetry'
 
 describe('the norm dialog’s counts', () => {
   it('counts each settled row by its outcome, a missing edition as later and a failure as nothing', () => {
@@ -15,10 +16,6 @@ describe('the norm dialog’s counts', () => {
       edition_added: 1,
       duplicate_removed: 1,
     })
-  })
-
-  it('counts the rows a destination took as confirmed or not a norm', () => {
-    expect(countsOfRows([{ entryId: 'a' }, { entryId: 'b', notNorm: true }, { entryId: 'c' }])).toEqual({ confirmed: 2, not_norm: 1 })
   })
 
   it('sends every count, zero for those the settle did not touch', () => {

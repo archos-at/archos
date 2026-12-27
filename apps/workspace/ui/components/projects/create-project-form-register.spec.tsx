@@ -14,7 +14,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf',
       acceptedMimeTypes: ['application/pdf'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -27,8 +26,9 @@ vi.mock('@/lib/geocoding/client', () => ({ createGeocodingClient: () => ({ searc
 const siteSearch = vi.hoisted(() => vi.fn())
 const siteResolve = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/site-resolution/client', () => ({ createSiteResolutionClient: () => ({ search: siteSearch, resolve: siteResolve, setSite: vi.fn() }) }))
-vi.mock('@/lib/projects/same-address-client', () => ({ createSameAddressClient: () => ({ find: vi.fn(async () => ({ projects: [] })) }) }))
+vi.mock('@/lib/projects/same-address-client', () => ({ createSameAddressClient: () => ({ find: sameFind }) }))
 
+const sameFind = vi.hoisted(() => vi.fn())
 const ATTRIBUTION = '© Österreichisches Adressregister, Stichtagsdaten vom 01.04.2026'
 
 const LEOBEN: SiteCandidate = {
@@ -78,6 +78,8 @@ describe('CreateProjectForm with the address register', () => {
     mapSearch.mockImplementation(() => new Promise(() => {}))
     siteSearch.mockReset()
     siteResolve.mockReset()
+    sameFind.mockReset()
+    sameFind.mockResolvedValue({ projects: [] })
     siteSearch.mockImplementation(async (q: string) => (/\d/.test(q) ? addresses : streets))
     forgetGeocoderAnswer()
   })
@@ -169,5 +171,65 @@ describe('CreateProjectForm with the address register', () => {
     expect(screen.getByRole('combobox', { name: 'Address' })).toHaveAccessibleDescription(/Not checked, kept as typed\. The register has no such address\./)
     await user.tab()
     expect(screen.getByRole('img', { name: 'Not checked, kept as typed' })).toHaveFocus()
+  })
+
+  test('a register address asks for projects already there, without coordinates', async () => {
+    sameFind.mockResolvedValue({ projects: [{ id: 'p0', name: 'Altbau Hauptplatz', status: 'active' }] })
+    const user = userEvent.setup()
+    render(<CreateProjectForm />)
+
+    await user.type(screen.getByRole('combobox', { name: 'Address' }), 'Hauptplatz 1 Leoben')
+    await user.click(await screen.findByRole('option', { name: /Hauptplatz 1, 8700 Leoben/ }))
+
+    expect(await screen.findByTestId('create-project-same-address')).toHaveTextContent('Altbau Hauptplatz')
+    expect(sameFind).toHaveBeenLastCalledWith({ label: 'Hauptplatz 1, 8700 Leoben' }, { signal: expect.any(AbortSignal) })
+  })
+
+  test('overwriting a picked address takes back the country and Bundesland it had filled in', async () => {
+    const user = userEvent.setup()
+    render(<CreateProjectForm />)
+    await user.type(screen.getByLabelText('Project name'), 'Rathaus')
+    const input = screen.getByRole('combobox', { name: 'Address' })
+    await user.type(input, 'Hauptplatz 1 Leoben')
+    await user.click(await screen.findByRole('option', { name: /Hauptplatz 1, 8700 Leoben/ }))
+    expect(screen.getByTestId('create-project-federal-state')).toHaveTextContent('Styria')
+
+    await user.clear(input)
+    await user.type(input, 'Neuland')
+    await user.click(screen.getByRole('button', { name: /^Create project$/ }))
+
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1))
+    expect(sent().address).toBe('Neuland')
+    expect(sent()).not.toHaveProperty('federal_state')
+    expect(sent()).not.toHaveProperty('country')
+  })
+
+  test('a town alone is offered and fills the line', async () => {
+    const place = { name: 'Leoben', postcode: '8700', municipality: 'Leoben', state: 'Steiermark', fill: '8700 Leoben' }
+    siteSearch.mockResolvedValue({ register: true, attribution: ATTRIBUTION, suggestions: [{ kind: 'place', place }] })
+    const user = userEvent.setup()
+    render(<CreateProjectForm />)
+    const input = screen.getByRole('combobox', { name: 'Address' })
+    await user.type(input, 'Leob')
+    await user.click(await screen.findByRole('option', { name: /8700 Leoben/ }))
+    expect(input).toHaveValue('8700 Leoben')
+  })
+
+  test('says so when nothing matches, and that the line may stay', async () => {
+    siteSearch.mockResolvedValue({ register: true, attribution: ATTRIBUTION, suggestions: [] })
+    mapSearch.mockResolvedValue({ enabled: false, results: [] })
+    const user = userEvent.setup()
+    render(<CreateProjectForm />)
+    await user.type(screen.getByRole('combobox', { name: 'Address' }), 'qqqqqqq')
+    expect(await screen.findByTestId('create-project-address-nothing')).toHaveTextContent('No matching address found.')
+  })
+
+  test('a register that fails is named as unreachable, not as nothing found', async () => {
+    siteSearch.mockRejectedValue(new Error('500'))
+    mapSearch.mockResolvedValue({ enabled: false, results: [] })
+    const user = userEvent.setup()
+    render(<CreateProjectForm />)
+    await user.type(screen.getByRole('combobox', { name: 'Address' }), 'Hauptstr')
+    expect(await screen.findByTestId('create-project-address-nothing')).toHaveTextContent('The address register cannot be reached right now.')
   })
 })

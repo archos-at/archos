@@ -3,42 +3,24 @@
 import type { JSX, ReactNode } from 'react'
 import { useId, useState } from 'react'
 import { toast } from 'sonner'
+import { Arrival } from '@/components/motion/height-arrival'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslations } from '@/i18n'
 import { lawMapCopy } from '@/i18n/namespaces/law-map'
+import { platformCopy } from '@/i18n/namespaces/platform'
 import type { LawMap } from '@/lib/base-knowledge/platform/law-map'
 import { addActRecords } from '@/lib/base-knowledge/platform/law-map-add'
 import type { SourceStatusView } from '@/lib/base-knowledge/platform/source-service'
+import { addDocument } from '../countries/add-document-request'
+import { Picker } from '../countries/picker'
 import { Unfold } from './law-map-atoms'
-import { addDocument, capture, draftFor, propose, Refused, sourceFor } from './law-map-add-client'
+import { capture, draftFor, propose, Refused, sourceFor } from './law-map-add-client'
 
 const NEW = '__new__'
-
-function Picker({ label, value, options, onChange }: { label: string; value: string; options: [string, string][]; onChange: (value: string) => void }): JSX.Element {
-  const id = useId()
-  return (
-    <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map(([key, text]) => (
-            <SelectItem key={key} value={key}>
-              {text}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </Field>
-  )
-}
 
 function Text({ label, value, onChange, type = 'text', hint, area = false }: { label: string; value: string; onChange: (value: string) => void; type?: string; hint?: string; area?: boolean }): JSX.Element {
   const id = useId()
@@ -67,15 +49,17 @@ function FormShell({ title, children, problems, onCancel, busy, submit, onSubmit
     <Unfold>
       <p className="text-base font-medium">{title}</p>
       <div className="grid gap-3 sm:grid-cols-2">{children}</div>
-      {problems.length > 0 ? (
-        <FieldError>
-          {problems.map((problem, index) => (
-            <span key={`${problem.key}-${index}`} className="block">
-              {problem.text}
-            </span>
-          ))}
-        </FieldError>
-      ) : null}
+      <Arrival>
+        {problems.length > 0 ? (
+          <FieldError>
+            {problems.map((problem, index) => (
+              <span key={`${problem.key}-${index}`} className="block">
+                {problem.text}
+              </span>
+            ))}
+          </FieldError>
+        ) : null}
+      </Arrival>
       <div className="flex flex-wrap items-center gap-3">
         <BusyButton size="sm" busy={busy} busyLabel={t('adding')} disabled={disabled} onClick={onSubmit}>
           {submit}
@@ -173,6 +157,7 @@ export function AddActForm({ map, territoryId, countryId, sources, onAdded, onCa
 
 export function AddEditionForm({ workId, designation, countryId, onAdded, onCancel }: { workId: string; designation: string; countryId: string; onAdded: () => void; onCancel: () => void }): JSX.Element {
   const t = useTranslations(lawMapCopy)
+  const tPlatform = useTranslations(platformCopy)
   const [label, setLabel] = useState('')
   const [from, setFrom] = useState('')
   const [url, setUrl] = useState('')
@@ -185,15 +170,12 @@ export function AddEditionForm({ workId, designation, countryId, onAdded, onCanc
   const submit = async (): Promise<void> => {
     setBusy(true)
     setProblems([])
-    try {
-      await addDocument(countryId, { workKey: workId.replace(/^work:/, ''), label: label.trim(), inForceFrom: from || null, url, file, titleText: titleText.trim() })
-      toast.success(t('added'))
-      onAdded()
-    } catch (error) {
-      setProblems([{ key: 'request', text: error instanceof Refused ? error.message : String(error) }])
-    } finally {
-      setBusy(false)
-    }
+    const upload = file ? { file, titleText: titleText.trim() } : null
+    const answer = await addDocument(countryId, { work: { workKey: workId.replace(/^work:/, '') }, label: label.trim(), inForceFrom: from, url, upload }, tPlatform)
+    setBusy(false)
+    if ('refused' in answer) return setProblems([{ key: 'request', text: answer.refused }])
+    toast.success(t('added'))
+    onAdded()
   }
 
   return (

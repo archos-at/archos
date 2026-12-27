@@ -7,6 +7,7 @@ import { recordedLine } from '../../../hooks/use-review-meeting'
 import { absentNames, MeetingStatus } from './meeting-header'
 import { MeetingRecord } from './meeting-record'
 import { MinutesPaper } from './minutes-paper'
+import { StartMeetingDialog } from './start-meeting-dialog'
 
 const MEETING: MeetingView = {
   id: 'meeting-1',
@@ -30,6 +31,22 @@ describe('the meeting header', () => {
     expect(absentNames(MEETING.people)).toBe('MEP, Client')
     render(<MeetingStatus meeting={{ day: '2026-12-04', sheets: [{ documentId: 'a', name: 'A', items: [] }, { documentId: 'b', name: 'B', items: [] }] }} />)
     expect(screen.getByTestId('meeting-status')).toHaveTextContent(/^Meeting · 4 Dec · sheet set$/)
+  })
+})
+
+describe('StartMeetingDialog', () => {
+  it('starts nothing from a list that failed to load again', async () => {
+    const proposal = vi.fn()
+    proposal.mockResolvedValueOnce({ sheets: [{ documentId: 'a-102', name: 'A' }], people: [] }).mockRejectedValueOnce(new Error('offline'))
+    const meeting = { proposal, start: vi.fn() }
+    const dialog = (open: boolean) => <StartMeetingDialog open={open} onOpenChange={vi.fn()} documentId="a-102" me="user_miriam" meeting={meeting} />
+    const { rerender } = render(dialog(true))
+    await vi.waitFor(() => expect(screen.getByTestId('start-meeting-submit')).toBeEnabled())
+
+    rerender(dialog(false))
+    rerender(dialog(true))
+    await screen.findByRole('alert')
+    expect(screen.getByTestId('start-meeting-submit')).toBeDisabled()
   })
 })
 
@@ -148,7 +165,10 @@ const MINUTES: MinutesContent = {
   ],
   changes: {
     sinceRevision: 2,
-    rows: [{ annotationId: 'change-1', number: 1, title: 'Room areas added to the stamps', answers: 1, notedBy: [], officeOnly: false, pin: null }],
+    rows: [
+      { annotationId: 'change-1', title: 'Room areas added to the stamps', answers: 1, notedBy: [], officeOnly: false, pin: null },
+      { annotationId: 'change-2', title: 'Unit 11 hall widened by 28 cm', answers: null, notedBy: ['Miriam Hofer'], officeOnly: false, pin: null },
+    ],
   },
   readings: [{ text: '54 doors read on 3 Dec.', officeOnly: true }],
   distribution: [{ personId: 'user_anna', name: 'Anna Berger', label: 'Architecture', external: false }],
@@ -170,7 +190,8 @@ describe('MinutesPaper (v12, v12-print)', () => {
     expect(screen.getByTestId('minutes-meeting')).toHaveTextContent('Meeting 4 Dec · here: Miriam Hofer · absent: Lena Gruber (MEP)')
     expect(screen.getAllByTestId('minutes-item').map((tr) => tr.firstChild?.textContent)).toEqual(['11', '12', '18'])
     expect(screen.getByTestId('minutes-items')).toHaveTextContent('40 × 60 cm applies.')
-    expect(screen.getByTestId('minutes-changes')).toHaveTextContent('1 change since Revision 2')
+    expect(screen.getByTestId('minutes-changes')).toHaveTextContent('2 changes since Revision 2')
+    expect(within(screen.getByTestId('minutes-changes')).getAllByRole('row').slice(1).map((tr) => tr.firstChild?.textContent)).toEqual(['1', '△'])
     expect(screen.getByTestId('minutes-changes')).toHaveTextContent('answers no. 1 · closed')
     expect(screen.getByTestId('minutes-reading')).toHaveTextContent('54 doors')
     expect(screen.getByTestId('minutes-responses')).toHaveTextContent(

@@ -3,10 +3,8 @@ import hashlib
 import hmac
 import json
 
-import pytest
 from agent_testing.deep_prompt import rendered_note
 from langchain_core.messages import HumanMessage
-from pydantic import ValidationError
 
 from agent.common.wire_v2 import TurnTrigger
 from agent.common.wire_v2 import UserMessage
@@ -113,8 +111,3 @@ def test_a_question_from_a_connected_agent_names_the_door_and_answers_in_the_rep
     assert "`ask-1`" in block
     assert "issue-comment-change" not in block
     assert "do not wait" in block
-
-
-def test_a_new_document_is_no_trigger_since_the_agent_speaks_only_when_asked():
-    with pytest.raises(ValidationError):
-        TurnTrigger(kind="new_document", event_id="check-1")

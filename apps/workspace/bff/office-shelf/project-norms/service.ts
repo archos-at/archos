@@ -3,7 +3,7 @@ import { ApiError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { canWriteFolder, getProjectFolderAccess } from '@/lib/authz/folder-access'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
-import { entryIdsForDocuments } from '@/lib/base-knowledge/store/repository'
+import { entryIdsForDocuments } from '@/lib/base-knowledge/store/document-entries'
 import type { OfficeShelfReference } from '@/lib/db/schema/office-shelf-references'
 import { memberReader } from '@/lib/documents/document-reader'
 import { projectShelf } from '@/lib/documents/shelf'
@@ -11,7 +11,7 @@ import { requireShelfRead } from '@/lib/documents/shelf-authz'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { withCovers } from './cover'
 import { heldWorks } from './held-works'
-import { moveNormsToOfficeShelf, writableProjectNorm } from './move'
+import { moveNormsToOfficeShelf, placed, writableProjectNorm } from './move'
 import { offerable, offerOf, recognizedNorms, undecided } from './placement'
 import { binnedOfficeDocuments, keepInProject, keptAmong, listProjectNormRows, listReferences, type ProjectNormRow } from './repository'
 import { suggestedNormDocuments, suggestNormsForOfficeShelf } from './suggest'
@@ -101,14 +101,13 @@ async function keepNorms(session: AuthorizedSession, projectId: string, document
   const placements: NormPlacement[] = []
   const kept: string[] = []
   for (const documentId of new Set(documentIds)) {
-    const base = { documentId, officeDocumentId: null, entryId: null, referenceId: null, proposalId: null }
     try {
       await writableProjectNorm(session, projectId, documentId)
       kept.push(documentId)
-      placements.push({ ...base, outcome: 'kept', reason: null })
+      placements.push(placed(documentId, { outcome: 'kept' }))
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
-      placements.push({ ...base, outcome: 'refused', reason: error.message })
+      placements.push(placed(documentId, { outcome: 'refused', reason: error.message }))
     }
   }
   await keepInProject(session.organizationId, projectId, kept, session.userId)

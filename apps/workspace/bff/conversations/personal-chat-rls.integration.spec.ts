@@ -234,15 +234,15 @@ describe.skipIf(!url)('a chat without a project against live Postgres (migration
   })
 
   it('refuses every egress from a chat the asker may not read, where a hidden row read as „drew on nothing“', async () => {
-    const { requireNoPersonalShelfEgress, requireMayLeaveConversation } = await import('./restricted-egress')
+    const { requireNoPersonalEgress, requireMayLeaveConversation } = await import('./restricted-egress')
     const { drewOnOtherProjects } = await import('./cross-project-use')
-    const { personalShelfUseOf } = await import('./personal-shelf-use')
+    const { personalUseOf } = await import('./personal-use')
     const origin = { conversationId: CHAT, locale: 'de' as const }
-    await expect(as(COLLEAGUE, () => requireNoPersonalShelfEgress(origin, ORG))).rejects.toMatchObject({ code: 'CONVERSATION_CONFINED' })
+    await expect(as(COLLEAGUE, () => requireNoPersonalEgress(origin, ORG))).rejects.toMatchObject({ code: 'CONVERSATION_CONFINED' })
     await expect(as(null, () => requireMayLeaveConversation(origin, ORG, 'memory'))).rejects.toMatchObject({ code: 'CONVERSATION_CONFINED' })
     expect(await as(COLLEAGUE, () => drewOnOtherProjects(CHAT, ORG))).toBe(true)
-    expect(await as(null, () => personalShelfUseOf(ORG, CHAT))).toEqual({ ownerId: null })
-    await expect(as(OWNER, () => requireNoPersonalShelfEgress(origin, ORG))).resolves.toBeUndefined()
+    expect(await as(null, () => personalUseOf(ORG, CHAT))).toEqual({ ownerId: null, shelf: true, connectors: false })
+    await expect(as(OWNER, () => requireNoPersonalEgress(origin, ORG))).resolves.toBeUndefined()
   })
 
   it('refuses memory from a temporary personal chat in a context with no person, where it read as „not temporary“', async () => {

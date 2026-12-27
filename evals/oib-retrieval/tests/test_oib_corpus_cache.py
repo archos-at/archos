@@ -2,11 +2,8 @@ from pathlib import Path
 
 import pytest
 from oib_retrieval import corpus
-
-pytest.importorskip("llama_index.core", reason="the chunking arms are llama-index Documents")
-
-from oib_retrieval.chunking import pdf_text  # noqa: E402
-from oib_retrieval.chunking.captioned_tables import PageTable  # noqa: E402
+from oib_retrieval.chunking import pdf_text
+from oib_retrieval.chunking.captioned_tables import PageTable
 
 
 def _pages() -> list[dict]:

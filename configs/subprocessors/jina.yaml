@@ -2,7 +2,6 @@
 # start while one of `activation_env` is set (agent.common.data_flow_register).
 # The Jina rerank provider was removed; the env slot is still documented.
 id: jina
-kind: processor
 status: latent
 order: 130
 name: Jina AI GmbH

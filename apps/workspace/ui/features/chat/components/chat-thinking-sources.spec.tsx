@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
@@ -24,7 +25,7 @@ describe('ChatThinking', () => {
       ]
 
       const { rerender } = render(<ChatThinking steps={steps} isThinking={true} />)
-      await user.click(screen.getByText(/^Trace( ·|$)/))
+      await user.click(screen.getByText(/^Reasoning( ·|$)/))
       expect(screen.queryByText(/retrieved, not cited/)).not.toBeInTheDocument()
 
       rerender(<ChatThinking steps={steps} isThinking={false} />)
@@ -42,9 +43,9 @@ describe('ChatThinking', () => {
 
       render(<ChatThinking steps={steps} isThinking={false} />)
 
-      expect(header().getByText(/^Trace ·/)).toHaveTextContent('Trace · 1 source')
+      expect(header().getByText(/^Reasoning ·/)).toHaveTextContent('Reasoning · 1 source')
 
-      await user.click(screen.getByText(/^Trace( ·|$)/))
+      await user.click(screen.getByText(/^Reasoning( ·|$)/))
 
       const fold = screen.getByRole('button', {
         name: `${tEn('thinking.node.uncited.name', { count: 1 })} OIB-Richtlinie 2`,

@@ -26,7 +26,14 @@ export async function startRunner({ slots = 8, ...options } = {}) {
             calls.push({ name: message.name, args: message.args });
             const reply = await answer(message);
             if (reply === "close") return ws.close();
-            ws.send(JSON.stringify({ type: "tool_result", id: message.id, ...reply }));
+            const files = reply.files?.map((file, index) => {
+              const header = Buffer.alloc(6);
+              header.writeUInt32BE(message.id, 0);
+              header.writeUInt16BE(index, 4);
+              for (let at = 0; at < file.bytes.length; at += 1024 * 1024) ws.send(Buffer.concat([header, file.bytes.subarray(at, at + 1024 * 1024)]));
+              return { name: file.name, mimeType: file.mimeType, size: file.bytes.length };
+            });
+            ws.send(JSON.stringify({ type: "tool_result", id: message.id, ...reply, ...(files ? { files } : {}) }));
           } else if (message.type === "result") {
             resolve({ http: message.status, body: message.body, calls });
           }

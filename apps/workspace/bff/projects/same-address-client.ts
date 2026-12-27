@@ -22,7 +22,7 @@ const defaultFetch: SameAddressFetch = (path, init) => fetch(path, init)
 
 export interface SameAddressClient {
   find(
-    place: { label: string; lat: number; lon: number },
+    place: { label: string; lat?: number; lon?: number },
     init?: Pick<RequestInit, 'signal'>
   ): Promise<SameAddressResponse>
 }
@@ -30,7 +30,11 @@ export interface SameAddressClient {
 export function createSameAddressClient(fetchImpl: SameAddressFetch = defaultFetch): SameAddressClient {
   return {
     async find(place, init) {
-      const params = new URLSearchParams({ label: place.label, lat: String(place.lat), lon: String(place.lon) })
+      const params = new URLSearchParams({ label: place.label })
+      if (place.lat !== undefined && place.lon !== undefined) {
+        params.set('lat', String(place.lat))
+        params.set('lon', String(place.lon))
+      }
       const response = await fetchImpl(`${SAME_ADDRESS_PATH}?${params}`, { method: 'GET', signal: init?.signal })
       if (!response.ok) throw new Error(`Same-address lookup failed with ${response.status}`)
       return sameAddressResponseSchema.parse(await response.json())

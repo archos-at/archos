@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: app/**, bff/**, i18n/**, shared/**, types/**, ui/**, utils/**
 
 import { readFileSync } from 'node:fs'
@@ -138,6 +139,7 @@ describe('no breakpoint is written by hand into JavaScript', () => {
 
   const rawMdLiterals = (file: string): string[] => {
     const found: string[] = []
+    if (!RAW_MD.test(readFileSync(file, 'utf8'))) return found
     visit(parseSource(file), (node) => {
       const literal = ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)
       const text = literal ? node.text : undefined

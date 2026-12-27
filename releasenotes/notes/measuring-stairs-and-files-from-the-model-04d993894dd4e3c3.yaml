@@ -1,0 +1,13 @@
+---
+# area: bim
+# date: 2026-12-25
+fixes:
+  - >
+    When you ask what is missing in your building model, you now get the IDS file you can check your export with, and a
+    floor plan drawn from the model arrives as an SVG. Until now both stayed on the server.
+  - >
+    The headroom of a stair under a ceiling that runs past it is no longer given too large. A stair of several flights
+    is now checked against the declared risers of all its flights, not of one.
+  - >
+    When the model leaves a question open, ARCHOS now names a step you can actually take, such as setting a property and
+    exporting again.

@@ -1,8 +1,8 @@
 # The visual eval (`task be:eval:answer-suite -- --set visual [--look off]`, ADR-0128): questions whose
 # answer is on a drawing and nowhere in the indexed text, asked in a fixture project whose three
-# drawings `scripts/turn_census/render_fixture_drawings.py` draws from `drawings.json` beside this
-# file at suite start (nothing else is committed). `scripts/turn_census/fixture_visual.py` seeds them;
-# `scripts/turn_census/visual_eval.py` scores the runs. Change this file and `drawings.json` together:
+# drawings `evals/turn_census/render_fixture_drawings.py` draws from `drawings.json` beside this
+# file at suite start (nothing else is committed). `evals/turn_census/fixture_visual.py` seeds them;
+# `evals/turn_census/visual_eval.py` scores the runs. Change this file and `drawings.json` together:
 # `tests/test_visual_eval.py` holds the values here to the spec's.
 #
 # `expect` is the suite's own (`suite.check`) plus, as the files set has it (`files_eval.files_checks`):

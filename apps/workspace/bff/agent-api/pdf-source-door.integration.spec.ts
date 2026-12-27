@@ -8,8 +8,7 @@
  * page 2 that passes KC-6. Every call goes through the real MCP door handler,
  * catalog, dispatcher and route handlers, against a REAL Postgres:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/agent-api/pdf-source-door.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/agent-api/pdf-source-door.integration.spec.ts
  *
  * Faked, because they are outside the door: WorkOS, the flags, the audit
  * trail, and the api tier's public-source routes. Those answer with the

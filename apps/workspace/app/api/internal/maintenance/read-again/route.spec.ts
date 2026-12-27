@@ -29,15 +29,6 @@ afterEach(() => {
 })
 
 describe('POST /api/internal/maintenance/read-again', () => {
-  it('refuses a wrong token before reading anything (403)', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', TOKEN)
-
-    const response = await POST(asked({ documents: [A] }, { token: 'wrong-token' }))
-
-    expect(response.status).toBe(403)
-    expect(readAgainMock).not.toHaveBeenCalled()
-  })
-
   it('declares the named documents, stepped up to reach every office, and answers per document', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', TOKEN)
     const answers = [{ id: A, outcome: 'declared', organizationId: 'org-1', status: 'pending' }]

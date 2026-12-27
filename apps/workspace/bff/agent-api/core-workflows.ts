@@ -67,6 +67,16 @@ export const CORE_WORKFLOWS: readonly CoreWorkflow[] = [
     ],
   },
   {
+    name: 'move-a-notion-page',
+    goal: 'A Notion page, fetched with Notion’s own tools, is taken over as a page here with its text, icon and fields, and what stayed behind is named.',
+    asks: asks['move-a-notion-page'],
+    steps: [
+      { ...FIND_THE_PROJECT, does: 'finds the project it goes into' },
+      { operation: 'document-upload', value: 'page', does: 'makes the page from the fetched text, sent as it came', ask: 'copy a page from Notion' },
+      { operation: 'document-read', value: 'page', does: 'shows the page as it stands now', ask: 'read a wiki page' },
+    ],
+  },
+  {
     name: 'review-round-with-meeting',
     goal: 'A drawing goes through a review round, its open items are walked in a meeting, and the decisions are kept as minutes.',
     asks: asks['review-round-with-meeting'],

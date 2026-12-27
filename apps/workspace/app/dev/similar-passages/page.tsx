@@ -315,7 +315,7 @@ const StatesPreview: FC = () => {
 
 export default function SimilarPassagesPreviewPage() {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Preview />
     </I18nProvider>
   )

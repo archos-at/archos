@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { calleeName, callsTo, parseSource, productionSources, ts } from '@/test-utils/source-ast'
+import { calleeName, callsTo, parseSource, productionSources, ts, sourcesNaming } from '@/test-utils/source-ast'
 
 const SOURCES = productionSources()
 const ROUTES = SOURCES.filter((file) => file.startsWith('app/api/') && file.endsWith('/route.ts'))
@@ -54,7 +54,7 @@ describe('tenant slot coverage', () => {
   })
 
   it('nothing calls the unbounded enterWith except the session fallback', () => {
-    const callers = SOURCES.flatMap((file) => callsTo(parseSource(file), 'enterWith').map(() => file))
+    const callers = sourcesNaming(['enterWith']).flatMap((file) => callsTo(parseSource(file), 'enterWith').map(() => file))
 
     expect(
       callers,

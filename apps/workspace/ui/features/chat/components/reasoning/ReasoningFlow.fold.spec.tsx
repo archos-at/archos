@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { describe, test, expect } from 'vitest'
@@ -41,7 +42,7 @@ const cards = () =>
 describe('the fold control', () => {
   test('a click folds the layer to its scent and a second click brings it back', async () => {
     const user = userEvent.setup()
-    render(<ReasoningFlow steps={spineSteps(2)} userQuestion="Frage?" answerConfidence="high" />)
+    render(<ReasoningFlow steps={spineSteps(2)} userQuestion="Frage?" />)
     expect(cards()).toBe(2)
 
     await user.click(toggles()[0]!)
@@ -56,14 +57,14 @@ describe('the fold control', () => {
   })
 
   test('three rounds arrive expanded — evidence hidden by default reads as no evidence', () => {
-    render(<ReasoningFlow steps={spineSteps(3)} userQuestion="Frage?" answerConfidence="high" />)
+    render(<ReasoningFlow steps={spineSteps(3)} userQuestion="Frage?" />)
     expect(toggles().map((c) => c.getAttribute('aria-expanded'))).toEqual(['true', 'true', 'true'])
     expect(cards()).toBe(3)
   })
 
   test('a layer the reader folded stays folded', async () => {
     const user = userEvent.setup()
-    render(<ReasoningFlow steps={spineSteps(3)} userQuestion="Frage?" answerConfidence="high" />)
+    render(<ReasoningFlow steps={spineSteps(3)} userQuestion="Frage?" />)
     await user.click(toggles()[0]!)
     expect(toggles().map((c) => c.getAttribute('aria-expanded'))).toEqual(['false', 'true', 'true'])
     expect(cards()).toBe(2)

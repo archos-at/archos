@@ -10,7 +10,7 @@ export interface ShelfSummaryState {
   reload: () => Promise<void>
 }
 
-export function useShelfSummary({ url, fetcher }: { url: string | null; fetcher?: typeof fetch }): ShelfSummaryState {
+export function useShelfSummary({ url }: { url: string | null }): ShelfSummaryState {
   const [summary, setSummary] = useState<ShelfSummary | null>(null)
   const [error, setError] = useState(false)
   const controller = useRef<AbortController | null>(null)
@@ -22,7 +22,7 @@ export function useShelfSummary({ url, fetcher }: { url: string | null; fetcher?
       const own = new AbortController()
       controller.current = own
       try {
-        const next = await fetchShelfSummary(target, { signal: own.signal, fetcher })
+        const next = await fetchShelfSummary(target, { signal: own.signal })
         if (controller.current !== own) return
         setSummary(next)
         setError(false)
@@ -31,7 +31,7 @@ export function useShelfSummary({ url, fetcher }: { url: string | null; fetcher?
         setError(true)
       }
     },
-    [fetcher]
+    []
   )
 
   useEffect(() => {

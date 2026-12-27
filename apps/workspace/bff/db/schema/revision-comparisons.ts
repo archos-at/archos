@@ -20,7 +20,7 @@ export interface PickedPoints {
   newer: [[number, number], [number, number]]
 }
 
-/** What a new revision did at an annotation that asked for a change (ADR-0215). */
+/** What a new revision did at an annotation that asked for a change (ADR-0218). */
 export interface ComparisonAnswer {
   annotationId: string
   state: 'changed_here' | 'no_change_here' | 'drawn_elsewhere' | 'not_found'
@@ -33,7 +33,7 @@ export interface ComparisonDeclared {
   lines: string[]
 }
 
-/** A page of a newer revision laid on the revision it replaces (ADR-0215). */
+/** A page of a newer revision laid on the revision it replaces (ADR-0218). */
 export const revisionComparisons = pgTable(
   'revision_comparisons',
   {

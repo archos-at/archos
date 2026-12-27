@@ -1,10 +1,11 @@
 import 'server-only'
 import { z } from 'zod'
+import { WORKSPACE_PROVIDER } from '@/lib/brand'
+import { latinize } from '@/lib/text/latinize'
 import type { KnowledgeContext } from './wire'
 
 const territorySchema = z.object({
   names: z.record(z.string(), z.string()),
-  choices: z.array(z.string()).default([]),
   aliases: z.record(z.string(), z.string()).default({}),
 })
 
@@ -17,68 +18,57 @@ export interface Jurisdiction {
   name: string
 }
 
+export interface ReleasedJurisdiction extends Jurisdiction {
+  aliases: readonly string[]
+}
+
 export type JurisdictionResolution =
   | { ok: true; jurisdiction: Jurisdiction }
   | { ok: false; reason: 'unknown' | 'ambiguous' | 'unavailable'; candidates: Jurisdiction[]; message: string }
 
-function fold(value: string): string {
-  const lowered = value.trim().toLowerCase().replaceAll('ä', 'ae').replaceAll('ö', 'oe').replaceAll('ü', 'ue').replaceAll('ß', 'ss')
-  return lowered.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[\s-]+/g, '')
+const LISTED = 16
+
+export const RELEASED_BY = `Only ${WORKSPACE_PROVIDER} releases a country’s building law to an office; nobody in the office can, its administrators neither.`
+
+export const NOTHING_RELEASED = `No country’s building law is released for this office, so no \`jurisdiction\` can be read. ${RELEASED_BY}`
+
+export function listedJurisdictions(items: readonly Jurisdiction[]): string {
+  return `${items.slice(0, LISTED).map((item) => item.name).join(', ')}${items.length > LISTED ? ', …' : ''}`
 }
 
-function territories(context: KnowledgeContext): Jurisdiction[] {
-  const found = new Map<string, Jurisdiction>()
+function fold(value: string): string {
+  return latinize(value).toLowerCase().replace(/[\s-]+/g, '')
+}
+
+function spellings(released: readonly ReleasedJurisdiction[], context: KnowledgeContext): Map<string, Set<string>> {
+  const byId = new Map(released.map((item) => [item.territoryId, new Set([item.territoryId, item.name, ...item.aliases].map(fold))]))
+  const byName = new Map(released.map((item) => [fold(item.name), item.territoryId]))
   for (const source of context.sources ?? []) {
     const parsed = sourceSchema.safeParse(source.config)
     const territory = parsed.success ? parsed.data.lookup?.territory : undefined
     if (!territory) continue
-    const byName = new Map(Object.entries(territory.names).map(([id, name]) => [fold(name), id]))
-    for (const [territoryId, name] of Object.entries(territory.names)) found.set(territoryId, { territoryId, name })
-    for (const choice of territory.choices) {
-      const territoryId = byName.get(fold(choice))
-      if (territoryId && !found.has(territoryId)) found.set(territoryId, { territoryId, name: choice })
-    }
+    for (const [territoryId, name] of Object.entries(territory.names)) byId.get(territoryId)?.add(fold(name))
     for (const [alias, choice] of Object.entries(territory.aliases)) {
-      if (!fold(alias)) continue
-      const territoryId = byName.get(fold(choice)) ?? (found.has(choice) ? choice : undefined)
-      if (territoryId && !found.has(territoryId)) found.set(territoryId, { territoryId, name: choice })
+      const territoryId = byId.has(choice) ? choice : byName.get(fold(choice))
+      if (territoryId && fold(alias)) byId.get(territoryId)?.add(fold(alias))
     }
   }
-  return [...found.values()]
+  return byId
 }
 
-export function resolveJurisdiction(context: KnowledgeContext, token: string): JurisdictionResolution {
-  const wanted = fold(token)
-  const available = territories(context)
+export function resolveJurisdiction(released: readonly ReleasedJurisdiction[], context: KnowledgeContext, token: string): JurisdictionResolution {
+  const available: Jurisdiction[] = released.map(({ territoryId, name }) => ({ territoryId, name }))
   if (available.length === 0) {
     return {
       ok: false,
       reason: 'unavailable',
       candidates: [],
-      message: 'The binding data carries no jurisdiction records, so an explicit jurisdiction cannot be resolved.',
+      message: NOTHING_RELEASED,
     }
   }
-  const matching = new Set<string>()
-  for (const source of context.sources ?? []) {
-    const parsed = sourceSchema.safeParse(source.config)
-    const territory = parsed.success ? parsed.data.lookup?.territory : undefined
-    if (!territory) continue
-    const byName = new Map(Object.entries(territory.names).map(([id, name]) => [fold(name), id]))
-    for (const [territoryId, name] of Object.entries(territory.names)) {
-      if (fold(territoryId) === wanted || fold(name) === wanted) matching.add(territoryId)
-    }
-    for (const [alias, choice] of Object.entries(territory.aliases)) {
-      if (fold(alias) !== wanted) continue
-      const territoryId = byName.get(fold(choice)) ?? (territory.names[choice] ? choice : undefined)
-      if (territoryId) matching.add(territoryId)
-    }
-    for (const choice of territory.choices) {
-      if (fold(choice) !== wanted) continue
-      const territoryId = byName.get(fold(choice))
-      if (territoryId) matching.add(territoryId)
-    }
-  }
-  const candidates = available.filter((item) => matching.has(item.territoryId))
+  const wanted = fold(token)
+  const known = spellings(released, context)
+  const candidates = available.filter((item) => known.get(item.territoryId)?.has(wanted))
   if (candidates.length === 1) return { ok: true, jurisdiction: candidates[0]! }
   const listed = (items: readonly Jurisdiction[]) => items.map((item) => item.name).join(', ')
   if (candidates.length > 1) {
@@ -86,13 +76,13 @@ export function resolveJurisdiction(context: KnowledgeContext, token: string): J
       ok: false,
       reason: 'ambiguous',
       candidates,
-      message: `jurisdiction '${token}' matches more than one Land: ${listed(candidates)}. Pass the full name or territory id.`,
+      message: `jurisdiction '${token}' matches more than one territory: ${listed(candidates)}. Pass the full name or territory id.`,
     }
   }
   return {
     ok: false,
     reason: 'unknown',
-    candidates: available.slice(0, 16),
-    message: `jurisdiction '${token}' is not a Land in the binding data. Valid: ${listed(available.slice(0, 16))}${available.length > 16 ? ', …' : ''}.`,
+    candidates: available.slice(0, LISTED),
+    message: `jurisdiction '${token}' is not a released territory. Valid: ${listedJurisdictions(available)}.`,
   }
 }

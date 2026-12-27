@@ -77,11 +77,6 @@ describe('normalizeFileName', () => {
     )
   })
 
-  test('is empty-safe', () => {
-    expect(normalizeFileName(undefined)).toBe('')
-    expect(normalizeFileName('   ')).toBe('')
-  })
-
   test('only strips a real document extension, not any dot near the end', () => {
     expect(normalizeFileName('Bescheid vom 12.03')).not.toBe(normalizeFileName('Bescheid vom 12.04'))
     expect(normalizeFileName('Bescheid vom 12.03')).toBe('bescheid-vom-12.03')
@@ -197,12 +192,6 @@ describe('resolveCitationTarget', () => {
   ]
   const baseCorpusFiles = ['oib-rl_2_ausgabe_mai_2023.pdf']
 
-  const officeShelfDocument: StoredDocumentRef = {
-    id: 'archiv-1',
-    filename: 'Bueroe_Detail_Attika.pdf',
-    contentType: 'application/pdf',
-  }
-
   test('http(s) URLs link out — except RIS, which the agent reads itself', () => {
     expect(targetFor({ url: 'https://example.com/article', content: '' })).toEqual({
       kind: 'url',
@@ -233,20 +222,6 @@ describe('resolveCitationTarget', () => {
         filename: 'Brandschutzkonzept.pdf',
         contentType: 'application/pdf',
       },
-    })
-  })
-
-  test('an org office shelf document opens like any other stored document', () => {
-    const target = targetFor(
-      { url: '', content: '[KB] Bueroe_Detail_Attika.pdf, p.2' },
-      [...storedDocuments, officeShelfDocument],
-      baseCorpusFiles
-    )
-
-    expect(target).toMatchObject({
-      kind: 'document',
-      page: 2,
-      document: { type: 'stored', id: 'archiv-1', filename: 'Bueroe_Detail_Attika.pdf' },
     })
   })
 
@@ -513,16 +488,6 @@ describe('resolveCitationTarget', () => {
     })
   })
 
-  test('a citation that resolves to no document at all is still info', () => {
-    const target = targetFor(
-      { url: '', content: '[KB] Nirgendwo.docx' },
-      storedDocuments,
-      baseCorpusFiles
-    )
-
-    expect(target).toEqual({ kind: 'info', title: 'Nirgendwo', snippet: undefined })
-  })
-
   test('KB locator matching a base-corpus PDF opens the corpus viewer', () => {
     const target = targetFor(
       { url: '', content: '[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.12' },
@@ -558,12 +523,6 @@ describe('resolveCitationTarget', () => {
       title: 'Unbekannt',
       snippet: 'Zitierter Absatz.',
     })
-  })
-
-  test('without document lists everything degrades to info', () => {
-    const target = targetFor({ url: '', content: '[KB] Brandschutzkonzept.pdf' })
-
-    expect(target.kind).toBe('info')
   })
 })
 

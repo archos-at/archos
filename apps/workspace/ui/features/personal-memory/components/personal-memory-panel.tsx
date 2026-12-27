@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Brain, Lock, Pencil, Pin, PinOff, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { Arrival } from '@/components/motion/height-arrival'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import {
   addPersonalMemoryNote,
@@ -283,7 +284,7 @@ export function PersonalMemoryPanel(): JSX.Element {
   return (
     <section className="min-w-0 space-y-4" data-testid="personal-memory-panel">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <FactLine icon={Lock} tone="default" className="min-w-0 flex-1 basis-56 text-sm" testId="personal-memory-audience">
+        <FactLine icon={Lock} tone="default" className="min-w-0 flex-1 basis-56 text-sm phone:basis-full" testId="personal-memory-audience">
           {t('audience')}
         </FactLine>
         <Button
@@ -300,63 +301,65 @@ export function PersonalMemoryPanel(): JSX.Element {
         </Button>
       </div>
 
-      {adding && (
-        <RaisedCard className="animate-in fade-in-0 duration-base ease-out motion-reduce:animate-none">
-          <RaisedCardBody className="space-y-3 p-4">
-            <Field>
-              <FieldLabel htmlFor="personal-memory-add-kind">{t('kindLabel')}</FieldLabel>
-              <Select value={addKind} onValueChange={(value) => setAddKind(value as PersonalMemoryKind)}>
-                <SelectTrigger id="personal-memory-add-kind" className="w-52">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {PERSONAL_MEMORY_KINDS.map((kind) => (
-                    <SelectItem key={kind} value={kind}>
-                      {kindLabels.kind(kind)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="personal-memory-add-content">{t('contentLabel')}</FieldLabel>
-              <Textarea
-                id="personal-memory-add-content"
-                value={addContent}
-                onChange={(event) => setAddContent(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') {
-                    event.preventDefault()
-                    closeAdd()
-                  }
-                }}
-                placeholder={t('addPlaceholder')}
-                maxLength={PERSONAL_MEMORY_MAX_CONTENT_CHARS}
-                rows={2}
-                autoFocus
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="personal-memory-add-topic">{topicCopy('filterLabel')}</FieldLabel>
-              <TopicPicker
-                id="personal-memory-add-topic"
-                topics={topicNames}
-                value={addTopic}
-                onChange={setAddTopic}
-                disabled={addBusy}
-              />
-            </Field>
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={closeAdd} disabled={addBusy}>
-                {t('cancel')}
-              </Button>
-              <Button size="sm" onClick={() => void submitAdd()} disabled={addBusy || addContent.trim().length === 0} data-attr="memory-personal-add-save">
-                {t('addSubmit')}
-              </Button>
-            </div>
-          </RaisedCardBody>
-        </RaisedCard>
-      )}
+      <Arrival>
+        {adding && (
+          <RaisedCard>
+            <RaisedCardBody className="space-y-3 p-4">
+              <Field>
+                <FieldLabel htmlFor="personal-memory-add-kind">{t('kindLabel')}</FieldLabel>
+                <Select value={addKind} onValueChange={(value) => setAddKind(value as PersonalMemoryKind)}>
+                  <SelectTrigger id="personal-memory-add-kind" className="w-52">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PERSONAL_MEMORY_KINDS.map((kind) => (
+                      <SelectItem key={kind} value={kind}>
+                        {kindLabels.kind(kind)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="personal-memory-add-content">{t('contentLabel')}</FieldLabel>
+                <Textarea
+                  id="personal-memory-add-content"
+                  value={addContent}
+                  onChange={(event) => setAddContent(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      event.preventDefault()
+                      closeAdd()
+                    }
+                  }}
+                  placeholder={t('addPlaceholder')}
+                  maxLength={PERSONAL_MEMORY_MAX_CONTENT_CHARS}
+                  rows={2}
+                  autoFocus
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="personal-memory-add-topic">{topicCopy('filterLabel')}</FieldLabel>
+                <TopicPicker
+                  id="personal-memory-add-topic"
+                  topics={topicNames}
+                  value={addTopic}
+                  onChange={setAddTopic}
+                  disabled={addBusy}
+                />
+              </Field>
+              <div className="flex justify-end gap-2">
+                <Button variant="ghost" size="sm" onClick={closeAdd} disabled={addBusy}>
+                  {t('cancel')}
+                </Button>
+                <Button size="sm" onClick={() => void submitAdd()} disabled={addBusy || addContent.trim().length === 0} data-attr="memory-personal-add-save">
+                  {t('addSubmit')}
+                </Button>
+              </div>
+            </RaisedCardBody>
+          </RaisedCard>
+        )}
+      </Arrival>
 
       {loadFailed && (
         <LoadError

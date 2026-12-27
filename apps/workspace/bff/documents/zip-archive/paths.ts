@@ -1,5 +1,5 @@
 import { deliveredFilename } from '../agent-namespace'
-import { documentDisplayName } from '../display-name'
+import { documentDisplayName, documentTitle } from '../display-name'
 import { documentNameMatchKey } from '../name-match'
 import { nextFreeDocumentName } from '../next-free-name'
 
@@ -15,12 +15,14 @@ export interface ZipDocument {
   displayName: string | null
   folderId: string | null
   fileSize: number | null
+  isPage: boolean
 }
 
 export interface ZipEntry {
   documentId: string
   path: string
   size: number
+  isPage: boolean
 }
 
 export interface ZipLayout {
@@ -51,6 +53,11 @@ function commonPrefix(chains: readonly ZipFolder[][]): number {
     if (chains.some((chain) => chain[index].id !== chains[0][index].id)) return index
   }
   return length
+}
+
+const nameInArchive = ({ filename, displayName, isPage }: ZipDocument): string => {
+  const named = { filename: deliveredFilename(filename), displayName }
+  return isPage ? `${zipSegment(documentTitle(named))}.pdf` : zipSegment(documentDisplayName(named))
 }
 
 class Directory {
@@ -94,8 +101,8 @@ function layout(
   for (const folder of extraFolders) folderPath(folderChain(folder.id, folders))
   const entries = documents.map((document) => {
     const path = folderPath(folderChain(document.folderId, folders))
-    const name = dir(path).claim(zipSegment(documentDisplayName({ filename: deliveredFilename(document.filename), displayName: document.displayName })))
-    return { documentId: document.id, path: path ? `${path}/${name}` : name, size: Math.max(0, document.fileSize ?? 0) }
+    const name = dir(path).claim(nameInArchive(document))
+    return { documentId: document.id, path: path ? `${path}/${name}` : name, size: Math.max(0, document.fileSize ?? 0), isPage: document.isPage }
   })
   const directories = [...new Set([...(root ? [root] : []), ...pathOf.values()])].sort()
   return { entries, directories }

@@ -43,7 +43,7 @@ export async function asProblem<T>(run: () => Promise<T>): Promise<T | Response>
   try {
     return await run()
   } catch (error) {
-    if (error instanceof ApiError) return problemResponse(error)
+    if (error instanceof ApiError && error.status < 500) return problemResponse(error)
     throw error
   }
 }

@@ -34,7 +34,9 @@ function storedProfile(profile: unknown) {
 }
 
 describe('findProjectProfile', () => {
-  beforeEach(() => vi.mocked(getDb).mockReset())
+  beforeEach(() => {
+    vi.mocked(getDb).mockReset()
+  })
 
   it('turns the never-saved default into an empty profile with the implicit first building', async () => {
     const profile = await storedProfile({})
@@ -65,7 +67,9 @@ describe('findProjectProfile', () => {
 })
 
 describe('findProjectInOrg', () => {
-  beforeEach(() => vi.mocked(getDb).mockReset())
+  beforeEach(() => {
+    vi.mocked(getDb).mockReset()
+  })
 
   it('hands out a never-saved profile as one every reader can use, like findProjectProfile', async () => {
     vi.mocked(getDb).mockReturnValue(asDb(dbReturning([{ id: 'proj-1', profile: {} }]) as Record<string, unknown>))

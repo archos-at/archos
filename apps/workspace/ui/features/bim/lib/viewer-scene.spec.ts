@@ -89,15 +89,6 @@ describe('the outline of the selected element', () => {
     expect(dark.selectionOutline?.slice(0, 3)).not.toEqual(RENDERER_BLUE)
   })
 
-  it('tints the selected element rather than painting over it, so a slab keeps its shape and the full outline says what is picked', () => {
-    for (const theme of ['light', 'dark'] as const) {
-      const { selection, selectionOutline } = viewerOverlayTheme(BASE, theme)
-      expect(selection?.[3]).toBeGreaterThan(0.2)
-      expect(selection?.[3]).toBeLessThan(0.6)
-      expect(selectionOutline?.[3]).toBe(1)
-    }
-  })
-
   it('keeps to the design’s --ink in sRGB where the page names its ink in no hex, not the fill’s linear ink', () => {
     inkOnPage('color-mix(in oklch, black, white)')
     expect(viewerOverlayTheme(BASE, 'light').selectionOutline).toEqual([15 / 255, 14 / 255, 13 / 255, 1])

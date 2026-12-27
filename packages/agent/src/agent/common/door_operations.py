@@ -211,12 +211,6 @@ def tool_calls_by_id(messages: Iterable[Any]) -> dict[str, dict[str, Any]]:
     return {str(call["id"]): call for call in calls if isinstance(call, dict) and call.get("id")}
 
 
-def handle_of_message(message: Any, calls: dict[str, dict[str, Any]]) -> str:
-    name = getattr(message, "name", "") or ""
-    call = calls.get(str(getattr(message, "tool_call_id", "") or ""))
-    return handle_of(name, call.get("args") if call else None)
-
-
 def source_of_message(message: Any, calls: dict[str, dict[str, Any]]) -> tuple[bool, str | None]:
     call = calls.get(str(getattr(message, "tool_call_id", "") or ""))
     member = door_member_of(getattr(message, "name", "") or "", call.get("args") if call else None)

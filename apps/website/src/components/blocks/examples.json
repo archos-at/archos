@@ -1,0 +1,108 @@
+[
+  {
+    "blockType": "chart",
+    "form": "bar",
+    "title": "In der Ausführung entstehen die meisten Planstände.",
+    "caption": "Planstände je Leistungsphase in zwei Projekten.",
+    "table": "Leistungsphase; Wohnbau Seestadt; Schule Floridsdorf\nVorentwurf; 4; 3\nEntwurf; 6; 5\nEinreichung; 3; 4\nAusführung; 11; 9",
+    "source": "Projektablage, Stand 30.09.2026"
+  },
+  {
+    "blockType": "keyFigures",
+    "items": [
+      {
+        "value": "3",
+        "label": "Änderungen im Inneren",
+        "source": "Planvergleich Rev. C mit Rev. D, Modul 1:25"
+      },
+      {
+        "value": "0",
+        "label": "Änderungen an Tragwerk und Fassade",
+        "source": "Planvergleich Rev. C mit Rev. D, Modul 1:25"
+      },
+      {
+        "value": "10",
+        "label": "Protokolle und Mails gelesen",
+        "source": "Projektablage, Stand 25.09."
+      }
+    ]
+  },
+  {
+    "blockType": "compare",
+    "before": {
+      "src": "https://cms.example.org/api/media/file/plan-rev-c.webp",
+      "width": 2400,
+      "height": 1500,
+      "alt": "Grundriss des Wohnmoduls, Rev. C."
+    },
+    "after": {
+      "src": "https://cms.example.org/api/media/file/plan-rev-d.webp",
+      "width": 2400,
+      "height": 1500,
+      "alt": "Derselbe Grundriss in Rev. D, mit Einbauschrank am Eingang."
+    },
+    "beforeLabel": "Rev. C, 12.09.",
+    "afterLabel": "Rev. D, 25.09.",
+    "caption": "Wohnmodul im Grundriss, Rev. C vom 12.09. und Rev. D vom 25.09."
+  },
+  {
+    "blockType": "annotatedImage",
+    "image": {
+      "src": "https://cms.example.org/api/media/file/plan-rev-d.webp",
+      "width": 2400,
+      "height": 1500,
+      "alt": "Grundriss des Wohnmoduls in Rev. D mit drei Markierungen."
+    },
+    "markers": [
+      {
+        "x": 22.5,
+        "y": 26,
+        "title": "Arbeitsplatz in die Küchenzeile integriert",
+        "text": "Wunsch der Bauherrschaft, Protokoll Nr. 12."
+      },
+      {
+        "x": 80.3,
+        "y": 74,
+        "title": "Einbauschrank am Eingang ergänzt"
+      }
+    ],
+    "caption": "Was sich in Rev. D geändert hat."
+  },
+  {
+    "blockType": "legalSource",
+    "title": "OIB-Richtlinie 3",
+    "section": "Punkt 11.2.1",
+    "version": "Ausgabe Mai 2023",
+    "issuer": "Österreichisches Institut für Bautechnik",
+    "excerpt": "Die lichte Raumhöhe von Aufenthaltsräumen muss mindestens 2,50 m betragen.",
+    "excerptLang": "de",
+    "url": "https://www.oib.or.at/"
+  },
+  {
+    "blockType": "qaExcerpt",
+    "question": "Ist der Aufgang als Fluchtweg breit genug?",
+    "asker": "Projektleiterin, Wohnbau in Wien",
+    "answer": "**Ja, bis auf eine Stelle.** Im Grundriss 1:100 ist der Aufgang mit 1,30 m eingetragen.",
+    "sources": [
+      {
+        "kind": "project",
+        "title": "Brandschutzkonzept",
+        "detail": "Punkt 4.2"
+      },
+      {
+        "kind": "building_law",
+        "title": "OIB-Richtlinie 2",
+        "detail": "Punkt 5"
+      }
+    ],
+    "sourceCount": 7
+  },
+  {
+    "blockType": "keyTakeaways",
+    "items": [
+      "Rev. D ändert drei Dinge im Inneren des Moduls.",
+      "Tragwerk, Fassade und Modultrennwände sind gleich geblieben.",
+      "Jede Änderung geht auf ein Protokoll, eine Mail oder das Raumprogramm zurück."
+    ]
+  }
+]

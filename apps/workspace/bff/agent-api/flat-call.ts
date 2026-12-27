@@ -1,6 +1,6 @@
 import type { OperationInput } from './dispatch'
-import { type FlatField, flatFieldsOf, laidFlat } from './flat-input'
-import { isObject } from './input-fields'
+import { type FlatField, PROJECT_ID, flatFieldsOf, laidFlat } from './flat-input'
+import { isRecord } from './json-record'
 import {
   type AgentOperation,
   type DoorOperation,
@@ -37,7 +37,7 @@ export function subjectOf({ op, variant }: Place): string {
 }
 
 const hidden = (route: AgentOperation, place: Place, name: string): boolean =>
-  (place.shelf === 'project' && name === 'id') ||
+  (place.shelf === 'project' && name === PROJECT_ID) ||
   (route.shelfSelector !== undefined && route.shelfSelector.in !== 'fields' && (OLD_SHELF_FIELDS as readonly string[]).includes(name))
 
 export function shownFieldsOf(route: AgentOperation, place: Place, input: OperationInput = {}): ReadonlyMap<string, FlatField> {
@@ -47,7 +47,7 @@ export function shownFieldsOf(route: AgentOperation, place: Place, input: Operat
 function withoutOldShelf(flat: Flat, route: AgentOperation): Flat {
   const { scope: _scope, projectId: _projectId, ...rest } = flat
   if (route.shelfSelector?.in !== 'fields') return rest
-  if (!isObject(flat.fields)) return flat
+  if (!isRecord(flat.fields)) return flat
   const fields = withoutOldShelf(flat.fields, { ...route, shelfSelector: { ...route.shelfSelector, in: 'body' } })
   const { fields: _fields, ...others } = flat
   return Object.keys(fields).length > 0 ? { ...others, fields } : others
@@ -61,9 +61,9 @@ export function flatFieldsGiven(route: AgentOperation, place: Place, input: Oper
     return shelf === undefined ? { fields: flat } : { shelf, fields: withoutOldShelf(flat, route) }
   }
   if (place.shelf === undefined) return { fields: flat }
-  const { id, ...fields } = flat
+  const { [PROJECT_ID]: project, ...fields } = flat
   if (place.shelf !== 'project') return { shelf: shelfArgumentOf(place.shelf), fields: flat }
-  return id === undefined ? { fields } : { shelf: String(id), fields }
+  return project === undefined ? { fields } : { shelf: String(project), fields }
 }
 
 export function doorInputOf({ op, variant }: Place, given: { shelf?: string; fields: Flat }): Flat {

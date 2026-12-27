@@ -11,8 +11,8 @@ def _load_generator():
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
     spec = importlib.util.spec_from_file_location(
-        "scripts.generate_card_schema",
-        REPO_ROOT / "scripts" / "generate_card_schema.py",
+        "scripts.generate.card_schema",
+        REPO_ROOT / "scripts" / "generate" / "card_schema.py",
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -25,5 +25,5 @@ def test_committed_schema_matches_models():
     committed = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     assert generated == committed, (
         "contracts/cards/schemas.json is out of sync with the Pydantic models. "
-        "Run `.venv/bin/python scripts/generate_card_schema.py` and commit the result."
+        "Run `.venv/bin/python scripts/generate/card_schema.py` and commit the result."
     )

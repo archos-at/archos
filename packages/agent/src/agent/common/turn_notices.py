@@ -7,17 +7,10 @@ from agent.common import turn_status
 logger = logging.getLogger(__name__)
 
 
-BUDGET_SLOT = "budget"
-
-
 INPUT_BUDGET_SLOT = "budget:input"
 
 
-REPEAT_FETCH_SLOT = "repeat"
-
-
-def emit_repeat_fetch(*, round_index: int, withheld: int) -> None:
-    turn_status.emit_technical(f"{REPEAT_FETCH_SLOT}:{round_index}", round=round_index, withheld=withheld)
+TIME_BUDGET_SLOT = "budget"
 
 
 REFUSED_SOURCE_SLOT = "refused"
@@ -46,13 +39,13 @@ def emit_input_budget_exhausted(
     )
 
 
+def emit_time_budget_exhausted(*, limit: int, spent: int, rounds: int, shape: list[str] | None = None) -> None:
+    turn_status.emit_technical(
+        TIME_BUDGET_SLOT, truncated=True, limit=limit, spent=spent, rounds=rounds, tools=list(shape) if shape else None
+    )
+
+
 DEGRADED_CARDS_GENERATION_FAILED = "cards_generation_failed"
-
-
-def emit_answer_degraded(*, agent: str, reasons: list[str]) -> None:
-    if not reasons:
-        return
-    turn_status.emit_technical("degraded", agent=agent, degraded=True, reasons=list(reasons))
 
 
 VERDICT_DROPPED_SLOT = "verdict:dropped"

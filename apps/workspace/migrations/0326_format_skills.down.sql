@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0326: the five skills back to the office-* folders 0278 seeded,
 -- execute back to its 0278 folder, on the same rows; decisions, clones, task
 -- definitions and prompt tokens move back to the old names. An edit made in

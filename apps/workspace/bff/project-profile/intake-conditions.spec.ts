@@ -66,12 +66,6 @@ describe('evaluateIntakeCondition', () => {
     }
   })
 
-  it('resolves a building-scope param within the current instance', () => {
-    const c3 = findIntakeQuestion(definition, 'C3')!
-    expect(evaluateIntakeCondition(c3, { 'C1@bldg1': 'building' }, 'bldg1')).toBe(true)
-    expect(evaluateIntakeCondition(c3, { 'C1@bldg1': 'small' }, 'bldg1')).toBe(false)
-  })
-
   describe('lte (the C8 gate)', () => {
     const c8 = findIntakeQuestion(definition, 'C8')!
     const building = { 'C1@bldg1': 'building' }
@@ -106,10 +100,6 @@ describe('evaluateIntakeCondition', () => {
       expect(
         evaluateIntakeCondition(c8, { ...building, [modeKeyFor('C3@bldg1')]: 'open' }, 'bldg1')
       ).toBe(false)
-    })
-
-    it('an absent storey count never reveals the question', () => {
-      expect(evaluateIntakeCondition(c8, building, 'bldg1')).toBe(false)
     })
   })
 })

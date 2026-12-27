@@ -32,6 +32,7 @@ export const intakeProjectStep = {
     saved: 'Saved.',
     saveFailed: 'That did not work. Please try again.',
     addressOnlySaved: 'The address was saved, the rest was not. Please try again.',
+    emptiedKept: 'An empty field does not delete what is stored. It was kept.',
   },
   stage: {
     label: 'Stage',
@@ -110,6 +111,7 @@ export const intakeProjectStep = {
     saving: 'Saving …',
     cancel: 'Cancel',
     addedColleague: '{name} is now in the project.',
+    functionNotSaved: '{name} was added to the project, but the function was not saved.',
     addedExternal: '{name} is now among the people.',
     saved: 'Saved.',
     roleChanged: '{name} is now {role}.',

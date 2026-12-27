@@ -9,13 +9,14 @@ import { documents } from '@/lib/db/schema/documents'
 import { projectFolders } from '@/lib/db/schema/project-folders'
 import { withTenant } from '@/lib/db/tenant-context'
 import { officeShelfHiddenFolderIds } from '@/lib/office-shelf/folder-service'
+import { isPage } from '@/lib/pages/page-document'
 import { memberReader } from '../document-reader'
 import { requirePersonalShelfDoor } from '../personal-shelf-door'
 import { outsideHiddenFolders } from '../repository/list'
 import { OFFICE_SHELF, personalShelf, projectShelf, shelfDocumentWhere, shelfFolderWhere, type DocumentShelf } from '../shelf'
 import { documentVisibleTo } from '../visibility'
 import { folderLayout, selectionLayout, subtreeOf, zipSegment, type ZipDocument, type ZipFolder, type ZipLayout } from './paths'
-import { ZIP_MAX_BYTES, ZIP_MAX_FILES, type ZipRefusal, type ZipRequest } from './zip-request'
+import { ZIP_MAX_BYTES, ZIP_MAX_FILES, ZIP_MAX_PAGES, type ZipRefusal, type ZipRequest } from './zip-request'
 
 export interface ZipPlan extends ZipLayout {
   name: string
@@ -27,6 +28,7 @@ export class ZipRefusedError extends ApiError {
     super(reason === 'nothing-to-download' ? 422 : 413, 'ZIP_REFUSED', message, {
       reason,
       maxFiles: ZIP_MAX_FILES,
+      maxPages: ZIP_MAX_PAGES,
       maxBytes: ZIP_MAX_BYTES,
     })
   }
@@ -70,7 +72,7 @@ async function readDocuments(
 ): Promise<ZipDocument[]> {
   const { organizationId } = session
   const within = 'documentIds' in narrowed ? inArray(documents.id, [...narrowed.documentIds]) : inArray(documents.folderId, [...narrowed.folderIds])
-  return withTenant({ organizationId }, () =>
+  const rows = await withTenant({ organizationId }, () =>
     getDb()
       .select({
         id: documents.id,
@@ -78,6 +80,9 @@ async function readDocuments(
         displayName: documents.displayName,
         folderId: documents.folderId,
         fileSize: documents.fileSize,
+        contentType: documents.contentType,
+        authoredBy: documents.authoredBy,
+        scope: documents.scope,
       })
       .from(documents)
       .where(
@@ -93,12 +98,16 @@ async function readDocuments(
       .orderBy(asc(documents.createdAt), asc(documents.id))
       .limit(ZIP_MAX_FILES + 1)
   )
+  return rows.map((row) => ({ ...row, isPage: isPage(row) }))
 }
 
-function checkedPlan(name: string, layout: ZipLayout): ZipPlan {
+export function checkedPlan(name: string, layout: ZipLayout): ZipPlan {
   if (layout.entries.length === 0) throw new ZipRefusedError('nothing-to-download', 'There is no file here to download')
   if (layout.entries.length > ZIP_MAX_FILES) {
     throw new ZipRefusedError('too-many-files', `A ZIP holds at most ${ZIP_MAX_FILES} files`)
+  }
+  if (layout.entries.filter((entry) => entry.isPage).length > ZIP_MAX_PAGES) {
+    throw new ZipRefusedError('too-many-pages', `A ZIP holds at most ${ZIP_MAX_PAGES} pages, each drawn as a PDF`)
   }
   const bytes = layout.entries.reduce((sum, entry) => sum + entry.size, 0)
   if (bytes > ZIP_MAX_BYTES) throw new ZipRefusedError('too-large', `A ZIP holds at most ${ZIP_MAX_BYTES} bytes`)

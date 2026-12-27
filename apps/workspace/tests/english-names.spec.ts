@@ -3,25 +3,26 @@
  */
 
 import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript-api'
 import { describe, expect, it } from 'vitest'
-import { germanIdentifierWords as germanWords } from '@/test-utils/german-words'
+import { germanIdentifierWords as germanWords, mayHoldAGermanIdentifier } from '@/test-utils/german-words'
 
 const UI_ROOT = path.resolve(__dirname, '..')
 const BASELINE_PATH = path.join(UI_ROOT, 'english-names-baseline.json')
 
 function sourceFiles(): string[] {
-  const listed = execFileSync('git', ['ls-files', '*.ts', '*.tsx', '*.mts', '*.mjs', '*.js'], {
+  const listed = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '*.ts', '*.tsx', '*.mts', '*.mjs', '*.js'], {
     cwd: UI_ROOT,
     encoding: 'utf8',
   })
-  return listed.split('\n').filter((file) => file && !file.startsWith('public/'))
+  return listed.split('\n').filter((file) => file && !file.startsWith('public/') && existsSync(path.join(UI_ROOT, file)))
 }
 
 function countIn(file: string): number {
   const text = readFileSync(path.join(UI_ROOT, file), 'utf8')
+  if (!mayHoldAGermanIdentifier(text)) return 0
   const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : file.endsWith('.ts') || file.endsWith('.mts') ? ts.ScriptKind.TS : ts.ScriptKind.JS
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, kind)
   let count = 0

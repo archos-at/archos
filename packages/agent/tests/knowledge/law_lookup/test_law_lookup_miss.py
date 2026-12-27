@@ -21,6 +21,17 @@ async def test_nothing_matched_says_what_was_searched_and_a_concrete_retry():
     assert "Retry once" in output
 
 
+async def test_a_number_the_source_cannot_place_is_searched_as_a_title_and_reads_no_other_law():
+    portal = xa.Portal.with_codes()
+    other = xa.search_answer(xa.hit("XAN40000009", "Visa Agreement", whole_law=xa.CODE_URL))
+    portal.answer = lambda params: xa.search_answer() if params.get("title") else other
+    output = await _ask(portal, instrument="ZZZ40000001", provisions=["§ 63"], jurisdiction="Northmark")
+
+    assert portal.searches and all(params["title"] == "ZZZ40000001" for params in portal.searches)
+    assert portal.documents_requested == []
+    assert "Visa Agreement" not in output
+
+
 async def test_an_unresolved_province_is_the_first_thing_the_retry_asks_for():
     output = await _ask(instrument="Building Code", provisions=["§ 63"])
 
@@ -70,7 +81,7 @@ async def test_a_document_that_was_read_but_no_provision_was_addressed_returns_i
     output = await _ask(portal, catalog=[xa.catalog_entry()], instrument="Building Code")
 
     assert portal.documents_requested == [xa.CODE_URL], "the law was read; it just names nothing"
-    assert "INDEX, not evidence" in output
+    assert output.startswith("No § was asked for, so this is the table of contents (an index, not evidence).")
     assert "§ 63 — Permit application" in output
     assert "\n[" not in output, "an index is not evidence and must carry no citation key"
 
@@ -80,8 +91,27 @@ async def test_a_named_provision_the_law_does_not_have_is_a_miss_not_a_guess():
         catalog=[xa.catalog_entry()], instrument="Building Code", provisions=["§ 999"], jurisdiction="Northmark"
     )
 
-    assert "No Statutes passage answered" in output
+    assert output.startswith('"Building Code" has no § 999 in force today.')
     assert "\n[" not in output
+
+
+async def test_a_miss_lists_only_the_sections_nearest_to_the_asked_one():
+    portal = xa.Portal.with_codes()
+    portal.set_text(xa.CODE_URL, "Building Code", "\n".join(f"§ {n}. Rule {n}." for n in range(1, 60)))
+
+    output = await _ask(
+        portal, catalog=[xa.catalog_entry()], instrument="Building Code", provisions=["§ 30a"], jurisdiction="Northmark"
+    )
+
+    listed = [line for line in output.splitlines() if line.startswith("§ ")]
+    assert len(listed) == 8
+    assert any(line.startswith("§ 30 ") for line in listed)
+
+
+async def test_a_search_of_several_words_that_finds_nothing_says_every_word_must_stand_in_the_provision():
+    output = await _ask(query="parking obligation bicycles", jurisdiction="Southmark")
+
+    assert "matches a provision only when it holds every word" in output
 
 
 @pytest.mark.parametrize(

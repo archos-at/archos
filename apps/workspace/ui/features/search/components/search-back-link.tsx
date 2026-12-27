@@ -22,5 +22,5 @@ export function SearchBackLink({ className }: { className?: string }): JSX.Eleme
   }, [back])
   const label = useReturnLabel(target ?? (back ? { path: back } : null), tCommon('actions.back'))
   if (!back) return null
-  return <BackControl href={back} label={label} className={className} testId="search-back" />
+  return <BackControl href={back} label={label} className={className} quiet testId="search-back" />
 }

@@ -85,20 +85,7 @@ export const RULESET_PAYLOAD_SCHEMAS = [
 ] as const
 export type RulesetPayloadSchema = (typeof RULESET_PAYLOAD_SCHEMAS)[number]
 
-export const SETUP_RECORD_PURPOSES = {
-  'fact_definitions.v1': 'fact_definitions',
-  'fact_sources.v1': 'fact_sources',
-} as const satisfies Partial<Record<RulesetPayloadSchema, RulesetPurpose>>
-
-export const RECORD_SCHEMA_PURPOSES = {
-  ...SETUP_RECORD_PURPOSES,
-  'advice_policy.v1': 'advice_policy',
-  'terminology.v1': 'terminology',
-  'citation_style.v1': 'citation_style',
-} as const satisfies Partial<Record<RulesetPayloadSchema, RulesetPurpose>>
-
 export const ADVICE_MODES = ['assert', 'hedge', 'decline'] as const
-export type AdviceMode = (typeof ADVICE_MODES)[number]
 
 export const ADVICE_TOPICS = [
   'provision_application',
@@ -108,15 +95,12 @@ export const ADVICE_TOPICS = [
   'contract_drafting',
   'representation',
 ] as const
-export type AdviceTopic = (typeof ADVICE_TOPICS)[number]
 
 export const SETUP_DETERMINANTS = ['plot', 'zoning', 'heritage', 'hazards', 'noise'] as const
 export type SetupDeterminant = (typeof SETUP_DETERMINANTS)[number]
 
 export const FACT_TYPES = ['number', 'boolean', 'code', 'codes', 'date'] as const
 export type FactType = (typeof FACT_TYPES)[number]
-
-export const OFFICE_RECORD_TYPES = ['work', 'edition', 'manifestation', 'ruleset'] as const satisfies readonly KnowledgeRecordType[]
 
 export const TERRITORY_KINDS = ['union', 'country', 'state', 'district', 'municipality', 'city_district'] as const
 export type TerritoryKind = (typeof TERRITORY_KINDS)[number]

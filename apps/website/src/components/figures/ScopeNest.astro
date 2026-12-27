@@ -1,35 +1,44 @@
 ---
-/**
- * ScopeFigure's phone and tablet variant: one level as an HTML box holding the
- * next, so four nested frames reflow instead of shrinking. Recursive.
- */
-interface Level {
-  label: string
-  holds: string
-  visible: string
+/** One level of ScopeFigure holding the next. Recursive. */
+export interface Level {
+  label: string;
+  /** What lives at this level. */
+  holds: string;
+  /** Who can see it. */
+  visible: string;
 }
+
 interface Props {
-  levels: Level[]
-  depth?: number
+  levels: Level[];
 }
-const { levels, depth = 0 } = Astro.props
-const level = levels[depth]
-const last = depth === levels.length - 1
+const {
+  levels: [level, ...inner],
+} = Astro.props;
 ---
 
 {
   level && (
-    <div class:list={['fpm-box', last ? 'fpm-box--tint' : depth > 0 && 'fpm-box--soft']}>
-      <div class="fpm-head">
-        <span class="fpm-label">{level.label}</span>
-        <span class="fpm-accent">{level.visible}</span>
+    <div class:list={['nest', inner.length === 0 && 'nest--inner']}>
+      <div class="nest-head">
+        <p class="nest-label">{level.label}</p>
+        <p class="nest-visible">{level.visible}</p>
+        <p class="nest-holds">{level.holds}</p>
       </div>
-      <span class="fpm-sub">{level.holds}</span>
-      {!last && (
-        <div style="margin-top: 10px">
-          <Astro.self levels={levels} depth={depth + 1} />
-        </div>
-      )}
+      <Astro.self levels={inner} />
     </div>
   )
 }
+
+<style>
+  .nest { position: relative; padding: var(--pad); border: var(--stroke-hairline) solid var(--ink); }
+  .nest p { margin: 0; }
+  .nest-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-4); }
+  .nest-label { font: var(--text-body); color: var(--ink); }
+  .nest-visible { font: var(--text-small); line-height: 24px; color: var(--ink); text-align: right; }
+  .nest-holds { grid-column: 1 / -1; font: var(--text-small); color: var(--ink-muted); text-wrap: pretty; }
+  .nest > .nest { margin-top: var(--space-4); }
+  .nest--inner { padding-bottom: var(--space-12); background: var(--surface-sunken); }
+  /* The question: a point in the innermost level and an arrow out through every border. */
+  .nest--inner::before { content: ''; position: absolute; left: 0; bottom: calc(-1 * (var(--levels) - 1) * var(--step) - var(--way)); width: var(--stroke-hairline); height: calc((var(--levels) - 1) * var(--step) + var(--way) + var(--space-6)); background: var(--ink); transform: translateX(var(--pad)); }
+  .nest--inner::after { content: ''; position: absolute; left: 0; bottom: var(--space-6); box-sizing: border-box; width: 9px; height: 9px; border: var(--stroke-hairline) solid var(--ink); border-radius: 50%; background: var(--surface); transform: translate(calc(var(--pad) - 4px), 50%); }
+</style>

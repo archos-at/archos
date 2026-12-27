@@ -3,7 +3,7 @@ import { and, asc, count, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbExecutor } from '@/lib/db/executor'
 import { annotationPhotos, type AnnotationPhotoRow, type NewAnnotationPhotoRow } from '@/lib/db/schema/annotation-photos'
-import { documentAnnotations } from '@/lib/db/schema/document-annotations'
+import { annotationItemColumns, annotationItems, type DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
 import { withTenant } from '@/lib/db/tenant-context'
 
 export class TooManyDraftsError extends Error {}
@@ -96,22 +96,22 @@ export async function listMessagePhotos(organizationId: string, annotationIds: r
 
 export interface PhotoWithItem {
   photo: AnnotationPhotoRow
-  /** Who outside the office may see the annotation the photo belongs to; null while the photo is a draft. */
-  sharedWith: string[] | null
+  /** The annotation the photo was sent with; null while the photo is a draft. */
+  item: DocumentAnnotationRow | null
 }
 
 export async function findPhotoWithItem(organizationId: string, documentId: string, photoId: string): Promise<PhotoWithItem | null> {
   const db = getDb()
   const [row] = await withTenant({ organizationId }, () =>
     db
-      .select({ photo: annotationPhotos, sharedWith: documentAnnotations.sharedWith })
+      .select({ photo: annotationPhotos, item: annotationItemColumns })
       .from(annotationPhotos)
       .leftJoin(
-        documentAnnotations,
+        annotationItems,
         and(
-          eq(documentAnnotations.id, annotationPhotos.annotationId),
-          eq(documentAnnotations.organizationId, annotationPhotos.organizationId),
-          eq(documentAnnotations.documentId, annotationPhotos.documentId)
+          eq(annotationItems.id, annotationPhotos.annotationId),
+          eq(annotationItems.organizationId, annotationPhotos.organizationId),
+          eq(annotationItems.documentId, annotationPhotos.documentId)
         )
       )
       .where(
@@ -123,8 +123,7 @@ export async function findPhotoWithItem(organizationId: string, documentId: stri
       )
       .limit(1)
   )
-  if (!row) return null
-  return { photo: row.photo, sharedWith: row.photo.annotationId === null ? null : (row.sharedWith ?? []) }
+  return row ?? null
 }
 
 export async function deleteOwnPhoto(

@@ -49,7 +49,14 @@ describe('ensureDocumentThread', () => {
       subjectResourceType: 'document',
       subjectResourceId: 'doc_1',
       startedInPersonal: false,
+      startedByAgent: false,
     })
+  })
+
+  it('records that a wake started the thread, not the person (KAN-91)', async () => {
+    await ensureDocumentThread(SESSION, DOC, { startedByAgent: true })
+
+    expect(insertConversation).toHaveBeenCalledWith(expect.objectContaining({ createdBy: 'user_anna', startedByAgent: true }))
   })
 
   it('starts a thread on a document of the person’s own shelf in Persönlich, so it is listed there', async () => {
@@ -70,7 +77,7 @@ describe('ensureDocumentThread', () => {
     vi.mocked(insertConversation).mockResolvedValue(null)
     vi.mocked(findConversationInOrg).mockResolvedValue({ id: ID, createdBy: 'user_anna', deletedAt: null } as Conversation)
 
-    await expect(ensureDocumentThread(SESSION, DOC, 'Grundriss · Prüfansicht')).resolves.toBe(ID)
+    await expect(ensureDocumentThread(SESSION, DOC, { title: 'Grundriss · Prüfansicht' })).resolves.toBe(ID)
   })
 
   it('never hands out a row that is not the person’s, and waits out one being deleted', async () => {

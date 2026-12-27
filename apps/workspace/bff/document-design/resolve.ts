@@ -13,11 +13,7 @@ export interface DesignSystemScope {
 
 export type DesignSystemLookup = (scope: DesignSystemScope) => Promise<DesignFolder | null>
 
-export type DesignSystemById = (organizationId: string, id: string) => Promise<DesignFolder | null>
-
 export const PROJECT_THEN_ORGANIZATION: readonly DesignSystemLookup[] = [projectDesignSystem, officeDesignSystem]
-
-export const OFFICE_SYSTEMS_BY_ID: readonly DesignSystemById[] = [storedDesignSystemById]
 
 const UNPLACED_LOCALE = HOME_COUNTRY_LOCALES.AT
 
@@ -55,15 +51,7 @@ export async function resolveDesignSystem(
   return served(await resolveLocalisedDesignSystem(scope, narrower))
 }
 
-export async function findDesignSystem(
-  organizationId: string,
-  id: string,
-  byId: readonly DesignSystemById[] = OFFICE_SYSTEMS_BY_ID,
-): Promise<LocalisedDesignSystem | null> {
-  let folder: DesignFolder | null = id === PLATFORM_DEFAULT_ID ? await platformDesignSystem() : null
-  for (const lookup of byId) {
-    if (folder) break
-    folder = await lookup(organizationId, id)
-  }
+export async function findDesignSystem(organizationId: string, id: string): Promise<LocalisedDesignSystem | null> {
+  const folder = id === PLATFORM_DEFAULT_ID ? await platformDesignSystem() : await storedDesignSystemById(organizationId, id)
   return folder ? localised(folder, await organizationLocale(organizationId)) : null
 }

@@ -51,16 +51,12 @@ const answered = async (proposed: ViewerActionCall) => {
 
 const draw = () =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <ViewerActionRow messageId="answer-1" />
     </I18nProvider>
   )
 
 describe('ViewerActionRow', () => {
-  it('draws nothing for an answer that proposed no place', () => {
-    const { container } = draw()
-    expect(container.querySelector('[data-testid="viewer-action-row"]')).toBeNull()
-  })
 
   it('says a place waits for the answer while the turn runs, and opens it on „Anzeigen“', async () => {
     setViewerActionsAuto(true)
@@ -86,6 +82,16 @@ describe('ViewerActionRow', () => {
     expect(undo).toHaveBeenCalledOnce()
     expect(useViewerActionStore.getState().entries.va_1?.status).toBe('undone')
     expect(screen.getByTestId('viewer-action-status')).toHaveTextContent('Zurückgenommen')
+  })
+
+  it('names no page of a text file, though the agent sent one', async () => {
+    setViewerActionsAuto(true)
+    const proposed = call('highlight_passage', 'va_1')
+    await answered({ ...proposed, args: { ...proposed.args, document_name: 'Baubesprechung.md' } })
+    draw()
+
+    expect(screen.getByRole('region')).toHaveTextContent('Baubesprechung.md')
+    expect(screen.getByRole('region')).not.toHaveTextContent(/S\.\s*4/)
   })
 
   it('does not claim it put the viewer back when the person had changed it', async () => {

@@ -4,6 +4,7 @@ import { replaceVersionContent, toDocumentVersionView } from '@/lib/documents/li
 import { draftWriteOf, draftWriter } from '@/lib/documents/draft-writer'
 import { readVersionContent } from '@/lib/documents/version-content'
 import { replaceContentRequestSchema } from '@/lib/documents/lifecycle-types'
+import { draftTextFromAgent } from '@/lib/pages/agent-citations'
 
 type Params = { id: string; versionId: string }
 
@@ -28,7 +29,8 @@ export const GET = apiRoute<Params>(
 export const PUT = apiRoute<Params>(
   async ({ session, params, request }) => {
     const { content, ifMatch } = await parseJsonBody(request, replaceContentRequestSchema)
-    const version = await replaceVersionContent(session, params.id, params.versionId, content, ifMatch, {
+    const text = await draftTextFromAgent(session, params.id, params.versionId, content)
+    const version = await replaceVersionContent(session, params.id, params.versionId, text, ifMatch, {
       request,
       ...draftWriteOf(await draftWriter()),
     })

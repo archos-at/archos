@@ -78,6 +78,7 @@
   --unveil-scale: 1.03;
   --font-sans: "General Sans", "General Sans Fallback", "General Sans Fallback Roboto", "General Sans Fallback DejaVu", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-logo: Switzer, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, "Liberation Mono", monospace;
   --text-display-xl: 500 72px/78px var(--font-sans);
   --text-display: 500 64px/70px var(--font-sans);
   --text-heading-1: 500 44px/50px var(--font-sans);

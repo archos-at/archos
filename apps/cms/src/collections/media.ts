@@ -28,12 +28,13 @@ export const Media: CollectionConfig = {
     adminThumbnail: 'cover-small',
   },
   fields: [
-    { name: 'alt', type: 'text', required: true, admin: { description: 'What the image shows, for the library. A post sets its own alt text per language.' } },
+    { name: 'alt', label: 'What the image shows', type: 'text', required: true, admin: { description: 'For finding it here. A post says it again in each language, for readers who cannot see the image.' } },
     {
       name: 'aiGenerated',
+      label: 'Made with AI',
       type: 'checkbox',
       defaultValue: false,
-      admin: { description: 'Made or changed by an image model. The website then marks it, as the design system requires.' },
+      admin: { description: 'An image model made or changed it. The website then marks it.' },
     },
   ],
 };

@@ -177,7 +177,7 @@ export function SchematicCardSections() {
         <DaylightIncidenceCard
           title="Belichtung – freier Lichteinfall"
           room_floor_area_m2={22}
-          glass_area={{ label: 'Lichteintrittsfläche', value: 2.6, required: 2.2, unit: 'm²', comparator: '>=', status: 'pass' }}
+          glass_area={{ label: 'Lichteintrittsfläche', value: 2.8, required: 2.64, unit: 'm²', comparator: '>=', status: 'pass' }}
           window_sill_height_m={1.0}
           window_head_height_m={2.4}
           obstruction={{ distance_m: 6, height_m: 7.5, label: 'Gegenüberliegendes Gebäude' }}

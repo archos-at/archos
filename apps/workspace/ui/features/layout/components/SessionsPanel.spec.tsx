@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
+import { PRODUCT_NAME } from '@/lib/brand'
 import { SessionsPanel } from './SessionsPanel'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
 import type { LayoutStore } from '../types'
@@ -23,8 +24,8 @@ vi.mock('@/features/chat/store', () => ({
   useChatStore: vi.fn(),
 }))
 
-vi.mock('./DeleteSessionConfirmationModal', () => ({
-  DeleteSessionConfirmationModal: ({
+vi.mock('./DeleteConfirmationModal', () => ({
+  DeleteConfirmationModal: ({
     open,
     onConfirm,
     onOpenChange,
@@ -62,12 +63,6 @@ describe('SessionsPanel', () => {
       }
       return selector ? selector(asStoreState<LayoutStore>(state)) : state
     })
-  })
-
-  test('states how many chats the project has', () => {
-    render(<SessionsPanel sessions={mockSessions} />)
-
-    expect(screen.getByText('2 chats')).toBeInTheDocument()
   })
 
   test('renders session list grouped by date', () => {
@@ -170,31 +165,7 @@ describe('SessionsPanel', () => {
     expect(screen.getByRole('button', { name: 'Chat: First Session' })).toBeInTheDocument()
   })
 
-  test('shows edit and delete icons on hover', async () => {
-    const user = userEvent.setup()
-    render(<SessionsPanel sessions={mockSessions} />)
-
-    const sessionItem = screen.getByRole('button', { name: /chat: first session/i })
-    await user.hover(sessionItem)
-
-    expect(screen.getByRole('button', { name: /rename chat/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /delete chat/i })).toBeInTheDocument()
-  })
-
   describe('a finger has no hover: rename and delete get a visible way in', () => {
-    test('every row carries a row menu that only a coarse pointer sees', () => {
-      render(<SessionsPanel sessions={mockSessions} />)
-
-      const menus = screen.getAllByTestId('session-row-menu')
-      expect(menus).toHaveLength(mockSessions.length)
-      for (const menu of menus) {
-        expect(menu.className).toContain('pointer-coarse:inline-flex')
-        expect(menu.className).toContain('hidden')
-        expect(menu.className).toContain('size-11')
-      }
-      expect(menus[0]).toHaveAccessibleName('Actions for "First Session"')
-    })
-
     test('the menu deletes through the same confirmation as the hover button', async () => {
       const user = userEvent.setup()
       render(<SessionsPanel sessions={mockSessions} />)
@@ -220,14 +191,6 @@ describe('SessionsPanel', () => {
       expect(await screen.findByRole('menuitem', { name: /delete chat/i })).toBeInTheDocument()
       expect(screen.queryByRole('menuitem', { name: /rename chat/i })).toBeNull()
     })
-  })
-
-  test('states in the footer where chats actually live: the workspace, not this browser', () => {
-    render(<SessionsPanel sessions={mockSessions} />)
-
-    expect(
-      screen.getByText(/Chats are saved to your workspace and available on any device/i)
-    ).toBeInTheDocument()
   })
 
   test('drops a stale query when the panel closes', async () => {
@@ -262,23 +225,21 @@ describe('SessionsPanel', () => {
     expect(screen.getByText('Second Session')).toBeInTheDocument()
   })
 
-  test('a chat with a finished report says so in its name', () => {
-    render(
-      <SessionsPanel
-        sessions={[
-          {
-            id: 'session-report',
-            title: 'Completed Report',
-            date: new Date(),
-            hasCompletedReport: true,
-          },
-        ]}
-      />
+  test('a name that arrives while a chat’s name field stands untouched is kept', async () => {
+    const user = userEvent.setup()
+    const onRenameSession = vi.fn()
+    const named = (title: string) => (
+      <SessionsPanel sessions={[{ id: 'session-1', title, date: today }]} onRenameSession={onRenameSession} />
     )
+    const { rerender } = render(named('Wie hoch darf'))
+    await user.click(screen.getByTestId('session-row-menu'))
+    await user.click(await screen.findByRole('menuitem', { name: 'Rename chat' }))
+    const field = await screen.findByRole('textbox', { name: 'Edit chat title' })
 
-    expect(
-      screen.getByRole('button', { name: 'Chat: Completed Report — Report ready' })
-    ).toBeInTheDocument()
+    rerender(named('Gebäudehöhe im Bauland'))
+    await user.type(field, '{Enter}')
+
+    expect(onRenameSession).not.toHaveBeenCalled()
   })
 
   test('a chat that holds a past deep research report keeps its mark and the filter that finds it', async () => {
@@ -296,15 +257,27 @@ describe('SessionsPanel', () => {
     expect(screen.getByLabelText('Filter history')).toBeInTheDocument()
   })
 
-  test('a chat the agent is working on says so in its name', () => {
-    setupChatStoreMock({ hasAnyBusySession: () => true })
-
+  test('a chat the agent started is marked, left out of „Chats“, and found under its own filter (KAN-91)', async () => {
+    const user = userEvent.setup()
     render(
-      <SessionsPanel sessions={[{ ...mockSessions[0]!, activity: 'working' as const }, mockSessions[1]!]} />
+      <SessionsPanel
+        sessions={[
+          { id: 'task', title: 'Aufgabe: Wochencheck', date: new Date(), startedByAgent: true },
+          { id: 'own', title: 'My question', date: new Date() },
+        ]}
+      />
     )
+    const chat = (name: RegExp) => screen.queryByRole('button', { name })
+    expect(within(chat(/Chat: Aufgabe/)!).getByText(`By ${PRODUCT_NAME}`)).toBeInTheDocument()
+    expect(within(chat(/Chat: My question/)!).queryByText(`By ${PRODUCT_NAME}`)).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Deep Research/ })).not.toBeInTheDocument()
 
-    expect(
-      screen.getByRole('button', { name: 'Chat: First Session — Working on this chat' })
-    ).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Chats' }))
+    await waitFor(() => expect(chat(/Chat: Aufgabe/)).not.toBeInTheDocument())
+    expect(chat(/Chat: My question/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: new RegExp(`By ${PRODUCT_NAME}`) }))
+    await waitFor(() => expect(chat(/Chat: My question/)).not.toBeInTheDocument())
+    expect(chat(/Chat: Aufgabe/)).toBeInTheDocument()
   })
 })

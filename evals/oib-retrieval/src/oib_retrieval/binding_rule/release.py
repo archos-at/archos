@@ -155,13 +155,13 @@ def applies(table: dict[str, Any], facts: dict[str, Any]) -> bool | None:
 def _interpreted(key: str, role: str) -> str | None:
     edition = _editions()[key]
     work = _works_interpreted().get(edition["workKey"])
-    current = _current_edition(work, edition["issuedOn"]) if role == "interpretation" and work else None
-    return _edition_id(current) if current else None
+    return _current_edition(work, edition["issuedOn"]) if role == "interpretation" and work else None
 
 
 def _use(key: str, role: str, verdict: bool | None) -> EditionUse:
     edition = _editions()[key]
     work = _works()[edition["workKey"]]
+    interpreted = _interpreted(key, role)
     return EditionUse(
         work_id=f"work:{edition['workKey']}",
         edition_id=_edition_id(key),
@@ -171,7 +171,7 @@ def _use(key: str, role: str, verdict: bool | None) -> EditionUse:
         designation=work.get("designation"),
         edition_label=edition.get("label"),
         scope_unsettled=verdict is None,
-        related_edition_id=_interpreted(key, role),
+        related_edition_id=_edition_id(interpreted) if interpreted else None,
         scope_terms=scope_terms(key),
     )
 
@@ -183,11 +183,11 @@ def _works() -> dict[str, dict[str, Any]]:
 def site_context(territory: str, on: date, building: dict[str, Any] | None = None) -> KnowledgeContext:
     facts = building or {}
     verdicts = {key: applies(table, facts) for key, table in scopes().items()}
-    uses = tuple(
-        _use(key, role, verdicts.get(key, True))
+    judged = [
+        (key, role, verdicts.get(_interpreted(key, role) or key, True))
         for key, role in sorted(edition_roles(territory, on).items())
-        if verdicts.get(key, True) is not False
-    )
+    ]
+    uses = tuple(_use(key, role, verdict) for key, role, verdict in judged if verdict is not False)
     return KnowledgeContext(
         gate="core",
         site_country=COUNTRY,

@@ -7,8 +7,7 @@ import { toast } from 'sonner'
 import {
   AtSign,
   BookOpen,
-  Check,
-  CircleSlash,
+    CircleSlash,
   ContactRound,
   Copy,
   ExternalLink,
@@ -18,6 +17,7 @@ import {
   Settings2,
   X,
 } from 'lucide-react'
+import { ReceiptGlyph, ReceiptWord } from '@/components/motion/swap'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { BusyButton } from '@/components/ui/busy-button'
@@ -26,13 +26,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { LoadError } from '@/components/ui/load-error'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { BentoTile } from '@/components/ui/bento'
 import { EmailAddress } from '@/components/ui/email-address'
+import { SettingsRow } from '@/components/settings/settings-rows'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useLocale, useTranslations } from '@/i18n'
 import { useTransientFlag } from '@/hooks/use-transient-flag'
 import { capturePosthog } from '@/lib/analytics/posthog'
-import { startBrowserDownload } from '@/lib/browser-download'
+import { saveBlob } from '@/lib/browser-download'
 import type { InboundMailAddressView } from '@/lib/inbound-mail/inbound-mail-wire'
 import {
   INBOUND_MAIL_ADDRESS_STATS_DAYS,
@@ -50,17 +50,14 @@ import { inboundMailPaths } from '@/lib/inbound-mail/paths'
 import { contactCard, contactCardFileName } from '../lib/vcard'
 import { useInboundMailAddress, type AddressState } from '../hooks/use-inbound-mail-address'
 import { FactLine } from './inbound-mail-atoms'
-import { AddressValue, useActiveInboundMailAddress, type AddressSurface } from '../address-value'
+import { type AddressSurface } from '../address-value'
 import { OwnDomainDkimLine } from './own-domain-dkim-line'
 import { AddressSetup, ForwardingAddresses } from './address-setup'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
 import { settingsCopy } from '@/i18n/namespaces/settings'
 
 function saveContact(address: string, projectName: string, name: string, note: string): void {
-  const blob = new Blob([contactCard({ name, address, note })], { type: 'text/vcard;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  startBrowserDownload(url, contactCardFileName(projectName))
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  saveBlob(new Blob([contactCard({ name, address, note })], { type: 'text/vcard;charset=utf-8' }), contactCardFileName(projectName))
 }
 
 function CopyAddressButton({ value, surface }: { value: string; surface: AddressSurface }): JSX.Element {
@@ -79,8 +76,10 @@ function CopyAddressButton({ value, surface }: { value: string; surface: Address
         }
         data-testid="address-copy"
       >
-        {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-        {copied ? t('address.copied') : t('address.copy')}
+        <ReceiptGlyph done={copied} checkClassName="size-4">
+          <Copy className="size-4" aria-hidden />
+        </ReceiptGlyph>
+        <ReceiptWord done={copied} word={t('address.copy')} doneWord={t('address.copied')} />
       </Button>
       <span className="sr-only" role="status" aria-live="polite">
         {copied ? t('address.copied') : ''}
@@ -211,7 +210,7 @@ export function InboundMailStartHint({ address, onDismiss }: { address: string; 
           }
           data-testid="inbound-mail-start-copy"
         >
-          {t(copied ? 'header.addressCopied' : 'header.addressCopy')}
+          <ReceiptWord done={copied} word={t('header.addressCopy')} doneWord={t('header.addressCopied')} />
         </Button>
         <span className="sr-only" role="status" aria-live="polite">
           {copied ? t('header.addressCopied') : ''}
@@ -224,10 +223,10 @@ export function InboundMailStartHint({ address, onDismiss }: { address: string; 
   )
 }
 
-export function AddressNotPostfach({ className }: { className?: string }): JSX.Element {
+export function AddressNotPostfach(): JSX.Element {
   const t = useTranslations(inboundMailCopy)
   return (
-    <p className={cn('text-muted-foreground text-xs', className)} data-testid="address-not-postfach">
+    <p className="text-muted-foreground text-xs" data-testid="address-not-postfach">
       {t('address.notPostfach')}
     </p>
   )
@@ -288,32 +287,20 @@ export function InboundMailAddressBlock({
   )
 }
 
-export interface InboundMailAddressTileProps {
+export interface InboundMailAddressRowProps {
   projectId: string
   projectName: string
-  client?: InboundMailAddressClient
+  address: string
 }
 
-export function InboundMailAddressTile({ projectId, projectName, client }: InboundMailAddressTileProps): JSX.Element | null {
+export function InboundMailAddressRow({ projectId, projectName, address }: InboundMailAddressRowProps): JSX.Element {
   const t = useTranslations(inboundMailCopy)
-  const address = useActiveInboundMailAddress(projectId, client)
-  if (!address) return null
+  const [open, setOpen] = useState(false)
   return (
-    <BentoTile
-      label={t('address.label')}
-      icon={AtSign}
-      span="wide"
-      href={inboundMailPaths(projectId).list({ status: 'waiting', outcome: null })}
-      linkLabel={t('address.openInbox')}
-      data-testid="inbound-mail-address-tile"
-    >
-      <p className="text-sm">{t('address.tileLead')}</p>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <AddressValue value={address} surface="overview" className="max-w-full" />
-        <SaveContactButton value={address} projectName={projectName} surface="overview" />
-      </div>
-      <AddressSizeLimit projectId={projectId} />
-    </BentoTile>
+    <>
+      <SettingsRow label={t('address.row')} value={address} onClick={() => setOpen(true)} data-testid="inbound-mail-address-row" />
+      <InboundMailAddressDialog projectId={projectId} projectName={projectName} open={open} onOpenChange={setOpen} />
+    </>
   )
 }
 
@@ -461,12 +448,13 @@ export interface InboundMailAddressCardProps {
   projectId: string
   projectName: string
   client?: InboundMailAddressClient
+  initial?: AddressState
 }
 
-export function InboundMailAddressCard({ projectId, projectName, client }: InboundMailAddressCardProps): JSX.Element {
+export function InboundMailAddressCard({ projectId, projectName, client, initial }: InboundMailAddressCardProps): JSX.Element {
   const t = useTranslations(inboundMailCopy)
   const tSettings = useTranslations(settingsCopy)
-  const address = useInboundMailAddress(projectId, true, client)
+  const address = useInboundMailAddress(projectId, true, client, initial)
   const actions = useAddressActions(address)
   const [confirm, setConfirm] = useState<'rotate' | 'switchOff' | null>(null)
   const ready = address.state.kind === 'ready' ? address.state.address : null

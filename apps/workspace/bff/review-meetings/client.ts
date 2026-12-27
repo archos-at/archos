@@ -4,7 +4,6 @@ import {
   documentMeetingResponseSchema,
   meetingProposalSchema,
   meetingResponseSchema,
-  minutesDraftResponseSchema,
   minutesResponseBodySchema,
   recordResponseSchema,
   type ChangeMeetingRequest,
@@ -12,8 +11,6 @@ import {
   type MeetingProposal,
   type MeetingRecordView,
   type MeetingView,
-  type MinutesCopy,
-  type MinutesDraftResponse,
   type MinutesRead,
   type RecordItemRequest,
   type SaveMinutesRequest,
@@ -42,19 +39,8 @@ export const changeMeeting = (documentId: string, input: ChangeMeetingRequest, {
 export const recordItem = (documentId: string, input: RecordItemRequest, { peerId, run = defaultFetch }: WriteOptions = {}): Promise<MeetingRecordView> =>
   request(run, `${meetingPath(documentId)}/records`, json('POST', input, peerId), (value) => recordResponseSchema.parse(value).record)
 
-export const minutesDraftHref = (documentId: string, copy: MinutesCopy = 'office'): string => `${minutesPath(documentId)}?copy=${copy}`
-
-export const minutesHref = (documentId: string, minutesId: string, copy: MinutesCopy = 'office'): string =>
-  `${minutesPath(documentId)}/${encodeURIComponent(minutesId)}?copy=${copy}`
-
 export const minutesBcfHref = (documentId: string, minutesId: string): string =>
   `${minutesPath(documentId)}/${encodeURIComponent(minutesId)}/bcf`
-
-export const readMinutesDraft = (documentId: string, copy: MinutesCopy = 'office', run: AnnotationFetch = defaultFetch): Promise<MinutesDraftResponse> =>
-  request(run, minutesDraftHref(documentId, copy), { method: 'GET' }, (value) => minutesDraftResponseSchema.parse(value))
-
-export const readMinutes = (documentId: string, minutesId: string, copy: MinutesCopy = 'office', run: AnnotationFetch = defaultFetch): Promise<MinutesRead> =>
-  request(run, minutesHref(documentId, minutesId, copy), { method: 'GET' }, (value) => minutesResponseBodySchema.parse(value))
 
 export const saveMinutes = (documentId: string, input: SaveMinutesRequest, { peerId, run = defaultFetch }: WriteOptions = {}): Promise<MinutesRead> =>
   request(run, minutesPath(documentId), json('POST', input, peerId), (value) => minutesResponseBodySchema.parse(value))

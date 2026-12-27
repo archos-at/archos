@@ -1,7 +1,8 @@
 import 'server-only'
 import type { ZodType } from 'zod'
-import { resolvePinnedRequesterSession, resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { runModelPictureJob } from '@/lib/bim/model-picture-store'
 import { runBimExtractJob } from '@/lib/documents/model-extraction-job'
 import { runReingestFailedSlice } from '@/lib/documents/ingest-recovery'
 import { runReindexSlice } from '@/lib/documents/reindex'
@@ -15,7 +16,8 @@ import { runAgentWakeStop } from '@/lib/annotations/wake-stop-job'
 import { runIntakeReadSlice } from '@/lib/project-intake/service'
 import { runFilingReviewSlice } from '@/lib/filing/job'
 import { endRunOfDepartedRequester, runRootSortSlice } from '@/lib/filing/root-sort-run'
-import { runInboxPush } from '@/lib/push/inbox-push-job'
+import { runInboxReturn } from '@/lib/inbox/inbox-return'
+import { runInboxPushSlice } from '@/lib/push/inbox-push-job'
 import { runDueRemindersSlice } from '@/lib/annotations/due-reminders'
 import { runRevisionChanges } from '@/lib/drawing-reviews/changes-job'
 import { runRevisionTold } from '@/lib/documents/revision-told'
@@ -40,7 +42,9 @@ import {
   eraseConversationsPayloadSchema,
   filingReviewPayloadSchema,
   inboxPushPayloadSchema,
+  inboxReturnPayloadSchema,
   mailImportPayloadSchema,
+  modelPicturePayloadSchema,
   agentWakePayloadSchema,
   agentWakeStopPayloadSchema,
   projectIntakeReadPayloadSchema,
@@ -85,7 +89,7 @@ function handler<TPayload extends { requester: JobRequester }>(
   return async ({ organizationId, payload }) => {
     const parsed = schema.parse(payload)
     const { userId, email } = parsed.requester
-    const session = await resolvePinnedRequesterSession({ userId, email, organizationId })
+    const session = await resolvePinnedRequesterSessionStrict({ userId, email, organizationId })
     if (!session) {
       console.warn(`[jobs] ${userId} is no longer a member of ${organizationId}; ending a job they asked for`)
       return { done: true, payload: parsed }
@@ -116,7 +120,7 @@ function systemSliceHandler<TPayload extends object>(
 const mailImportHandler: JobHandler = async ({ organizationId, payload }) => {
   const parsed = mailImportPayloadSchema.parse(payload)
   const { userId, email } = parsed.requester
-  const session = await resolvePinnedRequesterSession({ userId, email, organizationId })
+  const session = await resolvePinnedRequesterSessionStrict({ userId, email, organizationId })
   return runMailImportSlice(session, parsed, organizationId)
 }
 
@@ -146,15 +150,16 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
   copy_items: handler(documentCopyRunPayloadSchema, runCopyItemsSlice),
   remove_copied_items: handler(documentCopyRunPayloadSchema, runRemoveCopiedItemsSlice),
   bim_extract: systemHandler(bimExtractPayloadSchema, runBimExtractJob),
+  model_picture: systemHandler(modelPicturePayloadSchema, runModelPictureJob),
   mail_import: mailImportHandler,
   piloti_wake: agentWakeHandler,
   piloti_wake_stop: systemHandler(agentWakeStopPayloadSchema, runAgentWakeStop),
   project_intake_read: handler(projectIntakeReadPayloadSchema, runIntakeReadSlice),
   filing_review: handler(filingReviewPayloadSchema, runFilingReviewSlice),
   root_sort: rootSortHandler,
-  inbox_push: systemHandler(inboxPushPayloadSchema, async (organizationId, payload, attempt) => {
-    await runInboxPush(organizationId, payload, attempt)
-  }),
+  inbox_push: async ({ organizationId, payload, attempts }) =>
+    runInboxPushSlice(organizationId, inboxPushPayloadSchema.parse(payload), attempts),
+  inbox_return: systemHandler(inboxReturnPayloadSchema, runInboxReturn),
   annotation_due_reminders: systemSliceHandler(annotationDueRemindersPayloadSchema, runDueRemindersSlice),
   revision_changes: systemHandler(revisionChangesPayloadSchema, runRevisionChanges),
   revision_told: systemHandler(revisionToldPayloadSchema, runRevisionTold),

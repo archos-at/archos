@@ -23,27 +23,33 @@ const derived = sourceCount === undefined ? undefined : sourceCount === 1 ? ui.b
 ---
 
 <figure class:list={['ui-block ui-qa', className]}>
-  <div class="ui-qa-question">
-    <p class="ui-qa-role">{[ui.blockQuestion, asker].filter(Boolean).join(' · ')}</p>
-    <p class="ui-qa-question-text">{question}</p>
-  </div>
-  <div class="ui-qa-answer">
-    <p class="ui-qa-role">{ui.blockAnswer}</p>
-    <div class="ui-qa-answer-text" set:html={markdownToHtml(answer)} />
+  <div class="ui-sheet">
+    <div class="ui-sheet-row">
+      <div>
+        <p class="ui-sheet-name">{ui.blockQuestion}</p>
+        {asker && <p class="ui-sheet-note">{asker}</p>}
+      </div>
+      <p class="ui-qa-question">{question}</p>
+    </div>
+    <div class="ui-sheet-row">
+      <p class="ui-sheet-name">{ui.blockAnswer}</p>
+      <div class="ui-sheet-content" set:html={markdownToHtml(answer)} />
+    </div>
     {
-      sources.length > 0 && (
-        <ul class="ui-qa-sources" role="list">
-          {sources.map((source) => (
-            <li class="ui-qa-source">
-              <span class="ui-qa-kind">{ui.sourceKinds[source.kind]} · </span>
-              {source.title}
-              {source.detail && `, ${source.detail}`}
-            </li>
-          ))}
-        </ul>
+      (derived || sources.length > 0) && (
+        <div class="ui-sheet-row">
+          <p class="ui-sheet-name">{derived ?? ui.blockSources}</p>
+          <ul class="ui-qa-sources" role="list">
+            {sources.map((source) => (
+              <li class="ui-qa-source">
+                <span>{source.title}{source.detail && `, ${source.detail}`}</span>
+                <span class="ui-qa-kind">{ui.sourceKinds[source.kind]}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )
     }
-    {derived && <p class="ui-qa-derived">{derived}</p>}
   </div>
   {caption && <figcaption class="ui-block-caption">{caption}</figcaption>}
 </figure>

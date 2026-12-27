@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hasPages, surfaceOf } from './file-surface'
+import { isTextFile } from './preview-types'
 
 const pages = (converted: boolean, picture = false) => ({ kind: 'pages', converted, picture })
 
@@ -16,6 +17,8 @@ describe('the surface a file is shown on', () => {
     ['Lageplan.dxf', 'image/vnd.dxf', pages(true)],
     ['Haus.ifc', 'application/octet-stream', { kind: 'model' }],
     ['Haus.ifczip', 'application/zip', { kind: 'model' }],
+    ['Haus.ifc', 'text/plain', { kind: 'model' }],
+    ['Vorlage.html', 'text/plain', { kind: 'text' }],
     ['Notizen.md', 'text/markdown', { kind: 'text' }],
     ['Raumbuch.csv', 'text/csv', { kind: 'text' }],
     ['Bericht.html', 'text/html', { kind: 'web' }],
@@ -25,6 +28,7 @@ describe('the surface a file is shown on', () => {
     ['Archiv.zip', 'application/zip', { kind: 'none' }],
   ])('%s (%s)', (filename, contentType, surface) => {
     expect(surfaceOf({ filename, contentType })).toEqual(surface)
+    expect(isTextFile({ filename, contentType })).toBe(surfaceOf({ filename, contentType }).kind === 'text')
   })
 
   it('gives every file with pages the tape, whatever it was before it became pages', () => {

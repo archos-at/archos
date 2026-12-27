@@ -1,0 +1,14 @@
+---
+# area: documents
+# date: 2026-12-22
+improvements:
+  - >
+    A PDF now opens in its final size and place. Before, the pages appeared in
+    the middle of the window and jumped to the top.
+fixes:
+  - >
+    A project that has never received mail says so at once in „E-Mail-Eingang“.
+    Before, it briefly said that nothing was waiting.
+  - >
+    On a phone, „Neue Aufgabe“ stands beside the title of „Automatisierung“, and
+    the list below it no longer moves while the page loads.

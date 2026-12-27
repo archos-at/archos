@@ -53,7 +53,7 @@ export const PlatformOrgUsageView: FC<{ organizationId: string }> = ({ organizat
           </Link>
         </Button>
       </div>
-      <PageHeader title={data ? name : t('orgUsage.title')} subtitle={t('orgUsage.subtitle')} />
+      <PageHeader title={data ? name : t('orgUsage.title')} titleOnPhone subtitle={t('orgUsage.subtitle')} />
       <SectionCard
         title={t('orgUsage.cardTitle')}
         description={t('orgUsage.cardDescription')}

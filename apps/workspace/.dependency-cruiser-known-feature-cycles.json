@@ -16,7 +16,6 @@
   "chat → knowledge",
   "chat → layout",
   "chat → projects",
-  "chat → runs",
   "chat → similar-passages",
   "collaboration → cards",
   "collaboration → chat",
@@ -33,7 +32,6 @@
   "documents → projects",
   "documents → search",
   "documents → similar-passages",
-  "jobs → tasks",
   "knowledge → chat",
   "knowledge → documents",
   "layout → chat",
@@ -46,11 +44,9 @@
   "runs → chat",
   "runs → documents",
   "runs → layout",
-  "search → collaboration",
   "search → documents",
   "search → uploads",
   "similar-passages → knowledge",
   "similar-passages → layout",
-  "tasks → jobs",
   "uploads → documents"
 ]

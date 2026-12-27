@@ -151,22 +151,8 @@ export async function resolveSupersedeTarget(
     .orderBy(desc(projectMemory.updatedAt))
     .limit(NEAR_DUP_CANDIDATE_LIMIT)
 
-  const normalized = normalizeContent(supersedesContent)
-  if (!normalized) return null
-  const [exactInScope] = await db
-    .select()
-    .from(projectMemory)
-    .where(
-      and(
-        consolidationScope(values),
-        eq(projectMemory.status, 'active'),
-        sql`btrim(regexp_replace(lower(${projectMemory.content}), '[^a-z0-9]+', ' ', 'g')) = ${normalized}`
-      )
-    )
-    .orderBy(desc(projectMemory.updatedAt))
-    .limit(1)
-  if (exactInScope && normalizeContent(exactInScope.content) === normalized) return exactInScope
-  const exact = candidates.find((candidate) => normalizeContent(candidate.content) === normalized)
+  if (!normalizeContent(supersedesContent)) return null
+  const exact = await findActiveDuplicate({ ...values, content: supersedesContent })
   if (exact) return exact
 
   const wanted = contentTokens(supersedesContent)

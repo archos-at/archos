@@ -40,6 +40,8 @@ vi.mock('@/lib/organizations/service', () => ({
   writeDedicatedOrgSetting: (...args: unknown[]) => writeDedicatedOrgSetting(...args),
 }))
 
+vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: async () => 'Europe/Vienna' }))
+
 const resolvePeople = vi.fn()
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: (...args: unknown[]) => resolvePeople(...args) }))
 
@@ -274,7 +276,7 @@ describe('the admin view', () => {
       return [row(3)]
     })
 
-    await listDownloadLog(admin(), { userId: 'user-9', document: ID_A, kind: 'download', from: new Date('2026-09-01T00:00:00Z') }, request())
+    await listDownloadLog(admin(), { userId: 'user-9', document: ID_A, kind: 'download', from: '2026-09-01' }, request())
 
     expect(order).toEqual(['audit', 'read'])
     expect(recordAuditEventOrThrow).toHaveBeenCalledWith(
@@ -287,7 +289,7 @@ describe('the admin view', () => {
           userId: 'user-9',
           documentId: ID_A,
           kind: 'download',
-          from: '2026-09-01T00:00:00.000Z',
+          from: '2026-09-01',
           continued: false,
         }),
       })

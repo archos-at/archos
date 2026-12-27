@@ -1,9 +1,9 @@
 # The office-file eval (`task be:eval:answer-suite -- --set files --arm semantic|grep|hybrid|all`, ADR-0127, ADR-0133):
 # questions about the files of a project, asked in the fixture project of `project.yaml` beside this
-# file, seeded by `scripts/turn_census/fixture_files.py`. Every run sits in that project's
+# file, seeded by `evals/turn_census/fixture_files.py`. Every run sits in that project's
 # collection with a signed envelope, as the workspace and precedent sets do.
 #
-# `expect` uses the suite's own checks (`suite.check`) and adds, in `scripts/turn_census/files_eval.py`:
+# `expect` uses the suite's own checks (`suite.check`) and adds, in `evals/turn_census/files_eval.py`:
 #   tools:      what the MODEL called (the round-0 prefetch is not in it).
 #     must:     every item must have been called
 #     any:      at least one item must have been called

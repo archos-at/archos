@@ -26,6 +26,15 @@ export function notifyDocumentsChanged(): void {
   for (const listener of [...generationListeners]) listener()
 }
 
+const GONE = 404
+
+/** Every browser request that changes a document goes through here, so what a page remembers of it is dropped. */
+export async function changeDocuments(url: string, init: RequestInit): Promise<Response> {
+  const response = await fetch(url, init)
+  if (response.ok || response.status === GONE) notifyDocumentsChanged()
+  return response
+}
+
 const subscribeGeneration = (listener: Listener): (() => void) => {
   generationListeners.add(listener)
   return () => {

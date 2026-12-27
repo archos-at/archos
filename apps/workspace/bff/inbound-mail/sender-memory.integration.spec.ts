@@ -171,7 +171,7 @@ describe.skipIf(!url)('where a sender’s earlier attachments went (sender memor
     ])
   })
 
-  it('never names a folder the reader may not see, and names at most four', async () => {
+  it('never names a folder the reader may not see', async () => {
     const visible = await find()
     expect(visible.map((row) => row.path)).toEqual(['Vertraulich', 'Planung/Fassade', 'Tragwerk', 'Planung'])
     expect(visible.map((row) => row.folderId)).not.toContain(folders.Alt)

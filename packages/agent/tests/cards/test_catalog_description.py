@@ -58,14 +58,3 @@ def test_nested_shapes_are_defined_once_as_building_blocks():
     operands = next(f for f in blocks["CalculationStep"] if f["name"] == "operands")
     assert operands["type"] == "[CalculationOperand]"
     assert "CalculationOperand" in blocks
-
-
-def test_examples_come_from_the_shared_worked_examples():
-    cards = {card["type"]: card for card in describe_card_catalog()["cards"]}
-    assert cards["ifc_compliance"]["example"]["model_file"] == "haus-a.ifc"
-    assert cards["stair_diagram"]["example"] is None
-
-
-def test_summary_is_the_first_docstring_paragraph_only():
-    memory_proposal = next(c for c in describe_card_catalog()["cards"] if c["type"] == "memory_proposal")
-    assert memory_proposal["summary"] == ("A proposal to save a finding to long-term memory, confirmed by the user.")

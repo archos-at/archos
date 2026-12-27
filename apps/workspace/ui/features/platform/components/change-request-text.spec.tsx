@@ -41,6 +41,7 @@ const request = (status: string, texts: unknown[]) => ({
   approval: 'four_eyes',
   secondReview: null,
   secondReviewRoles: [],
+  awaiting: status === 'submitted' ? ['domain_expert'] : [],
   approvals: [],
   releases: [],
   captures: [],

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from knowledge_layer.search.chunk_noise import hollow_last
 from knowledge_layer.search.chunk_noise import is_hollow_chunk
+from knowledge_layer.search.chunk_noise import readable_and_hollow
 
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
@@ -178,27 +178,35 @@ class TestWhatIsABarePage:
         assert not is_hollow_chunk(OFFICE_COVER)
 
 
-class TestHollowLast:
-    def test_hollow_chunks_follow_every_chunk_with_text_and_none_is_dropped(self):
-        ordered = hollow_last([BREADCRUMB, CLAUSE, HEADING_ONLY, TABLE, SHORT_CLAUSE])
+def _ids(chunks) -> list[str]:
+    return [chunk.chunk_id for chunk in chunks]
 
-        assert [chunk.chunk_id for chunk in ordered] == ["clause", "table", "short", "crumb", "heading"]
+
+class TestReadableAndHollow:
+    def test_hollow_chunks_come_apart_from_those_with_text_and_none_is_dropped(self):
+        readable, hollow = readable_and_hollow([BREADCRUMB, CLAUSE, HEADING_ONLY, TABLE, SHORT_CLAUSE])
+
+        assert _ids(readable) == ["clause", "table", "short"]
+        assert _ids(hollow) == ["crumb", "heading"]
 
     def test_the_order_among_the_rest_is_kept(self):
-        ordered = hollow_last([TABLE, CLAUSE, PLAIN])
+        readable, hollow = readable_and_hollow([TABLE, CLAUSE, PLAIN])
 
-        assert [chunk.chunk_id for chunk in ordered] == ["table", "clause", "plain"]
+        assert _ids(readable) == ["table", "clause", "plain"]
+        assert hollow == []
 
-    def test_a_bare_page_follows_every_real_passage(self):
-        ordered = hollow_last([COVER, HEAD_ONLY, PAGE_OF_TEXT, ONE_LINER])
+    def test_a_bare_page_is_hollow_and_a_real_passage_is_not(self):
+        readable, hollow = readable_and_hollow([COVER, HEAD_ONLY, PAGE_OF_TEXT, ONE_LINER])
 
-        assert [chunk.chunk_id for chunk in ordered] == ["head", "page", "one", "cover"]
+        assert _ids(readable) == ["head", "page", "one"]
+        assert _ids(hollow) == ["cover"]
 
-    def test_the_documents_furniture_puts_a_running_head_page_last(self):
+    def test_the_documents_furniture_tells_a_running_head_page_apart(self):
         head_only = HEAD_ONLY.model_copy(
             update={"metadata": {**HEAD_ONLY.metadata, "collection": "c", "document_id": "d"}}
         )
 
-        ordered = hollow_last([head_only, PAGE_OF_TEXT], {("c", "d"): FURNITURE})
+        readable, hollow = readable_and_hollow([head_only, PAGE_OF_TEXT], {("c", "d"): FURNITURE})
 
-        assert [chunk.chunk_id for chunk in ordered] == ["page", "head"]
+        assert _ids(readable) == ["page"]
+        assert _ids(hollow) == ["head"]

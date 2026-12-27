@@ -1,0 +1,8 @@
+---
+# area: general
+# date: 2026-12-23
+fixes:
+  - >
+    On the website, the page about comparing plan revisions no longer scrolls
+    sideways on a phone. The round handle of the comparison stays inside the
+    drawing.

@@ -2,7 +2,9 @@
 
 import type { JSX } from 'react'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { BadgeCheck, MapPin, Signpost } from 'lucide-react'
+import { BadgeCheck, Building2, MapPin, Signpost } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
+import { Dropping } from '@/components/motion/dropping'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
@@ -51,6 +53,7 @@ export interface AddressValue {
 function optionKey(option: AddressOption): string {
   if (option.kind === 'address') return option.site.addressId
   if (option.kind === 'street') return `${option.street.streetName}-${option.street.postcode}-${option.street.municipality}`
+  if (option.kind === 'town') return `${option.town.fill}-${option.town.municipality}`
   return `${option.place.label}-${option.place.lat}-${option.place.lon}`
 }
 
@@ -60,10 +63,14 @@ function optionLines(option: AddressOption): { label: string; line: string } {
     const { street } = option
     return { label: street.streetName, line: [`${street.postcode} ${street.municipality}`, street.state].filter(Boolean).join(' · ') }
   }
+  if (option.kind === 'town') {
+    const { town } = option
+    return { label: town.fill, line: [...new Set([town.municipality, town.state])].filter(Boolean).join(' · ') }
+  }
   return { label: option.place.label, line: placeLine(option.place) }
 }
 
-const OPTION_ICON = { address: BadgeCheck, street: Signpost, map: MapPin } as const
+const OPTION_ICON = { address: BadgeCheck, street: Signpost, town: Building2, map: MapPin } as const
 const MARK_TEST_ID = { register: 'create-project-address-site', map: 'create-project-address-place', typed: 'create-project-address-check' } as const
 
 type Recheck = { site: SiteCandidate | null; reason: UnverifiedReason | null }
@@ -115,6 +122,7 @@ export function AddressField({
   const picked = useRef<SiteCandidate | null>(null)
   const [active, setActive] = useState(-1)
   const [attribution, setAttribution] = useState<string | null>(null)
+  const [registerFailed, setRegisterFailed] = useState(false)
   const [streetPicked, setStreetPicked] = useState(false)
   const [reason, setReason] = useState<UnverifiedReason | null>(null)
 
@@ -145,6 +153,7 @@ export function AddressField({
         setMapOff(answer.mapOff)
         setResults(answer.options)
         setAttribution(answer.attribution)
+        setRegisterFailed(answer.registerFailed)
         setActive(answer.options.length > 0 ? 0 : -1)
         setStatus(answer.pending ? 'searching' : answer.registerOff && answer.mapOff ? 'idle' : 'done')
       })
@@ -186,7 +195,8 @@ export function AddressField({
     } else if (option.kind === 'address') {
       picked.current = option.site
       onChange({ text: option.site.label, place: null, site: option.site })
-    } else onChange({ text: option.place.label, place: option.place, site: null })
+    } else if (option.kind === 'town') onChange({ text: option.town.fill, place: null, site: null })
+    else onChange({ text: option.place.label, place: option.place, site: null })
     setStreetPicked(option.kind === 'street')
     setResults([])
     setStatus('idle')
@@ -216,9 +226,11 @@ export function AddressField({
   }
 
   const listed = open && results.length > 0
+  const nothingFound = open && status === 'done' && results.length === 0
   const searching = status === 'waiting' || status === 'searching'
   const chosen = value.place
   const checked = value.site ?? null
+  const located: { label: string; lat?: number; lon?: number } | null = chosen ?? (checked ? { label: checked.label } : null)
   const fromRegister = results.some((option) => option.kind !== 'map')
   const fromMap = results.some((option) => option.kind === 'map')
   const mark: SiteCheckKind | null = checked ? 'register' : chosen ? 'map' : touched && siteClient && !registerOff && value.text.trim() !== '' ? 'typed' : null
@@ -266,57 +278,67 @@ export function AddressField({
             ) : null}
           </InputGroupAddon>
         )}
-        {listed && (
-          <div
-            className="bg-popover text-popover-foreground absolute inset-x-0 top-full z-20 mt-1.5 rounded-surface p-1 shadow-lg"
-            data-testid="create-project-address-suggestions"
-          >
-            <Listbox
-              id={listId}
-              aria-label={t('form.address.suggestions')}
-              className="rounded-none border-0 p-0 shadow-none"
+        <Dropping className="absolute inset-x-0 top-full z-20 mt-1.5">
+          {listed && (
+            <div
+              className="bg-popover text-popover-foreground rounded-surface p-1 shadow-lg"
+              data-testid="create-project-address-suggestions"
             >
-              {results.map((option, index) => {
-                const { label, line } = optionLines(option)
-                const Icon = OPTION_ICON[option.kind]
-                return (
-                  <ListboxOption
-                    key={optionKey(option)}
-                    id={`${id}-option-${index}`}
-                    active={index === active}
-                    onChoose={() => choose(option)}
-                    className="flex-row items-center justify-start gap-2.5 py-2"
-                    data-source={option.kind === 'map' ? 'map' : 'register'}
-                    data-kind={option.kind}
-                  >
-                    <Icon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate">{label}</span>
-                      {line && <span className="text-muted-foreground truncate text-xs">{line}</span>}
-                    </span>
-                  </ListboxOption>
-                )
-              })}
-            </Listbox>
-            {fromMap && (
-              <p className="text-warning border-border mt-1 border-t px-2.5 pt-2 text-xs" data-testid="create-project-address-not-official">
-                {t('form.address.notOfficial')}
+              <Listbox
+                id={listId}
+                aria-label={t('form.address.suggestions')}
+                className="rounded-none border-0 p-0 shadow-none"
+              >
+                {results.map((option, index) => {
+                  const { label, line } = optionLines(option)
+                  const Icon = OPTION_ICON[option.kind]
+                  return (
+                    <ListboxOption
+                      key={optionKey(option)}
+                      id={`${id}-option-${index}`}
+                      active={index === active}
+                      onChoose={() => choose(option)}
+                      className="flex-row items-center justify-start gap-2.5 py-2"
+                      data-source={option.kind === 'map' ? 'map' : 'register'}
+                      data-kind={option.kind}
+                    >
+                      <Icon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate">{label}</span>
+                        {line && <span className="text-muted-foreground truncate text-xs">{line}</span>}
+                      </span>
+                    </ListboxOption>
+                  )
+                })}
+              </Listbox>
+              {fromMap && (
+                <p className="text-warning border-border mt-1 border-t px-2.5 pt-2 text-xs" data-testid="create-project-address-not-official">
+                  {t('form.address.notOfficial')}
+                </p>
+              )}
+              <p className="text-muted-foreground border-border mt-1 border-t px-2.5 pt-2 pb-1.5 text-xs">
+                {t('form.address.keepTyped')}
               </p>
-            )}
-            <p className="text-muted-foreground border-border mt-1 border-t px-2.5 pt-2 pb-1.5 text-xs">
-              {t('form.address.keepTyped')}
-            </p>
-            {/* Register hits quote the register's licence line; map hits are OpenStreetMap data, whose licence (ODbL) asks for its own. */}
-            <p className="text-muted-foreground px-2.5 pb-1 text-xs" data-testid="create-project-address-attribution">
-              {fromRegister && attribution ? attribution : t('form.address.attribution')}
-            </p>
-          </div>
-        )}
+              {/* Register hits quote the register's licence line; map hits are OpenStreetMap data, whose licence (ODbL) asks for its own. */}
+              <p className="text-muted-foreground px-2.5 pb-1 text-xs" data-testid="create-project-address-attribution">
+                {fromRegister && attribution ? attribution : t('form.address.attribution')}
+              </p>
+            </div>
+          )}
+          {nothingFound && (
+            <div role="status" className="bg-popover text-popover-foreground rounded-surface p-3 text-xs shadow-lg" data-testid="create-project-address-nothing">
+              <p>{t(registerFailed ? 'form.address.unreachable' : 'form.address.nothing')}</p>
+              <p className="text-muted-foreground mt-1">{t('form.address.keepTyped')}</p>
+            </div>
+          )}
+        </Dropping>
       </InputGroup>
-      {streetPicked && !checked && (
-        <FieldDescription data-testid="create-project-address-add-number">{t('form.address.addNumber')}</FieldDescription>
-      )}
-      {chosen && <SameAddressNotice place={chosen} client={sameAddress.current} />}
+      <Arrival>
+        {streetPicked && !checked && (
+          <FieldDescription data-testid="create-project-address-add-number">{t('form.address.addNumber')}</FieldDescription>
+        )}
+      </Arrival>
+      {located && <SameAddressNotice place={located} client={sameAddress.current} />}
     </Field>
   )
 }

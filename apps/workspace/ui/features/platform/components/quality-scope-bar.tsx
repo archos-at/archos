@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarRange } from 'lucide-react'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -171,7 +172,9 @@ export function QualityScopeBar({ scope, onScopeChange, options: state }: Qualit
           searchable
           onValueChange={(next) => onScopeChange(withOrganizations(scope, next, projectOrganization))}
         />
-        {failed ? <FieldError>{t('qualityWorkspace.scope.optionsFailed')}</FieldError> : null}
+        <Arrival>
+          {failed ? <FieldError>{t('qualityWorkspace.scope.optionsFailed')}</FieldError> : null}
+        </Arrival>
       </Field>
 
       <Field className="md:w-72">
@@ -285,7 +288,9 @@ function CustomRange({
               aria-invalid={error === 'inverted' || undefined}
             />
           </Field>
-          {message ? <FieldError>{message}</FieldError> : null}
+          <Arrival>
+            {message ? <FieldError>{message}</FieldError> : null}
+          </Arrival>
           <Button type="submit" size="sm" disabled={error !== null} data-testid="quality-range-apply">
             {t('qualityWorkspace.scope.apply')}
           </Button>

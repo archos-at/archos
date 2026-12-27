@@ -11,9 +11,9 @@ from agent.cards.registry import set_card_registry
 from agent.common.bff_http import SignedEnvelope
 from agent.common.focus_file import set_turn_intent
 from agent.knowledge import AvailableDocument
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.restricted_use import bind_cross_project_turn
 from agent.knowledge.restricted_use import bind_restricted_use
+from agent.knowledge.turn_inventory import set_turn_documents
 from agent.tools.canvas import calls as canvas_calls
 from agent.tools.canvas import presence
 from agent.tools.canvas import target as canvas_target

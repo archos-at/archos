@@ -75,11 +75,11 @@ function serveSkills() {
       return { body: { skills: [{ ...PPTX, origin: 'platform', scope: 'platform', files: PPTX_FILES, lines: [] }], total: 1 } }
     }
     const name = (input.params as { name: string }).name
-    if (name !== 'pptx') return { refusal: 'Unknown skill.' }
+    if (name !== 'pptx') return { refusal: 'Unknown skill.', status: 404 }
     const file = (input.query as { file?: string } | undefined)?.file
     if (!file) return { body: { skill: { ...PPTX, origin: 'platform', scope: 'platform', files: PPTX_FILES } } }
     const entry = PPTX_FILES.find((candidate) => candidate.path === file)
-    if (!entry) return { refusal: 'No such file.' }
+    if (!entry) return { refusal: 'No such file.', status: 404 }
     if (file === 'SKILL.md') return { body: { file: { skill: 'pptx', ...entry, text: PPTX_MD } } }
     if (file === 'scripts/deck.mjs') return { body: { file: { skill: 'pptx', ...entry, text: SCRIPT } } }
     return { body: { file: { skill: 'pptx', ...entry, base64: Buffer.from(FONT).toString('base64') } } }
@@ -133,6 +133,17 @@ describe('the office’s skills as MCP skills, through the real SDK', () => {
     const binary = await rpc(outside, 'resources/read', { uri: 'skill://pptx/assets/mark.bin' })
     expect(Buffer.from((binary.result?.contents as { blob: string }[])[0].blob, 'base64')).toEqual(Buffer.from(FONT))
     expect((await rpc(outside, 'resources/read', { uri: 'skill://pptx/scripts/none.mjs' })).error).toBeDefined()
+  })
+
+  it('answers an error, never an empty list or an unknown skill, when the skills could not be read', async () => {
+    vi.spyOn(discovery, 'readOperationBody').mockResolvedValue({ refusal: 'Failed on our side: skill-get did not answer.', status: 500 })
+    for (const [method, params] of [
+      ['skills/list', {}],
+      ['skills/get', { uri: 'skill://pptx/SKILL.md' }],
+      ['resources/read', { uri: 'skill://pptx/SKILL.md' }],
+    ] as const) {
+      expect((await rpc(outside, method, params)).error?.code, method).toBe(-32603)
+    }
   })
 
   it('declares the extension in server/discover to an outside agent, never to our own agent’s turn, which loads its skills itself', async () => {

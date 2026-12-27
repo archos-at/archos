@@ -19,10 +19,6 @@ def _has_pending_tool_calls(message: BaseMessage) -> bool:
     return bool(getattr(message, "tool_calls", None))
 
 
-def ends_on_model_turn(messages: Sequence[BaseMessage]) -> bool:
-    return bool(messages) and _is_assistant_turn(messages[-1])
-
-
 def normalize_chat_request(messages: Sequence[BaseMessage]) -> list[BaseMessage]:
     if not messages:
         return list(messages)

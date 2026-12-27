@@ -6,16 +6,25 @@ use std::io::Write;
 use std::marker::PhantomData;
 
 pub fn of(pages: &[(&str, usize)]) -> Vec<u8> {
+    let contents: Vec<String> = pages
+        .iter()
+        .map(|(text, strokes)| {
+            let lines: Vec<String> = text.lines().map(|line| format!("({line}) Tj T*")).collect();
+            let drawn: Vec<String> = (0..*strokes).map(|stroke| format!("{} 100 m {} 600 l S", 60 + stroke % 500, 61 + stroke % 500)).collect();
+            format!("BT /F1 12 Tf 14 TL 72 720 Td {} ET {}", lines.join(" "), drawn.join(" "))
+        })
+        .collect();
+    of_contents(&contents)
+}
+
+pub fn of_contents(pages: &[String]) -> Vec<u8> {
     let kids: Vec<String> = (0..pages.len()).map(|at| format!("{} 0 R", 4 + 2 * at)).collect();
     let mut objects = vec![
         "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
         format!("<< /Type /Pages /Kids [{}] /Count {} >>", kids.join(" "), pages.len()),
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_owned(),
     ];
-    for (at, (text, strokes)) in pages.iter().enumerate() {
-        let lines: Vec<String> = text.lines().map(|line| format!("({line}) Tj T*")).collect();
-        let drawn: Vec<String> = (0..*strokes).map(|stroke| format!("{} 100 m {} 600 l S", 60 + stroke % 500, 61 + stroke % 500)).collect();
-        let content = format!("BT /F1 12 Tf 14 TL 72 720 Td {} ET {}", lines.join(" "), drawn.join(" "));
+    for (at, content) in pages.iter().enumerate() {
         objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents {} 0 R >>", 5 + 2 * at));
         objects.push(format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()));
     }

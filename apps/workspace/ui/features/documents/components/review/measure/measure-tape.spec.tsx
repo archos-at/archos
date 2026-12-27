@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
@@ -16,7 +17,7 @@ import { MeasureStack } from './measure-stack'
 const SIZE = { width: 1000, height: 1000 }
 
 const german = (ui: ReactElement) => (
-  <I18nProvider initialLocale="de" fixedLocale>
+  <I18nProvider initialLocale="de">
     {ui}
   </I18nProvider>
 )
@@ -162,13 +163,6 @@ describe('the mode strip', () => {
     rerender(<MeasureModeStrip tape={ready} onExit={() => undefined} scale={null} />)
     await userEvent.click(screen.getByTestId('measure-finish'))
     expect(ready.finish).toHaveBeenCalled()
-  })
-
-  it('offers the drawn measurement and the room, and no path', () => {
-    render(<MeasureModeStrip tape={tapeWith()} onExit={() => undefined} scale={null} />)
-    expect(screen.getByTestId('measure-mode-drawn')).toHaveTextContent('Strecke · Fläche')
-    expect(screen.getByTestId('measure-mode-room')).toBeInTheDocument()
-    expect(screen.queryByTestId('measure-mode-path')).toBeNull()
   })
 })
 
@@ -580,7 +574,7 @@ describe('the reading', () => {
 describe('the room beside the tape, and no count there', () => {
   const render = (ui: ReactElement) =>
     renderPlain(
-      <I18nProvider initialLocale="en" fixedLocale>
+      <I18nProvider initialLocale="en">
         {ui}
       </I18nProvider>
     )

@@ -1,116 +1,172 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, MouseEvent } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { LockKeyhole, Users } from 'lucide-react'
+import { UserRound } from 'lucide-react'
 
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { KEEPS_DRAWER_OPEN } from '@/components/ui/sidebar-drawer'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { YourTurnDot } from '@/components/ui/chat-state-mark'
 import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { cn } from '@/lib/utils'
+import { isPlainClick } from '@/shared/utils/plain-click'
+import type { ProjectSwitcherProject } from './project-list'
 import { useRailChats } from './rail-chats'
 import { readLastProjectId } from './recent-projects'
 import { PERSONAL_CHAT_PATH, type RailMode } from './rail-mode'
-import { useRailSide } from './rail-side'
+import { RailKeyHint } from './rail-key-hint'
+import { moveTo, useRailSide } from './rail-side'
+import { PERSONAL_JUMP_KEY } from './shortcuts'
+import { RAIL_THUMB, RAIL_TRACK, RAIL_TRACK_TILE, RAIL_TRACK_TOP } from './rail-track'
 
 export function projectModeHref(projectId: string | null): string {
   return projectId ? `/app/projects/${encodeURIComponent(projectId)}/chat` : '/app/projects'
 }
 
-const ICON = { personal: LockKeyhole, project: Users } as const
-
-const ARROW_SIDE: Record<string, RailMode> = { ArrowLeft: 'personal', ArrowUp: 'personal', ArrowRight: 'project', ArrowDown: 'project' }
-
-const THUMB = {
-  personal: 'bg-primary',
-  project: 'bg-sheet shadow-xs',
-} as const
-
 export function RailModeSwitch({
   mode,
-  projectIds,
+  projects,
   collapsed,
+  inDrawer = false,
   navigate,
   tourAnchor,
 }: {
   mode: RailMode
-  projectIds: readonly string[]
+  projects: readonly ProjectSwitcherProject[]
   collapsed: boolean
+  /** In the phone's drawer no pointer hovers before it taps, so the other side is warmed as the drawer opens. */
+  inDrawer?: boolean
   navigate?: (href: string) => void
   tourAnchor: string
 }): JSX.Element {
   const t = useTranslations(navCopy)
   const router = useRouter()
-  const pending = useRailSide((s) => s.pending)
   const begin = useRailSide((s) => s.begin)
   const railChats = useRailChats()
-  const shown = pending?.mode ?? mode
-  const other: RailMode = shown === 'personal' ? 'project' : 'personal'
-  const sideHref = (side: RailMode): string => (side === 'personal' ? PERSONAL_CHAT_PATH : projectModeHref(readLastProjectId(projectIds)))
+  const other: RailMode = mode === 'personal' ? 'project' : 'personal'
+  const readLast = (): string | null => readLastProjectId(projects.map((project) => project.id))
+
+  const [lastId, setLastId] = useState<string | null>(null)
+  useEffect(() => setLastId(readLastProjectId(projects.map((project) => project.id))), [projects, mode])
+  const hrefs: Record<RailMode, string> = { personal: PERSONAL_CHAT_PATH, project: projectModeHref(lastId) }
+  const labels: Record<RailMode, string> = { personal: t('railModePersonal'), project: t('railModeProject') }
+  const callingThere = railChats?.callingOnOtherSide ?? 0
+  const lastName = projects.find((project) => project.id === lastId)?.name
 
   const go = (next: RailMode): void => {
-    if (next === shown) return
-    const projectId = next === 'personal' ? null : readLastProjectId(projectIds)
-    if (next === 'personal' || projectId) begin({ mode: next, projectId })
-    ;(navigate ?? router.push)(sideHref(next))
+    if (next === mode) return
+    const projectId = next === 'personal' ? null : readLast()
+    const href = next === 'personal' ? PERSONAL_CHAT_PATH : projectModeHref(projectId)
+    if (next === 'personal' || projectId) begin(moveTo({ mode: next, projectId }, href))
+    ;(navigate ?? router.push)(href)
   }
   const warmOther = (): void => {
     railChats?.onWarmOtherSide?.()
-    router.prefetch(sideHref(other))
+    router.prefetch(other === 'personal' ? PERSONAL_CHAT_PATH : projectModeHref(readLast()))
   }
-  const item = (value: RailMode, label: string): JSX.Element => {
-    const Icon = ICON[value]
+  const warmOnceShown = useEffectEvent(warmOther)
+  useEffect(() => {
+    if (inDrawer) warmOnceShown()
+  }, [inDrawer])
+
+  const linkTo = (value: RailMode) => ({
+    href: hrefs[value],
+    prefetch: false,
+    'data-testid': `rail-mode-${value}`,
+    'data-focus-inset': '',
+    ...KEEPS_DRAWER_OPEN,
+    onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+      if (!isPlainClick(event)) return
+      event.preventDefault()
+      go(value)
+    },
+  })
+  const frame = {
+    onPointerEnter: warmOther,
+    onFocus: warmOther,
+    'aria-label': t('railMode'),
+    'data-testid': 'rail-mode-switch',
+    'data-tour': tourAnchor,
+    'data-shown': mode,
+  }
+
+  if (collapsed) {
+    const personal = mode === 'personal'
+    const label = personal ? (lastName ?? labels.project) : labels.personal
     return (
-      <ToggleGroupItem
-        value={value}
-        aria-label={label}
-        title={collapsed ? label : undefined}
-        data-testid={`rail-mode-${value}`}
+      <nav {...frame} data-rail-strip="" className={cn('bg-selected p-0.5', personal ? RAIL_TRACK : RAIL_TRACK_TOP)}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Link
+              {...linkTo(other)}
+              aria-label={label}
+              className={cn(
+                'relative',
+                RAIL_TRACK_TILE,
+                personal ? RAIL_THUMB.personal : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              <UserRound className="size-4" aria-hidden />
+              {callingThere > 0 && (
+                <>
+                  <YourTurnDot onInk={personal} className="absolute right-0.5 top-0.5" />
+                  <span className="sr-only">{t('chatsWaiting', { count: callingThere })}</span>
+                </>
+              )}
+              {!personal && <RailKeyHint shortcutKey={PERSONAL_JUMP_KEY} />}
+            </Link>
+          </TooltipTrigger>
+          <TooltipContent side="right">{label}</TooltipContent>
+        </Tooltip>
+      </nav>
+    )
+  }
+
+  const half = (value: RailMode): JSX.Element => {
+    const shown = value === mode
+    const link = (
+      <Link
+        {...linkTo(value)}
+        aria-current={shown ? 'true' : undefined}
         className={cn(
-          'relative z-10 h-8 gap-1.5 rounded-[4px] bg-transparent px-2 text-[13px] font-normal pointer-coarse:h-11',
-          'transition-colors duration-quick ease-out motion-reduce:transition-none',
-          'hover:bg-transparent data-[state=on]:bg-transparent data-[state=on]:font-medium',
-          value === 'personal' ? 'data-[state=on]:text-primary-foreground' : 'data-[state=on]:text-foreground',
-          collapsed && 'size-8 px-0'
+          'relative z-10 flex h-7 min-w-0 items-center justify-center rounded-inline px-2 text-[13px] transition-colors duration-quick ease-out hover:duration-0 motion-reduce:transition-none pointer-coarse:h-11',
+          shown ? cn('font-medium', value === 'personal' ? 'text-primary-foreground' : 'text-foreground') : 'text-muted-foreground hover:text-foreground'
         )}
       >
-        <Icon className="size-3.5" aria-hidden />
-        {!collapsed && label}
-      </ToggleGroupItem>
+        <span className="truncate">{labels[value]}</span>
+        {!shown && callingThere > 0 && (
+          <span className="relative w-0" data-testid="rail-mode-calling">
+            <YourTurnDot className="absolute left-1.5 top-1/2 -translate-y-1/2" />
+            <span className="sr-only">{t('chatsWaiting', { count: callingThere })}</span>
+          </span>
+        )}
+        {value === 'personal' && !shown && <RailKeyHint shortcutKey={PERSONAL_JUMP_KEY} className="right-1 [&>kbd]:h-5 [&>kbd]:min-w-5" />}
+      </Link>
+    )
+    const leadsTo = value === 'project' && !shown ? lastName : undefined
+    return (
+      <Tooltip key={value}>
+        <TooltipTrigger asChild>{link}</TooltipTrigger>
+        {leadsTo && <TooltipContent side="bottom">{leadsTo}</TooltipContent>}
+      </Tooltip>
     )
   }
   return (
-    <ToggleGroup
-      type="single"
-      value={shown}
-      onValueChange={(value) => {
-        if (value === 'personal' || value === 'project') go(value)
-      }}
-      onPointerEnter={warmOther}
-      onFocus={warmOther}
-      onKeyDown={(event) => {
-        const next = ARROW_SIDE[event.key]
-        if (next && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) go(next)
-      }}
-      loop={false}
-      aria-label={t('railMode')}
-      data-testid="rail-mode-switch"
-      data-tour={tourAnchor}
-      data-shown={shown}
-      className={cn('bg-selected relative gap-0 rounded-[6px] p-0.5', collapsed ? 'flex-col flex-nowrap' : 'grid w-full grid-cols-2')}
-    >
+    <nav {...frame} data-rail-wide="" className={cn('bg-selected relative grid w-full grid-cols-2 p-0.5', RAIL_TRACK)}>
       <span
         aria-hidden
         data-slot="rail-mode-thumb"
         className={cn(
-          'absolute rounded-[4px] transition-[translate,background-color,box-shadow] duration-quick ease-entrance motion-reduce:transition-none',
-          collapsed ? 'inset-x-0.5 top-0.5 h-[calc(50%-2px)]' : 'inset-y-0.5 left-0.5 w-[calc(50%-2px)]',
-          shown === 'project' && (collapsed ? 'translate-y-full' : 'translate-x-full'),
-          THUMB[shown]
+          RAIL_THUMB[mode],
+          'absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] transition-[translate,background-color,box-shadow] duration-quick ease-entrance motion-reduce:transition-none',
+          mode === 'project' && 'translate-x-full'
         )}
       />
-      {item('personal', t('railModePersonal'))}
-      {item('project', t('railModeProject'))}
-    </ToggleGroup>
+      {half('personal')}
+      {half('project')}
+    </nav>
   )
 }

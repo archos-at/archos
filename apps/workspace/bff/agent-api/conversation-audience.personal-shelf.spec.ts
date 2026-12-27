@@ -18,12 +18,11 @@ vi.mock('./operation-targets', async (original) => ({
   ...(await original<typeof import('./operation-targets')>()),
   placesOf: vi.fn(async () => [{ projectId: null, conversationId: 's_other' }]),
 }))
-vi.mock('@/lib/conversations/personal-shelf-use', async (original) => ({
-  ...(await original<typeof import('@/lib/conversations/personal-shelf-use')>()),
-  personalShelfUseOf: vi.fn(async () => ({ ownerId: 'user_me' })),
+vi.mock('@/lib/conversations/personal-use', () => ({
+  personalUseOf: vi.fn(async () => ({ ownerId: 'user_me', shelf: true, connectors: false })),
 }))
 
-import { personalShelfUseOf } from '@/lib/conversations/personal-shelf-use'
+import { personalUseOf } from '@/lib/conversations/personal-use'
 import { placesOf } from './operation-targets'
 import { READ_REFUSALS, judgeWorkspaceRead, shelfUseSinceJudged, type ConversationAudience } from './conversation-audience'
 import type { AgentPrincipal } from './principal'
@@ -52,8 +51,21 @@ describe('reading a chat that read Meine Ablage', () => {
   })
 
   it('is an ordinary read of a chat that never used the shelf', async () => {
-    vi.mocked(personalShelfUseOf).mockResolvedValueOnce(null)
+    vi.mocked(personalUseOf).mockResolvedValueOnce(null)
     expect(await judge(principalOf('user_ina', null))).toMatchObject({ personalShelf: false })
+  })
+})
+
+describe('reading a chat that read from a connector', () => {
+  it('is refused from another chat, its owner’s own included, though they may draw on the shelf there', async () => {
+    vi.mocked(personalUseOf).mockResolvedValueOnce({ ownerId: 'user_me', shelf: true, connectors: true })
+    expect(await judge(principalOf('user_me', allowing))).toEqual({ refusal: READ_REFUSALS.connectors })
+  })
+
+  it('looks at nothing for the chat the turn itself runs in', async () => {
+    vi.mocked(placesOf).mockResolvedValueOnce([{ projectId: null, conversationId: 's_mine' }] as never)
+    expect(await judge(principalOf('user_me', allowing))).toMatchObject({ personalShelf: false })
+    expect(personalUseOf).not.toHaveBeenCalled()
   })
 })
 
@@ -61,7 +73,7 @@ describe('a chat that starts drawing on its owner’s shelf while it is read', (
   const since = (principal: AgentPrincipal) => shelfUseSinceJudged(principal, READ_OTHER as never, { params: { id: 's_other' } })
 
   it('lets the read stand while the other chat still has not used the shelf', async () => {
-    vi.mocked(personalShelfUseOf).mockResolvedValueOnce(null)
+    vi.mocked(personalUseOf).mockResolvedValueOnce(null)
     expect(await since(principalOf('user_ina', null))).toBeNull()
   })
 
@@ -77,6 +89,6 @@ describe('a chat that starts drawing on its owner’s shelf while it is read', (
 
   it('looks at nothing for a read that names no place', async () => {
     expect(await shelfUseSinceJudged(principalOf('user_ina', null), { path: '/api/projects' } as never, {})).toBeNull()
-    expect(personalShelfUseOf).not.toHaveBeenCalled()
+    expect(personalUseOf).not.toHaveBeenCalled()
   })
 })

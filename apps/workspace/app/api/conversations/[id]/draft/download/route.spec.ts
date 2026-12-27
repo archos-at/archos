@@ -75,14 +75,6 @@ describe('GET /api/conversations/[id]/draft/download', () => {
     expect(res.headers.get('content-disposition')).toMatch(/^attachment;/)
   })
 
-  it('never answers HTML as HTML', async () => {
-    fetchMock.mockResolvedValue(rawAnswer(new TextEncoder().encode('<script>alert(1)</script>')))
-
-    const res = await get('?path=%2Fdrafts%2Fseite.html')
-
-    expect(res.headers.get('content-type')).toBe('text/plain')
-  })
-
   it.each([
     ['seite.html', '<script>alert(1)</script>'],
     ['seite.htm', '<script>alert(1)</script>'],

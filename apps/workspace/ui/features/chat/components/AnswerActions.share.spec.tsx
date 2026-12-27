@@ -38,13 +38,14 @@ describe('AnswerActions: native share', () => {
     else Reflect.deleteProperty(navigator, 'share')
   })
 
-  test('a phone with a share sheet gets the button, and it hands over the answer', async () => {
+  test('a phone with a share sheet offers it in the menu, and it hands over the answer', async () => {
     const share = vi.fn().mockResolvedValue(undefined)
     device({ coarse: true, share })
     const user = userEvent.setup()
     render(<AnswerActions content={ANSWER} body={ANSWER} documents={[]} />)
 
-    await user.click(screen.getByTestId('answer-share'))
+    await user.click(screen.getByTestId('answer-more'))
+    await user.click(await screen.findByTestId('answer-share'))
 
     await waitFor(() => expect(share).toHaveBeenCalledTimes(1))
     const shared = share.mock.calls[0]![0] as { title: string; text: string }
@@ -64,7 +65,8 @@ describe('AnswerActions: native share', () => {
       writable: true,
     })
 
-    await user.click(screen.getByTestId('answer-share'))
+    await user.click(screen.getByTestId('answer-more'))
+    await user.click(await screen.findByTestId('answer-share'))
 
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
     expect(writeText.mock.calls[0]![0]).toContain('**40 m**')
@@ -83,7 +85,8 @@ describe('AnswerActions: native share', () => {
       writable: true,
     })
 
-    await user.click(screen.getByTestId('answer-share'))
+    await user.click(screen.getByTestId('answer-more'))
+    await user.click(await screen.findByTestId('answer-share'))
 
     await waitFor(() => expect(share).toHaveBeenCalledTimes(1))
     expect(writeText).not.toHaveBeenCalled()

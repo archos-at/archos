@@ -8,9 +8,12 @@ from dataclasses import dataclass
 from dataclasses import replace
 from itertools import combinations
 
+import numpy as np
+
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import SegmentTable
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import distance_to_segment
 
 SNAP_RADIUS_PT = 6.0
 ON_POINT_PT = 0.05
@@ -24,6 +27,7 @@ _EPSILON = 1e-9
 class SegmentIndex:
     def __init__(self, table: SegmentTable, width_pt: float, height_pt: float) -> None:
         self.table = table
+        self.ends = np.array(table.coords, dtype=float).reshape(-1, 4)
         self.columns = max(1, math.ceil(width_pt / _CELL_PT))
         self.rows = max(1, math.ceil(height_pt / _CELL_PT))
         cells: dict[int, list[int]] = defaultdict(list)
@@ -52,6 +56,17 @@ class SegmentIndex:
             for column in range(first_column, last_column + 1):
                 found.update(self.cells.get(base + column, ()))
         return found
+
+    def touching(self, near: Iterable[int], origin: Point, unit: Point, length: float, off: float) -> list[int]:
+        """Those of the lines near a stretch that come within a distance of it: a quick look before the exact one."""
+        rows = np.fromiter(near, dtype=np.intp)
+        ends = self.ends[rows].reshape(-1, 2, 2) - origin
+        across = ends[:, :, 0] * unit[1] - ends[:, :, 1] * unit[0]
+        along = ends[:, :, 0] * unit[0] + ends[:, :, 1] * unit[1]
+        slack = off + ON_POINT_PT
+        beside = (across.min(axis=1) <= slack) & (across.max(axis=1) >= -slack)
+        level = (along.min(axis=1) <= length + slack) & (along.max(axis=1) >= -slack)
+        return rows[beside & level].tolist()
 
     def near_line(self, start: Point, end: Point) -> set[int]:
         steps = max(1, math.ceil(math.hypot(end[0] - start[0], end[1] - start[1]) / _CELL_PT))
@@ -135,10 +150,6 @@ class Span:
     inside: int
     points: tuple[Point, Point]
     askew_degrees: float
-
-    @property
-    def length_pt(self) -> float:
-        return math.dist(*self.points)
 
     @property
     def widest_stroke_pt(self) -> float:
@@ -250,19 +261,13 @@ def _intersection(first: tuple[float, float, float, float], second: tuple[float,
     return ax + t * (bx - ax), ay + t * (by - ay)
 
 
-def _distance_to(ends: tuple[float, float, float, float], point: Point) -> float:
-    ax, ay, bx, by = ends
-    length_squared = (bx - ax) ** 2 + (by - ay) ** 2
-    share = 0.0 if length_squared == 0 else ((point[0] - ax) * (bx - ax) + (point[1] - ay) * (by - ay)) / length_squared
-    share = min(max(share, 0.0), 1.0)
-    return math.dist((ax + share * (bx - ax), ay + share * (by - ay)), point)
-
-
 def _in_reach(sheet: Sheet, point: Point) -> list[int]:
     table = sheet.segments
     reach = SNAP_RADIUS_PT
     near = index_of(sheet).near_box(point[0] - reach, point[1] - reach, point[0] + reach, point[1] + reach)
-    return sorted(index for index in near if _distance_to(table.ends(index), point) <= reach)
+    return sorted(
+        index for index in near if distance_to_segment(point, table.ends(index)[:2], table.ends(index)[2:]) <= reach
+    )
 
 
 def _candidates(sheet: Sheet, near: Sequence[int], point: Point) -> list[tuple[Point, float]]:

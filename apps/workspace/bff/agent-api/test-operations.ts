@@ -181,6 +181,7 @@ export function fakeCatalog(operations: readonly AgentOperation[], merged: reado
     findMergedOperation,
     findDoorOperation: (name: string): DoorOperation | undefined => findMergedOperation(name) ?? findOperation(name),
     variantOfRoute,
+    doorNameOf: (name: string) => variants.get(name)?.operation ?? name,
     variantKeyOfRoute: (name: string) => {
       const of = variants.get(name)
       return of && variantKey(of.operation, of.variant)

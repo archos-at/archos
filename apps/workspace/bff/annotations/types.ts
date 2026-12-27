@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import { ME } from '@/lib/auth/me'
+import type { DocumentScope } from '@/lib/db/schema/documents'
+import { calendarDaySchema } from '@/lib/calendar-day'
 import { MAX_MENTIONS_PER_MESSAGE } from '@/lib/limits/catalog'
 import { AGENT_KINDS, isAgentKind } from '@/lib/agent-kind'
 import {
@@ -28,6 +31,8 @@ export * from './wake-states'
 export const ANNOTATION_SHAPES = [...PIN_SHAPES, ...MEASURE_SHAPES] as const
 export type AnnotationShape = (typeof ANNOTATION_SHAPES)[number]
 
+const SHELVES_OF_MARKS = ['project', 'office_shelf', 'session', 'personal'] as const satisfies readonly DocumentScope[]
+
 export const ANNOTATION_AUTHORS = ['person', ...AGENT_KINDS] as const
 export type AnnotationAuthor = (typeof ANNOTATION_AUTHORS)[number]
 
@@ -39,9 +44,6 @@ export const MAX_ANNOTATION_BASIS = 300
 
 export const MAX_ANNOTATIONS_PER_DOCUMENT = 500
 export const MAX_REPLIES_PER_ANNOTATION = 200
-
-const calendarDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'not a calendar day')
 
 export const unit = z.number().finite().min(0).max(1)
 
@@ -111,8 +113,8 @@ export const content = {
   sharedWith: sharedWithSchema.optional(),
   body: text(MAX_ANNOTATION_BODY),
   basis: text(MAX_ANNOTATION_BASIS).nullable().optional(),
-  assigneeUserId: z.string().min(1).max(128).nullable().optional(),
-  dueOn: calendarDay.nullable().optional(),
+  assigneeUserId: z.string().min(1).max(128).nullable().optional().describe(`A user id from people-list, or \`${ME}\` for the caller.`),
+  dueOn: calendarDaySchema.nullable().optional(),
 }
 
 export const MAX_FINDING_LINK = 80
@@ -284,6 +286,8 @@ export type AnnotationDeleteRefusal = z.infer<typeof annotationDeleteRefusalSche
 export const annotationViewSchema = z.object({
   id: z.string(),
   documentId: z.string(),
+  projectId: z.string().nullable().optional(),
+  shelf: z.enum(SHELVES_OF_MARKS).optional(),
   number: z.number().int(),
   page: z.number().int(),
   shape: z.enum(ANNOTATION_SHAPES),

@@ -2,6 +2,7 @@ import dataclasses
 import json
 
 import pytest
+import tiktoken
 from pydantic import ValidationError
 
 from agent.common.canned_replies import GENERIC_ERROR_MESSAGE
@@ -97,7 +98,6 @@ class TestGate:
     @pytest.mark.parametrize(
         ("overrides", "reason"),
         [
-            ({"run_id": "run_1"}, "commissioned_run"),
             ({"routing_decision": "meta"}, "routing_meta"),
             ({"routing_decision": "error"}, "routing_error"),
             ({"research_truncated": True}, "research_truncated"),
@@ -188,6 +188,12 @@ class TestPromptInputs:
         assert "(Antwort gekürzt)" in prompt
         assert len(prompt) < 7000
 
+    def test_what_the_turn_could_not_do_reaches_the_generator_and_nothing_when_all_ran(self):
+        refused = ("law-search: Not executed: no building law of AT is released for this office.",)
+        prompt = build_user_prompt(_facts(refused_calls=refused))
+        assert "## What this turn tried and could not do\n- law-search: Not executed" in prompt
+        assert "could not do" not in build_user_prompt(_facts())
+
     def test_the_project_memory_digest_does_not(self):
         digest = '- [decision | high] "Bauherr wählt Flachdach"'
         assert digest not in build_user_prompt(_facts(memory_digest=digest))
@@ -199,7 +205,6 @@ class TestCostCeiling:
 
     @staticmethod
     def _encoding():
-        tiktoken = pytest.importorskip("tiktoken")
         return tiktoken.get_encoding("cl100k_base")
 
     def test_the_fixed_prompt_stays_under_its_ceiling(self):
@@ -223,6 +228,17 @@ class TestCostCeiling:
             f"A saturated follow-ups turn costs {tokens} prompt tokens, over the "
             f"{self.MAX_WORST_CASE_TOKENS} ceiling. Either the slices grew or the framing did."
         )
+
+    def test_the_most_a_turn_could_not_do_adds_little(self):
+        from agent.turn.refusals import MAX_REFUSAL_CHARS
+        from agent.turn.refusals import MAX_REFUSALS
+
+        encoding = self._encoding()
+        refused = tuple(("law-search: Not executed: " + "Grund " * 40)[:MAX_REFUSAL_CHARS] for _ in range(MAX_REFUSALS))
+        added = len(encoding.encode(build_user_prompt(_facts(refused_calls=refused)))) - len(
+            encoding.encode(build_user_prompt(_facts()))
+        )
+        assert added <= 250
 
     def test_the_output_ceiling_has_room_for_a_full_set(self):
         encoding = self._encoding()

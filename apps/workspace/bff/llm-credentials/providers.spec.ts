@@ -3,15 +3,9 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { isKnownProvider, resolveBaseUrl } from './providers'
+import { resolveBaseUrl } from './providers'
 
 describe('llm-credentials providers', () => {
-  it('knows the preset providers', () => {
-    expect(isKnownProvider('openrouter')).toBe(true)
-    expect(isKnownProvider('azure-openai')).toBe(true)
-    expect(isKnownProvider('anthropic')).toBe(false)
-  })
-
   it('resolves preset base URLs and rejects overriding them', () => {
     expect(resolveBaseUrl('openrouter', null)).toBe('https://openrouter.ai/api/v1')
     expect(resolveBaseUrl('openai', undefined)).toBe('https://api.openai.com/v1')

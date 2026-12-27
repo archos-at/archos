@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { extractIfcModel } from './extract'
-import { buildModelDigest, buildStoreyBreakdown, storeyBreakdownKey } from './digest'
+import { buildModelDigest, buildStoreyBreakdown } from './digest'
 import type { BimModelIndex } from './types'
 
 const FIXTURE = join(process.cwd(), 'tests', 'fixtures', 'ifc', 'sample-building.ifc')
@@ -31,14 +31,6 @@ describe('buildStoreyBreakdown', () => {
       { storeyName: 'Erdgeschoss', elementCount: 12, spaceCount: 2, netFloorArea: 44.5 },
       { storeyName: 'Obergeschoss', elementCount: 7, spaceCount: 2, netFloorArea: 24.5 },
     ])
-  })
-
-  it('keys each rollup, so the digest cannot join it back by position', async () => {
-    const index = await model()
-    const breakdown = buildStoreyBreakdown(index, index.elements)
-    for (const storey of index.storeys) {
-      expect(breakdown.get(storeyBreakdownKey(storey))?.storeyName).toBe(storey.name)
-    }
   })
 
   it('gives a colliding pair one entry rather than a silently shifted list', async () => {

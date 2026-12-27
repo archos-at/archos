@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -35,7 +36,7 @@ describe('ChatThinking with files the agent made', () => {
   test('a turn that only made a file is not „answered without research“', () => {
     render(<ChatThinking steps={fileTurn()} isThinking={false} />)
     expect(screen.queryByTestId('derivation-no-research')).toBeNull()
-    expect(screen.getByRole('button', { name: /Trace/ })).toHaveTextContent(/Trace\s·\s1\sfile made/)
+    expect(screen.getByRole('button', { name: /Reasoning/ })).toHaveTextContent(/Reasoning\s·\s1\sfile made/)
   })
 
   test('opened, the file is one row, and the failed first try is nowhere', async () => {

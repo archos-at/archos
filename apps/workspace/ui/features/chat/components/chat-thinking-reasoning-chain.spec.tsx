@@ -1,10 +1,8 @@
 import { render, screen, within } from '@/test-utils'
-import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { ChatThinking } from './ChatThinking'
 import { useLayoutStore } from '@/features/layout/store'
 import { MOCKUP_QUESTION, foldScene, mockupCitations, mockupScene } from '@/test-utils/work-list-scenes'
-import { createStep } from './chat-thinking.fixtures'
 
 const motionPref = vi.hoisted(() => ({ reduced: false }))
 vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => motionPref.reduced }))
@@ -17,21 +15,6 @@ describe('ChatThinking', () => {
   })
 
   describe('reasoning chain nodes', () => {
-    const expandChain = async (user: ReturnType<typeof userEvent.setup>) => {
-      await user.click(screen.getByText(/^Trace( ·|$)/))
-    }
-
-    test('assessment node does NOT restate the confidence verdict (deduped to the answer card)', async () => {
-      const user = userEvent.setup()
-      const steps = [createStep()]
-
-      render(<ChatThinking steps={steps} answerConfidence="high" />)
-
-      await expandChain(user)
-
-      expect(screen.queryByText('Confidence: high')).not.toBeInTheDocument()
-    })
-
     test('the last card is „Grundlagen · Entwurf“: the cited law, what supports it, and what stayed open', () => {
       render(
         <ChatThinking
@@ -59,15 +42,30 @@ describe('ChatThinking', () => {
       expect(document.body).not.toHaveTextContent(/proven|No information found/i)
     })
 
-    test('assessment node is hidden without confidence or citations', async () => {
-      const user = userEvent.setup()
-      const steps = [createStep()]
-
-      render(<ChatThinking steps={steps} userQuestion="Frage?" />)
-
-      await expandChain(user)
-
-      expect(screen.queryByText('Backed by')).not.toBeInTheDocument()
+    test('a document cited fourteen times wraps its numbers and keeps its name readable', () => {
+      const [law] = mockupCitations()
+      render(
+        <ChatThinking
+          steps={foldScene(mockupScene())}
+          citations={Array.from({ length: 14 }, (_, i) => ({
+            ...law!,
+            id: `law-${i + 1}`,
+            citationKey: `${law!.fileName}, p.${i + 1}`,
+            page: i + 1,
+            number: i + 1,
+          }))}
+          isThinking={false}
+          defaultOpen
+          userQuestion={MOCKUP_QUESTION}
+        />
+      )
+      const line = within(screen.getAllByTestId('basis-group')[0]!)
+      const markers = line.getAllByRole('button', { name: /^Source \d+:/ })
+      expect(markers.map((marker) => marker.textContent)).toEqual(Array.from({ length: 14 }, (_, i) => String(i + 1)))
+      const numbers = markers[0]!.closest('[data-citation-markers]')!
+      expect(numbers).toHaveClass('flex-wrap', 'max-w-full')
+      expect(numbers.parentElement).toHaveClass('flex-wrap')
+      expect(line.getByText(/^OIB-Richtlinie 2, Ausgabe Mai 2023/)).toHaveClass('basis-48', 'grow')
     })
   })
 })

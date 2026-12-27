@@ -1,6 +1,7 @@
 use crate::{Line, Tinted};
 
 const HANGS_BY: f32 = 0.5;
+const ALIGNED_WITHIN: f32 = 0.25;
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Placed {
@@ -48,14 +49,21 @@ fn opened(mut lines: Vec<Line>) -> Vec<Line> {
 
 fn hanging_number(lines: &[Line]) -> Option<(usize, Tinted, Tinted)> {
     let hangs = |at: usize, line: &Line| {
-        let others = lines.iter().enumerate().filter(|(other, _)| *other != at);
-        others.map(|(_, other)| other.bounds.x0).fold(f32::MAX, f32::min) - line.bounds.x0 > HANGS_BY * line.size
+        let others: Vec<&Line> = lines.iter().enumerate().filter(|(other, _)| *other != at).map(|(_, other)| other).collect();
+        let text_from = others.iter().map(|other| other.bounds.x0).fold(f32::MAX, f32::min);
+        text_from - line.bounds.x0 > HANGS_BY * line.size && !shares_right_edge_or_middle(line, &others)
     };
     lines.iter().enumerate().skip(1).find(|(at, line)| hangs(*at, line)).and_then(|(at, line)| {
         let (number, rest) = line.text.split_once(' ').unwrap_or((line.text.as_str(), ""));
         let rest_from = line.text.len() - rest.trim_start().len();
         is_number(number).then(|| (at, Tinted::of(&line.text, &line.tints, 0..number.len()), Tinted::of(&line.text, &line.tints, rest_from..line.text.len())))
     })
+}
+
+fn shares_right_edge_or_middle(line: &Line, others: &[&Line]) -> bool {
+    let near = |a: f32, b: f32| (a - b).abs() <= ALIGNED_WITHIN * line.size;
+    let middle = |line: &Line| (line.bounds.x0 + line.bounds.x1) / 2.0;
+    others.iter().all(|other| near(other.bounds.x1, line.bounds.x1)) || others.iter().all(|other| near(middle(other), middle(line)))
 }
 
 fn is_number(text: &str) -> bool {
@@ -159,6 +167,12 @@ mod tests {
         Line { text: text.to_owned(), bounds: Rect { x0, y0: 0.0, x1: x0 + 100.0, y1: 10.0 }, size: 10.0, bold: false, tints: Vec::new() }
     }
 
+    fn wide(text: &str, x0: f32, x1: f32) -> Line {
+        let mut line = line(text, x0);
+        line.bounds.x1 = x1;
+        line
+    }
+
     fn placed(text: &str, row: f32) -> Placed {
         Placed { line: Tinted::plain(text), top: row * 12.0, bottom: row * 12.0 + 10.0, stacked: false }
     }
@@ -198,6 +212,21 @@ mod tests {
     #[test]
     fn a_number_that_does_not_hang_stays_where_it_is() {
         assert_eq!(texts(written(vec![line("höchstens", 50.0), line("1200 m²", 50.0)], 1000.0)), ["höchstens", "1200 m²"]);
+    }
+
+    #[test]
+    fn a_number_wider_than_the_right_aligned_or_centred_lines_around_it_does_not_hang() {
+        let right_aligned = vec![wide("950", 183.3, 200.0), wide("1.200", 175.0, 200.0)];
+        assert_eq!(texts(written(right_aligned, 1000.0)), ["950", "1.200"]);
+        let centred = vec![wide("mind.", 137.0, 163.0), wide("90 cm breit", 124.0, 176.0)];
+        assert_eq!(texts(written(centred, 1000.0)), ["mind.", "90 cm breit"]);
+    }
+
+    #[test]
+    fn right_aligned_values_stay_on_the_rows_of_their_labels() {
+        let labels = Some(written(vec![wide("Büro", 50.0, 72.0), wide("Lager", 50.0, 76.0)], 1000.0));
+        let values = Some(written(vec![wide("950", 183.3, 200.0), wide("1.200", 175.0, 200.0)], 1000.0));
+        assert_eq!(read(vec![labels, values]), [["Büro", "950"], ["Lager", "1.200"]]);
     }
 
     #[test]

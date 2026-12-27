@@ -46,7 +46,7 @@ export function IfcViewerCanvasView({
         ref={canvasRef}
         className={cn(
           compact ? 'touch-pan-y' : 'touch-none',
-          'focus-visible:ring-ring/60 size-full outline-none select-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-inset',
+          'focus-visible:ring-ring/60 size-full select-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-inset',
           measuring || (walking && !standing)
             ? 'cursor-crosshair'
             : dragging

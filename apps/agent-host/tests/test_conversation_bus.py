@@ -6,10 +6,8 @@ import pytest
 
 from agent_host import conversation_bus
 from agent_host.conversation_bus import CANCEL
-from agent_host.conversation_bus import FRAME
 from agent_host.conversation_bus import BusUnavailable
 from agent_host.conversation_bus import ConversationBus
-from agent_host.conversation_bus import Envelope
 from agent_host.conversation_bus import InMemoryTransport
 from agent_host.conversation_bus import RunningMarker
 from agent_host.conversation_bus import get_bus
@@ -46,11 +44,6 @@ def _start_collector(aiter, n: int) -> tuple[asyncio.Task, list]:
 
 async def _await_collector(task: asyncio.Task, timeout: float = 1.0) -> None:
     await asyncio.wait_for(task, timeout=timeout)
-
-
-def test_envelope_round_trips():
-    env = Envelope(conv=CONV, type=FRAME, payload={"a": 1}, origin="R1")
-    assert Envelope.decode(env.encode()) == env
 
 
 @pytest.mark.asyncio
@@ -159,21 +152,24 @@ def test_bus_is_in_memory_without_redis(monkeypatch):
 
 
 class _BlackHole(InMemoryTransport):
+    waited_on = 0
+
     async def xadd(self, stream: str, data: str, maxlen: int, ttl: int) -> None:
+        self.waited_on += 1
         await asyncio.sleep(3600)
 
 
 @pytest.mark.asyncio
 async def test_a_black_holed_bus_costs_one_bound_per_outage_not_one_per_frame(monkeypatch):
     monkeypatch.setattr(conversation_bus, "BUS_CALL_TIMEOUT_S", 0.05)
-    bus = ConversationBus(_BlackHole(), replica_id="R1")
-    started = asyncio.get_running_loop().time()
+    transport = _BlackHole()
+    bus = ConversationBus(transport, replica_id="R1")
 
     for seq in range(1, 21):
         with pytest.raises(BusUnavailable):
             await bus.publish_frame(CONV, {"turn_id": "t1", "seq": seq})
 
-    assert asyncio.get_running_loop().time() - started < 0.05 * 3  # the first frame waited, the other 19 did not
+    assert transport.waited_on == 1
 
 
 @pytest.mark.asyncio

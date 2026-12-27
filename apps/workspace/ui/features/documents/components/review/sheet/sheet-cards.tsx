@@ -40,7 +40,7 @@ export function SheetCardFrame({
       data-review-card
       data-phase={phase}
       tabIndex={-1}
-      className={cn('bg-popover text-popover-foreground pointer-events-auto flex max-h-full w-80 max-w-[calc(100vw-1.5rem)] flex-col rounded-overlay p-4 shadow-md outline-none', className)}
+      className={cn('bg-popover text-popover-foreground pointer-events-auto flex max-h-full w-80 max-w-[calc(100vw-1.5rem)] flex-col rounded-overlay p-4 shadow-md', className)}
     >
       <div className="flex shrink-0 items-start gap-2">
         <div className="min-w-0 flex-1">
@@ -61,7 +61,7 @@ export function SheetCardFrame({
         role="region"
         aria-label={typeof title === 'string' ? title : undefined}
         data-testid={`${testid}-body`}
-        className={cn('-mx-4 -mb-4 min-h-0 overflow-y-auto overscroll-contain rounded-b-overlay px-4 pb-4 outline-none', FOCUS_RING_INSET)}
+        className={cn('-mx-4 -mb-4 min-h-0 overflow-y-auto overscroll-contain rounded-b-overlay px-4 pb-4', FOCUS_RING_INSET)}
       >
         {children}
       </div>

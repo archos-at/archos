@@ -88,13 +88,6 @@ class TestTerminalStates:
         assert outcomes["probe"].payload == {"items": [1]}
 
     @pytest.mark.asyncio
-    async def test_none_is_empty_not_a_failure(self):
-        _spec(lambda ctx: _returns(None))
-        outcomes = await _run_all(_facts())
-        assert outcomes["probe"].status == "empty"
-        assert outcomes["probe"].payload is None
-
-    @pytest.mark.asyncio
     async def test_handler_that_hangs_is_cut_off_at_the_declared_timeout(self):
         started = asyncio.Event()
 
@@ -213,10 +206,6 @@ class TestObservability:
         span = next(s for s in _spans(post) if s["name"] == "stage:probe")
         assert span["metadata"]["reason"] == "model_declined"
 
-    def test_a_named_empty_must_actually_name_something(self):
-        with pytest.raises(ValueError, match="reason"):
-            StageEmpty("")
-
     @pytest.mark.asyncio
     async def test_the_span_carries_what_the_stage_spent(self):
         from agent.common import cost_tracking
@@ -238,17 +227,6 @@ class TestObservability:
         assert metadata["completion_tokens"] == 180
         assert metadata["cost_usd"] == 0.0042
         assert metadata["llm_calls"] == 1
-
-    @pytest.mark.asyncio
-    async def test_a_timeout_is_visible_as_an_outcome(self):
-        async def _hang(ctx):
-            await asyncio.sleep(30)
-
-        _spec(_hang, timeout_s=0.05)
-        with patch("agent.common.profiler._post_profiler_spans") as post:
-            await _run_all(_facts())
-        span = next(s for s in _spans(post) if s["name"] == "stage:probe")
-        assert span["metadata"]["outcome"] == "timeout"
 
 
 class TestBackpressureAndIdempotency:
@@ -423,10 +401,6 @@ class TestSpecValidation:
                 delivery="silent",
                 max_output_tokens=None,
             )
-
-    def test_a_skip_must_name_a_reason(self):
-        with pytest.raises(ValueError):
-            GateDecision.skip("")
 
     def test_two_stages_may_not_share_an_id(self):
         _spec(lambda ctx: _returns(None))

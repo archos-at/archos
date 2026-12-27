@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { FIRST_PLACE, isPlace, landingPath } from './landing'
 import { NEW_PERSONAL_CHAT_HREF } from './rail-mode'

@@ -32,7 +32,7 @@ export const oibSources = (hits: Array<{ name: string; detail: string }>) =>
 
 export const expandToSteps = async (user: ReturnType<typeof userEvent.setup>) => {
   useLayoutStore.setState({ showTechnicalReasoning: true })
-  await user.click(screen.getByText(/^Trace( ·|$)/))
+  await user.click(screen.getByText(/^Reasoning( ·|$)/))
   await user.click(await screen.findByText('Intermediate steps'))
 }
 

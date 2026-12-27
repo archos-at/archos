@@ -73,6 +73,7 @@ export interface FanCard {
   name: string
   workspace?: boolean
   title?: string
+  connectorId?: string
   loci?: RoundLocus[]
 }
 
@@ -88,7 +89,7 @@ export const ledgerFan = (entry: RetrievalLedgerEntry, cards: CitedDocument[]): 
   const slots = new Map<string, LedgerSlot>()
   for (const doc of entry.docs) {
     const cardKey = normalizeFileName(doc.name)
-    const fold = foldKey(doc.name)
+    const fold = `${foldKey(doc.name)}:${doc.connectorId ?? ''}`
     const locus: RoundLocus = {
       ...(doc.detail ? { detail: doc.detail } : {}),
       repeat: doc.repeat ?? !fresh.has(cardKey),
@@ -100,10 +101,11 @@ export const ledgerFan = (entry: RetrievalLedgerEntry, cards: CitedDocument[]): 
     }
     const card = cardKey ? index.get(cardKey) : undefined
     slots.set(fold, {
-      key: `r${entry.index}-${doc.name}`,
+      key: `r${entry.index}-${doc.name}${doc.connectorId ? `-${doc.connectorId}` : ''}`,
       ...(card ? { card } : {}),
       name: doc.name,
       ...(doc.title ? { title: doc.title } : {}),
+      ...(doc.connectorId ? { connectorId: doc.connectorId } : {}),
       ...(doc.shelf === WORKSPACE_SHELF ? { workspace: true } : {}),
       loci: [locus],
     })

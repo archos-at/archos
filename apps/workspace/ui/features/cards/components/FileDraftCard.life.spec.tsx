@@ -140,7 +140,8 @@ describe('FileDraftCard — an earlier card and a deleted draft', () => {
 
     expect(screen.getByTestId('file-draft-superseded')).toHaveTextContent(/^Revised since$/)
     expect(screen.queryByRole('link', { name: /Download/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Open' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Open/ })).not.toBeInTheDocument()
+    expect(screen.getByTestId('file-draft-thumbnail')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'File into the project' })).not.toBeInTheDocument()
   })
 

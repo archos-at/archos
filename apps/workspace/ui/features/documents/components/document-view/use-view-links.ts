@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useStableCallback } from '@/hooks/use-stable-callback'
 import { registerCanvasBeside } from '@/shared/canvas-beside'
 import type { ViewerTarget } from '../../stores/file-preview-store'
 import { citedFocus } from './plan-answer'
@@ -11,9 +12,10 @@ export function useViewerTargetShown(
 ): void {
   const key = viewerTarget?.key ?? null
   const page = viewerTarget?.page ?? null
+  const showTarget = useStableCallback(showPage)
   useEffect(() => {
-    if (key !== null && page !== null) showPage(page)
-  }, [key, page, showPage])
+    if (key !== null && page !== null) showTarget(page)
+  }, [key, page, showTarget])
   const regions = useRef(viewerTarget?.regions ?? null)
   regions.current = viewerTarget?.regions ?? null
   useEffect(() => {

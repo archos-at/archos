@@ -30,32 +30,28 @@ export interface BimSection {
   axis?: 'x' | 'z'
 }
 
-export const FLOOR_PLAN_CUT_ABOVE_FLOOR_M = 1
+const FLOOR_PLAN_CUT_ABOVE_FLOOR_M = 1
 
-export function defaultCutForStorey(elevationMetres: number | null | undefined): number | null {
-  if (typeof elevationMetres !== 'number' || !Number.isFinite(elevationMetres)) return null
-  return round(elevationMetres + FLOOR_PLAN_CUT_ABOVE_FLOOR_M)
+export function round2(metres: number): number {
+  return Math.round(metres * 100) / 100
+}
+
+export function cutOverFloor(floorMetres: number, aboveFloor: number = FLOOR_PLAN_CUT_ABOVE_FLOOR_M): number {
+  return round2(floorMetres + aboveFloor)
 }
 
 export function defaultCut(
   storeyElevation: number | null,
   bounds: { minMetres: number; maxMetres: number; storeyBaseMetres?: number } | null
 ): number {
-  if (storeyElevation !== null) {
-    const cut = defaultCutForStorey(storeyElevation + (bounds?.storeyBaseMetres ?? 0))
-    if (cut !== null) return cut
-  }
+  if (storeyElevation !== null) return cutOverFloor(storeyElevation + (bounds?.storeyBaseMetres ?? 0))
   if (!bounds) return 0
-  return round(bounds.minMetres + (bounds.maxMetres - bounds.minMetres) / 3)
-}
-
-function round(metres: number): number {
-  return Math.round(metres * 100) / 100
+  return round2(bounds.minMetres + (bounds.maxMetres - bounds.minMetres) / 3)
 }
 
 export function clampCut(atMetres: number, bounds: { minY: number; maxY: number }): number {
-  if (!Number.isFinite(atMetres)) return round(bounds.minY)
-  return round(Math.min(Math.max(atMetres, bounds.minY), bounds.maxY))
+  if (!Number.isFinite(atMetres)) return round2(bounds.minY)
+  return round2(Math.min(Math.max(atMetres, bounds.minY), bounds.maxY))
 }
 
 export type RendererSectionPlane = SectionPlane
@@ -103,7 +99,7 @@ export function defaultCameraState(): BimViewerCameraState {
 export function encodeCameraState(state: BimViewerCameraState, params: URLSearchParams): void {
   if (state.view !== 'iso') params.set('view', state.view)
   if (state.section) {
-    params.set('cut', String(round(state.section.atMetres) || 0))
+    params.set('cut', String(round2(state.section.atMetres) || 0))
     params.set('cutup', state.section.flipped ? '1' : '0')
     if (state.section.axis) params.set('cutaxis', state.section.axis)
   }
@@ -124,9 +120,9 @@ export function parseCameraState(params: URLSearchParams): BimViewerCameraState 
       const direction = params.get('cutup')
       section =
         direction === null
-          ? // No direction parameter: a link from the encoding that put the
-            { atMetres: round(Math.abs(cut)), flipped: cut < 0 }
-          : { atMetres: round(cut), flipped: direction === '1' }
+          ? // An older link carries the direction in the sign of the cut.
+            { atMetres: round2(Math.abs(cut)), flipped: cut < 0 }
+          : { atMetres: round2(cut), flipped: direction === '1' }
       const axis = params.get('cutaxis')
       if (axis === 'x' || axis === 'z') section = { ...section, axis }
     }
@@ -300,7 +296,6 @@ export function wheelZooms(
   return !compact || focused || event.ctrlKey || event.metaKey
 }
 
-/** What Home frames: the isolated components when some are, else the whole model. */
 /** What a horizontal cut leaves of the box: below it, or above it when flipped; a vertical cut keeps the box whole. */
 export function keptBySection(box: WorldBox | null, section: BimSection | null | undefined): WorldBox | null {
   if (!box || !section || section.axis || !Number.isFinite(section.atMetres)) return box
@@ -310,6 +305,7 @@ export function keptBySection(box: WorldBox | null, section: BimSection | null |
   return kept.max.y > kept.min.y ? kept : box
 }
 
+/** What Home frames: the isolated components when some are, else the whole model. */
 export function framedBounds(
   model: WorldBox | null,
   isolated: ReadonlySet<number> | null | undefined,

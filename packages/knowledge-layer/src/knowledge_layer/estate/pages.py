@@ -27,9 +27,9 @@ def parse_pages(raw: Any) -> list[int] | None:
         last = int(found.group(2) or first)
         if first < 1 or last < first:
             raise PagesRefused(f"`pages` counts from 1, first page before last; got {text!r}.")
-        numbers.extend(range(first, last + 1))
-        if len(numbers) > MAX_READ_PAGES:
+        if len(numbers) + last - first + 1 > MAX_READ_PAGES:
             raise PagesRefused(f"At most {MAX_READ_PAGES} pages per read; split {text!r} into several reads.")
+        numbers.extend(range(first, last + 1))
     return list(dict.fromkeys(numbers))
 
 

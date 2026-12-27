@@ -11,6 +11,7 @@ import {
   REFUSED_AGENT_FILE_TYPES,
   type AgentFileContentType,
 } from './agent-file-types'
+import { checkDxf, DxfRefusalError } from './dxf-check'
 import { checkOoxmlPackage, OoxmlRefusalError, type OoxmlEntries, type OoxmlFlavour } from './ooxml-check'
 import { PngStructureError, readPngChunks, type PngChunk } from './png-xmp'
 
@@ -40,6 +41,7 @@ export type CheckedAgentFile =
   | { kind: 'ooxml'; contentType: AgentFileContentType; entries: OoxmlEntries }
   | { kind: 'pdf'; contentType: AgentFileContentType; bytes: Uint8Array }
   | { kind: 'png'; contentType: AgentFileContentType; chunks: PngChunk[] }
+  | { kind: 'dxf'; contentType: AgentFileContentType; text: string }
   | { kind: 'svg'; contentType: AgentFileContentType; root: SvgElement }
 
 const REFUSAL_MESSAGES: Record<AgentFileRefusal, string> = {
@@ -49,7 +51,7 @@ const REFUSAL_MESSAGES: Record<AgentFileRefusal, string> = {
   macro: 'The file contains macros, which are never filed. Save it without macros (.docx, .xlsx, .pptx).',
   'embedded-object': 'The file embeds an object or program (OLE, ActiveX, an attached file), which is never filed.',
   'external-relationship':
-    'The file loads something from outside itself when opened (a remote template, linked image or external workbook), which is never filed. Hyperlinks are fine.',
+    'The file loads something from outside itself when opened (a remote template, linked image, external workbook or referenced drawing), which is never filed. Hyperlinks are fine.',
   'active-content': 'The file contains content that runs when opened (scripts, DDE fields or formulas, launch actions), which is never filed.',
 }
 
@@ -154,6 +156,15 @@ function checkPng(bytes: Uint8Array, contentType: AgentFileContentType): Checked
   }
 }
 
+function checkDrawing(bytes: Uint8Array, contentType: AgentFileContentType): CheckedAgentFile {
+  try {
+    return { kind: 'dxf', contentType, text: checkDxf(bytes) }
+  } catch (error) {
+    if (!(error instanceof DxfRefusalError)) throw error
+    throw refuse(error.refusal, error.detail)
+  }
+}
+
 export function checkAgentFile(bytes: Uint8Array, declaredContentType: string): CheckedAgentFile {
   const contentType = requireAgentFileType(declaredContentType)
   if (bytes.byteLength > AGENT_FILE_MAX_BYTES) {
@@ -168,5 +179,7 @@ export function checkAgentFile(bytes: Uint8Array, declaredContentType: string): 
       return checkSvg(bytes, contentType)
     case 'png':
       return checkPng(bytes, contentType)
+    case 'dxf':
+      return checkDrawing(bytes, contentType)
   }
 }

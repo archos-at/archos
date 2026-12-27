@@ -1,5 +1,4 @@
 id: langsmith
-kind: processor
 status: latent
 order: 150
 name: LangChain, Inc. (LangSmith)

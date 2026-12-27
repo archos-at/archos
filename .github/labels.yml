@@ -36,7 +36,7 @@
 
 - name: ci:full
   color: "0e8a16"
-  description: "Run the full CI suite on this pull request, not only the light check (ci/ci_depth.py)"
+  description: "Also build the images and run the engine tests on this pull request (ci/ci_depth.py)"
 
 - name: infra:destroys-state
   color: "b60205"
@@ -45,10 +45,6 @@
 - name: migration:contract
   color: "d93f0b"
   description: "Migration drops an old shape on purpose; prod is past every reader of it (ci/migration_contract.py)"
-
-- name: answer-suite
-  color: "5319e7"
-  description: "No CI reads this label; run task be:eval:answer-suite and attach the report to the PR"
 
 - name: stale
   color: "cfd3d7"

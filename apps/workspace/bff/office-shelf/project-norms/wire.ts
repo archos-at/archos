@@ -60,7 +60,6 @@ export const placeProjectNormsBodySchema = z
 export type PlaceProjectNormsBody = z.infer<typeof placeProjectNormsBodySchema>
 
 export const NORM_PLACEMENT_OUTCOMES = ['moved', 'edition', 'duplicate', 'suggested', 'kept', 'refused'] as const
-export type NormPlacementOutcome = (typeof NORM_PLACEMENT_OUTCOMES)[number]
 
 export const normPlacementSchema = z.object({
   documentId: z.string(),
@@ -93,7 +92,6 @@ export const normOfferSchema = z.object({
 export type NormOffer = z.infer<typeof normOfferSchema>
 
 export const REFERENCE_STATES = ['in_office_shelf', 'unlisted', 'removed'] as const
-export type ReferenceState = (typeof REFERENCE_STATES)[number]
 
 export const officeShelfReferenceSchema = z.object({
   id: z.string(),

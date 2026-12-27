@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const cookieValue = vi.hoisted(() => ({ current: undefined as string | undefined }))
@@ -48,12 +49,6 @@ describe('/app', () => {
   it('opens a new personal chat when the last project is gone, never the not-found page it would loop on', async () => {
     cookieValue.current = encodeURIComponent('/app/projects/p1/files')
     reach.project = false
-    await expect(AppIndexPage()).rejects.toThrow('redirect:/app/personal/chat?new=1')
-  })
-
-  it('opens a new personal chat when the reader lost access to the last project', async () => {
-    cookieValue.current = encodeURIComponent('/app/projects/p1/files')
-    reach.access = false
     await expect(AppIndexPage()).rejects.toThrow('redirect:/app/personal/chat?new=1')
   })
 

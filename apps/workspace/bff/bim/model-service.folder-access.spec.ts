@@ -43,6 +43,7 @@ const MODEL = {
   errorMessage: null,
   summary: null,
   searchKeysIndexed: false,
+  arrivedAt: new Date('2026-08-01T00:00:00.000Z'),
   updatedAt: new Date('2026-08-01T00:00:00.000Z'),
 }
 
@@ -174,8 +175,6 @@ describe('listings leave a hidden folder’s models out', () => {
     await exportAccessibleComplianceBcf(SESSION, 'project-a', {
       modelId: null,
       modelName: 'Haus-A.ifc',
-      buildingClass: null,
-      mainUse: null,
     }).catch(() => undefined)
     expect(listBimModels).toHaveBeenCalledWith(
       'org-1',

@@ -5,11 +5,11 @@ import { PersonAvatar } from '@/components/ui/avatar-stack'
 import { WorkingDots } from '@/components/ui/working-dots'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
-import type { DirectoryPerson } from '@/lib/sharing/types'
 import { cn } from '@/lib/utils'
+import type { Typist } from '../lib/shared-thread-types'
 
 export interface TypingPresenceProps {
-  typists: DirectoryPerson[]
+  typists: Typist[]
   className?: string
 }
 
@@ -19,7 +19,8 @@ export const TypingPresence: FC<TypingPresenceProps> = ({ typists, className }) 
   const t = useTranslations(collaborationCopy)
   if (typists.length === 0) return null
 
-  const named = typists.slice(0, MAX_NAMED)
+  const known = typists.flatMap((person) => (person.name === null ? [] : [{ ...person, name: person.name }]))
+  const named = known.length > 0 ? known.slice(0, MAX_NAMED) : [{ ...typists[0], name: t('inbox.unknownActor') }]
   const overflow = typists.length - named.length
   const names =
     named.length === 2 && overflow === 0
@@ -46,10 +47,6 @@ export const TypingPresence: FC<TypingPresenceProps> = ({ typists, className }) 
       <span className="text-muted-foreground text-xs" aria-hidden="true">
         {label}
       </span>
-      {/* The house wave (`animate-typing-dot` on --motion-ambient and
-          --ease-cycle, its stagger inside the utility), not Tailwind's
-          `animate-bounce`, whose ease-in keyframes and inline timings were a
-          second dialect of the same three dots. */}
       <WorkingDots className="text-muted-foreground" />
       <span className="sr-only" role="status" aria-live="polite">
         {label}

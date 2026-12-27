@@ -22,6 +22,7 @@ from knowledge_layer.revision_series import parse_revision_name
 from knowledge_layer.revision_series import revision_label
 from knowledge_layer.revision_series import series_key_of
 from knowledge_layer.revision_suggestions import _refused_by
+from knowledge_layer.revision_suggestions import dated_series
 
 logger = logging.getLogger(__name__)
 
@@ -142,6 +143,7 @@ def candidate_rows(own: Any, rows: Sequence[Any], reading: set[str]) -> list[Any
         and (row.summary or "").strip()
         and row.file_name not in reading
         and not _refused_by(own.revision_suggestion, row)
+        and not dated_series(own, row)
     ]
 
 

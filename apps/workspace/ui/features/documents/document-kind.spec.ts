@@ -11,6 +11,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import {
   fileFormatMessage,
   inferDocumentKind,
+  isPageFile,
   type FileFormatKey,
 } from './document-kind'
 
@@ -56,6 +57,12 @@ describe('inferDocumentKind', () => {
   })
 
   describe('filename heuristics', () => {
+    it('reads no section into a construction phase or an average', () => {
+      expect(inferDocumentKind({ filename: 'Bauabschnitt_2_Vertrag.pdf' })).not.toBe('section')
+      expect(inferDocumentKind({ filename: 'Durchschnittswerte_U-Wert.pdf' })).not.toBe('section')
+      expect(inferDocumentKind({ filename: 'Querschnitt_A-A.pdf' })).toBe('section')
+    })
+
     it('detects floor plans', () => {
       expect(inferDocumentKind({ filename: 'Grundriss_EG.pdf' })).toBe('floorplan')
       expect(inferDocumentKind({ filename: 'floor-plan-L2.pdf' })).toBe('floorplan')
@@ -161,5 +168,28 @@ describe('fileFormatMessage', () => {
         expect(typeof files.preview.formats[key], key).toBe('string')
       }
     }
+  })
+})
+
+describe('a page the office writes in', () => {
+  const page = { filename: 'Baubesprechung 12.md', contentType: 'text/markdown', authoredBy: 'user' }
+
+  it('is a page, not a Markdown file', () => {
+    expect(isPageFile(page)).toBe(true)
+    expect(inferDocumentKind(page)).toBe('page')
+    expect(inferDocumentKind({ ...page, filename: 'Grundriss EG.md' })).toBe('page')
+    expect(fileFormatMessage(page)).toEqual({ key: 'page' })
+    expect(translatorFor(filesCopy, 'de')('preview.formats.page')).toBe('Seite')
+  })
+
+  it.each([
+    ['one the agent wrote', { ...page, authoredBy: 'agent' }],
+    ['one whose author is not named', { filename: page.filename, contentType: page.contentType }],
+    ['a mail thread', { ...page, mailThread: { id: 't1' } }],
+    ['a PDF', { filename: 'Plan.pdf', contentType: 'application/pdf', authoredBy: 'user' }],
+  ])('leaves %s what it was', (_what, file) => {
+    expect(isPageFile(file)).toBe(false)
+    expect(inferDocumentKind(file)).not.toBe('page')
+    expect(fileFormatMessage(file)?.key).not.toBe('page')
   })
 })

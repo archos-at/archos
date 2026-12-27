@@ -2,7 +2,8 @@ import 'server-only'
 
 import { langfuseApiConfig } from './config'
 import { type LangfuseSpan, randomSpanId, randomTraceId, sendIngestion, sendSpans } from './export'
-import { clientFor, deploymentTags, environment, traceAttributes } from './tool-call-trace'
+import { clientFor } from './feedback-score'
+import { deploymentTags, environment, traceAttributes } from './tool-call-trace'
 
 export const SOURCE_MONITOR_TRACE_NAME = 'source-monitor'
 export const FRESHNESS_SCORE_NAME = 'freshness-lag-days'

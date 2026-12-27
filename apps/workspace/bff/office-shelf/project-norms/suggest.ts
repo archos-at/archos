@@ -11,7 +11,7 @@ import { insertProposedChange, listShelfProposals } from '@/lib/proposals/reposi
 import { officeShelfNormPayloadSchema, type ProposedChangeStatus } from '@/lib/proposals/types'
 import { announceNorms, normSuggestionEmissions } from './attention'
 import { normDecidersOf } from './managers'
-import { writableProjectNorm } from './move'
+import { placed, writableProjectNorm } from './move'
 import type { NormPlacement, PlaceProjectNormsBody } from './wire'
 
 export async function suggestedNormDocuments(
@@ -21,7 +21,7 @@ export async function suggestedNormDocuments(
 ): Promise<Map<string, string>> {
   const rows = await listShelfProposals(
     organizationId,
-    { scope: 'project', projectId },
+    [{ scope: 'project', projectId }],
     { statuses, kind: 'office_shelf_norm', limit: 500 }
   )
   const byDocument = new Map<string, string>()
@@ -33,25 +33,9 @@ export async function suggestedNormDocuments(
   return byDocument
 }
 
-const refused = (documentId: string, reason: string): NormPlacement => ({
-  documentId,
-  outcome: 'refused',
-  officeDocumentId: null,
-  entryId: null,
-  referenceId: null,
-  proposalId: null,
-  reason,
-})
+const refused = (documentId: string, reason: string) => placed(documentId, { outcome: 'refused', reason })
 
-const suggested = (documentId: string, proposalId: string): NormPlacement => ({
-  documentId,
-  outcome: 'suggested',
-  officeDocumentId: null,
-  entryId: null,
-  referenceId: null,
-  proposalId,
-  reason: null,
-})
+const suggested = (documentId: string, proposalId: string) => placed(documentId, { outcome: 'suggested', proposalId })
 
 const NOBODY_DECIDES = 'Nobody who manages the office shelf may write here, so nobody could decide this suggestion.'
 

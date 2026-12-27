@@ -73,6 +73,7 @@ describe('the room and the count', () => {
       read: true,
     }
     expect(measureResponseSchema.parse({ count })).toEqual({ count: { ...count, example: within, pointed: false, kinds: [] } })
+    expect(measureResponseSchema.parse(measureResponseSchema.parse({ count }))).toMatchObject({ count: { pointed: false } })
   })
 
   it('reads the kinds the whole page names with their places, and a page read with nothing counted', () => {

@@ -16,7 +16,7 @@ export async function listCopyTargets(session: AuthorizedSession): Promise<CopyT
   return {
     targets: [
       ...projects.map((project) => ({ scope: 'project' as const, projectId: project.id, name: project.name })),
-      ...(canManageOfficeShelf(session) ? [{ scope: 'office_shelf' as const }] : []),
+      { scope: 'office_shelf' as const, takes: canManageOfficeShelf(session) ? ('everything' as const) : ('pages' as const) },
       ...(mayReachPersonalShelf(session) ? [{ scope: 'personal' as const }] : []),
     ],
   }

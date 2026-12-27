@@ -1,7 +1,7 @@
 import type { Translator } from '@/i18n'
 import type { DimensionCheckData } from '@/shared/cards/schemas'
 import { DimensionArrow, ExtensionLine, fitScale, SvgLabel, statusColor } from '../../schematics/kit'
-import { sketchPolygon } from '../../schematics/rough'
+import { groundHatch, sketchPolygon } from '../../schematics/rough'
 import { label, pick, toMetres } from '../../lib/diagram-dimensions'
 import { HATCH_LIGHT } from './hatch-styles'
 import type { Template } from './template'
@@ -44,21 +44,10 @@ export const rampTemplate = (dims: DimensionCheckData[], t: Translator): Templat
           stroke="var(--foreground)"
           strokeWidth={1.4}
         />
-        {Array.from({ length: 9 }, (_, i) => {
-          const x = x0 - 20 + i * ((endX + 44 - x0) / 8)
-          return (
-            <line
-              key={`gh-${i}`}
-              x1={x}
-              y1={groundY}
-              x2={x - 6}
-              y2={groundY + 6}
-              stroke="var(--muted-foreground)"
-              strokeWidth={0.8}
-              opacity={0.5}
-            />
-          )
-        })}
+        {groundHatch(
+          Array.from({ length: 9 }, (_, i) => x0 - 20 + i * ((endX + 44 - x0) / 8)),
+          groundY
+        )}
         {/* ramp wedge */}
         {sketchPolygon(
           [

@@ -12,7 +12,7 @@ vi.mock('sonner', () => ({ toast }))
 
 function german(ui: ReactElement): ReturnType<typeof render> {
   return render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {ui}
     </I18nProvider>
   )
@@ -27,7 +27,7 @@ function menu(props: Partial<SavedSearchesMenuProps> = {}): SavedSearchesMenuPro
     onRename: vi.fn().mockResolvedValue('renamed'),
     onDelete: vi.fn(),
     onUndoDelete: vi.fn(),
-    onSave: vi.fn().mockResolvedValue(true),
+    onSave: vi.fn().mockResolvedValue('saved'),
     ...props,
   }
 }
@@ -44,7 +44,14 @@ describe('SavedSearchesMenu', () => {
     german(<SavedSearchesMenu {...menu()} />)
     await userEvent.click(screen.getByTestId('saved-searches'))
     const summaries = (await screen.findAllByTestId('saved-search-summary')).map((line) => line.textContent)
-    expect(summaries).toEqual(['Planliste · Einreichplan · Nur aktuelle Fassung', 'Verweist auf: ÖNORM B 1600'])
+    expect(summaries).toEqual(['Planliste · Einreichplan', 'Auch ältere Fassungen · Verweist auf: ÖNORM B 1600'])
+  })
+
+  it('names whose uploads a search asks for where the page knows the name', async () => {
+    const byMax = { ...SEARCH_FIXTURE_SAVED[0], query: { filters: { currentOnly: true, uploadedBy: ['user_max'] } } }
+    german(<SavedSearchesMenu {...menu({ items: [byMax], names: (_dimension, value) => (value === 'user_max' ? 'Max Gruber' : null) })} />)
+    await userEvent.click(screen.getByTestId('saved-searches'))
+    expect(await screen.findByTestId('saved-search-summary')).toHaveTextContent('Hochgeladen von: Max Gruber')
   })
 
   it('shares, stops sharing, renames and deletes one’s own in its ⋯; a colleague’s has none', async () => {
@@ -88,6 +95,21 @@ describe('SavedSearchesMenu', () => {
     expect(confirm).toBeEnabled()
     await userEvent.click(confirm)
     expect(props.onSave).toHaveBeenCalledWith({ name: 'Fluchtweg GK 4, Einreichplan', shared: false })
+    await waitFor(() => expect(screen.queryByTestId('saved-search-name')).not.toBeInTheDocument())
+  })
+
+  it('says under the field when the name is taken, and saves under another one', async () => {
+    const props = menu({ suggestedName: 'Brandschutz', onSave: vi.fn().mockResolvedValueOnce('taken').mockResolvedValueOnce('saved') })
+    german(<SavedSearchesMenu {...props} />)
+    await userEvent.click(screen.getByTestId('saved-searches'))
+    await userEvent.click(await screen.findByTestId('saved-search-save'))
+    const name = await screen.findByTestId('saved-search-name')
+    await userEvent.click(screen.getByTestId('saved-search-confirm'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Eine Ihrer Suchen heißt schon so.')
+    await userEvent.type(name, 'Seestadt')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('saved-search-confirm'))
+    expect(props.onSave).toHaveBeenLastCalledWith({ name: 'Seestadt', shared: false })
     await waitFor(() => expect(screen.queryByTestId('saved-search-name')).not.toBeInTheDocument())
   })
 

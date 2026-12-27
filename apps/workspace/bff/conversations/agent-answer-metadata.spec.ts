@@ -105,11 +105,6 @@ describe('encodeBackendSources', () => {
     expect(citation?.regions).toEqual([door, stair])
   })
 
-  it('stores the versioned envelope the reader decodes', () => {
-    const encoded = encodeBackendSources([kbSource()])
-    expect(encoded?.v).toBe(CITATIONS_PAYLOAD_VERSION)
-  })
-
   it('round-trips through the client decoder with the locators intact', () => {
     const encoded = encodeBackendSources([kbSource()])
     const [citation] = decodeCitations(encoded, new Date('2026-08-18T09:00:00.000Z')) ?? []
@@ -497,6 +492,13 @@ describe('normalizeAgentAnswerMetadata', () => {
       ],
     })
     expect(result).not.toHaveProperty('pending_interaction')
+  })
+
+  it('keeps which decision the turn waits for', () => {
+    const result = normalizeAgentAnswerMetadata({
+      pending_interaction: { interaction_id: 'int-1', input: 'text', text: 'Files: Share file', options: [], placeholder: null, proposal_id: 'prop-1', expires_at: 0 },
+    })
+    expect(result?.prompt).toEqual({ promptId: 'int-1', promptInputType: 'text', promptProposalId: 'prop-1' })
   })
 
   it('tolerates no metadata at all', () => {

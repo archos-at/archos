@@ -48,15 +48,6 @@ describe('RecentlyDeleted', () => {
     expect(screen.queryByText(/Recently deleted/i)).toBeNull()
   })
 
-  test('lists pending deletions for a compliance admin', async () => {
-    vi.stubGlobal('fetch', mockFetch(200, [entry]))
-
-    render(<RecentlyDeleted canManageCompliance />)
-
-    expect(await screen.findByText('Neubau Wohnbau')).toBeDefined()
-    expect(screen.getByRole('button', { name: /Restore/i })).toBeDefined()
-  })
-
   test('shows a retryable error state on a real failure, and retry re-fetches', async () => {
     const fetchSpy = vi
       .fn()

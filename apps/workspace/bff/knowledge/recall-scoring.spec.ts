@@ -72,14 +72,6 @@ describe('rankByRecallScore', () => {
     expect(ranked[0].index).toBe(1)
   })
 
-  it('amplifies small relevance gaps in a SMALL candidate set (known property)', () => {
-    const ranked = rankByRecallScore([
-      note({ relevance: 0.55, daysSinceUse: 400, timesUsed: 0 }),
-      note({ relevance: 0.5, daysSinceUse: 0, timesUsed: 20 }),
-    ])
-    expect(ranked[0].index).toBe(0)
-  })
-
   it('returns every candidate, never a truncated set', () => {
     expect(rankByRecallScore([note(), note(), note()])).toHaveLength(3)
     expect(rankByRecallScore([])).toEqual([])

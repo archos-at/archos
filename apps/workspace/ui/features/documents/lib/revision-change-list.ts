@@ -1,10 +1,11 @@
 import type { AnnotationView } from '@/lib/annotations/types'
-import type {
-  AnswerView,
-  ChangeView,
-  ComparisonReasonCode,
-  ComparisonView,
-  RevisionChangesResponse,
+import {
+  WORTH_ANOTHER_RUN,
+  type AnswerView,
+  type ChangeView,
+  type ComparisonReasonCode,
+  type ComparisonView,
+  type RevisionChangesResponse,
 } from '@/lib/drawing-reviews/changes-wire'
 
 /** Two points picked on both Fassungen help a page that could not be laid on the other; they do not help a scan, a missing sheet or a redrawn one. */
@@ -59,25 +60,30 @@ export const listedChanges = (pages: readonly ChangePage[]): ChangeView[] => pag
 export const marksOn = (pages: readonly ChangePage[], page: number): ChangeView[] =>
   pages.find((entry) => entry.page === page)?.changes ?? []
 
-export type ComparedState = 'none' | 'pending' | 'scan' | 'notCompared' | 'compared'
+export const unlistedOn = ({ comparison, changes }: Pick<ChangePage, 'comparison' | 'changes'>): number =>
+  Math.max(comparison.leftOut, comparison.differences - changes.length)
+
+export type ComparedState = 'none' | 'reading' | 'pending' | 'scan' | 'notCompared' | 'compared'
 
 export interface ComparedSummary {
   state: ComparedState
   changes: number
   guarded: number
   declared: { before: string | null; after: string | null }
-  everyPageAligned: boolean
+  everythingCompared: boolean
+  broke: boolean
 }
 
-export function comparedSummary(pages: readonly ChangePage[]): ComparedSummary {
+export function comparedSummary(pages: readonly ChangePage[], pagesCut = false): ComparedSummary {
   const changes = listedChanges(pages)
   const aligned = pages.filter((page) => page.word === 'aligned')
   const declared = pages.map((page) => page.comparison.declared?.index).find((index) => index && (index.before || index.after))
   const summary = {
-    changes: changes.length + aligned.reduce((sum, page) => sum + page.comparison.leftOut, 0),
+    changes: changes.length + aligned.reduce((sum, page) => sum + unlistedOn(page), 0),
     guarded: changes.filter((change) => change.guard === 'fire_rating').length,
     declared: { before: declared?.before ?? null, after: declared?.after ?? null },
-    everyPageAligned: pages.length > 0 && aligned.length === pages.length,
+    everythingCompared: pages.length > 0 && aligned.length === pages.length && !pagesCut,
+    broke: pages.some((page) => page.word === 'failed' && page.comparison.reasons.some(({ reason }) => WORTH_ANOTHER_RUN.has(reason))),
   }
   if (pages.length === 0) return { state: 'none', ...summary }
   if (pages.some((page) => page.word === 'pending')) return { state: 'pending', ...summary }
@@ -87,7 +93,7 @@ export function comparedSummary(pages: readonly ChangePage[]): ComparedSummary {
 }
 
 export const foundNoChange = (summary: ComparedSummary): boolean =>
-  summary.state === 'compared' && summary.everyPageAligned && summary.changes === 0
+  summary.state === 'compared' && summary.everythingCompared && summary.changes === 0
 
 export type RevisionName = { index: string } | { number: number } | null
 

@@ -9,8 +9,6 @@ export const storageQuotaPutSchema = z.object({
   quotaBytes: z.number().int().positive().max(MAX_QUOTA_BYTES).nullable(),
 })
 
-export type StorageQuotaPut = z.infer<typeof storageQuotaPutSchema>
-
 export type QuotaDraftRejection = 'notANumber' | 'notPositive' | 'tooLarge'
 
 export type QuotaDraft =
@@ -43,8 +41,6 @@ export const MIN_UPLOAD_LIMIT_BYTES = BYTES_PER_MB
 export const uploadLimitPutSchema = z.object({
   maxUploadFileBytes: z.number().int().min(MIN_UPLOAD_LIMIT_BYTES).max(MAX_QUOTA_BYTES).nullable(),
 })
-
-export type UploadLimitPut = z.infer<typeof uploadLimitPutSchema>
 
 export type UploadLimitRejection = 'notANumber' | 'outOfRange'
 

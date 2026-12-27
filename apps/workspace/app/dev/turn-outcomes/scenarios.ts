@@ -4,7 +4,6 @@ export interface TimedBody {
 }
 
 export type ScenarioId =
-  | 'handed_off'
   | 'answer_retracted'
   | 'run_error'
   | 'error_preack'
@@ -13,9 +12,7 @@ export type ScenarioId =
   | 'cancelled'
   | 'stop_before_steps'
   | 'stop_during_steps'
-  | 'job_admission_rejected'
   | 'hitl_choice'
-  | 'hitl_plan'
   | 'proposal_accept'
 
 export interface Scenario {
@@ -25,18 +22,15 @@ export interface Scenario {
   question: string
   project?: boolean
   script: TimedBody[]
-  afterAnswer?: TimedBody[]
+  /** The turn a reply starts once the asking one has ended. */
+  goesOn?: TimedBody[]
   afterCancel?: (sentText: string) => TimedBody[]
   stopAt?: number
-  runMessageAfterMs?: number
 }
 
 export const ANSWER_ID = 'turn-outcomes-answer'
-export const RUN = {
-  run_id: 'turn-outcomes-run',
-  run_message_id: 'turn-outcomes-run-message',
-} as const
 export const PROJECT_ID = 'turn-outcomes-project'
+const REPLY_ID = 'turn-outcomes-reply'
 
 const steps = (from = 40): TimedBody[] => [
   {
@@ -125,18 +119,6 @@ const ANSWER =
   'gemessen von jeder Stelle eines Geschoßes. Für Aufenthaltsräume gilt zusätzlich, dass ein zweiter ' +
   'Fluchtweg erforderlich wird, sobald diese Länge überschritten ist.'
 
-const handOffPreamble =
-  'Das ist mehr als eine Frage: Ich gebe sie an eine Recherche ab, die alle Pläne liest.'
-const handedOff = (() => {
-  const text = prose(handOffPreamble, 1800)
-  return [
-    { at: 0, body: { type: 'RUN_STARTED', message_id: ANSWER_ID } },
-    ...steps(),
-    ...text,
-    finished(end(text) + 300, 'handed_off', { text: '', run: RUN }),
-  ]
-})()
-
 const retracted = (() => {
   const first = prose('Ich sehe mir dazu die Richtlinie an.', 1800)
   const second = prose(ANSWER, end(first) + 1400)
@@ -213,15 +195,18 @@ const cancelled = [
   ...cancelText.slice(0, -1),
 ]
 
-const queueFull = [
-  { at: 0, body: { type: 'RUN_STARTED', message_id: ANSWER_ID } },
-  ...steps(),
-  finished(1700, 'refused', {
-    text: 'Gerade laufen zu viele Recherchen. Bitte versuchen Sie es in einer Minute erneut.',
-    job_admission_rejected: true,
-    retry_after_seconds: 60,
-  }),
-]
+const CHOICE_QUESTION = {
+  interaction_id: 'ask-choice',
+  input: 'choice',
+  text: 'Für welche Gebäudeklasse soll ich die Fluchtwege prüfen?',
+  options: [
+    { id: 'gk3', label: 'Gebäudeklasse 3' },
+    { id: 'gk4', label: 'Gebäudeklasse 4' },
+    { id: 'gk5', label: 'Gebäudeklasse 5 (über 22 m Fluchtniveau)' },
+  ],
+  placeholder: null,
+  expires_at: 4_102_444_800_000,
+}
 
 const choice = [
   { at: 0, body: { type: 'RUN_STARTED', message_id: ANSWER_ID } },
@@ -233,91 +218,19 @@ const choice = [
       step: { id: 'clarification', kind: 'clarification', max_turns: 3 },
     },
   },
-  {
-    at: 1750,
-    body: {
-      type: 'CUSTOM',
-      name: 'interaction_request',
-      value: {
-        interaction_id: 'ask-choice',
-        input: 'choice',
-        text: 'Für welche Gebäudeklasse soll ich die Fluchtwege prüfen?',
-        options: [
-          { id: 'gk3', label: 'Gebäudeklasse 3' },
-          { id: 'gk4', label: 'Gebäudeklasse 4' },
-          { id: 'gk5', label: 'Gebäudeklasse 5 (über 22 m Fluchtniveau)' },
-        ],
-        placeholder: null,
-        expires_at: 4_102_444_800_000,
-      },
-    },
-  },
+  finished(1750, 'awaiting_input', {
+    text: CHOICE_QUESTION.text,
+    pending_interaction: CHOICE_QUESTION,
+  }),
 ]
 const choiceAnswer = (() => {
-  const text = prose(ANSWER, 600)
+  const text = prose(ANSWER, 600, 70, REPLY_ID)
   return [
-    {
-      at: 0,
-      body: {
-        type: 'CUSTOM',
-        name: 'interaction_resolved',
-        value: { interaction_id: 'ask-choice', outcome: 'answered' },
-      },
-    },
+    { at: 0, body: { type: 'RUN_STARTED', message_id: REPLY_ID } },
     ...text,
-    finished(end(text) + 200, 'answered', { text: ANSWER }),
+    finished(end(text) + 200, 'answered', { message_id: REPLY_ID, text: ANSWER }),
   ]
 })()
-
-const PLAN = {
-  title: 'Fluchtwege im Bestand und im Zubau',
-  sections: [
-    'Gebäudeklasse und Fluchtniveau',
-    'Gehweglängen je Geschoß',
-    'Zweiter Fluchtweg',
-    'Abweichungen nach Wiener Bauordnung',
-    'Empfehlungen',
-  ],
-  genre: 'inspection_report',
-  depth: 'expert_report',
-}
-const PLAN_TEXT =
-  `**Research Plan Preview**\n\n**Title:** ${PLAN.title}\n\n**Sections:**\n` +
-  PLAN.sections.map((section, index) => `  ${index + 1}. ${section}`).join('\n') +
-  '\n\n```plan_json\n' +
-  JSON.stringify(PLAN) +
-  '\n```\n\n---\n' +
-  'Reply **approve** to proceed, **shallow** for a quick answer instead, **cancel** to dismiss, or provide feedback to revise the plan.'
-
-const plan = [
-  { at: 0, body: { type: 'RUN_STARTED', message_id: ANSWER_ID } },
-  ...steps(),
-  {
-    at: 1750,
-    body: {
-      type: 'CUSTOM',
-      name: 'interaction_request',
-      value: {
-        interaction_id: 'ask-plan',
-        input: 'text',
-        text: PLAN_TEXT,
-        placeholder: null,
-        expires_at: 4_102_444_800_000,
-      },
-    },
-  },
-]
-const planAnswer = [
-  {
-    at: 0,
-    body: {
-      type: 'CUSTOM',
-      name: 'interaction_resolved',
-      value: { interaction_id: 'ask-plan', outcome: 'answered' },
-    },
-  },
-  finished(500, 'handed_off', { text: '', run: RUN }),
-]
 
 const PROPOSAL_CARD = {
   type: 'file_operation_proposal',
@@ -351,15 +264,6 @@ const proposal = (() => {
 })()
 
 export const SCENARIOS: Record<ScenarioId, Scenario> = {
-  handed_off: {
-    id: 'handed_off',
-    label: 'Hand-off to a run',
-    note: 'The preamble is replaced by the run block in the same row, at the terminal; the stored run message is adopted into that row 900 ms later (title and ledger may change, the row does not). The Herleitung must never say „Unterbrochen“.',
-    question: 'Prüfe alle Fluchtwege im Bestand und im Zubau gegen die OIB-RL 2.',
-    project: true,
-    script: handedOff,
-    runMessageAfterMs: 900,
-  },
   answer_retracted: {
     id: 'answer_retracted',
     label: 'Answer retracted mid-stream',
@@ -422,30 +326,13 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
     stopAt: 1600,
     afterCancel: cancelledWith,
   },
-  job_admission_rejected: {
-    id: 'job_admission_rejected',
-    label: 'Job queue full',
-    note: 'The queue refuses the turn: no answer row, the banner speaks. The Herleitung must not claim the answer was lost.',
-    question: 'Erstelle einen Prüfbericht zu den Fluchtwegen.',
-    script: queueFull,
-  },
   hitl_choice: {
     id: 'hitl_choice',
     label: 'Choice prompt, answered',
     note: 'One home for the options (the prompt in the thread). Pick one: the cards lock without losing focus or re-wrapping, and the answer streams below.',
     question: 'Prüfe die Fluchtwege.',
     script: choice,
-    afterAnswer: choiceAnswer,
-  },
-  hitl_plan: {
-    id: 'hitl_plan',
-    label: 'Plan approval, then hand-off',
-    note: 'Approve the plan: the controls fade, the card takes its one-line record („Plan freigegeben · 5 Abschnitte“) in the same slot, and the run block takes the answer’s place.',
-    question: 'Erstelle einen Prüfbericht zu den Fluchtwegen.',
-    project: true,
-    script: plan,
-    afterAnswer: planAnswer,
-    runMessageAfterMs: 900,
+    goesOn: choiceAnswer,
   },
   proposal_accept: {
     id: 'proposal_accept',
@@ -458,22 +345,3 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
 }
 
 export const SCENARIO_IDS = Object.keys(SCENARIOS) as ScenarioId[]
-
-export const storedRunMessage = (title: string, at: Date) => ({
-  id: RUN.run_message_id,
-  role: 'assistant',
-  content: '',
-  createdAt: at.toISOString(),
-  metadata: {
-    messageType: 'agent_response',
-    run_ledger: {
-      runId: RUN.run_id,
-      status: 'created',
-      phases: [],
-      steps: [],
-      startedAt: at.toISOString(),
-      updatedAt: at.toISOString(),
-    },
-    run_title: title,
-  },
-})

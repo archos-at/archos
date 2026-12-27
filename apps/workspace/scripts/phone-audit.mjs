@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { auditRoutes, inShard, judgeAgainstBaseline, parseArgs, previewRoutes, startDevServer } from './preview-audit.mjs'
+import { auditPreviews, inShard, judgeAgainstBaseline, parseArgs, previewRoutes, refuseUnrendered } from './preview-audit.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const BASELINE = join(here, '../../../ci/phone-audit-baseline.json')
@@ -40,9 +40,11 @@ function measure({ width, min, productName }) {
     return box.width > 1 && box.height > 1
   }
   const inSentence = (el) => {
-    if (getComputedStyle(el).display !== 'inline') return false
-    const parent = el.parentElement
-    return Boolean(parent && [...parent.childNodes].some((node) => node !== el && node.nodeType === Node.TEXT_NODE && node.textContent.trim()))
+    for (let at = el; at.parentElement && getComputedStyle(at).display === 'inline'; at = at.parentElement) {
+      const hasTextBeside = [...at.parentElement.childNodes].some((node) => node !== at && node.nodeType === Node.TEXT_NODE && node.textContent.trim())
+      if (hasTextBeside) return true
+    }
+    return false
   }
   const clipped = (rect, el) => {
     const out = { ...rect }
@@ -179,28 +181,19 @@ async function auditRoute(browser, base, route, found, unrendered) {
 const args = parseArgs(process.argv.slice(2))
 const discovered = previewRoutes()
 const routes = inShard(args.named.length ? args.named : discovered, args.shard)
-const server = process.env.PHONE_AUDIT_BASE_URL ? undefined : await startDevServer()
-const base = process.env.PHONE_AUDIT_BASE_URL ?? server.origin
-console.log(`measuring ${routes.length} routes at ${PHONES.map((p) => p.name).join(' and ')} against ${base}`)
+console.log(`measuring ${routes.length} routes at ${PHONES.map((p) => p.name).join(' and ')}`)
 
 const found = new Map()
 const unrendered = []
-try {
-  await auditRoutes({
-    routes,
-    concurrency: CONCURRENCY,
-    executablePath: process.env.PHONE_AUDIT_CHROME,
-    auditRoute: (browser, route) => auditRoute(browser, base, route, found, unrendered),
-  })
-} finally {
-  server?.stop()
-}
+await auditPreviews({
+  routes,
+  baseUrl: process.env.PHONE_AUDIT_BASE_URL,
+  concurrency: CONCURRENCY,
+  executablePath: process.env.PHONE_AUDIT_CHROME,
+  auditRoute: (browser, base, route) => auditRoute(browser, base, route, found, unrendered),
+})
 if (process.env.PHONE_AUDIT_FINDINGS_OUT) {
   writeFileSync(process.env.PHONE_AUDIT_FINDINGS_OUT, `${JSON.stringify({ routes, findings: [...found.keys()].sort(), unrendered }, null, 2)}\n`)
 }
-if (unrendered.length) {
-  for (const line of unrendered) console.log(`UNRENDERED ${line}`)
-  console.log(`${unrendered.length} route loads failed; nothing was judged or written`)
-  process.exit(1)
-}
+refuseUnrendered(unrendered)
 process.exit(judgeAgainstBaseline({ baseline: BASELINE, found, routes, discovered, args, title: 'phone' }))

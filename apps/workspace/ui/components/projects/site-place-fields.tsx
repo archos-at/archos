@@ -50,7 +50,7 @@ export function SitePlaceFields({
             }
             disabled={disabled}
           >
-            <SelectTrigger id="create-project-country" data-testid="create-project-country">
+            <SelectTrigger className="phone:w-full" id="create-project-country" data-testid="create-project-country">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -70,7 +70,7 @@ export function SitePlaceFields({
             onValueChange={(next) => onChange({ country: SITE_SUBDIVISIONS.country, federalState: next === UNSET ? '' : next })}
             disabled={disabled || !subdivided}
           >
-            <SelectTrigger id="create-project-federal-state" data-testid="create-project-federal-state">
+            <SelectTrigger className="phone:w-full" id="create-project-federal-state" data-testid="create-project-federal-state">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

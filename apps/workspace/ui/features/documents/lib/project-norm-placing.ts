@@ -1,5 +1,6 @@
 import type { SettleProposalsBody } from '@/lib/base-knowledge/wire'
-import { placeProjectNorms, type NormsFetch } from '@/lib/office-shelf/project-norms/client'
+import type { JsonFetch } from '@/lib/api/json-client'
+import { placeProjectNorms } from '@/lib/office-shelf/project-norms/client'
 import type { NormDestination, PlaceProjectNormsBody, PlaceProjectNormsResponse } from '@/lib/office-shelf/project-norms/wire'
 
 export type NormDialogRow = SettleProposalsBody['rows'][number]
@@ -37,7 +38,7 @@ export async function placeNormRows(
   projectId: string,
   destination: NormDestination,
   rows: readonly NormDialogRow[],
-  run?: NormsFetch
+  run?: JsonFetch
 ): Promise<NormPlacing> {
   const notNorm = rows.filter((row) => row.notNorm)
   const norms = rows.filter((row) => !row.notNorm)

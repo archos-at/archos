@@ -13,7 +13,7 @@ import config, { nextConfig, withSourceMaps } from '../next.config.ts'
 /**
  * Source maps for PostHog error tracking. The image build emits them, injects
  * chunk ids offline and keeps them in a `sourcemaps` stage; the Source maps
- * workflow uploads them after CI (docs/contributing/ci.md). What is held in
+ * workflow uploads them after CI. What is held in
  * place here:
  *  - only the image build emits maps: a local build and the running server get
  *    the config exactly as written;

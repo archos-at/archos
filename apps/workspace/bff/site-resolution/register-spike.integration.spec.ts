@@ -16,6 +16,7 @@
 
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { insertOfficeRuleset } from '@/lib/base-knowledge/store/testing/office-ruleset'
 
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: async () => true }))
 
@@ -54,7 +55,6 @@ describe.skipIf(!url || !archivePath)('the 200-address spike', () => {
     const { readBevArchive } = await import('./bev-archive')
     const { importRelease } = await import('./import')
     const { AT_FACT_DEFINITIONS_VALUES, BEV_ADDRESS_REGISTER } = await import('@/lib/project-intake/at-setup.fixtures')
-    const { insertOfficeRuleset } = await import('@/lib/base-knowledge/store/rulesets')
     await insertOfficeRuleset(ORG, AT_FACT_DEFINITIONS_VALUES, { createdBy: 'user_spike', provenance: { proposedBy: 'person' }, inForce: true })
     const { bevAttribution } = await import('./bev')
     const scope = (await import('../../workers/platform-scope.js')).default

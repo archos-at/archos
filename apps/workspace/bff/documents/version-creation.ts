@@ -2,7 +2,7 @@ import 'server-only'
 import { ConflictError, ForbiddenError } from '@/lib/api/errors'
 import { fileOf } from './file-of'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import type { DocumentVersion } from '@/lib/db/schema/document-versions'
+import type { DocumentSubmitActor, DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
 import { forgetFile } from '@/lib/storage/admission'
 import { getAccessibleDocument } from './access'
@@ -19,6 +19,7 @@ import {
   findPublishedVersion,
   insertDocumentVersion,
   insertPublishedVersion,
+  MAX_CHANGE_NOTE_CHARS,
 } from './version-repository'
 
 const ORIGIN_BY_OP: Record<CreateVersionInput['op'], DocumentVersionOrigin> = {
@@ -38,6 +39,8 @@ export interface CreateVersionInput {
   actingHuman?: boolean
   supplier?: BytesSupplier
   originConversationId?: string | null
+  automatic?: { changeNote: string | null }
+  writtenBy?: DocumentSubmitActor
 }
 
 export async function createDocumentVersion(
@@ -63,10 +66,11 @@ export async function createDocumentVersion(
     screenedHash: screenedHashAtWrite(input.document, input.supplier ?? 'person', input.contentHash),
     createdBy: session.userId,
     originConversationId: input.originConversationId ?? null,
-    createdByActor: input.actingHuman === false ? ('agent' as const) : ('human' as const),
+    createdByActor: input.writtenBy ?? (input.actingHuman === false ? ('agent' as const) : ('human' as const)),
     createdInConversationId: input.originConversationId ?? null,
     baseVersionId: transition.to === 'draft' ? input.document.publishedVersionId : null,
     origin: ORIGIN_BY_OP[input.op],
+    changeNote: input.automatic?.changeNote?.slice(0, MAX_CHANGE_NOTE_CHARS) ?? null,
     ...(transition.to === 'published'
       ? { state: 'published' as const, publishedBy: session.userId, publishedAt: now }
       : { state: transition.to }),
@@ -80,7 +84,7 @@ export async function createDocumentVersion(
     document: input.document,
     version,
     previous: promoted?.superseded[0] ?? null,
-    transition,
+    transition: input.automatic ? { ...transition, effects: transition.effects.filter((effect) => effect !== 'announceNewRevision') } : transition,
     input: { request: input.request, actingHuman: input.actingHuman },
   })
   return version
@@ -89,6 +93,8 @@ export async function createDocumentVersion(
 export type UploadedBytes = Pick<DocumentVersion, 'contentType' | 'fileSize' | 'contentHash'> & {
   fileId: string
   originConversationId?: string | null
+  automatic?: CreateVersionInput['automatic']
+  writtenBy?: DocumentSubmitActor
 }
 
 export async function recordUploadedVersionOrForget(
@@ -107,6 +113,8 @@ export async function recordUploadedVersionOrForget(
         fileSize: stored.fileSize,
         contentHash: stored.contentHash,
         originConversationId: stored.originConversationId ?? null,
+        automatic: stored.automatic,
+        writtenBy: stored.writtenBy,
         request,
       }).catch((error: unknown) => {
         if (error instanceof DocumentDeletedError) return null

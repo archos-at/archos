@@ -66,6 +66,22 @@ describe('useInboundMailWaiting', () => {
     expect(result.current.count).toBeNull()
   })
 
+  it('reads again when a decision falls into a read that is already running', async () => {
+    const client = fixtureClient({ list: LIST_VARIANTS.one })
+    let answer: (page: Awaited<ReturnType<typeof client.list>>) => void = () => {}
+    const list = vi.spyOn(client, 'list').mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    const { result } = renderHook(() => useInboundMailWaiting('p', true, client))
+    const before = await fixtureClient({ list: LIST_VARIANTS.one }).list('p')
+    list.mockResolvedValue({ items: [], threadGroups: [], nextCursor: null })
+
+    const refreshed = refreshInboundMailWaiting('p', client)
+    answer(before)
+    await refreshed
+
+    expect(list).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(result.current.count).toBe(0))
+  })
+
   it('keeps the last number when a read fails', async () => {
     const client = fixtureClient({ list: LIST_VARIANTS.one })
     const { result } = renderHook(() => useInboundMailWaiting('p', true, client))

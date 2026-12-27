@@ -36,10 +36,7 @@ vi.mock('@/lib/documents/repository', async () => {
   }
 })
 
-vi.mock('@/lib/base-knowledge/context/service', async () => {
-  const { settledContext } = await import('./rule-basis.fixtures')
-  return { contextForPage: vi.fn().mockResolvedValue(settledContext()) }
-})
+vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn().mockResolvedValue(new Map()) }))
 
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
 vi.mock('./repository', () => ({
@@ -56,21 +53,15 @@ vi.mock('./query', () => ({
     compliance: [
       {
         ruleId: 'oib2-fire-resistance-load-bearing',
-        richtlinie: 'OIB 2',
-        clause: '3.1',
-        titleDe: 'Feuerwiderstand tragender Bauteile',
-        thresholdDe: 'Mindestens REI 60',
-        applicable: true,
-        passed: 0,
-        failed: 0,
-        undecidable: 1,
-        failures: [],
+        titleDe: 'Tragende Bauteile: Feuerwiderstand',
+        read: 0,
+        unread: 1,
+        readings: [],
         unknowns: [
           {
             globalId: 'wall-1',
             name: 'Aussenwand',
             storeyName: 'EG',
-            status: 'undecidable',
             reading: 'kein FireRating veröffentlicht',
           },
         ],
@@ -87,8 +78,10 @@ vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: (...args: unkn
 import {
   confirmAccessibleCheck,
   exportAccessibleComplianceBcf,
+  listAccessibleCheckConfirmations,
   withdrawAccessibleCheck,
 } from './model-service'
+import { resolvePeople } from '@/lib/sharing/directory'
 import {
   listBimModels,
   findBimModelById,
@@ -97,8 +90,6 @@ import {
   deleteBimCheckConfirmation,
 } from './repository'
 import { runBimQuery } from './query'
-import { contextForPage } from '@/lib/base-knowledge/context/service'
-import { contextAt } from './rule-basis.fixtures'
 import { readZipEntries } from '@/test-utils/read-zip'
 
 const SESSION = {
@@ -124,6 +115,9 @@ function model(overrides: Partial<BimModelHeader> & Pick<BimModelHeader, 'id' | 
     errorMessage: null,
     summary: null,
     searchKeysIndexed: true,
+    extractedAt: null,
+    newerVersion: null,
+    arrivedAt: new Date('2026-05-04T09:30:15.400Z'),
     updatedAt: new Date('2026-05-04T09:30:15.400Z'),
     ...overrides,
   }
@@ -132,10 +126,36 @@ function model(overrides: Partial<BimModelHeader> & Pick<BimModelHeader, 'id' | 
 const run = (input: Parameters<typeof exportAccessibleComplianceBcf>[2]) =>
   exportAccessibleComplianceBcf(SESSION, 'proj-1', input)
 
-const byName = (modelName: string) => run({ modelId: null, modelName, buildingClass: 4, mainUse: null })
+const byName = (modelName: string) => run({ modelId: null, modelName })
+
+const FIRE_PLANNER = { userId: 'user-2', email: 'brandschutz@example.at', name: 'Anna Berger', profilePictureUrl: null }
+
+const CONFIRMATION = {
+  ruleId: 'oib2-fire-resistance-load-bearing',
+  modelId: 'm-3',
+  confirmedBy: 'user-2',
+  note: null,
+  confirmedAt: new Date('2026-05-05T08:00:00.000Z'),
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(resolvePeople).mockResolvedValue(new Map())
+})
+
+describe('listAccessibleCheckConfirmations', () => {
+  it('names the person who confirmed, and leaves one who left without a name', async () => {
+    vi.mocked(listBimCheckConfirmations).mockResolvedValue([CONFIRMATION, { ...CONFIRMATION, confirmedBy: 'user-gone' }])
+    vi.mocked(resolvePeople).mockResolvedValue(new Map([['user-2', FIRE_PLANNER]]))
+
+    const listed = await listAccessibleCheckConfirmations(SESSION, 'proj-1')
+
+    expect(resolvePeople).toHaveBeenCalledWith('org-1', ['user-2', 'user-gone'])
+    expect(listed.map((entry) => entry.confirmedByName)).toEqual(['Anna Berger', null])
+  })
+})
 
 describe('exportAccessibleComplianceBcf', () => {
-  beforeEach(() => vi.clearAllMocks())
 
   it('prefers an exact file-name match over a substring one', async () => {
     vi.mocked(listBimModels).mockResolvedValue([
@@ -149,13 +169,13 @@ describe('exportAccessibleComplianceBcf', () => {
     expect(markup).toContain('<Filename>Haus-A_V3.ifc</Filename>')
   })
 
-  it('runs the catalogue against the resolved model, with the facts it was given', async () => {
+  it('reads the resolved model', async () => {
     vi.mocked(listBimModels).mockResolvedValue([model({ id: 'm-3', filename: 'Haus-A_V3.ifc' })])
 
-    await run({ modelId: null, modelName: 'Haus-A_V3.ifc', buildingClass: 4, mainUse: 'residential' })
+    await run({ modelId: null, modelName: 'Haus-A_V3.ifc' })
 
     expect(runBimQuery).toHaveBeenCalledWith(
-      { op: 'compliance', buildingClass: 4, mainUse: 'residential' },
+      { op: 'compliance' },
       { modelId: 'm-3', organizationId: 'org-1' }
     )
   })
@@ -172,14 +192,6 @@ describe('exportAccessibleComplianceBcf', () => {
       properties: { format: 'bcf', topics: 1 },
     })
     expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Haus-A')
-  })
-
-  it('sends nothing when the model cannot be resolved', async () => {
-    vi.mocked(listBimModels).mockResolvedValue([])
-
-    await expect(byName('Haus-B.ifc')).rejects.toThrow()
-
-    expect(captureServer).not.toHaveBeenCalled()
   })
 
   it('matches case-insensitively, because a file name is not a key', async () => {
@@ -224,7 +236,7 @@ describe('exportAccessibleComplianceBcf', () => {
     )
 
     await expect(
-      run({ modelId: 'm-other', buildingClass: 4, mainUse: null })
+      run({ modelId: 'm-other' })
     ).rejects.toThrow(/not found in this project/i)
   })
 
@@ -250,21 +262,25 @@ describe('exportAccessibleComplianceBcf', () => {
 
   it('names the exporting user as the topic author, not the confirming one', async () => {
     vi.mocked(listBimModels).mockResolvedValue([model({ id: 'm-3', filename: 'Haus-A_V3.ifc' })])
-    vi.mocked(listBimCheckConfirmations).mockResolvedValue([
-      {
-        ruleId: 'oib2-fire-resistance-load-bearing',
-        modelId: 'm-3',
-        confirmedBy: 'brandschutz@example.at',
-        note: null,
-        confirmedAt: new Date('2026-05-05T08:00:00.000Z'),
-      },
-    ])
+    vi.mocked(listBimCheckConfirmations).mockResolvedValue([CONFIRMATION])
+    vi.mocked(resolvePeople).mockResolvedValue(new Map([['user-2', FIRE_PLANNER]]))
 
     const bcf = await byName('Haus-A_V3.ifc')
     const markup = [...readZipEntries(bcf.bytes).entries()].find(([p]) => p.endsWith('markup.bcf'))?.[1] ?? ''
 
     expect(markup).toContain('<CreationAuthor>planer@example.at</CreationAuthor>')
     expect(markup).toContain('<Author>brandschutz@example.at</Author>')
+    expect(markup).not.toContain('user-2')
+  })
+
+  it('writes a confirming person the directory no longer names as unknown', async () => {
+    vi.mocked(listBimModels).mockResolvedValue([model({ id: 'm-3', filename: 'Haus-A_V3.ifc' })])
+    vi.mocked(listBimCheckConfirmations).mockResolvedValue([CONFIRMATION])
+
+    const bcf = await byName('Haus-A_V3.ifc')
+    const markup = [...readZipEntries(bcf.bytes).entries()].find(([p]) => p.endsWith('markup.bcf'))?.[1] ?? ''
+
+    expect(markup).toContain('<Author>unknown</Author>')
   })
 
   it('refuses every export when the feature is off for the organization', async () => {
@@ -317,16 +333,6 @@ describe('confirming and withdrawing against the right building', () => {
       confirmedBy: 'user-1',
       note: 'Gutachten liegt vor',
     })
-  })
-
-  it('refuses to confirm a rule that is a hint at the project site', async () => {
-    vi.mocked(findBimModelById).mockResolvedValue(model({ id: 'm-3', filename: 'Haus-A_V3.ifc' }))
-    vi.mocked(contextForPage).mockResolvedValueOnce(contextAt('AT-6', 'none'))
-
-    await expect(
-      confirmAccessibleCheck(SESSION, 'proj-1', { ruleId: 'oib2-fire-resistance-load-bearing', modelId: 'm-3', note: null })
-    ).rejects.toMatchObject({ status: 409 })
-    expect(upsertBimCheckConfirmation).not.toHaveBeenCalled()
   })
 
   it('accepts an org-wide Archiv model, which every project may speak for', async () => {

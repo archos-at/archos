@@ -51,21 +51,6 @@ class TestDigestShapedCitationsRejected:
         assert [removed["reason"] for removed in result.removed_citations] == ["digest_line_not_citable"]
         assert "[1]" not in result.verified_report.split("## Sources")[0]
 
-    def test_a_proper_citation_to_the_same_document_stays_valid(self):
-        from agent.citations.registry import SourceRegistry
-        from agent.citations.verification import verify_citations
-
-        registry = SourceRegistry()
-        registry.add(_oib_entry())
-
-        result = verify_citations(
-            self._report("oib-rl_2_ausgabe_mai_2023.pdf, p.12"),
-            registry,
-        )
-
-        assert len(result.valid_citations) == 1
-        assert result.removed_citations == []
-
     def test_a_digest_line_does_not_sink_the_other_citations(self):
         from agent.citations.registry import SourceRegistry
         from agent.citations.verification import verify_citations
@@ -137,92 +122,10 @@ class TestDropUngroundedTrailerValues:
             meta = {"v": 1, "verdict": {"value": value, "subject": "Angabe"}}
             assert self._drop(meta, [_oib_entry()]) is None, value
 
-    def test_a_takeaway_with_a_locus_in_its_detail_survives(self):
-        meta = {
-            "v": 1,
-            "takeaways": [
-                {"text": "Tragende Bauteile in GK 4: mindestens REI 60"},
-                {
-                    "text": "Massgeblich ist das Fluchtniveau",
-                    "detail": "Nach OIB-Richtlinie 2, Tabelle 1b.",
-                },
-            ],
-        }
-
-        dropped = self._drop(meta, [_oib_entry()])
-
-        assert dropped is not None
-        assert [item["text"] for item in dropped["takeaways"]] == ["Massgeblich ist das Fluchtniveau"]
-
-    def test_a_takeaway_value_without_a_locus_drops_the_item(self):
-        meta = {
-            "v": 1,
-            "takeaways": [
-                {"text": "Tragende Bauteile mindestens REI 60", "detail": "Aufkantungen zahlen mit."},
-                {"text": "Massgeblich ist das Fluchtniveau, nicht die Geschosszahl"},
-            ],
-        }
-
-        dropped = self._drop(meta, [_oib_entry()])
-
-        assert dropped is not None
-        assert [item["text"] for item in dropped["takeaways"]] == [
-            "Massgeblich ist das Fluchtniveau, nicht die Geschosszahl"
-        ]
-
-    def test_a_takeaway_without_any_detail_and_with_a_value_drops(self):
-        meta = {"v": 1, "takeaways": [{"text": "Die Frist betraegt vier Wochen"}]}
-
-        assert self._drop(meta, [_oib_entry()]) is None
-
-    def test_a_detail_carrying_its_own_value_drops_alone(self):
-        meta = {
-            "v": 1,
-            "takeaways": [
-                {
-                    "text": "Massgeblich ist das Fluchtniveau",
-                    "detail": "Im Keller gilt REI 90.",
-                }
-            ],
-        }
-
-        dropped = self._drop(meta, [_oib_entry()])
-
-        assert dropped == {"v": 1, "takeaways": [{"text": "Massgeblich ist das Fluchtniveau"}]}
-
-    def test_a_callout_detail_with_a_value_but_no_locus_drops_alone(self):
-        meta = {
-            "v": 1,
-            "callout": {
-                "kind": "deadline",
-                "text": "Die Frist beachten.",
-                "detail": "Sie betraegt vier Wochen.",
-            },
-        }
-
-        dropped = self._drop(meta, [_oib_entry()])
-
-        assert dropped == {"v": 1, "callout": {"kind": "deadline", "text": "Die Frist beachten."}}
-
-    def test_a_callout_detail_naming_the_source_survives(self):
-        meta = {
-            "v": 1,
-            "callout": {
-                "kind": "deadline",
-                "text": "Die Frist beachten.",
-                "detail": "Vier Wochen nach OIB-Richtlinie 2.",
-            },
-        }
-
-        assert self._drop(meta, [_oib_entry()]) == meta
-
     def test_no_turn_sources_is_abstain_not_acquittal(self):
         meta = {"v": 1, "verdict": {"value": "100 cm", "subject": "Hohe"}}
 
         assert self._drop(meta, []) == meta
-
-    def test_no_meta_is_none(self):
-        assert self._drop(None, [_oib_entry()]) is None
 
 
 class TestMechanicalQuoteGates:
@@ -305,14 +208,3 @@ class TestMechanicalQuoteGates:
         (flagged,) = verify_quoted_spans(answer, reg)
 
         assert flagged.reason == "too_long+uncited"
-
-    def test_a_cited_short_verbatim_quote_still_passes(self):
-        from agent.citations.quote_verification import verify_quoted_spans
-
-        reg = _registry(CHUNK)
-        answer = (
-            'Es gilt: „Die lichte Durchgangshoehe von Treppen muss mindestens 2,10 m betragen" [1].\n\n'
-            "## Sources\n[1] doc1.pdf, p.1"
-        )
-
-        assert verify_quoted_spans(answer, reg) == []

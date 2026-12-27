@@ -7,8 +7,8 @@ import {
   callIdsByDocument,
   isLinked,
   operationStep,
+  plainlyFailed,
   prefetchRounds,
-  recoveredFailures,
   withActionRounds,
   workKind,
   workRounds,
@@ -70,7 +70,7 @@ const mergeFans = (first: readonly FanCard[], second: readonly FanCard[]): FanCa
   const seen = new Set<string>()
   const out: FanCard[] = []
   for (const slot of [...first, ...second]) {
-    const key = normalizeFileName(slot.card?.fileName ?? slot.name) || slot.key
+    const key = `${normalizeFileName(slot.card?.fileName ?? slot.name) || slot.key}:${slot.connectorId ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)
     out.push(slot)
@@ -89,11 +89,11 @@ export function buildGraph(
   layout: FanLayout,
   cards: CitedDocument[],
   folding: SpineFolding = { folded: new Set<number>(), onToggle: () => {} },
-  rounds: RetrievalRound[] = withActionRounds(retrievalRounds(props.steps), props.steps),
+  rounds: RetrievalRound[] = withActionRounds(retrievalRounds(props.steps), props.steps, props.live),
   interaction: GraphInteraction = NO_INTERACTION
 ): BuiltGraph {
-  const work = workRounds(props.steps)
   const live = Boolean(props.live)
+  const work = workRounds(props.steps, live)
   const compact = layout.contentW <= GROUPED_MAX_W
   const { selection } = interaction
   const prefetch = prefetchRounds(props.steps)
@@ -144,7 +144,7 @@ export function buildGraph(
   const degradations = live ? [] : answerDegradations(props.steps)
   const limitLines = limitations(cutoff, degradations, t)
   const basis = live ? null : basisLines(t, cards)
-  const open = live ? [] : openPoints(t, work, cards, recoveredFailures(props.steps))
+  const open = live ? [] : openPoints(t, work, cards)
   const B = 'thinking.node.basis.'
   const basisGroups: FindingsData['basis'] = basis
     ? [
@@ -168,9 +168,6 @@ export function buildGraph(
 
   const framingData: FramingData = {
     label: t('thinking.node.framingTab'),
-    question: props.userQuestion.trim()
-      ? t('thinking.node.framingQuestion', { question: quoteQuery(t, props.userQuestion) })
-      : t('thinking.node.framingTitle'),
     escalation: props.escalationReason?.trim()
       ? t('thinking.escalationNarration', { reason: props.escalationReason.trim() })
       : undefined,
@@ -179,11 +176,11 @@ export function buildGraph(
     if (!truncation) return undefined
     const named = truncation.lastTool ? stepNameLabel(truncation.lastTool, t) : null
     if (named === null) {
-      return { before: t('thinking.node.findingsTruncated'), after: '', mono: false }
+      return { before: t('thinking.node.findingsTruncated'), after: '' }
     }
     const template = t('thinking.node.findingsTruncatedStep')
     const [before = '', after = ''] = template.split('{tool}')
-    return { before, step: named, after, mono: false }
+    return { before, step: named, after }
   })()
   const findingsData: FindingsData | null = hasFindings
     ? {
@@ -240,7 +237,6 @@ export function buildGraph(
       const cards = indices.map((idx) => slots[idx]!)
       const columnData: SourceColumnData = {
         cards,
-        grouped: packed.grouped,
         groupLabel: t('thinking.sourcesFanOut'),
         live,
         brief,
@@ -291,7 +287,7 @@ export function buildGraph(
       const calls = work.find((entry) => entry.round === round.index)
       const stepOpen =
         interaction.everyStep ||
-        interaction.openSteps.has(i) ||
+        (interaction.stepsOpened.get(i) ?? (calls ? allRows(calls).some(plainlyFailed) : false)) ||
         (calls ? allRows(calls).some((row) => isLinked(selection, row.callIds)) : false)
       const roundData: RoundData = {
         label: t('thinking.node.stepTab', { n: i + 1 }),
@@ -353,7 +349,13 @@ export function buildGraph(
       data: filesData as unknown as Record<string, unknown>,
     })
   }
-  const framed = !(filesId && visible.length === 0 && cards.length === 0)
+  const alone = nodes.length === 1
+  if (alone) {
+    framingData.question = props.userQuestion.trim()
+      ? t('thinking.node.framingQuestion', { question: quoteQuery(t, props.userQuestion) })
+      : t('thinking.node.framingTitle')
+  }
+  const framed = alone || Boolean(framingData.escalation)
   if (!framed) nodes.splice(nodes.findIndex((node) => node.id === 'framing'), 1)
 
   const spineIds = [
@@ -379,47 +381,8 @@ export function buildGraph(
   return { nodes, edges, rows }
 }
 
-export function sameNodeData(a: unknown, b: unknown): boolean {
-  if (a === b) return true
-  if (typeof a === 'function' && typeof b === 'function') return true
-  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
-  if (a instanceof Map || b instanceof Map) {
-    if (!(a instanceof Map && b instanceof Map) || a.size !== b.size) return false
-    for (const [key, value] of a) if (!b.has(key) || !sameNodeData(value, b.get(key))) return false
-    return true
-  }
-  if (a instanceof Set || b instanceof Set) {
-    if (!(a instanceof Set && b instanceof Set) || a.size !== b.size) return false
-    for (const value of a) if (!b.has(value)) return false
-    return true
-  }
-  if (a instanceof Date || b instanceof Date) {
-    return a instanceof Date && b instanceof Date && a.getTime() === b.getTime()
-  }
-  if (Array.isArray(a) || Array.isArray(b)) {
-    if (!(Array.isArray(a) && Array.isArray(b)) || a.length !== b.length) return false
-    return a.every((value, i) => sameNodeData(value, b[i]))
-  }
-  const aFields: Record<string, unknown> = { ...a }
-  const bFields: Record<string, unknown> = { ...b }
-  const keys = Object.keys(aFields)
-  if (keys.length !== Object.keys(bFields).length) return false
-  return keys.every((key) => key in bFields && sameNodeData(aFields[key], bFields[key]))
-}
-
 export function animateFrontier(edges: FlowEdge[], newestRow: readonly string[]): FlowEdge[] {
   if (newestRow.length === 0) return edges
   const frontier = new Set(newestRow)
   return edges.map((e) => (frontier.has(e.target) ? { ...e, animated: true } : e))
-}
-
-export function keepEdgeIdentity(prev: readonly FlowEdge[], next: FlowEdge[]): FlowEdge[] {
-  if (prev.length === 0) return next
-  const prevById = new Map(prev.map((e) => [e.id, e]))
-  const kept = next.map((e) => {
-    const old = prevById.get(e.id)
-    return old && sameNodeData(old, e) ? old : e
-  })
-  const unchanged = kept.length === prev.length && kept.every((e, i) => e === prev[i])
-  return unchanged ? (prev as FlowEdge[]) : kept
 }

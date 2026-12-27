@@ -1,4 +1,4 @@
-// @disk-inputs: migrations/*.sql, bff/documents/repository.ts, bff/documents/repository/*.ts
+// @disk-inputs: bff/documents/repository.ts, bff/documents/repository/*.ts, bff/documents/repository/lookup-by-ref.ts, migrations/**, migrations/*.sql
 /**
  * @vitest-environment node
  */

@@ -3,14 +3,12 @@ import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
 import { useTranslations } from '@/i18n'
 import { skillsCopy } from '@/i18n/namespaces/skills'
-import type { SkillPersistence } from '../../lib/skill-persistence'
 
 interface SkillAvailabilitySectionProps {
   hidden: boolean
   setHidden: Dispatch<SetStateAction<boolean>>
   enabled: boolean
   setEnabled: Dispatch<SetStateAction<boolean>>
-  persistence?: SkillPersistence
 }
 
 export function SkillAvailabilitySection({
@@ -18,7 +16,6 @@ export function SkillAvailabilitySection({
   setHidden,
   enabled,
   setEnabled,
-  persistence,
 }: SkillAvailabilitySectionProps): JSX.Element {
   const t = useTranslations(skillsCopy)
   return (
@@ -33,12 +30,8 @@ export function SkillAvailabilitySection({
 
       <Field orientation="horizontal">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <FieldLabel htmlFor="skill-enabled">
-            {persistence?.switchLabels?.label ?? t('editor.enabledLabel')}
-          </FieldLabel>
-          <FieldDescription>
-            {persistence?.switchLabels?.hint ?? t('editor.enabledHint')}
-          </FieldDescription>
+          <FieldLabel htmlFor="skill-enabled">{t('editor.enabledLabel')}</FieldLabel>
+          <FieldDescription>{t('editor.enabledHint')}</FieldDescription>
         </div>
         <Switch id="skill-enabled" checked={enabled} onCheckedChange={setEnabled} />
       </Field>

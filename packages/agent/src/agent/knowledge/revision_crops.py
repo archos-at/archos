@@ -4,6 +4,9 @@ import io
 from collections.abc import Sequence
 from typing import Any
 
+from agent.common.pdfium import drawn
+from agent.common.pdfium import open_pdf
+
 RENDER_LONG_SIDE_PX = 6000
 CROP_LONG_SIDE_PX = 1024
 MIN_PAD_SHARE = 0.06
@@ -38,11 +41,10 @@ def padded(box: Share) -> Share:
 
 
 def render(pdf: bytes, page: int) -> Any:
-    import pypdfium2 as pdfium
-
-    sheet = pdfium.PdfDocument(pdf)[page - 1]
-    scale = RENDER_LONG_SIDE_PX / max(sheet.get_width(), sheet.get_height())
-    return sheet.render(scale=scale).to_pil().convert("L")
+    with open_pdf(pdf) as document:
+        sheet = document[page - 1]
+        image = drawn(sheet, scale=RENDER_LONG_SIDE_PX / max(sheet.get_width(), sheet.get_height()))
+    return image.convert("L")
 
 
 def crop(image: Any, box: Share, mark: Share) -> bytes:

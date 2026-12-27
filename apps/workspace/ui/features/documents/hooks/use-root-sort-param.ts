@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { settleAddress } from '@/shared/utils/settle-address'
 
 export const ROOT_SORT_PARAM = 'rootSort'
 
@@ -21,6 +22,6 @@ export function useRootSortParam(mayOpen: boolean, open: () => void): void {
     params.delete(ROOT_SORT_PARAM)
     const query = params.toString()
     const path = pathname ?? ''
-    router.replace(query ? `${path}?${query}` : path, { scroll: false })
+    settleAddress(() => router.replace(query ? `${path}?${query}` : path, { scroll: false }))
   }, [mayOpen, open, pathname, router, runId, searchParams])
 }

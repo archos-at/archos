@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from oib_retrieval.qdrant_parity import baseline
 from oib_retrieval.qdrant_parity import channels
 from oib_retrieval.qdrant_parity import evaluation
 from oib_retrieval.qdrant_parity import measures
@@ -88,17 +87,6 @@ def test_the_base_filter_leaves_out_what_production_leaves_out():
     assert channels.base_filters([]) == base_collection_filters(None, changes=True)
     assert {"doc_class": {"$nin": ["oib_aenderung"]}} in base_collection_filters(None)["$and"]
     assert {"file_name": {"$nin": ["a.pdf", "b.pdf"]}} in channels.base_filters(["b.pdf", "a.pdf"])["$and"]
-
-
-def test_the_reference_is_the_gate_reports_chroma_path_and_names_its_source():
-    report = (Path(__file__).resolve().parents[3] / "docs" / "audit" / "qdrant-gates-2026-10.md").read_text()
-    assert "qdrant-gates-2026-10.md" in baseline.SOURCE
-    lexical = baseline.LEXICAL_GOLDEN
-    assert f"| {lexical.recall[5]:.3f} | {lexical.recall[10]:.3f} | {lexical.recall[16]:.3f} |" in report
-    assert f"| {baseline.LEXICAL_HARD['precision']:.3f} | {baseline.LEXICAL_HARD['r_precision']:.3f} |" in report
-    assert f"{baseline.HYBRID['golden_all'].ndcg[10]:.3f} | {baseline.HYBRID['golden_all'].mrr:.3f} |" in report
-    assert f"| {baseline.LATENCY_MS['p50']} ms | {baseline.LATENCY_MS['p95']} ms |" in report
-    assert f"Chroma {baseline.HYBRID_HARD_R_PRECISION:.3f}" in report
 
 
 def test_the_regex_scan_finds_the_phrase_with_either_spelling_and_honours_the_base_filter():

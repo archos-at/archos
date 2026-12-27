@@ -1,8 +1,10 @@
+import type { TaskChoices } from '@/lib/tasks/brief'
 import type { GeneratedContent } from './ai-generated-meta'
 import type { z } from 'zod'
 import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import type { OperationInput } from './dispatch'
+import type { OperationInput, OperationResult } from './dispatch'
+import { isRecord } from './json-record'
 
 export type BodyEncoding = 'json' | 'multipart' | 'raw'
 
@@ -44,15 +46,28 @@ export interface AgentOperation {
   readonly params?: z.ZodObject
   readonly query?: z.ZodObject
   readonly body?: z.ZodType
-  readonly agentBody?: z.ZodType
   readonly unshownFields?: readonly string[]
+  /** Secrets of the answer: the first call has them, the copy kept for a repeat does not. */
+  readonly shownOnce?: readonly string[]
   readonly bodyEncoding?: BodyEncoding
   readonly binaryResponse?: readonly string[]
+  /** What a script-run call leaves out means here, where it differs from a direct call. */
+  readonly scriptDefaults?: OperationExample
   readonly readOnly?: boolean
+  readonly startsModel?: true
   readonly destructive?: boolean
   readonly personDecides?: true
   readonly personDecidesWhen?: (input: OperationInput) => boolean
+  readonly preparesWrite?: (answer: unknown, input: OperationInput) => PreparedWrite | null
+  readonly proposedOnceAs?: (input: OperationInput) => string | undefined
+  readonly takesWithout?: true
+  readonly withChoices?: (body: unknown, choices: TaskChoices) => unknown
+  readonly onlyAskerDecides?: true
+  readonly endsProposal?: (result: OperationResult) => ProposalEnd
+  readonly onDismissed?: (session: AuthorizedSession, input: OperationInput) => Promise<void>
+  readonly keepsAnswerOnProposal?: true
   readonly checkBeforeAsking?: (session: AuthorizedSession, input: OperationInput) => Promise<unknown>
+  readonly askedInWords?: (session: AuthorizedSession, input: OperationInput) => Promise<string | null>
   readonly idempotent?: boolean
   readonly ifMatchHeader?: true
   readonly examples?: readonly OperationExample[]
@@ -68,6 +83,33 @@ export interface AgentOperation {
   readonly tier?: OperationTier
   readonly shelfSelector?: ShelfSelector
   readonly flatNames?: FlatNames
+  readonly picturesIn?: (answer: unknown) => PicturedAnswer
+  readonly outsideFields?: readonly string[]
+  readonly outsideAnswer?: (body: unknown) => OutsideAnswer | null
+}
+
+export const MAX_OUTSIDE_ANSWER_CHARS = 200_000
+
+/** What a service outside the workspace said when the operation ran: other people's words, never the workspace's own. */
+export interface OutsideAnswer {
+  readonly from: string
+  readonly tool: string
+  readonly text: string
+  readonly failed: boolean
+  readonly cut: boolean
+}
+
+export interface PicturedAnswer {
+  readonly pictures: readonly { readonly mimeType: string; readonly base64: string }[]
+  readonly rest: unknown
+}
+
+export type ProposalEnd = { as: 'done' } | { as: 'failed'; reason: string } | { as: 'waiting' }
+
+export interface PreparedWrite {
+  readonly operation: string
+  readonly input: OperationInput
+  readonly summary?: string
 }
 
 export type FlatNames = { readonly [place in `${'params' | 'query' | 'body'}.${string}`]?: string }
@@ -166,8 +208,8 @@ export function variantRoutesOf(op: MergedOperation): readonly AgentOperation[] 
   return Object.values(op.variants).flatMap(routesOf)
 }
 
-export function annotationsOf(op: DoorOperation): ToolAnnotations {
-  if (isMerged(op)) return mergedAnnotations(op)
+export function annotationsOf(op: DoorOperation, values?: readonly string[]): ToolAnnotations {
+  if (isMerged(op)) return mergedAnnotations(op, values)
   return routeAnnotations(op)
 }
 
@@ -190,7 +232,7 @@ export function isCodeOperation(op: DoorOperation, values?: readonly string[]): 
   return shown.length > 0 && codeValuesOf(op, shown).length === shown.length
 }
 
-export const CODE_MODE_LINE = 'It runs only from code mode: name the operation in a script-run script and call it there, not with call-operation. search-operations with `code: true` lists it.'
+export const CODE_MODE_LINE = 'It runs only from code mode: name the operation in a script-run script and call it there, not directly. search-operations with `code: true` lists it.'
 
 export function isDestructiveVariant(routes: VariantRoutes): boolean {
   return routesOf(routes).some((route) => routeAnnotations(route).destructiveHint)
@@ -201,8 +243,8 @@ export function destructiveWhen(op: MergedOperation, values: readonly string[]):
   return destructive.length > 0 && destructive.length < values.length ? `${op.discriminator}: ${destructive.join(', ')}` : undefined
 }
 
-function mergedAnnotations(op: MergedOperation): ToolAnnotations {
-  const each = variantRoutesOf(op).map(routeAnnotations)
+function mergedAnnotations(op: MergedOperation, values: readonly string[] = Object.keys(op.variants)): ToolAnnotations {
+  const each = values.flatMap((value) => routesOf(op.variants[value] as VariantRoutes)).map(routeAnnotations)
   return {
     title: op.summary,
     readOnlyHint: each.every((annotations) => annotations.readOnlyHint),
@@ -230,16 +272,13 @@ export function pathParams(path: string): string[] {
   return [...path.matchAll(/\[(?:\.\.\.)?([^\]]+)\]/g)].map((match) => match[1] as string)
 }
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 function mergeSlot(defaults: unknown, given: unknown): unknown {
-  if (!isPlainObject(defaults)) return given
+  if (!isRecord(defaults)) return given
   if (given === undefined) return defaults
-  if (!isPlainObject(given)) return given
+  if (!isRecord(given)) return given
   const merged: Record<string, unknown> = { ...defaults, ...given }
   for (const [key, value] of Object.entries(defaults)) {
-    if (isPlainObject(value) && isPlainObject(given[key])) merged[key] = { ...value, ...given[key] }
+    if (isRecord(value) && isRecord(given[key])) merged[key] = { ...value, ...given[key] }
   }
   return merged
 }

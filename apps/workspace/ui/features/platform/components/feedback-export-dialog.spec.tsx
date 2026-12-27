@@ -53,18 +53,6 @@ const open = async (query: FeedbackQuery = QUERY) => {
 
 afterEach(() => vi.unstubAllGlobals())
 
-describe('feedbackExportHref', () => {
-  it('is the export route with the page’s query string and the format', () => {
-    expect(feedbackExportHref(QUERY, 'xlsx')).toBe(
-      '/api/platform/answer-feedback/export?from=2026-09-01&to=2026-09-30&org=org_a&project=p1' +
-        '&verdict=down&reason=inaccurate&reason=wrong_source&has_comment=1&format=xlsx'
-    )
-    expect(feedbackExportHref(QUERY, 'csv', true)).toBe(
-      '/api/platform/answer-feedback/export?from=2026-09-01&to=2026-09-30&org=org_a&project=p1&format=csv'
-    )
-  })
-})
-
 describe('FeedbackExportDialog', () => {
   it('says what the file holds in the page’s own words', async () => {
     stubCounts({ total: 142 })

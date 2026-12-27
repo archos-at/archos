@@ -40,3 +40,11 @@ export function parseRevisionFacts(raw: unknown): RevisionFacts | null {
 
   return Object.keys(facts).length > 0 ? facts : null
 }
+
+const PRINTED_INDEX = /^(?:plan[-\s]?)?(?:index|idx|rev(?:ision)?)\.?\s*:?\s*/i
+const MAX_CODE_LENGTH = 16
+
+export function printedRevisionCode(value: string | null | undefined): string | null {
+  const code = value?.trim().replace(PRINTED_INDEX, '').trim() ?? ''
+  return code.length >= 1 && code.length <= MAX_CODE_LENGTH ? code : null
+}

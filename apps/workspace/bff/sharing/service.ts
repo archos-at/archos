@@ -193,6 +193,7 @@ export async function grantResourceAccess(
     self: false,
     ownerConfirmed: input.confirmPersonalShelf === true,
   }
+  await assertCreatorStaysOwner(resourceType, resourceId, input)
   await assertMayWiden(session, resourceType, resourceId, widening)
 
   const limit = await consumeLimit(SHARE_LIMIT, memberSubject(session))
@@ -300,6 +301,7 @@ export async function changeResourceRole(
   }
 
   await assertNotLastOwner(session, resourceType, resourceId, input.subjectUserId, input.role === 'owner')
+  await assertCreatorStaysOwner(resourceType, resourceId, input)
 
   await upsertGrant({
     organizationId: session.organizationId,
@@ -388,6 +390,20 @@ export async function revokeResourceAccess(
     }
   }
   return getSharingState(session, resourceType, resourceId)
+}
+
+async function assertCreatorStaysOwner(
+  resourceType: ShareableResourceType,
+  resourceId: string,
+  { subjectUserId, role }: GrantAccessInput,
+): Promise<void> {
+  if (role === 'owner') return
+  const probe = await describeResource(resourceType).probe(resourceId)
+  if (probe?.createdBy === subjectUserId) {
+    throw new ConflictError('The person who created this always stays an owner.', {
+      reason: SHARING_ERROR_REASONS.creatorStaysOwner,
+    })
+  }
 }
 
 async function assertNotLastOwner(

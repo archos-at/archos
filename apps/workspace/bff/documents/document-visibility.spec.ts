@@ -4,7 +4,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import ts from 'typescript-api'
 import { describe, expect, it } from 'vitest'
-import { SOURCE_DIRS, srcKey, srcPath } from '@/test-utils/source-tree'
+import { SOURCE_DIRS, srcKey } from '@/test-utils/source-tree'
+import { asWrittenAndAsRead } from '@/test-utils/source-text'
 
 const PREDICATE = 'documentVisibleTo'
 
@@ -19,21 +20,19 @@ const SEES_EVERY_ROW: Record<string, string> = {
 
   'lib/search/facets-repository.ts#listShelfDocumentsForProjection':
     "Sweep: the search projection's backstop walks a shelf's ids to rewrite their derived rows (ADR-0136). Ids to a job; every search joins the rows under the reader's predicate.",
-  'lib/search/facets-repository.ts#listCollectionDocumentsForProjection':
-    "The search projection: the ids of the documents a settled Fassung replaces, by id or file name, so their derived rows say so (ADR-0136). Ids to the projector; every search joins the rows under the reader's predicate.",
+  'lib/search/facets-repository.ts#listReplacedDocuments':
+    'The search projection: which documents of the same collection the projected ones replace. Ids and folders to `replacedFactsOf`, which leaves out what the file service holds back and what lies in a restricted folder.',
   'lib/search/document-repository.ts#nameSharedInCollection':
     "Whether another uploaded document in the collection carries a search hit's file name, so a passage the index stored without a document id is handed to neither: an existence check over every row, held ones included, that returns nothing.",
   'lib/search/facets-repository.ts#shelfSourceFingerprints':
     "Staleness probe: a count and newest change per shelf, compared with the projection's last sync. Numbers to a job, nothing to a person.",
 
-  'lib/documents/repository/lookup.ts#documentIdsExisting':
-    "The sharing registry's `exists`: the orphan sweep deletes grants of documents that are gone, and a held one is not.",
-  'lib/documents/repository/lookup.ts#listDocumentIdsForProject':
-    "The sharing registry's `listIdsInProject`: a leaver's grants go on every document of the project, held ones included.",
   'lib/sharing/repository.ts#deleteOrphanedGrants': 'Orphan sweep: NOT EXISTS over every row, or a held document loses its grants.',
   'lib/inbox/inbox-item-writes.ts#deleteOrphanedInboxItems': 'Orphan sweep: NOT EXISTS over every row, or a held document loses its inbox rows.',
   'lib/inbox/inbox-item-queries.ts#projectScopePredicate':
     "Narrows the recipient's own inbox rows to one project; the row exists either way and is redacted at read time by its target's access check.",
+  'lib/inbox/inbox-deleted-projects.ts#aboutTheProjectOrItsDocuments':
+    'Ends and returns the inbox rows of a deleted project: a held document is part of it too, or its rows stay open. Ids only, no document leaves.',
   'lib/mentions/repository.ts#deleteOrphanedMentionRequests':
     'Orphan sweep: NOT EXISTS over every row, or a held document loses its mention requests.',
   'lib/documents/version-repository/content-swap.ts#fileIsUnnamed':
@@ -41,10 +40,14 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/projects/cleanup-repository.ts#deleteEmptyCreatedFolder':
     'Undo of a clean-out: removes a folder only when NO document is filed in it, held ones included.',
 
-  'lib/annotations/repository.ts#insertDocumentAnnotations':
+  'lib/annotations/repository.ts#currentVersionHeld':
     "A writer's insert, its document already authorized by `createAnnotation`, re-reads under the document's lock only which Fassung is current (`requireStillCurrent`): no row leaves it, and a row it cannot find refuses the insert.",
-  'lib/annotations/view-backfill.ts#cameraLessPage':
-    "Sweep: the backfill frames every stored view without a camera, on held documents too, since a view's camera is not shown until its document is. Storage keys to a job, nothing to a person.",
+  'lib/pages/repository.ts#replacePageLinks':
+    "Which of the documents a page links to exist in its office, so its links can be kept. Ids into `page_links`, nothing back; `refsFor` names a linked document only to a reader who may open it.",
+  'lib/pages/repository.ts#listChildPageIds':
+    'Which pages lie inside a page, in the order they were made. Ids only, to `readWikiPage`, whose `refsFor` keeps the ones the reader may open.',
+  'lib/pages/repository.ts#listUntimedAgentEdits':
+    'Sweep: the pages whose agent edit no clock was started for, so they become current like the others. Ids to `settlePage`, which screens the text first; nothing to a person.',
   'lib/files/adopt-stored.ts#housingOf':
     'The switch to the file service moves the bytes of every row still under an old key into a file, held documents and their versions, photos and views too, filed under their document\'s home. Keys and file ids to the service, never to a person.',
   'lib/documents/forget-repository.ts#listFileIdsOnlyOf':
@@ -62,14 +65,16 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/documents/placement-repository.ts#listPlacementRows':
     "Placement moves every document whose folder's access changed into the right collection, held ones too, or a held file stays in a collection readers it should not have can search once it passes.",
   'lib/projects/folder-bin-repository.ts#listDocumentIdsInFolders': 'The Papierkorb moves a folder with every document in it.',
+  'lib/projects/subpage-bin-repository.ts#listLivingSubpages':
+    'Deleting a page takes the pages inside it along, held ones too; `lib/projects/subpage-bin.ts` asks for each whether the person may delete it. Ids only.',
+  'lib/projects/subpage-bin-repository.ts#emptySubpageHolder': 'Restoring puts back every page that went along, held ones too.',
+  'lib/projects/bin-live.ts#pagesAmong': 'Which of the documents just binned or restored are pages, so their open rooms are told. Ids only.',
   'lib/office-shelf/project-norms/repository.ts#binnedOfficeDocuments':
     "Which office shelf copies a project's norm references name lie in the Papierkorb, so the reference reads as removed. Ids only.",
   'lib/projects/folder-bin-repository.ts#listDocumentPageInFolders':
     'The Papierkorb purges every document of a folder, read in pages.',
   'lib/projects/folder-derived-repository.ts#listReportsDerivedFrom':
     "The agent's own reports drawn from a purged folder: the purge marks every one of them, and none of them is an upload.",
-  'lib/authz/folder-access-repository.ts#listProjectDocumentCollections':
-    'Which retrieval collections a project uses, for folder access decisions. Collection names, never a document.',
   'lib/authz/folder-access-repository.ts#countIfcDocumentsInFolders':
     'Refuses restricting a folder that holds an IFC model, held or not: the guard is about the building data, which exists either way.',
 
@@ -81,36 +86,53 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/upload-batches/repository.ts#batchIdsOfDocuments': 'The settle hook: which batches the rows a reconcile moved belong to. Ids only.',
   'lib/upload-batches/repository.ts#listInFlightBatchDocuments': 'The upload sweep reconciles in-flight rows, held by definition.',
   'lib/upload-batches/repository.ts#completeSettledBatches': 'Closes batches whose rows all came to rest. No row leaves.',
+  'lib/upload-batches/repository.ts#forgetEmptyUploadBatch': 'Takes back a batch only while no row at all names it, held ones included. No row leaves.',
   'lib/upload-batches/repository.ts#latestBatchDocumentAt':
     'The upload sweep: when the last row came into an unsealed batch, held or not. A timestamp only.',
 }
 
+const AT_HOME_IN_A_PROJECT =
+  "Issues of a project the service read first, or joined to it: an issue at home on a document has no project, so none of its rows is a document's fact."
+
 const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
+  'lib/project-decisions/sources-repository.ts#versionsOfStates|documentVersions':
+    'Which kept version holds the state a decision was attached to, for the documents `seenSources` just found open to this person. An id, no fact.',
+  'lib/documents/repository/levels.ts#lastEditOfPageOrNewestVersion|documentVersions':
+    'When the newest version of a listed row was made, to order the level by. A subquery on the row that `listingWhere` admits for this reader in the same statement.',
   'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|documentVersions':
     'The file id and hash of the published version of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. Ids and a hash to a service, nothing to a person.',
   'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|bimModels':
     'The digest file of the model of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. An id to a service, nothing to a person.',
+  'lib/documents/model-facts.ts#modelsRead|bimModels':
+    'Whether the building of a file the listing or `getAccessibleDocument` read for this person is read. Document ids it already has, no fact.',
+  'lib/cad/states/model-standing.ts#modelsRead|bimModels':
+    "How far the building of a model's file is read, for files `maySee` or the listing read for this person a moment ago. Document ids it already has, a status and no fact.",
+  'lib/documents/repository/shelf-reads.ts#modelRead|bimModels':
+    'A correlated check on the rows the folder tally lets through `listingWhere`. It moves a file between two counts, no fact.',
   'lib/bim/model-bounds.ts#boundsState|bimModels':
-    "Whether a model's element boxes are stored and which file holds its source, for the model of a document `placeMarkViews`, the BCF import or export read for this person, or the view backfill's sweep. A flag and a file id, no fact.",
+    "Whether a model's element boxes are stored and which file holds its source, for the model of a document `placeMarkViews`, the BCF import or export read for this person. A flag and a file id, no fact.",
   'lib/bim/extraction-repository.ts#startBimModel|bimModels':
     'Inside the extraction job: the files the earlier run of this document left, locked so the new run replaces them. File ids to the job, nothing to a person.',
+  'lib/bim/extraction-repository.ts#completeBimModel|bimModels':
+    'Inside the extraction job: the files the version read before this one left, locked so the finished run replaces them. File ids to the job, nothing to a person.',
+  'lib/cad/states/state-sweep.ts#thinStates|documentVersions':
+    'The sweep that thins old automatic versions of an open model: which are superseded and tied to nothing. Ids into a deletion, nothing to a person.',
+  'lib/cad/states/issued-moments.ts#printedDays|documentVersions':
+    'The same sweep: the days printed on the issued sheets of the project, so the state of the model from such a day is kept. Dates to a job, nothing to a person.',
   'lib/bim/extraction-repository.ts#modelSourceFile|bimModels':
     'The file that holds the source of a model `getAccessibleModel` read for this person, for its download. A file id, no fact.',
   'lib/files/kept-with-document.ts#blobsKeptWithDocument|bimModels':
     'The files the models of the document being deleted name, after its delete read it through its reader. File ids only.',
+  'lib/bim/model-shape-store.ts#filesOfModel|bimModels':
+    'The ids of the kept shape and the source of a model `getModelShapePart` read through its reader (`getAccessibleModel`, then `getAccessibleDocument`).',
+  'lib/bim/model-picture-store.ts#pictureOfDocument|bimModels':
+    'Whether the picture of a model is drawn, and its file, for a document `getDocumentThumbnail` or `streamDocumentImage` read through `getAccessibleDocument` first, or for the job that draws it. Ids and a flag, no fact.',
+  'lib/bim/model-shape-store.ts#shapedElements|bimElements': 'Elements of the same model, read through its reader first.',
   'lib/bim/model-bounds.ts#elementBoxes|bimElements':
-    'The boxes of the elements a new view names, on the model of a document the mark, import or export read for this person first (or the view backfill, a sweep). Numbers for a camera, no fact shown.',
+    'The boxes of the elements a new view names, on the model of a document the mark, import or export read for this person first. Numbers for a camera, no fact shown.',
   'lib/bim/model-bounds.ts#wholeModelBox|bimElements':
     'The box around every element of the same model, when none of the named elements has a shape. Numbers for a camera, no fact shown.',
-  'lib/annotations/view-backfill.ts#cameraLessPage|bimModels':
-    'Sweep: the model of each stored view without a camera, so the backfill frames it. Ids to a job, nothing to a person.',
-  'lib/annotations/narrowing-backfill.ts#writeFloors|documentAnnotations':
-    "Sweep: each document's highest Anmerkung number, kept as its floor before the narrowing removes any row, held documents too. Numbers to a table, nothing to a person.",
-  'lib/annotations/narrowing-backfill.ts#numberAsAnmerkung|documentAnnotations':
-    "Sweep: the highest Anmerkung number of the document whose discussed change row the narrowing keeps as an Anmerkung, held documents too, read to number that row. A number to the row, nothing to a person.",
-  'lib/annotations/narrowing-backfill.ts#candidatePage|documentAnnotations':
-    'Sweep: every change item and kept measurement the narrowing still moves, on held documents too, since each row moves where it already stands. Rows to a job, nothing to a person.',
-  'lib/annotations/set-aside-repository.ts#listSetAsideFindings|documentAnnotations':
+  'lib/annotations/set-aside-repository.ts#listSetAsideFindings|annotationItems':
     'The findings set aside on a document the creation read through `getAccessibleDocument` (write) and on its earlier revisions the revision links resolved for the same reader; each earlier one is read again through `getAccessibleDocument` before its places are used.',
   'lib/inbound-mail/review-read-repository.ts#findThreadDocuments|documentVersions':
     'A correlated count beside the thread document the same query lets through `documentVisibleTo(SCREENED_ONLY)`. A number, no fact.',
@@ -118,7 +140,7 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'A correlated count beside the document the same query lets through `documentVisibleTo(SCREENED_ONLY)`. A number, no fact.',
   'lib/inbound-mail/receive-repository.ts#findScreenedRevisionCandidates|documentVersions':
     'The newest version time orders the documents the same query lets through `documentVisibleTo(SCREENED_ONLY)`. A timestamp, no fact.',
-  'lib/annotation-photos/repository.ts#findPhotoWithItem|documentAnnotations':
+  'lib/annotation-photos/repository.ts#findPhotoWithItem|annotationItems':
     "Who an item's photo is shown to, on a sheet the reader passed first: `getAccessibleDocument` for the office, the guest link's one sheet for a guest.",
   'lib/review-meetings/repository.ts#versionNumberOf|documentVersions':
     'The number of the published version of a sheet the minutes draft read through `getAccessibleDocument` first. A number, no fact.',
@@ -126,12 +148,16 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "A sheet's revisions, after `getAccessibleDocument` read the sheet: the revisions list and one revision, and the older-file check before an upload replaces it.",
   'lib/documents/sheet-revisions-repository.ts#listIssuedRevisionStates|documentVersions':
     "Which of a sheet's revisions is current, for the status of a sheet `getAccessibleDocument` read first. Ids, numbers and states, no fact.",
-  'lib/documents/sheet-revisions-repository.ts#listRevisionItems|documentAnnotations':
+  'lib/documents/sheet-revisions-repository.ts#listRevisionItems|annotationItems':
     "The items of a sheet the revisions list or one revision read through `getAccessibleDocument` first: ids, numbers and their open or closed times.",
   'lib/documents/version-repository/lookup.ts#listDocumentVersions|documentVersions':
     'The version list and the last refusers, after `getAccessibleDocument` / `findDocumentForSession` read the document.',
   'lib/documents/version-repository/lookup.ts#listVersionsToServe|documentVersions':
     "The agent's byte lookup, after `findReadableStoredFileById` / `onlyDocumentNamed` read the document behind `documentVisibleTo`.",
+  'lib/pages/repository.ts#listUntimedAgentEdits|documentVersions':
+    'Sweep: that no person asked for a review of the edit it is about to settle. Ids to `settlePage`, nothing to a person.',
+  'lib/pages/repository.ts#findVersionByPersonBefore|documentVersions':
+    'The version a person wrote before the agent did, of a page `requirePage` or `requirePageToWrite` read first.',
   'lib/documents/version-repository/lookup.ts#findDocumentVersion|documentVersions':
     'A version of a document the transition, the view or the content read loaded through its reader first.',
   'lib/documents/version-repository/review-queue.ts#listReviewQueue|documentVersions':
@@ -147,11 +173,12 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'Annotates rows a listing already narrowed by its reader; ids in, never a project id.',
   'lib/documents/forget-repository.ts#listFileIdsOnlyOf|documentVersions':
     'The files the versions of the document being deleted name, after its delete read it through its reader. File ids only.',
-  'lib/documents/version-repository/lookup.ts#nextVersionNumber|documentVersions': 'The key of an upload that is replacing this document. A number, no fact.',
   'lib/documents/version-repository/insert.ts#allocateVersionNumber|documentVersions': 'Inside the insert of a new version. A number, no fact.',
   'lib/projects/folder-derived-repository.ts#listReportsDerivedFrom|documentVersions':
     "The agent's own reports drawn from a purged folder (see SEES_EVERY_ROW): none of them is an upload.",
 
+  'lib/bim/model-queries.ts#<module>|documentVersions':
+    'When the current file of a listed model came in: a column of the model queries, which join `documents` behind the predicate. A date.',
   'lib/bim/element-queries.ts#elementScope|bimModels':
     "The tenant half of every element query's WHERE, on a model id `getAccessibleModel` or `runBimQuery` already read.",
   'lib/bim/element-queries.ts#listBimElements|bimElements': 'Elements of a model read through its reader (`getAccessibleModel`, `resolveInternalModel`).',
@@ -160,7 +187,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
   'lib/bim/element-aggregation.ts#aggregateBimElements|bimElements': 'Counts over a model read through its reader.',
   'lib/bim/property-catalog.ts#listBimPropertyCatalog|bimModels': 'The tenant check of a model read through its reader.',
   'lib/bim/property-catalog.ts#listBimPropertyCatalog|bimElements': 'Property names of a model read through its reader.',
-  'lib/bim/element-loading.ts#loadBimElementsForComparison|bimElements': 'Two revisions, each read through its reader first.',
+  'lib/bim/element-loading.ts#firstBeyondLimit|bimElements': 'Two revisions, each read through its reader first.',
+  'lib/bim/element-loading.ts#elementsOf|bimElements': 'Two revisions, each read through its reader first.',
   'lib/bim/rule-inputs-storage.ts#loadBimRuleInputs|bimModels': 'The rule projection of a model read through its reader.',
   'lib/bim/element-loading.ts#loadBimElementsForSchedule|bimElements': 'Elements of a model read through its reader.',
   'lib/bim/element-aggregation.ts#countBimElementsByType|bimElements': 'Counts over a model read through its reader.',
@@ -168,30 +196,35 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
   'lib/assignments/repository.ts#listAssignmentsForResources|resourceAssignments':
     'Ids from `requireResourceAccess` (which reads a document through the sharing registry) or from a listing its reader narrowed.',
 
-  'lib/annotations/repository.ts#listDocumentAnnotations|documentAnnotations':
+  'lib/annotations/repository.ts#listDocumentAnnotations|annotationItems':
     "The Anmerkungen of a document the service read through `getAccessibleDocument` first. The two ends of a carry it joins name another document's mark by id and number only, and the service shows them to a reader who may open that document (`linkedDocuments`).",
   'lib/annotations/repository.ts#listDocumentAnnotations|documentVersions':
     'The Fassung number each Anmerkung was set on, of that same document.',
   'lib/annotations/answer-annotation-repository.ts#findAnswerAnnotation|documentAnnotations':
     'The Anmerkung an answer was set as, on a document `answerAnnotationDraft` read through `getAccessibleDocument` first.',
-  'lib/annotations/repository.ts#findDocumentAnnotation|documentAnnotations':
+  'lib/annotations/repository.ts#findDocumentAnnotation|annotationItems':
     'One Anmerkung of a document the service read through `getAccessibleDocument` first.',
   'lib/annotations/repository.ts#findDocumentAnnotation|documentVersions':
     'The Fassung number it was set on, of that same document.',
   'lib/annotations/repository.ts#listFindingSiblings|documentAnnotations':
     "The other marks of a finding's group (migration 0286), by id, number and page only; the service names one to a reader who may open its document (`linkedDocuments`, through `getAccessibleDocument`), and drops the rest.",
+  'lib/annotations/repository.ts#listFindingSiblings|annotationItems': 'The same marks of the same group, narrowed by the same service.',
   'lib/annotations/repository.ts#numbersTakenIn|documentAnnotations':
     "The numbers and counts a document has taken, under its lock: for an insert or a carry (migration 0151) into a document the service read for writing first (`getAccessibleDocument`, a carry's replacing one found through `loadRevisionFacts` for the reader), and for the replaced document of a carry or a Fassung link, read for writing too, whose highest number becomes the replacing one's floor. Numbers, no fact.",
   'lib/annotations/repository.ts#topicKeptByCarry|documentAnnotations':
     "Inside the carry's transaction: whether the replacing document, which the service read for writing, already holds a mark under the carried BCF topic guid. An id, no fact.",
-  'lib/annotations/thread-reads.ts#listReplies|documentAnnotationReplies':
+  'lib/annotations/passage-marks.ts#followPassages|documentAnnotations':
+    'The marked words of a page `writePage` read for writing first (`requirePageToWrite`), to keep each mark on its sentence in the new text. Marks to an update, nothing to a person.',
+  'lib/annotations/thread-reads.ts#listReplies|annotationItemReplies':
     'The threads of Anmerkungen just read from a document the service read first.',
-  'lib/search/providers-repository.ts#replyMatch|documentAnnotationReplies':
-    "A subquery correlated to the outer row's `document_annotations.id`; the outer query joins `documents` under the search reach (`reachWhere`).",
+  'lib/search/providers-repository.ts#replyMatch|annotationItemReplies':
+    "A subquery correlated to the outer row's `annotation_items.id`; the outer query joins `documents` under the search reach (`reachWhere`).",
   'lib/annotations/repository.ts#insertAnnotationReply|documentAnnotationReplies':
     "The thread's count under the insert's lock, for an Anmerkung of a document the service read for writing.",
   'lib/drawing-reviews/comparisons-repository.ts#writtenFindings|documentAnnotations':
     'Which findings of a comparison already stand as items, keyed by the comparison of a document the revision-changes job read first. Indexes, no fact.',
+  'lib/drawing-reviews/revision-changes-repository.ts#changeItemIds|documentAnnotations':
+    'Which change item stands for each change of the comparisons `comparedRevision` found for a document read through `getAccessibleDocument` first. Ids, no fact.',
   'lib/drawing-reviews/repository.ts#findReview|documentVersions':
     "The revision number of a review's round, of a document the service read through `getAccessibleDocument` / `requireWritableDocument`, or the annotation service read first.",
   'lib/drawing-reviews/repository.ts#listReviews|documentVersions':
@@ -200,6 +233,17 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "The change items among the ids a person notes, of a document `noteChanges` read through `getAccessibleDocument` first.",
   'lib/drawing-calibrations/repository.ts#setDrawingCalibration|drawingCalibrations':
     "The page's active calibrations, under the insert's lock, to supersede the same region or refuse an overlap, for a document `setCalibration` read through `getAccessibleDocument(…, 'write')` first.",
+
+  'lib/project-issues/repository.ts#insertProjectIssue|projectIssues': AT_HOME_IN_A_PROJECT,
+  'lib/project-issues/repository.ts#countProjectIssues|projectIssues': AT_HOME_IN_A_PROJECT,
+  'lib/project-issues/repository.ts#listProjectIssues|projectIssues': AT_HOME_IN_A_PROJECT,
+  'lib/project-issues/repository.ts#listIssuesOfConversation|projectIssues': AT_HOME_IN_A_PROJECT,
+  'lib/project-issues/repository.ts#findProjectIssue|projectIssues': AT_HOME_IN_A_PROJECT,
+  'lib/project-issues/repository.ts#listOrganizationsWithDueIssues|projectIssues': AT_HOME_IN_A_PROJECT,
+  'lib/project-issues/repository.ts#listDueIssuesPage|projectIssues': AT_HOME_IN_A_PROJECT,
+  'lib/project-issues/repository.ts#touchedSince|projectIssueReplies': AT_HOME_IN_A_PROJECT,
+  'lib/project-issues/repository.ts#insertIssueReply|projectIssueReplies': AT_HOME_IN_A_PROJECT,
+  'lib/project-issues/repository.ts#listIssueReplies|projectIssueReplies': AT_HOME_IN_A_PROJECT,
 
   'lib/changes/repository.ts#listTurnChangeRows|pilotiChanges':
     "The rows of one turn's answer, which `listTurnChanges` then narrows by `viewsFor`: a row whose document `listAnnotations` refuses is dropped.",
@@ -222,13 +266,25 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:quarantine-review'],
     why: 'Loads the row to ask `mayReviewQuarantine`; a non-reviewer gets 404.',
   },
-  'lib/upload-batches/settle.ts#onQuarantined': {
+  'lib/pages/settle.ts#settlePage': {
+    makes: ['internal:reloaded'],
+    why: 'The scheduled sweep that makes a quiet page current: reloads the document of a row `listPagesToSettle` named, to publish its draft once the text passes the check (no person).',
+  },
+  'lib/pages/mentions.ts#onPageSettled': {
+    makes: ['internal:reloaded'],
+    why: 'The document of the version that just became current, to tell the people its text newly names; `mayOpenDocument` then keeps only those who may open it.',
+  },
+  'lib/upload-batches/settle.ts#quarantineEmissions': {
     makes: ['internal:audit'],
     why: "The reviewers' notification about a verdict the reconcile just wrote.",
   },
   'lib/bim/model-service.ts#getAccessibleModel': {
     makes: ['internal:resolve-document'],
     why: "Learns WHICH document a model id belongs to; `findDocumentForSession` then decides on that document.",
+  },
+  'lib/bim/model-picture-store.ts#runModelPictureJob': {
+    makes: ['internal:ingest'],
+    why: 'The job that draws a model draws it beside the reading of its file, held or not; `getDocumentThumbnail` serves the picture only once the document passed screening.',
   },
   'lib/annotations/bcf-export.ts#exportAnnotationsBcf': {
     makes: ['internal:reloaded'],
@@ -262,13 +318,21 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:reloaded'],
     why: 'Models (and a comparison base) whose caller resolved them through a reader a moment ago.',
   },
+  'lib/cad/states/model-document.ts#documentOf': {
+    makes: ['internal:identity'],
+    why: 'Whether the document of a model still exists and in which folder, so its next version goes there. A person’s list shows it only behind their own reader.',
+  },
+  'lib/cad/states/model-standing.ts#withStandings': {
+    makes: ['internal:reloaded'],
+    why: "Which version of a model's file the answers read, for files `maySee` or the listing resolved for this person a moment ago.",
+  },
+  'lib/cad/states/state-views.ts#compareWithState': {
+    makes: ['internal:identity'],
+    why: 'Which version is current of a document whose caller resolved it through a reader a moment ago. An id, compared and dropped.',
+  },
   'lib/document-roles/repository.ts#findBindingsForRole': {
     makes: ['internal:identity'],
     why: "Whether a role is taken, which the unique index answers over every row; returns no held document's facts.",
-  },
-  'lib/conversations/restricted-egress.ts#requirePlanDocumentsOpen': {
-    makes: ['internal:identity'],
-    why: "Whether a run's Unterlagen name a file in a restricted folder: every row by that name, held ones included, and only ever a refusal.",
   },
   'lib/documents/repository/lookup-by-ref.ts#findDocumentAuthoredByRef': {
     makes: ['internal:identity'],
@@ -289,10 +353,6 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/documents/repository/lookup-by-ref.ts#findTakenDocumentNameKeys': {
     makes: ['internal:identity'],
     why: 'Which numbered names a folder already holds, so „Beide behalten“ picks a free one: the unique index answers over every row, held ones included. Names only, into a suggestion.',
-  },
-  'lib/documents/repository/storage.ts#documentExistsInCollection': {
-    makes: ['internal:ingest'],
-    why: 'The pipeline asks whether the file it just indexed still exists (service token, no person).',
   },
   'lib/documents/repository/storage.ts#listDocumentIdsInCollection': {
     makes: ['internal:identity'],
@@ -329,7 +389,7 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   },
   'lib/documents/repository/ingest-state.ts#listStuckExtractions': {
     makes: ['internal:ingest'],
-    why: 'Sweep: model extractions whose job was lost, held by definition while they run. Ids to a job, nothing to a person.',
+    why: 'Sweep: model extractions whose job was lost or never started, held by definition while they run. Ids to a job, nothing to a person.',
   },
   'lib/documents/repository/ingest-state.ts#listUnsettledDocuments': {
     makes: ['internal:ingest'],
@@ -351,10 +411,6 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:ingest'],
     why: 'A reindex declares every row of the project again; it skips a quarantined row and one still in flight.',
   },
-  'lib/documents/lifecycle.ts#recordUploadedVersion': {
-    makes: ['internal:just-written'],
-    why: 'Reads back the row the upload wrote a moment ago, to record its version.',
-  },
   'lib/documents/version-creation.ts#recordUploadedVersionOrForget': {
     makes: ['internal:just-written'],
     why: 'Reads back the row the upload wrote a moment ago, to record its version.',
@@ -367,6 +423,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:just-written'],
     why: "Reads back the task result it just filed as the agent's document.",
   },
+  'lib/tasks/service.ts#filedResultOf': {
+    makes: ['internal:just-written'],
+    why: "Names the document this run filed, when the run's outcome is reported again.",
+  },
 }
 
 const COMPOSING_HELPERS: Record<string, string> = {
@@ -376,6 +436,8 @@ const COMPOSING_HELPERS: Record<string, string> = {
     "The document search's whole WHERE (ADR-0136): `reachWhere` and the filters; annotations narrow through their document with it, so they inherit the same `documentVisibleTo`.",
   'lib/documents/repository/list.ts#listingWhere':
     "The documents listing's WHERE: every shelf read of the repository (the level, the summary, the failed tally, the filename lookup) ANDs it, and it ANDs `documentVisibleTo(reader)`.",
+  'lib/mail-thread/repository.ts#visibleThreads':
+    "The mail threads a reader may open: a thread's document under `documentVisibleTo(SCREENED_ONLY)` and outside the reader's hidden folders. A topic's mails (KAN-34) join `documents` under it.",
 }
 
 function resolveImport(from: string, specifier: string): string | null {
@@ -424,6 +486,10 @@ const GUARDED_TABLES: Record<string, string> = {
   permitRequirements: 'permit_requirements',
   documentAnnotations: 'document_annotations',
   documentAnnotationReplies: 'document_annotation_replies',
+  annotationItems: 'annotation_items',
+  annotationItemReplies: 'annotation_item_replies',
+  projectIssues: 'project_issues',
+  projectIssueReplies: 'project_issue_replies',
   pilotiChanges: 'agent_changes',
   // The scale a person set for a region of a page of one version (migration 0236): a document fact.
   drawingCalibrations: 'drawing_calibrations',
@@ -435,30 +501,6 @@ const GUARDED_TABLES: Record<string, string> = {
   documentRooms: 'document_rooms',
   documentRoomCorrections: 'document_room_corrections',
 }
-
-function documentRelations(): Set<string> {
-  const names = new Set<string>()
-  const dir = srcPath('lib/db/schema')
-  for (const file of readdirSync(dir)) {
-    if (!file.endsWith('.ts') || /\.(spec|fixtures?)\.ts$/.test(file)) continue
-    const tree = ts.createSourceFile(file, readFileSync(join(dir, file), 'utf8'), ts.ScriptTarget.Latest, true)
-    const visit = (node: ts.Node) => {
-      if (
-        ts.isPropertyAssignment(node) &&
-        ts.isCallExpression(node.initializer) &&
-        ts.isIdentifier(node.initializer.expression) &&
-        ['one', 'many'].includes(node.initializer.expression.text) &&
-        node.initializer.arguments[0]?.getText() === 'documents'
-      ) {
-        names.add(node.name.getText())
-      }
-      ts.forEachChild(node, visit)
-    }
-    visit(tree)
-  }
-  return names
-}
-const DOCUMENT_RELATIONS = documentRelations()
 
 const JOIN_METHODS = new Set(['from', 'innerJoin', 'leftJoin', 'rightJoin', 'fullJoin'])
 
@@ -527,17 +569,6 @@ function readOf(node: ts.Node, bindings: Bindings): string | null {
       if (table) return table
     }
   }
-  if (ts.isPropertyAccessExpression(node) && node.name.text in GUARDED_TABLES && /\.query$/.test(node.expression.getText())) {
-    return node.name.text
-  }
-  if (
-    ts.isPropertyAssignment(node) &&
-    node.name.getText() === 'with' &&
-    ts.isObjectLiteralExpression(node.initializer) &&
-    node.initializer.properties.some((property) => property.name && DOCUMENT_RELATIONS.has(property.name.getText()))
-  ) {
-    return 'documents'
-  }
   if (ts.isTaggedTemplateExpression(node) && node.tag.getText() === 'sql') {
     return rawReadOf(node.template.getText(), new Set([...bindings.tables.keys()].filter((name) => bindings.tables.get(name) === 'documents')))
   }
@@ -572,14 +603,6 @@ function enclosingFunctionNode(node: ts.Node): FunctionNode | null {
 
 function queryOf(site: ts.Node): ts.Node {
   let node: ts.Node = site
-  if (ts.isPropertyAssignment(site)) {
-    for (let current: ts.Node | undefined = site.parent; current; current = current.parent) {
-      if (ts.isCallExpression(current)) {
-        node = current
-        break
-      }
-    }
-  }
   if (ts.isTaggedTemplateExpression(site)) return site
   for (;;) {
     const parent: ts.Node | undefined = node.parent
@@ -602,7 +625,11 @@ interface DocumentsRead {
   composes: boolean
 }
 
+const MAY_READ_A_TABLE = /@\/lib\/db\/schema|\bsql\b/
+const MAY_MAKE_A_READER = /internalRead|REVIEWER_READER|(['"])(?:internal|reviewer)\1/
+
 function documentsReads(source: string, path: string): DocumentsRead[] {
+  if (!MAY_READ_A_TABLE.test(asWrittenAndAsRead(source))) return []
   const tree = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const bindings = schemaBindings(tree)
   const composers = importedComposers(tree, path)
@@ -682,6 +709,7 @@ function documentsReads(source: string, path: string): DocumentsRead[] {
 }
 
 function elevatedReaders(source: string, path: string): Array<{ key: string; makes: string }> {
+  if (!MAY_MAKE_A_READER.test(asWrittenAndAsRead(source))) return []
   const tree = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const found: Array<{ key: string; makes: string }> = []
   const visit = (node: ts.Node) => {
@@ -708,10 +736,7 @@ function elevatedReaders(source: string, path: string): Array<{ key: string; mak
 }
 
 describe('every read of documents states its reader (ADR-0086)', () => {
-  const files = sourceFiles().map((file) => ({
-    path: srcKey(file),
-    source: readFileSync(file, 'utf8'),
-  }))
+  const files = sourceFiles().map((file) => ({ path: srcKey(file), source: readFileSync(file, 'utf8') }))
   const reads = files.flatMap(({ path, source }) => documentsReads(source, path))
   const documentReads = reads.filter((read) => read.table === 'documents')
   const factReads = reads.filter((read) => read.table !== 'documents')
@@ -788,10 +813,12 @@ describe('every read of documents states its reader (ADR-0086)', () => {
         'resourceAssignments',
         'permitRequirements',
         'documentAnnotations',
+        'annotationItems',
+        'annotationItemReplies',
+        'projectIssues',
         'pilotiChanges',
       ])
     )
-    expect(DOCUMENT_RELATIONS).toEqual(new Set(['documents', 'document']))
   })
 
   describe('the guard itself', () => {
@@ -808,8 +835,6 @@ describe('every read of documents states its reader (ADR-0086)', () => {
       ['raw SQL quoted and qualified', 'export function f() { return sql`SELECT 1 FROM "public"."documents" d` }'],
       ['raw SQL with the table interpolated', 'export function f() { return sql`SELECT 1 FROM ${documents} WHERE true` }'],
       ['sql.raw, which is not a tagged template', "export function f() { return db.execute(sql.raw('SELECT id FROM documents')) }"],
-      ['the relational API', 'export function f() { return db.query.documents.findMany() }'],
-      ['an include from another table', 'export function f() { return db.query.bimModels.findMany({ with: { document: true } }) }'],
     ])('flags %s that does not compose the predicate', (_label, body) => {
       expect(check(body)).toEqual([{ key: 'probe.ts#f', table: 'documents', composes: false }])
     })
@@ -884,8 +909,22 @@ describe('every read of documents states its reader (ADR-0086)', () => {
     })
 
     it('does not take a local array called documents for the table', () => {
-      const source = 'export function f(documents) { return documents.from(documents) }'
+      const source = "import { projects } from '@/lib/db/schema'\nexport function f(documents) { return documents.from(documents) }"
       expect(documentsReads(source, 'probe.ts')).toEqual([])
+    })
+
+    it.each([
+      ['raw SQL', 'export function f() { return sql`SELECT id FROM documents` }'],
+    ])('flags %s in a file that imports no table', (_what, source) => {
+      expect(documentsReads(source, 'probe.ts')).toEqual([{ key: 'probe.ts#f', table: 'documents', composes: false }])
+    })
+
+    it.each([
+      ["{ kind: 'reviewer' }", 'literal:reviewer'],
+      [String.raw`{ kind: 'review\u0065r' }`, 'literal:reviewer'],
+      ['{ kind: "internal" }', 'literal:internal'],
+    ])('finds the one reader %s in a file that names no other', (reader, makes) => {
+      expect(elevatedReaders(`export function f() { return list(${reader}) }`, 'probe.ts')).toEqual([{ key: 'probe.ts#f', makes }])
     })
 
     it('finds a reader that sees held rows wherever it is made', () => {

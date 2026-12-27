@@ -34,11 +34,7 @@ class LawSource:
 
     @property
     def namespace(self) -> str:
-        return self.lookup.namespace or self.source.id
-
-    @property
-    def subdivision_short(self) -> str:
-        return self.wording.subdivision_short or self.wording.subdivision
+        return self.source.namespace
 
     @property
     def section_sign(self) -> str:
@@ -80,9 +76,9 @@ class LawSource:
         return self.access.url(self.lookup.document, {spec.prefix_argument: placed, spec.argument: reference})
 
     def document_path_pattern(self) -> re.Pattern[str] | None:
-        template = self.access.operation(self.lookup.document).path
+        operation = self.access.operation(self.lookup.document)
         marker = "{" + self.lookup.reference.argument + "}"
-        head, found, _rest = template.partition(marker)
+        head, found, _rest = operation.path.partition(marker) if operation else ("", "", "")
         if not found:
             return None
         literal = re.sub(r"\\\{[^}]*\\\}", "[^/]+", re.escape(head))

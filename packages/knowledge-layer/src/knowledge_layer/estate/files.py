@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
+from functools import cached_property
 from typing import Any
 
 from agent.common.estate_paths import SHELF_MOUNTS
@@ -32,6 +33,12 @@ class EstateFile:
     def paged(self) -> bool:
         name = self.row.file_name.lower()
         return not name.endswith((*TEXT_EXTENSIONS, *IMAGE_EXTENSIONS, *MODEL_EXTENSIONS))
+
+    @cached_property
+    def licence(self) -> Any:
+        from .render import file_licence
+
+        return file_licence(self.row)
 
 
 def estate_file(row: FileRow, *, restricted: bool = False) -> EstateFile | None:

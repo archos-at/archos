@@ -1,47 +1,56 @@
 'use client'
 
-import { createContext, useContext, useMemo, type ReactNode } from 'react'
-import { useLocale } from '@/i18n'
+import { useEffect } from 'react'
 import type { FileItem } from '../file-types'
-import { sortFiles, type FileSort } from '../lib/file-sort'
+import { useFilePreviewStore, type PreviewWalk } from '../stores/file-preview-store'
 
 export interface PreviewSteps {
+  position: number
+  total: number | null
   previous?: () => void
   next?: () => void
 }
 
-interface StepsState extends PreviewSteps {
-  openId?: string | null
-}
-
-const PreviewStepsContext = createContext<StepsState>({})
-
-export function usePreviewStepsFor(fileId: string): PreviewSteps {
-  const { openId, previous, next } = useContext(PreviewStepsContext)
-  return openId === fileId ? { previous, next } : {}
-}
-
-export function usePreviewSteps(
-  files: readonly FileItem[],
-  sort: FileSort,
-  openId: string | null,
-  open: (fileId: string) => void
-): StepsState {
-  const { locale } = useLocale()
-  const ordered = useMemo(() => sortFiles(files, sort, locale), [files, sort, locale])
-  return useMemo(() => {
-    const at = ordered.findIndex((file) => file.id === openId)
-    if (at === -1) return { openId }
-    const before = ordered[at - 1]
-    const after = ordered[at + 1]
-    return {
-      openId,
-      previous: before ? () => open(before.id) : undefined,
-      next: after ? () => open(after.id) : undefined,
+export function previewStepsOf(walk: PreviewWalk | null, openId: string | null): PreviewSteps | null {
+  const at = walk && openId !== null ? walk.files.findIndex((file) => file.id === openId) : -1
+  if (!walk || at === -1) return null
+  const to = (file: FileItem | undefined) => {
+    if (!file) return undefined
+    return () => {
+      walk.open(file.id)
+      useFilePreviewStore.setState({ steppedTo: file.id })
     }
-  }, [ordered, openId, open])
+  }
+  return {
+    position: at + 1,
+    total: walk.complete ? walk.files.length : null,
+    previous: to(walk.files[at - 1]),
+    next: to(walk.files[at + 1]),
+  }
 }
 
-export function PreviewStepsProvider({ steps, children }: { steps: StepsState; children: ReactNode }): ReactNode {
-  return <PreviewStepsContext.Provider value={steps}>{children}</PreviewStepsContext.Provider>
+export interface MoreFiles {
+  hasMore: boolean
+  moreError: boolean
+  loadMore: () => void
+}
+
+export function usePreviewWalk(
+  files: readonly FileItem[],
+  openId: string | null,
+  open: (fileId: string) => void,
+  more?: MoreFiles
+): void {
+  const hasMore = more?.hasMore === true
+  useEffect(() => {
+    useFilePreviewStore.setState({ walk: { files, complete: !hasMore, open } })
+  }, [files, hasMore, open])
+  useEffect(() => () => useFilePreviewStore.setState({ walk: null }), [])
+
+  const atTheEnd = openId !== null && files[files.length - 1]?.id === openId
+  const wantsMore = atTheEnd && hasMore && !more?.moreError
+  const loadMore = more?.loadMore
+  useEffect(() => {
+    if (wantsMore) loadMore?.()
+  }, [wantsMore, loadMore])
 }

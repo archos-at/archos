@@ -13,9 +13,12 @@ export const withMailArchivesAccepted = (accept: string): string => {
   return missing.length === 0 ? accept : [accept, ...missing].filter(Boolean).join(',')
 }
 
-export function splitMailArchives(files: readonly File[]): { archives: File[]; rest: File[] } {
+export function splitMailArchives(
+  files: readonly File[],
+  refusalOf?: (file: File) => unknown
+): { archives: File[]; rest: File[] } {
   const archives: File[] = []
   const rest: File[] = []
-  for (const file of files) (isMailArchive(file) ? archives : rest).push(file)
+  for (const file of files) (isMailArchive(file) && (!refusalOf || refusalOf(file)) ? archives : rest).push(file)
   return { archives, rest }
 }

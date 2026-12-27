@@ -118,6 +118,12 @@ describe('requireInternalToken', () => {
     vi.stubEnv('INTERNAL_API_TOKEN', '')
     expect(status('internal', FILES_CALLBACK_TOKENS)).toBe(503)
   })
+
+  it.each([undefined, ''])('refuses every caller with a 503 when the token is %j', (token) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubEnv('INTERNAL_API_TOKEN', token)
+    expect([status('anything'), status('')]).toEqual([503, 503])
+  })
 })
 
 const FILES_SERVICE_CALLS = [

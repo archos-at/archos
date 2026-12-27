@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+// @vitest-environment node
+import { describe, expect, it } from 'vitest'
 import {
-  documentStatusLabel,
   failedWithPreviousVersion,
   isCitable,
   isCitableStatus,
@@ -29,20 +29,6 @@ describe('document status families', () => {
     expect(failedWithPreviousVersion({ status: 'failed', versionCount: null })).toBe(false)
     expect(failedWithPreviousVersion({ status: 'failed' })).toBe(false)
     expect(failedWithPreviousVersion({ status: 'processing', versionCount: 3 })).toBe(false)
-  })
-})
-
-describe('documentStatusLabel', () => {
-  const t = (key: string): string => key
-
-  it('never renders a verbatim wire word for an undeclared status', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    try {
-      expect(documentStatusLabel('quasi-ready', t)).toBe('status.unknown')
-      expect(warn).toHaveBeenCalledTimes(1)
-    } finally {
-      warn.mockRestore()
-    }
   })
 })
 

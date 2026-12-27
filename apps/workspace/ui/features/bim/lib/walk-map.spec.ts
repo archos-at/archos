@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { Drawing2D } from '@ifc-lite/drawing-2d'
 import { offMap, onMap, walkMapOf, WALK_MAP_MAX } from './walk-map'

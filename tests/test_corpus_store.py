@@ -7,7 +7,6 @@ from sqlalchemy import text
 
 from agent import corpus_store
 from agent.common.db_utils import present_columns
-from agent.common.stored_file import StoredFile
 from tests.corpus_fakes import install
 from tests.corpus_fakes import list_file
 
@@ -115,11 +114,6 @@ class TestFileInTheService:
         sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"  # pragma: allowlist secret
 
         assert corpus_store.file_id_of("oib-rl_2_ausgabe_mai_2023.pdf", sha256) == PINNED_FILE_ID
-
-    def test_a_row_names_its_bytes_as_a_file_of_the_platform(self):
-        row = corpus_store.FileRow("a.pdf", _sha(b"a"), 1)
-
-        assert row.stored == StoredFile("platform", row.file_id)
 
 
 class TestIngestionState:

@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, test } from 'vitest'
-import { checksCitationsOnly, findingKind, sanitizeConfidenceCheck } from './confidence-check'
+import { checkedNothing, checksCitationsOnly, findingKind, isDoubt, sanitizeConfidenceCheck } from './confidence-check'
 
 describe('sanitizeConfidenceCheck', () => {
   test('keeps a judged check and bounds its findings', () => {
@@ -51,6 +51,43 @@ describe('sanitizeConfidenceCheck', () => {
     expect(findingKind({ ...base, problem: 'contradicted', source: 'none' })).toBe('contradicted')
   })
 
+  test('keeps a condition left out as a note and an absence nobody read up on as a doubt', () => {
+    const wire = {
+      status: 'judged',
+      level: 'medium',
+      sources_checked: 2,
+      findings: [
+        { statement: 'No further participants', problem: 'uncovered', reason: 'The sheet was not read.', source: 'none' },
+        { statement: 'At most 40 m', problem: 'omitted', reason: 'Only on one level.', source: '[1] Guideline' },
+      ],
+    }
+    const findings = sanitizeConfidenceCheck(wire)?.findings ?? []
+    expect(findings.map(findingKind)).toEqual(['uncovered', 'omitted'])
+    expect(findings.map(isDoubt)).toEqual([true, false])
+  })
+
+  test('a judged check without a level checked nothing, and says so', () => {
+    const check = sanitizeConfidenceCheck({ status: 'judged', sources_checked: 0 })
+    expect(check).toEqual({ status: 'judged', findings: [], sourcesChecked: 0 })
+    expect(checkedNothing(check)).toBe(true)
+    expect(checkedNothing(sanitizeConfidenceCheck(check))).toBe(true)
+    expect(checkedNothing(sanitizeConfidenceCheck({ status: 'unavailable' }))).toBe(false)
+  })
+
+  test('a level stored for an answer nothing was checked in is dropped', () => {
+    const stored = { status: 'judged', level: 'high', findings: [], sourcesChecked: 0 }
+    expect(checkedNothing(sanitizeConfidenceCheck(stored))).toBe(true)
+    expect(sanitizeConfidenceCheck({ ...stored, sourcesChecked: 1 })?.level).toBe('high')
+    expect(sanitizeConfidenceCheck({ ...stored, sourcesChecked: undefined })?.level).toBe('high')
+  })
+
+  test('a level that rests on a finding stays, even of a kind this version does not know', () => {
+    const law = { statement: 'A handrail is required', problem: 'unbacked', reason: '', source: 'none' }
+    const stored = { status: 'judged', level: 'medium', sourcesChecked: 0 }
+    expect(sanitizeConfidenceCheck({ ...stored, findings: [law] })?.level).toBe('medium')
+    expect(sanitizeConfidenceCheck({ ...stored, findings: [{ ...law, problem: 'newer' }] })?.level).toBe('medium')
+  })
+
   test('keeps a long finding reason whole up to its bound', () => {
     const reason = 'Fußnote 5 erlaubt R 60. '.repeat(35)
     const check = sanitizeConfidenceCheck({
@@ -68,7 +105,7 @@ describe('sanitizeConfidenceCheck', () => {
     ).toHaveLength(1_000)
   })
 
-  test('drops a finding of an unknown kind and reads a judged check without a level as unavailable', () => {
+  test('drops a finding of an unknown kind and reads a judged check with an unknown level as unavailable', () => {
     expect(
       sanitizeConfidenceCheck({
         status: 'judged',
@@ -76,10 +113,11 @@ describe('sanitizeConfidenceCheck', () => {
         findings: [{ statement: 'x', problem: 'invented', reason: '', source: '' }],
       })?.findings
     ).toEqual([])
-    expect(sanitizeConfidenceCheck({ status: 'judged', level: 'certain' })).toEqual({
-      status: 'unavailable',
-      findings: [],
-    })
+    for (const unknown of [{ level: 'certain' }, { level: 'certain', sources_checked: 0 }, {}])
+      expect(sanitizeConfidenceCheck({ status: 'judged', ...unknown })).toEqual({
+        status: 'unavailable',
+        findings: [],
+      })
   })
 
   test('keeps why an unavailable check gave no level, from the wire and from stored provenance', () => {

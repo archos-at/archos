@@ -3,16 +3,10 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Check, ChevronDown, ChevronsUpDown, LayoutGrid, Plus, Settings } from 'lucide-react'
+import { Check, ChevronDown, LayoutGrid, Plus, Settings } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import {
-  Command,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command'
+import { Command, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -25,6 +19,9 @@ import { readRecentProjectIds } from './recent-projects'
 import { NEW_PROJECT_PATH, PROJECT_OVERVIEW_PATH } from './landing'
 import { openOverviewFor } from './project-overview-entry'
 import { switchProjectHref } from './project-switch-target'
+import { moveTo, useRailSide } from './rail-side'
+import { RAIL_THUMB, RAIL_TRACK_TILE } from './rail-track'
+import { useShellOverlays } from './shell-overlays'
 
 export type { ProjectSwitcherProject } from './project-list'
 
@@ -32,21 +29,21 @@ export interface ProjectSwitcherProps {
   projects: ProjectSwitcherProject[]
   activeProjectId?: string
   collapsed?: boolean
+  besideOfficePage?: boolean
+  navigate?: (href: string) => void
 }
 
-const TRIGGER_CLASS = 'h-10 w-full justify-between gap-1 pr-1.5 pl-3 text-left pointer-coarse:h-11'
-
-const TILE_CLASS = 'size-9 min-w-0 p-0 pointer-coarse:size-11'
-
-const GROUP_CLASS =
-  'p-1.5 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground'
+const TRIGGER =
+  'text-foreground hover:bg-selected active:bg-pressed data-[state=open]:bg-selected flex h-8 w-full min-w-0 items-center gap-1 rounded-control px-3 text-left text-[13px] font-medium transition-colors duration-quick ease-out hover:duration-0 motion-reduce:transition-none pointer-coarse:h-11'
 
 const projectSettingsHref = (projectId: string): string => `/app/projects/${projectId}/settings`
 
-export function ProjectSwitcher({ projects, activeProjectId, collapsed }: ProjectSwitcherProps) {
+export function ProjectSwitcher({ projects, activeProjectId, collapsed, besideOfficePage = false, navigate }: ProjectSwitcherProps) {
   const router = useRouter()
   const t = useTranslations(navCopy)
   const tProjects = useTranslations(projectsCopy)
+  const begin = useRailSide((state) => state.begin)
+  const closeDrawer = useShellOverlays((state) => state.setMenuOpen)
   const active = projects.find((p) => p.id === activeProjectId)
   const [open, setOpen] = React.useState(false)
   const [cursor, setCursor] = React.useState('')
@@ -99,8 +96,11 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed }: Projec
 
   const choose = (projectId: string): void => {
     setOpen(false)
-    if (projectId !== activeProjectId)
-      router.push(switchProjectHref(window.location.pathname, window.location.search, projectId))
+    if (projectId === activeProjectId && !besideOfficePage) return
+    const href = switchProjectHref(window.location.pathname, window.location.search, projectId)
+    closeDrawer(false)
+    begin(moveTo({ mode: 'project', projectId }, href))
+    ;(navigate ?? router.push)(href)
   }
   const go = (href: string): void => {
     setOpen(false)
@@ -111,6 +111,7 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed }: Projec
     const quiet = project.status === 'paused' || project.status === 'closed'
     return (
       <CommandItem
+        asChild
         key={project.id}
         value={project.id}
         onSelect={() => choose(project.id)}
@@ -120,78 +121,87 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed }: Projec
             : project.name
         }
         className={cn(
-          'group h-9 gap-1.5 rounded-control pr-1 pointer-coarse:h-11',
+          'group rounded-control h-9 gap-1.5 pr-1 pointer-coarse:h-11',
           isCurrent && 'bg-desk data-[selected=true]:bg-desk'
         )}
         data-current={isCurrent ? '' : undefined}
       >
-        <span className="min-w-0 flex-1 truncate">{project.name}</span>
-        {quiet && project.status && (
-          <span className="text-muted-foreground shrink-0 text-xs group-hover:hidden group-data-[selected=true]:hidden pointer-coarse:inline">
-            {tProjects(`card.status.${project.status}`)}
-          </span>
-        )}
-        {isCurrent && <Check className="size-4 shrink-0" aria-hidden />}
-        <Button
-          asChild
-          variant="secondary"
-          size="icon"
-          className={cn(
-            'text-muted-foreground hover:text-foreground size-7 shrink-0 pointer-coarse:size-11',
-            !isCurrent &&
-              'hidden group-hover:inline-flex group-data-[selected=true]:inline-flex pointer-coarse:inline-flex'
-          )}
-        >
-          <Link
-            href={projectSettingsHref(project.id)}
-            aria-label={t('projectSwitcher.projectSettings', { name: project.name })}
-            title={t('projectSwitcher.projectSettingsTitle')}
-            data-testid="project-switcher-settings"
-            tabIndex={isCurrent ? undefined : -1}
-            onPointerDown={(event) => event.stopPropagation()}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') event.stopPropagation()
-            }}
-            onClick={(event) => {
-              event.stopPropagation()
-              setOpen(false)
-            }}
-          >
-            <Settings className="size-3.5" aria-hidden />
-          </Link>
-        </Button>
+        <div role="row">
+          <div role="gridcell" className="flex min-w-0 flex-1 items-center gap-1.5">
+            <span className="min-w-0 flex-1 truncate">{project.name}</span>
+            {quiet && project.status && (
+              <span className="text-muted-foreground shrink-0 text-xs group-hover:hidden group-data-[selected=true]:hidden pointer-coarse:inline">
+                {tProjects(`card.status.${project.status}`)}
+              </span>
+            )}
+            {isCurrent && <Check className="size-4 shrink-0" aria-hidden />}
+          </div>
+          <div role="gridcell" className="contents">
+            <Button
+              asChild
+              variant="secondary"
+              size="icon"
+              className={cn(
+                'text-muted-foreground hover:text-foreground size-7 shrink-0 pointer-coarse:size-11 pointer-coarse:border-transparent pointer-coarse:bg-transparent pointer-coarse:shadow-none',
+                !isCurrent &&
+                  'hidden group-hover:inline-flex group-data-[selected=true]:inline-flex pointer-coarse:inline-flex'
+              )}
+            >
+              <Link
+                href={projectSettingsHref(project.id)}
+                aria-label={t('projectSwitcher.projectSettings', { name: project.name })}
+                title={t('projectSwitcher.projectSettingsTitle')}
+                data-testid="project-switcher-settings"
+                tabIndex={project.id === cursor ? undefined : -1}
+                onPointerDown={(event) => event.stopPropagation()}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') event.stopPropagation()
+                  if (event.key === 'ArrowUp' || event.key === 'ArrowDown')
+                    inputRef.current?.focus()
+                }}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  setOpen(false)
+                }}
+              >
+                <Settings className="size-3.5" aria-hidden />
+              </Link>
+            </Button>
+          </div>
+        </div>
       </CommandItem>
     )
   }
 
+  const listHeading = t(
+    sections.kind === 'search' ? 'projectSheet.matches' : 'projectSwitcher.projects'
+  )
+
   const trigger = (
     <PopoverTrigger asChild>
-      <Button
+      <button
         type="button"
-        variant="secondary"
         data-project-selector=""
+        data-focus-inset=""
         aria-label={triggerLabel}
-        className={collapsed ? TILE_CLASS : TRIGGER_CLASS}
+        className={collapsed ? cn(RAIL_TRACK_TILE, RAIL_THUMB.project) : TRIGGER}
       >
         {collapsed ? (
           <span
             aria-hidden
             data-slot="project-initials"
-            className="text-xs leading-none font-semibold"
-          >
-            {projectInitials(name)}
-          </span>
+            data-initials={projectInitials(name)}
+            className="text-xs leading-none font-semibold before:content-[attr(data-initials)]"
+          />
         ) : (
           <>
-            <MiddleTruncate
-              text={name}
-              tail={12}
-              className="min-w-0 flex-1 text-[13px] font-medium"
-            />
-            <ChevronsUpDown className="text-muted-foreground size-3.5" aria-hidden />
+            <span data-rail-wide="" className="flex min-w-0">
+              <MiddleTruncate text={name} tail={10} />
+            </span>
+            <ChevronDown data-rail-wide="" className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
           </>
         )}
-      </Button>
+      </button>
     </PopoverTrigger>
   )
 
@@ -208,8 +218,9 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed }: Projec
       <PopoverContent
         align="start"
         side={collapsed ? 'right' : 'bottom'}
-        sideOffset={collapsed ? 22 : 6}
-        className="w-80 max-w-[calc(100vw-2rem)] rounded-surface p-1 motion-reduce:animate-none"
+        sideOffset={collapsed ? 22 : 4}
+        className="rounded-surface w-80 max-w-[calc(100vw-2rem)] p-1 motion-reduce:animate-none"
+        aria-label={t('projectSwitcher.switchHeading')}
         data-testid="project-switcher-menu"
         onOpenAutoFocus={(event) => {
           event.preventDefault()
@@ -238,25 +249,28 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed }: Projec
             onValueChange={onQueryChange}
             placeholder={t('projectSheet.searchPlaceholder')}
             aria-label={t('projectSheet.searchLabel')}
+            aria-haspopup="grid"
             className="h-9 py-2 text-[13px] pointer-coarse:h-11"
             data-testid="project-switcher-search"
           />
-          <CommandList className="max-h-[min(24rem,60dvh)] p-0">
-            {listed.length === 0 && sections.kind === 'search' ? (
-              <p
-                className="text-muted-foreground px-3 py-6 text-center text-[13px]"
-                data-testid="project-switcher-no-match"
-              >
-                {t('projectSheet.noMatch')}
-              </p>
-            ) : (
-              <CommandGroup
-                heading={t(
-                  sections.kind === 'search' ? 'projectSheet.matches' : 'projectSwitcher.projects'
-                )}
-                className={GROUP_CLASS}
-              >
+          <p aria-hidden className="text-muted-foreground px-3.5 pt-3 pb-1 text-xs font-medium">
+            {listHeading}
+          </p>
+          <CommandList asChild className="max-h-[min(24rem,60dvh)] p-0">
+            <ProjectGrid aria-label={listHeading}>
+              <div className="flex flex-col px-1.5 pb-1.5" role="presentation">
                 {listed.map(item)}
+                {listed.length === 0 && sections.kind === 'search' && (
+                  <div role="row">
+                    <p
+                      role="gridcell"
+                      className="text-muted-foreground px-3 py-6 text-center text-[13px]"
+                      data-testid="project-switcher-no-match"
+                    >
+                      {t('projectSheet.noMatch')}
+                    </p>
+                  </div>
+                )}
                 {sections.kind === 'browse' && !expanded && sections.rest.length > 0 && (
                   <ShowAllRow
                     hidden={sections.rest.length}
@@ -264,8 +278,8 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed }: Projec
                     onSelect={showAll}
                   />
                 )}
-              </CommandGroup>
-            )}
+              </div>
+            </ProjectGrid>
           </CommandList>
         </Command>
         <div className="bg-desk mx-1 my-1.5 h-px" aria-hidden />
@@ -296,6 +310,10 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed }: Projec
   )
 }
 
+function ProjectGrid(props: React.ComponentProps<'div'>): React.JSX.Element {
+  return <div role="grid" {...props} />
+}
+
 function ShowAllRow({
   hidden,
   label,
@@ -307,14 +325,22 @@ function ShowAllRow({
 }): React.JSX.Element {
   return (
     <CommandItem
+      asChild
       value="project-switcher-show-all"
       onSelect={onSelect}
-      className={cn('h-9 gap-1.5 rounded-control pr-2 pointer-coarse:h-11', 'text-muted-foreground')}
+      className={cn(
+        'rounded-control h-9 gap-1.5 pr-2 pointer-coarse:h-11',
+        'text-muted-foreground'
+      )}
       data-testid="project-switcher-show-all"
     >
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      <span className="shrink-0 text-xs tabular-nums">{hidden}</span>
-      <ChevronDown className="size-3.5 shrink-0" aria-hidden />
+      <div role="row">
+        <div role="gridcell" className="flex min-w-0 flex-1 items-center gap-1.5">
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+          <span className="shrink-0 text-xs tabular-nums">{hidden}</span>
+          <ChevronDown className="size-3.5 shrink-0" aria-hidden />
+        </div>
+      </div>
     </CommandItem>
   )
 }

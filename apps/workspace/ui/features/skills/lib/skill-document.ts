@@ -18,8 +18,14 @@ function yamlScalar(value: string): string {
     /^[-+]?\d+(\.\d+)?$/.test(value) ||
     /[:#{}[\],&*?|<>=!%@`"']/.test(value) ||
     value.includes('\n')
-  if (!needsQuotes) return value
-  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+  return needsQuotes ? JSON.stringify(value) : value
+}
+
+function literalScalar(value: string, indent = '  '): string {
+  return `|-\n${value
+    .split(/\r?\n/)
+    .map((line) => (line.trim() === '' ? '' : `${indent}${line}`))
+    .join('\n')}`
 }
 
 function foldedScalar(value: string, indent = '  ', width = 88): string {
@@ -50,11 +56,12 @@ export function renderSkillDocumentParts({
   lines.push(`name: ${yamlScalar(name)}`)
 
   const trimmedDescription = description.trim()
-  lines.push(
-    trimmedDescription.length > INLINE_DESCRIPTION_MAX
-      ? `description: ${foldedScalar(trimmedDescription)}`
-      : `description: ${yamlScalar(trimmedDescription)}`,
-  )
+  const descriptionScalar = trimmedDescription.includes('\n')
+    ? literalScalar
+    : trimmedDescription.length > INLINE_DESCRIPTION_MAX
+      ? foldedScalar
+      : yamlScalar
+  lines.push(`description: ${descriptionScalar(trimmedDescription)}`)
 
   const keys = Object.keys(metadata).sort()
   if (keys.length > 0) {
@@ -98,10 +105,12 @@ const KNOWN_KEYS = new Set(['name', 'description', 'metadata'])
 const KEY_LINE = /^([A-Za-z0-9][A-Za-z0-9_.-]*):[ \t]?(.*)$/
 const NESTED_KEY_LINE = /^[ \t]+([A-Za-z0-9][A-Za-z0-9_.-]*):[ \t]?(.*)$/
 
+const CONTROL_ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t' }
+
 function unquote(raw: string): string {
   const value = raw.trim()
   if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
-    return value.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, '\\')
+    return value.slice(1, -1).replace(/\\(.)/g, (_, escaped: string) => CONTROL_ESCAPES[escaped] ?? escaped)
   }
   if (value.length >= 2 && value.startsWith("'") && value.endsWith("'")) {
     return value.slice(1, -1).replace(/''/g, "'")
@@ -118,14 +127,18 @@ function readBlockScalar(
   start: number,
   folded: boolean,
 ): { value: string; next: number } {
-  const collected: string[] = []
-  let index = start
-  while (index < lines.length && isBlockContinuation(lines[index])) {
-    collected.push(lines[index].trim())
-    index += 1
-  }
-  while (collected.length > 0 && collected[collected.length - 1] === '') collected.pop()
-  return { value: folded ? collected.join(' ').trim() : collected.join('\n'), next: index }
+  const end = lines.findIndex((line, at) => at >= start && !isBlockContinuation(line))
+  const next = end === -1 ? lines.length : end
+  const block = lines.slice(start, next)
+  const indent = /^\s*/.exec(block.find((line) => line.trim() !== '') ?? '')![0].length
+  const value = folded
+    ? block
+        .map((line) => line.trim())
+        .join('\n')
+        .trim()
+        .replace(/\n+/g, (breaks) => (breaks.length === 1 ? ' ' : breaks.slice(1)))
+    : block.map((line) => line.slice(indent)).join('\n').trimEnd()
+  return { value, next }
 }
 
 export function parseSkillDocument(raw: string): SkillDocumentParseResult {
@@ -141,7 +154,7 @@ export function parseSkillDocument(raw: string): SkillDocumentParseResult {
   const open = cursor
   let close = -1
   for (let index = open; index < lines.length; index += 1) {
-    if (lines[index].trim() === '---') {
+    if (lines[index].trimEnd() === '---') {
       close = index
       break
     }

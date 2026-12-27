@@ -30,10 +30,11 @@ export const projects: typeof en.projects = {
       description: 'Weder Name noch Adresse oder Bauherr entspricht Ihrer Suche.',
       clear: 'Suche löschen',
     },
+    loadError: 'Ihre Projekte konnten nicht geladen werden.',
     empty: {
-      title: 'Starten Sie Ihr erstes Projekt',
+      title: 'Sie sind noch in keinem Projekt',
       description:
-        '{productName} ist der Arbeitsbereich, in dem ein Planungsbüro ein Bauprojekt führt. Legen Sie ein Projekt an, um Dateien, Mitglieder und Chat zusammenzubringen. {productName} arbeitet darin und zitiert jede Quelle.',
+        'Projekte stehen hier, sobald Kolleginnen oder Kollegen Sie hinzufügen oder Sie selbst eines anlegen.',
       action: 'Erstellen Sie Ihr erstes Projekt',
     },
     filter: {
@@ -57,10 +58,9 @@ export const projects: typeof en.projects = {
   projectRecord: {
     heading: 'Steckbrief',
     dialogDescription: 'Wo, wann und mit wem. Das bleibt, wenn das Projekt abgeschlossen ist.',
-    edit: 'Bearbeiten',
-    showAll: 'Alle ansehen',
     done: 'Fertig',
-    addressMissing: 'Adresse fehlt, sie wird im Briefing erfasst.',
+    address: 'Adresse',
+    addressMissing: 'Nicht erfasst',
     period: 'Zeitraum',
     since: 'seit {start}',
     until: 'bis {end}',
@@ -75,10 +75,7 @@ export const projects: typeof en.projects = {
     clear: 'Leeren',
     periodSaved: 'Beginn gespeichert.',
     people: 'Beteiligte',
-    peopleCount: '{count, plural, one {# Person} other {# Personen}}',
-    formerCount: '{count} ehemalig',
-    more: '{count, plural, one {# weitere Person} other {# weitere Personen}}',
-    noPeople: 'Noch niemand eingetragen.',
+    noPeople: 'Niemand eingetragen',
     peopleHint:
       'Die Mitglieder des Projekts stehen hier von selbst. Ergänzen Sie, wer ohne {productName}-Konto mitgearbeitet hat: externe Planer, Bauherr, frühere Mitarbeitende.',
     rosterUnknown: 'Die Mitglieder des Projekts ließen sich gerade nicht laden. Hier steht nur, was eingetragen ist.',
@@ -162,21 +159,13 @@ export const projects: typeof en.projects = {
     },
     card: {
       heading: 'Projektstatus',
-      track: 'Lebenszyklus des Projekts',
-      activeDescription: 'In Arbeit. Seine Mitglieder arbeiten darin, geplante Aufgaben laufen.',
-      pausedDescription:
-        'Wartet, etwa auf einen Bescheid oder eine Entscheidung der Bauherrschaft. Es bleibt bearbeitbar und nur für seine Mitglieder sichtbar; geplante Aufgaben laufen nicht, und es steht nicht mehr unter „Aktiv“.',
-      closedDescription:
-        'Schreibgeschützt und für das ganze Büro lesbar, als Referenz für künftige Projekte. Ordner mit eigener Zugriffsliste bleiben eingeschränkt. Wieder geöffnet ist es bearbeitbar und nur noch für seine Mitglieder sichtbar.',
-      closedFacts: '{outcome} · Abschluss {month}',
-      closedOn: 'In {productName} abgeschlossen am {date}',
-      pausedOn: 'Ruht seit {date}',
-      whichOne:
-        'Pausieren, wenn das Projekt wartet und weitergeht. Abschließen, wenn die Arbeit vorbei ist, ob gebaut oder nicht.',
+      pauseHint: 'Wenn das Projekt wartet und weitergeht.',
+      closeHint: 'Wenn die Arbeit vorbei ist, ob gebaut oder nicht.',
       pause: 'Pausieren',
       resume: 'Fortsetzen',
       close: 'Projekt abschließen',
       reopen: 'Projekt wieder öffnen',
+      delete: 'Projekt löschen',
     },
     closeDialog: {
       title: 'Projekt abschließen',
@@ -234,14 +223,12 @@ export const projects: typeof en.projects = {
         edit: 'Im Briefing ergänzen',
         suggested: 'Vorschlag aus den Unterlagen',
         accept: 'Übernehmen',
-        oibEdition: 'OIB-Richtlinien {edition}',
         labels: {
           federal_state: 'Bundesland',
           building_class: 'Gebäudeklasse',
           construction_method: 'Bauweise',
           uses: 'Nutzungen',
           work_type: 'Art des Vorhabens',
-          oibEdition: 'OIB-Ausgabe',
         },
       },
       extract: {
@@ -352,6 +339,8 @@ export const projects: typeof en.projects = {
     address: {
       searching: 'Suche läuft…',
       suggestions: 'Adressvorschläge',
+      nothing: 'Keine passende Adresse gefunden.',
+      unreachable: 'Das Adressregister ist gerade nicht erreichbar.',
       keepTyped: 'Oder einfach so lassen: {productName} übernimmt die Adresse, wie Sie sie tippen.',
       attribution: '© OpenStreetMap-Mitwirkende',
       checked: 'Im Adressregister geprüft',
@@ -480,24 +469,30 @@ export const projects: typeof en.projects = {
         'Wir konnten das Projekt-Briefing nicht speichern. Bitte versuchen Sie es erneut.',
     },
     conflictReload: 'Aktualisieren',
+    conflictMerged: 'Der Steckbrief wurde inzwischen geändert. Die neuen Angaben sind übernommen, bitte vor dem Speichern prüfen.',
     draftSaved: 'Entwurf auf diesem Gerät gespeichert',
     salvage: {
       partial:
         'Teile des bestehenden Projekt-Briefings konnten nicht geladen werden und werden beim Speichern ersetzt.',
       full: 'Das bestehende Projekt-Briefing konnte nicht geladen werden. Ihre Eingaben ersetzen es beim Speichern.',
     },
-    eyebrowEdit: 'Projekt-Briefing bearbeiten',
-    eyebrowCreate: 'Projekteinrichtung',
-    titleFallback: 'Erzählen Sie {productName} von diesem Projekt',
-    subtitle:
-      'Etwa 2 Minuten. Mit diesem Briefing arbeitet {productName} auf Ihr Gebäude zugeschnitten und zeigt, welche OIB-Richtlinien gelten.',
+    moduleName: 'Modul {module}',
     moduleNav: 'Module',
     moduleNavAria: 'Wizard-Module',
+    basisStep: {
+      importantTitle: 'Für dieses Projekt besonders wichtig',
+      importantOne: 'Diese Unterlage ergibt sich aus Ihren Angaben.',
+      importantMany: 'Diese {count} Unterlagen ergeben sich aus Ihren Angaben.',
+      importantWithout: 'Ohne sie beantwortet {productName} Fragen dazu nur unter Vorbehalt.',
+      recommended: 'dringend empfohlen',
+      moreTitle: 'Weitere Unterlagen',
+      moreHint: 'Optional, und jederzeit später ergänzbar.',
+    },
     documentRole: {
+      loadFailed: 'Die Zuordnungen konnten nicht geladen werden.',
       takePhoto: 'Foto aufnehmen',
       loading: 'Zuordnungen werden geladen …',
       boundAria: 'Zugeordnet als {role}',
-      suggested: 'vorgeschlagen',
       unbindAria: '{name} nicht mehr als {role} führen',
       heldUntilSave: 'wird beim Speichern zugeordnet',
       discardAria: '{name} nicht als {role} führen',
@@ -565,9 +560,6 @@ export const projects: typeof en.projects = {
       remove: 'entfernen',
       add: 'Bauwerk hinzufügen',
     },
-    upload: {
-      hint: 'Dokument im Dateien-Tab ablegen',
-    },
     derived: {
       badge: 'aus dem Profil',
     },
@@ -620,12 +612,6 @@ export const projects: typeof en.projects = {
       judgeFailed:
         'Das Sprachmodell, das über den Leserkreis entscheidet, gab keine verwertbare Antwort. Deshalb ist die Notiz auf alle eingeschränkten Ordner des Chats beschränkt.',
     },
-    time: {
-      justNow: 'gerade eben',
-      minutesAgo: 'vor {count} Min.',
-      hoursAgo: 'vor {count} Std.',
-      daysAgo: 'vor {count} T.',
-    },
     errors: {
       requestFailed: 'Anfrage fehlgeschlagen ({status})',
       loadFailed: 'Das Projektgedächtnis konnte nicht geladen werden',
@@ -638,7 +624,7 @@ export const projects: typeof en.projects = {
     updated: 'Notiz aktualisiert.',
     deleted: 'Notiz entfernt.',
     heading: 'Projektgedächtnis',
-    description: 'Was {productName} über dieses Projekt gelernt hat — bearbeitbar.',
+    description: 'Was {productName} über dieses Projekt gelernt hat. Sie können es bearbeiten.',
     audience: 'Alle Mitglieder dieses Projekts sehen diese Notizen.',
     addMemory: 'Notiz hinzufügen',
     kindAria: 'Art der Notiz',

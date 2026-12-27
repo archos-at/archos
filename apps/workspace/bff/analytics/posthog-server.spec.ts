@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const capture = vi.fn()
@@ -15,7 +16,7 @@ vi.mock('posthog-node', () => ({
   },
 }))
 
-import { captureServer, getPosthogServer, resetPosthogServerForTests } from './posthog-server'
+import { captureServer, createPosthogBatch, getPosthogServer, resetPosthogServerForTests } from './posthog-server'
 import { scrubServerEvent } from './scrub-server-event'
 
 const enable = (): void => {
@@ -91,6 +92,15 @@ describe('captureServer', () => {
     })
   })
 
+  test('an exported event keeps its own id and time, so a second send is recognised', () => {
+    enable()
+    const event = { uuid: '0b4c3f0e-0f6b-5a57-9d3a-6a4f3a1f2b10', timestamp: new Date('2026-10-20T06:00:00Z') }
+
+    createPosthogBatch()?.capture({ event: 'llm_usage_hourly', distinctId: null, organizationId: 'org_1', ...event })
+
+    expect(capture).toHaveBeenCalledWith(expect.objectContaining(event))
+  })
+
   test('an event with neither user nor office shares one system id instead of a fresh UUID', () => {
     enable()
 
@@ -99,6 +109,19 @@ describe('captureServer', () => {
     expect(capture).toHaveBeenCalledWith({
       event: 'job_run_started',
       distinctId: 'system',
+      properties: {},
+      options: { process_person_profile: false },
+    })
+  })
+
+  test('an id that stands for something, not someone, makes no person', () => {
+    enable()
+
+    captureServer({ event: 'cad_installer_finished', distinctId: '0b5c3f0e-8d1a-4f6e-9c2b-7a4d1e6f3b20', personless: true })
+
+    expect(capture).toHaveBeenCalledWith({
+      event: 'cad_installer_finished',
+      distinctId: '0b5c3f0e-8d1a-4f6e-9c2b-7a4d1e6f3b20',
       properties: {},
       options: { process_person_profile: false },
     })

@@ -1,0 +1,10 @@
+---
+# area: general
+# date: 2026-12-22
+improvements:
+  - >
+    „Letzte Chats“ in the sidebar is easier to read, and voice control finds the
+    title of an open chat by its words.
+fixes:
+  - >
+    Pointing at a folder in the search results shows its whole path again.

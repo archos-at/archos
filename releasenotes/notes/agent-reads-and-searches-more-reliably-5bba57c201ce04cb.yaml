@@ -1,0 +1,18 @@
+---
+# area: search
+# date: 2026-12-25
+fixes:
+  - >
+    When you ask about a document you have open, the agent searches that
+    document first again, and the other documents after it.
+  - >
+    The agent reads a long page or a long clause to its end. Until now it got
+    only the first passages and could tell you that the rest was not there.
+  - >
+    When the agent narrows a search, for example to tables or to documents that
+    cite a norm, this now holds for your project and office files too. Until now
+    results came back that did not match.
+security:
+  - >
+    The line that names older versions left out of a search no longer names a
+    file from a restricted folder the conversation has not read.

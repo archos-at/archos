@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { houseKey, placeKey, streetKey } from './normalize'
 import { parseAddress } from './parse'
@@ -45,6 +46,11 @@ describe('parseAddress', () => {
     expect(parseAddress('Waldweg 28/Top 3, 2020 Hollabrunn')).toMatchObject({ houseNumber: '28/Top 3', doorless: '28' })
     expect(parseAddress('Waldweg 28/2-3, 2020 Hollabrunn')).toMatchObject({ houseNumber: '28/2-3', doorless: '28' })
     expect(parseAddress('Waldweg 28a/2 2020 Hollabrunn')).toMatchObject({ houseNumber: '28a/2', doorless: '28a', postcode: '2020', place: 'Hollabrunn' })
+  })
+
+  it('takes a door behind a hyphen apart, and leaves a range whole', () => {
+    expect(parseAddress('Waldweg 28-2, 2020 Hollabrunn')).toMatchObject({ houseNumber: '28-2', doorless: '28' })
+    expect(parseAddress('Neubaugasse 12-14, 1070 Wien')).toMatchObject({ houseNumber: '12-14', doorless: null })
   })
 
   it('takes a stated country as stated, from a prefix or a trailing name', () => {

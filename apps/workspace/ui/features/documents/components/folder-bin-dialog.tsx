@@ -25,7 +25,7 @@ export function FolderBinDialog({
           <DialogTitle>{t('bin.title')}</DialogTitle>
           <DialogDescription>{t(binShelfCopyKey(shelf, 'dialogDescription'))}</DialogDescription>
         </DialogHeader>
-        {open && <FolderBinPanel shelf={shelf} inDialog />}
+        {open && <FolderBinPanel shelf={shelf} />}
       </DialogContent>
     </Dialog>
   )

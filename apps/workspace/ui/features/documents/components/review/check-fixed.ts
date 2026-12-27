@@ -48,8 +48,8 @@ export function useCheckFixed(
 ): CheckFixed | undefined {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
-  const { piloti, canAnnotate, documentId } = review
-  const ask = piloti.ask
+  const { agent, canAnnotate, documentId } = review
+  const ask = agent.ask
   const check = useCallback<CheckFixed>(
     (marks, from) =>
       void ask({
@@ -60,5 +60,5 @@ export function useCheckFixed(
       }),
     [ask, t, locale, documentName, revisionLabel, documentId]
   )
-  return piloti.available && canAnnotate ? check : undefined
+  return agent.available && canAnnotate ? check : undefined
 }

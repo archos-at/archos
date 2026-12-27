@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { bcfExportHref, exportCounts, importBcf, importBcfDocument, importedMarksHref, importNotes, importTally } from './bcf-client'
 

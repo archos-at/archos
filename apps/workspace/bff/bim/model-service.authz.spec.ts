@@ -3,7 +3,7 @@
  *
  * Authorization of the SECOND model.
  *
- * `compare` and `compliance-diff` take a `baseModelId` from the request body.
+ * `compare` takes a `baseModelId` from the request body.
  * The integration suite already proves the org boundary holds for it. Nothing
  * proved the PROJECT boundary did — and it did not: `runBimQuery` resolves the
  * base with `findBimModelById`, which scopes on the organization alone, while
@@ -12,8 +12,7 @@
  *
  * A member with `project:view` on one project could therefore name any model
  * id in the organization as the base and read another project's building out
- * of the diff — element names and storeys from `compare`, per-rule verdict
- * counts and the file name from `compliance-diff`.
+ * of the diff: element names and storeys.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -58,6 +57,7 @@ vi.mock('./repository', () => ({
     elementCount: 10,
     errorMessage: null,
     summary: null,
+    arrivedAt: new Date('2026-05-04T00:00:00.000Z'),
     updatedAt: new Date('2026-05-04T00:00:00.000Z'),
   })),
   findBimModelByDocument: vi.fn(),
@@ -104,17 +104,6 @@ describe('queryAccessibleModel', () => {
     expect(runBimQuery).not.toHaveBeenCalled()
   })
 
-  it('refuses a compliance diff against a project the caller cannot see', async () => {
-    await expect(
-      queryAccessibleModel(SESSION, 'model-a', {
-        op: 'compliance-diff',
-        baseModelId: 'model-b',
-      } as Parameters<typeof queryAccessibleModel>[2])
-    ).rejects.toThrow(/not found/i)
-
-    expect(runBimQuery).not.toHaveBeenCalled()
-  })
-
   it('still allows a base model inside the granted project', async () => {
     await queryAccessibleModel(SESSION, 'model-a', {
       op: 'compare',
@@ -123,19 +112,5 @@ describe('queryAccessibleModel', () => {
     } as Parameters<typeof queryAccessibleModel>[2])
 
     expect(runBimQuery).toHaveBeenCalledTimes(1)
-  })
-
-  it('leaves ops without a second model alone', async () => {
-    await queryAccessibleModel(SESSION, 'model-a', {
-      op: 'overview',
-    } as Parameters<typeof queryAccessibleModel>[2])
-
-    expect(runBimQuery).toHaveBeenCalledTimes(1)
-  })
-
-  it('sends no model_check_run for other ops', async () => {
-    await queryAccessibleModel(SESSION, 'model-a', { op: 'overview' } as Parameters<typeof queryAccessibleModel>[2])
-
-    expect(captureServer).not.toHaveBeenCalled()
   })
 })

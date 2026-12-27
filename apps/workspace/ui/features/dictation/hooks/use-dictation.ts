@@ -18,16 +18,7 @@ import {
 } from '../lib/dictation-machine'
 import { detectRecordingSupport, isMicrophoneDenied, type RecordingSupport } from '../lib/recording-support'
 
-export {
-  HOLD_TO_TALK_MS,
-  MIN_RECORDING_MS,
-  SILENCE_RMS,
-  WAVE_BARS,
-  heldSpeech,
-  waveHeight,
-  type DictationErrorKey,
-  type DictationState,
-} from '../lib/dictation-machine'
+export type { DictationErrorKey, DictationState } from '../lib/dictation-machine'
 
 const RECORDER_TIMESLICE_MS = 1_000
 const sliced = (mimeType: string): boolean => mimeType.startsWith('audio/webm')

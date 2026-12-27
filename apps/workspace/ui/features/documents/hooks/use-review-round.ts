@@ -14,6 +14,7 @@ import {
 import type { BulkGroup } from '@/lib/drawing-reviews/changes-wire'
 import type { ReviewResponseRequest, ReviewView, StartReviewRequest, UpdateReviewRequest } from '@/lib/drawing-reviews/wire'
 import type { useDocumentRoom } from './use-document-room'
+import { useReadAfterMarksChange } from './use-read-after-marks-change'
 
 type Room = Pick<ReturnType<typeof useDocumentRoom>, 'onAnnotationsChanged' | 'peerId'>
 
@@ -37,15 +38,18 @@ export function useReviewRound({
   afterItems: () => Promise<unknown>
 }) {
   const [round, setRound] = useState<Round | null>(null)
-  const ticket = useRef(0)
+  const reads = useRef({ documentId, sent: 0 })
 
   const read = useCallback(async () => {
-    const mine = ++ticket.current
+    const these = reads.current
+    if (these.documentId !== documentId) return
+    const mine = ++these.sent
     const result = await readReview(documentId)
-    if (mine === ticket.current) setRound({ documentId, ...result })
+    if (these === reads.current && mine === these.sent) setRound({ documentId, ...result })
   }, [documentId])
 
   useEffect(() => {
+    reads.current = { documentId, sent: 0 }
     if (!enabled) return
     setRound(null)
     void visitReview(documentId)
@@ -54,24 +58,20 @@ export function useReviewRound({
       .catch(() => {})
   }, [enabled, documentId, read])
 
-  const { onAnnotationsChanged, peerId } = room
-  useEffect(() => {
-    if (!enabled) return
-    let timer: ReturnType<typeof setTimeout> | null = null
-    const unsubscribe = onAnnotationsChanged((event) => {
-      if (event.actor.peerId && event.actor.peerId === peerId) return
-      if (timer) clearTimeout(timer)
-      timer = setTimeout(() => void read().catch(() => {}), 150)
-    })
-    return () => {
-      unsubscribe()
-      if (timer) clearTimeout(timer)
-    }
-  }, [enabled, onAnnotationsChanged, peerId, read])
+  const { peerId } = room
+  useReadAfterMarksChange(room, read, { enabled })
 
   const current = round?.documentId === documentId ? round : null
   const review = current?.review ?? null
-  const keep = useCallback((next: ReviewView) => setRound((was) => ({ documentId, review: next, previousVisitAt: was?.previousVisitAt ?? null })), [documentId])
+  /** Holds what a write answered with, which outdates every read sent before it. */
+  const keep = useCallback(
+    (next: ReviewView) => {
+      if (reads.current.documentId !== documentId) return
+      reads.current.sent += 1
+      setRound((was) => ({ documentId, review: next, previousVisitAt: was?.previousVisitAt ?? null }))
+    },
+    [documentId]
+  )
 
   const start = useCallback(
     async (input: StartReviewRequest) => keep(await startReview(documentId, input, { peerId })),

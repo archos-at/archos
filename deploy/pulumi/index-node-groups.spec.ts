@@ -88,6 +88,7 @@ describe("worker-group placement with prod's knobs", () => {
         .filter((v): v is pulumi.Output<unknown> => pulumi.Output.isInstance(v))
         .map((output) => new Promise((resolve) => output.apply(resolve))),
     );
+    await pulumi.runtime.waitForRPCs();
   }, 120_000);
 
   it("names IPAX's groups as the nodes carry them, case and all", () => {

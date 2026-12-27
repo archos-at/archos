@@ -23,7 +23,7 @@ from agent.common.licensed_text import DEFAULT_QUOTE_MAX_CHARS
 from agent.common.licensed_text import LicenceTerms
 from agent.common.licensed_text import QuoteCap
 from agent.common.licensed_text import licence_from_metadata
-from agent.common.licensed_text import licensed_ingest
+from agent.common.licensed_text import licensed_document_scope
 from agent.common.licensed_text import trace_payload
 from agent.common.llm_factory import enforce_chat_request_contract
 
@@ -328,7 +328,7 @@ def test_the_cap_lets_a_short_quote_through_and_cuts_a_long_one():
     capped = cap.cap_text(f"Zitat: {LICENSED[400:1000]}.")
     assert longest_licensed_run(capped) <= CAP
     assert capped.endswith(f"{licensed_text.CAP_MARKER}.")
-    assert cap.capped_runs == 1
+    assert capped.count(licensed_text.CAP_MARKER) == 1
 
 
 def test_the_cap_matches_across_chunks_and_whitespace_changes():
@@ -390,11 +390,11 @@ def test_a_direct_trace_records_the_turns_licensed_text_capped():
 
 
 def test_a_licensed_ingest_traces_metadata_only_and_the_public_control_its_text():
-    with licensed_ingest(TERMS):
+    with licensed_document_scope(TERMS):
         redacted = trace_payload(LICENSED)
     assert SHINGLE not in redacted
     assert json.loads(redacted)["chars"] == len(LICENSED)
-    with licensed_ingest(None):
+    with licensed_document_scope(None):
         assert trace_payload(LICENSED) == LICENSED
 
 
@@ -404,7 +404,7 @@ def test_the_vision_generation_of_a_licensed_page_records_no_text(monkeypatch):
     starts = direct_trace.generation_start_attributes("ingest-vision", model="m", messages=[{"content": LICENSED}])
     traced = json.loads(starts[direct_trace.INPUT_ATTRIBUTE])[0]["content"]
     assert SHINGLE in traced, "positive control: outside the scope the text is traced"
-    with licensed_ingest(TERMS):
+    with licensed_document_scope(TERMS):
         starts = direct_trace.generation_start_attributes("ingest-vision", model="m", messages=[{"content": LICENSED}])
         result = direct_trace.generation_result_attributes(
             {"choices": [{"message": {"content": LICENSED}}], "model": "m"}
@@ -440,8 +440,8 @@ def test_an_unattested_licensed_passage_is_not_quoted_in_the_registry():
 def test_the_attestation_counts_only_when_it_is_true():
     assert licence_from_metadata({"licence_class": "licensed"}).ai_processing is False
     assert licence_from_metadata({"licence_class": "licensed", "ai_processing_attested": "true"}).ai_processing is False
-    assert licence_from_metadata({"licence_class": "licensed", "ai_processing_attested": True}).model_readable
-    assert licence_from_metadata({"licence_class": "public_open"}).model_readable
+    assert licence_from_metadata({"licence_class": "licensed", "ai_processing_attested": True}).ai_processing
+    assert not licence_from_metadata({"licence_class": "public_open"}).licensed
 
 
 def _openrouter_call() -> httpx.Response:
@@ -454,9 +454,9 @@ def _openrouter_call() -> httpx.Response:
 
 
 def test_the_ingest_of_an_unattested_licensed_document_calls_no_model():
-    with licensed_ingest(UNATTESTED), pytest.raises(licensed_text.UnattestedLicensedText):
+    with licensed_document_scope(UNATTESTED), pytest.raises(licensed_text.UnattestedLicensedText):
         _openrouter_call()
-    with licensed_ingest(TERMS):
+    with licensed_document_scope(TERMS):
         assert _openrouter_call().status_code == 200, "an attested copy is read, and traced as metadata only"
     assert _openrouter_call().status_code == 200, "positive control: outside the scope nothing is refused"
 
@@ -569,21 +569,21 @@ def _sent_through(url: str, policy_name: str = "NO_RETENTION_LIMITS") -> dict:
 
 
 def test_inside_a_licensed_scope_an_unpinned_call_is_pinned_to_zero_retention():
-    with licensed_ingest(TERMS):
+    with licensed_document_scope(TERMS):
         body = _sent_through("https://openrouter.ai/api/v1/embeddings")
     assert body["provider"]["zdr"] is True
     assert "provider" not in _sent_through("https://openrouter.ai/api/v1/embeddings"), "positive control"
 
 
 def test_inside_a_licensed_scope_a_byok_endpoint_is_refused():
-    with licensed_ingest(TERMS), pytest.raises(licensed_text.UnattestedLicensedText):
+    with licensed_document_scope(TERMS), pytest.raises(licensed_text.UnattestedLicensedText):
         _sent_through("https://llm.example-office.at/v1/embeddings")
     assert _sent_through("https://llm.example-office.at/v1/embeddings") == {"model": "m", "input": "x"}
 
 
 async def test_inside_a_licensed_scope_the_chat_contract_pins_an_unpinned_model():
     wire = Wire()
-    with licensed_ingest(TERMS):
+    with licensed_document_scope(TERMS):
         await _model(wire, streaming=False, zero_retention=False).ainvoke([HumanMessage(content="Zusammenfassung")])
     assert json.loads(wire.bodies[0])["provider"]["zdr"] is True
 

@@ -53,6 +53,7 @@ export const AnswerProjectStrip: FC<{ keys: readonly ProjectKey[] }> = ({ keys }
 
 export interface CasesDecision {
   match: number
+  known: boolean
 }
 
 const CasesContext = createContext<CasesDecision | null>(null)
@@ -76,16 +77,19 @@ function casesOf(node: Element | undefined): { by: ProjectKey; cases: CaseDescri
   return { by, cases, labels: parseList<string>(node?.properties?.dataCaseLabels) ?? [] }
 }
 
-const decide = (cases: readonly CaseDescriptor[], fact: BoundFact): number =>
-  fact.state === 'missing' ? -1 : matchCase(cases, { number: fact.number, text: fact.text })
+function canDecide(cases: readonly CaseDescriptor[], fact: BoundFact): boolean {
+  if (fact.state === 'missing') return false
+  return cases.every((entry) => entry.kind === 'text') ? Boolean(fact.text) : fact.number !== null
+}
 
 export const CasesScope: FC<{ node?: Element; children: ReactNode }> = ({ node, children }) => {
   const { project } = useAnswerData()
   const label = useProjectLabel()
   const parsed = useMemo(() => casesOf(node), [node])
   const fact = parsed && project ? project(parsed.by) : null
-  const match = parsed && fact ? decide(parsed.cases, fact) : null
-  const decision = useMemo(() => (match === null ? null : { match }), [match])
+  const known = parsed && fact ? canDecide(parsed.cases, fact) : null
+  const match = parsed && fact && known ? matchCase(parsed.cases, { number: fact.number, text: fact.text }) : -1
+  const decision = useMemo(() => (known === null ? null : { match, known }), [match, known])
   if (!parsed || !fact || !decision) return <>{children}</>
   const unit = unitFor(parsed.by)
   const ruler = fact.number !== null && parsed.cases.every((entry) => entry.kind === 'range') ? rulerOf(parsed.cases, parsed.labels, fact.number) : null

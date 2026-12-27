@@ -85,6 +85,11 @@ describe('platformGatewayAdmission', () => {
     expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
   })
 
+  it('answers 503, not an invalid token, while the sign-in keys cannot be fetched', async () => {
+    const unreachable = () => Promise.reject(new TypeError('fetch failed'))
+    expect(await platformGatewayAdmission(await bearer(), OWNER, { jwks: unreachable })).toMatchObject({ admitted: false, status: 503 })
+  })
+
   it('answers 503 while it cannot tell: no AuthKit domain, or no platform organization', async () => {
     vi.mocked(getPlatformOrganizationId).mockResolvedValue(null)
     expect(await platformGatewayAdmission(await bearer(), OWNER, { jwks })).toMatchObject({ admitted: false, status: 503 })

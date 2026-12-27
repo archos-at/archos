@@ -51,17 +51,16 @@ export const filingFitResponseSchema = z.object({
         id: z.string(),
         folder: z.string(),
         reason: z.string(),
-        new: z.boolean().optional(),
-        description: z.string().nullish(),
         confidence: z.number().min(0).max(1).nullish(),
         type: z.string().nullish(),
       })
     )
     .default([]),
-  model: z.string().nullish(),
   error: z.string().nullish(),
   trace_id: z.string().nullish(),
 })
+
+export type RawMove = z.infer<typeof filingFitResponseSchema>['moves'][number]
 
 export interface FilingMove {
   documentId: string

@@ -1228,13 +1228,12 @@ describe('B3: a dependency that does not answer spends no attempt and freezes no
     expect(heldRow()).toMatchObject({ status: 'waiting', senderReason: 'dkim_pass' })
   })
 
-  it('a file service that answers 5xx or times out is a fault; one that answers 4xx, or a request Node refuses to send, is not (R1)', async () => {
+  it('a file service that answers 5xx or breaks off is a fault; one that answers 4xx, or a request Node refuses to send, is not (R1)', async () => {
     const { isFileServiceFault } = await import('./receive-faults')
     const { FilesRefusal } = await import('@/lib/files/client')
     const status = (code: number) => new FilesRefusal('upload', code, { error: code >= 500 ? 'unavailable' : 'bad_request', message: 'store' })
     expect([500, 502, 503, 408, 429].map((code) => isFileServiceFault(status(code)))).toEqual([true, true, true, true, true])
-    expect(isFileServiceFault(Object.assign(new Error('timed out'), { name: 'TimeoutError' }))).toBe(true)
-    expect(isFileServiceFault(new Error('wrapped', { cause: Object.assign(new Error('x'), { code: 'ECONNREFUSED' }) }))).toBe(true)
+    expect(isFileServiceFault(new TypeError('terminated', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) }))).toBe(true)
 
     expect([400, 403, 404, 411].map((code) => isFileServiceFault(status(code)))).toEqual([false, false, false, false])
     expect(isFileServiceFault(Object.assign(new TypeError('Invalid character in header content'), { code: 'ERR_INVALID_CHAR' }))).toBe(false)

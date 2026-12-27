@@ -7,13 +7,14 @@ import { createDocumentNameProbeClient } from '@/lib/documents/name-probe-client
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { DocumentLifecyclePermission } from '@/lib/documents/lifecycle-types'
+import { CadOffer, useCadOffered } from '@/features/cad'
+import { isIfcFilename } from '@/lib/bim/types'
 import { askAboutFile } from '../lib/ask-about-file'
 import type { FileShelf } from '../lib/file-shelf'
 import { projectEndpoints } from '../lib/file-shelf'
 import type { DocumentWireRow } from '../lib/file-item'
-import { useProjectDocuments } from '../hooks/use-project-documents'
+import { useDocumentUpload, type StoredUpload } from '../hooks/use-document-upload'
 import type { FolderItem } from '../file-types'
-import type { StoredUpload } from '../hooks/use-office-shelf-documents'
 import { FileWorkspace } from './file-workspace'
 import { useMailImports } from '../hooks/use-mail-imports'
 import { MailImportDialogView, type HandedArchives } from './mail-import-dialog'
@@ -37,6 +38,7 @@ interface ProjectFileWorkspaceProps {
   initialFiles?: readonly DocumentWireRow[]
   initialNextCursor?: string | null
   initialFolderId?: string | null
+  initialPhone?: boolean
   canManageFolderAccess?: boolean
   initialRootAccess?: 'read' | 'write'
   mailImportEnabled?: boolean
@@ -56,6 +58,7 @@ export function ProjectFileWorkspace({
   initialFiles,
   initialNextCursor = null,
   initialFolderId = null,
+  initialPhone = false,
   canManageFolderAccess = false,
   initialRootAccess = 'write',
   mailImportEnabled = false,
@@ -64,6 +67,7 @@ export function ProjectFileWorkspace({
 }: ProjectFileWorkspaceProps) {
   const t = useTranslations(filesCopy)
   const router = useRouter()
+  const cadOffered = useCadOffered()
   const probe = useMemo(() => createDocumentNameProbeClient(), [])
   const [mailOpen, setMailOpen] = useState(false)
   const mailOffered = mailImportEnabled && initialRootAccess === 'write'
@@ -94,7 +98,6 @@ export function ProjectFileWorkspace({
     canManage: true,
     folderAccess: { projectId, canManage: canManageFolderAccess, initialRootAccess },
     bin: { href: binHrefOf(`/app/projects/${projectId}/files`) },
-    openPoints: { href: `/app/projects/${projectId}/files/open-points` },
     inboundMail,
     canCollaborate,
     currentUserId,
@@ -102,7 +105,7 @@ export function ProjectFileWorkspace({
     takeMailArchives: mailOffered ? takeMailArchives : undefined,
     openMailImport: mailOffered ? () => setMailOpen(true) : undefined,
     useUpload: ({ collectionName: collection, folderId, onComplete }) =>
-      useProjectDocuments({ projectId, collectionName: collection, folderId, onComplete, onStored: officeStandards ? onStored : undefined }),
+      useDocumentUpload({ projectId, collectionName: collection, folderId, onComplete, onStored: officeStandards ? onStored : undefined }),
     probeNames: (names) => probe.project(projectId, names),
     probeRevisions: (names, landsIn) => probe.projectRevisions(projectId, names, landsIn),
     handoverKey: projectId,
@@ -127,11 +130,14 @@ export function ProjectFileWorkspace({
         initialFiles={initialFiles}
         initialNextCursor={initialNextCursor}
         initialFolderId={initialFolderId}
-        renderLevelNotice={({ folderId, revision }) => {
+        initialPhone={initialPhone}
+        renderLevelNotice={({ folderId, files, revision }) => {
           const importing = mailOffered && mailImportOngoing(mailImports)
-          if (!importing && !officeStandards) return null
+          const offersCad = cadOffered && files.some((file) => isIfcFilename(file.filename))
+          if (!importing && !officeStandards && !offersCad) return null
           return (
             <>
+              {offersCad && <CadOffer place="files" />}
               {importing && <MailImportLine state={mailImports} onOpen={() => setMailOpen(true)} />}
               {officeStandards && (
                 <ProjectNormNotices

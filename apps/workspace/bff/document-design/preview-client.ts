@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { z } from 'zod'
 import { ApiError, ServiceUnavailableError, UpstreamError } from '@/lib/api/errors'
 import { getChatBackendUrl } from '@/lib/backend-url'
@@ -51,7 +52,7 @@ export async function makeDesignSample(request: DesignSampleRequest): Promise<De
   if (!base) throw new ServiceUnavailableError(UNAVAILABLE)
   let response: Response
   try {
-    response = await fetch(`${base}${DESIGN_PREVIEW_PATH}`, {
+    response = await agentHostFetch(`${base}${DESIGN_PREVIEW_PATH}`, {
       method: 'POST',
       headers: headersFor(base),
       body: JSON.stringify(request),

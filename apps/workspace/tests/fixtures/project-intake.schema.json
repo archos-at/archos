@@ -481,6 +481,91 @@
         "results"
       ]
     },
+    "InternalIntakeProposeResponse": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "proposed",
+            "merged",
+            "refused"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "dismissed",
+            "exists",
+            "too-many",
+            "unreadable-file"
+          ]
+        },
+        "proposalId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^proposal-[0-9a-f-]{8,36}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "buildingId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^bldg[1-9]\\d{0,3}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "values": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "held",
+                  "refused"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "vocabulary",
+                  "unknown-key",
+                  "dismissed",
+                  "unreadable-file",
+                  "too-many"
+                ]
+              }
+            },
+            "required": [
+              "key",
+              "outcome"
+            ]
+          }
+        }
+      },
+      "required": [
+        "outcome",
+        "proposalId",
+        "buildingId",
+        "values"
+      ]
+    },
     "InternalIntakeProgressResponse": {
       "type": "object",
       "properties": {
@@ -1014,6 +1099,11 @@
               "minimum": 0
             },
             "unreadDocuments": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "filedUnread": {
+              "description": "Files kept in the project whose format is never read, such as a DWG or an e-mail.",
               "type": "integer",
               "minimum": 0
             },
@@ -1573,6 +1663,30 @@
               },
               "decisive": {
                 "type": "boolean"
+              },
+              "confirmedBy": {
+                "type": "object",
+                "properties": {
+                  "you": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "you",
+                  "name"
+                ]
               }
             },
             "required": [
@@ -2438,6 +2552,30 @@
                     },
                     "decisive": {
                       "type": "boolean"
+                    },
+                    "confirmedBy": {
+                      "type": "object",
+                      "properties": {
+                        "you": {
+                          "type": "boolean"
+                        },
+                        "name": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "you",
+                        "name"
+                      ]
                     }
                   },
                   "required": [
@@ -3117,6 +3255,30 @@
                       },
                       "decisive": {
                         "type": "boolean"
+                      },
+                      "confirmedBy": {
+                        "type": "object",
+                        "properties": {
+                          "you": {
+                            "type": "boolean"
+                          },
+                          "name": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "you",
+                          "name"
+                        ]
                       }
                     },
                     "required": [
@@ -3170,6 +3332,69 @@
             "required": [
               "id",
               "name"
+            ]
+          }
+        },
+        "proposedBuildings": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^proposal-[0-9a-f-]{8,36}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "evidence": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "document"
+                  },
+                  "fileName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "page": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "quote": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  }
+                },
+                "required": [
+                  "kind",
+                  "fileName",
+                  "page",
+                  "quote"
+                ]
+              },
+              "values": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "evidence",
+              "values"
             ]
           }
         },
@@ -3941,6 +4166,49 @@
             "profile"
           ]
         },
+        "start": {
+          "type": "object",
+          "properties": {
+            "starters": {
+              "maxItems": 3,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "decisions",
+                      "conditions",
+                      "requirements",
+                      "agreed",
+                      "shown",
+                      "summary"
+                    ]
+                  },
+                  "documentName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "kind",
+                  "documentName"
+                ]
+              },
+              "description": "First questions the read files can answer."
+            },
+            "unreadableDocuments": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "starters",
+            "unreadableDocuments"
+          ]
+        },
         "readingProgress": {
           "type": "object",
           "properties": {
@@ -4041,6 +4309,7 @@
         "groups",
         "derivations",
         "buildings",
+        "proposedBuildings",
         "canDecide",
         "canComplete",
         "readingProgress"

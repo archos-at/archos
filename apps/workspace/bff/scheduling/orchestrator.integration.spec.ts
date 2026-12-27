@@ -12,7 +12,7 @@
  *   - a cron with a `CRON_TZ=<zone> ` prefix starts on that zone's clock.
  *
  *   HATCHET_CLIENT_TOKEN=… HATCHET_CLIENT_HOST_PORT=localhost:7077 HATCHET_CLIENT_TLS_STRATEGY=none \
- *     npx vitest run bff/scheduling/orchestrator.integration.spec.ts
+ *     bun run test:specs ./bff/scheduling/orchestrator.integration.spec.ts
  *
  * The engine is real; our own database is not. What the database does with a
  * fire (taking the occurrence once, however many fires race for it) is

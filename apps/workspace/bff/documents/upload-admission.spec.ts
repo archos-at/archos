@@ -152,6 +152,18 @@ describe('a copy of a stored file', () => {
   })
 })
 
+describe('a file that becomes the next version of a named document', () => {
+  it('passes every gate but the name screen, since the document keeps the name it already has', async () => {
+    assertUploadNameAllowed.mockRejectedValue(new ScreenedUploadError([]))
+
+    await expect(
+      uploadToShelf(SESSION, { kind: 'project', projectId: 'proj-1' }, { file: file(), folderId: null, onConflict: { replaces: 'doc-1' } }, request()),
+    ).rejects.toBeInstanceOf(PastAdmission)
+
+    expect(calls).toEqual(['type', 'size', 'quota', 'admitted'])
+  })
+})
+
 describe('the name screen reads the destination', () => {
   it('screens a project upload with the project’s own terms and its folder', async () => {
     await expect(DOORS['the project shelf']()).rejects.toBeInstanceOf(PastAdmission)

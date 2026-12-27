@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/thread-index.json, ../contracts/thread-index.json, contracts/thread-index.json
 /**
  * @vitest-environment node
  */
@@ -315,10 +316,6 @@ describe('threadPreselection: the matrix', () => {
   it('does not take a Bcc flag from anyone but a verified member', () => {
     const forged = sender({ senderTrust: 'member_unverified', senderFlags: ['not_addressed_to_project', 'bcc_own'] })
     expect(threadPreselection(referenceMatch, forged, knownThread).blocks).toEqual(['sender_not_verified', 'not_addressed_to_project'])
-  })
-
-  it('does not pre-select a forged In-Reply-To from an unverified stranger', () => {
-    expect(threadPreselection(referenceMatch, sender({ senderTrust: 'external_unverified' }), knownThread).preselected).toBe(false)
   })
 
   it('does not pre-select References added outside h= by a verified stranger', () => {

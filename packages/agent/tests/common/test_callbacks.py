@@ -6,22 +6,6 @@ from agent.common.callbacks import VerboseTraceCallback
 
 
 class TestVerboseTraceCallback:
-    def test_for_new_run_returns_fresh_instance_with_same_config(self):
-        callback = VerboseTraceCallback(log_reasoning=False, max_chars=1000)
-        callback.current_input = "old input"
-        callback.active_chains = {"run-1": "chain"}
-        callback.depth = 3
-
-        fresh = callback.for_new_run()
-
-        assert fresh is not callback
-        assert isinstance(fresh, VerboseTraceCallback)
-        assert fresh.log_reasoning is False
-        assert fresh.max_chars == 1000
-        assert fresh.current_input is None
-        assert fresh.active_chains == {}
-        assert fresh.depth == 0
-
     def test_a_refused_argument_is_a_warning_naming_the_tool(self, caplog):
         from pydantic import BaseModel
         from pydantic import ValidationError

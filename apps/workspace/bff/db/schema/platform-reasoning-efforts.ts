@@ -11,4 +11,3 @@ export const platformReasoningEfforts = pgTable('platform_reasoning_efforts', {
 })
 
 export type PlatformReasoningEffort = typeof platformReasoningEfforts.$inferSelect
-export type NewPlatformReasoningEffort = typeof platformReasoningEfforts.$inferInsert

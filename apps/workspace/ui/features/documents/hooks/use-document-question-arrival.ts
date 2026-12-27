@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { useChatStore } from '@/features/chat/store'
+import { dropUrlParams } from '@/shared/utils/drop-url-params'
 import { documentQuestionArrival } from '../lib/document-question'
 import { openSubjectFile } from '../lib/open-subject-file'
 
@@ -10,8 +11,6 @@ const ARRIVAL_PARAMS = ['ask', 'doc', 'file', 'shelf'] as const
 
 export function useDocumentQuestionArrival(waiting: boolean): void {
   const searchParams = useSearchParams()
-  const router = useRouter()
-  const pathname = usePathname()
   const consumed = useRef<string | null>(null)
 
   useEffect(() => {
@@ -21,12 +20,8 @@ export function useDocumentQuestionArrival(waiting: boolean): void {
     const token = searchParams?.toString() ?? ''
     if (consumed.current === token) return
     consumed.current = token
-    useChatStore.getState().setComposerPrefill(arrival.ask, undefined, arrival.subject)
-    void openSubjectFile(arrival.subject, null)
-    if (!pathname) return
-    const params = new URLSearchParams(token)
-    for (const key of ARRIVAL_PARAMS) params.delete(key)
-    const query = params.toString()
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
-  }, [waiting, searchParams, pathname, router])
+    useChatStore.getState().setComposerPrefill(arrival.ask, undefined, arrival.subject ?? undefined)
+    if (arrival.subject) void openSubjectFile(arrival.subject, null)
+    dropUrlParams(...ARRIVAL_PARAMS)
+  }, [waiting, searchParams])
 }

@@ -6,6 +6,7 @@ const FORMATS: ReadonlySet<DraftFileFormat> = new Set([
   'powerpoint',
   'pdf',
   'image',
+  'drawing',
   'csv',
   'markdown',
   'text',

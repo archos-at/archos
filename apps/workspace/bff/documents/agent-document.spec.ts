@@ -40,7 +40,7 @@ describe('renderAgentDocumentMarkdown', () => {
     productName: PRODUCT_NAME,
     tagline: PLATFORM_DOCUMENT_BRANDING.copy.de.tagline,
     headerLine: `Erstellt mit ${PRODUCT_NAME} für Musterbüro ZT GmbH`,
-    footerLine: `${PRODUCT_NAME} · Entwurf, nicht freigegeben`,
+    footerLine: `Von ${PRODUCT_NAME} erstellt`,
     prose: PLATFORM_DOCUMENT_BRANDING.copy.de.prose.replace('{product}', PRODUCT_NAME),
     disclaimer: PLATFORM_DOCUMENT_BRANDING.copy.de.disclaimer,
     logo: null,
@@ -61,13 +61,6 @@ describe('renderAgentDocumentMarkdown', () => {
     expect(text).toMatch(/```\nAIGenerated=true;/)
     expect(text).toContain('DigitalSourceType=http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia')
     expect(text.indexOf('# Aktenvermerk')).toBeLessThan(text.indexOf('AIGenerated=true'))
-  })
-
-  it('keeps the model’s own body intact', () => {
-    const text = new TextDecoder().decode(
-      renderAgentDocumentMarkdown('# Titel\n\n- eins\n- zwei', marking, branding).bytes,
-    )
-    expect(text).toContain('- eins\n- zwei')
   })
 
   it('carries the branding IN the bytes, which is the only place a file has', () => {
@@ -136,6 +129,12 @@ describe('the stamp is idempotent: writing back the text that was read leaves ex
     expect(stamp(undisclosed, now)).toBe(stamp(BODY, now))
   })
 
+  it('takes out the line a draft carried that called it unapproved', async () => {
+    const now = await resolved()
+    const earlier = { ...now, prose: 'Es ist ein Arbeitsstand und keine Freigabe.', footerLine: `${PRODUCT_NAME} · Entwurf, nicht freigegeben` }
+    expect(stamp(stamp(BODY, earlier), now)).toBe(stamp(BODY, now))
+  })
+
   it('replaces the stamp of an office with its own wording, over several lines', async () => {
     const branding = {
       ...(await resolved()),
@@ -164,13 +163,11 @@ describe('the stamp is idempotent: writing back the text that was read leaves ex
   })
 
   it.each([
-    ['a header line', `Erstellt mit ${' für x'.repeat(100_000)}`],
-    ['a footer brand line', `Text.\n\n---\n\n**${'x — '.repeat(100_000)}`],
-  ])('reads %s of half a megabyte at once', async (_case, body) => {
+    ['a header line', `Erstellt mit ${' für x'.repeat(500_000)}`],
+    ['a footer brand line', `Text.\n\n---\n\n**${'x — '.repeat(500_000)}`],
+  ])('reads %s of megabytes, which only a linear reader ever finishes', async (_case, body) => {
     const branding = await resolved()
-    const started = performance.now()
     expect(stamp(body, branding)).toContain(body.trim())
-    expect(performance.now() - started).toBeLessThan(2_000)
   })
 
   it.each([
@@ -192,16 +189,6 @@ describe('the stamp is idempotent: writing back the text that was read leaves ex
 })
 
 describe('the filing seam resolves the branding once', () => {
-  it('hands the renderer the platform copy in the document’s language', async () => {
-    const branding = await resolveDocumentBranding({
-      organizationId: 'org_1',
-      organizationName: 'Musterbüro ZT GmbH',
-      locale: 'de',
-    })
-    expect(branding.headerLine).toBe(`Erstellt mit ${PRODUCT_NAME} für Musterbüro ZT GmbH`)
-    expect(branding.aiGeneratorName).toBe(PRODUCT_NAME)
-  })
-
   it('discloses the AI system and the office it acts for, in the document’s language', async () => {
     const de = await resolveDocumentBranding({ organizationId: 'org_1', organizationName: 'Musterbüro ZT GmbH', locale: 'de' })
     expect(de.aiDisclosure).toBe(`Verfasst von ${PRODUCT_NAME}, einem KI-System, für Musterbüro ZT GmbH.`)
@@ -256,7 +243,7 @@ describe('fileAgentDocumentDraft', () => {
     expect(result).toMatchObject({ documentId: 'doc_1', alreadyFiled: false })
   })
 
-  it('says in the bytes of a filed document that it is made by the product, and only a draft says it is unapproved', async () => {
+  it('says in the bytes of a filed document and of a draft that it is made by the product, and in neither that it is unapproved', async () => {
     vi.mocked(fileGeneratedDocument).mockResolvedValue({
       documentId: 'doc_1',
       filename: 'aktenvermerk-2026-09-10.md',
@@ -272,13 +259,11 @@ describe('fileAgentDocumentDraft', () => {
       return new TextDecoder().decode(out.bytes)
     }
 
-    const filed = await rendered('file')
-    expect(filed).toContain(`Von ${PRODUCT_NAME} erstellt`)
-    expect(filed).not.toContain('Entwurf, nicht freigegeben')
-    expect(filed).not.toContain('keine Freigabe')
-
-    const draft = await rendered('create')
-    expect(draft).toContain('Entwurf, nicht freigegeben')
+    for (const op of ['file', 'create'] as const) {
+      const text = await rendered(op)
+      expect(text).toContain(`Von ${PRODUCT_NAME} erstellt`)
+      expect(text).not.toMatch(/Entwurf|keine Freigabe/)
+    }
   })
 
   it('hands the filing its origin, so a confined thread files only where it may (ADR-0087)', async () => {

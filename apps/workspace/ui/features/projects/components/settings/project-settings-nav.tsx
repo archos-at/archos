@@ -58,7 +58,7 @@ export function ProjectSettingsNav({
       pillId="project-settings-nav-pill"
       orientation="tabs"
       track
-      compactOnPhone
+      wordsOnPhone
       data-testid="project-settings-nav"
     />
   )

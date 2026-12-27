@@ -4,8 +4,7 @@
  * Upload batches and the quarantine release, against a REAL Postgres
  * (ADR-0086, migrations 0109 and 0110), through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/upload-batches/upload-batches.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/upload-batches/upload-batches.integration.spec.ts
  *
  * The unit specs mock the repository; these prove the SQL the claims rest on:
  * a batch completes only once it is sealed and nothing of it is in flight, it
@@ -23,7 +22,7 @@ import { sql } from 'drizzle-orm'
 import type { Document } from '@/lib/db/schema/documents'
 import type { QuarantineCursor } from '@/lib/documents/repository'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { REVIEWER_READER, internalRead } from '@/lib/documents/document-reader'
+import { memberReader, REVIEWER_READER, internalRead } from '@/lib/documents/document-reader'
 import type { FilesFound } from '@/lib/files-contract/types.generated'
 import { FILE_ID, filesDocument, held } from '@/lib/files/files-document.fixtures'
 
@@ -120,6 +119,15 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
     expect(Number(Array.from(seen)[0]?.n)).toBe(0)
   })
 
+  it('lists an unfinished upload to the one who started it alone, and only a recent one', async () => {
+    const yesterday = new Date(Date.now() - 86_400_000)
+    const listed = async (organizationId: string, userId: string, since = yesterday) => (await repo.listOwnOpenBatches(organizationId, userId, since, 10)).map((row) => row.id)
+    expect(await listed(ORG, USER)).toContain(BATCH)
+    expect(await listed(ORG, 'user_colleague')).toEqual([])
+    expect(await listed(OTHER_ORG, USER)).toEqual([])
+    expect(await listed(ORG, USER, new Date(Date.now() + 60_000))).toEqual([])
+  })
+
   it('does not complete while unsealed, nor while a document is in flight, and completes once', async () => {
     const reading = await insertDocument('a.pdf', 'pending')
     await insertDocument('b.pdf', 'completed')
@@ -209,15 +217,48 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
     ).rejects.toThrow()
   })
 
+  it('keeps a hold untold until its reviewers are noted as told, once, and within the organization', async () => {
+    const id = await insertDocument('told.pdf', 'pending')
+    expect(await hold(id, 1)).toBe(true)
+    const untold = async () =>
+      (
+        await withPlatformAccess('test: the quarantine notice sweep', () =>
+          decisionsRepo.listUntoldQuarantineDecisions(new Date(Date.now() - 60_000), new Date(Date.now() + 60_000), 50)
+        )
+      ).filter((row) => row.documentId === id)
+    const [decision] = await untold()
+    expect(decision).toMatchObject({ toldAt: null })
+    await decisionsRepo.markQuarantineDecisionAudited(ORG, decision.id, new Date())
+
+    await decisionsRepo.markQuarantineReviewersTold(OTHER_ORG, [id], new Date())
+    expect(await untold()).toHaveLength(1)
+    await decisionsRepo.markQuarantineReviewersTold(ORG, [id], new Date())
+    expect(await untold()).toEqual([])
+
+    await expect(
+      inTenant(ORG, () => db.execute(sql`UPDATE document_quarantine_decisions SET told_at = NULL WHERE id = ${decision.id}::uuid`))
+    ).rejects.toThrow()
+  })
+
+  it('notes when a batch last took a file, within the organization', async () => {
+    const batch = '7c1f0f8e-0b6a-4f41-9d3b-5a0b2f9e1a04'
+    await repo.insertUploadBatch({ id: batch, organizationId: ORG, createdBy: USER, scope: 'project', projectId, expectedCount: 1 })
+    const at = new Date('2026-10-01T12:00:00Z')
+    await repo.markUploadBatchActive(OTHER_ORG, batch, at)
+    expect((await repo.findUploadBatch(ORG, batch))?.lastActivityAt).toBeNull()
+    await repo.markUploadBatchActive(ORG, batch, at)
+    expect((await repo.findUploadBatch(ORG, batch))?.lastActivityAt).toEqual(at)
+  })
+
   it('deletes the spent decisions, on the platform role only, and keeps what is still owed', async () => {
-    const decide = async (label: string, decidedAt: string, auditedAt: string | null): Promise<string> => {
+    const decide = async (label: string, decidedAt: string, auditedAt: string | null, toldAt = auditedAt): Promise<string> => {
       const rows = await inTenant(ORG, () =>
         db.execute<{ id: string }>(sql`
           INSERT INTO document_quarantine_decisions
-            (organization_id, document_id, job_id, decided_at, scope, project_id, filename, uploaded_by, audited_at)
+            (organization_id, document_id, job_id, decided_at, scope, project_id, filename, uploaded_by, audited_at, told_at)
           VALUES
             (${ORG}, gen_random_uuid(), ${label}, ${decidedAt}::timestamptz, 'project', ${projectId}::uuid,
-             ${`${label}.pdf`}, ${USER}, ${auditedAt}::timestamptz)
+             ${`${label}.pdf`}, ${USER}, ${auditedAt}::timestamptz, ${toldAt}::timestamptz)
           RETURNING id
         `)
       )
@@ -228,25 +269,26 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
     const owed = await decide('owed', ago(1), null)
     const audited = await decide('audited', ago(0), ago(0))
     const expired = await decide('expired', ago(8), null)
+    const untold = await decide('untold', ago(0), ago(0), null)
     const window = new Date(now - 7 * 24 * 60 * 60_000)
     const remaining = async () =>
       Array.from(
         await inTenant(ORG, () =>
           db.execute<{ id: string }>(sql`
             SELECT id FROM document_quarantine_decisions
-            WHERE id IN (${sql.join([owed, audited, expired].map((id) => sql`${id}::uuid`), sql`, `)})
+            WHERE id IN (${sql.join([owed, audited, expired, untold].map((id) => sql`${id}::uuid`), sql`, `)})
           `)
         )
       ).map((row) => String(row.id))
 
     await expect(inTenant(ORG, () => decisionsRepo.deleteSpentQuarantineDecisions(window, 500))).rejects.toThrow()
-    expect((await remaining()).sort()).toEqual([owed, audited, expired].sort())
+    expect((await remaining()).sort()).toEqual([owed, audited, expired, untold].sort())
 
     const deleted = await withPlatformAccess('test: the quarantine decisions retention', () =>
       decisionsRepo.deleteSpentQuarantineDecisions(window, 500)
     )
     expect(deleted).toBeGreaterThanOrEqual(2)
-    expect(await remaining()).toEqual([owed])
+    expect((await remaining()).sort()).toEqual([owed, untold].sort())
   })
 
   it('reopens a completion its uploader was not told of, and only the one it wrote', async () => {
@@ -282,12 +324,12 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
       db.execute(sql`
         INSERT INTO documents
           (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id,
-           upload_batch_id, created_at)
+           upload_batch_id, created_at, updated_at)
         VALUES
           (${ORG}, ${USER}, 'mail-1.md', gen_random_uuid(), 'coll_uploads', 'pending', 'project', ${projectId}::uuid,
-           ${JOB_BATCH}::uuid, '2026-10-01T10:00:00Z'),
-          (${ORG}, ${USER}, 'mail-2.md', gen_random_uuid(), 'coll_uploads', 'pending', 'project', ${projectId}::uuid,
-           ${JOB_BATCH}::uuid, '2026-10-01T11:00:00Z')
+           ${JOB_BATCH}::uuid, '2026-10-01T10:00:00Z', '2026-10-01T10:00:00Z'),
+          (${ORG}, ${USER}, 'replaced.md', gen_random_uuid(), 'coll_uploads', 'pending', 'project', ${projectId}::uuid,
+           ${JOB_BATCH}::uuid, '2026-08-01T11:00:00Z', '2026-10-01T11:00:00Z')
       `)
     )
     expect((await repo.latestBatchDocumentAt(ORG, JOB_BATCH))?.toISOString()).toBe('2026-10-01T11:00:00.000Z')
@@ -295,6 +337,21 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
 
     expect(await repo.sealUploadBatch(ORG, JOB_BATCH, USER, { unchanged: 0, failed: 0, expected: 2 }, new Date())).toBe(true)
     expect(await repo.findUploadBatch(ORG, JOB_BATCH)).toMatchObject({ expectedCount: 2, sealedAt: expect.any(Date) })
+  })
+
+  it('lists every document of an upload of more than five hundred files', async () => {
+    const batch = '7c1f0f8e-0b6a-4f41-9d3b-5a0b2f9e1a06'
+    await repo.insertUploadBatch({ id: batch, organizationId: ORG, createdBy: USER, scope: 'project', projectId, expectedCount: 620 })
+    await inTenant(ORG, () =>
+      db.execute(sql`
+        INSERT INTO documents
+          (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, upload_batch_id)
+        SELECT ${ORG}, ${USER}, 'Blatt ' || n || '.pdf', gen_random_uuid(), 'coll_uploads', 'completed', 'project',
+               ${projectId}::uuid, ${batch}::uuid
+        FROM generate_series(1, 620) AS n
+      `)
+    )
+    expect(await repo.listBatchDocuments(ORG, batch, memberReader(USER))).toHaveLength(620)
   })
 
   it('adds name-check stops to a batch by term, summed, until it is sealed', async () => {
@@ -488,6 +545,21 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
     expect(byStatus(await repo.countBatchDocumentsByStatus(ORG, [batch], { hiddenFolderIds: [folderId], reader: REVIEWER_READER }))).toEqual({
       completed: 1,
     })
+
+    const named = async (read: Parameters<typeof repo.listFirstBatchFiles>[2], organizationId = ORG) =>
+      (await repo.listFirstBatchFiles(organizationId, [batch], read)).map((file) => [file.name, file.folderId])
+    expect(await named({ reader: REVIEWER_READER, perBatch: 20 })).toEqual([
+      ['root.pdf', null],
+      ['honorar-1.pdf', folderId],
+      ['honorar-2.pdf', folderId],
+    ])
+    expect(await named({ reader: REVIEWER_READER, perBatch: 2 })).toHaveLength(2)
+    expect(await named({ hiddenFolderIds: [folderId], reader: REVIEWER_READER, perBatch: 20 })).toEqual([['root.pdf', null]])
+    expect(await named({ reader: memberReader('user_colleague'), perBatch: 20 })).toEqual([
+      ['root.pdf', null],
+      ['honorar-1.pdf', folderId],
+    ])
+    expect(await named({ reader: REVIEWER_READER, perBatch: 20 }, OTHER_ORG)).toEqual([])
   })
 
   it("pages a project's whole history newest first, ties broken by id, each upload once", async () => {
@@ -533,5 +605,11 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
       `)
     )
     expect(seen).toEqual(Array.from(ordered).map((row) => String(row.id)))
+
+    const since = async (day: string) =>
+      (await repo.listProjectUploadBatchPage(ORG, many, { since: { day, timeZone: 'Pacific/Fiji' } })).batches.length
+    expect(await since('2026-10-01')).toBe(repo.UPLOAD_HISTORY_LIMIT)
+    expect(await since('2026-10-02')).toBe(1)
+    expect(await since('2026-10-03')).toBe(0)
   })
 })

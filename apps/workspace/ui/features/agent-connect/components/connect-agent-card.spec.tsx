@@ -32,18 +32,11 @@ describe('ConnectAgentCard', () => {
     expect(screen.queryByText(/api\/mcp/)).not.toBeInTheDocument()
   })
 
-  test('org disabled: an administrator is told what switching it on means', () => {
-    render(<ConnectAgentCard state={F.orgDisabledAdmin} guideHref={GUIDE} />)
-
-    expect(screen.getByText(/lets every member connect their own assistant/)).toBeInTheDocument()
-    expect(screen.queryByText(/Ask an administrator/)).not.toBeInTheDocument()
-  })
-
   test('not configured: says so, names no environment variable', () => {
     render(<ConnectAgentCard state={F.notConfigured} guideHref={GUIDE} />)
 
     const notice = screen.getByTestId('connect-agent-notice')
-    expect(notice).toHaveTextContent('Not available on this installation')
+    expect(notice).toHaveTextContent('Your own assistants are not switched on')
     expect(notice).not.toHaveTextContent(/WORKOS|AUTHKIT/i)
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
   })

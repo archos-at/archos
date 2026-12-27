@@ -2,14 +2,7 @@ import 'server-only'
 import { getCached } from '@/lib/cache'
 import { assignInks } from '@/lib/person-inks/repository'
 import { getWorkOS } from '@/lib/workos/client'
-
-export interface DirectoryPerson {
-  userId: string
-  email: string | null
-  name: string
-  profilePictureUrl: string | null
-  ink?: number | null
-}
+import type { DirectoryPerson } from './types'
 
 const DIRECTORY_TTL_MS = 5 * 60 * 1000
 

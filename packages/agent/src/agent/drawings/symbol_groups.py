@@ -7,8 +7,11 @@ from dataclasses import dataclass
 import numpy as np
 
 from agent.drawings import sheet_reading
+from agent.drawings.grouping import joined
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Sheet
+from agent.drawings.sheet_types import longer_side
+from agent.drawings.sheet_types import overlap_area
 
 PAGE_PX = 6000
 PATCH_PX = 24
@@ -26,10 +29,6 @@ class Group:
 
 def _key(boxes: Sequence[Box]) -> tuple:
     return ("symbol_groups", tuple(tuple(round(value, 1) for value in box) for box in boxes))
-
-
-def key_of(found: Sequence[Group]) -> tuple:
-    return tuple(group.members for group in found)
 
 
 def _page(sheet: Sheet) -> tuple[np.ndarray, float]:
@@ -58,10 +57,6 @@ def _patch(ink: np.ndarray, factor: float, box: Box) -> np.ndarray:
     return np.asarray(small, dtype=float) / 255
 
 
-def _size(box: Box) -> float:
-    return max(box[2] - box[0], box[3] - box[1])
-
-
 def _apart(turns: np.ndarray, patches: np.ndarray) -> np.ndarray:
     differ = np.abs(turns[:, None] - patches[None]).sum(axis=(2, 3))
     inked = (turns[:, None] + patches[None]).sum(axis=(2, 3))
@@ -79,30 +74,20 @@ def _grouped(sheet: Sheet, boxes: Sequence[Box]) -> list[Group]:
     if not boxes:
         return []
     ink, factor = _page(sheet)
-    order = sorted(range(len(boxes)), key=lambda n: -_size(boxes[n]))
+    order = sorted(range(len(boxes)), key=lambda n: -longer_side(boxes[n]))
     patches = np.stack([_patch(ink, factor, boxes[n]) for n in order])
-    sizes = np.array([_size(boxes[n]) for n in order])
-    home = list(range(len(order)))
+    sizes = np.array([longer_side(boxes[n]) for n in order])
+    pairs = []
     for index in range(1, len(order)):
         near = sizes[:index] - sizes[index] <= SAME_SIZE * sizes[:index]
         apart = _apart(np.stack(_turns(patches[index])), patches[:index])
-        for other in np.flatnonzero(near & (apart <= SAME_LOOK)):
-            home[_root(home, index)] = _root(home, int(other))
-    members: dict[int, list[Box]] = {}
-    for index in range(len(order)):
-        members.setdefault(_root(home, index), []).append(boxes[order[index]])
-    return sorted((Group(tuple(found)) for found in members.values()), key=lambda group: -len(group.members))
-
-
-def _root(home: list[int], index: int) -> int:
-    while home[index] != index:
-        home[index] = home[home[index]]
-        index = home[index]
-    return index
+        pairs.extend((index, int(other)) for other in np.flatnonzero(near & (apart <= SAME_LOOK)))
+    members = [[boxes[order[index]] for index in found] for found in joined(len(order), pairs)]
+    return sorted((Group(tuple(found)) for found in members), key=lambda group: -len(group.members))
 
 
 def home_of(sheet: Sheet, found: Sequence[Group], box: Box) -> Group | None:
-    overlaps = [(_overlap(member, box), n) for n, group in enumerate(found) for member in group.members]
+    overlaps = [(overlap_area(member, box), n) for n, group in enumerate(found) for member in group.members]
     most, home = max(overlaps, default=(0.0, 0))
     if most > 0:
         return found[home]
@@ -111,7 +96,11 @@ def home_of(sheet: Sheet, found: Sequence[Group], box: Box) -> Group | None:
 
 def _drawn_like(sheet: Sheet, found: Sequence[Group], box: Box) -> Group | None:
     members = [(member, n) for n, group in enumerate(found) for member in group.members]
-    near = [(member, n) for member, n in members if abs(_size(member) - _size(box)) <= SAME_SIZE * _size(member)]
+    near = [
+        (member, n)
+        for member, n in members
+        if abs(longer_side(member) - longer_side(box)) <= SAME_SIZE * longer_side(member)
+    ]
     if not near:
         return None
     ink, factor = _page(sheet)
@@ -119,12 +108,6 @@ def _drawn_like(sheet: Sheet, found: Sequence[Group], box: Box) -> Group | None:
     apart = _apart(turns, np.stack([_patch(ink, factor, member) for member, _ in near]))
     closest = int(np.argmin(apart))
     return found[near[closest][1]] if apart[closest] <= SAME_LOOK else None
-
-
-def _overlap(first: Box, second: Box) -> float:
-    width = min(first[2], second[2]) - max(first[0], second[0])
-    height = min(first[3], second[3]) - max(first[1], second[1])
-    return max(width, 0.0) * max(height, 0.0)
 
 
 def drawn_like(sheet: Sheet, group: Group, box: Box) -> Group:

@@ -93,15 +93,7 @@ export const MAIL_THREAD_FOLLOW_END_REASONS = [
 ] as const
 export type MailThreadFollowEndReason = (typeof MAIL_THREAD_FOLLOW_END_REASONS)[number]
 
-export const MAIL_THREAD_FOLLOW_PERSON_END_REASONS = [
-  'unfollowed',
-  'revoked_by_manager',
-] as const satisfies readonly MailThreadFollowEndReason[]
-
 export const MAIL_THREAD_FOLLOW_DEFAULT_DAYS = 60
-
-export const MAIL_THREAD_FOLLOW_DEFAULT_DAILY_CAP = 20
-export const MAIL_THREAD_FOLLOW_MAX_DAILY_CAP = 50
 
 export const MAIL_THREAD_FOLLOW_PROJECT_DAILY_CAP = 100
 

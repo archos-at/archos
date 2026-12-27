@@ -1,0 +1,16 @@
+---
+# area: agents
+# date: 2026-12-23
+features:
+  - >
+    Ask what is open for you and get the changes ARCHOS proposed in all your projects in one answer.
+  - >
+    Ask who is on a project and get the members together with a pointer to the firms and people named only in
+    its files.
+fixes:
+  - >
+    ARCHOS now opens a document by the path it shows for it. Before, a document ARCHOS had filed itself could
+    not be opened by that path.
+  - >
+    A clause name that is slightly off, such as Wohnungstreppe for Wohnungstreppen, now leads to the clause
+    with the nearest name.

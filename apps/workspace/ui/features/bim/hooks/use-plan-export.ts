@@ -58,7 +58,7 @@ export function usePlanExport({
     const { axis, atMetres, flipped } = cut
     const scene = renderer.getScene()
     const labels = axis ? [] : planRoomLabels(rooms, elements, (id) => scene.getEntityBoundingBox(id), atMetres, hidden)
-    const drawn = axis ? drawSection(renderer, { axis, atMetres, flipped }, { hidden, isolated }) : drawPlan(renderer, atMetres, hidden, openingsRef.current)
+    const drawn = axis ? drawSection(renderer, { axis, atMetres, flipped }, { hidden, isolated }) : drawPlan(renderer, atMetres, { hidden, isolated }, openingsRef.current)
     void drawn
       .then(async (drawing) => {
         if (request.format === 'pdf') {

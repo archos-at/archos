@@ -4,6 +4,7 @@ import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'reac
 import { Lock, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -24,17 +25,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
-import { isSwitchSetting } from '@/lib/retrieval-settings/catalog'
-
-interface DefinitionDto {
-  key: string
-  defaultValue: number
-  min: number
-  max: number
-  allowedValues?: number[]
-  label: string
-  description: string
-}
+import { isSwitchSetting, type RetrievalSettingDefinition } from '@/lib/retrieval-settings/catalog'
 
 interface SettingDto {
   key: string
@@ -46,13 +37,13 @@ interface SettingDto {
 }
 
 interface PayloadDto {
-  definitions: DefinitionDto[]
+  definitions: RetrievalSettingDefinition[]
   settings: SettingDto[]
 }
 
 export function parseSettingValue(
   raw: string,
-  definition: Pick<DefinitionDto, 'min' | 'max' | 'allowedValues'>
+  definition: Pick<RetrievalSettingDefinition, 'min' | 'max' | 'allowedValues'>
 ): number | null {
   const text = raw.trim()
   if (!/^-?\d+$/.test(text)) return null
@@ -206,12 +197,14 @@ export const PlatformRetrievalSettings: FC = () => {
         onConfirm={handleSave}
       />
 
-      {!canManage ? (
-        <Alert className="mb-2">
-          <Lock aria-hidden />
-          <AlertDescription>{t('retrieval.readOnly')}</AlertDescription>
-        </Alert>
-      ) : null}
+      <Arrival>
+        {!canManage ? (
+          <Alert className="mb-2">
+            <Lock aria-hidden />
+            <AlertDescription>{t('retrieval.readOnly')}</AlertDescription>
+          </Alert>
+        ) : null}
+      </Arrival>
 
       <ul className="flex flex-col divide-y">
         {definitions.map((definition) => {

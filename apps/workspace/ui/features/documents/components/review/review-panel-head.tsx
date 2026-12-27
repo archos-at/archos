@@ -26,7 +26,7 @@ export function ReviewPanelHead({ review }: { review: DocumentReview }): JSX.Ele
   const open = balls.groups.filter((group) => group.key !== 'note').reduce((sum, group) => sum + ballCount(group), 0)
   const day = (value: string) => formatShortDay(value, locale, today)
   const right = current.closedAt
-    ? t('review.head.closedOn', { day: day(current.closedAt.slice(0, 10)) })
+    ? t('review.head.closedOn', { day: day(localCalendarDay(new Date(current.closedAt))) })
     : focus?.startsWith('person:')
       ? current.dueOn
         ? t('review.head.openUntil', { count: open, day: day(current.dueOn) })

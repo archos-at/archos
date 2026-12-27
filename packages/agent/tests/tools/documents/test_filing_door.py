@@ -10,7 +10,6 @@ from agent.tools.documents.draft_store import FILED_DOCUMENT_KEY
 from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.workspace.client import ToolResult
 from agent.tools.workspace.presenters import PresenterRefusal
-from agent.tools.workspace.presenters import presenter_for
 
 from .conftest import CONVERSATION
 from .conftest import DRAFT
@@ -66,6 +65,13 @@ class TestPrepare:
         body = (await filing_door.prepare(_call(path="/entwuerfe/aktenvermerk.md")))["input"]["body"]
 
         assert body["path"] == DRAFT
+
+    async def test_a_drawing_goes_into_the_project_as_dxf(self, _one_store) -> None:
+        path = f"{DRAFT_ROOT}planwechsel.dxf"
+        backend = DraftBackend(store=_one_store, conversation_id=CONVERSATION)
+        assert (await backend.awrite(path, "0\nEOF\n")).error is None
+
+        assert (await filing_door.prepare(_call(path=path)))["input"]["body"]["path"] == path
 
     @pytest.mark.parametrize("path", ["/tmp/x.md", f"{DRAFT_ROOT}../x.md", f"{DRAFT_ROOT}x.csv"])
     async def test_a_path_that_cannot_be_filed_is_refused_before_the_door(self, path) -> None:
@@ -152,9 +158,11 @@ class TestPresent:
 
         assert "Nothing was filed" in answer
 
+    async def test_a_server_failure_never_says_nothing_was_filed(self, _one_store) -> None:
+        arguments = await self._prepared(_one_store)
+        failed = ToolResult(text="Error: no answer", is_error=True, problem={"status": 500})
 
-class TestRegistration:
-    def test_the_presenter_is_bound_to_the_operation(self) -> None:
-        presenter = presenter_for(OP)
+        answer = await filing_door.present(failed, arguments, {})
 
-        assert presenter.prepare is filing_door.prepare
+        assert "Nothing was filed" not in answer
+        assert "may have been filed" in answer

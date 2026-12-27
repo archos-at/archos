@@ -4,6 +4,10 @@ const base = {
   projectId: 'p1',
   skillName: null,
   dataSources: null,
+  grounding: null,
+  pinnedAt: null,
+  templateId: null,
+  template: null,
   scheduleTimezone: 'Europe/Vienna',
   dueAt: null,
   lastRunAt: null,
@@ -144,7 +148,6 @@ export function installScheduleShim(flag: string): void {
           { id: 'ris', name: 'RIS-Rechtstexte', description: 'Geltendes österreichisches Recht' },
         ],
         knowledge_layer: true,
-        vlm_available: false,
       })
     }
     if (url.includes('/runs')) return Response.json({ runs: [], nextCursor: null })

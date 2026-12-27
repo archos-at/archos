@@ -56,7 +56,7 @@ function ProposalBody({
       tabIndex={-1}
       data-proposal-body={tone}
       aria-hidden={present ? undefined : true}
-      className={cn('flex flex-col outline-none', TONE_GAP[tone], !present && 'pointer-events-none')}
+      className={cn('flex flex-col', TONE_GAP[tone], !present && 'pointer-events-none')}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: enter }}
       exit={{ opacity: 0, transition: exit }}
@@ -100,7 +100,7 @@ export function ProposalShell({
 
   return (
     <Card
-      className={cn(CARD_SHELL, 'p-5', className)}
+      className={cn(CARD_SHELL, 'p-[16px] sm:p-[20px]', className)}
     >
       {/* The frame the height glides on. `relative` is for `popLayout`,
           which positions the outgoing body absolutely against it. */}

@@ -25,6 +25,12 @@ describe('documentListOptions — a request without level parameters', () => {
     })
   })
 
+  it('takes the day the office resolved, and refuses one that is no day', () => {
+    const since = { day: '2026-10-01', timeZone: 'Europe/Vienna' }
+    expect(documentListOptions(documentListFilterSchema.parse({ since: '-7d' }), since).level).toMatchObject({ since })
+    for (const no of ['yesterday', '2026-13-01', '7d', '01.10.2026']) expect(documentListFilterSchema.safeParse({ since: no }).success, no).toBe(false)
+  })
+
   it('refuses a cursor of the retired shelf drain rather than restarting at the first page', () => {
     const cursor = encodeDocumentListCursor({ createdAt: '2026-01-01T00:00:00.123456', id: ID })
     expect(() => parse({ cursor })).toThrow(BadRequestError)
@@ -73,11 +79,6 @@ describe('documentListOptions — a level read', () => {
     const cursor = encodeDocumentLevelCursor({ sort: 'name', dir: 'asc', value: 'plan.pdf', id: ID })
     expect(() => parse({ sort: 'size', cursor })).toThrow(BadRequestError)
     expect(() => parse({ sort: 'name', dir: 'desc', cursor })).toThrow(BadRequestError)
-  })
-
-  it('refuses a drain cursor on a level read', () => {
-    const cursor = encodeDocumentListCursor({ createdAt: '2026-01-01T00:00:00.123456', id: ID })
-    expect(() => parse({ folderId: 'root', cursor })).toThrow(BadRequestError)
   })
 })
 

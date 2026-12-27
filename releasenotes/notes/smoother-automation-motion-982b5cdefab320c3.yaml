@@ -1,0 +1,9 @@
+---
+# area: tasks
+# date: 2026-12-21
+improvements:
+  - >
+    Switching between the task board, a task and its runs, the schedule builder
+    and the recommended templates now settles in place instead of jumping, and
+    changes in the skill list, grounding documents and run results fade in step.
+    Reduced motion lands every change at once.

@@ -1,13 +1,20 @@
 from __future__ import annotations
 
 import uuid
+from types import SimpleNamespace
 
 import pytest
+from agent_testing.deep_chat import ScriptedChatModel
+from agent_testing.deep_chat import deep_chat
+from langchain_core.messages import AIMessage
+from langchain_core.messages import HumanMessage
 from langchain_core.outputs import LLMResult
 
 from agent.common.nat_step_repair import SpanClosingProfilerHandler
 from nat.data_models.intermediate_step import IntermediateStepType
 from nat.plugin_api import ContextState
+
+QUESTION = "How long may an escape route be?"
 
 
 @pytest.fixture
@@ -33,6 +40,26 @@ class TestForNewRun:
         assert fresh._run_id_to_model_name == {}
         fresh._run_id_to_model_name["other"] = "x"
         assert "other" not in handler._run_id_to_model_name
+
+
+class TestAGraphStep:
+    async def test_reaches_the_trace_without_the_conversation(self, handler: SpanClosingProfilerHandler):
+        steps = []
+        handler.step_manager = SimpleNamespace(push_intermediate_step=steps.append)
+        call = {"name": "web_search", "args": {"query": "stairs"}, "id": "c1"}
+        model = ScriptedChatModel(script=[AIMessage(content="", tool_calls=[call]), AIMessage(content="Done.")])
+
+        graph = deep_chat(model).graph
+        await graph.ainvoke(
+            {"messages": [HumanMessage(content=QUESTION)]},
+            {"configurable": {"thread_id": "t"}, "callbacks": [handler]},
+        )
+
+        inputs = [(step.event_type, step.name, str(step.data.input)) for step in steps if step.data]
+        inside = [each for each in inputs if each[1] != graph.name and each[0] is IntermediateStepType.FUNCTION_START]
+        assert {"model", "tools", "SteeringMiddleware.before_model"} <= {name for _, name, _ in inside}
+        assert [name for _, name, shown in inside if QUESTION in shown] == []
+        assert any(QUESTION in shown for kind, _, shown in inputs if kind is IntermediateStepType.LLM_START)
 
 
 class TestOnLlmError:

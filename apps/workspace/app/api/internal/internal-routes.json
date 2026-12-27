@@ -4,7 +4,7 @@
     "agent-profiler-spans/route.ts": "runtime",
     "bim/source/route.ts": {
       "kind": "runtime",
-      "reason": "The IFC engine's byte locator: it names the stored file of an IFC model so the engine can stream its bytes from the file service, inside the turn's signed scope. A person never reads this locator: bim-model-source-get hands a person a presigned link instead, and the door withholds links in shared conversations (LINK_BEARING_OPERATIONS)."
+      "reason": "The IFC engine's byte locator: it names the stored file of an IFC model so the engine can stream its bytes from the file service, inside the turn's signed scope. A person never reads this locator: bim-model-source-get hands a person a presigned link instead, and the door withholds links in shared conversations (ReadGate.mayHandOnLink)."
     },
     "chat-screening/route.ts": "runtime",
     "citation-events/route.ts": "runtime",
@@ -57,7 +57,6 @@
     "turn-context/route.ts": "runtime",
     "turn-decision/route.ts": "runtime",
     "turns/outcome/route.ts": "runtime",
-    "upload-batches/sweep/route.ts": "ops",
     "usage/route.ts": "runtime"
   }
 }

@@ -36,6 +36,8 @@ import { MarkSubmenu } from './mark-submenu'
 import { measuredNote } from '../measure/measured-note'
 import { reviewToast } from '../review-toaster'
 import type { MeasureFrom, MenuSpot, SheetMenuHost, SpotFacts } from './sheet-menu'
+import { markRef } from '../../../lib/mark-ref'
+import { isChange } from '../../../lib/review-balls'
 
 export interface Act {
   icon: ReactNode
@@ -78,7 +80,7 @@ function useHeadings({ spot, annotation, room }: LinesProps): Partial<Record<Men
   const t = useTranslations(filesCopy)
   return {
     place: room ? t('review.onPage', { name: room.title, page: spot.page }) : t('review.page', { page: spot.page }),
-    mark: annotation ? t('review.pinLabelIssue', { number: annotation.number }) : undefined,
+    mark: annotation ? (isChange(annotation) ? String(markRef(annotation)) : t('review.pinLabelIssue', { number: annotation.number })) : undefined,
     measure: t('review.measure.label'),
     annotate: t('preview.drawingTools.annotate'),
     ask: t('preview.drawingTools.ask'),

@@ -13,5 +13,3 @@ export const messageRestrictedUse = pgTable(
     conversationIdx: index('message_restricted_use_conversation_idx').on(table.organizationId, table.conversationId),
   })
 )
-
-export type MessageRestrictedUse = typeof messageRestrictedUse.$inferSelect

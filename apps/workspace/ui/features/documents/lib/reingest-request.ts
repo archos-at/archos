@@ -1,3 +1,4 @@
+import { changeDocuments } from '@/lib/documents/document-changes'
 import { INGEST_ALREADY_DONE, INGEST_RUNNING, INGEST_WOULD_FAIL_AGAIN } from '@/lib/documents/reingest-codes'
 
 export type ReingestOutcome =
@@ -20,7 +21,7 @@ async function readReingestRefusal(res: Response): Promise<{ code: string | null
 
 export async function requestReingest(documentId: string): Promise<ReingestOutcome> {
   try {
-    const res = await fetch(`/api/documents/${documentId}/reingest`, { method: 'POST' })
+    const res = await changeDocuments(`/api/documents/${documentId}/reingest`, { method: 'POST' })
     if (res.status === 409) {
       const refusal = await readReingestRefusal(res)
       if (refusal?.code === INGEST_RUNNING || refusal?.code === INGEST_ALREADY_DONE) {

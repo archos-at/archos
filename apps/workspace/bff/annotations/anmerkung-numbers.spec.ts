@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { CHANGE_NUMBERS_FROM, numbersAfter } from './anmerkung-numbers'
 

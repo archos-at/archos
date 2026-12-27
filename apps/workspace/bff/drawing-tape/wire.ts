@@ -109,7 +109,6 @@ export const TAPE_CODES = [
   'no_symbol',
   'other',
 ] as const
-export type TapeCode = (typeof TAPE_CODES)[number]
 const tapeCode = z.enum(TAPE_CODES).catch('other')
 
 export const tapeNoNumberSchema = z.object({
@@ -128,7 +127,6 @@ export const tapeSnapSchema = z.object({
   detail: z.string().nullable(),
   candidates: z.array(place),
 })
-export type TapeSnap = z.infer<typeof tapeSnapSchema>
 
 const shareBox = z.tuple([z.number(), z.number(), z.number(), z.number()])
 type ShareBox = z.infer<typeof shareBox>
@@ -138,8 +136,6 @@ const KIND_WORDS = z.string().trim().min(1).max(60)
 const symbolSchema = z
   .object({
     kind: KIND_WORDS.describe('What the symbol is, in the words the sheet uses for it.'),
-    sure: z.number().min(0).max(1),
-    meaning: z.string().max(200).nullable().describe('The line of the sheet (a legend) that says what the symbol means.'),
   })
   .nullish()
   .catch(null)
@@ -154,6 +150,7 @@ export const tapeCountSchema = z
       .min(0)
       .describe('`total` and the example: the count when the example itself sits on the drawing, not in a legend.'),
     example: shareBox.nullable().describe('The symbol pointed at; null when the kind was named in words or nothing was.'),
+    pointed: z.boolean().optional().describe('Whether `example` is a symbol somebody pointed at; false: it is the area counted in.'),
     boxes: z.array(shareBox).max(200).describe('Each sure place besides the example, in reading order.'),
     unsure: z.array(shareBox).max(200).default([]).describe('Places that may be the kind: for the person to accept or reject.'),
     symbol: symbolSchema,
@@ -178,7 +175,7 @@ export const tapeCountSchema = z
     leftOut: z.number().int().min(0).optional().describe('Symbols in the area past what one count looks at; a smaller frame counts them.'),
     unread: z.array(shareBox).max(64).optional().describe('Parts of the area whose linework was not read in time; nothing there is counted, and that is not zero.'),
   })
-  .transform(({ example, ...count }) => ({ ...count, example: example ?? count.within ?? ([0, 0, 1, 1] as ShareBox), pointed: example !== null }))
+  .transform(({ example, pointed, ...count }) => ({ ...count, example: example ?? count.within ?? ([0, 0, 1, 1] as ShareBox), pointed: pointed ?? example !== null }))
 export type TapeCount = z.infer<typeof tapeCountSchema>
 
 export const ROOM_USES = ['living', 'bedroom', 'kitchen', 'dining', 'bathroom', 'wc', 'hall', 'corridor', 'stair', 'lift', 'storage', 'wardrobe', 'utility', 'technical', 'shaft', 'office', 'meeting', 'classroom', 'shop', 'garage', 'balcony', 'terrace', 'outside', 'other'] as const

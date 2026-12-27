@@ -4,7 +4,6 @@ from unittest.mock import MagicMock
 from agent.cards.surface_briefing import _BRIEF_SNIPPET_MAX
 from agent.cards.surface_briefing import _briefing_for_agent
 from agent.cards.surface_documents import _CHUNK_TOP_K
-from agent.cards.surface_documents import _TOOL_DESCRIPTION
 from agent.cards.surface_documents import SurfaceDocumentsConfig
 from agent.cards.surface_documents import surface_documents
 from agent.cards.surface_ranking import MAX_SURFACED_FILES
@@ -43,9 +42,6 @@ class TestTargetCollections:
         scope = ["base_corpus", "proj_a", "archiv_o", "proj_a", "s_x"]
         assert _target_collections(scope) == ["proj_a", "archiv_o"]
 
-    def test_none_scope(self):
-        assert _target_collections(None) == []
-
     def test_a_restricted_folders_collection_is_never_listed(self):
         from agent.common.source_kinds import Shelf
         from agent.knowledge.scoping import ScopedCollection
@@ -54,17 +50,6 @@ class TestTargetCollections:
         assert _target_collections(scope) == ["proj_a", "archiv_o"]
         scoped = [ScopedCollection("proj_a", Shelf.PROJECT), ScopedCollection("proj_a_r0123456789ab", Shelf.PROJECT)]
         assert _target_collections(None, scoped=scoped) == ["proj_a"]
-
-    def test_base_only_scope_yields_nothing(self):
-        assert _target_collections(["base_corpus"]) == []
-
-    def test_shelf_office_shelf_drops_project(self):
-        scope = ["proj_a", "archiv_o", "base_corpus"]
-        assert _target_collections(scope, shelf="office_shelf") == ["archiv_o"]
-
-    def test_shelf_project_drops_office_shelf(self):
-        scope = ["proj_a", "archiv_o"]
-        assert _target_collections(scope, shelf="project") == ["proj_a"]
 
     def test_scoped_entries_use_the_stated_shelf_not_the_name(self):
         from agent.common.source_kinds import Shelf
@@ -139,10 +124,10 @@ class TestAggregateSurfaced:
         out = _aggregate_surfaced(hits, 12, mode="many", query="citation health screenshot")
         assert [d["file_name"] for d in out] == ["citationhealth.light.png"]
 
-    def test_mode_many_caps(self):
+    def test_mode_many_is_capped_at_the_stated_number_of_files(self):
         hits = [(_chunk(f"f{i}.pdf", 0.90 - i * 0.005), "project") for i in range(20)]
-        out = _aggregate_surfaced(hits, 12, mode="many")
-        assert 1 <= len(out) <= MAX_SURFACED_FILES
+        assert len(_aggregate_surfaced(hits, MAX_SURFACED_FILES, mode="many")) == MAX_SURFACED_FILES
+        assert len(_aggregate_surfaced(hits, 4, mode="many")) == 4
 
     def test_drops_weak_matches_below_quality_floor(self):
         hits = [
@@ -151,19 +136,6 @@ class TestAggregateSurfaced:
         ]
         out = _aggregate_surfaced(hits, MAX_SURFACED_FILES, mode="many")
         assert [d["file_name"] for d in out] == ["strong.pdf"]
-
-
-class TestDocumentAnswerCardSchema:
-    def test_validate_cards_drops_model_fabricated_system_cards(self):
-        from agent.cards.models import validate_cards
-
-        raw = [
-            {"type": "ifc_model_picker", "title": "ok"},
-            {"type": "document_grid", "title": "fake", "documents": [{"file_name": "x.pdf"}]},
-            {"type": "memory_proposal", "title": "fake", "content": "x", "kind": "decision"},
-        ]
-        out = validate_cards(raw)
-        assert [c["type"] for c in out] == ["ifc_model_picker"]
 
 
 class TestPlatformCounts:
@@ -180,7 +152,7 @@ class TestPlatformCounts:
         retriever.retrieve = retrieve
         registry = SimpleNamespace(add=MagicMock())
 
-        async def fake_meta(_collections):
+        async def fake_meta(_collections, _scoped):
             return {name: {"summary": name, "tags": []} for name in names}
 
         monkeypatch.setattr("agent.knowledge.scoping.get_collection_scope_from_context", lambda: ["proj_test"])
@@ -294,6 +266,45 @@ class TestPlatformCounts:
         assert "narrower" in output
         assert "inventory" in output.lower()
 
+    async def test_a_search_that_did_not_answer_is_not_reported_as_no_match(self, monkeypatch):
+        retriever, registry = self._make_env(monkeypatch)
+
+        async def retrieve(query, collection_name, top_k, filters):
+            return SimpleNamespace(chunks=[], success=False, error_message="Retrieval failed: unreachable")
+
+        retriever.retrieve = retrieve
+
+        async with surface_documents(SurfaceDocumentsConfig(), MagicMock()) as info:
+            output = await info.single_fn(info.input_schema(query="Brandschutzkonzept"))
+
+        registry.add.assert_not_called()
+        assert "did not answer" in output
+        assert "No project or" not in output
+
+    async def test_a_named_office_file_the_search_did_not_return_stays_an_office_file(self, monkeypatch):
+        registry = SimpleNamespace(add=MagicMock())
+        monkeypatch.setattr("agent.knowledge.scoping.get_collection_scope_from_context", lambda: ["proj_a", "archiv_o"])
+        monkeypatch.setattr(
+            "agent.knowledge.factory.get_active_retriever",
+            lambda: SimpleNamespace(retrieve=_no_hits),
+        )
+        monkeypatch.setattr("agent.cards.registry.get_card_registry", lambda: registry)
+
+        async def listed(collection):
+            names = ["Bürostandard.dwg"] if collection == "archiv_o" else ["Schnitt.pdf"]
+            return [SimpleNamespace(file_name=name) for name in names]
+
+        monkeypatch.setattr("agent.knowledge.factory.get_available_documents_async", listed)
+
+        async with surface_documents(SurfaceDocumentsConfig(), MagicMock()) as info:
+            await info.single_fn(info.input_schema(filename="Bürostandard.dwg"))
+
+        assert [doc["source"] for doc in registry.add.call_args.args[0]["documents"]] == ["office"]
+
+
+async def _no_hits(query, collection_name, top_k, filters):
+    return SimpleNamespace(chunks=[])
+
 
 class TestBriefingNamesTheFolder:
     def test_one_file_states_its_folder_beside_the_shelf(self):
@@ -393,18 +404,6 @@ class TestBriefing:
         assert "long long" not in text
 
 
-class TestToolContract:
-    def test_description_splits_cite_from_show_and_blocks_double_call(self):
-        desc = _TOOL_DESCRIPTION
-        assert "knowledge-search" in desc
-        assert "A file you cite is already linked" in desc
-        assert "do not show it again after citing" in desc
-        assert "show_in_viewer" in desc
-        assert "`filename`" in desc
-        assert "`many`" in desc
-        assert "best matching file" in desc
-
-
 class TestBrowseThroughWorkspaceSearch:
     PROJECT_ID = "0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11"
 
@@ -439,7 +438,7 @@ class TestBrowseThroughWorkspaceSearch:
         retriever.retrieve = retrieve
         registry = SimpleNamespace(add=MagicMock())
 
-        async def fake_meta(_collections):
+        async def fake_meta(_collections, _scoped):
             return {}
 
         scoped = [
@@ -478,7 +477,7 @@ class TestBrowseThroughWorkspaceSearch:
             {"scope": "office_shelf"},
         ]
         body = calls[0][1]
-        assert (body["text"], body["kinds"], body["facets"]) == ("Grundriss", ["document"], False)
+        assert (body["query"], body["kinds"], body["facets"]) == ("Grundriss", ["document"], False)
         assert retriever.calls == []
 
         card = registry.add.call_args.args[0]

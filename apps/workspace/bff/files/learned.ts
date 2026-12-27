@@ -1,8 +1,9 @@
 import 'server-only'
+import type { PhotoCapture } from '../documents/photo-capture'
 import type { DocumentMetadata } from '../documents/reconcile-status/reading-metadata'
 import { parseDossier, parseReadingCoverage } from '../documents/dossier'
 import { parseRevisionFacts } from '../documents/revision-facts'
-import type { FilesDocument, FilesLearned } from '../files-contract/types.generated'
+import type { FilesCapture, FilesDocument, FilesLearned } from '../files-contract/types.generated'
 
 export type Searchable = Extract<FilesDocument, { state: 'searchable' }>
 
@@ -26,6 +27,8 @@ export function metadataOfLearned(document: Searchable): DocumentMetadata {
   if (dossier) meta.dossier = dossier
   const revisionFacts = parseRevisionFacts(learned?.sheet)
   if (revisionFacts) meta.revisionFacts = revisionFacts
+  if (learned?.references?.length) meta.docReferences = learned.references
+  if (learned?.capture) meta.capture = captureOf(learned.capture)
   const coverage = learned ? coverageOf(learned) : null
   if (coverage) meta.coverage = coverage
   const contentTypes = learned ? contentTypesOf(learned) : []
@@ -35,6 +38,10 @@ export function metadataOfLearned(document: Searchable): DocumentMetadata {
 
 export function supersededOf(document: FilesDocument): boolean {
   return document.reading.facts?.superseded ?? false
+}
+
+function captureOf({ captured_at, position, camera }: FilesCapture): PhotoCapture {
+  return { ...(captured_at ? { capturedAt: captured_at } : {}), ...position, ...(camera ? { camera } : {}) }
 }
 
 function contentTypesOf({ coverage }: FilesLearned): string[] {

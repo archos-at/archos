@@ -7,6 +7,8 @@ export const DOOR_EVENTS_TOPIC = 'rt:door:events'
 
 export const PROJECT_URI_PREFIX = 'workspace://project/'
 
+export const INBOX_URI = 'workspace://inbox'
+
 export const projectResourceUri = (projectId: string): string => `${PROJECT_URI_PREFIX}${projectId}`
 
 const organizationId = z.string().min(1)

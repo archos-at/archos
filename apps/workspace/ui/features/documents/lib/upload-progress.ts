@@ -26,7 +26,6 @@ export function uploadPhase(file: ProgressFile): UploadPhase {
     case 'uploading':
       return file.uploadStartedAt ? 'uploading' : 'queued'
     case 'ingesting':
-    case 'deleting':
       return 'processing'
   }
 }

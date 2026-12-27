@@ -94,11 +94,13 @@ async def register_answer_cards(
         logger.info("answer envelope carried %d card(s) with no card registry bound; dropped", len(raw))
         return content, {}
     handed = _handed_markers(messages)
-    returned = _returned(messages)
+    returned = returned_by(messages)
     checked = await asyncio.gather(
         *(_checked_envelope_card(payload, index, content, card_repair) for index, payload in enumerate(raw))
     )
-    checked = [_sourced(card, index, returned) for index, card in enumerate(checked)]
+    checked = [
+        _with_read_limits(_sourced(card, index, returned), index, returned) for index, card in enumerate(checked)
+    ]
     positions: dict[int, int] = {}
     fallbacks: dict[int, str] = {}
     for index, validated in enumerate(checked):
@@ -121,16 +123,21 @@ async def register_answer_cards(
 class _Returned:
     elements: frozenset[str]
     own_text: str
+    all_text: str = ""
 
     def holds(self, global_id: str) -> bool:
         return global_id in self.elements or global_id in self.own_text
 
 
-def _returned(messages: Sequence[Any]) -> _Returned:
+def returned_by(messages: Sequence[Any]) -> _Returned:
     answers = [m for m in messages if isinstance(m, ToolMessage) and m.status != "error"]
     facts = [facts_of(message) for message in answers]
     own = [content_to_text(m.content) for m, stated in zip(answers, facts, strict=True) if not stated.from_door]
-    return _Returned(frozenset(chain.from_iterable(stated.elements for stated in facts)), "\n".join(own))
+    return _Returned(
+        frozenset(chain.from_iterable(stated.elements for stated in facts)),
+        "\n".join(own),
+        "\n".join(content_to_text(message.content) for message in answers),
+    )
 
 
 def _model_ids(card: dict[str, Any]) -> list[str]:
@@ -140,13 +147,17 @@ def _model_ids(card: dict[str, Any]) -> list[str]:
     return ids
 
 
-def _sourced(card: dict[str, Any] | None, index: int, returned: _Returned) -> dict[str, Any] | None:
+def unsourced_ids(card: dict[str, Any], returned: _Returned) -> list[str]:
     from agent.cards.catalog import MODEL_BACKED_CARD_TYPES
 
-    if card is None or card["type"] not in MODEL_BACKED_CARD_TYPES:
-        return card
-    unsourced = [global_id for global_id in _model_ids(card) if not returned.holds(global_id)]
-    if not unsourced:
+    if card["type"] not in MODEL_BACKED_CARD_TYPES:
+        return []
+    return [global_id for global_id in _model_ids(card) if not returned.holds(global_id)]
+
+
+def _sourced(card: dict[str, Any] | None, index: int, returned: _Returned) -> dict[str, Any] | None:
+    unsourced = unsourced_ids(card, returned) if card is not None else []
+    if card is None or not unsourced:
         return card
     logger.info(
         "envelope card %d (%s) dropped: GlobalId(s) %s were returned by no tool in this turn",
@@ -159,6 +170,19 @@ def _sourced(card: dict[str, Any] | None, index: int, returned: _Returned) -> di
         writer=_WRITER,
     )
     return None
+
+
+def _with_read_limits(card: dict[str, Any] | None, index: int, returned: _Returned) -> dict[str, Any] | None:
+    from agent.cards.cited_limit import drop_unread_limits
+
+    dropped = drop_unread_limits(card, returned.all_text) if card is not None else 0
+    if card is not None and dropped:
+        logger.info("envelope card %d (%s): %d limit(s) quote no passage read this turn", index, card["type"], dropped)
+        emit_scores(
+            [card_validity_score(outcome="stripped", card_type=card["type"], index=index, fields=dropped)],
+            writer=_WRITER,
+        )
+    return card
 
 
 def _lay_out_retired(payload: Any, index: int, fallbacks: dict[int, str]) -> None:

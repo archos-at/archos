@@ -1,6 +1,7 @@
 import { ForbiddenError } from '@/lib/api/errors'
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
 import { actingTurn } from '@/lib/agent-api/acting-session'
+import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { delegateTask } from '@/lib/tasks/delegation'
 import { delegateTaskRequestSchema, parseTaskDue } from '@/lib/tasks/wire'
 import { isTaskAutomationEnabledForOrg } from '@/lib/workos/feature-flags'
@@ -20,7 +21,7 @@ export const POST = apiRoute<Params>(
       projectId: params.id,
       kind: body.kind,
       goal: body.goal,
-      dueAt: parseTaskDue(body.due),
+      dueAt: parseTaskDue(body.due, await officeTimeZone(session.organizationId)),
       cadence: body.cadence ? { cron: body.cadence, timezone: body.cadenceTimezone } : null,
       conversationId: actingTurn()?.conversationId ?? null,
     })
@@ -28,6 +29,7 @@ export const POST = apiRoute<Params>(
       taskId: definition.id,
       kind: body.kind,
       title: definition.title,
+      runId: run?.id ?? null,
       status: run ? run.status : 'scheduled',
       conversationId: run?.conversationId ?? null,
       dueAt: definition.dueAt ? definition.dueAt.toISOString() : null,

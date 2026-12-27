@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { SenderFlag, SenderReason, SenderTrust } from './inbound-mail-vocabulary'
 import { claimedMemberIds, claimsMemberName, impersonationOf, senderNeedsAcknowledgement, senderRiskLevel, type SenderFacts } from './sender-risk'

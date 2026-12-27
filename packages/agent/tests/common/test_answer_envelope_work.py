@@ -12,11 +12,12 @@ FIXTURE = json.loads(
 
 
 def _gate(envelope: dict) -> dict | None:
-    return gate_answer_meta(AnswerMeta.model_validate({"answer": "x", **envelope}), prose_chars=200)
+    return gate_answer_meta(AnswerMeta.model_validate({"answer": "x", **envelope}))
 
 
 def test_the_gated_work_report_matches_the_shared_fixture() -> None:
-    assert _gate({"kind": "work", "topic": FIXTURE["topic"], "work": FIXTURE["work"]}) == FIXTURE
+    work = {"proposed": FIXTURE["work"]["proposed"]}
+    assert _gate({"kind": "work", "topic": FIXTURE["topic"], "work": work}) == {**FIXTURE, "work": work}
 
 
 def test_a_work_report_survives_only_on_a_work_turn() -> None:

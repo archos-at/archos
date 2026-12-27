@@ -15,6 +15,7 @@ export function WizardNav({
   step,
   stepIndex,
   blocked,
+  blockedReason = null,
   isSubmitting,
   canSubmit,
   onBack,
@@ -25,6 +26,7 @@ export function WizardNav({
   step: StepKey
   stepIndex: number
   blocked: boolean
+  blockedReason?: string | null
   isSubmitting: boolean
   canSubmit: boolean
   onBack: () => void
@@ -53,21 +55,26 @@ export function WizardNav({
         {stepIndex === 0 ? t('builder.cancel') : t('builder.back')}
       </Button>
       {last ? (
-        <div className="flex items-center gap-2 max-sm:flex-col-reverse max-sm:items-stretch">
+        <div key="submit" className="flex items-center gap-2 max-sm:flex-col-reverse max-sm:items-stretch">
+          {blockedReason && (
+            <span className="text-meta text-muted-foreground min-w-0 text-right" data-testid="wizard-next-reason">
+              {blockedReason}
+            </span>
+          )}
           {/* Secondary, and never the busy one: exactly one control shows the
               spinner so a reader is never asked which of two buttons is the
               one that is working. Both are disabled while it saves. */}
           <Button
             type="submit"
             variant="secondary"
-            disabled={!canSubmit || isSubmitting}
+            disabled={blocked || !canSubmit || isSubmitting}
             onClick={onRunAfterSave}
             data-testid="wizard-save-and-run"
           >
             <Play className="size-4" aria-hidden />
             {editing ? t('builder.saveAndRun') : t('builder.createAndRun')}
           </Button>
-          <Button type="submit" disabled={!canSubmit || isSubmitting} aria-busy={isSubmitting} data-attr="job-save">
+          <Button type="submit" disabled={blocked || !canSubmit || isSubmitting} aria-busy={isSubmitting} data-attr="job-save">
             {/* Both labels stay mounted so the button width does not jump when
                 "Speichern" becomes "Wird gespeichert…". */}
             <span className="inline-grid justify-items-start">
@@ -95,10 +102,17 @@ export function WizardNav({
           </Button>
         </div>
       ) : (
-        <Button type="button" onClick={onNext} disabled={blocked} data-testid="wizard-next">
-          {t('builder.next')}
-          <ArrowRight className="size-4" aria-hidden />
-        </Button>
+        <div key="next" className="flex min-w-0 items-center gap-3">
+          {blockedReason && (
+            <span className="text-meta text-muted-foreground min-w-0 text-right" data-testid="wizard-next-reason">
+              {blockedReason}
+            </span>
+          )}
+          <Button type="button" onClick={onNext} disabled={blocked} data-testid="wizard-next">
+            {t('builder.next')}
+            <ArrowRight className="size-4" aria-hidden />
+          </Button>
+        </div>
       )}
     </div>
   )

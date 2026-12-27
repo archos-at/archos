@@ -26,16 +26,16 @@ export function RoleSelectField({
   const errors = field.state.meta.isTouched
     ? (field.state.meta.errors as Array<string | { message: string } | undefined>)
     : []
-  const selectedLabel = options.find((option) => option.value === field.state.value)?.label
+  const selected = options.find((option) => option.value === field.state.value)
 
   return (
-    <FieldShell label={label} htmlFor={field.name} errors={errors} className={containerClassName}>
+    <FieldShell label={label} description={selected?.description} htmlFor={field.name} errors={errors} className={containerClassName}>
       <Select
         value={field.state.value}
         onValueChange={(value) => field.handleChange(value as ProjectRole)}
       >
         <SelectTrigger id={field.name} className="w-full" onBlur={field.handleBlur}>
-          <SelectValue>{selectedLabel}</SelectValue>
+          <SelectValue>{selected?.label}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           {options.map((option) => (

@@ -2,7 +2,8 @@
 
 import type { JSX, ReactNode } from 'react'
 import { useState } from 'react'
-import { Check, ChevronDown, Copy, Forward, Plus, X } from 'lucide-react'
+import { ChevronDown, Copy, Forward, Plus, X } from 'lucide-react'
+import { ReceiptGlyph, ReceiptWord } from '@/components/motion/swap'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { EmailAddress } from '@/components/ui/email-address'
@@ -34,8 +35,10 @@ function CopyLineButton({ text, testId }: { text: string; testId: string }): JSX
       onClick={() => void navigator.clipboard?.writeText(text).then(raise, () => {})}
       data-testid={testId}
     >
-      {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-      {copied ? t('address.setup.copied') : t('address.setup.copy')}
+      <ReceiptGlyph done={copied} checkClassName="size-3.5">
+        <Copy className="size-3.5" aria-hidden />
+      </ReceiptGlyph>
+      <ReceiptWord done={copied} word={t('address.setup.copy')} doneWord={t('address.setup.copied')} />
     </Button>
   )
 }
@@ -48,7 +51,7 @@ export function AddressSetup({ address, inSettings, children }: { address: strin
     <Collapsible open={open} onOpenChange={setOpen} asChild>
       <section className="flex flex-col gap-3" data-testid="address-setup">
         <CollapsibleTrigger
-          className="text-muted-foreground hover:text-foreground touch-target flex w-fit items-start gap-1.5 rounded-inline text-left text-xs outline-none transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none"
+          className="text-muted-foreground hover:text-foreground touch-target flex w-fit items-start gap-1.5 rounded-inline text-left text-xs transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none"
           data-testid="address-setup-toggle"
         >
           <ChevronDown className={cn('mt-px size-3.5 shrink-0 transition-transform duration-quick ease-out motion-reduce:transition-none', !open && '-rotate-90')} aria-hidden />

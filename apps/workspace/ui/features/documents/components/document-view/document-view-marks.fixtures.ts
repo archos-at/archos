@@ -41,8 +41,7 @@ export const mark = (overrides: Partial<AnnotationView> = {}): AnnotationView =>
   ...overrides,
 })
 
-export const json = (body: unknown, status = 200): Response =>
-  ({ ok: status < 400, status, json: async () => body }) as Response
+export const json = (body: unknown, status = 200): Response => Response.json(body, { status })
 
 const TARGETS: SnapTargets = {
   documentId: 'doc-1',

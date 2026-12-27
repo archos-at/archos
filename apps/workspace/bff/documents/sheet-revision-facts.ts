@@ -26,13 +26,20 @@ export interface ChangeCount {
 
 const CLOSED = new Set(['resolved', 'dismissed'])
 
-export function revisionSpans(revisions: readonly { id: string; versionNumber: number; createdAt: Date }[]): RevisionSpan[] {
-  const ordered = [...revisions].sort((a, b) => a.versionNumber - b.versionNumber)
+interface Issued {
+  createdAt: Date
+  publishedAt: Date | null
+}
+
+export const issuedAt = ({ publishedAt, createdAt }: Issued): Date => publishedAt ?? createdAt
+
+export function revisionSpans(revisions: readonly (Issued & { id: string; versionNumber: number })[]): RevisionSpan[] {
+  const ordered = [...revisions].sort((a, b) => issuedAt(a).getTime() - issuedAt(b).getTime() || a.versionNumber - b.versionNumber)
   return ordered.map((revision, index) => ({
     id: revision.id,
     number: revision.versionNumber,
-    from: revision.createdAt,
-    until: ordered[index + 1]?.createdAt ?? null,
+    from: issuedAt(revision),
+    until: index + 1 < ordered.length ? issuedAt(ordered[index + 1]) : null,
   }))
 }
 

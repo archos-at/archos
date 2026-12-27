@@ -100,12 +100,6 @@ describe('the switch', () => {
     expect(await officeConventionsEnabled('org-off')).toBe(false)
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('office-conventions', 'org-off')
   })
-
-  it('no longer reads the environment variable', async () => {
-    vi.mocked(isOrgFeatureEnabled).mockResolvedValue(false)
-    vi.stubEnv('OFFICE_CONVENTIONS', 'on')
-    expect(await officeConventionsEnabled('org-1')).toBe(false)
-  })
 })
 
 describe('what counts', () => {

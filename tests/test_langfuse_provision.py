@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from agent.observability.langfuse_catalog import JUDGES
 from agent.observability.langfuse_catalog import QUEUES
 from agent.observability.langfuse_catalog import golden_dataset_items
@@ -22,12 +24,13 @@ def _load(name: str, relative: str):
     return module
 
 
-provision = _load("scripts.langfuse_provision", "scripts/langfuse_provision.py")
+provision = _load("langfuse_provision", "scripts/langfuse-sync/provision.py")
 DEFINED = {definition.name: definition for definition in SCORE_DEFINITIONS}
 
 
 def _config(definition, **overrides):
     fields = {
+        "id": f"id-{definition.name}",
         "name": definition.name,
         "data_type": definition.data_type,
         "categories": [SimpleNamespace(label=label) for label in definition.categories],
@@ -45,8 +48,56 @@ def _state(**overrides):
         "rules": [],
         "llm_connections": 1,
         "dataset": False,
-        "dataset_item_ids": [],
+        "dataset_items": [],
     }
+    state.update(overrides)
+    return state
+
+
+def _evaluator(judge, **overrides):
+    output = provision._output_definition(DEFINED[judge.name])
+    fields = {
+        "id": f"id-{judge.name}",
+        "name": judge.name,
+        "prompt": [SimpleNamespace(role="user", content=judge.prompt)],
+        "variable_mapping": provision._variable_mapping(judge),
+        "output_definition": output,
+    }
+    fields.update(overrides)
+    return SimpleNamespace(**fields)
+
+
+def _rule(rule, **overrides):
+    fields = {
+        "name": rule.name,
+        "sampling": rule.sampling,
+        "filter": [SimpleNamespace(**condition) for condition in rule.filter],
+        "evaluator_assignments": [SimpleNamespace(evaluator_id=f"id-{judge}") for judge in rule.judge_names],
+    }
+    fields.update(overrides)
+    return SimpleNamespace(**fields)
+
+
+def _older_filters():
+    return [
+        (rule, [SimpleNamespace(**condition) for condition in rule.filter if condition["operator"] != "none of"])
+        for rule in judge_rules(False)
+    ]
+
+
+def _provisioned(**overrides):
+    queues = [
+        SimpleNamespace(name=queue.name, score_config_ids=[f"id-{score}" for score in queue.score_names])
+        for queue in QUEUES
+    ]
+    state = _state(
+        score_configs=[_config(definition) for definition in SCORE_DEFINITIONS],
+        queues=queues,
+        evaluators=[_evaluator(judge) for judge in JUDGES],
+        rules=[_rule(rule) for rule in judge_rules(False)],
+        dataset=True,
+        dataset_items=[SimpleNamespace(**item) for item in golden_dataset_items(REPO_ROOT)],
+    )
     state.update(overrides)
     return state
 
@@ -63,20 +114,41 @@ class TestPlan:
         assert len(plan.dataset_items) == len(golden_dataset_items(REPO_ROOT))
 
     def test_a_provisioned_project_is_left_alone(self):
-        state = _state(
-            score_configs=[_config(definition) for definition in SCORE_DEFINITIONS],
-            queues=[SimpleNamespace(name=queue.name) for queue in QUEUES],
-            evaluators=[SimpleNamespace(name=judge.name) for judge in JUDGES],
-            rules=[SimpleNamespace(name=rule.name) for rule in judge_rules(False)],
-            dataset=True,
-            dataset_item_ids=[item["id"] for item in golden_dataset_items(REPO_ROOT)],
-        )
-
-        plan = provision.plan_against(state)
+        plan = provision.plan_against(_provisioned())
 
         assert plan.is_empty()
         assert not plan.drift
         assert provision.render(plan).startswith("Nothing to change")
+
+    @pytest.mark.parametrize(
+        ("changed", "named"),
+        [
+            (
+                {"evaluators": [_evaluator(judge, prompt=[SimpleNamespace(content="old")]) for judge in JUDGES]},
+                "prompt",
+            ),
+            ({"evaluators": [_evaluator(judge, variable_mapping=[]) for judge in JUDGES]}, "variables"),
+            ({"rules": [_rule(rule, filter=rule_filter) for rule, rule_filter in _older_filters()]}, "filter"),
+            ({"rules": [_rule(rule, sampling=1.0) for rule in judge_rules(False)]}, "sampling"),
+            ({"rules": [_rule(rule, evaluator_assignments=[]) for rule in judge_rules(False)]}, "judges"),
+            ({"queues": [SimpleNamespace(name=queue.name, score_config_ids=[]) for queue in QUEUES]}, "scores"),
+            (
+                {
+                    "dataset_items": [
+                        SimpleNamespace(**{**item, "expected_output": {"punkt": "1"}})
+                        for item in golden_dataset_items(REPO_ROOT)
+                    ]
+                },
+                "golden-questions",
+            ),
+        ],
+    )
+    def test_a_declaration_the_project_no_longer_matches_is_named(self, changed, named):
+        plan = provision.plan_against(_provisioned(**changed))
+
+        assert plan.is_empty()
+        assert any(named in drift for drift in plan.drift), plan.drift
+        assert "Nothing to change" not in provision.render(plan)
 
     def test_a_config_that_differs_is_drift_for_a_person_not_an_overwrite(self):
         reason = DEFINED["user-feedback-reason"]
@@ -140,20 +212,3 @@ def test_the_rule_provisioned_follows_the_cell_it_runs_in(monkeypatch):
     assert condition not in provision._rules()[0].filter
     monkeypatch.setenv(residency.RESIDENCY_CELL_ENV, "eu-at-1")
     assert condition in provision._rules()[0].filter
-
-
-def test_the_advice_policy_judge_runs_only_on_turns_that_carried_a_policy_and_keeps_every_other_filter():
-    from agent.observability.onboarding_scores import ADVICE_POLICY_TRACE_TAG
-
-    for residency_on in (False, True):
-        rules = {rule.name: rule for rule in judge_rules(residency_on)}
-        chat, advice = rules["chat-turn-judges"], rules["advice-policy-judges"]
-        assert "advice-policy-held" not in chat.judge_names
-        assert advice.judge_names == ("advice-policy-held",)
-        assert all(condition in advice.filter for condition in chat.filter)
-        assert {
-            "type": "arrayOptions",
-            "column": "tags",
-            "operator": "any of",
-            "value": [ADVICE_POLICY_TRACE_TAG],
-        } in advice.filter

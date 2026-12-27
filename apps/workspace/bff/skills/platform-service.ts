@@ -7,6 +7,7 @@ import type {
 } from '@/lib/db/schema/platform-skills'
 import * as repository from './platform-repository'
 import * as categoryRepository from './skill-category-repository'
+import { saveCategoryPatch, toCategoryListItem } from './categories'
 import { skillNameFamily } from './legacy-names'
 import {
   SKILL_MD,
@@ -78,16 +79,6 @@ function toListItem(row: PlatformSkillRow): PlatformSkillListItem {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }
-}
-
-function toCategoryListItem(row: {
-  id: string
-  name: string
-  description: string | null
-  slug: string | null
-  sortOrder: number
-}): SkillCategoryListItem {
-  return { id: row.id, name: row.name, description: row.description, slug: row.slug, sortOrder: row.sortOrder, scope: 'platform' }
 }
 
 async function assertPlatformSkillCategory(categoryId: string | null | undefined): Promise<string | null> {
@@ -443,14 +434,7 @@ export async function updatePlatformSkillCategory(
       throw new ConflictError(`A category named "${patch.name}" already exists.`)
     }
   }
-  const row = await categoryRepository.updateCategory(categoryId, {
-    ...(patch.name !== undefined ? { name: patch.name } : {}),
-    ...(patch.description !== undefined ? { description: patch.description } : {}),
-    ...(patch.sortOrder !== undefined ? { sortOrder: patch.sortOrder } : {}),
-    updatedAt: new Date(),
-  })
-  if (!row) throw new NotFoundError('Skill category not found.')
-  return { category: toCategoryListItem(row) }
+  return saveCategoryPatch(categoryId, patch)
 }
 
 export async function deletePlatformSkillCategory(categoryId: string): Promise<{ deleted: true }> {

@@ -1,9 +1,8 @@
 import 'server-only'
 
-import { LangfuseClient } from '@langfuse/client'
 import { configuredAppHost } from '@/lib/app-origin'
 import { deploymentName } from '@/lib/boot'
-import { type LangfuseApiConfig, langfuseApiConfig } from './config'
+import { langfuseApiConfig } from './config'
 import { type LangfuseSpan, type SpanAttribute, randomSpanId, randomTraceId, sendSpans } from './export'
 
 export const TOOL_CALL_TRACE_NAME = 'agent-tool-call'
@@ -12,6 +11,8 @@ export interface ToolCallRecord {
   operation: string | null
   variant?: string | null
   problemCode?: string
+  reason?: string
+  fields?: readonly string[]
   looks?: Readonly<Record<string, string | number>>
   notShown?: string
   domain: string | null
@@ -100,9 +101,19 @@ const payload = (value: Record<string, unknown>): string => JSON.stringify(value
 export const valueOf = (operation: string | null, variant?: string | null): string =>
   operation === null ? 'unknown' : variant ? `${operation}#${variant}` : operation
 
-export function outcomeOf(call: Pick<ToolCallRecord, 'status' | 'problemCode' | 'notShown'>): Metadata {
+export function reasonOf(call: Pick<ToolCallRecord, 'status' | 'problemCode' | 'reason'>): string {
+  return call.reason ?? (call.problemCode ?? `HTTP_${call.status}`).toLowerCase()
+}
+
+export function outcomeOf(call: Pick<ToolCallRecord, 'status' | 'problemCode' | 'notShown' | 'reason' | 'fields'>): Metadata {
   if (call.notShown) return { outcome: 'not_shown' }
-  return call.status < 400 ? { outcome: 'answered' } : { outcome: 'refused', problem_code: call.problemCode ?? `HTTP_${call.status}` }
+  if (call.status < 400) return { outcome: 'answered' }
+  return {
+    outcome: 'refused',
+    problem_code: call.problemCode ?? `HTTP_${call.status}`,
+    reason: reasonOf(call),
+    ...(call.fields?.length ? { fields: call.fields.join(',') } : {}),
+  }
 }
 
 export function toolCallSpan(call: ToolCallRecord, trace: DoorCallTrace): LangfuseSpan {
@@ -149,25 +160,12 @@ export function toolCallSpan(call: ToolCallRecord, trace: DoorCallTrace): Langfu
       ...(call.input ? { 'langfuse.observation.input': payload(call.input) } : {}),
       ...(call.output ? { 'langfuse.observation.output': payload(call.output) } : {}),
       'langfuse.observation.level': level,
-      ...(call.status >= 400 ? { 'langfuse.observation.status_message': `HTTP ${call.status}` } : {}),
+      ...(call.status >= 400 ? { 'langfuse.observation.status_message': `HTTP ${call.status} ${reasonOf(call)}` } : {}),
       ...(call.notShown ? { 'langfuse.observation.status_message': call.notShown } : {}),
       ...prefixed('langfuse.observation.metadata.', metadata),
     },
     ...(call.status >= 500 ? { failed: `HTTP ${call.status}` } : {}),
   }
-}
-
-let cached: { key: string; client: LangfuseClient } | null = null
-
-export function clientFor(config: LangfuseApiConfig): LangfuseClient {
-  const key = `${config.baseUrl}\u0000${config.publicKey}\u0000${config.secretKey}`
-  if (cached?.key !== key) {
-    cached = {
-      key,
-      client: new LangfuseClient({ publicKey: config.publicKey, secretKey: config.secretKey, baseUrl: config.baseUrl }),
-    }
-  }
-  return cached.client
 }
 
 export async function recordToolCallTrace(call: ToolCallRecord): Promise<void> {

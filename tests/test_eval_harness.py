@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import fixture_bff  # noqa: E402
 import fixture_door  # noqa: E402
@@ -85,7 +85,7 @@ class TestTheDrawnBoxOnTheTurn:
         env = {
             **os.environ,
             **turn_input.env_for(ROW),
-            "PYTHONPATH": os.pathsep.join([str(REPO_ROOT / "scripts" / "turn_census"), str(REPO_ROOT / "src")]),
+            "PYTHONPATH": os.pathsep.join([str(REPO_ROOT / "evals" / "turn_census"), str(REPO_ROOT / "src")]),
         }
         done = subprocess.run(
             [sys.executable, "-P", "-c", code], env=env, capture_output=True, text=True, timeout=170, check=False
@@ -97,7 +97,7 @@ class TestTheDrawnBoxOnTheTurn:
             turn_input.message_fields({"id": "ns-x", "box": "given", "region": [0, 0, 0.1, 0.1], "gold": []})
 
     def test_the_suites_visual_run_carries_the_box(self):
-        source = (REPO_ROOT / "scripts/turn_census/suite_fixtures.py").read_text(encoding="utf-8")
+        source = (REPO_ROOT / "evals/turn_census/suite_fixtures.py").read_text(encoding="utf-8")
         assert "**turn_input.env_for(question)" in source
 
 
@@ -214,7 +214,7 @@ class TestTheFixtureRecordsProposedMarks:
         assert fixture_door.marks_proposed(bff.log_path, "conv-1") == []
 
     def test_the_files_run_carries_the_upload_trigger_and_reads_the_marks(self):
-        fixtures = (REPO_ROOT / "scripts/turn_census/suite_fixtures.py").read_text(encoding="utf-8")
-        observation = (REPO_ROOT / "scripts/turn_census/turn_observation.py").read_text(encoding="utf-8")
+        fixtures = (REPO_ROOT / "evals/turn_census/suite_fixtures.py").read_text(encoding="utf-8")
+        observation = (REPO_ROOT / "evals/turn_census/turn_observation.py").read_text(encoding="utf-8")
         assert fixtures.count("**turn_input.env_for(question)") == 2
         assert "marks_proposed(requests, record.stem)" in observation

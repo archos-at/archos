@@ -1,5 +1,5 @@
 import type { PersonalMemoryKind, PersonalMemoryProvenance } from '@/lib/personal-memory/vocabulary'
-import { ApiRequestError } from './api-error'
+import { ApiRequestError, refusalOf } from './api-error'
 
 export interface PersonalMemoryNote {
   id: string
@@ -37,14 +37,6 @@ const MEMORY_PATH = '/api/user/memory'
 const jsonHeaders: HeadersInit = { 'Content-Type': 'application/json' }
 const notePath = (itemId: string): string => `${MEMORY_PATH}/${encodeURIComponent(itemId)}`
 
-async function refusal(response: Response, what: string): Promise<ApiRequestError> {
-  const body: unknown = await response.json().catch(() => null)
-  const details = (body as { details?: unknown } | null)?.details
-  const record = details && typeof details === 'object' && !Array.isArray(details) ? (details as Record<string, unknown>) : null
-  const reason = typeof record?.reason === 'string' ? record.reason : null
-  return new ApiRequestError(`Failed to ${what} personal memory: ${response.status}`, response.status, reason, record)
-}
-
 export const listPersonalMemory = async (
   options: { limit?: number; cursor?: string | null } = {},
 ): Promise<PersonalMemoryPage> => {
@@ -61,7 +53,7 @@ export const addPersonalMemoryNote = async (
   input: PersonalMemoryCreate,
 ): Promise<{ item: PersonalMemoryNote; created: boolean }> => {
   const response = await fetch(MEMORY_PATH, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(input) })
-  if (!response.ok) throw await refusal(response, 'add')
+  if (!response.ok) throw await refusalOf(response, 'Failed to add personal memory')
   return (await response.json()) as { item: PersonalMemoryNote; created: boolean }
 }
 
@@ -70,7 +62,7 @@ export const updatePersonalMemoryNote = async (
   update: PersonalMemoryUpdate,
 ): Promise<{ item: PersonalMemoryNote }> => {
   const response = await fetch(notePath(itemId), { method: 'PATCH', headers: jsonHeaders, body: JSON.stringify(update) })
-  if (!response.ok) throw await refusal(response, 'update')
+  if (!response.ok) throw await refusalOf(response, 'Failed to update personal memory')
   return (await response.json()) as { item: PersonalMemoryNote }
 }
 
@@ -94,7 +86,7 @@ export const renamePersonalMemoryTopic = async (input: {
     headers: jsonHeaders,
     body: JSON.stringify(input),
   })
-  if (!response.ok) throw await refusal(response, 'rename topic in')
+  if (!response.ok) throw await refusalOf(response, 'Failed to rename topic in personal memory')
   return (await response.json()) as { moved: number }
 }
 
@@ -104,6 +96,6 @@ export const removePersonalMemoryTopic = async (name: string): Promise<{ removed
     headers: jsonHeaders,
     body: JSON.stringify({ name }),
   })
-  if (!response.ok) throw await refusal(response, 'remove topic from')
+  if (!response.ok) throw await refusalOf(response, 'Failed to remove topic from personal memory')
   return (await response.json()) as { removed: number }
 }

@@ -10,6 +10,7 @@ import {
 import type { ClientMessage, WireEvent } from '@/adapters/api/wire-v2'
 import { foldTurnEvent, initialTurnView, isSteerRead, stopTurnView, type TurnView } from '@/lib/turns/turn-fold'
 import { focusRegionOf, type CanvasFocusRegion } from '@/features/chat/lib/canvas-bridge'
+import { answerReadIn } from '@/shared/answer-read-in'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import type { ChatEffort } from '@/lib/reasoning-settings/catalog'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -95,6 +96,7 @@ export function canvasUserMessage(
   turnId: string,
   question: CanvasQuestion
 ): CanvasUserMessage {
+  const readIn = answerReadIn()
   return {
     type: 'user_message',
     conversation_id: conversationId,
@@ -108,6 +110,7 @@ export function canvasUserMessage(
     focus_region: question.region ? focusRegionOf(question.region) : null,
     ...(question.replyInThread ? { reply_in_thread: true } : {}),
     reasoning_effort: question.effort ?? 'low',
+    ...(readIn ? { answer_read_in: readIn } : {}),
   }
 }
 

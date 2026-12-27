@@ -1,10 +1,5 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    pass
-
 from agent.knowledge.document_metadata_constants import _RETAINED_COLUMNS
 from agent.knowledge.document_metadata_constants import RETAINED_TABLE_NAME
 from agent.knowledge.document_metadata_constants import TABLE_NAME
@@ -209,20 +204,17 @@ def unregister(
     from sqlalchemy import text
 
     where, keyed = _match(filename, document_id)
-    try:
-        with store._sync_engine.begin() as conn:
-            if permanent:
-                store._forget_links_to(conn, collection, filename, document_id=document_id)
-            else:
-                store._retain(conn, collection, filename, document_id=document_id)
-            conn.execute(
-                # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-                text(f"DELETE FROM {TABLE_NAME} WHERE collection = :collection AND {where}"),
-                {"collection": collection, **keyed},
-            )
-        logger.debug("Unregistered metadata for %s in %s (permanent=%s)", filename, collection, permanent)
-    except Exception as e:
-        logger.warning("Failed to unregister metadata for %s: %s", filename, e)
+    with store._sync_engine.begin() as conn:
+        if permanent:
+            store._forget_links_to(conn, collection, filename, document_id=document_id)
+        else:
+            store._retain(conn, collection, filename, document_id=document_id)
+        conn.execute(
+            # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
+            text(f"DELETE FROM {TABLE_NAME} WHERE collection = :collection AND {where}"),
+            {"collection": collection, **keyed},
+        )
+    logger.debug("Unregistered metadata for %s in %s (permanent=%s)", filename, collection, permanent)
 
 
 def _retain(store, conn, collection: str, filename: str, *, document_id: str | None = None) -> None:
@@ -268,76 +260,14 @@ def _forget_links_to(store, conn, collection: str, filename: str, *, document_id
         )
 
 
-def _rename_in(conn, table: str, collection: str, document_id: str, file_name: str, previous: str) -> int:
-    from sqlalchemy import text
-
-    params = {"collection": collection, "document_id": document_id, "file_name": file_name}
-    where, keyed = _match(previous, document_id)
-    renamed = conn.execute(
-        # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-        text(
-            f"UPDATE {table} SET filename = :file_name, document_id = :document_id "
-            f"WHERE collection = :collection AND {where}"
-        ),
-        {**params, **keyed},
-    )
-    conn.execute(
-        # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-        text(
-            f"UPDATE {table} SET superseded_by = :file_name, superseded_by_id = :document_id "
-            "WHERE collection = :collection AND (superseded_by_id = :document_id "
-            "OR (superseded_by_id IS NULL AND superseded_by = :previous))"
-        ),
-        {**params, "previous": previous},
-    )
-    return renamed.rowcount or 0
-
-
-def set_file_name(
-    store, collection: str, document_id: str, file_name: str, *, previous_file_name: str | None = None
-) -> bool:
-    previous = previous_file_name or ""
-    try:
-        with store._sync_engine.begin() as conn:
-            renamed = _rename_in(conn, TABLE_NAME, collection, document_id, file_name, previous)
-            _rename_in(conn, RETAINED_TABLE_NAME, collection, document_id, file_name, previous)
-            return renamed > 0
-    except Exception as e:
-        logger.warning("Failed to rename document %s in %s: %s", document_id, collection, e)
-        return False
-
-
 def clear_collection(store, collection: str) -> None:
     from sqlalchemy import text
 
-    try:
-        with store._sync_engine.connect() as conn:
+    with store._sync_engine.begin() as conn:
+        for table in (TABLE_NAME, RETAINED_TABLE_NAME):
             conn.execute(
                 # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-                text(f"DELETE FROM {TABLE_NAME} WHERE collection = :collection"),
+                text(f"DELETE FROM {table} WHERE collection = :collection"),
                 {"collection": collection},
             )
-            conn.execute(
-                # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-                text(f"DELETE FROM {RETAINED_TABLE_NAME} WHERE collection = :collection"),
-                {"collection": collection},
-            )
-            conn.commit()
-            logger.debug("Cleared metadata for collection %s", collection)
-    except Exception as e:
-        logger.warning("Failed to clear metadata for %s: %s", collection, e)
-
-
-def clear_all(store) -> None:
-    from sqlalchemy import text
-
-    try:
-        with store._sync_engine.connect() as conn:
-            # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-            conn.execute(text(f"DELETE FROM {TABLE_NAME}"))
-            # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-            conn.execute(text(f"DELETE FROM {RETAINED_TABLE_NAME}"))
-            conn.commit()
-            logger.debug("Cleared all document metadata")
-    except Exception as e:
-        logger.warning("Failed to clear all document metadata: %s", e)
+    logger.debug("Cleared metadata for collection %s", collection)

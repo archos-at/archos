@@ -68,7 +68,7 @@ vi.mock('@/lib/upload-screening/service', async () => {
 
 import { getDb } from '@/lib/db'
 import { mockSelectChain } from './memory-service-db.fixtures'
-import { listProjectMemory, memoryVisibleTo } from './memory-service'
+import { listProjectMemory } from './memory-service'
 import { and, eq, isNull, openOnly, or } from './memory-service.fixtures'
 
 beforeEach(() => {
@@ -104,20 +104,6 @@ describe('listProjectMemory', () => {
 
     expect(where).toHaveBeenCalledWith(
       and(eq('pm.projectId', 'proj-1'), eq('pm.status', 'active'), openOnly)
-    )
-  })
-
-  it('lists a restricted item only for a reader cleared for all of it (ADR-0087)', async () => {
-    const { where } = mockSelectChain([])
-
-    await listProjectMemory('proj-1', { readableFolderIds: ['proj_x_raaaaaaaaaaaa'] })
-
-    expect(where).toHaveBeenCalledWith(
-      and(
-        eq('pm.projectId', 'proj-1'),
-        eq('pm.status', 'active'),
-        memoryVisibleTo(['proj_x_raaaaaaaaaaaa'])
-      )
     )
   })
 })

@@ -17,7 +17,7 @@ const member = (over: Partial<OrganizationMemberWithRole> = {}): OrganizationMem
   id: 'user_1',
   email: 'anna.weber@buero.at',
   name: 'Anna Weber',
-  roleSlug: 'member',
+  roles: ['member'],
   status: 'active',
   ...over,
 })
@@ -29,13 +29,21 @@ describe('PeopleDirectory', () => {
   test('falls back to the raw slug for a role the catalog does not know', () => {
     render(
       <PeopleDirectory
-        members={[member({ roleSlug: 'org-fire-marshal' })]}
+        members={[member({ roles: ['org-fire-marshal'] })]}
         showManagement={false}
       />
     )
 
     const row = rowFor('anna.weber@buero.at')
     expect(within(row).getByText('org-fire-marshal')).toBeInTheDocument()
+  })
+
+  test('names a known role in the office’s words, without its code', () => {
+    render(<PeopleDirectory members={[member({ roles: ['admin'] })]} showManagement={false} />)
+
+    const row = rowFor('anna.weber@buero.at')
+    expect(within(row).getByText(t('invite.roles.admin'))).toBeInTheDocument()
+    expect(within(row).queryByText('admin')).not.toBeInTheDocument()
   })
 
   test('a member WorkOS knows only by email still gets a row', () => {

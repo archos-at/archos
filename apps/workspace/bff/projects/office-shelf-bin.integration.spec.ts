@@ -35,7 +35,7 @@ vi.mock('@/lib/documents/document-edits', () => ({
     return true
   }),
 }))
-vi.mock('@/lib/base-knowledge/store/repository', () => ({
+vi.mock('@/lib/base-knowledge/store/document-entries', () => ({
   entryIdsForDocuments: vi.fn(async (_org: string, documentIds: readonly string[]) =>
     new Map(documentIds.filter((id) => norms.listed.has(id)).map((id) => [id, `entry-${id}`]))
   ),
@@ -332,12 +332,50 @@ describe.skipIf(!url)('the Bürobibliothek’s Papierkorb against live Postgres 
       const binned = await documentBin.moveDocumentToBin(curator, doc.guide)
       expect(await shelfNames()).toEqual(['Brandschutz.pdf', 'Lose.pdf'])
       const { entries } = await bin.listFolderBin(curator, OFFICE_SHELF)
-      expect(entries).toEqual([expect.objectContaining({ folderId: binned.binEntryId, document: { id: doc.guide, name: 'Leitfaden.pdf' } })])
+      expect(entries).toEqual([expect.objectContaining({ folderId: binned.binEntryId, document: { id: doc.guide, name: 'Leitfaden.pdf', isPage: false } })])
 
       const restored = await documentBin.restoreDocumentFromBin(curator, doc.guide)
-      expect(restored).toEqual({ documentId: doc.guide, folderId: folder.guides, restoredTo: 'original' })
+      expect(restored).toEqual({ documentId: doc.guide, folderId: folder.guides, restoredTo: 'original', subpages: 0 })
       expect(await documentRow(doc.guide)).toMatchObject({ folder_id: folder.guides })
       expect(await folderRow(binned.binEntryId)).toBeUndefined()
+    })
+  })
+
+  describe('a page', () => {
+    it('goes to the bin with the page inside it, and brings it back into the folder it lay in', async () => {
+      const [manual, chapter] = [await insertDocument('Handbuch.md', null), await insertDocument('Farben.md', folder.guides)]
+      await inOrg(() => db.execute(sql`INSERT INTO pages (document_id, organization_id, parent_document_id, edited_by) VALUES (${manual}::uuid, ${ORG}, NULL, ${USER}), (${chapter}::uuid, ${ORG}, ${manual}::uuid, ${USER})`))
+      await expect(documentBin.moveDocumentToBin(curator, manual)).resolves.toMatchObject({ subpages: 1, stayed: [] })
+      expect(await shelfNames()).not.toContain('Farben.md')
+      await expect(documentBin.restoreDocumentFromBin(curator, manual)).resolves.toMatchObject({ folderId: null, subpages: 1 })
+      expect(await documentRow(chapter)).toMatchObject({ folder_id: folder.guides })
+    })
+
+    it.each(['what the entry holds', 'the names of the pages that stay'])('never leaves its subpages behind in the bin when writing or reading %s fails', async (step) => {
+      const [manual, chapter, held] = [await insertDocument('Handbuch.md', null), await insertDocument('Farben.md', folder.guides), await insertDocument('Vertrag.md', null)]
+      await inOrg(() => db.execute(sql`INSERT INTO pages (document_id, organization_id, parent_document_id, edited_by) VALUES (${manual}::uuid, ${ORG}, NULL, ${USER}), (${chapter}::uuid, ${ORG}, ${manual}::uuid, ${USER}), (${held}::uuid, ${ORG}, ${manual}::uuid, ${USER})`))
+      await hold('document', held)
+      const lost = new Error('connection lost')
+      const failing =
+        step === 'what the entry holds'
+          ? vi.spyOn(repository, 'mergeBinEntryPayload').mockRejectedValue(lost)
+          : vi.spyOn(await import('@/lib/documents/access'), 'getAccessibleDocument').mockRejectedValue(lost)
+      const outcome = await documentBin.moveDocumentToBin(curator, manual).then(() => 'binned', () => 'refused')
+      failing.mockRestore()
+
+      const isBinned = async (id: string): Promise<boolean> => {
+        const lies = (await documentRow(id))?.folder_id
+        return Boolean(lies && (await folderRow(lies))?.deleted_at)
+      }
+      expect(await Promise.all([manual, chapter, held].map(isBinned))).toEqual(outcome === 'binned' ? [true, true, false] : [false, false, false])
+    })
+
+    it('is listed by its title, as a page', async () => {
+      const page = await insertDocument('Bemusterung Fassade Nord.md', null)
+      await documentBin.moveDocumentToBin(curator, page)
+      const { entries } = await bin.listFolderBin(curator, OFFICE_SHELF)
+      const title = 'Bemusterung Fassade Nord'
+      expect(entries).toEqual([expect.objectContaining({ name: title, path: title, document: { id: page, name: 'Bemusterung Fassade Nord.md', isPage: true } })])
     })
   })
 

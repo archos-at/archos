@@ -1,0 +1,11 @@
+---
+# area: general
+# date: 2026-12-22
+improvements:
+  - >
+    On a phone, the line under an answer now takes one row instead of up to
+    four. "2 sources" opens them all in a window of their own, and handing over,
+    sharing and the Word download are in the menu beside it.
+  - >
+    Citations and the reasoning are easier to read on a phone. Sources stand in
+    plain rows, and you can pull a source window down to close it.

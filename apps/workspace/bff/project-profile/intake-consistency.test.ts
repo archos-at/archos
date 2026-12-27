@@ -4,13 +4,12 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  checkIntakeConsistency,
   checkIntakeConsistencyFromAnswers,
   collectFreeTextFields,
   collectStructuredContextFields,
 } from './intake-consistency'
 import { projectIntakeDefinitionV1 } from './intake-definition'
-import { buildIntakeProfile } from './intake-profile'
+import { answersFromProfile, buildIntakeProfile } from './intake-profile'
 import type { ProjectPrimitiveValue } from './types'
 
 const definition = projectIntakeDefinitionV1
@@ -23,7 +22,7 @@ function keys(findings: ReturnType<typeof check>): string[] {
   return findings.map((f) => f.messageKey)
 }
 
-describe('checkIntakeConsistency — fossil heat source on a new build', () => {
+describe('checkIntakeConsistencyFromAnswers — fossil heat source on a new build', () => {
   it('flags a gas heat supply on a new build (Erneuerbare-Wärme-Gesetz)', () => {
     const findings = check({ A5: ['new_build'], 'E1@bldg1': 'gas' })
     const finding = findings.find((f) => f.messageKey === 'fossilNewBuildConflict')!
@@ -57,10 +56,10 @@ describe('checkIntakeConsistency — fossil heat source on a new build', () => {
   })
 })
 
-describe('checkIntakeConsistency — profile entry point', () => {
+describe('checkIntakeConsistencyFromAnswers — answers read back from a profile', () => {
   it('runs the rules against a reconstructed profile', () => {
     const profile = buildIntakeProfile({ A5: ['new_build'], 'E1@bldg1': 'gas' }, definition)
-    expect(keys(checkIntakeConsistency(profile, definition))).toContain('fossilNewBuildConflict')
+    expect(keys(check(answersFromProfile(profile, definition).answers))).toContain('fossilNewBuildConflict')
   })
 })
 

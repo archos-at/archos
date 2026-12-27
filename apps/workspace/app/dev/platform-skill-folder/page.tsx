@@ -91,7 +91,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
 
 export default function PlatformSkillFolderDevPage(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 md:px-8" data-testid="platform-skill-folder-preview">
         <PlatformSkillPage skillId={SKILL.id} />
       </main>

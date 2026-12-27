@@ -223,12 +223,23 @@ describe.skipIf(!url)('the Papierkorb of Meine Ablage against live Postgres (mig
   it('bins one file in a folder of its own and brings it back to the folder it came from', async () => {
     const binned = await documentBin.moveDocumentToBin(owner, doc.contest)
     const { entries } = await bin.listFolderBin(owner, OWN)
-    expect(entries).toEqual([expect.objectContaining({ folderId: binned.binEntryId, document: { id: doc.contest, name: 'Wettbewerb.pdf' } })])
+    expect(entries).toEqual([expect.objectContaining({ folderId: binned.binEntryId, document: { id: doc.contest, name: 'Wettbewerb.pdf', isPage: false } })])
     expect(await documentBin.restoreDocumentFromBin(owner, doc.contest)).toEqual({
       documentId: doc.contest,
       folderId: folder.contests,
       restoredTo: 'original',
+      subpages: 0,
     })
+  })
+
+  it('bins a page with the page inside it and brings both back', async () => {
+    const [manual, chapter] = [await insertDocument('Notizen.md', null), await insertDocument('Farben.md', folder.contests)]
+    await rows(OWNER, sql`INSERT INTO pages (document_id, organization_id, parent_document_id, edited_by) VALUES (${manual}::uuid, ${ORG}, NULL, ${OWNER}), (${chapter}::uuid, ${ORG}, ${manual}::uuid, ${OWNER})`)
+    const lies = () => rows<{ folder_id: string | null }>(OWNER, sql`SELECT folder_id FROM documents WHERE id = ${chapter}::uuid`)
+    await expect(documentBin.moveDocumentToBin(owner, manual)).resolves.toMatchObject({ subpages: 1, stayed: [] })
+    expect((await lies())[0].folder_id).not.toBe(folder.contests)
+    await expect(documentBin.restoreDocumentFromBin(owner, manual)).resolves.toMatchObject({ folderId: null, subpages: 1 })
+    expect(await lies()).toEqual([{ folder_id: folder.contests }])
   })
 
   it('lets the scheduled purge reach the entry only as the system reader bin-purge, and refuses it under a legal hold', async () => {
@@ -263,7 +274,7 @@ describe.skipIf(!url)('the Papierkorb of Meine Ablage against live Postgres (mig
 
     const restoring = await as(OWNER, () => runs.startBinEntryRun(owner, { scope: 'personal', kind: 'restore', folderIds: [folder.contests, binned.binEntryId] }))
     expect(restoring.total).toBe(2)
-    await runJob.runRestoreBinEntriesSlice(owner, { runId: restoring.id, requester: { userId: OWNER, email: '', organizationMembershipId: 'om', role: 'member', permissions: [] } })
+    await runJob.runRestoreBinEntriesSlice(owner, { runId: restoring.id, requester: { userId: OWNER, email: '' } })
     expect(await as(OWNER, () => runs.getBinEntryRun(owner, restoring.id))).toMatchObject({ status: 'done', refused: [] })
     expect((await folderRow(folder.contests))?.deleted_at).toBeNull()
 
@@ -271,7 +282,7 @@ describe.skipIf(!url)('the Papierkorb of Meine Ablage against live Postgres (mig
     const emptying = await as(OWNER, () => runs.startBinEntryRun(owner, { scope: 'personal', kind: 'purge' }))
     expect(emptying.total).toBe(1)
     await expect(as(COLLEAGUE, () => runs.getBinEntryRun(colleague, emptying.id))).rejects.toMatchObject({ status: 404 })
-    await runJob.runPurgeBinEntriesSlice(owner, { runId: emptying.id, requester: { userId: OWNER, email: '', organizationMembershipId: 'om', role: 'member', permissions: [] } })
+    await runJob.runPurgeBinEntriesSlice(owner, { runId: emptying.id, requester: { userId: OWNER, email: '' } })
     expect(await as(OWNER, () => runs.getBinEntryRun(owner, emptying.id))).toMatchObject({ status: 'done', completed: [folder.contests] })
     expect((await folderRow(folder.contests))?.purged_at).not.toBeNull()
     expect(await bin.listFolderBin(owner, OWN)).toMatchObject({ entries: [], purgeable: 0 })

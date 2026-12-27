@@ -1,17 +1,15 @@
 import json
 import re
-import subprocess
 from pathlib import Path
+
+from repo_files import repo_files
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 _EXACT = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$")
 
 
 def _package_manifests() -> list[Path]:
-    listed = subprocess.run(
-        ["git", "ls-files", "-z", "--", "*package.json"], cwd=REPO_ROOT, capture_output=True, check=True
-    ).stdout.decode("utf-8")
-    return sorted(REPO_ROOT / name for name in listed.split("\0") if name and (REPO_ROOT / name).is_file())
+    return [REPO_ROOT / name for name in repo_files(REPO_ROOT, "*package.json")]
 
 
 def _tsrs_versions() -> dict[str, str]:

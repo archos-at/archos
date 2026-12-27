@@ -35,7 +35,6 @@ function ResizableHandle({
         'group/separator relative flex w-px items-center justify-center bg-border after:absolute after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2',
         'transition-colors duration-quick ease-out motion-reduce:transition-none',
         'hover:bg-foreground/40 active:bg-foreground/70 data-[separator=active]:bg-foreground/70',
-        'focus-visible:outline-none',
         FOCUS_RING,
         'aria-[orientation=horizontal]:h-px aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:after:left-0 aria-[orientation=horizontal]:after:h-2 aria-[orientation=horizontal]:after:w-full aria-[orientation=horizontal]:after:translate-x-0 aria-[orientation=horizontal]:after:-translate-y-1/2',
         '[&[aria-orientation=horizontal]>div]:rotate-90',

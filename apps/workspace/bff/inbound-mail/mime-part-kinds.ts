@@ -1,6 +1,5 @@
-import { INBOUND_MAIL_MAX_MESSAGE_BYTES } from './inbound-mail-vocabulary'
 import type { Attachment, Email } from 'postal-mime'
-import type { NotStagedReason, PartRiskFlag } from './contract'
+import { INBOUND_MAIL_MAX_MESSAGE_BYTES, type NotStagedReason, type PartRiskFlag } from './inbound-mail-vocabulary'
 import { asBuffer } from './mime-header-block'
 
 export const MAX_PART_BYTES = INBOUND_MAIL_MAX_MESSAGE_BYTES

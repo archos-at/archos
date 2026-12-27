@@ -7,13 +7,12 @@ import { AnatomyMasthead } from './AnswerAnatomy'
 
 const render = (ui: ReactElement) =>
   rtlRender(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {ui}
     </I18nProvider>
   )
 
 const verdictCard: AnatomyVerdict = {
-  type: 'verdict_header',
   verdict: 'REI 60',
   subject: 'Feuerwiderstand tragender Bauteile',
   reference: {
@@ -22,8 +21,6 @@ const verdictCard: AnatomyVerdict = {
     edition: 'Ausgabe Mai 2023',
     excerpt: null,
   },
-  confidence: null,
-  confidence_reason: null,
 }
 
 const header = (container: HTMLElement): HTMLElement => {
@@ -47,35 +44,6 @@ describe('AnatomyMasthead verdict path', () => {
       head.textContent?.indexOf('In GK 4 gilt REI 60.') ?? 0
     )
     expect(screen.getByText('REI 60')).toHaveClass('card-figure-30')
-  })
-
-  test("the verdict's own confidence sits beside the figure, as on the retired card", () => {
-    render(
-      <AnatomyMasthead
-        verdict={{ ...verdictCard, confidence: 'high', confidence_reason: 'Direkt aus Tabelle 1b.' }}
-        summary="S."
-      />
-    )
-    expect(screen.getByText('hohe Sicherheit')).toBeInTheDocument()
-    expect(screen.getByText('Direkt aus Tabelle 1b.')).toBeInTheDocument()
-  })
-
-  test("a verdict without a confidence of its own draws no gauge", () => {
-    render(<AnatomyMasthead verdict={verdictCard} summary="S." />)
-    expect(screen.queryByText('hohe Sicherheit')).toBeNull()
-  })
-
-  test('a walkthrough does not wear the verdict gavel even if a verdict is present', () => {
-    const { container } = render(
-      <AnatomyMasthead
-        verdict={verdictCard}
-        kind="walkthrough"
-        topic="Geländerhöhe bei Balkonen"
-        summary="S."
-      />
-    )
-    expect(container.textContent).not.toContain('Feuerwiderstand tragender Bauteile')
-    expect(container.textContent).toContain('Geländerhöhe bei Balkonen')
   })
 })
 

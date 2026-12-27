@@ -4,17 +4,13 @@ logger = logging.getLogger(__name__)
 
 
 def _hit_keys(chunk) -> list[tuple[str, str]]:
-    from knowledge_layer import vector_store
-
     metadata = chunk.metadata or {}
     collection = metadata.get("collection")
     if not collection:
         return []
-    document_id = metadata.get("document_id")
-    keys = [(collection, f"id:{document_id}")] if document_id else []
-    if chunk.file_name and not (document_id and vector_store.NAMES_SKIP_IDENTIFIED_POINTS):
-        keys.append((collection, chunk.file_name))
-    return keys
+    if document_id := metadata.get("document_id"):
+        return [(collection, f"id:{document_id}")]
+    return [(collection, chunk.file_name)] if chunk.file_name else []
 
 
 def _stored(chunk, resolved: dict[tuple[str, str], str]) -> str | None:
@@ -99,8 +95,10 @@ def hit_folder_path(chunk, resolved: dict[tuple[str, str], str]) -> str | None:
 
 
 def _folder_matches(stored: str | None, requested: str) -> bool:
-    have = (stored or "").strip().strip("/").casefold()
-    want = (requested or "").strip().strip("/").casefold()
+    from knowledge_layer.browse import fold
+
+    have = fold((stored or "").strip().strip("/"))
+    want = fold((requested or "").strip().strip("/"))
     if not want:
         return True
     if not have:

@@ -15,6 +15,7 @@ export interface SendMessageOptions {
   reasoningEffort?: ChatEffort
   canvas?: CanvasFocus
   answerExcerpt?: AnswerExcerpt
+  replacesMessageId?: string
 }
 
 export interface SendMessageFailure {

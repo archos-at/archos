@@ -1,5 +1,6 @@
 import { BLOCK_PARSERS, type BlockImage, type Parsed } from '../components/blocks/contracts';
 import type { ImageSize } from './cms';
+import { customFigureId } from './custom-figures';
 import type { MediaFile } from './post-model';
 
 type Fields = Record<string, unknown>;
@@ -66,13 +67,17 @@ export const BLOCK_PROPS = {
   scopeFigure: (fields: Fields) => (text(fields.search) ? figure('levels')(fields) : undefined),
   hybridFigure: (fields: Fields) => (fields.labels && typeof fields.labels === 'object' ? figure('')(fields) : undefined),
   lessonLoopFigure: (fields: Fields) => (rows((fields.labels as Fields | undefined)?.steps).length === 6 ? figure('')(fields) : undefined),
+  customFigure: (fields: Fields) => {
+    const id = customFigureId(fields.figure);
+    return id && { figure: id, title: text(fields.title), caption: text(fields.caption) };
+  },
   image: (fields: Fields) => {
     const img = image(fields);
     return img && { ...img, caption: text(fields.caption) };
   },
   screenshot: (fields: Fields) => {
     const img = image(fields);
-    return img && { ...img, kicker: text(fields.kicker), title: text(fields.title), caption: text(fields.caption) };
+    return img && { ...img, title: text(fields.title), caption: text(fields.caption) };
   },
   gallery: (fields: Fields) => {
     const items = rows(fields.items)
@@ -110,6 +115,14 @@ export function blockOf(fields: unknown, resolve: ResolveImage = ownUrl): { [S i
   if (!(slug in BLOCK_PROPS)) return undefined;
   const props = (BLOCK_PROPS[slug] as (fields: Fields, resolve: ResolveImage) => unknown)(f, resolve);
   return props ? ({ slug, props } as never) : undefined;
+}
+
+/** Why a contracted block cannot be drawn yet, for its editor; nothing where only the CMS's own field checks say it. */
+export function blockIssues(fields: unknown, resolve: ResolveImage = ownUrl): string[] {
+  const f = (fields ?? {}) as Fields;
+  const parser = BLOCK_PARSERS[f.blockType as keyof typeof BLOCK_PARSERS] as ((json: unknown) => Parsed<unknown>) | undefined;
+  const parsed = parser?.(withImages(f, resolve));
+  return parsed && !parsed.ok ? parsed.issues.map((issue) => issue.replace(/^\w+: /, '')) : [];
 }
 
 export const INLINE_SIZES: ImageSize[] = ['inline-small', 'inline'];

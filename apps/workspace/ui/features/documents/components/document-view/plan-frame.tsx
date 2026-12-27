@@ -11,6 +11,7 @@ import { capturePosthog } from '@/lib/analytics/posthog'
 import { cn } from '@/lib/utils'
 import type { AnswerOnPlan } from '@/shared/cards/answer-places'
 import type { DocumentReview } from '../../hooks/use-document-review'
+import { useElementSize, type ElementSize } from '../../hooks/use-element-size'
 import { box, onPage, pointIn } from '../../lib/review-overlay-geometry'
 import { REVISIONS_LOADING, type PlanAnswerOptions } from './plan-answer'
 import type { ViewLayout } from './view-layout'
@@ -283,7 +284,7 @@ export function PlanFrameLayer({ page, frame }: { page: number; frame: PlanFrame
   const t = useTranslations(filesCopy)
   const layer = useRef<HTMLDivElement | null>(null)
   const drag = usePaperDrag(layer, { page, enabled: frame.enabled, onFramed: frame.offer })
-  const sheet = useSheetSize(layer)
+  const sheet = useElementSize(layer)
   const held = frame.held?.page === page ? frame.held : null
   const asked = frame.asked?.page === page ? frame.asked : null
   const offered = frame.offered?.page === page ? frame.offered : null
@@ -305,33 +306,9 @@ export function PlanFrameLayer({ page, frame }: { page: number; frame: PlanFrame
   )
 }
 
-interface Size {
-  width: number
-  height: number
-}
-
-function useSheetSize(layer: RefObject<HTMLDivElement | null>): Size {
-  const [size, setSize] = useState<Size>({ width: 0, height: 0 })
-  useLayoutEffect(() => {
-    const node = layer.current
-    if (!node) return
-    const measure = () => {
-      const width = node.offsetWidth
-      const height = node.offsetHeight
-      setSize((current) => (current.width === width && current.height === height ? current : { width, height }))
-    }
-    measure()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(measure)
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [layer])
-  return size
-}
-
 const GAP = 8
 
-export function offerSpot(region: FramedRegion, sheet: Size, pill: Size): { left: number; top: number } {
+export function offerSpot(region: FramedRegion, sheet: ElementSize, pill: ElementSize): { left: number; top: number } {
   const centre = (region.x + region.w / 2) * sheet.width
   const left = Math.min(Math.max(0, centre - pill.width / 2), Math.max(0, sheet.width - pill.width))
   const top = region.y * sheet.height
@@ -347,11 +324,11 @@ function pixels(left: number, top: number): { left: number; top: number } {
 
 const WELL = '[data-testid="file-preview-well"]'
 
-function FrameOffer({ region, frame, sheet }: { region: FramedRegion; frame: PlanFrame; sheet: Size }): JSX.Element {
+function FrameOffer({ region, frame, sheet }: { region: FramedRegion; frame: PlanFrame; sheet: ElementSize }): JSX.Element {
   const t = useTranslations(filesCopy)
   const group = useRef<HTMLDivElement | null>(null)
   const first = useRef<HTMLButtonElement | null>(null)
-  const [pill, setPill] = useState<Size>({ width: 0, height: 0 })
+  const [pill, setPill] = useState<ElementSize>({ width: 0, height: 0 })
   useLayoutEffect(() => {
     const node = group.current
     if (!node) return
@@ -376,7 +353,7 @@ function FrameOffer({ region, frame, sheet }: { region: FramedRegion; frame: Pla
   }, [])
   const spot = offerSpot(region, sheet, pill)
   const word =
-    'text-paper-ink-foreground/85 hover:text-paper-ink-foreground focus-visible:text-paper-ink-foreground underline-offset-2 hover:underline focus-visible:underline px-2.5 py-1.5 font-medium outline-none pointer-coarse:min-h-11'
+    'text-paper-ink-foreground/85 hover:text-paper-ink-foreground focus-visible:text-paper-ink-foreground underline-offset-2 hover:underline focus-visible:underline px-2.5 py-1.5 font-medium pointer-coarse:min-h-11'
   return (
     <div
       ref={group}

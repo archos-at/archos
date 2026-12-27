@@ -8,19 +8,15 @@ from collections.abc import Iterable
 from collections.abc import Sequence
 from typing import Any
 
-import httpx
 from fastapi import APIRouter
 from fastapi import Header
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 
-from agent.common import provider_limiter
-from agent.common.openrouter import limited_async_http_client
-from agent.observability.direct_trace import observed_generation
-
-from ._llm_json import extract_json_object
-from ._llm_json import message_content
+from ._llm_call import JsonAnswer
+from ._llm_call import complete_json
+from ._llm_call import llm_settings
 from .filing_fit import MAX_FOLDERS
 from .filing_fit import MAX_SCORED_FOLDERS
 from .filing_fit import FilingFolder
@@ -29,7 +25,6 @@ from .filing_fit import _option
 from .filing_fit import _path_key
 from .filing_fit import _score_state
 from .filing_fit import _without_empty
-from .generate_summary import _llm_settings
 
 logger = logging.getLogger(__name__)
 
@@ -255,38 +250,15 @@ def _metadata(request: FolderProposalsRequest, **counts: int) -> dict[str, Any]:
     }
 
 
-async def _call(
-    cred: Any, *, system: str, user: str, trace: str, metadata: dict[str, Any]
-) -> tuple[dict[str, Any] | None, str | None, str | None]:
-    payload = cred.request_body(
-        {
-            "model": cred.model,
-            "temperature": 0,
-            "max_tokens": MAX_TOKENS,
-            "response_format": {"type": "json_object"},
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-        }
-    )
-    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {cred.api_key}"}
-    trace_id: str | None = None
-    try:
-        async with (
-            observed_generation(trace, model=cred.model, messages=payload["messages"], metadata=metadata) as generation,
-            limited_async_http_client(cls=provider_limiter.INTERACTIVE, timeout=_REQUEST_TIMEOUT_SECONDS) as client,
-        ):
-            trace_id = generation.trace_id
-            response = await client.post(f"{cred.base_url}/chat/completions", json=payload, headers=headers)
-            response.raise_for_status()
-            data = response.json()
-            generation.finish(data)
-        content, _finish = message_content(data)
-        return extract_json_object(content), None, trace_id
-    except httpx.HTTPError as exc:
-        logger.warning("Folder proposal LLM call failed: %s", type(exc).__name__)
-        return None, "llm_request_failed", trace_id
-    except KeyError, IndexError, TypeError, ValueError:
-        logger.warning("Folder proposal LLM response had an unexpected shape")
-        return None, "llm_response_malformed", trace_id
+async def _call(cred: Any, *, system: str, user: str, trace: str, metadata: dict[str, Any]) -> JsonAnswer:
+    payload = {
+        "model": cred.model,
+        "temperature": 0,
+        "max_tokens": MAX_TOKENS,
+        "response_format": {"type": "json_object"},
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+    }
+    return await complete_json(cred, payload, trace=trace, timeout=_REQUEST_TIMEOUT_SECONDS, metadata=metadata)
 
 
 async def _map_chunk(
@@ -294,20 +266,20 @@ async def _map_chunk(
 ) -> tuple[list[FolderProposal] | None, str | None]:
     user = _user_content(request.locale, request.folders, [("DOCUMENTS", _document_rows(chunk))])
     async with gate:
-        answer, error, trace_id = await _call(
+        answer = await _call(
             cred,
             system=SYSTEM_PROMPT,
             user=user,
             trace=MAP_TRACE,
             metadata=_metadata(request, documents=len(chunk)),
         )
-    if answer is None:
-        logger.warning("Folder proposal chunk skipped: %s", error)
-        return None, trace_id
-    proposals = _parse_proposals(answer, request.folders, chunk)
+    if answer.data is None:
+        logger.warning("Folder proposal chunk skipped: %s", answer.error)
+        return None, answer.trace_id
+    proposals = _parse_proposals(answer.data, request.folders, chunk)
     if proposals is None:
         logger.warning("Folder proposal chunk skipped: llm_response_malformed")
-    return proposals, trace_id
+    return proposals, answer.trace_id
 
 
 async def _map_shelf(cred: Any, request: FolderProposalsRequest) -> tuple[list[list[FolderProposal]], str | None]:
@@ -324,19 +296,19 @@ async def _reduce(
     cred: Any, request: FolderProposalsRequest, candidates: Sequence[FolderProposal]
 ) -> tuple[list[FolderProposal] | None, str | None, str | None]:
     user = _user_content(request.locale, request.folders, [("CANDIDATES", _candidate_rows(candidates))])
-    answer, error, trace_id = await _call(
+    answer = await _call(
         cred,
         system=REDUCE_PROMPT,
         user=user,
         trace=REDUCE_TRACE,
         metadata=_metadata(request, candidates=len(candidates)),
     )
-    if answer is None:
-        return None, error, trace_id
-    final = _parse_final(answer, request.folders, candidates)
+    if answer.data is None:
+        return None, answer.error, answer.trace_id
+    final = _parse_final(answer.data, request.folders, candidates)
     if final is None:
-        return None, "llm_response_malformed", trace_id
-    return final, None, trace_id
+        return None, "llm_response_malformed", answer.trace_id
+    return final, None, answer.trace_id
 
 
 async def _verify(
@@ -422,7 +394,7 @@ def add_folder_proposals_routes(router: APIRouter) -> None:
         if not request.documents:
             return FolderProposalsResponse()
 
-        cred = await asyncio.to_thread(_llm_settings, x_organization_id)
+        cred = await asyncio.to_thread(llm_settings, x_organization_id)
         if not cred.api_key:
             return FolderProposalsResponse(error="llm_not_configured")
         return await _propose(cred, request, x_organization_id)

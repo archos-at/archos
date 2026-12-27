@@ -8,7 +8,7 @@ import { FilesHeaderControls } from './files-header-controls'
 
 function german(ui: ReactElement): ReturnType<typeof render> {
   return render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {ui}
     </I18nProvider>
   )
@@ -17,7 +17,7 @@ function german(ui: ReactElement): ReturnType<typeof render> {
 function controls(
   search: { placeholder?: string; onSubmit: () => void; value?: string },
   phone = false,
-  neighbours: { filter?: (compact: boolean) => ReactElement; upload?: ReactElement } = {}
+  neighbours: { filter?: () => ReactElement; add?: ReactElement } = {}
 ): ReactElement {
   return (
     <FilesHeaderControls
@@ -25,7 +25,7 @@ function controls(
       view="list"
       onViewChange={() => {}}
       renderFilter={neighbours.filter ?? (() => null)}
-      upload={neighbours.upload}
+      add={neighbours.add}
       search={{ value: search.value ?? '', onChange: () => {}, onSubmit: search.onSubmit, onClear: () => {}, placeholder: search.placeholder }}
     />
   )

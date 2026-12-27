@@ -1,8 +1,9 @@
 import type { Translator } from '@/i18n'
 import { citedLoci, type CitedDocument, type CitationLocus } from '../../../lib/citations'
-import { personShortName } from '../../../lib/document-names'
+import { hashNamedFile, personShortName } from '../../../lib/document-names'
 import { locusLabel } from '../../../lib/derivation-basis'
-import { type AnswerDegradation, type DeepResearchCutoff } from '../../../lib/turn-events'
+import type { AnswerDegradedReason } from '@/lib/conversations/message-provenance'
+import { type DeepResearchCutoff } from '../../../lib/turn-events'
 import { type FanCard } from '../../../lib/retrieval-rounds'
 import { workspaceReadName } from '../../../lib/workspace-operations'
 
@@ -10,7 +11,7 @@ export const LIMIT = 'thinking.node.limits.'
 
 const MIN_REPORTED_MINUTES = 1
 
-const DEGRADATION_KEYS: Record<AnswerDegradation, string> = {
+const DEGRADATION_KEYS: Record<AnswerDegradedReason, string> = {
   no_report_file: 'noReport',
   no_valid_citations: 'noCitations',
   cards_generation_failed: 'noCards',
@@ -19,7 +20,7 @@ const DEGRADATION_KEYS: Record<AnswerDegradation, string> = {
 
 export function limitations(
   cutoff: DeepResearchCutoff | null,
-  degradations: AnswerDegradation[],
+  degradations: AnswerDegradedReason[],
   t: Translator
 ): Array<{ text: string; warn: boolean }> {
   const lines: Array<{ text: string; warn: boolean }> = []
@@ -75,17 +76,16 @@ function foldLocusLabel(doc: CitedDocument, t: Translator): string | undefined {
 
 export const fanName = (slot: FanCard, t: Translator): string => {
   if (slot.workspace) return workspaceReadName(t, slot.name, slot.title)
-  return (
-    personShortName(slot.card?.fileName ?? slot.name, slot.card?.title) ??
-    personShortName(slot.name, slot.title) ??
-    t('answerActions.untitledSource')
-  )
+  const named = personShortName(slot.card?.fileName ?? slot.name, slot.card?.title) ?? personShortName(slot.name, slot.title)
+  if (named) return named
+  const file = hashNamedFile(slot.card?.fileName ?? slot.name)
+  return file ? `${t('answerActions.untitledSource')} (${file})` : t('answerActions.untitledSource')
 }
 
 const foldLocus = (slot: FanCard, t: Translator): string | undefined => {
   if (slot.loci) {
     const detail = slot.loci[0]?.detail
-    return detail ? locusLabel(t, detail) || undefined : undefined
+    return detail ? locusLabel(t, detail, slot.card?.fileName ?? slot.name) || undefined : undefined
   }
   return slot.card ? foldLocusLabel(slot.card, t) : undefined
 }

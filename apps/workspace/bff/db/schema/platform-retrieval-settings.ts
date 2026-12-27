@@ -11,4 +11,3 @@ export const platformRetrievalSettings = pgTable('platform_retrieval_settings', 
 })
 
 export type PlatformRetrievalSetting = typeof platformRetrievalSettings.$inferSelect
-export type NewPlatformRetrievalSetting = typeof platformRetrievalSettings.$inferInsert

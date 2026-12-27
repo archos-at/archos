@@ -176,7 +176,7 @@ export default function ViewerActionsPreview() {
     void played.then(() => setReady(true))
   }, [])
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <div
         data-testid="viewer-actions-preview"
         data-ready={ready || undefined}

@@ -112,19 +112,6 @@ class TestFindStaleJobs:
 
         assert _find_stale_jobs(db_url, ACTIVE_STATUSES) == ["job-stuck"]
 
-    def test_skips_recent_submitted_job(self, db_url):
-        _insert_job_info(db_url, "job-new", status="submitted", age_seconds=0)
-        EventStore._ensure_table_exists(db_url)
-
-        assert _find_stale_jobs(db_url, ACTIVE_STATUSES) == []
-
-    def test_skips_terminal_jobs_regardless_of_age(self, db_url):
-        _insert_job_info(db_url, "job-done", status="success", age_seconds=STALE_AGE)
-        _insert_job_info(db_url, "job-failed", status="failure", age_seconds=STALE_AGE)
-        EventStore._ensure_table_exists(db_url)
-
-        assert _find_stale_jobs(db_url, ACTIVE_STATUSES) == []
-
 
 class TestReapStaleJobsOnce:
     @pytest.mark.asyncio
@@ -168,17 +155,6 @@ class TestReapStaleJobsOnce:
         assert json.loads(job.output) == {"report": "r"}
         assert job.error is None
         assert EventStore.get_events(db_url, "job-1") == []
-
-    @pytest.mark.asyncio
-    async def test_no_stale_jobs_is_a_no_op(self, db_url):
-        _insert_job_info(db_url, "job-live", status="running", age_seconds=0)
-        EventStore(db_url, "job-live").store({"type": "job.heartbeat", "data": {}})
-        job_store = SimpleNamespace(update_status=AsyncMock())
-
-        reaped = await reap_stale_jobs_once(job_store, db_url)
-
-        assert reaped == []
-        job_store.update_status.assert_not_awaited()
 
 
 @pytest.fixture

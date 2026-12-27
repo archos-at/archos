@@ -38,7 +38,7 @@ def _registered() -> list[tuple[str, list[str]]]:
 
 
 def test_every_registered_backend_backfill_has_its_suite():
-    tested = {*DOCUMENT_ID_BACKFILLS, "files-adopt-stored-objects"}
+    tested = {*DOCUMENT_ID_BACKFILLS, "files-adopt-stored-objects", "qdrant-removed-field-indexes"}
     for manifest in REGISTRY.glob("*/backfill.json"):
         if json.loads(manifest.read_text(encoding="utf-8"))["kind"] == "backend":
             assert manifest.parent.name in tested, f"{manifest.parent.name} runs on every deploy and no suite runs it"

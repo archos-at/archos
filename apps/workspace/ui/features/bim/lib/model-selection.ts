@@ -1,6 +1,6 @@
 import type { BimModelHeaderView } from './model-header'
 
-export function pickDefaultModel(models: readonly BimModelHeaderView[]): BimModelHeaderView | null {
+function pickDefaultModel(models: readonly BimModelHeaderView[]): BimModelHeaderView | null {
   return models.find((model) => model.status === 'ready') ?? models[0] ?? null
 }
 

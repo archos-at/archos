@@ -22,7 +22,6 @@ const client = vi.hoisted(() => ({
   listMessages: vi.fn().mockResolvedValue([]),
   listReadableMessages: vi.fn().mockResolvedValue({ messages: [] }),
   createMessage: vi.fn().mockResolvedValue({}),
-  createMessages: vi.fn(),
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient: client }))
@@ -30,7 +29,7 @@ vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient: cli
 import { useChatStore } from '../store'
 import { selectThreadPhase } from '@/features/layout/lib/thread-phase'
 import { forgetSideLoads } from './session-server-sync'
-import { markConversationOnServer } from '../lib/conversation-on-server'
+import { markConversationOnServer } from '../conversation-on-server'
 
 const listedElsewhere = {
   id: 's_srv',
@@ -69,6 +68,7 @@ describe('the draft a first keystroke opens', () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     stop()
 
+    expect(client.get).not.toHaveBeenCalled()
     expect(client.listReadableMessages).not.toHaveBeenCalledWith(draftId)
     expect(phases).not.toContain('loading')
     expect(useChatStore.getState().currentConversation?.id).toBe(draftId)

@@ -55,20 +55,11 @@ export const skills: typeof en.skills = {
       enabledAria: 'Skill „{name}“ in dieser Organisation verwenden',
       openAria: 'Skill „{name}“ öffnen',
     },
-    search: {
-      label: 'Skills durchsuchen',
-      placeholder: 'Skills durchsuchen…',
-      noMatches: 'Kein Skill passt zu „{query}“.',
-      showAll: 'Alles zeigen',
-    },
-    category: {
-      unsortedHeading: 'Unsortiert',
-    },
     categories: {
       button: 'Kategorien',
       title: 'Kategorien ordnen',
       description:
-        'Kategorien gruppieren den Skills-Tab. Eine entfernte Kategorie entfernt nie die Skills darauf — sie fallen zurück auf unsortiert.',
+        'Die Kategorie eines Skills steht in seinen Details. Eine entfernte Kategorie entfernt nie die Skills darauf — sie fallen zurück auf unsortiert.',
       newPlaceholder: 'Neuer Kategoriename…',
       create: 'Kategorie anlegen',
       nameLabel: 'Name',
@@ -106,7 +97,6 @@ export const skills: typeof en.skills = {
     originClone: 'Geklont von „{name}“',
       goneTitle: 'Nicht gefunden',
       gone: 'Dieser Skill steht nicht auf dieser Seite. Der Link ist möglicherweise veraltet, oder der Skill wurde gelöscht.',
-      loadingTitle: 'Wird geladen',
   },
 
   curated: {
@@ -190,6 +180,7 @@ export const skills: typeof en.skills = {
     nameHint: 'Kleinbuchstaben und Bindestriche. Genau so rufen Sie den Skill im Chat mit „/“ auf.',
     nameRequired: 'Ein Name ist erforderlich.',
     nameTooLong: 'Skill-Namen sind höchstens 64 Zeichen lang.',
+    nameTaken: 'Dieser Name ist schon vergeben. Bitte wählen Sie einen anderen.',
     nameInvalid:
       'Skill-Namen bestehen aus Kleinbuchstaben a–z/0–9, getrennt durch einzelne Bindestriche (keine führenden, endenden oder doppelten Bindestriche).',
     descriptionLabel: 'Beschreibung',
@@ -198,6 +189,7 @@ export const skills: typeof en.skills = {
       'Ein Satz. Was der Skill tut, in den Worten, die Ihre Kolleginnen tippen. Der Agent liest nur diese Zeile, bevor er entscheidet, ob er den Rest lädt.',
     descriptionRequired: 'Eine Beschreibung ist erforderlich.',
     descriptionTooLong: 'Beschreibungen sind höchstens 1024 Zeichen lang.',
+    descriptionTag: 'Beschreibungen dürfen keinen Text in spitzen Klammern enthalten, etwa „<Plankopf>“.',
     bodyLabel: 'Anweisung',
     bodyPlaceholder: 'Die vollständige Anweisung, die der Agent bei diesem Skill befolgt.',
     bodyHint:

@@ -1,26 +1,23 @@
-// @disk-inputs: server.js, bff/turns/turn-headers.js
+// @disk-inputs: bff/turns/turn-headers.js, server.js, tests/fixtures/request_context.json
 /**
  * @vitest-environment node
  */
 import fixtureData from '../tests/fixtures/request_context.json'
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { expectGenerated } from '@/test-utils/generated-file'
 import { callsTo, parseSourceText, ts } from '@/test-utils/source-ast'
-import { buildRequestContextEnvelopeHeaders as commonJsEnvelopeHeaders, socketTurnHeaders, turnContextHeaders } from './turns/turn-headers.js'
+import { hmacHex, socketTurnHeaders, turnContextHeaders } from './turns/turn-headers.js'
 
 import {
   buildRequestContextEnvelope,
   buildRequestContextEnvelopeHeaders,
-  buildRequestContextEnvelopePayload,
   buildRequestContextHeaders,
   buildRequestContextWireHeaders,
-  encodeBudgetHeader,
-  encodeJsonHeader,
   encodeTextHeader,
-  encodeModelOverridesHeader,
   REQUEST_CONTEXT_HEADER_NAMES,
   REQUEST_CONTEXT_MAX_AGE_MS,
-  signRequestContextEnvelope,
   verifyRequestContextEnvelope,
   type RequestContextInput,
 } from './request-context'
@@ -49,16 +46,28 @@ interface RequestContextFixture {
 
 const fixture: RequestContextFixture = fixtureData as RequestContextFixture
 
+const envelopeJson = (input: RequestContextInput): string =>
+  Buffer.from(buildRequestContextEnvelope(input, null).header, 'base64url').toString('utf8')
+
+const envelopePayload = (input: RequestContextInput): Record<string, unknown> => JSON.parse(envelopeJson(input))
+
+it('the fixture’s encoded copies are what its inputs encode to: edit an input, never a header or a signature', () => {
+  const derived = {
+    ...fixture,
+    cases: fixture.cases.map((testCase) => ({ ...testCase, headers: buildRequestContextHeaders(testCase.input) })),
+    envelopeCases: fixture.envelopeCases.map((testCase) => ({
+      ...testCase,
+      envelopeJson: envelopeJson(testCase.input),
+      ...buildRequestContextEnvelope(testCase.input, testCase.secret),
+    })),
+  }
+  expectGenerated(join(process.cwd(), 'tests/fixtures/request_context.json'), `${JSON.stringify(derived, null, 2)}\n`)
+})
+
 describe('buildRequestContextHeaders — cross-language contract fixture', () => {
   it('the fixture actually has cases (guards against a silently-empty/misresolved fixture path)', () => {
     expect(fixture.cases.length).toBeGreaterThanOrEqual(2)
   })
-
-  for (const testCase of fixture.cases) {
-    it(`matches the wire contract: ${testCase.name}`, () => {
-      expect(buildRequestContextHeaders(testCase.input)).toEqual(testCase.headers)
-    })
-  }
 })
 
 describe('buildRequestContextHeaders — omission rules', () => {
@@ -131,20 +140,12 @@ describe('X-Org-Instructions', () => {
     for (const input of [{}, { orgInstructions: null }, { orgInstructions: '' }]) {
       const headers = buildRequestContextHeaders(input)
       expect(headers[REQUEST_CONTEXT_HEADER_NAMES.ORG_INSTRUCTIONS]).toBeUndefined()
-      expect(buildRequestContextEnvelopePayload(input)).not.toHaveProperty('orgInstructions')
+      expect(envelopePayload(input)).not.toHaveProperty('orgInstructions')
     }
   })
 
-  it('does NOT cap the text here — the cap is enforced where the block is written', () => {
-    const tooLong = 'a'.repeat(2000)
-    const encoded = buildRequestContextHeaders({ orgInstructions: tooLong })[
-      REQUEST_CONTEXT_HEADER_NAMES.ORG_INSTRUCTIONS
-    ]
-    expect(Buffer.from(encoded, 'base64url').toString('utf8')).toHaveLength(2000)
-  })
-
   it('rides the signed envelope too, LAST in key order so older payloads stay byte-identical', () => {
-    const payload = buildRequestContextEnvelopePayload({
+    const payload = envelopePayload({
       organizationId: 'org_1',
       issuedAt: 1,
       orgInstructions: BLOCK,
@@ -154,26 +155,14 @@ describe('X-Org-Instructions', () => {
 })
 
 describe('federalState (backlog T3-9 follow-up, 2026-07-16, user-mandated) — envelope-only', () => {
-  it('buildRequestContextHeaders never emits a header for it (no individual X-Bundesland header)', () => {
-    const headers = buildRequestContextHeaders({ federalState: 'vienna' })
-    expect(headers).toEqual({})
-    expect(Object.keys(headers).some((name) => name.toLowerCase().includes('federalstate'))).toBe(false)
-  })
-
-  it('buildRequestContextEnvelopePayload includes it when present', () => {
-    expect(buildRequestContextEnvelopePayload({ federalState: 'tyrol' })).toEqual({ federalState: 'tyrol' })
-  })
-
-  it('buildRequestContextEnvelopePayload omits it for falsy values', () => {
-    expect(buildRequestContextEnvelopePayload({ federalState: null })).toEqual({})
-    expect(buildRequestContextEnvelopePayload({ federalState: undefined })).toEqual({})
-    expect(buildRequestContextEnvelopePayload({ federalState: '' })).toEqual({})
+  it('is omitted for falsy values', () => {
+    expect(envelopePayload({ federalState: null })).toEqual({})
+    expect(envelopePayload({ federalState: undefined })).toEqual({})
+    expect(envelopePayload({ federalState: '' })).toEqual({})
   })
 
   it('is appended as the LAST payload key so pre-existing signed cases stay byte-identical', () => {
-    const json = JSON.stringify(
-      buildRequestContextEnvelopePayload({ organizationId: 'org_1', memoryReflectionEnabled: true, federalState: 'vienna' }),
-    )
+    const json = envelopeJson({ organizationId: 'org_1', memoryReflectionEnabled: true, federalState: 'vienna' })
     expect(json).toBe('{"organizationId":"org_1","memoryReflectionEnabled":true,"federalState":"vienna"}')
   })
 
@@ -185,45 +174,10 @@ describe('federalState (backlog T3-9 follow-up, 2026-07-16, user-mandated) — e
   })
 })
 
-describe('low-level encoders', () => {
-  it('encodeJsonHeader matches Buffer.from(JSON.stringify(x)).toString("base64url")', () => {
-    const value = { a: 1, b: ['x', 'y'] }
-    expect(encodeJsonHeader(value)).toBe(Buffer.from(JSON.stringify(value), 'utf8').toString('base64url'))
-  })
-
-  it('encodeTextHeader matches Buffer.from(x, "utf8").toString("base64url") for multi-line text', () => {
-    const text = 'line one\nline two\ncafé'
-    expect(encodeTextHeader(text)).toBe(Buffer.from(text, 'utf8').toString('base64url'))
-  })
-
-  it('encodeBudgetHeader is a JSON encoding of the snapshot', () => {
-    const snapshot = { remainingOrgUsd: 1.5, remainingUserUsd: null, remainingProjectUsd: 2 }
-    expect(encodeBudgetHeader(snapshot)).toBe(encodeJsonHeader(snapshot))
-  })
-
-  it('encodeModelOverridesHeader is a JSON encoding of the overrides map', () => {
-    const overrides = { deep_research: 'openrouter/anthropic/claude-3.7-sonnet' }
-    expect(encodeModelOverridesHeader(overrides)).toBe(encodeJsonHeader(overrides))
-  })
-})
-
 describe('buildRequestContextEnvelope — cross-language contract fixture', () => {
   it('the fixture actually has envelope cases', () => {
     expect(fixture.envelopeCases.length).toBeGreaterThanOrEqual(2)
   })
-
-  for (const testCase of fixture.envelopeCases) {
-    it(`matches the signed wire contract: ${testCase.name}`, () => {
-      const envelope = buildRequestContextEnvelope(testCase.input, testCase.secret)
-      expect(envelope.header).toBe(testCase.header)
-      expect(envelope.signature).toBe(testCase.signature)
-    })
-
-    it(`the envelope payload JSON matches the fixture's documented envelopeJson: ${testCase.name}`, () => {
-      const json = JSON.stringify(buildRequestContextEnvelopePayload(testCase.input))
-      expect(json).toBe(testCase.envelopeJson)
-    })
-  }
 })
 
 describe('buildRequestContextEnvelope — omission rules', () => {
@@ -240,7 +194,7 @@ describe('buildRequestContextEnvelope — omission rules', () => {
       disabledSources: [],
       budget: null,
     }
-    expect(buildRequestContextEnvelopePayload(input)).toEqual({})
+    expect(envelopePayload(input)).toEqual({})
   })
 })
 
@@ -255,8 +209,7 @@ describe('buildRequestContextEnvelope — signing', () => {
 
   it('signature is a deterministic HMAC-SHA256 hex digest of the payload JSON', () => {
     const envelope = buildRequestContextEnvelope(input, 'my-secret')
-    const json = JSON.stringify(buildRequestContextEnvelopePayload(input))
-    expect(envelope.signature).toBe(signRequestContextEnvelope(json, 'my-secret'))
+    expect(envelope.signature).toBe(hmacHex(envelopeJson(input), 'my-secret'))
     expect(envelope.signature).toMatch(/^[0-9a-f]{64}$/)
   })
 
@@ -326,13 +279,13 @@ describe('verifyRequestContextEnvelope', () => {
 
   it('signs a caller’s kind last, so a chat envelope keeps its bytes, and refuses an unknown kind while a missing one stays a chat', () => {
     const base = { organizationId: 'org_1', userId: 'user_1', issuedAt: NOW }
-    expect(Object.keys(buildRequestContextEnvelopePayload({ ...base, contextKind: 'headless' })).at(-1)).toBe('contextKind')
-    expect(buildRequestContextEnvelopePayload(base)).not.toHaveProperty('contextKind')
+    expect(Object.keys(envelopePayload({ ...base, contextKind: 'headless' })).at(-1)).toBe('contextKind')
+    expect(envelopePayload(base)).not.toHaveProperty('contextKind')
     const headless = buildRequestContextEnvelope({ ...base, contextKind: 'headless' }, SECRET)
     expect(verifyRequestContextEnvelope(headless.header, headless.signature, SECRET, NOW)?.contextKind).toBe('headless')
     const json = JSON.stringify({ ...base, contextKind: 'root' })
     const forgedKind = Buffer.from(json).toString('base64url')
-    expect(verifyRequestContextEnvelope(forgedKind, signRequestContextEnvelope(json, SECRET), SECRET, NOW)).toBeNull()
+    expect(verifyRequestContextEnvelope(forgedKind, hmacHex(json, SECRET), SECRET, NOW)).toBeNull()
   })
 
   it('reads the signed scope names in both entry shapes (ADR-0047), dropping anything else', () => {
@@ -429,7 +382,7 @@ describe('turn-headers.js mints the envelope the gateway sends', () => {
   const NOW = 1789430400000
   const SECRET = 'turn-headers-spec-secret' // pragma: allowlist secret
 
-  it('mints the canonical bytes for every field, in the canonical key order', () => {
+  it('writes every field in the one key order the signature covers', () => {
     const input: RequestContextInput = {
       organizationId: 'org_1',
       userId: 'user_1',
@@ -446,13 +399,7 @@ describe('turn-headers.js mints the envelope the gateway sends', () => {
       issuedAt: NOW,
       orgInstructions: 'Zuerst das Ergebnis.',
     }
-    const canonical = buildRequestContextEnvelope(input, SECRET)
-    const minted = commonJsEnvelopeHeaders(input, SECRET)
-    expect(minted).toEqual({
-      'x-request-context': canonical.header,
-      'x-request-context-sig': canonical.signature,
-    })
-    expect(Object.keys(decodeEnvelope(minted))).toEqual([
+    expect(Object.keys(envelopePayload(input))).toEqual([
       'organizationId',
       'userId',
       'projectId',
@@ -482,13 +429,7 @@ describe('turn-headers.js mints the envelope the gateway sends', () => {
       contextTransport: 'bff',
       requester: { name: 'Ada Lovelace', email: null, organizationName: 'Büro Nord' },
     }
-    const canonical = buildRequestContextEnvelope(input, SECRET)
-    const minted = commonJsEnvelopeHeaders(input, SECRET)
-    expect(minted).toEqual({
-      'x-request-context': canonical.header,
-      'x-request-context-sig': canonical.signature,
-    })
-    const payload = decodeEnvelope(minted)
+    const payload = envelopePayload(input)
     expect(Object.keys(payload)).toEqual(['organizationId', 'userId', 'conversationId', 'issuedAt', 'contextTransport', 'requester'])
     expect(payload.requester).toEqual({ name: 'Ada Lovelace', email: null, organizationName: 'Büro Nord' })
   })
@@ -528,50 +469,28 @@ describe('turn-headers.js mints the envelope the gateway sends', () => {
     expect(decodeEnvelope(turnContextHeaders(data, { issuedAt: NOW, secret: SECRET }))).toHaveProperty('collectionScope')
   })
 
-  it('signs a caller’s kind in the same bytes as the canonical builder', () => {
-    const input: RequestContextInput = {
-      organizationId: 'org_1', userId: 'user_1', conversationId: 's_conv_1', issuedAt: Date.now(),
-      contextTransport: 'bff', requester: { name: 'Ada', email: null, organizationName: null }, contextKind: 'headless',
-    }
-    const canonical = buildRequestContextEnvelope(input, 'fixture-secret')
-    expect(commonJsEnvelopeHeaders(input, 'fixture-secret')).toEqual({
-      'x-request-context': canonical.header,
-      'x-request-context-sig': canonical.signature,
-    })
-  })
-
-  it('matches the signed bytes for compact capsules and every legacy fixture', () => {
-    const serverBuilder = (input: RequestContextInput) => commonJsEnvelopeHeaders(input, 'fixture-secret')
-    for (const testCase of fixture.envelopeCases) {
-      expect(commonJsEnvelopeHeaders(testCase.input as RequestContextInput, testCase.secret)).toEqual({
-        'x-request-context': testCase.header,
-        'x-request-context-sig': testCase.signature,
-      })
-    }
+  it('keeps the bff transport’s envelope small: no prompt block in the signed bytes or the plain headers', () => {
     const input: RequestContextInput = {
       organizationId: 'org_1', userId: 'user_1', projectId: 'project_1',
       conversationId: 's_conv_1', issuedAt: Date.now(), contextTransport: 'bff',
       projectContext: 'ä'.repeat(3101), projectMemory: 'memory'.repeat(2000),
       orgInstructions: 'instructions'.repeat(2000),
     }
-    const canonical = buildRequestContextEnvelope(input, 'fixture-secret')
-    const serverHeaders = serverBuilder(input)
-    expect(serverHeaders['x-request-context']).toBe(canonical.header)
-    expect(serverHeaders['x-request-context-sig']).toBe(canonical.signature)
-    const payload = JSON.parse(Buffer.from(canonical.header, 'base64url').toString('utf8'))
+    const envelope = buildRequestContextEnvelope(input, 'fixture-secret')
+    const payload = envelopePayload(input)
     expect(payload.contextTransport).toBe('bff')
     expect(Object.keys(payload).at(-1)).toBe('contextTransport')
     for (const field of ['projectContext', 'projectMemory', 'orgInstructions']) {
       expect(payload).not.toHaveProperty(field)
     }
-    expect(verifyRequestContextEnvelope(canonical.header, canonical.signature, 'fixture-secret')).toMatchObject({
+    expect(verifyRequestContextEnvelope(envelope.header, envelope.signature, 'fixture-secret')).toMatchObject({
       organizationId: 'org_1', userId: 'user_1', conversationId: 's_conv_1',
     })
     const wire = buildRequestContextWireHeaders(input, 'fixture-secret')
     for (const name of [REQUEST_CONTEXT_HEADER_NAMES.PROJECT_CONTEXT, REQUEST_CONTEXT_HEADER_NAMES.PROJECT_MEMORY, REQUEST_CONTEXT_HEADER_NAMES.ORG_INSTRUCTIONS]) {
       expect(wire).not.toHaveProperty(name)
     }
-    expect(Buffer.byteLength(canonical.header)).toBeLessThan(1000)
+    expect(Buffer.byteLength(envelope.header)).toBeLessThan(1000)
   })
 })
 

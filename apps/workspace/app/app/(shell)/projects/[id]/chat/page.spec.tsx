@@ -13,6 +13,7 @@ vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn(async () =>
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn(async () => ({ name: 'Holzbau Wien' })) }))
 vi.mock('@/lib/conversations/chat-route', () => ({ chatRouteElsewhere: elsewhere }))
 vi.mock('@/lib/db/tenant-context', () => ({ runWithTenantSlot: (fn: () => unknown) => fn() }))
+vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: async () => 'Europe/Berlin' }))
 vi.mock('./project-chat-client', () => ({ ProjectChatClient: () => null }))
 
 import ProjectChatPage from './page'
@@ -46,7 +47,7 @@ describe('the server tells the chat whether this side resumes one, so its first 
   const arrivalOf = async (search: Record<string, string>) => {
     elsewhere.mockResolvedValue(null)
     const page = (await ProjectChatPage({ params: Promise.resolve({ id: 'p1' }), searchParams: Promise.resolve(search) })) as {
-      props: { arrival: { resumes: boolean; greetingName: string | null } }
+      props: { arrival: { resumes: boolean; greetingName: string | null; standing?: unknown } }
     }
     return page.props.arrival
   }
@@ -55,7 +56,7 @@ describe('the server tells the chat whether this side resumes one, so its first 
 
   test('no chat to resume on this project: the greeting', async () => {
     cookieNames.add('chat_resume.p2')
-    expect(await arrivalOf({})).toEqual({ resumes: false, greetingName: 'Anna Berger' })
+    expect(await arrivalOf({})).toMatchObject({ resumes: false, greetingName: 'Anna Berger', officeTimeZone: 'Europe/Berlin' })
   })
 
   test('a chat to resume on this project: the skeleton, unless a new chat was asked for', async () => {
@@ -66,5 +67,10 @@ describe('the server tells the chat whether this side resumes one, so its first 
 
   test('a link to a chat: the skeleton', async () => {
     expect((await arrivalOf({ session: 's_a' })).resumes).toBe(true)
+  })
+
+  test('what is new comes with an empty chat, and is not read for a chat that is opened', async () => {
+    expect((await arrivalOf({})).standing).toBeTruthy()
+    expect((await arrivalOf({ session: 's_a' })).standing).toBeUndefined()
   })
 })

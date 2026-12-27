@@ -12,8 +12,8 @@ beside it says what the post is about, so the drawing is hidden from assistive t
 and never carries information the text does not. It has no words, so one cover serves a post
 and its translation.
 
-The inline figures inside a post (`apps/website/src/components/figures/`) are a separate,
-older format and stay as they are. A new explainer graphic draws with the pens below.
+The figures inside a post have their own rules:
+[components/PostFigure.md](components/PostFigure.md).
 
 ## The format
 
@@ -85,6 +85,7 @@ A fill class combines with a pen: `class="paper cut"` is a sheet with a thick ed
 | `office-archive` | `wissen-aus-alten-projekten`, `knowledge-from-past-projects` | A stack of archived sheets; one is pulled out, showing a loggia slab through an insulated wall | The thermal break: the detail the office solved before |
 | `answer-pipeline` | `so-arbeitet-der-workspace`, `how-the-workspace-works` | A section through six storeys with a shaft through all of them | The cabin arriving at the bottom: the answer |
 | `general-models` | `chatgpt-baurecht`, `chatgpt-building-law` | A detail callout on a drawing, in front of its older editions, pointing at a sheet that does not exist | The callout |
+| `three-houses` | `zehn-saetze-drei-haeuser`, `ten-sentences-three-houses` | A ground floor on which one partition was ordered and three hands drew it: two end it in a window (dashed), one meets the pier | The partition the office would have built |
 
 ## Drawing a new cover
 
@@ -108,6 +109,6 @@ A fill class combines with a pen: `class="paper cut"` is a sheet with a thick ed
 |---|---|
 | Every post has a cover, and it exists | The content schema (`cover: z.enum(COVER_IDS)`, `src/content.config.ts`): the build fails |
 | Only the shapes, attributes and classes above; the 1200 × 800 canvas; a solid element; one cover per post and its translation; no unused cover | `apps/website/src/lib/covers.test.ts` (`bun run test`) |
-| Pens and fills come from the tokens | `css/covers.css` here, copied by `sync.mjs` (`--check` fails a stale copy); `scripts/check_brand_rules.mjs` fails a colour literal |
+| Pens and fills come from the tokens | `css/covers.css` here, copied by `sync.mjs` (`--check` fails a stale copy); `ci/checks/check_brand_rules.mjs` fails a colour literal |
 | Frame, grid and hatch are the same on every cover | `renderCover` in `apps/website/src/lib/covers.ts` draws them; a cover cannot |
 | Composition: one claim, the solid is the point, conventions over pictograms | Review |

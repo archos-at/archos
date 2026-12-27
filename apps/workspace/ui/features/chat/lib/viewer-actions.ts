@@ -1,6 +1,8 @@
+import { useSyncExternalStore } from 'react'
 import { create } from 'zustand'
 import { MAX_VIEWER_PASSAGE_CHARS, type WireEvent } from '@/adapters/api/wire-v2'
 import { capturePosthog } from '@/lib/analytics/posthog'
+import { isTextFile } from '@/lib/documents/preview-types'
 
 export const VIEWER_ACTION_NAMES = [
   'open_document',
@@ -27,7 +29,7 @@ const KNOWN: ReadonlySet<string> = new Set(VIEWER_ACTION_NAMES)
 export const isViewerAction = (call: WireViewerAction): call is ViewerActionCall => KNOWN.has(call.tool_call_name)
 
 export type ViewerActionStatus = 'held' | 'pending' | 'shown' | 'offered' | 'refused' | 'failed' | 'undone' | 'kept'
-export type OfferReason = 'off' | 'typing' | 'leaves' | 'noRoom' | 'unavailable' | 'another'
+export type OfferReason = 'off' | 'typing' | 'leaves' | 'noRoom' | 'unavailable' | 'another' | 'elsewhere'
 export type RefusalReason = 'unavailable' | 'notRevisions'
 
 export type ShownWhere = 'beside' | 'over' | 'compare' | 'model'
@@ -128,10 +130,12 @@ export const noteViewerRoom = (room: boolean): void => {
   if (useViewerActionStore.getState().besideChat !== besideChat) useViewerActionStore.setState({ besideChat })
 }
 
-export const autoPreference = (state: { auto: boolean | null }): boolean =>
-  state.auto ?? (typeof window === 'undefined' ? false : readAuto())
+export const viewerActionsAuto = (): boolean =>
+  useViewerActionStore.getState().auto ?? (typeof window === 'undefined' ? false : readAuto())
 
-export const viewerActionsAuto = (): boolean => autoPreference(useViewerActionStore.getState())
+/** Off in the first render, as on the server, which does not know what this browser chose. */
+export const useViewerActionsAuto = (): boolean =>
+  useSyncExternalStore(useViewerActionStore.subscribe, viewerActionsAuto, () => false)
 
 export const setViewerActionsAuto = (on: boolean): void => {
   useViewerActionStore.setState({ auto: on })
@@ -224,7 +228,7 @@ export const proposeViewerAction = (answerId: string, call: ViewerActionCall): v
   }))
 }
 
-export const releaseViewerActions = async (answerId: string): Promise<void> => {
+export const releaseViewerActions = async (answerId: string, chatIsOpen: () => boolean = () => true): Promise<void> => {
   const ids = useViewerActionStore.getState().byAnswer[answerId] ?? []
   const statusOf = (id: string) => useViewerActionStore.getState().entries[id]?.status
   const held = ids.filter((id) => statusOf(id) === 'held')
@@ -232,7 +236,7 @@ export const releaseViewerActions = async (answerId: string): Promise<void> => {
   for (const id of held) {
     const entry = useViewerActionStore.getState().entries[id]
     if (!entry) continue
-    const reason = moved ? 'another' : offerReason(entry.call)
+    const reason = chatIsOpen() ? (moved ? 'another' : offerReason(entry.call)) : 'elsewhere'
     if (reason) {
       patch(id, { status: 'offered', reason })
       continue
@@ -241,6 +245,10 @@ export const releaseViewerActions = async (answerId: string): Promise<void> => {
     patch(id, { status: 'pending' })
     if (!(await pause())) {
       patch(id, { status: 'offered', reason: 'typing' })
+      continue
+    }
+    if (!chatIsOpen()) {
+      patch(id, { status: 'offered', reason: 'elsewhere' })
       continue
     }
     await execute(id)
@@ -276,14 +284,17 @@ const asWireRegion = (box: readonly [number, number, number, number]): number[] 
 export const citationViewerAction = (cited: {
   documentId: string
   documentName: string
+  contentType?: string | null
   page: number | null | undefined
   passage?: string | null
   regions?: readonly CitedRegion[] | null
 }): ViewerActionCall => {
+  const isTextual = isTextFile({ contentType: cited.contentType, filename: cited.documentName })
+  const page = isTextual ? null : (cited.page ?? null)
   const base = {
     document_id: cited.documentId,
     document_name: cited.documentName,
-    page: cited.page ?? null,
+    page,
     passage: null,
     region: null,
     against_document_id: null,
@@ -292,11 +303,12 @@ export const citationViewerAction = (cited: {
   }
   const id = `cite_${Date.now().toString(36)}`
   const regions = cited.regions ?? []
-  if (cited.page && regions[0]) {
+  if (page && regions[0]) {
     return { tool_call_id: id, tool_call_name: 'highlight_region', args: { ...base, region: asWireRegion(regions[0].box) }, regions }
   }
-  const passage = cited.passage?.trim().slice(0, MAX_VIEWER_PASSAGE_CHARS)
-  if (cited.page && passage) {
+  const words = cited.passage?.trim()
+  const passage = isTextual ? words : words?.slice(0, MAX_VIEWER_PASSAGE_CHARS)
+  if ((page || isTextual) && passage) {
     return { tool_call_id: id, tool_call_name: 'highlight_passage', args: { ...base, passage } }
   }
   return { tool_call_id: id, tool_call_name: 'open_document', args: base }

@@ -230,7 +230,12 @@ function FactsForm({
     event.preventDefault()
     if (saving || busy) return
     const decisions = factDecisions({ address, description }, { address: addressValue, description: text })
-    if (decisions.length === 0 && !addressValue.site) return onDone()
+    const emptied = (address && !addressValue.text.trim()) || (description && !text.trim())
+    const sayKept = () => emptied && toast.info(t('facts.emptiedKept'))
+    if (decisions.length === 0 && !addressValue.site) {
+      sayKept()
+      return onDone()
+    }
     setSaving(true)
     let outcome: SaveOutcome = 'failed'
     try {
@@ -241,6 +246,7 @@ function FactsForm({
     if (outcome === 'failed') return void toast.error(t('facts.saveFailed'))
     if (outcome === 'partial') return void toast.error(t('facts.addressOnlySaved'))
     toast.success(t('facts.saved'))
+    sayKept()
     onDone()
   }
 

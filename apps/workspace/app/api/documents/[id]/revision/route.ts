@@ -6,8 +6,8 @@ type Params = { id: string }
 
 export const PUT = apiRoute<Params>(
   async ({ session, request, params }) => {
-    const { older, linked } = await parseJsonBody(request, revisionLinkSchema)
-    return setRevisionLink(session, params.id, older, linked, request)
+    const { older, linked, reopen } = await parseJsonBody(request, revisionLinkSchema)
+    return setRevisionLink(session, params.id, older, linked, request, 'details', reopen)
   },
   {
     authz: {

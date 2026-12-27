@@ -18,5 +18,3 @@ export const documentRevisionAnnouncements = pgTable(
     }).onDelete('cascade'),
   })
 )
-
-export type DocumentRevisionAnnouncement = typeof documentRevisionAnnouncements.$inferSelect

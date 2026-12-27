@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { mail, messagePart, part } from '@/app/dev/inbound-mail/fixtures'
 import { awaitLanding, landedPlaces, type Landing } from './inbox-landing'

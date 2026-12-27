@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState, type FC } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
@@ -63,7 +64,7 @@ export const SkillRawDocumentSection: FC<SkillRawDocumentSectionProps> = ({
     >
       <CollapsibleTrigger
         type="button"
-        className="hover:bg-hover focus-visible:ring-ring/50 flex w-full items-center justify-between gap-3 rounded-[13px] px-4 py-3 text-left transition-colors duration-quick ease-out focus-visible:outline-none focus-visible:ring-2"
+        className="hover:bg-hover focus-visible:ring-ring/50 flex w-full items-center justify-between gap-3 rounded-[13px] px-4 py-3 text-left transition-colors duration-quick ease-out focus-visible:ring-2"
       >
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="text-sm font-medium">{t('editor.raw.heading')}</span>
@@ -90,7 +91,9 @@ export const SkillRawDocumentSection: FC<SkillRawDocumentSectionProps> = ({
             className="font-mono text-xs leading-relaxed"
             aria-invalid={!parsed.ok || undefined}
           />
-          {!parsed.ok && <FieldError>{status.message}</FieldError>}
+          <Arrival>
+            {!parsed.ok && <FieldError>{status.message}</FieldError>}
+          </Arrival>
         </Field>
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
           {parsed.ok && (

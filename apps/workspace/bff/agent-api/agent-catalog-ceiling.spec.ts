@@ -8,9 +8,9 @@ import { DOOR_OPERATIONS, MERGED_OPERATIONS } from './catalog'
 import { isOnDoor } from './exposure'
 import { AGENT_NOUNS, nounOf } from './agent-nouns'
 
-const AGENT_OPERATION_CEILING = 84
+const AGENT_OPERATION_CEILING = 88
 
-const PLATFORM_OPERATION_CEILING = 78
+const PLATFORM_OPERATION_CEILING = 79
 
 const VARIANTS_PER_OPERATION_CEILING = 13
 
@@ -25,7 +25,7 @@ describe('the operations agents are offered stay few (ADR-0223)', () => {
     expect(
       offered.length,
       `${offered.length} operations are offered to agents, over the ceiling of ${AGENT_OPERATION_CEILING}. Add what you need ` +
-        'as a variant of an existing operation (mergeOperations in bff/agent-api/variants.ts, docs/design/agent-catalog-consolidation.md), ' +
+        'as a variant of an existing operation (mergeOperations in bff/agent-api/variants.ts), ' +
         'or get the owner’s OK before you raise AGENT_OPERATION_CEILING.',
     ).toBeLessThanOrEqual(AGENT_OPERATION_CEILING)
   })

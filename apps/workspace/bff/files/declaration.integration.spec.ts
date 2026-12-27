@@ -174,5 +174,9 @@ describe.skipIf(!url)('a declaration names the file each row holds, or fails the
         properties: expect.objectContaining({ document_id: id, status: 'failed', error_reason: 'bytes_missing', settled_by: 'declaration' }),
       }),
     )
+
+    captureServer.mockClear()
+    await tenancy.withSystemReader(ORG, 'ingestion', () => declareDocuments(ORG, [id]))
+    expect(captureServer, 'the nightly sweep declares it again: it has already failed for good').not.toHaveBeenCalled()
   })
 })

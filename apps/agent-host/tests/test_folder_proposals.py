@@ -13,6 +13,7 @@ from httpx import AsyncClient
 
 from agent.common import provider_limiter
 from agent.common.openrouter import limited_async_http_client
+from agent_host.routes import _llm_call
 from agent_host.routes import folder_proposals as module
 from agent_host.routes.folder_proposals import MAX_DOCUMENTS
 from agent_host.routes.folder_proposals import REDUCE_PROMPT
@@ -104,17 +105,6 @@ def test_at_most_twelve_folders_and_a_description_cut_to_500():
     assert proposals is not None
     assert len(proposals) == 12
     assert len(proposals[0].description or "") == 500
-
-
-def test_a_path_appears_once():
-    answer = {
-        "proposals": [
-            {"path": "Neu", "ids": ["d1", "d2"]},
-            {"path": "neu", "ids": ["d3", "d4"]},
-        ]
-    }
-    proposals = parse_proposals(answer, _request())
-    assert proposals is not None and [p.path for p in proposals] == ["Neu"]
 
 
 def test_a_path_named_twice_in_one_answer_keeps_the_documents_of_both():
@@ -255,7 +245,7 @@ async def test_one_chunk_answers_checked_proposals_with_confidences_and_skips_th
 async def test_the_calls_queue_interactive(app, decided):
     fake, _post = _fake_http(_route([("d1", json.dumps(PROPOSAL))]))
     spy = MagicMock(wraps=limited_async_http_client)
-    with patch.object(module, "limited_async_http_client", spy):
+    with patch.object(_llm_call, "limited_async_http_client", spy):
         await _propose(app, fake)
     assert spy.call_args.kwargs["cls"] == provider_limiter.INTERACTIVE
 

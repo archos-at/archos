@@ -179,7 +179,7 @@ function RoomsTable({ rooms, areaText }: { rooms: PlanRooms; areaText: AreaText 
         aria-label={t('table.title')}
         tabIndex={-1}
         data-testid="rooms-table-list"
-        className="flex flex-col outline-none"
+        className="flex flex-col"
       >
         {inside.map((line, at) =>
           row(line, shownPages > 1 && line.page.page !== inside[at - 1]?.page.page)

@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
-import type { HtmlViewAppearance, HtmlViewTrust } from '@/lib/html-views/protocol'
+import type { HtmlViewTrust } from '@/lib/html-views/protocol'
 import { CodeBlock } from '@/shared/components/CodeBlock'
 import { HtmlViewFrame, type HtmlViewSource, type HtmlViewStatus } from './html-view-frame'
 import { claimViewFullscreen, releaseViewFullscreen } from './view-host'
@@ -25,7 +25,6 @@ export interface HtmlViewDialogProps {
   title: string
   source: HtmlViewSource
   trust?: HtmlViewTrust
-  appearance?: HtmlViewAppearance
   loadSource?: () => Promise<string>
   download?: { href: string; name: string }
   initialMode?: 'view' | 'source'
@@ -40,7 +39,6 @@ export function HtmlViewDialog({
   title,
   source,
   trust,
-  appearance,
   loadSource,
   download,
   initialMode = 'view',
@@ -181,7 +179,6 @@ export function HtmlViewDialog({
                   title={title}
                   source={source}
                   trust={trust}
-                  appearance={appearance}
                   layout="fill"
                   onEscape={onClose}
                   displayMode="fullscreen"

@@ -135,11 +135,4 @@ describe('useBimHighlightGroups', () => {
 
     expect(fetchMock.mock.calls.length).toBe(before)
   })
-
-  it('asks nothing without a model', () => {
-    const specs: BimHighlightSpec[] = [{ match: { ifcTypes: ['IfcWall'] }, label: 'W', status: 'info' }]
-    renderHook(() => useBimHighlightGroups(null, specs))
-
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
 })

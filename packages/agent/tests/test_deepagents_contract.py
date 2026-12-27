@@ -29,31 +29,14 @@ def test_the_installed_release_is_the_pinned_one() -> None:
 def test_the_filesystem_tool_names_are_the_ones_our_allowlists_use() -> None:
     from deepagents.middleware.filesystem import FsToolName
 
-    from agent.tools.documents.tools import DRAFT_TOOL_NAMES
+    from agent.tools.documents.tools import CHAT_FILESYSTEM_TOOLS
 
     known = set(get_args(FsToolName))
     assert known == {"ls", "read_file", "write_file", "edit_file", "delete", "glob", "grep", "execute"}, (
         f"FsToolName is now {sorted(known)}. A new tool is offered to every agent that does not pass "
-        "`tools=`; decide whether DRAFT_TOOL_NAMES (tools/documents/tools.py) should list it."
+        "`tools=`; decide whether CHAT_FILESYSTEM_TOOLS (tools/documents/tools.py) should list it."
     )
-    assert set(DRAFT_TOOL_NAMES) <= known
-
-
-_OVERRIDDEN_BUILDERS = ("_create_read_file_tool", "_create_ls_tool", "_create_glob_tool", "_create_grep_tool")
-
-
-@pytest.mark.parametrize("builder", _OVERRIDDEN_BUILDERS)
-def test_the_builders_the_estate_overrides_exist_and_take_nothing(builder: str) -> None:
-    from deepagents.middleware.filesystem import FilesystemMiddleware
-
-    method = getattr(FilesystemMiddleware, builder, None)
-    assert method is not None, (
-        f"FilesystemMiddleware.{builder} is gone: DocumentFilesystem's override is never called, and the stock tool "
-        "(no grounding blocks, no citations) is bound under our name. Port tools/documents/filesystem.py."
-    )
-    assert list(inspect.signature(method).parameters) == ["self"]
-    source = inspect.getsource(FilesystemMiddleware._create_tools)
-    assert f"self.{builder}" in source, f"_create_tools no longer calls {builder}; the override is dead code"
+    assert set(CHAT_FILESYSTEM_TOOLS) <= known
 
 
 @pytest.mark.parametrize(
@@ -122,12 +105,12 @@ async def test_read_file_output_has_the_header_our_draft_description_names() -> 
     from langgraph.store.memory import InMemoryStore
 
     from agent.tools.documents.draft_store import DraftBackend
-    from agent.tools.documents.tools import draft_tools
+    from agent.tools.documents.tools import chat_filesystem
 
     backend = DraftBackend(store=InMemoryStore(), conversation_id="contract")
     await backend.awrite("/drafts/a.md", "# A\nzwei\n")
-    read = next(t for t in draft_tools(backend) if t.name == "read_file")
+    read = next(t for t in chat_filesystem(backend, evict_tokens=20_000).tools if t.name == "read_file")
     message = await read.coroutine(file_path="/drafts/a.md", runtime=SimpleNamespace(tool_call_id="c", state={}))
     first, *body = message.content.splitlines()
-    assert first.startswith("@@ lines"), f"read_file output changed: {message.content!r}; update _TOOL_DESCRIPTIONS"
-    assert body == ["# A", "zwei"], f"read_file body is no longer verbatim: {body!r}; update _TOOL_DESCRIPTIONS"
+    assert first.startswith("@@ lines"), f"read_file output changed: {message.content!r}; update its description"
+    assert body == ["# A", "zwei"], f"read_file body is no longer verbatim: {body!r}; update its description"

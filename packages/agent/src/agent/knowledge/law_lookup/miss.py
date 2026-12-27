@@ -4,6 +4,7 @@ from public_sources.access.base import fold
 
 from agent.common.door_calls import LAW_LOOKUP
 from agent.common.door_calls import door_call
+from agent.common.quoted_lines import named
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.address import territory_sentence
 from agent.knowledge.law_lookup.named_law import binding_laws
@@ -13,15 +14,41 @@ from agent.knowledge.law_lookup.source import LawSource
 from agent.knowledge.law_lookup.trace import LookupTrace
 
 
-def miss_message(query: str, address: Address, trace: LookupTrace, law: LawSource, example: str = "") -> str:
+def contents_message(address: Address, trace: LookupTrace, law: LawSource) -> str:
+    sign, plural = law.section_sign, law.section_plural
+    return "\n".join(
+        [
+            f"No {sign} was asked for, so this is the table of contents (an index, not evidence).",
+            territory_sentence(address, law),
+            f"Its {plural}:",
+            *trace.headings,
+            f"Ask for the text with provisions, e.g. provisions=['{sign} 1'].",
+        ]
+    )
+
+
+def _first_line(query: str, address: Address, trace: LookupTrace, law: LawSource) -> str:
+    name = law.wording.source
+    if trace.headings and address.has_section:
+        asked = ", ".join(f"{law.display_sign(each.kind)} {each.number}" for each in address.provisions)
+        when = f"on {trace.as_of}" if trace.as_of else "today"
+        return f"{named(address.law or query)} has no {asked} in force {when}."
+    return f"No {name} passage answered {query.strip()!r}." if query.strip() else f"No {name} passage was read."
+
+
+def miss_message(
+    query: str, address: Address, trace: LookupTrace, law: LawSource, example: str = "", words: str = ""
+) -> str:
     name = law.wording.source
     lines = [
-        f"No {name} passage answered {query.strip()!r}." if query.strip() else f"No {name} passage was read.",
+        _first_line(query, address, trace, law),
         f"Searched: {_searched(trace)}" + (f" in {name} application {trace.collection}." if trace.collection else "."),
         territory_sentence(address, law),
     ]
     lines.extend(_as_of_lines(trace, law))
     lines.extend(_candidate_lines(trace))
+    if len(words.split()) > 1:
+        lines.append(f"{name} matches a provision only when it holds every word of `query`: search for one word of it.")
     lines.extend(_headings_lines(trace, law))
     lines.append(_retry_line(address, trace, law, example))
     return "\n".join(lines)
@@ -38,6 +65,8 @@ def _searched(trace: LookupTrace) -> str:
 def _as_of_lines(trace: LookupTrace, law: LawSource) -> list[str]:
     if not trace.as_of:
         return []
+    if _undated_address(trace):
+        return [f"Asked for the version in force on {trace.as_of}. Today's text is not given in its place."]
     if trace.fetched:
         return [
             f"Asked for the version in force on {trace.as_of}: {len(trace.fetched)} {law.wording.source} version "
@@ -48,6 +77,10 @@ def _as_of_lines(trace: LookupTrace, law: LawSource) -> list[str]:
         f"was found ({trace.versions_dropped} hit(s) were versions of other days). Today's text is not given in "
         "its place; say the version of that day is not held."
     ]
+
+
+def _undated_address(trace: LookupTrace) -> bool:
+    return bool(trace.as_of) and any(each.origin == "address" and each.unavailable for each in trace.candidates)
 
 
 def _candidate_lines(trace: LookupTrace) -> list[str]:
@@ -72,20 +105,20 @@ def _headings_lines(trace: LookupTrace, law: LawSource) -> list[str]:
         return []
     return [
         "",
-        f"The document was read; no addressed {law.section_sign} was found. Its paragraphs (INDEX, not evidence):",
+        f"The document was read; no addressed {law.section_sign} was found. "
+        f"Its nearest {law.section_plural} (INDEX, not evidence):",
         *trace.headings,
     ]
 
 
 def _retry_line(address: Address, trace: LookupTrace, law: LawSource, example: str) -> str:
     wording = law.wording
+    if _undated_address(trace):
+        return f"Retry once with the name of the law, its {law.section_sign} and as_of='{trace.as_of}'."
     if not address.territory and law.lookup.territory is not None:
         return f"Retry once with jurisdiction='{wording.example_territory}' or the project's site."
     if trace.headings:
-        return (
-            f"Retry once with provisions naming a {law.section_sign} from the index, "
-            f"e.g. provisions=['{law.section_sign} 1']."
-        )
+        return f"Retry once with a {law.section_sign} the law has, or without `provisions` for the table of contents."
     if example:
         return f"Retry once: name the law, e.g. instrument='{example}'."
     if not example and fold(wording.example_territory) == fold(address.territory):

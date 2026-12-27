@@ -29,7 +29,7 @@ describe('the meta-tools the in-product agent reads', () => {
   })
 
   it('send the agent past search to its own tools, and keep "Start here" for external clients', () => {
-    const [own, external] = CREDENTIALS.map((credential) => metaToolsFor({ credential })['search-operations'].description)
+    const [own, external] = CREDENTIALS.map((credential) => metaToolsFor({ credential })['search-operations']!.description)
     expect(own).toContain("your own tools' work")
     expect(own).toContain('BIM checks')
     expect(own).not.toMatch(/Start here|building-law|BIM models\)/)
@@ -38,7 +38,7 @@ describe('the meta-tools the in-product agent reads', () => {
 
   it('offer every caller the office door’s domains, never the operator console', () => {
     const domainsOf = (credential: (typeof CREDENTIALS)[number]) =>
-      (metaToolsFor({ credential })['search-operations'].inputSchema as { properties: { domain: { enum: string[] } } }).properties.domain.enum
+      (metaToolsFor({ credential })['search-operations']!.inputSchema as { properties: { domain: { enum: string[] } } }).properties.domain.enum
     for (const credential of CREDENTIALS) {
       expect(domainsOf(credential)).toEqual(AGENT_DOMAINS.filter((domain) => domain !== 'platform'))
     }

@@ -5,6 +5,7 @@ import {
   type ProfileAlternative,
   type ProfileEvidence,
 } from '@/lib/project-profile/evidence-schema'
+import { encodePointerSegment } from '@/lib/project-profile/json-pointer'
 import type {
   ProjectAssumption,
   ProjectFact,
@@ -93,10 +94,6 @@ export function suggestedAssumption(
   }
 }
 
-export function pointerSegment(key: string): string {
-  return key.replaceAll('~', '~0').replaceAll('/', '~1')
-}
-
 function tidy<T extends { evidence?: ProfileEvidence[]; alternatives?: ProfileAlternative[] }>(entry: T): T {
   const next = { ...entry }
   if (next.alternatives && next.alternatives.length === 0) delete next.alternatives
@@ -110,7 +107,7 @@ export function patchForKeys(
 ): ProjectProfilePatchOperation[] {
   const operations: ProjectProfilePatchOperation[] = []
   for (const key of new Set(keys)) {
-    const segment = pointerSegment(key)
+    const segment = encodePointerSegment(key)
     operations.push(...entryOperation(`/facts/${segment}`, before.facts[key], after.facts[key]))
     operations.push(...entryOperation(`/assumptions/${segment}`, before.assumptions[key], after.assumptions[key]))
   }

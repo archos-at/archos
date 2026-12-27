@@ -39,10 +39,10 @@ export function FileCardSkeleton() {
       <FileTileMedia className="h-[124px]">
         <Skeleton className="absolute inset-0 h-full w-full rounded-none" />
       </FileTileMedia>
-      <div className="pt-3">
+      <div className="flex h-[30px] items-center pt-2.5">
         <Skeleton className="h-3.5 w-3/4" />
       </div>
-      <FileTileFooter>
+      <FileTileFooter className="h-[18px] pt-0.5">
         <Skeleton className="h-3 w-24" />
       </FileTileFooter>
     </TileShell>

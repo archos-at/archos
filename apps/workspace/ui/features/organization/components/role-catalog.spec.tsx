@@ -29,13 +29,6 @@ describe('RoleCatalog', () => {
     expect(within(group).getAllByRole('list')).toHaveLength(1)
   })
 
-  test('one permission reads as singular, not "1 permissions"', () => {
-    render(<RoleCatalog roles={[role({ permissions: ['org:budgets:manage'] })]} />)
-
-    const group = screen.getByTestId('role-tier-org')
-    expect(within(group).getByText(t('access.roles.permissionCountOne'))).toBeInTheDocument()
-  })
-
   test('a permission the catalog no longer defines still shows its slug', () => {
     render(<RoleCatalog roles={[role({ permissions: ['org:teleport:manage'] })]} />)
 

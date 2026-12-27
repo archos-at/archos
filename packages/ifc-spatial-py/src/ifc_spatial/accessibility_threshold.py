@@ -67,7 +67,8 @@ def threshold_height(model: SpatialModel, door_global_id: str) -> Answer[dict[st
         return _one_sided(model, subject, method, sides)
 
     step = abs(float(known[0]["level"]) - float(known[1]["level"]))
-    finishes = _floor_finishes(model)
+    in_file = _floor_finishes(model)
+    finishes = [finish for side in known if (finish := _finish_under(side, in_file)) is not None]
     declared_lining = _lining_thresholds(model, subject)
 
     drift = [
@@ -82,7 +83,7 @@ def threshold_height(model: SpatialModel, door_global_id: str) -> Answer[dict[st
         "threshold": round(step, 4),
         "thresholdMm": round(step * 1000.0, 1),
         "sides": sides,
-        "basis": "Fertigfußboden" if finishes else "Rohbau (Raumkörper bzw. Rohdecke)",
+        "basis": _basis(len(finishes), len(known)),
         "floorFinishes": finishes,
         "declared": declared_lining,
     }
@@ -93,20 +94,7 @@ def threshold_height(model: SpatialModel, door_global_id: str) -> Answer[dict[st
         "ist von 0 mm NICHT zu unterscheiden. Ein Nachweis im Millimeterbereich lässt sich aus einem "
         "tessellierten Export grundsätzlich nicht führen — dafür ist der Detailschnitt zuständig."
     )
-    if not finishes:
-        caveat += (
-            " Diese Datei enthält keinen Fußbodenaufbau (kein IfcCovering mit PredefinedType FLOORING). "
-            "Gemessen ist damit der ROHBAU — die Unterkante der Raumkörper bzw. die Oberkante der Rohdecken. "
-            "Über die Höhe des FERTIGEN Fußbodens sagt dieses Maß nichts: Estrich, Belag und Türdichtung "
-            "erzeugen die Schwelle und stehen nicht in der Datei. Abhilfe: den Fußbodenaufbau als "
-            "IfcCovering (FLOORING) mitexportieren."
-        )
-    else:
-        caveat += (
-            f" Diese Datei enthält {len(finishes)} Bodenbelag/Bodenbeläge als IfcCovering (FLOORING). Die hier "
-            "gemeldeten Niveaus stammen trotzdem aus den Raumkörpern bzw. den Bauteilen unter ihnen — ob der "
-            "Belag über oder unter der Raumunterkante liegt, ist Konvention des Exports und nicht prüfbar."
-        )
+    caveat += _finish_caveat(len(in_file), len(finishes), len(known))
     if drift:
         caveat += (
             " Raumkörper und darunterliegendes Bauteil liegen auf mindestens einer Seite nicht auf gleicher "
@@ -154,6 +142,39 @@ def _one_sided(model: SpatialModel, subject: Any, method: str, sides: list[dict[
             elements=[subject.GlobalId],
         ),
     )
+
+
+def _basis(finished: int, sides: int) -> str:
+    if finished == sides:
+        return "Fertigfußboden"
+    if finished:
+        return "auf einer Seite Fertigfußboden, auf der anderen Rohbau (Raumkörper bzw. Rohdecke)"
+    return "Rohbau (Raumkörper bzw. Rohdecke)"
+
+
+def _finish_caveat(in_file: int, finished: int, sides: int) -> str:
+    if not in_file:
+        return (
+            " Diese Datei enthält keinen Fußbodenaufbau (kein IfcCovering mit PredefinedType FLOORING). "
+            "Gemessen ist damit der ROHBAU — die Unterkante der Raumkörper bzw. die Oberkante der Rohdecken. "
+            "Über die Höhe des FERTIGEN Fußbodens sagt dieses Maß nichts: Estrich, Belag und Türdichtung "
+            "erzeugen die Schwelle und stehen nicht in der Datei. Abhilfe: den Fußbodenaufbau als "
+            "IfcCovering (FLOORING) mitexportieren."
+        )
+    if finished < sides:
+        return (
+            f" Diese Datei enthält {in_file} Bodenbelag/Bodenbeläge als IfcCovering (FLOORING). Die hier "
+            "gemeldeten Niveaus stammen trotzdem aus den Raumkörpern bzw. den Bauteilen unter ihnen — ob der "
+            "Belag über oder unter der Raumunterkante liegt, ist Konvention des Exports und nicht prüfbar."
+        )
+    return ""
+
+
+def _finish_under(side: dict[str, Any], finishes: list[dict[str, Any]]) -> dict[str, Any] | None:
+    surface = side["surface"]
+    if surface is None or abs(float(surface["gap"] or 0.0)) > COORDINATE_TOLERANCE:
+        return None
+    return next((finish for finish in finishes if finish["globalId"] == surface["globalId"]), None)
 
 
 def _floor_finishes(model: SpatialModel) -> list[dict[str, Any]]:

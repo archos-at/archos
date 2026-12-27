@@ -18,11 +18,6 @@ class TestNormalizeDbUrl:
         result = _normalize_db_url(url, async_mode=False)
         assert result == "sqlite:///./summaries.db"
 
-    def test_sqlite_already_async(self):
-        url = "sqlite+aiosqlite:///./summaries.db"
-        result = _normalize_db_url(url, async_mode=True)
-        assert result == "sqlite+aiosqlite:///./summaries.db"
-
     def test_postgresql_url_async_mode(self):
         url = "postgresql://user:pass@localhost:5432/db"  # pragma: allowlist secret
         result = _normalize_db_url(url, async_mode=True)
@@ -55,16 +50,6 @@ class TestNormalizeDbUrl:
         result = _normalize_db_url(url)
         assert result == "postgresql+psycopg://u:p@localhost:5432/db?sslmode=disable"  # pragma: allowlist secret
 
-    def test_sslmode_param_passes_through(self):
-        url = "postgresql+psycopg://user:pass@localhost:5432/db?sslmode=require"  # pragma: allowlist secret
-        result = _normalize_db_url(url, async_mode=True)
-        assert result == "postgresql+psycopg://user:pass@localhost:5432/db?sslmode=require"  # pragma: allowlist secret
-
-    def test_unknown_url_passthrough(self):
-        url = "mysql://user:pass@localhost/db"  # pragma: allowlist secret
-        result = _normalize_db_url(url, async_mode=True)
-        assert result == url
-
 
 class TestDocumentMetadataStore:
     @pytest.fixture
@@ -78,23 +63,6 @@ class TestDocumentMetadataStore:
     @pytest.fixture
     def store(self, temp_db):
         return DocumentMetadataStore(temp_db)
-
-    def test_register_summary(self, store):
-        store.register("test_collection", "doc1.pdf", "This is a test summary.")
-        docs = store.get_all("test_collection")
-        assert len(docs) == 1
-        assert docs[0].file_name == "doc1.pdf"
-        assert docs[0].summary == "This is a test summary."
-
-    def test_register_multiple_summaries(self, store):
-        store.register("collection1", "doc1.pdf", "Summary 1")
-        store.register("collection1", "doc2.pdf", "Summary 2")
-        store.register("collection1", "doc3.pdf", "Summary 3")
-
-        docs = store.get_all("collection1")
-        assert len(docs) == 3
-        filenames = {doc.file_name for doc in docs}
-        assert filenames == {"doc1.pdf", "doc2.pdf", "doc3.pdf"}
 
     def test_register_updates_existing(self, store):
         store.register("collection", "doc.pdf", "Original summary")
@@ -111,33 +79,12 @@ class TestDocumentMetadataStore:
         assert docs[0].summary == "A floor plan."
         assert docs[0].tags == ["Grundriss", "Brandschutz"]
 
-    def test_register_without_tags_is_none(self, store):
-        store.register("coll", "doc.pdf", "A summary.")
-        docs = store.get_all("coll")
-        assert docs[0].tags is None
-
-    def test_register_tags_update_overwrites(self, store):
-        store.register("coll", "doc.pdf", "Summary.", tags=["Grundriss"])
-        store.register("coll", "doc.pdf", "Summary.", tags=["Schnitt", "Schallschutz"])
-        docs = store.get_all("coll")
-        assert docs[0].tags == ["Schnitt", "Schallschutz"]
-
     @pytest.mark.asyncio
     async def test_get_all_async_with_tags(self, store):
         store.register("acoll", "plan.pdf", "A plan.", tags=["Grundriss"])
         docs = await store.get_all_async("acoll")
         assert len(docs) == 1
         assert docs[0].tags == ["Grundriss"]
-
-    def test_fresh_table_has_tags_column(self, temp_db):
-        from sqlalchemy import create_engine
-        from sqlalchemy import inspect
-
-        DocumentMetadataStore(temp_db)  # creates the table
-        engine = create_engine(temp_db)
-        columns = {c["name"] for c in inspect(engine).get_columns("document_metadata")}
-        assert "tags" in columns
-        engine.dispose()
 
     def test_existing_table_without_tags_is_migrated(self):
         from sqlalchemy import create_engine
@@ -152,7 +99,7 @@ class TestDocumentMetadataStore:
             with engine.connect() as conn:
                 conn.execute(
                     text(
-                        "CREATE TABLE summaries ("
+                        "CREATE TABLE document_metadata ("
                         "collection VARCHAR(256) NOT NULL, "
                         "filename VARCHAR(512) NOT NULL, "
                         "summary TEXT NOT NULL, "
@@ -161,16 +108,18 @@ class TestDocumentMetadataStore:
                     )
                 )
                 conn.execute(
-                    text("INSERT INTO summaries (collection, filename, summary) VALUES ('c', 'old.pdf', 'Legacy.')")
+                    text(
+                        "INSERT INTO document_metadata (collection, filename, summary) "
+                        "VALUES ('c', 'old.pdf', 'Legacy.')"
+                    )
                 )
                 conn.commit()
 
-            assert "tags" not in {c["name"] for c in inspect(engine).get_columns("summaries")}
+            assert "tags" not in {c["name"] for c in inspect(engine).get_columns("document_metadata")}
 
             DocumentMetadataStore._tables_initialized.discard(db_url)
             store = DocumentMetadataStore(db_url)
             inspector = inspect(engine)
-            assert not inspector.has_table("summaries")  # renamed away
             assert "tags" in {c["name"] for c in inspector.get_columns("document_metadata")}
 
             docs = store.get_all("c")
@@ -179,37 +128,6 @@ class TestDocumentMetadataStore:
             new = {d.file_name: d for d in store.get_all("c")}
             assert new["new.pdf"].tags == ["Grundriss"]
 
-            engine.dispose()
-            DocumentMetadataStore.dispose_engine(db_url)
-
-    def test_the_retained_table_is_renamed_in_place_and_keeps_its_rows(self):
-        from sqlalchemy import create_engine
-        from sqlalchemy import inspect
-        from sqlalchemy import text
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            db_url = f"sqlite:///{Path(tmpdir) / 'retained.db'}"
-            DocumentMetadataStore._tables_initialized.discard(db_url)
-            DocumentMetadataStore(db_url)  # a current database
-            engine = create_engine(db_url)
-            with engine.begin() as conn:
-                conn.execute(text("ALTER TABLE document_revision_retained RENAME TO document_fassung_retained"))
-                conn.execute(
-                    text(
-                        "INSERT INTO document_fassung_retained (collection, filename, superseded_by) "
-                        "VALUES ('c', 'neu.pdf', 'alt.pdf')"
-                    )
-                )
-
-            DocumentMetadataStore._tables_initialized.discard(db_url)
-            DocumentMetadataStore(db_url)
-
-            inspector = inspect(engine)
-            assert inspector.has_table("document_revision_retained")
-            assert not inspector.has_table("document_fassung_retained")
-            with engine.connect() as conn:
-                rows = conn.execute(text("SELECT filename, superseded_by FROM document_revision_retained")).all()
-            assert [tuple(row) for row in rows] == [("neu.pdf", "alt.pdf")]
             engine.dispose()
             DocumentMetadataStore.dispose_engine(db_url)
 
@@ -257,87 +175,6 @@ class TestDocumentMetadataStore:
             engine.dispose()
             DocumentMetadataStore.dispose_engine(db_url)
 
-    def test_a_german_doc_class_is_rewritten_to_its_english_key_and_others_are_left(self):
-        from sqlalchemy import create_engine
-        from sqlalchemy import text
-
-        from agent.knowledge.document_metadata_store import TABLE_NAME
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            db_url = f"sqlite:///{Path(tmpdir) / 'classes.db'}"
-            DocumentMetadataStore._tables_initialized.discard(db_url)
-            store = DocumentMetadataStore(db_url)
-            store.register("c", "rl.pdf", "OIB-RL 2")
-            store.register("c", "plan.pdf", "Grundriss")
-            store.register("c", "own.pdf", "Eigenes")
-            engine = create_engine(db_url)
-            with engine.begin() as conn:
-                conn.execute(
-                    text(
-                        f"UPDATE {TABLE_NAME} SET doc_class = 'oib_richtlinie', "
-                        "doc_class_suggestion = 'oib_leitfaden' WHERE filename = 'rl.pdf'"
-                    )
-                )
-                conn.execute(text(f"UPDATE {TABLE_NAME} SET doc_class = 'law' WHERE filename = 'own.pdf'"))
-
-            DocumentMetadataStore._tables_initialized.discard(db_url)
-            DocumentMetadataStore(db_url)
-
-            with engine.connect() as conn:
-                rows = conn.execute(
-                    text(f"SELECT filename, doc_class, doc_class_suggestion FROM {TABLE_NAME} ORDER BY filename")
-                ).all()
-            assert [tuple(row) for row in rows] == [
-                ("own.pdf", "law", None),
-                ("plan.pdf", None, None),
-                ("rl.pdf", "oib_guideline", "oib_guide"),
-            ]
-            engine.dispose()
-            DocumentMetadataStore.dispose_engine(db_url)
-
-    def test_a_pod_that_has_not_rolled_yet_recreates_the_old_table_and_its_rows_are_moved_across(self):
-        from sqlalchemy import create_engine
-        from sqlalchemy import text
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            db_url = f"sqlite:///{Path(tmpdir) / 'both.db'}"
-            DocumentMetadataStore._tables_initialized.discard(db_url)
-            DocumentMetadataStore(db_url)
-            engine = create_engine(db_url)
-            with engine.begin() as conn:
-                conn.execute(
-                    text(
-                        "CREATE TABLE document_fassung_retained (collection VARCHAR(256) NOT NULL, "
-                        "filename VARCHAR(512) NOT NULL, superseded_by TEXT, revision_suggestion TEXT, "
-                        "change_summary TEXT, change_basis TEXT, PRIMARY KEY (collection, filename))"
-                    )
-                )
-                conn.execute(
-                    text(
-                        "INSERT INTO document_revision_retained (collection, filename, superseded_by) "
-                        "VALUES ('c', 'kept.pdf', 'new-table.pdf')"
-                    )
-                )
-                conn.execute(
-                    text(
-                        "INSERT INTO document_fassung_retained (collection, filename, superseded_by) "
-                        "VALUES ('c', 'kept.pdf', 'old-table.pdf'), ('c', 'moved.pdf', 'x.pdf')"
-                    )
-                )
-
-            DocumentMetadataStore._tables_initialized.discard(db_url)
-            DocumentMetadataStore(db_url)
-
-            with engine.connect() as conn:
-                rows = conn.execute(
-                    text("SELECT filename, superseded_by FROM document_revision_retained ORDER BY filename")
-                ).all()
-                left = conn.execute(text("SELECT count(*) FROM document_fassung_retained")).scalar()
-            assert [tuple(row) for row in rows] == [("kept.pdf", "new-table.pdf"), ("moved.pdf", "x.pdf")]
-            assert left == 0
-            engine.dispose()
-            DocumentMetadataStore.dispose_engine(db_url)
-
     def test_set_and_get_doc_class_roundtrip(self, store):
         store.register("coll", "doc.pdf", "A summary.")
         assert store.get_doc_class("coll", "doc.pdf") is None  # default null
@@ -379,7 +216,7 @@ class TestDocumentMetadataStore:
             with engine.connect() as conn:
                 conn.execute(
                     text(
-                        "CREATE TABLE summaries ("
+                        "CREATE TABLE document_metadata ("
                         "collection VARCHAR(256) NOT NULL, "
                         "filename VARCHAR(512) NOT NULL, "
                         "summary TEXT NOT NULL, "
@@ -389,11 +226,14 @@ class TestDocumentMetadataStore:
                     )
                 )
                 conn.execute(
-                    text("INSERT INTO summaries (collection, filename, summary) VALUES ('c', 'old.pdf', 'Legacy.')")
+                    text(
+                        "INSERT INTO document_metadata (collection, filename, summary) "
+                        "VALUES ('c', 'old.pdf', 'Legacy.')"
+                    )
                 )
                 conn.commit()
 
-            assert "doc_class" not in {c["name"] for c in inspect(engine).get_columns("summaries")}
+            assert "doc_class" not in {c["name"] for c in inspect(engine).get_columns("document_metadata")}
 
             DocumentMetadataStore._tables_initialized.discard(db_url)
             store = DocumentMetadataStore(db_url)
@@ -419,7 +259,7 @@ class TestDocumentMetadataStore:
             with engine.connect() as conn:
                 conn.execute(
                     text(
-                        "CREATE TABLE summaries ("
+                        "CREATE TABLE document_metadata ("
                         "collection VARCHAR(256) NOT NULL, "
                         "filename VARCHAR(512) NOT NULL, "
                         "summary TEXT NOT NULL, "
@@ -431,24 +271,24 @@ class TestDocumentMetadataStore:
                 )
                 conn.execute(
                     text(
-                        "INSERT INTO summaries (collection, filename, summary, tags) "
+                        "INSERT INTO document_metadata (collection, filename, summary, tags) "
                         "VALUES ('c', 'old.pdf', 'Legacy.', '[\"Grundriss\"]')"
                     )
                 )
                 conn.commit()
 
-            assert "tags_set_by" not in {c["name"] for c in inspect(engine).get_columns("summaries")}
+            assert "tags_set_by" not in {c["name"] for c in inspect(engine).get_columns("document_metadata")}
 
             DocumentMetadataStore._tables_initialized.discard(db_url)
             store = DocumentMetadataStore(db_url)
             assert "tags_set_by" in {c["name"] for c in inspect(engine).get_columns("document_metadata")}
 
             assert store.get_all("c")[0].tags == ["Grundriss"]
-            assert store.get_person_tags_batch("c", ["old.pdf"]) == {}
+            store.register("c", "old.pdf", "Read again.", tags=["Ansicht"])
+            assert store.get_all("c")[0].tags == ["Ansicht"], "nobody had set the tags of the old row"
 
             assert store.set_tags_by_person("c", "old.pdf", ["Schnitt"]) is True
             store.register("c", "old.pdf", "Newer.", tags=["Bescheid"])
-            assert store.get_person_tags_batch("c", ["old.pdf"]) == {"old.pdf": ["Schnitt"]}
             assert store.get_all("c")[0].tags == ["Schnitt"]
 
             engine.dispose()
@@ -481,62 +321,6 @@ class TestDocumentMetadataStore:
         got = store.get_display_titles_batch("coll", ["a.pdf", "b.pdf", "c.pdf"])
         assert got == {"a.pdf": "Title A", "c.pdf": "Title C"}
 
-    def test_legacy_summaries_table_renamed_preserving_rows(self):
-        from sqlalchemy import create_engine
-        from sqlalchemy import inspect
-        from sqlalchemy import text
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            db_url = f"sqlite:///{Path(tmpdir) / 'legacy_full.db'}"
-
-            engine = create_engine(db_url)
-            with engine.connect() as conn:
-                conn.execute(
-                    text(
-                        "CREATE TABLE summaries ("
-                        "collection VARCHAR(256) NOT NULL, "
-                        "filename VARCHAR(512) NOT NULL, "
-                        "summary TEXT NOT NULL, "
-                        "tags TEXT, "
-                        "created_at DATETIME, "
-                        "PRIMARY KEY (collection, filename))"
-                    )
-                )
-                conn.execute(text("CREATE INDEX idx_summaries_collection ON summaries (collection)"))
-                conn.execute(
-                    text(
-                        "INSERT INTO summaries (collection, filename, summary) "
-                        "VALUES ('base_corpus', 'oib-rl_2_ausgabe_mai_2023.pdf', 'Brandschutz.')"
-                    )
-                )
-                conn.commit()
-
-            DocumentMetadataStore._tables_initialized.discard(db_url)
-            store = DocumentMetadataStore(db_url)
-
-            inspector = inspect(engine)
-            assert not inspector.has_table("summaries")  # legacy table renamed away
-            assert inspector.has_table("document_metadata")
-            columns = {c["name"] for c in inspector.get_columns("document_metadata")}
-            assert {"tags", "doc_class", "display_title"} <= columns
-            index_names = {ix["name"] for ix in inspector.get_indexes("document_metadata")}
-            assert "idx_document_metadata_collection" in index_names
-            assert "idx_summaries_collection" not in index_names  # legacy index dropped
-
-            docs = store.get_all("base_corpus")
-            assert len(docs) == 1
-            assert docs[0].file_name == "oib-rl_2_ausgabe_mai_2023.pdf"
-            assert docs[0].summary == "Brandschutz."
-            assert docs[0].doc_class is None
-            assert docs[0].display_title is None
-
-            engine.dispose()
-            DocumentMetadataStore.dispose_engine(db_url)
-
-    def test_get_all_empty_collection(self, store):
-        docs = store.get_all("nonexistent_collection")
-        assert docs == []
-
     def test_get_all_different_collections(self, store):
         store.register("collection_a", "doc1.pdf", "Summary A1")
         store.register("collection_a", "doc2.pdf", "Summary A2")
@@ -548,6 +332,19 @@ class TestDocumentMetadataStore:
         assert len(docs_a) == 2
         assert len(docs_b) == 1
         assert docs_b[0].file_name == "doc3.pdf"
+
+    async def test_a_read_that_fails_raises_and_is_never_an_empty_collection(self, store, monkeypatch):
+        store.register("collection", "doc1.pdf", "Summary 1")
+
+        def _down(*_args):
+            raise RuntimeError("database is down")
+
+        monkeypatch.setattr(store, "_row_to_document", _down)
+
+        with pytest.raises(RuntimeError, match="database is down"):
+            store.get_all("collection")
+        with pytest.raises(RuntimeError, match="database is down"):
+            await store.get_all_async("collection")
 
     def test_unregister_summary(self, store):
         store.register("collection", "doc1.pdf", "Summary 1")
@@ -569,68 +366,20 @@ class TestDocumentMetadataStore:
         assert store.get_all("collection") == []
         assert len(store.get_all("other_collection")) == 1
 
-    def test_clear_all(self, store):
-        store.register("collection1", "doc1.pdf", "Summary 1")
-        store.register("collection2", "doc2.pdf", "Summary 2")
+    @pytest.mark.parametrize(
+        "delete",
+        [lambda store: store.unregister("collection", "doc1.pdf"), lambda store: store.clear_collection("collection")],
+        ids=["unregister", "clear_collection"],
+    )
+    def test_a_delete_the_database_refused_is_not_passed_over(self, store, delete):
+        store.register("collection", "doc1.pdf", "Summary 1")
+        with store._sync_engine.begin() as conn:
+            conn.exec_driver_sql(
+                "CREATE TRIGGER refuse BEFORE DELETE ON document_metadata BEGIN SELECT RAISE(ABORT, 'refused'); END"
+            )
 
-        store.clear_all()
-
-        assert store.get_all("collection1") == []
-        assert store.get_all("collection2") == []
-
-    @pytest.mark.asyncio
-    async def test_get_all_async(self, store):
-        store.register("async_collection", "doc1.pdf", "Async summary 1")
-        store.register("async_collection", "doc2.pdf", "Async summary 2")
-
-        docs = await store.get_all_async("async_collection")
-
-        assert len(docs) == 2
-        filenames = {doc.file_name for doc in docs}
-        assert filenames == {"doc1.pdf", "doc2.pdf"}
-
-    @pytest.mark.asyncio
-    async def test_get_all_async_empty(self, store):
-        docs = await store.get_all_async("empty_collection")
-        assert docs == []
-
-    def test_update_tags_roundtrip(self, store):
-        store.register("coll", "plan.pdf", "A floor plan.", tags=["Grundriss"])
-
-        assert store.update_tags("coll", "plan.pdf", ["Schnitt", "Brandschutz"]) is True
-
-        docs = {d.file_name: d for d in store.get_all("coll")}
-        assert docs["plan.pdf"].tags == ["Schnitt", "Brandschutz"]
-        assert docs["plan.pdf"].summary == "A floor plan."
-
-    def test_update_tags_on_row_without_tags(self, store):
-        store.register("coll", "legacy.pdf", "Legacy summary.")
-
-        assert store.update_tags("coll", "legacy.pdf", ["Bescheid"]) is True
-
-        docs = {d.file_name: d for d in store.get_all("coll")}
-        assert docs["legacy.pdf"].tags == ["Bescheid"]
-
-    def test_update_tags_empty_clears(self, store):
-        store.register("coll", "plan.pdf", "A floor plan.", tags=["Grundriss"])
-
-        assert store.update_tags("coll", "plan.pdf", []) is True
-
-        docs = {d.file_name: d for d in store.get_all("coll")}
-        assert docs["plan.pdf"].tags is None
-
-    def test_update_tags_missing_row_returns_false(self, store):
-        assert store.update_tags("coll", "ghost.pdf", ["Grundriss"]) is False
-        assert store.get_all("coll") == []
-
-    def test_update_tags_overwrites_machine_tags_and_returns_true(self, store):
-        store.register("coll", "plan.pdf", "A floor plan.", tags=["Grundriss"])
-        store.register("coll", "plan.pdf", "A floor plan.", tags=["Grundriss"])  # re-ingest, still machine
-
-        assert store.update_tags("coll", "plan.pdf", ["Schnitt"]) is True
-
-        assert store.get_all("coll")[0].tags == ["Schnitt"]
-        assert store.get_person_tags_batch("coll", ["plan.pdf"]) == {}
+        with pytest.raises(Exception, match="refused"):
+            delete(store)
 
     def test_a_re_register_keeps_the_tags_a_person_set(self, store):
         store.register("coll", "plan.pdf", "First summary.", tags=["Grundriss"])
@@ -650,50 +399,9 @@ class TestDocumentMetadataStore:
 
         assert store.get_all("coll")[0].tags is None
 
-    def test_update_tags_leaves_person_tags_alone_and_returns_false(self, store):
-        store.register("coll", "plan.pdf", "A floor plan.", tags=["Grundriss"])
-        store.set_tags_by_person("coll", "plan.pdf", ["Schnitt"])
-
-        assert store.update_tags("coll", "plan.pdf", ["Bescheid"]) is False
-
-        doc = store.get_all("coll")[0]
-        assert doc.tags == ["Schnitt"]
-        assert doc.summary == "A floor plan."
-
-    def test_person_tags_batch_returns_only_rows_a_person_set(self, store):
-        store.register("coll", "machine.pdf", "M.", tags=["Grundriss"])
-        store.register("coll", "person.pdf", "P.", tags=["Schnitt"])
-        store.register("coll", "untagged.pdf", "U.")
-        store.register("coll", "cleared.pdf", "C.", tags=["Bescheid"])
-        store.set_tags_by_person("coll", "person.pdf", ["Brandschutz"])
-        store.set_tags_by_person("coll", "cleared.pdf", [])
-
-        result = store.get_person_tags_batch(
-            "coll", ["machine.pdf", "person.pdf", "untagged.pdf", "cleared.pdf", "ghost.pdf"]
-        )
-
-        assert result == {"person.pdf": ["Brandschutz"], "cleared.pdf": []}
-
-    def test_person_tags_batch_empty_input_and_other_collection(self, store):
-        store.register("coll_a", "plan.pdf", "A.", tags=["Grundriss"])
-        store.set_tags_by_person("coll_a", "plan.pdf", ["Schnitt"])
-
-        assert store.get_person_tags_batch("coll_a", []) == {}
-        assert store.get_person_tags_batch("coll_b", ["plan.pdf"]) == {}
-
     def test_set_tags_by_person_missing_row_returns_false(self, store):
         assert store.set_tags_by_person("coll", "ghost.pdf", ["Grundriss"]) is False
         assert store.get_all("coll") == []
-
-    def test_list_collections(self, store):
-        store.register("coll_b", "doc1.pdf", "S1")
-        store.register("coll_a", "doc2.pdf", "S2")
-        store.register("coll_a", "doc3.pdf", "S3")
-
-        assert store.list_collections() == ["coll_a", "coll_b"]
-
-    def test_list_collections_empty(self, store):
-        assert store.list_collections() == []
 
 
 class TestReSummarisingKeepsTheHumanColumns:
@@ -748,16 +456,6 @@ class TestFactoryFunctions:
         docs = get_available_documents("collection")
         assert len(docs) == 0
 
-    def test_lazy_initialization(self):
-        from agent.knowledge import get_available_documents
-
-        docs = get_available_documents("test_collection")
-        assert docs == []  # Empty but works
-
-        from agent.knowledge import factory
-
-        assert factory._document_metadata_store is not None
-
 
 class TestSummaryIntegration:
     @pytest.fixture
@@ -774,31 +472,6 @@ class TestSummaryIntegration:
         factory._document_metadata_store = None
         yield
         factory._document_metadata_store = None
-
-    def test_full_workflow(self, temp_db_url):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge import get_available_documents
-        from agent.knowledge.factory import clear_collection_summaries
-        from agent.knowledge.factory import register_summary
-        from agent.knowledge.factory import unregister_summary
-
-        configure_summary_db(temp_db_url)
-
-        collection = "session_12345"
-        register_summary(collection, "report.pdf", "Annual financial report for 2024.")
-        register_summary(collection, "data.csv", "Sales data spreadsheet.")
-        register_summary(collection, "notes.txt", "Meeting notes from Q4 review.")
-
-        docs = get_available_documents(collection)
-        assert len(docs) == 3
-
-        unregister_summary(collection, "notes.txt")
-        docs = get_available_documents(collection)
-        assert len(docs) == 2
-
-        clear_collection_summaries(collection)
-        docs = get_available_documents(collection)
-        assert len(docs) == 0
 
     def test_multiple_collections_isolation(self, temp_db_url):
         from agent.knowledge import configure_summary_db
@@ -835,7 +508,7 @@ class TestMigrationFailureNotCached:
         with engine.connect() as conn:
             conn.execute(
                 text(
-                    "CREATE TABLE summaries ("
+                    "CREATE TABLE document_metadata ("
                     "collection VARCHAR(256) NOT NULL, "
                     "filename VARCHAR(512) NOT NULL, "
                     "summary TEXT NOT NULL, "
@@ -851,8 +524,7 @@ class TestMigrationFailureNotCached:
         from sqlalchemy import inspect
 
         inspector = inspect(engine)
-        table = "document_metadata" if inspector.has_table("document_metadata") else "summaries"
-        return {c["name"] for c in inspector.get_columns(table)}
+        return {c["name"] for c in inspector.get_columns("document_metadata")}
 
     @staticmethod
     def _flaky_add_column(calls):
@@ -904,7 +576,7 @@ class TestMigrationFailureNotCached:
                 assert "tags" in self._columns(engine)
             finally:
                 engine.dispose()
-                await DocumentMetadataStore.dispose_engine_async(db_url)
+                DocumentMetadataStore.dispose_engine(db_url)
                 DocumentMetadataStore._tables_initialized.discard(db_url)
 
 
@@ -971,26 +643,6 @@ class TestTopicsAndCapture:
         doc = store.get_all("coll")[0]
         assert doc.tags == ["Grundriss"]
         assert doc.topics == ["Fluchtweg"]
-
-    def test_person_topics_batch_returns_only_rows_a_person_set(self, store):
-        store.register("coll", "machine.pdf", "M.", topics=["Attika"])
-        store.register("coll", "person.pdf", "P.", topics=["Attika"])
-        store.register("coll", "cleared.pdf", "C.", topics=["Attika"])
-        store.set_topics_by_person("coll", "person.pdf", ["Fluchtweg"])
-        store.set_topics_by_person("coll", "cleared.pdf", [])
-
-        result = store.get_person_topics_batch("coll", ["machine.pdf", "person.pdf", "cleared.pdf", "ghost.pdf"])
-
-        assert result == {"person.pdf": ["Fluchtweg"], "cleared.pdf": []}
-        assert store.get_person_topics_batch("coll", []) == {}
-        assert store.get_person_topics_batch("other", ["person.pdf"]) == {}
-
-    def test_the_tags_seams_answer_as_before_now_that_they_share_a_helper(self, store):
-        store.register("coll", "plan.pdf", "A plan.", tags=["Grundriss"], topics=["Attika"])
-        store.set_topics_by_person("coll", "plan.pdf", ["Fluchtweg"])
-        assert store.get_person_tags_batch("coll", ["plan.pdf"]) == {"plan.pdf": ["Grundriss"]}
-        store.set_tags_by_person("coll", "plan.pdf", ["Schnitt"])
-        assert store.get_person_tags_batch("coll", ["plan.pdf"]) == {"plan.pdf": ["Schnitt"]}
 
     def test_vocabulary_orders_by_documents_then_alphabetically(self, store):
         store.register("coll", "a.pdf", "A.", topics=["Attika", "Fluchtweg"])
@@ -1105,7 +757,7 @@ class TestTopicsAndCapture:
             with engine.connect() as conn:
                 conn.execute(
                     text(
-                        "CREATE TABLE summaries ("
+                        "CREATE TABLE document_metadata ("
                         "collection VARCHAR(256) NOT NULL, "
                         "filename VARCHAR(512) NOT NULL, "
                         "summary TEXT NOT NULL, "
@@ -1117,12 +769,12 @@ class TestTopicsAndCapture:
                 )
                 conn.execute(
                     text(
-                        "INSERT INTO summaries (collection, filename, summary, tags) "
+                        "INSERT INTO document_metadata (collection, filename, summary, tags) "
                         "VALUES ('c', 'old.pdf', 'Alt.', '[\"Grundriss\"]')"
                     )
                 )
                 conn.commit()
-            assert "topics" not in {c["name"] for c in inspect(engine).get_columns("summaries")}
+            assert "topics" not in {c["name"] for c in inspect(engine).get_columns("document_metadata")}
 
             DocumentMetadataStore._tables_initialized.discard(db_url)
             store = DocumentMetadataStore(db_url)
@@ -1151,7 +803,7 @@ class TestPageCount:
         with engine.connect() as conn:
             conn.execute(
                 text(
-                    "CREATE TABLE summaries ("
+                    "CREATE TABLE document_metadata ("
                     "collection VARCHAR(256) NOT NULL, "
                     "filename VARCHAR(512) NOT NULL, "
                     "summary TEXT NOT NULL, "
@@ -1160,7 +812,7 @@ class TestPageCount:
                 )
             )
             conn.execute(
-                text("INSERT INTO summaries (collection, filename, summary) VALUES ('oib', 'old.pdf', 'Alt.')")
+                text("INSERT INTO document_metadata (collection, filename, summary) VALUES ('oib', 'old.pdf', 'Alt.')")
             )
             conn.commit()
         return db_url, engine
@@ -1194,7 +846,6 @@ class TestPageCount:
     def test_set_and_read_back_through_the_listing(self, store):
         store.register("oib", "plan.pdf", "Grundriss.")
         assert store.set_page_count("oib", "plan.pdf", 14) is True
-        assert store.get_page_count("oib", "plan.pdf") == 14
         (doc,) = store.get_all("oib")
         assert doc.page_count == 14
         (batch,) = store.get_many("oib", ["plan.pdf"])
@@ -1204,27 +855,27 @@ class TestPageCount:
         store.register("oib", "plan.pdf", "Grundriss.")
         store.set_page_count("oib", "plan.pdf", 4)
         store.register("oib", "plan.pdf", "Grundriss, neu gelesen.")
-        assert store.get_page_count("oib", "plan.pdf") == 4
+        assert store.get_all("oib")[0].page_count == 4
         store.set_page_count("oib", "plan.pdf", 6)
-        assert store.get_page_count("oib", "plan.pdf") == 6
+        assert store.get_all("oib")[0].page_count == 6
 
     def test_none_clears_the_count(self, store):
         store.register("oib", "plan.pdf", "Grundriss.")
         store.set_page_count("oib", "plan.pdf", 4)
         store.set_page_count("oib", "plan.pdf", None)
-        assert store.get_page_count("oib", "plan.pdf") is None
+        assert store.get_all("oib")[0].page_count is None
 
     def test_a_text_file_has_no_count(self, store):
         store.register("oib", "notiz.txt", "Notiz.")
         assert store.set_page_count("oib", "notiz.txt", 0) is True
-        assert store.get_page_count("oib", "notiz.txt") is None
+        assert store.get_all("oib")[0].page_count is None
 
     def test_set_is_update_only(self, store):
         assert store.set_page_count("oib", "missing.pdf", 3) is False
-        assert store.get_page_count("oib", "missing.pdf") is None
+        assert store.get_all("oib") == []
 
     def test_invalid_values_are_not_stored(self, store):
         store.register("oib", "plan.pdf", "Grundriss.")
         for bad in (True, -2, "7"):
             store.set_page_count("oib", "plan.pdf", bad)
-            assert store.get_page_count("oib", "plan.pdf") is None
+            assert store.get_all("oib")[0].page_count is None

@@ -47,7 +47,7 @@ function Preview(): JSX.Element {
           <EmptyState
             art={<RisoPrint id="vignetten/planschrank/empty" />}
             title={files('browser.noDocumentsTitle')}
-            description={files('browser.noDocumentsDescription')}
+            description={files('browser.noDocumentsDescription.project')}
             action={<Button>Upload</Button>}
           />
         </section>

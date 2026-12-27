@@ -7,6 +7,7 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { notFound, useSearchParams } from 'next/navigation'
 import { FolderBrief } from '@/features/documents/components/folder-brief'
 import { FolderCard } from '@/features/documents/components/folder-navigation'
+import { FolderActionsTrigger, FolderObjectMenu } from '@/features/documents/components/folder-object-menu'
 import { FolderRow } from '@/features/documents/components/folder-table-row'
 import { FileListView } from '@/features/documents/components/file-list-view'
 import {
@@ -152,22 +153,25 @@ function FolderTiles(): JSX.Element {
     knowledge: TALLIES.get(folder.id),
     onOpen: noop,
     onRenameFolder: resolveFalse,
-    onDeleteFolder: resolveFalse,
+    actions: <FolderActionsTrigger />,
+    editing: false,
+    onEditingChange: noop,
   })
+  const withMenu = (folder: (typeof ROOT_FOLDERS)[number], tile: ReactNode, asChild = false): JSX.Element => (
+    <FolderObjectMenu key={folder.id} folder={folder} folders={FOLDERS} onOpen={noop} onRename={noop} onDelete={noop} asChild={asChild}>
+      {tile}
+    </FolderObjectMenu>
+  )
   return (
     <div className="flex flex-col gap-6">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {ROOT_FOLDERS.map((folder) => (
-          <FolderCard key={folder.id} {...tileProps(folder)} />
-        ))}
+        {ROOT_FOLDERS.map((folder) => withMenu(folder, <FolderCard {...tileProps(folder)} />))}
       </div>
       <FileListView
         files={[]}
         selectedFileId={null}
         onSelectFile={noop}
-        folderRows={ROOT_FOLDERS.map((folder) => (
-          <FolderRow key={folder.id} {...tileProps(folder)} />
-        ))}
+        folderRows={ROOT_FOLDERS.map((folder) => withMenu(folder, <FolderRow {...tileProps(folder)} />, true))}
       />
     </div>
   )

@@ -1,4 +1,4 @@
-"""What the one engine (revision_changes) reads beside the diff: why a page pair did not align, the room a place lies
+"""What revision_changes reads beside the diff: why a page pair did not align, the room a place lies
 in, and what the newer Fassung did at each open mark. Geometry only: no model call, so nothing here is a guess."""
 
 from __future__ import annotations
@@ -39,6 +39,8 @@ Reason = Literal[
     "too_different",
     "points_apart",
     "unreadable",
+    "redrawn",
+    "too_heavy",
 ]
 Side = Literal["older", "newer"]
 Answer = Literal["changed_here", "no_change_here", "drawn_elsewhere", "not_found"]
@@ -142,15 +144,6 @@ def area_of(sheet: Sheet, box: Box) -> str | None:
     return inert(min(near)[1], MAX_AREA) or None
 
 
-def _meets(a: Share, b: Share) -> bool:
-    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
-
-
-def _placed(page: int, box: Share) -> dict[str, Any]:
-    x0, y0, x1, y1 = box
-    return {"page": page, **{key: round(value, 5) for key, value in zip("xywh", (x0, y0, x1 - x0, y1 - y0))}}
-
-
 def answered(
     page: int,
     marks: Sequence[revision_recheck.Mark],
@@ -165,12 +158,13 @@ def answered(
             answers.append({"id": found.id, "state": "not_found", "placed": None})
             continue
         move = revision_recheck.moved_from(where, moves)
-        now = None if move is None else revision_recheck.on_sheet(revision_recheck._shifted(where, move))
-        near = {index for index, place in enumerate(places) if _meets(where, place) or (now and _meets(now, place))}
+        now = None if move is None else revision_recheck.on_sheet(revision_recheck.shifted(where, move))
+        drawn = [where] if now is None else [where, now]
+        near = {index for index, place in enumerate(places) if any(revision_recheck.meets(at, place) for at in drawn)}
         taken |= near
         if now is not None:
-            answers.append({"id": found.id, "state": "drawn_elsewhere", "placed": _placed(page, now)})
+            answers.append({"id": found.id, "state": "drawn_elsewhere", "placed": revision_recheck.place_on(page, now)})
         else:
             state: Answer = "changed_here" if near else "no_change_here"
-            answers.append({"id": found.id, "state": state, "placed": _placed(page, where)})
+            answers.append({"id": found.id, "state": state, "placed": revision_recheck.place_on(page, where)})
     return answers, taken

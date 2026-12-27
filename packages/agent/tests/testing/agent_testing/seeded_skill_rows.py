@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import json
 import re
 from pathlib import Path
@@ -31,35 +32,11 @@ _DELETE_RE = re.compile(
 )
 
 
+_STRING_OR_COMMENT = re.compile(r"('(?:[^']+|'')*+(?:'|\Z))|--[^\n]*")
+
+
 def strip_line_comments(sql: str) -> str:
-    out: list[str] = []
-    in_string = False
-    i = 0
-    while i < len(sql):
-        char = sql[i]
-        if in_string:
-            if char == "'":
-                if sql[i + 1 : i + 2] == "'":
-                    out.append("''")
-                    i += 2
-                    continue
-                in_string = False
-            out.append(char)
-            i += 1
-            continue
-        if char == "'":
-            in_string = True
-            out.append(char)
-            i += 1
-            continue
-        if sql.startswith("--", i):
-            i = sql.find("\n", i)
-            if i == -1:
-                break
-            continue
-        out.append(char)
-        i += 1
-    return "".join(out)
+    return _STRING_OR_COMMENT.sub(lambda found: found[1] or "", sql)
 
 
 def _split_values(sql: str, start: int) -> list[str]:
@@ -114,12 +91,16 @@ def _seeds_a_folder(sql: str) -> bool:
     return 'INSERT INTO "platform_skill_files"' in sql
 
 
+@functools.cache
+def _skill_migrations() -> list[tuple[Path, str]]:
+    ups = [path for path in sorted(DRIZZLE_DIR.glob("*.sql")) if not path.name.endswith(".down.sql")]
+    texts = ((path, path.read_text(encoding="utf-8")) for path in ups)
+    return [(path, strip_line_comments(text)) for path, text in texts if "platform_skills" in text]
+
+
 def seeded_skills() -> list[tuple[str, dict[str, str]]]:
     seeds: list[tuple[str, dict[str, str]]] = []
-    for path in sorted(DRIZZLE_DIR.glob("*.sql")):
-        if path.name.endswith(".down.sql"):
-            continue
-        sql = strip_line_comments(path.read_text(encoding="utf-8"))
+    for path, sql in _skill_migrations():
         match = _INSERT_RE.search(sql)
         if match is None or _seeds_a_folder(sql):
             continue
@@ -136,10 +117,7 @@ SEEDS = seeded_skills()
 
 def retired_names() -> frozenset[str]:
     last_op: dict[str, str] = {}
-    for path in sorted(DRIZZLE_DIR.glob("*.sql")):
-        if path.name.endswith(".down.sql"):
-            continue
-        sql = strip_line_comments(path.read_text(encoding="utf-8"))
+    for _, sql in _skill_migrations():
         if _INSERT_RE.search(sql) and not _seeds_a_folder(sql):
             match = _INSERT_RE.search(sql)
             values = _split_values(sql, match.end())

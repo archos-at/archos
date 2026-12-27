@@ -22,6 +22,8 @@ from agent.common.failure_categories import DETERMINISTIC
 from . import orchestrator_runs
 from . import payload_crypto
 from . import worker
+from .lease_policy import int_env
+from .lease_policy import touch_liveness
 
 logger = logging.getLogger(__name__)
 
@@ -42,14 +44,6 @@ class ResearchRunInput(BaseModel):
     payload: str
 
 
-def _int_env(name: str, default: int, *, floor: int | None = None) -> int:
-    try:
-        value = int(os.environ.get(name, ""))
-    except ValueError:
-        return default
-    return default if floor is not None and value < floor else value
-
-
 def priority_of(name: str | None) -> Priority:
     try:
         return PRIORITIES[name or DEFAULT_PRIORITY]
@@ -63,15 +57,15 @@ def check_submittable(priority: str | None) -> None:
 
 
 def max_active_per_org() -> int:
-    return _int_env("MAX_ACTIVE_JOBS_PER_ORG", 3)
+    return int_env("MAX_ACTIVE_JOBS_PER_ORG", 3)
 
 
 def execution_timeout() -> timedelta:
-    return timedelta(seconds=_int_env("RESEARCH_RUN_TIMEOUT_SECONDS", 7200, floor=60))
+    return timedelta(seconds=int_env("RESEARCH_RUN_TIMEOUT_SECONDS", 7200, floor=60))
 
 
 def retries() -> int:
-    return _int_env("RESEARCH_WORKER_MAX_ATTEMPTS", 3, floor=1) - 1
+    return int_env("RESEARCH_WORKER_MAX_ATTEMPTS", 3, floor=1) - 1
 
 
 def _concurrency() -> ConcurrencyExpression | None:
@@ -93,13 +87,6 @@ def _failure_of(exc: Exception) -> task_failures.TaskFailure:
     return task_failures.classify(exc)
 
 
-async def _forget(db_url: str, job_id: str) -> None:
-    try:
-        await asyncio.to_thread(orchestrator_runs.forget, db_url, job_id)
-    except Exception:
-        logger.warning("Job %s: its Hatchet run id was not forgotten", job_id, exc_info=True)
-
-
 async def run_task(run: ResearchRunInput, attempt: int | None = None) -> dict[str, str]:
     db_url = _db_url()
     try:
@@ -108,10 +95,10 @@ async def run_task(run: ResearchRunInput, attempt: int | None = None) -> dict[st
         failure = _failure_of(exc)
         logger.error("Job %s failed on Hatchet: %s", run.job_id, failure.text, exc_info=exc)
         if not failure.transient:
-            await _forget(db_url, run.job_id)
+            await asyncio.to_thread(orchestrator_runs.forget, db_url, run.job_id)
         raise orchestrator_client.task_error(failure, retry=failure.transient) from None
     if ran:
-        await _forget(db_url, run.job_id)
+        await asyncio.to_thread(orchestrator_runs.forget, db_url, run.job_id)
     return {"job_id": run.job_id, "ran": "yes" if ran else "duplicate"}
 
 
@@ -123,7 +110,7 @@ async def record_failure(run: ResearchRunInput) -> None:
         failure = task_failures.classify(exc)
         logger.error("Job %s: its failure was not recorded: %s", run.job_id, failure.text, exc_info=exc)
         raise orchestrator_client.task_error(failure, retry=False) from None
-    await _forget(db_url, run.job_id)
+    await asyncio.to_thread(orchestrator_runs.forget, db_url, run.job_id)
 
 
 _declared: dict[int, tuple[Hatchet, Any]] = {}
@@ -166,7 +153,7 @@ async def start(
         job_id=job_id,
         organization_id=organization_id or PLATFORM_LANE,
         priority=name,
-        payload=payload_crypto.serialize_encrypted(payload),
+        payload=payload_crypto.serialize(payload),
     )
     ref = await research_run(orchestrator_client.client()).aio_run(
         run,
@@ -199,20 +186,12 @@ async def cancel(db_url: str, job_id: str) -> bool:
     return True
 
 
-def _touch_liveness(path: str) -> None:
-    try:
-        with open(path, "w") as handle:
-            handle.write("ok")
-    except OSError:
-        logger.warning("Could not write the liveness file %s", path, exc_info=True)
-
-
 async def _liveness() -> AsyncIterator[None]:
     path = os.environ.get("WORKER_LIVENESS_FILE", "/tmp/research-worker.alive")
 
     async def _touch() -> None:
         while True:
-            _touch_liveness(path)
+            touch_liveness(path)
             await asyncio.sleep(_LIVENESS_EVERY_SECONDS)
 
     task = asyncio.create_task(_touch())
@@ -230,15 +209,13 @@ def run_worker() -> None:
     hatchet = orchestrator_client.client()
     otlp_metrics.install_from_env()
     orchestrator_tracing.instrument(getattr(hatchet, "config", None))
-    slots = _int_env("RESEARCH_WORKERS", 1, floor=1)
+    slots = int_env("RESEARCH_WORKERS", 1, floor=1)
     workflows = [research_run(hatchet)]
-    orchestrator_client.register_workflows(workflows)
-    hatchet_worker = hatchet.worker(
+    logger.info("Research worker on Hatchet starts (slots=%s, per-org cap=%s)", slots, max_active_per_org())
+    orchestrator_client.start_worker(
         f"{WORKER_NAME}-{socket.gethostname()}",
+        workflows,
+        before_start=BootClock("research-worker").ready,
         slots=slots,
-        workflows=workflows,
         lifespan=_liveness,
     )
-    logger.info("Research worker on Hatchet started (slots=%s, per-org cap=%s)", slots, max_active_per_org())
-    BootClock("research-worker").ready()
-    hatchet_worker.start()

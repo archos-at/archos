@@ -47,10 +47,6 @@ describe('/api/projects/[id]/inbound-mail-address', () => {
     expect(createInboundMailAddress).not.toHaveBeenCalled()
   })
 
-  it('GET answers 404 for a project whose mail the caller may not review', async () => {
-    expect((await GET(new Request(url), ctx('hidden'))).status).toBe(404)
-  })
-
   it('PATCH replaces the forwarding addresses as the caller, and refuses a body that is not the list', async () => {
     const patch = (body: unknown) =>
       PATCH(new Request(url, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), ctx())

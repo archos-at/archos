@@ -91,6 +91,13 @@ export async function updateSkillCategory(
       throw new ConflictError(`A category named "${patch.name}" already exists in this organization.`)
     }
   }
+  return saveCategoryPatch(categoryId, patch)
+}
+
+export async function saveCategoryPatch(
+  categoryId: string,
+  patch: PatchCategoryInput,
+): Promise<{ category: SkillCategoryListItem }> {
   const row = await categoryRepository.updateCategory(categoryId, {
     ...(patch.name !== undefined ? { name: patch.name } : {}),
     ...(patch.description !== undefined ? { description: patch.description } : {}),

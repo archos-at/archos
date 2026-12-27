@@ -5,6 +5,7 @@ use futures::{Stream, StreamExt};
 use object_store::aws::AmazonS3Builder;
 use object_store::buffered::BufWriter;
 use object_store::client::{HttpClient, HttpConnector, ReqwestConnector};
+#[expect(clippy::disallowed_types, reason = "the one place a key becomes a path")]
 use object_store::path::Path;
 use object_store::{ClientOptions, GetOptions, GetRange, ObjectStore, ObjectStoreExt, RetryConfig};
 use sha2::{Digest as _, Sha256};
@@ -255,7 +256,8 @@ impl Store {
     }
 }
 
-fn at(key: &str) -> Result<Path, StoreError> {
+#[expect(clippy::disallowed_types, reason = "the one place a key becomes a path")]
+pub(crate) fn at(key: &str) -> Result<Path, StoreError> {
     Path::parse(key).map_err(|bad| StoreError::Objects(bad.into()))
 }
 

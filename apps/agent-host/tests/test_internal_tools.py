@@ -416,6 +416,18 @@ def test_a_tool_that_fails_is_a_502_that_names_no_internals(client: TestClient, 
     assert "10.0.0.4" not in response.text
 
 
+def test_a_call_the_tool_refuses_is_a_422_with_its_reason(client: TestClient, fake_function: _FakeFunction):
+    async def refuse(value: _SearchInput) -> str:
+        return "Error: jurisdiction 'Nowhere' is not a province. Valid: Northmark."
+
+    fake_function.ainvoke = refuse  # type: ignore[method-assign]
+
+    response = _post(client, "knowledge_search", {"arguments": {"query": "x"}}, _headers())
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "jurisdiction 'Nowhere' is not a province. Valid: Northmark."
+
+
 def test_the_workflow_not_being_ready_is_a_503(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(internal_tools, "get_active_builder", lambda: None)
 

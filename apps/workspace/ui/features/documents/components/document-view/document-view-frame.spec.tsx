@@ -452,6 +452,11 @@ describe('the frame, as the review found it should behave', () => {
   })
 })
 
+function laidOut(target: Element): { width: number; height: number } {
+  const element = target as HTMLElement
+  return { width: element.offsetWidth || FAKE_FRAME_WIDTH, height: element.offsetHeight || 1000 }
+}
+
 function watchSheetResize(): () => void {
   let resize = () => {}
   class SheetObserver {
@@ -459,7 +464,7 @@ function watchSheetResize(): () => void {
     observe(target: Element): void {
       const tell = () =>
         this.callback(
-          [{ target, contentRect: { width: FAKE_FRAME_WIDTH, height: 1000 } } as unknown as ResizeObserverEntry],
+          [{ target, contentRect: laidOut(target) } as unknown as ResizeObserverEntry],
           this as unknown as ResizeObserver
         )
       if (target instanceof HTMLElement && target.dataset.testid === 'plan-frame-layer-1') resize = tell

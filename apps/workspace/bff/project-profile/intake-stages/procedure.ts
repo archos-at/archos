@@ -4,29 +4,19 @@ export const PROCEDURE_STAGE: ProjectIntakeStage = {
   id: 'F',
   title: 'Verfahren & Sonderrecht',
   scope: 'project',
-  description:
-    'Behördenverfahren, Förderungen und Sonderthemen — im Zielsystem großteils vorbelegt, hier bestätigen.',
+  description: 'Behördenverfahren, Förderungen und Sonderthemen.',
   questions: [
     {
       id: 'F1',
       label: 'Gewerbliche Betriebsanlage?',
       type: 'yes_no_open',
       why: 'Betriebsanlagen benötigen ein Genehmigungsverfahren nach der Gewerbeordnung, parallel zur Baubewilligung.',
-      hint: 'Im echten System aus den Nutzungen vorbelegt.',
       writesTo: '/facts/commercial_facility/value',
-    },
-    {
-      id: 'F2',
-      label: 'UVP-Relevanz',
-      type: 'info_placeholder',
-      derives: 'uvp',
-      hint: 'Das System prüft anhand Ihrer Angaben die Schwellenwerte des UVP-Gesetzes (Stellplätze gesamt, Verkaufsflächen, Städtebauvorhaben) und zeigt an, ob eine Umweltverträglichkeitsprüfung nötig sein könnte.',
     },
     {
       id: 'F3',
       label: 'Wasserrechtliche Bewilligung voraussichtlich nötig?',
       type: 'yes_no_open',
-      hint: 'Vorbelegt aus Standortrisiken (B4) und Versickerung (E2).',
       writesTo: '/facts/water_rights/value',
     },
     {

@@ -15,6 +15,7 @@ export const PREVIEW_EXCLUDED: Record<string, 'needsModel' | 'needsDocuments'> =
   ifc_diff: 'needsModel',
   ifc_model_picker: 'needsModel',
   document_grid: 'needsDocuments',
+  page: 'needsDocuments',
 }
 
 const RAW_FIXTURES: CardInput[] = [
@@ -52,7 +53,6 @@ const RAW_FIXTURES: CardInput[] = [
     title: 'Stiege Haus B',
     formula: {
       name: 'stair_step_rule',
-      stair_type: 'main',
       riser: { value: 17.5, min: 10, max: 25, step: 0.5, source: 'Einreichplan, Schnitt B-B' },
       going: { value: null, min: 20, max: 40, step: 0.5 },
     },
@@ -62,7 +62,7 @@ const RAW_FIXTURES: CardInput[] = [
     title: 'Projektkontext aktualisieren: Fluchtniveau',
     rationale:
       'Sie haben angegeben, dass das oberste Fluchtniveau bei 25 m liegt — damit ist das Gebäude ein Hochhaus (> 22 m) und OIB-Richtlinie 2.3 wird anwendbar.',
-    patch: [{ op: 'add', path: '/facts/escape_level', value: '>22m' }],
+    patch: [{ op: 'add', path: '/facts/escape_level_m@bldg1', value: 25 }],
     preview: [{ label: 'Fluchtniveau', before: '11–22 m', after: '> 22 m' }],
   },
   {
@@ -309,8 +309,8 @@ const RAW_FIXTURES: CardInput[] = [
     room_floor_area_m2: 22,
     glass_area: {
       label: 'Lichteintrittsfläche',
-      value: 2.6,
-      required: 2.2,
+      value: 2.8,
+      required: 2.64,
       unit: 'm²',
       comparator: '>=',
       status: 'pass',

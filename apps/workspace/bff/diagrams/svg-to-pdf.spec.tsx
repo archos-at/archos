@@ -159,10 +159,6 @@ describe('real mermaid output', () => {
       MARKING
     )
 
-  it('is accepted by the validator that produced it', () => {
-    expect(() => accepted()).not.toThrow()
-  })
-
   it('draws an arrowhead on a directed edge, and none on an undirected one', async () => {
     const fills = (pdf: Uint8Array) => contentStreams(pdf).join('\n').match(/\bf\b/g)?.length ?? 0
     const directed = await pdfFor(

@@ -12,10 +12,10 @@
   state. Still open: the Art. 30 record, TOMs, the AVV/DPA template and the
   DPIA (roadmap 5; no such document exists in the repo); organization and user
   erasure and any export (roadmap 2); the audit trail still sends the actor's
-  email, client IP and user agent to WorkOS (`lib/audit/service.ts`,
+  email, client IP and user agent to WorkOS (`apps/workspace/bff/audit/service.ts`,
   `requestContext` and `actor.name`). Partly closed: the purger erases projects,
   folders and conversations (`apps/workspace/purger/index.js`,
-  [`deletion-pipeline.md`](../architecture/deletion-pipeline.md)); chat
+  `deletion-pipeline.md`); chat
   checkpoints idle past 14 days are deleted
   (`CHAT_CHECKPOINT_RETENTION_SECONDS`, `agent_host/routes/jobs.py`).
 
@@ -58,12 +58,12 @@ Full persona report highlights (severity · finding · key evidence):
 | Crit | Third-country transfer of all prompts via OpenRouter; recipient set changes per org-admin click; no ZDR/provider pinning, no transfer safeguards documented | `configs/config_oib_openrouter.yml:52-56`; ADR-0014; no `provider.data_collection` anywhere |
 | Crit | No privacy policy / Impressum / terms (Art. 12–14; ECG §5) | *(fixed in this branch — placeholders must be completed)* |
 | Crit | Art. 15/17/20 not implemented for users: purgers for document/conversation/org/user are "later phases"; no export endpoint; no account deletion UI | `apps/workspace/purger/index.js:47-50`; `app/api/documents/[id]/` (no DELETE) |
-| Crit | Conversation delete removes only DB rows; LangGraph checkpoints (full content) persist indefinitely | `lib/conversations/repository.ts:87-92`; `docs/architecture/deletion-pipeline.md` (self-acknowledged) |
+| Crit | Conversation delete removes only DB rows; LangGraph checkpoints (full content) persist indefinitely | `apps/workspace/bff/conversations/repository.ts`; `docs/architecture/deletion-pipeline.md` (self-acknowledged) |
 | High | Chat prompts logged cleartext at INFO | `packages/agent/src/agent/agents/chat_researcher/register.py:518` |
-| High | WorkOS EU data residency unverified (own ADR); audit events ship email + client IP + doc filenames to WorkOS; no DPA evidence | ADR-0002 Open Questions; `lib/audit/service.ts:56-93` |
+| High | WorkOS EU data residency unverified (own ADR); audit events ship email + client IP + doc filenames to WorkOS; no DPA evidence | ADR-0002 Open Questions; `apps/workspace/bff/audit/service.ts` |
 | High | Document content flows to NVIDIA US API by config default (embeddings/VLM) | `packages/knowledge-layer/src/knowledge_layer/ingest/adapter.py:583-591` |
-| High | `REQUIRE_AUTH=false` default (Art. 25(2) violation); anon mode has known cross-tenant memory-write gap (S3) | `deploy/.env.example`; `docs/architecture/memory-reflection-audit.md` |
-| High | No retention limits for `messages`, `llm_usage_events` (deliberately survive purge, user-attributed), `project_memory`, checkpoints, WorkOS audit logs | schema comments in `lib/db/schema/budgets.ts` |
+| High | `REQUIRE_AUTH=false` default (Art. 25(2) violation); anon mode has known cross-tenant memory-write gap (S3) | `deploy/.env.example`; memory-reflection-audit |
+| High | No retention limits for `messages`, `llm_usage_events` (deliberately survive purge, user-attributed), `project_memory`, checkpoints, WorkOS audit logs | schema comments in `apps/workspace/bff/db/schema/budgets.ts` |
 | Med | Memory reflection persists LLM distillates without PII filter (open finding S4); Tavily & co. receive prompt-derived queries undocumented; weak dev credentials/open ports in dev compose; optional tracing exfiltrates prompts; legal holds lack expiry/review | respective audit files |
 
 Positive: legal-hold implementation (Art. 18) with per-step re-check in the purger,

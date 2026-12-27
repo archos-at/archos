@@ -108,7 +108,7 @@ export default function AgentAuthoredDevPage(): JSX.Element {
     notFound()
   }
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AgentAuthoredFixtures />
     </I18nProvider>
   )

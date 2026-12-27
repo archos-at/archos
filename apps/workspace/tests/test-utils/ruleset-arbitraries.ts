@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import type { FactType } from '@/lib/base-knowledge/wire/vocab'
 
 export const INPUTS: readonly { key: string; type: FactType }[] = [

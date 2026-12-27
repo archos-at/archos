@@ -9,7 +9,7 @@ vi.mock('@/lib/workos/client', () => ({
   getWorkOS: () => ({ authorization: { listOrganizationRoles } }),
 }))
 
-import { rolePermissions, rolesHoldPermission, ROLE_CACHE_TTL_MS } from './org-role-permissions'
+import { lookupRolePermissions, rolePermissions, rolesHoldPermission, ROLE_CACHE_TTL_MS } from './org-role-permissions'
 import { setCacheStore, type CacheStore } from '@/lib/cache'
 
 class TestStore implements CacheStore {
@@ -83,9 +83,24 @@ describe('rolePermissions', () => {
   })
 })
 
+describe('lookupRolePermissions', () => {
+  it('throws when WorkOS could not be asked, so a caller does not act on "holds nothing"', async () => {
+    listOrganizationRoles.mockRejectedValueOnce(new Error('WorkOS down'))
+    await expect(lookupRolePermissions(ORG, ['admin'])).rejects.toThrow('WorkOS down')
+    expect(await lookupRolePermissions(ORG, ['admin'])).toEqual(new Set(['org:settings:manage', 'org:projects:administer']))
+  })
+})
+
 describe('rolesHoldPermission', () => {
   it("answers for an office's own custom role", async () => {
     expect(await rolesHoldPermission(ORG, ['org-geschaeftsfuehrung'], 'org:projects:administer')).toBe(true)
     expect(await rolesHoldPermission(ORG, ['member'], 'org:projects:administer')).toBe(false)
+  })
+
+  it('answers no, or throws for a caller that asks strictly, when WorkOS could not be asked', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    listOrganizationRoles.mockRejectedValue(new Error('WorkOS down'))
+    expect(await rolesHoldPermission(ORG, ['admin'], 'org:projects:administer')).toBe(false)
+    await expect(rolesHoldPermission(ORG, ['admin'], 'org:projects:administer', { strict: true })).rejects.toThrow('WorkOS down')
   })
 })

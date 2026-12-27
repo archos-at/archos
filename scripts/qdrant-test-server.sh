@@ -4,6 +4,7 @@
 #
 #   qdrant-test-server.sh --exec <command…>   start one, run the command with QDRANT_TEST_URL set, stop it
 #   qdrant-test-server.sh --start             start one that outlives the script, print QDRANT_TEST_URL=<url>
+#   qdrant-test-server.sh --binary            print the path of the binary (the local stack runs it)
 #
 # QDRANT_HTTP_PORT picks the port (default: a free one). The binary is $QDRANT_BIN, else the CI runner
 # image's /opt/qdrant/<version>, else ~/.cache/qdrant-test/<version>, downloaded there once.
@@ -106,8 +107,9 @@ case "${1:-}" in
     disown "$QDRANT_PID" 2>/dev/null || true
     echo "QDRANT_TEST_URL=$QDRANT_URL"
     ;;
+  --binary) resolve_binary ;;
   *)
-    echo "usage: $0 --exec <command…> | --start" >&2
+    echo "usage: $0 --exec <command…> | --start | --binary" >&2
     exit 2
     ;;
 esac

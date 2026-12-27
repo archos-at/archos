@@ -5,7 +5,7 @@ import {
   markItemsInertForResource,
   markItemsInertForSubjectInProject,
 } from '@/lib/inbox/repository'
-import { inboxGroupKey } from '@/lib/inbox/registry'
+import { requestedInboxTargets } from '@/lib/mentions/requested-targets'
 import { resolveInboxItemsFor } from '@/lib/inbox/service'
 import {
   deleteOrphanedMentionRequests,
@@ -67,20 +67,7 @@ export async function revokeCollaborationForProjectMember(
     voidOpenRequestsForSubjectInProject(organizationId, projectId, userId)
       .then(async (voided) => {
         if (voided.length > 0) {
-          await resolveInboxItemsFor(
-            voided
-              .filter((request) => request.anchorId)
-              .map((request) => ({
-                organizationId: request.organizationId,
-                recipientUserId: request.requestedOf,
-                groupKey: inboxGroupKey(
-                  'mention.requested',
-                  request.resourceType,
-                  request.resourceId,
-                  request.anchorId,
-                ),
-              })),
-          )
+          await resolveInboxItemsFor(requestedInboxTargets(voided))
         }
         return voided.length
       })

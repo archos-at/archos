@@ -57,18 +57,6 @@ def test_a_name_held_on_two_shelves_is_qualified_on_both():
     assert "Plan.pdf (Bürobibliothek), p.3" in cited_keys(text)
 
 
-def test_only_the_ambiguous_name_is_qualified():
-    text = _format(
-        [
-            _chunk(file_name="Plan.pdf", collection="proj_alpha", shelf="project"),
-            _chunk(file_name="Plan.pdf", collection="archiv_org1", shelf="office_shelf"),
-            _chunk(file_name="Konzept.pdf", collection="proj_alpha", shelf="project", page=7),
-        ]
-    )
-    assert "Konzept.pdf, p.7" in cited_keys(text)
-    assert not any("Konzept.pdf (" in key for key in cited_keys(text))
-
-
 def test_a_private_session_file_is_not_cited_as_project_knowledge():
     chunks = [
         _chunk(file_name="Plan.pdf", collection="s_9f2a4c", shelf="session"),

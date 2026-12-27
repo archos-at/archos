@@ -17,7 +17,7 @@ from agent.common.source_kinds import parse_shelf
 from agent.common.stored_file import AmbiguousDocumentName
 from agent.common.stored_file import ambiguous_name_message
 from agent.common.turn_decision import focused_document_id
-from agent.knowledge.inventory import get_turn_documents
+from agent.knowledge.turn_inventory import get_turn_documents
 
 from .client import lookup_document_id
 

@@ -3,7 +3,6 @@ import pytest
 from agent_testing.bff import FakeBff
 from agent_testing.bff import fake_bff
 
-from agent.common.platform_lessons import get_platform_lessons_digest
 from agent.common.platform_lessons import is_in_holdout_slice
 from agent.common.platform_lessons import render_lessons_block
 from agent.common.platform_lessons import reset_platform_lessons_cache
@@ -46,53 +45,31 @@ class TestSanitize:
 class TestResolution:
     def test_no_token_yields_none_without_fetch(self, monkeypatch):
         calls = _mock_bff(monkeypatch, {"digest": DIGEST})
-        assert get_platform_lessons_digest() is None
+        assert resolve_platform_lessons().digest is None
         assert calls.n == 0
-
-    def test_digest_resolves(self, monkeypatch):
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        _mock_bff(monkeypatch, {"digest": DIGEST})
-        assert get_platform_lessons_digest() == DIGEST
-
-    def test_null_digest_resolves_to_none(self, monkeypatch):
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        _mock_bff(monkeypatch, {"digest": None})
-        assert get_platform_lessons_digest() is None
 
     def test_http_error_fails_open(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
         _mock_bff(monkeypatch, error=httpx.ConnectError("down"))
-        assert get_platform_lessons_digest() is None
-
-    def test_malformed_payload_fails_open(self, monkeypatch):
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        _mock_bff(monkeypatch, ["not", "a", "dict"])
-        assert get_platform_lessons_digest() is None
+        assert resolve_platform_lessons().digest is None
 
     def test_malformed_payload_counts_as_a_failure_so_delivered_lessons_stay(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
         _mock_bff(monkeypatch, ["not", "a", "dict"])
         assert resolve_platform_lessons().failed is True
 
-    def test_cache_avoids_repeat_fetch(self, monkeypatch):
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        calls = _mock_bff(monkeypatch, {"digest": DIGEST})
-        assert get_platform_lessons_digest() == DIGEST
-        assert get_platform_lessons_digest() == DIGEST
-        assert calls.n == 1
-
     def test_negative_result_cached(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
         calls = _mock_bff(monkeypatch, {"digest": None})
-        assert get_platform_lessons_digest() is None
-        assert get_platform_lessons_digest() is None
+        assert resolve_platform_lessons().digest is None
+        assert resolve_platform_lessons().digest is None
         assert calls.n == 1
 
     def test_frontend_internal_url_and_token_respected(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
         monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://bff:3000/")
         calls = _mock_bff(monkeypatch, {"digest": None})
-        get_platform_lessons_digest()
+        resolve_platform_lessons()
         assert calls.calls[-1].url == "http://bff:3000/api/internal/platform-lessons/digest"
         assert calls.calls[-1].headers["x-internal-token"] == "tok"
 
@@ -105,58 +82,12 @@ class TestHoldout:
     def test_missing_conversation_is_treated_never_control(self):
         assert is_in_holdout_slice("", 50) is False
 
-    def test_stable_for_the_same_conversation(self):
-        first = is_in_holdout_slice("conv-stable", 30)
-        assert all(is_in_holdout_slice("conv-stable", 30) is first for _ in range(20))
-
-    def test_splits_roughly_at_the_requested_percentage(self):
-        ids = [f"conv-{index}" for index in range(4000)]
-        share = sum(is_in_holdout_slice(cid, 10) for cid in ids) / len(ids)
-        assert 0.08 < share < 0.12
-
-    def test_monotonic_in_percentage(self):
-        for index in range(500):
-            cid = f"conv-{index}"
-            if is_in_holdout_slice(cid, 10):
-                assert is_in_holdout_slice(cid, 25) is True
-
     def test_agrees_with_the_typescript_twin_on_pinned_vectors(self):
         assert is_in_holdout_slice("conv-8", 10) is True
         assert is_in_holdout_slice("conv-12", 10) is True
         assert is_in_holdout_slice("conv-16", 10) is True
         assert is_in_holdout_slice("conv-0", 10) is False
         assert is_in_holdout_slice("conv-13", 10) is False
-
-
-class TestHoldoutSuppression:
-    def test_holdout_conversation_receives_no_digest(self, monkeypatch):
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        calls = _mock_bff(monkeypatch, {"digest": DIGEST})
-        monkeypatch.setattr(
-            "agent.common.retrieval_settings.get_retrieval_setting",
-            lambda key, fallback: 100 if key == "lessons.holdout_pct" else fallback,
-        )
-        assert get_platform_lessons_digest("conv-1") is None
-        assert calls.n == 0
-
-    def test_treated_conversation_still_receives_the_digest(self, monkeypatch):
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        _mock_bff(monkeypatch, {"digest": DIGEST})
-        monkeypatch.setattr(
-            "agent.common.retrieval_settings.get_retrieval_setting",
-            lambda key, fallback: 0 if key == "lessons.holdout_pct" else fallback,
-        )
-        assert get_platform_lessons_digest("conv-1") == DIGEST
-
-    def test_unreadable_setting_fails_open_to_treated(self, monkeypatch):
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        _mock_bff(monkeypatch, {"digest": DIGEST})
-
-        def _boom(key, fallback):
-            raise RuntimeError("settings down")
-
-        monkeypatch.setattr("agent.common.retrieval_settings.get_retrieval_setting", _boom)
-        assert get_platform_lessons_digest("conv-1") == DIGEST
 
 
 class TestLessonsBlock:

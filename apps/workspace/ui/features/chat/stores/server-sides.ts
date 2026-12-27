@@ -11,6 +11,7 @@ export const pageSideKey = (side: string | null): string =>
 export interface LinkAsk {
   at: number
   unanswered?: true
+  found?: true
 }
 
 export type LinkedSession = 'listed' | 'gone' | 'asking'
@@ -24,7 +25,8 @@ export interface LinkedSessionFacts {
 export function linkVerdict(listing: ServerSideListing | undefined, ask: LinkAsk | undefined, id: string): LinkedSession {
   if (listing?.ids.includes(id)) return 'listed'
   if (ask === undefined) return 'asking'
-  return ask.unanswered === true || (listing !== undefined && listing.since >= ask.at) ? 'gone' : 'asking'
+  if (ask.found) return 'listed'
+  return ask.unanswered ? 'gone' : 'asking'
 }
 
 export function linkedSession(facts: LinkedSessionFacts, side: string | null | undefined, id: string): LinkedSession {

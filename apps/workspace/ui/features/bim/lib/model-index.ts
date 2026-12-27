@@ -2,13 +2,6 @@ import type { BimSpatialNode, BimStorey } from '@/lib/bim/types'
 
 export type BimHighlightStatus = 'pass' | 'fail' | 'warning' | 'info'
 
-export const BIM_HIGHLIGHT_STATUSES: readonly BimHighlightStatus[] = [
-  'pass',
-  'fail',
-  'warning',
-  'info',
-]
-
 export interface BimViewerElement {
   globalId: string
   expressId: number
@@ -23,6 +16,8 @@ export interface BimHighlightGroup {
   globalIds: string[]
   label: string
   status: BimHighlightStatus
+  /** The reading of the model the verdict is about. */
+  ruleId?: string
 }
 
 export interface ResolvedHighlight extends BimHighlightGroup {
@@ -34,16 +29,16 @@ export type Rgba = [number, number, number, number]
 
 export const HIGHLIGHT_RGBA: Record<BimHighlightStatus, Rgba> = {
   pass: [0.13, 0.66, 0.37, 1],
-  fail: [0.86, 0.21, 0.27, 1],
+  fail: [0.757, 0.29, 0.22, 1],
   warning: [0.94, 0.66, 0.13, 1],
-  info: [0.16, 0.47, 0.93, 1],
+  info: [0.36, 0.35, 0.34, 1],
 }
 
 export const HIGHLIGHT_CSS: Record<BimHighlightStatus, string> = {
   pass: 'rgb(33 168 94)',
-  fail: 'rgb(219 54 69)',
+  fail: 'rgb(193 74 56)',
   warning: 'rgb(240 168 33)',
-  info: 'rgb(41 120 237)',
+  info: 'rgb(92 89 87)',
 }
 
 export function supportsWebGpu(): boolean {
@@ -55,14 +50,6 @@ export function buildExpressIdIndex(
 ): Map<string, number> {
   const index = new Map<string, number>()
   for (const element of elements) index.set(element.globalId, element.expressId)
-  return index
-}
-
-export function buildElementIndex(
-  elements: readonly BimViewerElement[]
-): Map<number, BimViewerElement> {
-  const index = new Map<number, BimViewerElement>()
-  for (const element of elements) index.set(element.expressId, element)
   return index
 }
 
@@ -92,12 +79,6 @@ export function buildColorOverrides(
     for (const expressId of highlight.expressIds) overrides.set(expressId, colour)
   }
   return overrides
-}
-
-export function highlightedExpressIds(highlights: readonly ResolvedHighlight[]): Set<number> {
-  const ids = new Set<number>()
-  for (const highlight of highlights) for (const id of highlight.expressIds) ids.add(id)
-  return ids
 }
 
 export function storeyKey(name: string | null | undefined): string {

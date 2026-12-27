@@ -13,6 +13,13 @@ from pydantic import TypeAdapter
 from pydantic import WithJsonSchema
 from pydantic import model_validator
 
+from agent.common.answer_read_in import ANSWER_READ_IN_ABOUT
+from agent.common.answer_read_in import ANSWER_READ_IN_FIELD
+from agent.common.answer_read_in import AnswerReadIn
+from agent.common.asked_on_computer import ASKED_ON_COMPUTER_FIELD
+from agent.common.asked_on_computer import AskedOnComputer
+from agent.common.beside_document import BESIDE_DOCUMENT_ABOUT
+from agent.common.beside_document import BESIDE_DOCUMENT_FIELD
 from agent.common.focus_element import FOCUS_ELEMENT_ABOUT
 from agent.common.focus_element import FOCUS_ELEMENT_FIELD
 from agent.common.focus_element import FocusElement
@@ -22,43 +29,21 @@ from agent.common.focus_passage import FocusPassage
 from agent.common.focus_region import FOCUS_REGION_ABOUT
 from agent.common.focus_region import POINTS_FIELD
 from agent.common.focus_region import FocusRegion
+from agent.common.reply_in_thread import REPLY_IN_THREAD_ABOUT
+from agent.common.reply_in_thread import REPLY_IN_THREAD_FIELD
+from agent.common.reply_in_thread import REPLY_IN_TRIGGER_THREAD_FIELD
 from agent.common.source_kinds import LEGACY_SHELF_VALUES
-from agent.common.wire_action import ActionCounts
-from agent.common.wire_action import ActionVerb
-from agent.common.wire_action import MeasuredShape
+from agent.common.wire_confidence import ConfidenceCheck
 from agent.common.wire_interaction import InteractionRequestValue
 from agent.common.wire_model import OpenWireModel as _OpenModel
 from agent.common.wire_model import WireModel as _Model
+from agent.common.wire_steps import Step
 
 WIRE_VERSION: Literal[2] = 2
 
 CLOSE_CLIENT_OUTDATED = 4426
 _UNKNOWN_AS_NULL = {"x-unknown-as-null": True}
 CappedReason = Literal["ungrounded", "quote_unverified", "law_unsettled", "open_point"]
-
-Scalar = str | int | float | bool
-
-
-SourceKindKey = Literal["building_law", "office", "project", "web"]
-Channel = Literal["live", "technical"]
-Scope = Literal["chat", "deep"]
-
-
-class TraceLaneSource(_Model):
-    name: str = Field(min_length=1, description="Raw file name: the document identity.")
-    title: str | None = Field(default=None, description="Display title, omitted when it would repeat `name`.")
-    detail: str | None = Field(default=None, description="Locus, e.g. 'Pkt. 3.5.2 p.12'.")
-    shelf: str | None = None
-    round: int | None = Field(default=None, ge=0, description="The retrieval round that fetched it.")
-    provenance: dict[str, str] | None = Field(default=None, description="Agent authorship keys (ADR-0061).")
-
-
-class TraceLane(_Model):
-    key: str = Field(min_length=1)
-    label: str
-    kind: SourceKindKey
-    hit_count: int = Field(ge=0)
-    sources: list[TraceLaneSource]
 
 
 class WireSource(_OpenModel):
@@ -78,142 +63,6 @@ def card_key(card: dict[str, Any]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
 
 
-class _StepBase(_Model):
-    id: str = Field(min_length=1, max_length=200)
-    scope: Scope = "chat"
-
-
-class StatusStep(_StepBase):
-    kind: Literal["status"] = "status"
-    slot: str = Field(min_length=1, description="e.g. 'synthesis', 'budget', 'decision:rerank'.")
-    key: str | None = Field(default=None, description="i18n id (all_status_keys()); absent on technical records.")
-    values: dict[str, str] = Field(default_factory=dict, description="Interpolation values ONLY.")
-    channel: Channel = "live"
-    detail: dict[str, Scalar | list[str]] = Field(
-        default_factory=dict, description="Structured detail that is not part of the sentence (counts, reasons)."
-    )
-
-
-class RetrievalStep(_StepBase):
-    kind: Literal["retrieval"] = "retrieval"
-    round: int = Field(ge=0)
-    key: str
-    values: dict[str, str] = Field(default_factory=dict)
-    tools: list[str] = Field(default_factory=list, description="Tool basenames this round called.")
-    reason: str | None = Field(default=None, max_length=160, description="The model's conclusion, verbatim.")
-    prefetch: bool = Field(
-        default=False, description="Round 0 run before the model's first call; the Herleitung draws no row for it."
-    )
-
-
-class SourcesStep(_StepBase):
-    kind: Literal["sources"] = "sources"
-    round: int | None = Field(default=None, ge=0)
-    tool: str = Field(min_length=1)
-    lanes: list[TraceLane]
-    call_id: str | None = Field(
-        default=None, max_length=64, description="The action row of the call that returned these (ADR-0132)."
-    )
-
-
-class ToolStep(_StepBase):
-    kind: Literal["tool"] = "tool"
-    tool: str = Field(min_length=1)
-    status: Literal["running", "ok", "error"] = "running"
-    mount: Literal["drafts", "skills", "project", "office", "chat", "law", "estate", "results", "history"] | None = (
-        Field(
-            default=None,
-            description=(
-                "Which part of the agent's filesystem a file tool reached (ADR-0133): a mount, `estate` for a call "
-                "over every mount the person may see, `results` for a tool result the agent set aside to read "
-                "in parts, or `history` for the earlier conversation the agent summarized away. Absent on every "
-                "other tool, and on a file tool of a turn stored before the field existed, which only ever "
-                "reached the drafts."
-            ),
-            json_schema_extra=_UNKNOWN_AS_NULL,
-        )
-    )
-
-
-class SkillStep(_StepBase):
-    kind: Literal["skill"] = "skill"
-    phase: Literal["offered", "activated", "loaded"]
-    skill: str | None = Field(default=None, description="Absent on the per-turn `offered` record.")
-    title: str | None = None
-    hidden: bool = False
-    count: int | None = Field(default=None, ge=0, description="`offered`: how many skills the catalog held.")
-    channel: Channel = "live"
-
-
-class ClarificationStep(_StepBase):
-    kind: Literal["clarification"] = "clarification"
-    max_turns: int = Field(ge=1)
-
-
-class LookStep(_StepBase):
-    kind: Literal["look"] = "look"
-    round: int | None = Field(default=None, ge=0, description="The retrieval round the look ran in.")
-    document_name: str = Field(min_length=1, max_length=300, description="The file name.")
-    document_id: str | None = Field(default=None, description="The workspace document's id; absent for Basiswissen.")
-    revision_id: str | None = Field(default=None, description="The Fassung; absent means the current one.")
-    shelf: Literal["stored", "base"] = "stored"
-    page: int = Field(ge=1)
-    region: list[float] | None = Field(
-        default=None, min_length=4, max_length=4, description="[x, y, w, h], shares of the page; absent: whole page."
-    )
-    image_index: int | None = Field(default=None, ge=0, description="The embedded image looked at, if any.")
-    where: str | None = Field(default=None, max_length=60, description="The region in words, e.g. 'oben rechts'.")
-    question: str | None = Field(default=None, max_length=200)
-    reading: str | None = Field(default=None, max_length=300, description="The first reading, when one was made.")
-
-
-class ActionStep(_StepBase):
-    kind: Literal["action"] = "action"
-    call_id: str = Field(min_length=1, max_length=64, description="Shared with the sources step this call returned.")
-    round: int | None = Field(default=None, ge=0, description="The retrieval round the call ran in.")
-    verb: ActionVerb
-    status: Literal["running", "ok", "empty", "error"] = "running"
-    query: str | None = Field(default=None, max_length=160, description="What was searched for, the model's words.")
-    mode: Literal["meaning", "exact", "regex"] | None = Field(default=None, description="A search's match mode.")
-    target: str | None = Field(
-        default=None, max_length=300, description="Folder path, document name, project or operation, in words."
-    )
-    title: str | None = Field(default=None, max_length=300, description="Its title and edition; said, not `target`.")
-    document_id: str | None = Field(default=None, description="The workspace document a read or look opened.")
-    pages: str | None = Field(default=None, max_length=40, description="Pages or Punkt served: '2-3', 'Pkt. 3.5'.")
-    shelf: str | None = Field(default=None, max_length=40, description="Which shelf: project, office, base, web.")
-    mount: Literal["project", "office", "chat", "law", "estate"] | None = Field(
-        default=None,
-        description=(
-            "The place a path-based call reached (ADR-0133), `estate` for every place the person may see. "
-            "With it, `target` is the folder inside that place, absent at its root."
-        ),
-    )
-    incomplete: bool | None = Field(
-        default=None,
-        description=(
-            "A literal search that could not search everything (a place did not answer, the scan ran out of "
-            "time or stopped at its cap): its count is a floor, and no hit is no no."
-        ),
-    )
-    missing: bool | None = Field(
-        default=None,
-        description=(
-            "The folder or document the call named is not there (a restricted one answers the same, ADR-0088). "
-            "Absent on an empty folder or a search without a hit, which are there and hold nothing."
-        ),
-    )
-    counts: ActionCounts | None = None
-    measure: MeasuredShape | None = Field(default=None, description="What a measuring call measured, to draw.")
-    elapsed_ms: int | None = Field(default=None, ge=0)
-
-
-Step = Annotated[
-    StatusStep | RetrievalStep | SourcesStep | ToolStep | SkillStep | ClarificationStep | LookStep | ActionStep,
-    Field(discriminator="kind"),
-]
-
-
 class AnswerSnapshot(_Model):
     text: str
     sources: list[WireSource] = Field(default_factory=list)
@@ -223,11 +72,6 @@ class AnswerSnapshot(_Model):
 class CitationsRemoved(_Model):
     count: int = Field(ge=1)
     reasons: list[str]
-
-
-class RunHandoff(_Model):
-    run_id: str = Field(min_length=1)
-    run_message_id: str = Field(min_length=1)
 
 
 class QuoteStamp(_Model):
@@ -241,31 +85,6 @@ class QuoteStamp(_Model):
     url: str | None = None
 
 
-class ConfidenceFinding(_Model):
-    statement: str = Field(max_length=300)
-    problem: Literal["unbacked", "contradicted"]
-    reason: str = Field(max_length=1000)
-    source: str = Field(max_length=200)
-
-
-class ConfidenceUnavailable(_Model):
-    cause: Literal["no_judge", "timeout", "error", "unparseable", "no_reply"]
-    error_type: str | None = Field(default=None, max_length=100)
-    finish_reason: str | None = Field(default=None, max_length=40)
-    truncated: bool = False
-    elapsed_ms: int | None = Field(default=None, ge=0)
-    evidence_chars: int | None = Field(default=None, ge=0)
-    answer_chars: int | None = Field(default=None, ge=0)
-
-
-class ConfidenceCheck(_Model):
-    status: Literal["judged", "unavailable"]
-    level: Literal["low", "medium", "high"] | None = None
-    findings: list[ConfidenceFinding] = Field(default_factory=list)
-    unavailable_reason: ConfidenceUnavailable | None = Field(default=None, json_schema_extra=_UNKNOWN_AS_NULL)
-    sources_checked: int | None = Field(default=None, ge=0)
-
-
 class TurnResult(_Model):
     message_id: str = Field(min_length=1, description="turn.response.answer_message_id(conversation, turn).")
     text: str
@@ -274,14 +93,10 @@ class TurnResult(_Model):
     read_sources: list[dict[str, Any]] = Field(default_factory=list)
     answer_meta: dict[str, Any] | None = None
     answer_confidence: Literal["low", "medium", "high"] | None = None
-    answer_confidence_reason: str | None = Field(default=None, max_length=300)
     answer_confidence_capped_reason: CappedReason | None = Field(default=None, json_schema_extra=_UNKNOWN_AS_NULL)
     routing_decision: Literal["meta", "shallow", "deep", "error"] | None = None
-    escalation_reason: str | None = None
     citations_removed: CitationsRemoved | None = None
     research_truncated: bool = False
-    job_admission_rejected: bool = False
-    retry_after_seconds: int | None = Field(default=None, ge=0)
     skills_activated: list[str] = Field(default_factory=list)
     skills_hidden: list[str] = Field(default_factory=list)
     retrieval_ledger: list[dict[str, Any]] = Field(default_factory=list)
@@ -289,10 +104,12 @@ class TurnResult(_Model):
     confidence_check: ConfidenceCheck | None = None
     answer_confidence_version: Literal[1, 2] | None = None
     lookup_found_nothing: bool = False
-    run: RunHandoff | None = None
     confidence_pending: bool = False
     reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh"] | None = None
     pending_interaction: InteractionRequestValue | None = Field(default=None, description="Set on awaiting_input.")
+    interrupted: bool = Field(
+        default=False, description="On cancelled: the platform ended the turn, nobody stopped it."
+    )
 
 
 class Envelope(_Model):
@@ -329,63 +146,25 @@ class StateSnapshotBody(_Model):
     snapshot: AnswerSnapshot
 
 
-SubagentRunId = Annotated[str, Field(min_length=1, max_length=64)]
-
-
 class StepStartedBody(_Model):
     type: Literal["STEP_STARTED"] = "STEP_STARTED"
     step: Step
-    subagent_run_id: SubagentRunId | None = Field(
-        default=None,
-        description="The subagent invocation that took the step (AG-UI `subagentRunId`). Absent: the turn's own agent.",
-    )
 
 
 class StepFinishedBody(_Model):
     type: Literal["STEP_FINISHED"] = "STEP_FINISHED"
     step: Step
-    subagent_run_id: SubagentRunId | None = Field(
-        default=None,
-        description="The subagent invocation that took the step (AG-UI `subagentRunId`). Absent: the turn's own agent.",
-    )
-
-
-class SubagentStartedBody(_Model):
-    type: Literal["SUBAGENT_STARTED"] = "SUBAGENT_STARTED"
-    subagent_run_id: SubagentRunId
-    name: str = Field(min_length=1, max_length=64, description="Which subagent, e.g. 'planner-agent'; reusable.")
-    description: str | None = Field(
-        default=None, max_length=160, description="What this invocation is for, in the model's words, clipped."
-    )
-    parent_subagent_run_id: SubagentRunId | None = Field(
-        default=None, description="The subagent invocation that spawned this one; absent: the turn's own agent did."
-    )
-    parent_tool_call_id: str | None = Field(
-        default=None, max_length=128, description="The tool call that spawned it, when a subagent is a tool."
-    )
-
-
-class SubagentFinishedBody(_Model):
-    type: Literal["SUBAGENT_FINISHED"] = "SUBAGENT_FINISHED"
-    subagent_run_id: SubagentRunId
-
-
-class SubagentErrorBody(_Model):
-    type: Literal["SUBAGENT_ERROR"] = "SUBAGENT_ERROR"
-    subagent_run_id: SubagentRunId
-    message: str = Field(min_length=1, max_length=300, description="For a person to read; never the raw exception.")
-    code: str | None = Field(default=None, max_length=64, description="Machine-readable, e.g. the exception class.")
 
 
 class RunFinishedBody(_Model):
     type: Literal["RUN_FINISHED"] = "RUN_FINISHED"
-    outcome: Literal["answered", "refused", "handed_off", "cancelled", "awaiting_input"]
+    outcome: Literal["answered", "refused", "cancelled", "awaiting_input"]
     result: TurnResult
 
 
 class RunErrorBody(_Model):
     type: Literal["RUN_ERROR"] = "RUN_ERROR"
-    code: Literal["workflow_error", "auth_error", "interaction_expired"]
+    code: Literal["workflow_error", "auth_error", "access_lost"] | None = Field(json_schema_extra=_UNKNOWN_AS_NULL)
     message: str
     details: str | None = None
 
@@ -416,11 +195,6 @@ class StageValue(_Model):
     stage: Literal["follow_ups", "memory_reflection", "confidence"]
     status: Literal["ready", "empty", "failed"]
     payload: dict[str, Any] | None = Field(default=None, description="Only on `ready`.")
-
-
-class InteractionResolvedValue(_Model):
-    interaction_id: str = Field(min_length=1)
-    outcome: Literal["answered", "expired", "cancelled"]
 
 
 class RejectedValue(_Model):
@@ -545,16 +319,6 @@ class StageBody(_CustomBody):
     value: StageValue
 
 
-class InteractionRequestBody(_CustomBody):
-    name: Literal["interaction_request"] = "interaction_request"
-    value: InteractionRequestValue
-
-
-class InteractionResolvedBody(_CustomBody):
-    name: Literal["interaction_resolved"] = "interaction_resolved"
-    value: InteractionResolvedValue
-
-
 class RejectedBody(_CustomBody):
     name: Literal["rejected"] = "rejected"
     value: RejectedValue
@@ -582,12 +346,15 @@ ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     POINTS_FIELD,
     FOCUS_ELEMENT_FIELD,
     FOCUS_PASSAGE_FIELD,
-    "user_message.reply_in_thread",
+    REPLY_IN_THREAD_FIELD,
+    REPLY_IN_TRIGGER_THREAD_FIELD,
     "user_message.trigger",
     "user_message.if_idle",
     "user_message.client_tools",
     "user_message.answer_excerpt",
-    "user_message.beside_document_id",
+    BESIDE_DOCUMENT_FIELD,
+    ANSWER_READ_IN_FIELD,
+    ASKED_ON_COMPUTER_FIELD,
     "steer",
 )
 
@@ -639,18 +406,6 @@ class StepFinished(Envelope, StepFinishedBody):
     pass
 
 
-class SubagentStarted(Envelope, SubagentStartedBody):
-    pass
-
-
-class SubagentFinished(Envelope, SubagentFinishedBody):
-    pass
-
-
-class SubagentError(Envelope, SubagentErrorBody):
-    pass
-
-
 class RunFinished(Envelope, RunFinishedBody):
     pass
 
@@ -683,14 +438,6 @@ class Stage(Envelope, StageBody):
     pass
 
 
-class InteractionRequest(Envelope, InteractionRequestBody):
-    pass
-
-
-class InteractionResolved(Envelope, InteractionResolvedBody):
-    pass
-
-
 class Rejected(Envelope, RejectedBody):
     pass
 
@@ -714,8 +461,6 @@ CustomEvent = Annotated[
     | AnswerRetracted
     | Heartbeat
     | Stage
-    | InteractionRequest
-    | InteractionResolved
     | Rejected
     | SteerReceived
     | SteerApplied
@@ -731,9 +476,6 @@ WireEvent = Annotated[
     | StateSnapshot
     | StepStarted
     | StepFinished
-    | SubagentStarted
-    | SubagentFinished
-    | SubagentError
     | RunFinished
     | RunError
     | CustomEvent,
@@ -748,9 +490,6 @@ EventBody = (
     | StateSnapshotBody
     | StepStartedBody
     | StepFinishedBody
-    | SubagentStartedBody
-    | SubagentFinishedBody
-    | SubagentErrorBody
     | RunFinishedBody
     | RunErrorBody
     | MastheadBody
@@ -759,8 +498,6 @@ EventBody = (
     | AnswerRetractedBody
     | HeartbeatBody
     | StageBody
-    | InteractionRequestBody
-    | InteractionResolvedBody
     | RejectedBody
     | SteerReceivedBody
     | SteerAppliedBody
@@ -775,9 +512,6 @@ _EVENT_OF_BODY: dict[type[BaseModel], type[Envelope]] = {
     StateSnapshotBody: StateSnapshot,
     StepStartedBody: StepStarted,
     StepFinishedBody: StepFinished,
-    SubagentStartedBody: SubagentStarted,
-    SubagentFinishedBody: SubagentFinished,
-    SubagentErrorBody: SubagentError,
     RunFinishedBody: RunFinished,
     RunErrorBody: RunError,
     MastheadBody: Masthead,
@@ -786,8 +520,6 @@ _EVENT_OF_BODY: dict[type[BaseModel], type[Envelope]] = {
     AnswerRetractedBody: AnswerRetracted,
     HeartbeatBody: Heartbeat,
     StageBody: Stage,
-    InteractionRequestBody: InteractionRequest,
-    InteractionResolvedBody: InteractionResolved,
     RejectedBody: Rejected,
     SteerReceivedBody: SteerReceived,
     SteerAppliedBody: SteerApplied,
@@ -844,7 +576,6 @@ class UserMessage(_ClientBase):
     focus_shelf: Annotated[
         Literal["session", "project", "office_shelf"] | None, BeforeValidator(_legacy_focus_shelf)
     ] = None
-    source_preset: Literal["law", "project", "office"] | None = None
     focus_document_id: str | None = None
     focus_version_id: str | None = None
     focus_version_state: Literal["draft", "in_review", "changes_requested"] | None = None
@@ -865,14 +596,7 @@ class UserMessage(_ClientBase):
     focus_region: FocusRegion | None = Field(default=None, description=FOCUS_REGION_ABOUT)
     focus_element: FocusElement | None = Field(default=None, description=FOCUS_ELEMENT_ABOUT)
     focus_passage: FocusPassage | None = Field(default=None, description=FOCUS_PASSAGE_ABOUT)
-    reply_in_thread: bool | None = Field(
-        default=None,
-        description=(
-            "Post the answer as the agent's reply in the thread of focus_region.annotation_id, readable by everyone "
-            "who can read the document. Ignored without an annotation_id. Sent only to a server whose hello "
-            "accepts 'user_message.reply_in_thread'."
-        ),
-    )
+    reply_in_thread: bool | None = Field(default=None, description=REPLY_IN_THREAD_ABOUT)
     trigger: TurnTrigger | None = Field(
         default=None,
         description=(
@@ -909,15 +633,17 @@ class UserMessage(_ClientBase):
             "whose hello accepts 'user_message.answer_excerpt'."
         ),
     )
-    beside_document_id: str | None = Field(
-        default=None,
-        description=(
-            "The document open beside the chat when the question was sent, given only when the question names no "
-            "focus document. It never narrows the search: places the answer names without a document are drawn on "
-            "it. Sent only to a server whose hello accepts 'user_message.beside_document_id'."
-        ),
-    )
+    beside_document_id: str | None = Field(default=None, description=BESIDE_DOCUMENT_ABOUT)
     beside_file_name: str | None = Field(default=None, description="The file name of beside_document_id, sent with it.")
+    answer_read_in: AnswerReadIn | None = Field(default=None, description=ANSWER_READ_IN_ABOUT)
+    asked_on_computer: AskedOnComputer = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _without_retired_fields(cls, data: object) -> object:
+        if not isinstance(data, dict):
+            return data
+        return {key: value for key, value in data.items() if key != "source_preset"}
 
 
 class InteractionResponse(_ClientBase):

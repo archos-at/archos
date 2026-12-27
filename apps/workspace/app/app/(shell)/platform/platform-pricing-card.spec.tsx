@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@/test-utils'
+import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
@@ -183,16 +183,6 @@ describe('PlatformPricingCard', () => {
     )
     await retype('Margin multiplier', '5')
     expect(example).toHaveTextContent('is priced at $0.20 and shows as 2 credits.')
-  })
-
-  test('lists the versions as a table, with words for unlimited and a credit price to four places', async () => {
-    render(<PlatformPricingCard />)
-    const history = within(await screen.findByTestId('pricing-history'))
-
-    expect(history.getByText('Current')).toBeDefined()
-    expect(history.getByText('$0.0001')).toBeDefined()
-    expect(history.getAllByText(/Unlimited \/ Unlimited/).length).toBeGreaterThan(0)
-    expect(screen.queryByText(/∞/)).toBeNull()
   })
 
   test('read-only staff see the price list without a Save that would answer 403', async () => {

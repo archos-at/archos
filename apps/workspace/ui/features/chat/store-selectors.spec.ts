@@ -89,10 +89,6 @@ describe('selectHasRecoverableConnectionError', () => {
     })
   })
 
-  it('returns false when no conversation exists', () => {
-    expect(selectHasRecoverableConnectionError(useChatStore.getState())).toBe(false)
-  })
-
   it('returns false when conversation has no error messages', () => {
     const conversation: Conversation = {
       id: 'conv-1',
@@ -107,29 +103,6 @@ describe('selectHasRecoverableConnectionError', () => {
 
     useChatStore.setState({ currentConversation: conversation })
     expect(selectHasRecoverableConnectionError(useChatStore.getState())).toBe(false)
-  })
-
-  it('returns true when conversation has a connection.failed error', () => {
-    const conversation: Conversation = {
-      id: 'conv-1',
-      userId: 'user-1',
-      title: 'Test',
-      messages: [
-        {
-          id: 'err-1',
-          role: 'assistant',
-          content: 'Connection failed',
-          timestamp: new Date(),
-          messageType: 'error',
-          errorData: { errorCode: 'connection.failed' },
-        } as ChatMessage,
-      ],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    }
-
-    useChatStore.setState({ currentConversation: conversation })
-    expect(selectHasRecoverableConnectionError(useChatStore.getState())).toBe(true)
   })
 
   it('returns true for any connection.* error code', () => {

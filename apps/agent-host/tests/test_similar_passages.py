@@ -114,10 +114,12 @@ def _put(
     document_id: str | None = None,
     **metadata,
 ) -> list[str]:
-    from knowledge_layer.vector_store import ChunkRecord
+    from knowledge_layer_testing.chunk_writer import ChunkRecord
+    from knowledge_layer_testing.chunk_writer import upsert
 
     ids = [str(uuid.uuid4()) for _ in passages]
-    store.upsert(
+    upsert(
+        store,
         scope,
         [
             ChunkRecord(

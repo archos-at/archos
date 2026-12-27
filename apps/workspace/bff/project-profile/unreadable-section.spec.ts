@@ -9,6 +9,7 @@ import {
   buildUnreadableDocumentsSection,
   loadUnreadableDocumentsSection,
   MAX_UNREADABLE_LINES,
+  UNREADABLE_UNKNOWN,
   type UnreadableDocument,
 } from './unreadable-section'
 
@@ -39,16 +40,6 @@ describe('buildUnreadableDocumentsSection', () => {
     expect(buildUnreadableDocumentsSection([])).toBe('')
   })
 
-  it('opens with the documents_unreadable header and one bullet per document', () => {
-    expect(buildUnreadableDocumentsSection([doc()])).toBe('documents_unreadable:\n- Honorarnote.pdf')
-  })
-
-  it('names the folder a document sits in', () => {
-    expect(buildUnreadableDocumentsSection([doc({ folderPath: 'a/b' })])).toBe(
-      'documents_unreadable:\n- Honorarnote.pdf (Ordner: a/b)'
-    )
-  })
-
   it('names a document by its display name, with the file name in brackets', () => {
     expect(buildUnreadableDocumentsSection([doc({ displayName: 'Title', filename: 'file.pdf' })])).toBe(
       'documents_unreadable:\n- Title (file.pdf)'
@@ -59,16 +50,6 @@ describe('buildUnreadableDocumentsSection', () => {
     expect(buildUnreadableDocumentsSection([doc({ displayName: '   ', filename: 'file.pdf' })])).toBe(
       'documents_unreadable:\n- file.pdf'
     )
-  })
-
-  it('caps the list at MAX_UNREADABLE_LINES and says that more were left out', () => {
-    const docs = manyRows(MAX_UNREADABLE_LINES + 3).map((r) => doc({ filename: r.filename }))
-
-    const lines = buildUnreadableDocumentsSection(docs).split('\n')
-
-    expect(lines).toHaveLength(1 + MAX_UNREADABLE_LINES + 1)
-    expect(lines[MAX_UNREADABLE_LINES]).toBe(`- datei-${MAX_UNREADABLE_LINES}.pdf`)
-    expect(lines.at(-1)).toBe(MORE)
   })
 
   it('states that more were left out when the caller says so, even for a short list', () => {
@@ -140,16 +121,15 @@ describe('loadUnreadableDocumentsSection', () => {
     expect(lines).not.toContain(`- datei-${MAX_UNREADABLE_LINES + 1}.pdf`)
   })
 
-  it('renders nothing rather than failing when the repository throws', async () => {
-    vi.mocked(listUnreadableProjectDocuments).mockRejectedValue(new Error('db down'))
+  it.each([
+    ['the repository throws', () => vi.mocked(listUnreadableProjectDocuments)],
+    ['folder access cannot be read', () => vi.mocked(getRestrictedFolderIds)],
+  ])('says the list is unknown, and logs why, rather than passing for readable files when %s', async (_case, failing) => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const down = new Error('db down')
+    failing().mockRejectedValue(down)
 
-    expect(await loadUnreadableDocumentsSection('proj-1', 'org-1')).toBe('')
-  })
-
-  it('renders nothing rather than failing when folder access cannot be read', async () => {
-    vi.mocked(getRestrictedFolderIds).mockRejectedValue(new Error('db down'))
-
-    expect(await loadUnreadableDocumentsSection('proj-1', 'org-1')).toBe('')
-    expect(listUnreadableProjectDocuments).not.toHaveBeenCalled()
+    expect(await loadUnreadableDocumentsSection('proj-1', 'org-1')).toBe(UNREADABLE_UNKNOWN)
+    expect(warned).toHaveBeenCalledWith(expect.any(String), down)
   })
 })

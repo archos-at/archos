@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { settleAddress } from '@/shared/utils/settle-address'
 
 const HIGHLIGHT_MS = 2600
 
@@ -84,7 +85,7 @@ export function useMessageAnchor(
     onLandRef.current?.(target)
 
     if (typeof window !== 'undefined') {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+      settleAddress(() => window.history.replaceState(null, '', window.location.pathname + window.location.search))
     }
   }, [messageIds, hashTick])
 

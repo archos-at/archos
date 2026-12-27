@@ -31,6 +31,7 @@ export const notifications = {
   },
   devices: {
     title: 'Your devices',
+    loadFailed: 'Your devices could not be loaded.',
     empty: 'No device receives notifications yet.',
     thisDevice: 'This device',
     lastDelivered: 'Last notified {time}',
@@ -38,11 +39,40 @@ export const notifications = {
     remove: 'Remove',
     removeLabel: 'Remove {device}',
   },
+  rules: {
+    open: 'What lands here?',
+    title: 'What lands in your inbox',
+    description: 'What someone needs you for always arrives. The rest is up to you. What you turn off is not lost: it is under “Done”.',
+    off: 'Off',
+    inbox: 'Inbox',
+    push: 'With notification',
+    always: 'Always arrives',
+    noDevice: 'Notifications are still off on this device.',
+    loadFailed: 'Your settings could not be loaded.',
+  },
+  places: {
+    title: 'An item is always in exactly one place',
+    todo: {
+      label: 'To do',
+      hint: 'Someone needs you. Leaves by itself once it is settled.',
+    },
+    news: {
+      label: 'Updates',
+      hint: 'Good to know, nobody is waiting.',
+    },
+    later: {
+      label: 'Later',
+      hint: 'Put off by you. Comes back at the time you picked, or sooner when something happens.',
+    },
+    done: {
+      label: 'Done',
+      hint: 'Finished by you or settled by itself. You can bring back what you finished; if something new happens, it returns.',
+    },
+  },
   categories: {
-    title: 'What {productName} notifies you about',
     requests: {
       label: 'Requests to you',
-      hint: 'Someone asks for your view, {productName} has a question, something waits for your decision.',
+      hint: 'Someone asks you or assigns you an annotation, {productName} has a question, something waits for your decision.',
     },
     results: {
       label: 'Results',
@@ -50,15 +80,15 @@ export const notifications = {
     },
     access: {
       label: 'Access and assignments',
-      hint: 'A chat is shared with you, a file or an annotation is assigned to you.',
+      hint: 'A chat is shared with you, you join a project, a file is assigned to you.',
     },
     activity: {
       label: 'Activity',
-      hint: 'New messages in chats, finished uploads, new revisions of documents you follow.',
+      hint: 'New messages in chats, finished uploads, new revisions and annotations in documents you follow.',
     },
     office: {
       label: 'Office notices',
-      hint: 'Storage, held files and other things about your office.',
+      hint: 'Storage running low, feedback from the office, changed fire ratings.',
     },
   },
   preview: {

@@ -27,7 +27,6 @@ export interface AnswerDetailsProps {
   confidencePending?: true
   skillsActivated?: string[]
   skillsHidden?: string[]
-  showReasoning?: boolean
   researchTruncated?: true
   truncationReason?: string
   degradedReasons?: string[]
@@ -81,7 +80,7 @@ export function AnswerDetailsTrigger({
           aria-expanded={open}
           aria-controls={open ? controls : undefined}
           className={cn(
-            'text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:ring-ring/60 duration-quick relative inline-flex size-6 items-center justify-center rounded-control transition-colors ease-out focus-visible:ring-2 focus-visible:outline-none pointer-coarse:size-11',
+            'text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:ring-ring/60 duration-quick relative inline-flex size-6 items-center justify-center rounded-control transition-colors ease-out focus-visible:ring-2 pointer-coarse:size-11',
             open && 'bg-hover text-foreground'
           )}
           aria-label={t(
@@ -118,7 +117,6 @@ export const AnswerDetailsBody = memo(function AnswerDetailsBody({
   confidencePending,
   skillsActivated,
   skillsHidden,
-  showReasoning,
   researchTruncated,
   truncationReason,
   degradedReasons,
@@ -147,7 +145,6 @@ export const AnswerDetailsBody = memo(function AnswerDetailsBody({
       <SkillsUsedDisclosure
         skillsActivated={skillsActivated}
         hiddenSkills={skillsHidden}
-        showReasoning={showReasoning}
       />
       <ResearchTruncatedNote
         researchTruncated={researchTruncated}

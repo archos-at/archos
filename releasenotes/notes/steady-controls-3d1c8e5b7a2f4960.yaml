@@ -1,0 +1,30 @@
+---
+# area: general
+# date: 2026-12-24
+improvements:
+  - >
+    In the project intake, Back, Next and Save now stand at one place on every step. If an answer is still missing, Next
+    takes you to that question.
+  - >
+    In the share window you can invite several people one after the other. Each keeps their row and shows "Invited", and
+    the rows below no longer slide under your pointer.
+  - >
+    In your files and in Project mail, "Select" turns into "Done" at the same place. File names stay where they are, and
+    the last row is no longer hidden behind the selection bar.
+  - >
+    When you create a project that is already closed, the button to create it stays in view.
+  - >
+    What arrives while you use the inbox waits behind a button, so your rows stay where they are until you ask for it.
+  - >
+    The project overview, the settings and your organization's pages no longer slide down while they load. On your
+    profile, the notifications are now the last card.
+fixes:
+  - >
+    Ticking a filter in the search no longer takes the other values out of the list, so you can tick a second one. A
+    ticked filter also stays in its place.
+  - >
+    When you take back a vote on an answer right after giving it, it no longer comes back. The buttons under an answer
+    and beside a chat's title stay in place when you vote or rename.
+  - >
+    The link to the open findings in an upload report leads to them again, also when the overview above the files was
+    folded.

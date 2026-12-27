@@ -7,7 +7,7 @@ from pydantic import field_validator
 _MD_LINK = re.compile(r"!?\[([^\]\n]*)\]\(\s*<?([^)\s]*)>?(?:\s+\"[^\"\n]*\")?\s*\)")
 
 
-_MD_STRONG = re.compile(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1", re.DOTALL)
+_MD_STRONG = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*", re.DOTALL)
 
 
 _MD_CODE = re.compile(r"`+([^`\n]+)`+")
@@ -25,7 +25,7 @@ def _unwrap_link(match: re.Match[str]) -> str:
 
 def flatten_card_markup(value: str) -> str:
     flattened = _MD_LINK.sub(_unwrap_link, value)
-    flattened = _MD_STRONG.sub(lambda m: m.group(2), flattened)
+    flattened = _MD_STRONG.sub(lambda m: m.group(1), flattened)
     return _MD_CODE.sub(lambda m: m.group(1), flattened)
 
 

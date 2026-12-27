@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-23
+fixes:
+  - >
+    When {productName} asks you a question, the controls under your answer
+    stand in one row on a phone and no longer spread over three. A single
+    question is passed over with Skip alone.

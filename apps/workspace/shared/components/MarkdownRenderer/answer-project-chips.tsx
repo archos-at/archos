@@ -33,7 +33,7 @@ export const ProjectValueChip: FC<{
         data-state="missing"
         onClick={onFill}
         title={t('markdown.project.fillTitle', { label })}
-        className={cn(className, 'cursor-pointer touch-target hover:border-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60')}
+        className={cn(className, 'cursor-pointer touch-target hover:border-solid focus-visible:ring-2 focus-visible:ring-ring/60')}
       >
         {body}
       </button>

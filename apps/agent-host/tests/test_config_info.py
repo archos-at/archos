@@ -30,15 +30,21 @@ def client() -> TestClient:
     return TestClient(app)
 
 
-def test_returns_llm_defaults_without_token_in_dev(client, monkeypatch):
-    monkeypatch.delenv("INTERNAL_API_TOKEN", raising=False)
-    response = client.get("/v1/config/llm-defaults")
+def test_returns_the_models_of_every_slot(client, monkeypatch):
+    monkeypatch.setenv("INTERNAL_API_TOKEN", "secret-token")
+    response = client.get("/v1/config/llm-defaults", headers={"x-internal-token": "secret-token"})
     assert response.status_code == 200
     llms = response.json()["llms"]
     assert llms["chat_llm"] == "deepseek/deepseek-v4-flash"
     assert llms["card_llm"] == "deepseek/deepseek-v4-flash"
     assert llms["weird_llm"] is None
     assert isinstance(llms["vlm"], str) and llms["vlm"]
+
+
+def test_a_deployment_without_a_token_answers_nobody(client, monkeypatch):
+    monkeypatch.delenv("INTERNAL_API_TOKEN", raising=False)
+
+    assert client.get("/v1/config/llm-defaults").status_code == 403
 
 
 def test_requires_matching_token_when_configured(client, monkeypatch):
@@ -50,10 +56,3 @@ def test_requires_matching_token_when_configured(client, monkeypatch):
     ok = client.get("/v1/config/llm-defaults", headers={"x-internal-token": "secret-token"})
     assert ok.status_code == 200
     assert ok.json()["llms"]["chat_llm"] == "deepseek/deepseek-v4-flash"
-
-
-def test_reads_the_token_under_the_new_name_as_well(client, monkeypatch):
-    monkeypatch.setenv("INTERNAL_API_TOKEN", "secret-token")
-
-    assert client.get("/v1/config/llm-defaults", headers={"x-internal-token": "wrong"}).status_code == 403
-    assert client.get("/v1/config/llm-defaults", headers={"x-internal-token": "secret-token"}).status_code == 200

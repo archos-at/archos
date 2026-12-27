@@ -37,6 +37,8 @@ const cases = [
   ['a size that is not positive', (d) => (d.type.slide.body = 0), /type\.slide\.body is not a positive number/],
   ['an unknown page size', (d) => (d.page.size = 'B5'), /page\.size "B5" is not one of/],
   ['a weight without a file', (d) => (d.type.body.weight = 500), /type\.body\.weight 500 has no file/],
+  ['a weight written as text', (d) => (d.type.body.weight = '400'), /type\.body\.weight "400" is not a number/],
+  ['a weight that names an italic file', (d) => (d.type.body.weight = '400italic'), /type\.body\.weight "400italic" is not a number/],
   ['a font key that is no weight', (d) => (d.type.body.files.regular = 'fonts/GeneralSans-Regular.ttf'), /type\.body\.files\.regular is not a weight/],
   ['a font outside fonts/', (d) => (d.type.body.files['400'] = '../GeneralSans-Regular.ttf'), /is not a \.ttf or \.otf under fonts\//],
   ['a template of the wrong kind', (d) => (d.templates.docx = 'templates/report.docx'), /templates\.docx is not null or a \.dotx/],

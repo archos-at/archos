@@ -9,7 +9,6 @@ from collections.abc import Iterator
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
-from unittest import mock
 
 import numpy as np
 
@@ -69,30 +68,18 @@ def isolated_qdrant(url: str, api_key: str | None = None) -> Iterator[str]:
         reset_store()
 
 
-@contextlib.contextmanager
-def _no_person_facts() -> Iterator[None]:
-    from agent import knowledge
-
-    with (
-        mock.patch.object(knowledge, "get_documents", lambda scope, file_names: []),
-        mock.patch.object(knowledge, "get_available_documents", lambda scope: []),
-    ):
-        yield
-
-
 def fill_qdrant(chunks: Sequence[IndexedChunk], vectors: np.ndarray, fingerprint: dict[str, str]) -> int:
-    from knowledge_layer.vector_store import ChunkRecord
     from knowledge_layer.vector_store import get_store
-    from knowledge_layer.vector_store import write_chunks
+    from knowledge_layer_testing.chunk_writer import ChunkRecord
+    from knowledge_layer_testing.chunk_writer import upsert
 
-    by_file: dict[str, list[ChunkRecord]] = {}
-    for chunk, vector in zip(chunks, vectors, strict=True):
-        record = ChunkRecord(chunk.chunk_id, chunk.text, [float(value) for value in vector], dict(chunk.metadata))
-        by_file.setdefault(chunk.file_name, []).append(record)
-    with _no_person_facts():
-        for file_name, records in by_file.items():
-            write_chunks(SCOPE, file_name, records, identity=fingerprint)
-    stored = set(get_store(fingerprint).chunk_ids(SCOPE))
+    store = get_store(fingerprint)
+    records = [
+        ChunkRecord(chunk.chunk_id, chunk.text, [float(value) for value in vector], chunk.metadata)
+        for chunk, vector in zip(chunks, vectors, strict=True)
+    ]
+    upsert(store, SCOPE, records)
+    stored = {str(point.payload["chunk_id"]) for point in store.scroll(SCOPE, fields=["chunk_id"])}
     expected = {chunk.chunk_id for chunk in chunks}
     if stored != expected:
         raise RuntimeError(

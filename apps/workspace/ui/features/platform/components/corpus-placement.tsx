@@ -8,7 +8,7 @@ import { TableCell, TableRow } from '@/components/ui/table'
 import { useLocale, useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import type { TextPlacementList, TextPlacementView } from '@/lib/base-knowledge/platform/text-wire'
-import { countryName } from './change-request-format'
+import { countryName } from '@/lib/format'
 
 const TEXTS = '/api/platform/knowledge/texts'
 const MAX_PAGES = 20

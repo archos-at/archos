@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '../store'
 import type { ChatMessage, Conversation } from '../types'
@@ -14,7 +15,6 @@ vi.mock('@/adapters/api/conversations-client', () => ({
     get: vi.fn().mockResolvedValue(undefined),
     create: vi.fn().mockResolvedValue(undefined),
     createMessage: vi.fn().mockResolvedValue(undefined),
-    createMessages: vi.fn().mockResolvedValue(undefined),
     listMessages: vi.fn().mockResolvedValue([]),
   },
 }))

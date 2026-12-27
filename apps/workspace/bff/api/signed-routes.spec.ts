@@ -52,8 +52,8 @@ function placementProblems(file: string, source: ts.SourceFile): string[] {
   return []
 }
 
-const ROUTES = productionSources(WORKSPACE)
-  .filter((file) => file.startsWith(API_PREFIX) && file.endsWith('/route.ts'))
+const ROUTES = productionSources(WORKSPACE, [API_PREFIX])
+  .filter((file) => file.endsWith('/route.ts'))
   .map((file) => ({
     file: file.slice(API_PREFIX.length),
     source: parseSource(file, WORKSPACE),

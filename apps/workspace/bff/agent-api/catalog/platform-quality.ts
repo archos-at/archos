@@ -58,6 +58,7 @@ export const platformQualityOperations = [
   },
   {
     name: 'platform-answer-feedback-digest-get',
+    startsModel: true,
     domain: 'platform',
     summary: 'Plain-language digest of answer feedback',
     description:

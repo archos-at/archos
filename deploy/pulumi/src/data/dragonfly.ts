@@ -23,8 +23,6 @@ const REQUIREPASS_ENV = "DFLY_requirepass";
 export interface Dragonfly {
   service: k8s.core.v1.Service;
   url: pulumi.Output<string>;
-  hostPort: pulumi.Output<string>;
-  password?: pulumi.Output<string>;
 }
 
 interface DragonflyOptions {
@@ -92,7 +90,7 @@ function installDragonflyInstance(
         template: {
           metadata: { labels, annotations: { ...authAnnotations, ...scrapeAnnotations(PORT.redis) } },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             terminationGracePeriodSeconds:
               gracefulShutdown(ROLLOUT.dataPlane).terminationGracePeriodSeconds,
             ...onNodeGroup(opts.nodeGroup),
@@ -150,12 +148,7 @@ function installDragonflyInstance(
       )
     : pulumi.output(`redis://${opts.name}:${PORT.redis}/0`);
 
-  return {
-    service,
-    url,
-    hostPort: pulumi.output(`${opts.name}:${PORT.redis}`),
-    password: opts.password,
-  };
+  return { service, url };
 }
 
 export function installDragonfly(

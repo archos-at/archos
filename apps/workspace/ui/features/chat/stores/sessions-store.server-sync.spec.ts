@@ -9,6 +9,9 @@ vi.mock('@/features/layout/store', () => ({
   useLayoutStore: { getState: () => mockLayoutState },
 }))
 
+const mockToast = vi.hoisted(() => ({ error: vi.fn() }))
+vi.mock('sonner', () => ({ toast: mockToast }))
+
 vi.mock('@/features/documents/discard-session-resources', () => ({
   discardSessionDocumentsResources: vi.fn(),
 }))
@@ -25,7 +28,6 @@ const mockConversationsClient = vi.hoisted(() => ({
     return { messages: await this.listMessages(id) }
   }),
   createMessage: vi.fn(),
-  createMessages: vi.fn(),
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({
@@ -33,11 +35,14 @@ vi.mock('@/adapters/api/conversations-client', () => ({
 }))
 
 import { useChatStore } from '../store'
+import { startSavingChats } from '../save-chats'
+import { resetUnsaved } from '../lib/unsaved-chats'
 import { forgetSideLoads } from './session-server-sync'
 import { isAwaitingServerMessages, markAwaitingServerMessages } from './chat-storage'
-import { isConversationOnServer, markConversationMinted, markConversationOnServer } from '../lib/conversation-on-server'
+import { isConversationOnServer, markConversationMinted, markConversationOnServer } from '../conversation-on-server'
 import type { ChatMessage, Conversation } from '../types'
 import { readThreadPosition, rememberThreadPosition } from '@/features/layout/lib/thread-positions'
+import { replyTurnId } from '@/lib/turns/reply-turn'
 
 let uniqueCounter = 0
 const uniqueId = (prefix: string) => `${prefix}_${++uniqueCounter}`
@@ -74,6 +79,15 @@ const resetStore = () => {
     composerDrafts: {},
   })
 }
+
+let stopSaving: () => void
+beforeEach(() => {
+  stopSaving = startSavingChats()
+})
+afterEach(() => {
+  stopSaving()
+  resetUnsaved()
+})
 
 beforeEach(() => {
   forgetSideLoads()
@@ -260,7 +274,7 @@ describe('server row lifecycle sync', () => {
     mockConversationsClient.delete.mockReturnValueOnce(new Promise<void>((resolve) => (confirm = resolve)))
 
     const deleting = useChatStore.getState().deleteConversation(conv.id)
-    await vi.waitFor(() => expect(mockConversationsClient.delete).toHaveBeenCalledWith(conv.id))
+    await vi.waitFor(() => expect(mockConversationsClient.delete).toHaveBeenCalledWith(conv.id, undefined))
     expect(useChatStore.getState().conversations).toHaveLength(1)
 
     confirm()
@@ -372,6 +386,39 @@ describe('server row lifecycle sync', () => {
     await useChatStore.getState().loadServerConversations(undefined, 'personal')
 
     expect(useChatStore.getState().conversations).toHaveLength(0)
+  })
+})
+
+describe('renaming a chat', () => {
+  it('puts the old title back and says so when the server refuses', async () => {
+    const conv = makeConversation({ title: 'Old title' })
+    useChatStore.setState({ conversations: [conv], currentConversation: conv })
+    mockConversationsClient.updateTitle.mockRejectedValue(new Error('Failed to update conversation'))
+
+    useChatStore.getState().updateConversationTitle(conv.id, 'New title')
+
+    await vi.waitFor(() => expect(mockToast.error).toHaveBeenCalledTimes(1))
+    expect(useChatStore.getState().currentConversation?.title).toBe('Old title')
+    expect(useChatStore.getState().conversations[0].title).toBe('Old title')
+  })
+
+  it('shows the title another tab gave the open chat after the list reload', async () => {
+    const conv = makeConversation({ title: 'Old title' })
+    useChatStore.setState({ conversations: [conv], currentConversation: conv })
+    mockConversationsClient.list.mockResolvedValue([
+      {
+        id: conv.id,
+        title: 'Renamed elsewhere',
+        createdBy: 'user-1',
+        projectId: null,
+        createdAt: '2026-07-01T09:00:00.000Z',
+        updatedAt: '2026-07-02T09:00:00.000Z',
+      },
+    ])
+
+    await useChatStore.getState().loadServerConversations()
+
+    expect(useChatStore.getState().currentConversation?.title).toBe('Renamed elsewhere')
   })
 })
 
@@ -557,6 +604,32 @@ const message = (id: string): ChatMessage => ({
   messageType: 'user',
 })
 
+describe('a chat opened by its address, which no list page held', () => {
+  it('is never created again once its messages were read: deleted elsewhere, it leaves the screen', async () => {
+    const conv = makeConversation()
+    useChatStore.setState({ conversations: [conv], currentConversation: conv })
+    markAwaitingServerMessages(conv.id)
+    mockConversationsClient.create.mockClear()
+    mockConversationsClient.listMessages.mockResolvedValueOnce([serverRow(conv.id, 'm1', 'user', 'Frage')])
+    await useChatStore.getState().hydrateConversationMessages(conv.id)
+
+    mockConversationsClient.createMessage.mockRejectedValueOnce(Object.assign(new Error('gone'), { status: 404 }))
+    await useChatStore.getState()._appendMessage({ id: 'm2', role: 'user', content: 'Noch eine', timestamp: new Date(), messageType: 'user' })
+
+    expect(mockConversationsClient.create).not.toHaveBeenCalled()
+    expect(useChatStore.getState().conversations).toEqual([])
+    expect(useChatStore.getState().composerPrefill).toEqual({ text: 'Noch eine', replace: true })
+  })
+
+  it('leaves the field of the open chat alone when another one is gone', () => {
+    const [open, other] = [makeConversation(), makeConversation()]
+    useChatStore.setState({ conversations: [open, other], currentConversation: open, composerPrefill: null })
+    expect(useChatStore.getState()._forgetGoneConversation(other.id, 'Frage')).toBe(false)
+    expect(useChatStore.getState().composerPrefill).toBeNull()
+    expect(useChatStore.getState().currentConversation?.id).toBe(open.id)
+  })
+})
+
 describe('_appendMessage conversation ensure', () => {
   it('creates the server conversation only once for concurrent appends', async () => {
     const conv = makeConversation({ title: 'Race chat' })
@@ -595,7 +668,7 @@ describe('_appendMessage conversation ensure', () => {
     expect(mockConversationsClient.create).toHaveBeenCalledWith(conv.id, 'Vertraulich', 'p1', null, true)
   })
 
-  it('retries the create on the next append when it failed', async () => {
+  it('retries the create on the next append when it failed, and saves the message it had failed for first', async () => {
     const conv = makeConversation()
     useChatStore.setState({ conversations: [conv], currentConversation: conv })
     mockConversationsClient.create.mockRejectedValueOnce(new Error('503'))
@@ -605,7 +678,7 @@ describe('_appendMessage conversation ensure', () => {
 
     await useChatStore.getState()._appendMessage(message('m2'))
     expect(mockConversationsClient.create).toHaveBeenCalledTimes(2)
-    expect(mockConversationsClient.createMessage).toHaveBeenCalledTimes(1)
+    expect(mockConversationsClient.createMessage.mock.calls.map(([, saved]) => saved.id)).toEqual(['m1', 'm2'])
   })
 })
 
@@ -668,6 +741,27 @@ describe('a turn a reload cut off', () => {
     useChatStore.getState().restoreSessionState(conv)
 
     expect(useChatStore.getState().resumableTurn).toEqual({ conversationId: conv.id, turnId: 'u1' })
+  })
+
+  it('resumes the turn an answered question set going, and none while the question is open', () => {
+    const asked: ChatMessage = {
+      id: 'a1',
+      role: 'assistant',
+      content: 'Welche Richtlinie?',
+      timestamp: new Date('2026-07-01T10:01:00.000Z'),
+      messageType: 'prompt',
+      promptId: 'i1',
+    }
+    const resumedFrom = (prompt: ChatMessage) => {
+      const conv = makeConversation({ messages: [question(), prompt] })
+      useChatStore.setState({ conversations: [conv], currentConversation: conv, resumableTurn: null, turns: {} })
+      useChatStore.getState().restoreSessionState(conv)
+      return { conv, resumable: useChatStore.getState().resumableTurn }
+    }
+
+    const { conv, resumable } = resumedFrom({ ...asked, isPromptResponded: true, promptResponse: 'OIB 2' })
+    expect(resumable).toEqual({ conversationId: conv.id, turnId: replyTurnId(conv.id, { turnId: 'a1', interactionId: 'i1' }) })
+    expect(resumedFrom(asked).resumable).toBeNull()
   })
 
   it("leaves a colleague's open question to its asker", () => {

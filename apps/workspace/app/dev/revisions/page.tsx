@@ -165,6 +165,27 @@ const BLOCKS: readonly Block[] = [
     ),
   },
   {
+    id: 'copied',
+    title: 'Ein Modell, das von selbst aus Archicad kommt',
+    note: 'Niemand lädt hier hoch: Jede Fassung sagt, aus wessen Archicad sie kommt und wann. Die neueste ist aktuell, sobald das Gebäude gelesen ist.',
+    render: () => (
+      <DocumentRevisions
+        file={file('doc_model', 'Lindengasse_12_v29.ifc', { status: 'processing', inFlight: { stage: 'model-read' }, versionCount: 3 })}
+        viewer={WRITER}
+        canManage
+        client={fixtureClient(
+          'doc_model',
+          [
+            { ...upload('doc_model', 3, '2026-12-22T12:22:09.000Z', ANNA), copiedAt: '2026-12-22T12:22:00.000Z' },
+            { ...upload('doc_model', 2, '2026-12-22T12:20:09.000Z', ME, 'superseded'), copiedAt: '2026-12-22T12:20:00.000Z' },
+            upload('doc_model', 1, '2026-12-22T09:05:00.000Z', MARKUS, 'superseded'),
+          ],
+          { publishedVersionId: 'doc_model_v3' },
+        )}
+      />
+    ),
+  },
+  {
     id: 'same',
     title: 'Drei Uploads unter einem Namen',
     note: 'Fassung 3, 2, 1, die neueste zuerst. Datum und Person stehen einmal, auf der Zeile.',
@@ -392,7 +413,7 @@ function RevisionsPreview(): JSX.Element {
   const locale = params?.get('locale') === 'en' ? 'en' : 'de'
 
   return (
-    <I18nProvider key={locale} initialLocale={locale} fixedLocale>
+    <I18nProvider key={locale} initialLocale={locale}>
       <OpenShut enabled={params?.get('open') === '1'} />
       <main className="bg-background min-h-dvh">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6">

@@ -3,15 +3,20 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { callsTo, importsOf, nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
+import { callsTo, fileMatches, fileNames, importsOf, nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
 
 const ADMISSION = 'bff/storage/admission.ts'
 const ROW_WRITERS = ['bff/documents/repository/mutations.ts', 'bff/documents/repository.ts']
 const ADMITTING_PATH = '@/lib/storage/admission'
 const ADMITTING = ['admitDocument', 'admitOrForget']
 
+const WRITES_A_ROW = 'insertDocument'
+
 const modules = productionSources()
   .filter((path) => !path.startsWith('app/dev/'))
+  .filter(
+    (path) => fileNames(path, [WRITES_A_ROW, ADMITTING_PATH]) || (fileMatches(path, /\bdocuments\b/) && fileMatches(path, /\b(?:insert|update)\b/)),
+  )
   .map((path) => ({ path, source: parseSource(path) }))
 
 const mentions = (node: ts.Node, name: string): boolean =>
@@ -46,7 +51,7 @@ describe('every path that can create a machine-authored row', () => {
   it('names the function that writes the row only in the admission path', () => {
     const direct = modules
       .filter(({ path }) => path !== ADMISSION && !ROW_WRITERS.includes(path))
-      .filter(({ source }) => nodesOf(source, ts.isIdentifier).some((identifier) => identifier.text === 'insertDocument'))
+      .filter(({ source }) => nodesOf(source, ts.isIdentifier).some((identifier) => identifier.text === WRITES_A_ROW))
       .map(({ path }) => path)
     expect(direct).toEqual([])
   })

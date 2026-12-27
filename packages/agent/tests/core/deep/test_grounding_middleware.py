@@ -80,7 +80,6 @@ def _tool_messages(turn) -> list[ToolMessage]:
     return [message for message in turn.messages if isinstance(message, ToolMessage)]
 
 
-@pytest.mark.asyncio
 async def test_a_search_result_files_its_passage_and_reaches_the_model():
     turn = await run_deep_turn(
         [tool_call("knowledge_search", {"query": "Treppe"}), AIMessage("Mindestens 2,10 m.")], [knowledge_search]
@@ -91,7 +90,6 @@ async def test_a_search_result_files_its_passage_and_reaches_the_model():
     assert "2,10 m" in result.content
 
 
-@pytest.mark.asyncio
 async def test_a_result_from_a_folder_the_turn_may_not_use_is_withheld_and_files_nothing():
     turn = await run_deep_turn(
         [tool_call("restricted_search", {"query": "Treppe"}), AIMessage("Nichts gefunden.")], [restricted_search]
@@ -103,7 +101,6 @@ async def test_a_result_from_a_folder_the_turn_may_not_use_is_withheld_and_files
     assert not any(entry.collection or "2,10 m" in (entry.chunk_text or "") for entry in filed)
 
 
-@pytest.mark.asyncio
 async def test_a_failed_call_is_no_source():
     from langchain.agents.middleware import AgentMiddleware
 
@@ -128,7 +125,6 @@ async def test_a_failed_call_is_no_source():
     assert turn.registry.all_sources() == []
 
 
-@pytest.mark.asyncio
 async def test_a_measurement_is_marked_on_its_result_and_never_filed_as_a_source():
     turn = await run_deep_turn(
         [tool_call("ifc_measure", {"operation": "measure"}), AIMessage("Die lichte Höhe ist gemessen.")],

@@ -8,11 +8,13 @@ import {
   INBOUND_MAIL_LIST_LIMIT,
   INBOUND_MAIL_LIST_STATUSES,
   INBOUND_MAIL_OUTCOMES,
+  type InboundMailAddressView,
   type InboundMailListStatus,
   type InboundMailListView,
   type InboundMailOutcome,
   type InboundMailView,
 } from '@/lib/inbound-mail/inbound-mail-wire'
+import { getInboundMailAddress } from '@/lib/inbound-mail/address-service'
 import { getInboundMail, listInboundMails } from '@/lib/inbound-mail/service'
 import { INBOUND_MAIL_QUERY_PARAM } from '@/lib/inbound-mail/paths'
 import { listProjectFolders } from '@/lib/projects/folder-service'
@@ -28,6 +30,7 @@ export interface InboundMailPageData {
   query: string
   list: InboundMailListView | null
   mail: InboundMailView | null
+  address: InboundMailAddressView | null
 }
 
 type SearchParams = Record<string, string | string[] | undefined>
@@ -62,7 +65,7 @@ export async function loadInboundMailPage(
   const project = await findProjectInOrg(projectId, session.organizationId)
   if (!project) notFound()
   const { status, outcome } = filterOf(searchParams)
-  const [list, mail, folders] = await Promise.all([
+  const [list, mail, folders, address] = await Promise.all([
     listInboundMails(session, projectId, { status, outcome: outcome ?? undefined, limit: INBOUND_MAIL_LIST_LIMIT }).catch((error: unknown) => {
       console.error('[inbound-mail] the list could not be read:', error)
       return null
@@ -71,6 +74,10 @@ export async function loadInboundMailPage(
     listProjectFolders(projectId, session).catch((error: unknown) => {
       console.error('[inbound-mail] the folders could not be read:', error)
       return []
+    }),
+    getInboundMailAddress(session, projectId).catch((error: unknown) => {
+      console.error('[inbound-mail] the address could not be read:', error)
+      return null
     }),
   ])
   return {
@@ -88,5 +95,6 @@ export async function loadInboundMailPage(
     query: typeof searchParams[INBOUND_MAIL_QUERY_PARAM] === 'string' ? searchParams[INBOUND_MAIL_QUERY_PARAM] : '',
     list,
     mail,
+    address,
   }
 }

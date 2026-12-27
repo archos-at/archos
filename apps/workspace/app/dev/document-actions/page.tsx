@@ -6,7 +6,7 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { DocumentActionsMenu } from '@/features/documents/components/document-actions'
+import { DocumentActionsTrigger, DocumentObjectMenu } from '@/features/documents/components/document-actions'
 import { RenameDocumentDialog } from '@/features/documents/components/document-actions/rename-document-dialog'
 
 const DOCUMENT = {
@@ -102,7 +102,7 @@ function HeaderRow({
 }): JSX.Element {
   const document = drawing ? DRAWING : DOCUMENT
   return (
-    <div className="mx-auto flex w-full max-w-[720px] items-center gap-3 rounded-2xl border bg-card px-5 py-3.5 shadow-2xs">
+    <div className="mx-auto flex w-full max-w-[720px] items-center gap-3 rounded-2xl bg-card px-5 py-3.5 shadow-hairline">
       <span
         className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-[10px] font-bold uppercase leading-none text-muted-foreground"
         aria-hidden
@@ -121,13 +121,15 @@ function HeaderRow({
         <Download className="size-3.5" aria-hidden />
         Herunterladen
       </Button>
-      <DocumentActionsMenu
+      <DocumentObjectMenu
         document={document}
         scope="files"
         actions={drawing ? ['downloadPdf', 'rename', 'move', 'delete'] : ['rename', 'move', 'cancel', 'delete']}
         folders={FOLDERS}
         onMoved={onMoved ?? (() => {})}
-      />
+      >
+        <DocumentActionsTrigger />
+      </DocumentObjectMenu>
     </div>
   )
 }

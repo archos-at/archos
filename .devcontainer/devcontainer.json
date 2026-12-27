@@ -20,7 +20,7 @@
     "vscode": {
       "extensions": [
         "oxc.oxc-vscode",
-        "esbenp.prettier-vscode",
+        "TypeScriptTeam.native-preview",
         "bradlc.vscode-tailwindcss",
         "ms-python.python",
         "charliermarsh.ruff"

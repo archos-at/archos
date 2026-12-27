@@ -44,7 +44,7 @@ class RunLedgerClient:
         try:
             async with httpx.AsyncClient(timeout=self._timeout) as client:
                 response = await client.post(url, json=payload, headers=headers)
-        except Exception:  # noqa: BLE001 — best-effort by contract; see the module docstring
+        except Exception:  # noqa: BLE001 — best-effort by contract
             logger.warning("Run %s: the ledger %s could not be sent", run_id, body.op, exc_info=True)
             return False
 

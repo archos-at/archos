@@ -1,6 +1,6 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
 import { bimElements, bimModels } from '@/lib/db/schema/bim'
@@ -19,7 +19,7 @@ function heldBy(run: BimModelRun, organizationId: string, event: 'complete' | 'f
     eq(bimModels.id, run.modelId),
     eq(bimModels.organizationId, organizationId),
     eq(bimModels.runId, run.runId),
-    inArray(bimModels.status, [...BIM_MODEL_LIFECYCLE.sourcesOf(event)])
+    or(inArray(bimModels.status, [...BIM_MODEL_LIFECYCLE.sourcesOf(event)]), eq(bimModels.newerVersion, 'reading'))
   )
 }
 
@@ -27,20 +27,24 @@ export interface BimModelFiles {
   indexFileId: string | null
   sourceFileId: string | null
   digestFileId: string | null
+  shapeFileId: string | null
+  pictureFileId: string | null
 }
 
-const NO_FILES: BimModelFiles = { indexFileId: null, sourceFileId: null, digestFileId: null }
+const NO_FILES: BimModelFiles = { indexFileId: null, sourceFileId: null, digestFileId: null, shapeFileId: null, pictureFileId: null }
 
 const fileIdsOf = (rows: readonly BimModelFiles[]): string[] =>
-  rows.flatMap((row) => [row.indexFileId, row.sourceFileId, row.digestFileId]).filter((id): id is string => id !== null)
+  rows.flatMap((row) => [row.indexFileId, row.sourceFileId, row.digestFileId, row.shapeFileId, row.pictureFileId]).filter((id): id is string => id !== null)
 
 const FILE_COLUMNS = {
   indexFileId: bimModels.indexFileId,
   sourceFileId: bimModels.sourceFileId,
   digestFileId: bimModels.digestFileId,
+  shapeFileId: bimModels.shapeFileId,
+  pictureFileId: bimModels.pictureFileId,
 }
 
-/** A new run takes the model's row and the files of the run before it off the row; the caller forgets those. */
+/** A model that was read stays served as it is until this run completes; one that was not gives up the files of the run before. */
 export async function startBimModel(input: {
   organizationId: string
   projectId: string | null
@@ -51,10 +55,15 @@ export async function startBimModel(input: {
   return withTenant({ organizationId: input.organizationId }, () =>
     db.transaction(async (tx) => {
       const before = await tx
-        .select(FILE_COLUMNS)
+        .select({ id: bimModels.id, status: bimModels.status, ...FILE_COLUMNS })
         .from(bimModels)
         .where(and(eq(bimModels.documentId, input.documentId), eq(bimModels.organizationId, input.organizationId)))
         .for('update')
+      const served = before.find((row) => row.status === 'ready' && row.sourceFileId !== null)
+      if (served) {
+        await tx.update(bimModels).set({ runId, newerVersion: 'reading' }).where(eq(bimModels.id, served.id))
+        return { modelId: served.id, runId, replacedFiles: [] }
+      }
       const rows = await tx
         .insert(bimModels)
         .values({
@@ -69,6 +78,7 @@ export async function startBimModel(input: {
           set: {
             status: 'extracting',
             runId,
+            newerVersion: null,
             errorMessage: null,
             summary: null,
             schemaVersion: null,
@@ -76,6 +86,7 @@ export async function startBimModel(input: {
             extractedAt: null,
             updatedAt: new Date(),
             ...NO_FILES,
+            pictureDrawn: false,
           },
         })
         .returning({ id: bimModels.id })
@@ -100,7 +111,12 @@ export async function failBimModel(run: BimModelRun, organizationId: string, err
   const rows = await withTenant({ organizationId }, () =>
     db
       .update(bimModels)
-      .set({ status: 'failed', errorMessage: errorMessage.slice(0, 2000), updatedAt: new Date() })
+      .set({
+        status: sql`CASE WHEN ${bimModels.newerVersion} = 'reading' THEN ${bimModels.status} ELSE 'failed' END`,
+        newerVersion: sql`CASE WHEN ${bimModels.newerVersion} = 'reading' THEN 'failed' END`,
+        errorMessage: errorMessage.slice(0, 2000),
+        updatedAt: new Date(),
+      })
       .where(heldBy(run, organizationId, 'fail'))
       .returning({ id: bimModels.id })
   )
@@ -113,12 +129,13 @@ export async function completeBimModel(input: {
   summary: BimModelSummary
   elements: readonly BimElement[]
   bounds?: ReadonlyMap<number, ElementBounds> | null
-  files: BimModelFiles
-}): Promise<boolean> {
+  files: Omit<BimModelFiles, 'shapeFileId' | 'pictureFileId'>
+}): Promise<{ replacedFiles: string[] } | null> {
   const db = getDb()
   const { modelId } = input.run
   return withTenant({ organizationId: input.organizationId }, () =>
     db.transaction(async (tx) => {
+      const before = await tx.select(FILE_COLUMNS).from(bimModels).where(heldBy(input.run, input.organizationId, 'complete')).for('update')
       const held = await tx
         .update(bimModels)
         .set({
@@ -129,6 +146,10 @@ export async function completeBimModel(input: {
           ruleInputs: buildStoredRuleInputs(input.elements, input.summary.truncatedAt !== null),
           searchKeysIndexed: true,
           boundsRead: input.bounds != null,
+          newerVersion: null,
+          shapeFileId: null,
+          pictureFileId: null,
+          pictureDrawn: false,
           ...input.files,
           errorMessage: null,
           extractedAt: new Date(),
@@ -136,7 +157,7 @@ export async function completeBimModel(input: {
         })
         .where(heldBy(input.run, input.organizationId, 'complete'))
         .returning({ id: bimModels.id })
-      if (held.length === 0) return false
+      if (held.length === 0) return null
 
       await tx.delete(bimElements).where(eq(bimElements.modelId, modelId))
 
@@ -166,7 +187,7 @@ export async function completeBimModel(input: {
           }))
         )
       }
-      return true
+      return { replacedFiles: fileIdsOf(before) }
     })
   )
 }

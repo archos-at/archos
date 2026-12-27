@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from knowledge_layer.vector_store import folders
 from knowledge_layer.vector_store.folders import FolderHit
 from knowledge_layer.vector_store.folders import render_folder_hits
 
@@ -17,7 +18,11 @@ def test_a_folder_of_the_office_library_is_searched_on_that_shelf():
     assert text.endswith(f"Search in it: {call}")
 
 
-def test_a_project_folder_is_never_sent_to_the_office_library():
+def test_a_project_folder_is_searched_in_its_project(monkeypatch):
+    monkeypatch.setattr(folders, "get_project_id_from_context", lambda: "38d1bb85-5d06-40a5-b88d-1b74043b11a4")
     text = render_folder_hits([_hit("proj_6a67b457", "Dokumente")], "Brandschutz")
 
-    assert text.endswith(f"Search in it: {door_call('knowledge-search', query='Brandschutz', folder='Dokumente')}")
+    call = door_call(
+        "knowledge-search", query="Brandschutz", folder="Dokumente", projectId="38d1bb85-5d06-40a5-b88d-1b74043b11a4"
+    )
+    assert text.endswith(f"Search in it: {call}")

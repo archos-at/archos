@@ -1,3 +1,4 @@
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 /**
  * @vitest-environment node
  *
@@ -67,7 +68,7 @@ describe('a class while the knowledge context withholds law', () => {
   })
 
   it('is not in the intake the review shows', () => {
-    const row = { projectId: 'p1', status: 'read', mode: 'active', documentsRead: [] } as unknown as ProjectIntakeRow
+    const row = { projectId: 'p1', status: 'read', mode: 'active', documentsRead: [], proposedBuildings: [] } as unknown as ProjectIntakeRow
     const input = { row, profile: derived(), definition, needs: [], records, unreadDocuments: 0, canDecide: true, canComplete: false }
     const named = buildIntakeView({ ...input, applicableLaw: { gate: 'core', uses: [], factLabels: {} } })
     expect(named.derivations[0]?.value).not.toBeNull()
@@ -112,17 +113,17 @@ describe('a stored derived class while law is withheld', () => {
 
 describe('the one-time derivation after a release (planRederive)', () => {
   it('derives every building with no new value, and moves nothing a second time', () => {
-    const first = planRederive(vienna(), definition, { now: NOW, records, lawWithheld: false })
+    const first = planRederive(vienna(), definition, { now: NOW, records, lawWithheld: false, dismissed: [] })
     expect(first.changedKeys).toEqual([CLASS])
     expect(first.profile.assumptions[CLASS]?.value).toBeDefined()
-    const second = planRederive(first.profile, definition, { now: NOW, records, lawWithheld: false })
+    const second = planRederive(first.profile, definition, { now: NOW, records, lawWithheld: false, dismissed: [] })
     expect(second.changedKeys).toEqual([])
     expect(second.profile).toBe(first.profile)
   })
 
   it('changes nothing while law is withheld or no records are released', () => {
     const stored = derived()
-    expect(planRederive(stored, definition, { now: NOW, records, lawWithheld: true })).toEqual({ profile: stored, changedKeys: [] })
-    expect(planRederive(vienna(), definition, { now: NOW, records: [], lawWithheld: false }).changedKeys).toEqual([])
+    expect(planRederive(stored, definition, { now: NOW, records, lawWithheld: true, dismissed: [] })).toEqual({ profile: stored, changedKeys: [] })
+    expect(planRederive(vienna(), definition, { now: NOW, records: [], lawWithheld: false, dismissed: [] }).changedKeys).toEqual([])
   })
 })

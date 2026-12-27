@@ -1,6 +1,7 @@
 import 'server-only'
-import { and, eq, inArray, isNotNull, isNull, ne, not, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, eq, inArray, isNull, ne, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import { documents } from '@/lib/db/schema/documents'
+import { isNotTrue } from '@/lib/db/predicates'
 import { IN_FLIGHT_DOCUMENT_STATUSES, columnStatuses } from './document-status'
 import { NAMESPACED_AGENT_PRODUCERS } from './agent-namespace'
 import {
@@ -27,14 +28,14 @@ function passedScreening(): SQL {
     sql`${documents.screenedHash} IS NOT DISTINCT FROM ${documents.contentHash}`,
     or(
       ne(documents.authoredBy, 'user'),
-      and(isNotNull(documents.screeningOutcome), inArray(documents.screeningOutcome, [...SCREENING_PASSED_OUTCOMES])),
+      inArray(documents.screeningOutcome, [...SCREENING_PASSED_OUTCOMES]),
       and(isNull(documents.screeningOutcome), inArray(documents.status, [...UNSCREENED_SETTLED_STATUSES])),
     ),
   ) as SQL
 }
 
 export function heldAtRest(): SQL {
-  return and(not(passedScreening()), notInArray(documents.status, columnStatuses(IN_FLIGHT_DOCUMENT_STATUSES))) as SQL
+  return and(isNotTrue(passedScreening()), notInArray(documents.status, columnStatuses(IN_FLIGHT_DOCUMENT_STATUSES))) as SQL
 }
 
 function heldRowFor(reader: ShelfReader): SQL {

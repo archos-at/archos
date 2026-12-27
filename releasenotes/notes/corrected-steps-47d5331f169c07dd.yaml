@@ -1,0 +1,11 @@
+---
+# area: answers
+# date: 2026-12-23
+improvements:
+  - >
+    ARCHOS starts reading its sources sooner, because it knows its most used tools from the start and
+    no longer loses parts of long results.
+fixes:
+  - >
+    The chat shows a step as failed only when its result is missing from the answer. A step that
+    ARCHOS corrected itself no longer looks like an error.

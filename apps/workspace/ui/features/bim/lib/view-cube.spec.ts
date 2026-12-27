@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { type CameraPose, screenAxes } from './camera-frame'
 import { placeCubeFaces } from './view-cube'

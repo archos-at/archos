@@ -1,5 +1,4 @@
 // @ts-check
-const { SignJWT, importPKCS8 } = require('jose')
 const { isTokenSafeDestination } = require('./token-safe-destination')
 
 const AUDIENCE = 'files'
@@ -25,7 +24,7 @@ class FilesDestinationUnsafe extends Error {
   }
 }
 
-/** @type {{ der: string, key: ReturnType<typeof importPKCS8> } | null} */
+/** @type {{ der: string, key: Promise<import('jose').CryptoKey> } | null} */
 let imported = null
 
 /** @param {NodeJS.ProcessEnv} env */
@@ -33,7 +32,8 @@ function signingKey(env) {
   const der = env[SIGNING_KEY_ENV]
   if (!der) return null
   if (imported?.der !== der) {
-    imported = { der, key: importPKCS8(`-----BEGIN PRIVATE KEY-----\n${der}\n-----END PRIVATE KEY-----`, 'EdDSA') }
+    const pem = `-----BEGIN PRIVATE KEY-----\n${der}\n-----END PRIVATE KEY-----`
+    imported = { der, key: import('jose').then(({ importPKCS8 }) => importPKCS8(pem, 'EdDSA')) }
   }
   return imported.key
 }
@@ -49,6 +49,7 @@ async function mintFilesToken({ organizationId, actor, until = null, env = proce
   if (until !== null && until <= issuedAt) throw new FilesDeadlinePassed(until)
   const asked = until === null ? issuedAt + ONE_CALL_SECONDS : Math.floor(until)
   const expiresAt = Math.min(asked, issuedAt + LONGEST_SECONDS)
+  const { SignJWT } = await import('jose')
   const token = await new SignJWT({ org: organizationId, actor })
     .setProtectedHeader({ alg: 'EdDSA' })
     .setAudience(AUDIENCE)
@@ -59,16 +60,14 @@ async function mintFilesToken({ organizationId, actor, until = null, env = proce
 }
 
 /**
- * @param {{ organizationId: string, actor: FilesActor, filesUrl: string, retiringToken?: string, env?: NodeJS.ProcessEnv }} caller
- * @returns {Promise<Record<string, string>>}
+ * @param {{ organizationId: string, actor: FilesActor, filesUrl: string, env?: NodeJS.ProcessEnv }} caller
+ * @returns {Promise<{ authorization: string } | null>}
  */
-async function filesCallerHeaders({ organizationId, actor, filesUrl, retiringToken = '', env = process.env }) {
+async function filesCallerHeaders({ organizationId, actor, filesUrl, env = process.env }) {
   const minted = await mintFilesToken({ organizationId, actor, env })
-  /** @type {Record<string, string>} */
-  const headers = retiringToken ? { 'x-internal-token': retiringToken, 'x-organization-id': organizationId } : {}
-  if (minted) headers.authorization = `Bearer ${minted.token}`
-  if (Object.keys(headers).length > 0 && !isTokenSafeDestination(filesUrl)) throw new FilesDestinationUnsafe()
-  return headers
+  if (!minted) return null
+  if (!isTokenSafeDestination(filesUrl)) throw new FilesDestinationUnsafe()
+  return { authorization: `Bearer ${minted.token}` }
 }
 
 module.exports = {

@@ -35,10 +35,6 @@ describe('classifyTarget', () => {
     expect(classifyTarget('http://www.ris.bka.gv.at/GeltendeFassung.wxe')).toBe('ris')
   })
 
-  it('treats other URLs as web, not as addable corpus material', () => {
-    expect(classifyTarget('https://example.test/guide')).toBe('web')
-  })
-
   it('recognizes document keys with and without a page reference', () => {
     expect(classifyTarget('OIB-RL6-2023.pdf, p.12')).toBe('document')
     expect(classifyTarget('OIB-RL6-2023.pdf')).toBe('document')

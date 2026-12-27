@@ -102,7 +102,8 @@ export async function readProjectBase(session: AuthorizedSession, projectId: str
     readSetupRecords(session.organizationId),
   ])
   const row = confirmed[0]
-  return { context, law: lawOf(context, records), confirmed: row ? { ...row, confirmedAt: row.confirmedAt.toISOString() } : null }
+  const law = lawOf(context, records)
+  return { context, law: asOf ? { ...law, referenceDate: undefined } : law, confirmed: row ? { ...row, confirmedAt: row.confirmedAt.toISOString() } : null }
 }
 
 const sameSeqs = (a: readonly { packId: string; seq: number }[], b: readonly { packId: string; seq: number }[]) =>

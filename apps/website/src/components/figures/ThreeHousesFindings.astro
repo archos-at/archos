@@ -1,0 +1,51 @@
+---
+/** What the program found in each house, step by step. Data: src/data/houses. */
+import copy from '../../i18n/figures/three-houses';
+import type { Locale } from '../../i18n/paths';
+import { STEPS, firstOrder } from '../../lib/houses';
+
+interface Props {
+  locale: Locale;
+}
+
+const { machines, findings } = copy[Astro.props.locale];
+---
+
+<div class="findings-room">
+  <table class="findings" aria-label={findings.label}>
+    <thead>
+      <tr>
+        <td></td>
+        {STEPS.map((step) => <th scope="col">{findings.steps[step]}</th>)}
+      </tr>
+    </thead>
+    <tbody>
+      {
+        machines.map((machine, i) => (
+          <tr>
+            <th scope="row">{machine}</th>
+            {STEPS.map((step) => <td>{firstOrder[step][i].findings}</td>)}
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .findings-room { container-type: inline-size; }
+  .findings { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+  .findings th { padding: 0 var(--space-2) 0 0; border: 0; font: var(--text-small); color: var(--ink-muted); text-align: start; vertical-align: baseline; }
+  .findings thead td { width: var(--space-12); padding: 0; border: 0; }
+  .findings thead th { padding-bottom: var(--space-3); vertical-align: bottom; }
+  .findings tbody tr { border-top: var(--stroke-hairline) solid var(--line); }
+  .findings tbody tr:first-child { border-top-color: var(--ink); }
+  .findings tbody tr:last-child { border-bottom: var(--stroke-hairline) solid var(--ink); }
+  .findings tbody th { font: var(--text-body); color: var(--ink); }
+  .findings tbody td { padding: var(--space-4) 0; border: 0; font: var(--text-heading-2); font-variant-numeric: tabular-nums; vertical-align: baseline; }
+  @container (min-width: 680px) {
+    .findings th { font: var(--text-body); }
+    .findings thead td { width: 176px; }
+    .findings tbody td { font: var(--text-heading-1); font-variant-numeric: tabular-nums; }
+  }
+</style>

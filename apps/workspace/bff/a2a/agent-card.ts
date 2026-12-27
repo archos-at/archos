@@ -6,8 +6,6 @@ import { ASK_WAIT_SECONDS } from '@/lib/agent-asks/ask-wire'
 
 export const A2A_SECURITY_SCHEME = 'workos-authkit'
 
-export const A2A_VERSIONS = ['1.0', '0.3'] as const
-
 type Env = Record<string, string | undefined>
 
 export function a2aEndpointUrl(env: Env = process.env): URL | null {

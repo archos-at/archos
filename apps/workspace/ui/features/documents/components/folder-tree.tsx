@@ -8,7 +8,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { useFolderDropTarget, type DropDocuments, type FileDropAim } from '../hooks/use-document-drag'
 import { useFolderDropRules } from '../hooks/use-folder-drop-rules'
 import { useFolderTreeExpansion } from '../hooks/use-folder-tree-state'
-import { typingInto } from '../hooks/use-selection-gestures'
+import { typing } from '@/components/ui/typing-target'
 import { mayWriteAt, type FolderNavigation } from '../lib/file-browser-contract'
 import { folderChildren, folderTreeMoveOf, folderTreeRows, folderTreeStep, type FolderTreeRow } from '../lib/folder-tree-rows'
 import { FolderNavMenu } from './folder-nav-menu'
@@ -51,7 +51,7 @@ export function FolderTree({ folderNav, shelfKey, onDropDocument, onDropFolder, 
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.defaultPrevented || typingInto(event.target) || event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.defaultPrevented || typing(event.target) || event.altKey || event.ctrlKey || event.metaKey) return
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       onNavigate(tabStop)

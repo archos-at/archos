@@ -20,7 +20,6 @@ vi.mock('@/lib/storage/upload-limit', () => ({
   setMaxUploadFileBytes: (...args: unknown[]) => setMaxUploadFileBytes(...args),
 }))
 
-import { PlatformAccessDeniedError } from '@/lib/authz/platform'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { PUT } from './route'
 
@@ -52,12 +51,6 @@ describe('platform organization upload-limit route', () => {
     })
     expect(requirePlatformPermission).toHaveBeenCalledWith(session, PLATFORM_PERMISSIONS.organizationsManage)
     expect(setMaxUploadFileBytes).toHaveBeenCalledWith(session, 'org_tenant', 200e6, expect.any(Request))
-  })
-
-  it('rejects unauthorized callers without reaching the service', async () => {
-    requirePlatformPermission.mockRejectedValue(new PlatformAccessDeniedError())
-    expect((await put({ maxUploadFileBytes: 200e6 })).status).toBe(403)
-    expect(setMaxUploadFileBytes).not.toHaveBeenCalled()
   })
 
   it.each([

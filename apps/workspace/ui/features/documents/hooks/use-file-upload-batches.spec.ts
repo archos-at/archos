@@ -60,7 +60,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -112,7 +111,6 @@ vi.mock('../validation', () => ({
     validFiles: files,
     batchErrors: [],
     fileErrors: [],
-    summary: '',
   })),
 }))
 
@@ -179,6 +177,7 @@ describe('useFileUpload — upload batches', () => {
     const [sealUrl, sealInit] = fetchMock.mock.calls[1] as [string, RequestInit]
     expect(sealUrl).toBe(`/api/upload-batches/${String(opened.id)}/seal`)
     expect(JSON.parse(String(sealInit.body))).toEqual({ unchanged: 1, failed: 0 })
+    expect(mockMarkSessionHasCollection).not.toHaveBeenCalled()
   })
 
   test('seals a file held because the document it replaces is held as neither failed nor arrived', async () => {

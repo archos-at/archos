@@ -307,18 +307,6 @@ export function bindingOn(map: LawMap, territoryId: string, topicWorkId: string,
   return found
 }
 
-export function reviewCounts(map: LawMap, territoryId: string): Record<ReviewState, number> {
-  const under = new Set<string>()
-  const walk = (id: string): void => {
-    under.add(id)
-    map.territories.get(id)?.children.forEach(walk)
-  }
-  walk(territoryId)
-  const counts: Record<ReviewState, number> = { accepted: 0, rejected: 0, open: 0 }
-  for (const statement of map.statements) if (under.has(statement.territoryId)) counts[statement.review] += 1
-  return counts
-}
-
 export function summaryOn(map: LawMap, territoryId: string, date: string): { main: LawMapEdition | null; exceptions: { topic: LawMapTopic; edition: LawMapEdition }[] } {
   const bound = map.topics.flatMap((topic) => {
     const binding = bindingOn(map, territoryId, topic.workId, date)

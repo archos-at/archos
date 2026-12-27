@@ -1,4 +1,5 @@
 import type { Line2D, Point2D } from '@ifc-lite/drawing-2d'
+import { visibleSegment } from './plan-axes'
 
 export interface LabelSize {
   width: number
@@ -17,21 +18,7 @@ const STEPS = Array.from({ length: (2 * REACH + 1) ** 2 }, (_, i) => [(i % (2 * 
 )
 
 function crosses({ start, end }: Line2D, left: number, top: number, right: number, bottom: number): boolean {
-  let from = 0
-  let to = 1
-  const dx = end.x - start.x
-  const dy = end.y - start.y
-  for (const [p, q] of [[-dx, start.x - left], [dx, right - start.x], [-dy, start.y - top], [dy, bottom - start.y]] as const) {
-    if (p === 0) {
-      if (q < 0) return false
-      continue
-    }
-    const t = q / p
-    if (p < 0) from = Math.max(from, t)
-    else to = Math.min(to, t)
-    if (from > to) return false
-  }
-  return true
+  return visibleSegment(start, end, { left, top, right, bottom }) !== null
 }
 
 /** The spot nearest the middle of a room where its label covers no line of the plan, staying inside the room; the middle when none is clear. */

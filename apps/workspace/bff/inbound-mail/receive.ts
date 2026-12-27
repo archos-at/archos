@@ -26,6 +26,7 @@ import {
   VERDICT_HEADER,
   VERDICT_REJECT,
 } from './contract'
+import { errorName } from './error-name'
 import { INBOUND_MAIL_WAIT_DAYS } from './inbound-mail-vocabulary'
 import { deliveryKey } from './mime'
 import {
@@ -60,21 +61,6 @@ export type DeliveryOutcomeCode =
   | 'body_overlong'
   | 'bad_digest'
   | 'unavailable'
-
-const REFUSALS: ReadonlySet<DeliveryOutcomeCode> = new Set([
-  'unknown_address',
-  'switched_off',
-  'too_large',
-  'rate_limited',
-  'cap_reached',
-  'paused',
-  'bad_envelope',
-  'misconfigured',
-  'body_truncated',
-  'body_overlong',
-  'bad_digest',
-  'unavailable',
-])
 
 export class InboundMailRejectedError extends ApiError {
   constructor(readonly outcome: Extract<DeliveryOutcomeCode, 'unknown_address' | 'switched_off' | 'too_large'>) {
@@ -155,14 +141,12 @@ function refusalResponse(error: unknown, request: Request, trail: Trail): Respon
   if (!(error instanceof ApiError) || UNEXPLAINED.has(trail.outcome)) trail.error = describeError(error)
   const response = errorResponse(known, request)
   if (known instanceof InboundMailRejectedError) response.headers.set(VERDICT_HEADER, VERDICT_REJECT)
-  if (REFUSALS.has(trail.outcome)) {
-    captureServer({
-      event: 'inbound_mail_refused',
-      distinctId: null,
-      organizationId: trail.organizationId,
-      properties: { reason: trail.outcome, stage: trail.stage, error: trail.error },
-    })
-  }
+  captureServer({
+    event: 'inbound_mail_refused',
+    distinctId: null,
+    organizationId: trail.organizationId,
+    properties: { reason: trail.outcome, stage: trail.stage, error: trail.error },
+  })
   return response
 }
 
@@ -181,14 +165,6 @@ function outcomeOf(error: unknown): DeliveryOutcomeCode {
 const UNEXPLAINED: ReadonlySet<DeliveryOutcomeCode> = new Set(['unavailable', 'misconfigured'])
 
 const CAUSE_DEPTH = 4
-
-function errorName(error: unknown): string {
-  if (!(error instanceof Error)) return typeof error
-  const fields = error as Error & { code?: unknown; Code?: unknown; $metadata?: { httpStatusCode?: unknown } }
-  const code = typeof fields.code === 'string' ? fields.code : typeof fields.Code === 'string' ? fields.Code : null
-  const status = typeof fields.$metadata?.httpStatusCode === 'number' ? fields.$metadata.httpStatusCode : null
-  return `${error.name}${code ? `:${code}` : ''}${status ? `:http${status}` : ''}`
-}
 
 export function describeError(error: unknown): string {
   const names: string[] = []

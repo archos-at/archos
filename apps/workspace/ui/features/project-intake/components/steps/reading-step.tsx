@@ -1,11 +1,11 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useState } from 'react'
-import { ArrowLeft, ArrowRight, ChevronDown, RefreshCw } from 'lucide-react'
+import { ArrowRight, RefreshCw } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
+import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { intakeReadingStepCopy } from '@/i18n/namespaces/intake-reading-step'
 import { cn } from '@/lib/utils'
@@ -42,24 +42,6 @@ const BAND: Record<ReadingPhase, 'reading' | 'ready' | 'failed' | 'waiting'> = {
   failed: 'failed',
 }
 
-function SummaryDisclosure({ summary }: { summary: string }): JSX.Element {
-  const t = useTranslations(intakeReadingStepCopy)
-  const [open, setOpen] = useState(false)
-  return (
-    <Collapsible open={open} onOpenChange={setOpen} data-testid="reading-summary">
-      <CollapsibleTrigger asChild>
-        <Button type="button" variant="inline" className="text-muted-foreground hover:text-foreground gap-1 text-[13px] font-normal pointer-coarse:min-h-11">
-          {t('summary.toggle')}
-          <ChevronDown aria-hidden className={cn('size-3.5 transition-transform', open && 'rotate-180')} />
-        </Button>
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <p className="mt-2 max-w-prose whitespace-pre-line text-sm leading-relaxed">{summary}</p>
-      </CollapsibleContent>
-    </Collapsible>
-  )
-}
-
 export function ReadingStep({
   view,
   projectId,
@@ -71,6 +53,7 @@ export function ReadingStep({
   onReread,
   onNext,
   onGoTo,
+  onLeave,
 }: SetupStepProps): JSX.Element {
   const t = useTranslations(intakeReadingStepCopy)
   const [retrying, retry] = usePressed()
@@ -79,7 +62,7 @@ export function ReadingStep({
   const values = documentValues(view)
   const arrival = useArrivalOrder(values.map((value) => value.key))
   const shown = foundValues(view, arrival)
-  const add: AddDocumentsProps | undefined = canUpload ? { projectId, uploading, onFiles } : undefined
+  const add: AddDocumentsProps | undefined = canUpload ? { uploading, onFiles } : undefined
   const tools: DocumentTools = {
     reread: canDecide && phase === 'ready' ? { busy, onReread } : undefined,
   }
@@ -90,58 +73,57 @@ export function ReadingStep({
       : t('found.soFar')
 
   return (
-    <div className="mx-auto w-full max-w-[640px] md:pt-2" data-testid="setup-step-reading" data-phase={phase}>
-      <h1 className="text-[22px] font-medium md:text-2xl">{t(`heading.${phase}`)}</h1>
-      {(phase === 'waiting' || phase === 'waitingWithDocuments' || phase === 'failed') && (
-        <p className="text-muted-foreground mt-1.5 text-sm">{t(`lead.${phase}`)}</p>
-      )}
+    <div data-testid="setup-step-reading" data-phase={phase}>
+      <h1 className={cn(PAGE_TITLE_CLASS, 'lg:pr-10')}>{t(`heading.${phase}`)}</h1>
+      <p className="text-muted-foreground mt-1.5 text-pretty text-sm">{t(`lead.${phase}`)}</p>
 
-      {phase === 'waiting' ? (
-        add && (
-          <div className="text-muted-foreground mt-2 text-[13px]">
-            <AddDocuments {...add} />
-          </div>
-        )
-      ) : (
-        <div className="mt-4">
-          <ReadingDocumentsBar documents={readingDocuments(view)} showUnread={phase === 'ready' || phase === 'completed'} tools={tools} />
+      <div className="mt-6 grid items-start gap-7 md:grid-cols-[minmax(0,1fr)_minmax(0,1.85fr)] md:gap-6">
+        <div className="space-y-6">
+          {phase === 'waiting' ? (
+            add && (
+              <div className="text-muted-foreground text-[13px]">
+                <AddDocuments {...add} />
+              </div>
+            )
+          ) : (
+            <ReadingDocumentsBar
+              documents={readingDocuments(view)}
+              filedUnread={view.counts.filedUnread ?? 0}
+              showUnread={phase === 'ready' || phase === 'completed'}
+              tools={tools}
+            />
+          )}
+          <ReadingChatBand projectId={projectId} message={t(`band.${BAND[phase]}`)} notify={running} early={!readingOver(phase)} />
         </div>
-      )}
 
-      <div className="mt-[22px]">
-        <ReadingMilestoneCard milestones={readingMilestones(view)} />
-      </div>
-
-      {shown.length > 0 && (
-        <div className="mt-[22px]">
-          <FoundValuesFeed values={shown} heading={feedHeading} total={values.length} onShowAll={() => onGoTo('profile')} />
+        <div className="min-w-0 space-y-6">
+          <ReadingMilestoneCard milestones={readingMilestones(view)} />
+          {shown.length > 0 && (
+            <FoundValuesFeed values={shown} heading={feedHeading} total={values.length} onShowAll={() => onGoTo('profile')} />
+          )}
+          {readingOver(phase) && view.summary && (
+            <section aria-labelledby="reading-summary" data-testid="reading-summary">
+              <SectionLabel as="h2" id="reading-summary">{t('summary.heading')}</SectionLabel>
+              <p className="mt-2 max-w-prose whitespace-pre-line text-sm leading-relaxed">{view.summary}</p>
+            </section>
+          )}
         </div>
-      )}
-
-      {readingOver(phase) && view.summary && (
-        <div className="mt-3">
-          <SummaryDisclosure summary={view.summary} />
-        </div>
-      )}
-
-      <div className="mt-[26px]">
-        <ReadingChatBand projectId={projectId} message={t(`band.${BAND[phase]}`)} notify={running} early={!readingOver(phase)} />
       </div>
 
       {phase === 'waiting' ? (
         <StepFooter
           primary={
-            <Button type="button" className={PRIMARY_ACTION_CLASS} onClick={() => onGoTo('filing')}>
-              <ArrowLeft aria-hidden />
-              {t('toFiling')}
-            </Button>
+            onNext && (
+              <Button data-attr="intake-next" type="button" className={PRIMARY_ACTION_CLASS} onClick={onNext}>
+                {t('withoutDocuments')}
+                <ArrowRight aria-hidden />
+              </Button>
+            )
           }
           aside={
-            onNext && (
-              <button data-attr="intake-next" type="button" className={ASIDE_ACTION_CLASS} onClick={onNext}>
-                {t('withoutDocuments')}
-              </button>
-            )
+            <button type="button" className={ASIDE_ACTION_CLASS} onClick={() => onGoTo('filing')}>
+              {t('toFiling')}
+            </button>
           }
         />
       ) : phase === 'failed' && canDecide ? (
@@ -170,7 +152,12 @@ export function ReadingStep({
       ) : (
         <StepFooter
           primary={
-            onNext && (
+            running && onLeave ? (
+              <Button type="button" className={PRIMARY_ACTION_CLASS} onClick={onLeave} data-attr="intake-background">
+                {t('background')}
+                <ArrowRight aria-hidden />
+              </Button>
+            ) : onNext && (
               <Button type="button" className={PRIMARY_ACTION_CLASS} onClick={onNext} data-attr="intake-next">
                 {t('next')}
                 <ArrowRight aria-hidden />

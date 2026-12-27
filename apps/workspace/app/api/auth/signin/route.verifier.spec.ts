@@ -45,13 +45,6 @@ const rscNavigation = () =>
     }),
   )
 
-const clientFetch = () =>
-  GET(
-    new NextRequest('https://app.dev.piloti.at/api/auth/signin', {
-      headers: { accept: 'application/json' },
-    }),
-  )
-
 beforeEach(() => {
   written.clear()
 })
@@ -62,13 +55,6 @@ describe('the verifier the sign-in route writes', () => {
 
     expect(response.status).toBe(307)
     expect(response.headers.get('location')).toMatch(/^https:\/\/api\.workos\.com\/user_management\/authorize\?/)
-    expect(verifierCookies()).toHaveLength(1)
-  })
-
-  test('is written for a fetch, which cannot receive a document redirect at all', async () => {
-    const response = await clientFetch()
-
-    expect(response.status).toBe(307)
     expect(verifierCookies()).toHaveLength(1)
   })
 

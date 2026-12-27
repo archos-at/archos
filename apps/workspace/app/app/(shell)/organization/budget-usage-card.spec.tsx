@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { I18nProvider } from '@/i18n'
 
 import { BudgetUsageCard } from './budget-usage-card'
 
@@ -58,7 +59,7 @@ const rowNames = (): string[] =>
   within(screen.getByTestId('spend-table'))
     .getAllByRole('row')
     .slice(1)
-    .map((row) => row.querySelector('.font-mono')?.textContent ?? '')
+    .map((row) => within(row).getByTestId('spend-series-name').textContent ?? '')
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -76,7 +77,7 @@ describe('BudgetUsageCard — spend visualization', () => {
     render(<BudgetUsageCard isAdmin={false} />)
 
     const bar = await screen.findByTestId('spend-composition')
-    expect(rowNames()).toEqual(['zeta-model', 'alpha-model', 'mid-model'])
+    expect(rowNames()).toEqual(['Zeta Model', 'Alpha Model', 'Mid Model'])
     const fills = Array.from(bar.children).map((el) => (el as HTMLElement).style.backgroundColor)
     expect(fills).toEqual([
       'var(--spend-series-1)', // alpha-model
@@ -98,6 +99,17 @@ describe('BudgetUsageCard — spend visualization', () => {
     expect(fills.filter((fill) => fill === 'var(--spend-other)')).toEqual(['var(--spend-other)'])
     expect(fills.at(-1)).toBe('var(--spend-other)')
     expect(rowNames().at(-1)).toContain('Other models')
+  })
+
+  test('names each model as people say it, as the AI settings do, its id in the tooltip', async () => {
+    stubFetch(usageBody([model('openai/gpt-5.5', 1, 30), model('anthropic/claude-opus-5.5:thinking', 5, 60)]))
+    render(<BudgetUsageCard isAdmin={false} />)
+
+    await screen.findByTestId('spend-table')
+    expect(rowNames()).toEqual(['Claude Opus 5.5', 'GPT 5.5'])
+    const names = within(screen.getByTestId('spend-table')).getAllByTestId('spend-series-name')
+    expect(names.map((name) => name.getAttribute('title'))).toEqual(['anthropic/claude-opus-5.5:thinking', 'openai/gpt-5.5'])
+    expect(within(screen.getByTestId('spend-table')).queryByText('openai/gpt-5.5')).toBeNull()
   })
 
   test('prints every value as text, so nothing is reachable only by hovering', async () => {
@@ -154,7 +166,7 @@ describe('BudgetUsageCard — spend visualization', () => {
     stubFetch(usageBody([]))
     render(<BudgetUsageCard isAdmin={false} />)
 
-    expect(await screen.findByText('No LLM usage recorded in this window yet.')).toBeDefined()
+    expect(await screen.findByText('No usage recorded in this period.')).toBeDefined()
     expect(screen.queryByTestId('spend-composition')).toBeNull()
     expect(screen.queryByTestId('spend-table')).toBeNull()
   })
@@ -169,7 +181,7 @@ describe('BudgetUsageCard — spend visualization', () => {
         const body = url.includes('/usage')
           ? usageBody([model('openai/gpt-5', 1, 10)], { dailyLimit: 50, monthlyLimit: null })
           : url.includes('/budgets')
-            ? { organization: { dailyLimit: '50', monthlyLimit: null }, policies: [] }
+            ? { organization: { dailyLimit: 50, monthlyLimit: null }, policies: [] }
             : url.includes('/members')
               ? { members: [] }
               : { projects: [] }
@@ -206,5 +218,83 @@ describe('BudgetUsageCard — spend visualization', () => {
     const ingest = await screen.findByTestId('ingest-usage')
     expect(ingest).toHaveTextContent(copy)
     expect(ingest).not.toHaveTextContent(explicit ? 'shared by the whole office.' : 'set specifically')
+  })
+})
+
+describe('BudgetUsageCard — setting limits', () => {
+  interface Call {
+    url: string
+    method: string
+    body: unknown
+  }
+
+  function stubOffice(stored: { dailyLimit: number | null; monthlyLimit: number | null }): Call[] {
+    const calls: Call[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+        if (url === '/api/organization/usage') return Response.json(usageBody([]))
+        if (url === '/api/organization/budgets') {
+          return Response.json({
+            organization: stored,
+            policies: [],
+            projects: [{ id: 'p1', name: 'Wohnbau Graz' }],
+          })
+        }
+        if (url === '/api/organization/members') {
+          return Response.json({ members: [{ id: 'user_1', email: 'anna@example.com', name: 'Anna Weber' }] })
+        }
+        return new Response(null, { status: 403 })
+      })
+    )
+    return calls
+  }
+
+  test('shows a German reader the stored amounts the way they are typed, ready to save again', async () => {
+    const calls = stubOffice({ dailyLimit: 12.125, monthlyLimit: 1.5 })
+    render(
+      <I18nProvider initialLocale="de">
+        <BudgetUsageCard isAdmin />
+      </I18nProvider>
+    )
+
+    expect(await screen.findByLabelText(/Tageslimit/)).toHaveValue('12,125')
+    expect(screen.getByLabelText(/Monatslimit/)).toHaveValue('1,5')
+    const save = screen.getByRole('button', { name: 'Limits speichern' })
+    expect(save).toBeEnabled()
+    await userEvent.click(save)
+
+    await waitFor(() => expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({
+      dailyLimit: 12.125,
+      monthlyLimit: 1.5,
+    }))
+  })
+
+  test('keeps an organization limit being typed when a member limit is saved beside it', async () => {
+    stubOffice({ dailyLimit: 50, monthlyLimit: null })
+    render(<BudgetUsageCard isAdmin />)
+
+    const daily = await screen.findByLabelText(/Daily limit/i)
+    await userEvent.clear(daily)
+    await userEvent.type(daily, '75')
+    await userEvent.click(await screen.findByRole('button', { name: /anna@example\.com/ }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText(/Monthly limit/i), '20')
+    await userEvent.click(within(dialog).getByRole('button', { name: /Save/i }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByLabelText(/Daily limit/i)).toHaveValue('75')
+  })
+
+  test('offers every project the budgets answer names, whether the reader may open it or not', async () => {
+    stubOffice({ dailyLimit: null, monthlyLimit: null })
+    render(<BudgetUsageCard isAdmin />)
+
+    await userEvent.click(await screen.findByRole('combobox'))
+
+    expect(await screen.findByRole('option', { name: 'Wohnbau Graz' })).toBeInTheDocument()
   })
 })

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { FIXTURE_NOW, listPage, mail, summaryOf, thread } from '@/app/dev/inbound-mail/fixtures'
 import { daysUntilExpiry, isQuietMail, listSections, visibleMails, waitingShownCount } from './list-sections'

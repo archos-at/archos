@@ -6,7 +6,7 @@ const de = {
   },
   hero: {
     title: 'Datenschutz.',
-    text: 'Wie wir personenbezogene Daten auf dieser Website und in {name} (vormals Piloti) verarbeiten. Stand: 30.10.2026.',
+    text: 'Wie wir personenbezogene Daten auf dieser Website und in {name} (vormals Piloti) verarbeiten. Stand: 24.12.2026.',
   },
   notice: '',
   responsible: {
@@ -76,6 +76,11 @@ const de = {
           'In der Anwendung selbst setzen wir PostHog anders ein als auf dieser Website. Was dort erfasst wird und wie Sie es abschalten, steht in den Datenschutzhinweisen in {name}.',
       },
       {
+        key: '{name} in Archicad',
+        value:
+          'Ist {name} in Archicad auf einem Rechner eingerichtet, meldet der Rechner {name}, wie die Verbindung läuft: Betriebssystem, die Versionen von Connector, Add-on und Archicad, die Sprache von Archicad, wie eine Installation ausging, ob Aufrufe gelangen und wie lange sie dauerten, und technische Fehler mit der Stelle im Programm, an der sie auftraten. Die Meldungen gehen nur an {name}, nie direkt an einen Dienstleister; {name} gibt sie an die Produktanalyse (PostHog, Speicherort EU) weiter, mit der Kennung des Büros und der Person, die den Rechner verbunden hat. Nie gemeldet werden Inhalte eines Modells, Namen und Texte aus einem Projekt, Projektnamen, Dateipfade, Fragen und Antworten. Die IT des Büros legt für jeden Rechner fest, was gemeldet wird: alles Genannte, nur Fehler samt Betriebssystem und Versionen, oder nichts (Einstellung „Telemetry“ der Rechnerrichtlinie mit den Werten „on“, „errors“ und „off“; ohne Einstellung gilt „on“). Kann die Palette in Archicad die Einstellung nicht lesen, etwa weil der Connector fehlt, meldet sie nur Fehler. Die Palette in Archicad wird nie aufgezeichnet; in einer Aufzeichnung der Anwendung im Browser erscheinen Modelländerungen und Bilder eines Geschosses als leere Flächen. Rechtsgrundlage: berechtigtes Interesse an einer verlässlichen Verbindung zu Archicad, Art. 6 Abs. 1 lit. f DSGVO. Ereignisse bleiben bis zu 12 Monate.',
+      },
+      {
         key: 'Projektdaten der Büros',
         value:
           'Pläne, Modelle, Unterlagen und Fragen an {name} verarbeiten wir im Auftrag des Büros nach Art. 28 DSGVO. Verantwortlich für diese Daten ist das Büro. Welche Unterauftragsverarbeiter wir dafür einsetzen, regelt der Auftragsverarbeitungsvertrag mit dem Büro. Wir trainieren keine KI-Modelle mit den Daten Ihres Büros.',
@@ -134,7 +139,7 @@ const en: typeof de = {
   },
   hero: {
     title: 'Privacy.',
-    text: 'How we process personal data on this website and in {name} (formerly Piloti). Last updated: 30 October 2026.',
+    text: 'How we process personal data on this website and in {name} (formerly Piloti). Last updated: 24 December 2026.',
   },
   notice: 'This translation is provided for convenience; the German version is legally binding.',
   responsible: {
@@ -202,6 +207,11 @@ const en: typeof de = {
         key: 'Product analytics in {name}',
         value:
           'Inside the application we use PostHog differently from this website. What is recorded there and how to switch it off is set out in the privacy notice in {name}.',
+      },
+      {
+        key: '{name} in Archicad',
+        value:
+          'Where {name} in Archicad is set up on a computer, the computer tells {name} how the connection runs: operating system, the versions of the connector, the add-on and Archicad, the language of Archicad, how an installation ended, whether calls succeeded and how long they took, and technical errors with the place in the program where they occurred. These reports go only to {name}, never directly to a service provider; {name} passes them on to product analytics (PostHog, storage location EU), with the identifier of the office and of the person who connected the computer. Never reported are the contents of a model, names and texts from a project, project names, file paths, questions and answers. The office’s IT decides for each computer what is reported: all of the above, only errors with the operating system and versions, or nothing (the setting “Telemetry” of the computer policy, with the values “on”, “errors” and “off”; without a setting, “on” applies). Where the palette in Archicad cannot read the setting, for example because the connector is missing, it reports only errors. The palette in Archicad is never recorded; in a recording of the application in the browser, model changes and pictures of a story appear as empty areas. Legal basis: legitimate interest in a reliable connection to Archicad, Art. 6(1)(f) GDPR. Events are kept up to 12 months.',
       },
       {
         key: 'Project data of the offices',

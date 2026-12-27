@@ -42,6 +42,13 @@ class TestPrintedText:
         assert change.removed_lines == () and change.added_lines == ()
         assert diff.unchanged_pages == 1
 
+    def test_a_line_whose_wording_moves_with_its_value_is_quoted_on_both_sides(self) -> None:
+        older, newer = "Wand W1 Stahlbeton tragend 20 cm", "Wand W1 Ziegel nichttragend 25 cm"
+
+        change = diff_revisions([_text("1", older)], [_text("1", newer)]).pages[0]
+
+        assert (change.removed_lines, change.added_lines, change.values) == ((older,), (newer,), ())
+
     def test_a_new_line_is_added_not_a_change_of_its_neighbour(self) -> None:
         older = [_text("2", PAGE_2)]
         newer = [_text("2", PAGE_2 + "\nStützen R 90")]
@@ -92,6 +99,19 @@ class TestDrawingReading:
         assert change.annotations_removed == ("3,20",)
         assert change.added_lines == () and change.removed_lines == ()
 
+    def test_a_quantity_only_one_reading_holds_is_reported_and_never_reads_as_the_same(self) -> None:
+        first = {"object": "Tür T1", "property": "Breite", "value": "90", "unit": "cm"}
+        second = {"object": "Tür T2", "property": "Breite", "value": "80", "unit": "cm"}
+        short, full = [_drawing("1", [first], [])], [_drawing("1", [first, second], [])]
+
+        came = render_diff(diff_revisions(short, full), "a.pdf", "b.pdf")
+        went = render_diff(diff_revisions(full, short), "a.pdf", "b.pdf")
+
+        assert "reading of the drawing: Quantities new: tür t2 breite 80 cm." in came
+        assert "reading of the drawing: Quantities removed: tür t2 breite 80 cm." in went
+        for text in (came, went):
+            assert "0 unchanged, 1 changed" in text and "do not differ" not in text
+
     def test_the_same_reading_is_no_change(self) -> None:
         room = {"object": "Wohnraum", "property": "Fläche", "value": "24,5", "unit": "m²"}
         older = [_drawing("1", [room], ["2,50"], summary="Grundriss.")]
@@ -126,11 +146,6 @@ class TestFromTheStore:
     def test_a_caption_without_structure_is_not_compared(self) -> None:
         assert chunk_from_store("Ein Foto der Fassade.", {"page_label": "1", "content_type": "image"}) is None
 
-    def test_the_page_marker_is_not_a_line(self) -> None:
-        older = [chunk_from_store("[TEXT from page 1]\nA", {"page_label": "1", "content_type": "text"})]
-        newer = [chunk_from_store("[TEXT from page 1]\nA", {"page_label": "1", "content_type": "text"})]
-        assert diff_revisions([c for c in older if c], [c for c in newer if c]).pages == ()
-
 
 class TestRendering:
     def test_the_report_leads_with_the_title_block_and_says_what_it_did_not_compare(self) -> None:
@@ -148,6 +163,18 @@ class TestRendering:
     def test_nothing_to_compare_never_reads_as_the_same(self) -> None:
         empty = diff_revisions([], [])
         assert "it does not follow that they are the same" in render_diff(empty, "a.pdf", "b.pdf")
+
+    def test_a_cut_list_of_values_quantities_or_labels_says_how_many_more_there_are(self) -> None:
+        def page(value: str, others: str) -> list[RevisionChunk]:
+            rooms = "\n".join(f"Raum {letter}: {value} m²" for letter in "ABCDEFGHIJ")
+            doors = [{"object": f"{others}{n}", "property": "", "value": "90"} for n in range(1, 9)]
+            return [_text("1", rooms), _drawing("1", doors, [f"{others}{n}" for n in range(1, 12)])]
+
+        text = render_diff(diff_revisions(page("10", "A"), page("15", "B")), "a.pdf", "b.pdf")
+
+        assert text.count("and 4 more values") == 1
+        assert text.count("and 2 more quantities") == 2
+        assert text.count("and 3 more labels") == 2
 
     def test_the_report_is_bounded(self) -> None:
         older = [_text(str(n), f"Blatt {n}\nWert 1 m") for n in range(1, 41)]

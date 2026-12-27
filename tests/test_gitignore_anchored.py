@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import re
-import subprocess
 from pathlib import Path
+
+from repo_files import repo_files
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -29,11 +30,8 @@ PATTERN = re.compile(r"^[^/#!\s][^/\s]*/$")
 
 
 def _unanchored() -> list[str]:
-    files = subprocess.run(
-        ["git", "ls-files", "*.gitignore", ".gitignore"], cwd=ROOT, capture_output=True, text=True, check=True
-    ).stdout.split()
     found = []
-    for name in sorted(set(files)):
+    for name in repo_files(ROOT, "*.gitignore", ".gitignore"):
         for number, line in enumerate((ROOT / name).read_text(encoding="utf-8").splitlines(), start=1):
             line = line.strip()
             if not PATTERN.match(line) or line.startswith("."):

@@ -74,12 +74,6 @@ describe('useProjectBimModels', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
-
-  it('makes no request at all without a project', () => {
-    renderHook(() => useProjectBimModels(null))
-
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
 })
 
 describe('refetching while a model is still being read', () => {

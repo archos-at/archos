@@ -1,5 +1,6 @@
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
 import { requireAutomationEnabled } from '@/lib/authz/feature-flags'
+import { getLocale } from '@/i18n/server'
 import { deleteJob, getJob, updateJob } from '@/lib/jobs/service'
 import { patchJobSchema } from '@/lib/jobs/types'
 
@@ -23,7 +24,7 @@ export const PATCH = apiRoute<Params>(
     const gated = requireAutomationEnabled(session)
     if (gated) return gated
     const patch = await parseJsonBody(request, patchJobSchema)
-    return updateJob(session, params.id, params.taskId, patch)
+    return updateJob(session, params.id, params.taskId, patch, await getLocale())
   },
   {
     authz: {

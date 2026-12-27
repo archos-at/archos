@@ -71,17 +71,13 @@ def hit_state(query: str, hit: dict[str, Any]) -> dict[str, Any]:
 
 
 async def judge_hits(query: str, hits: Sequence[dict[str, Any]]) -> HitVerdicts | None:
+    from knowledge_layer.search import INJECTION_QUESTION
+
     from agent.common.decisions import decide_many
 
     if not hits or not query.strip():
         return None
-    try:
-        from knowledge_layer.search import INJECTION_QUESTION
-    except ImportError:  # pragma: no cover - the layer ships with the agent
-        INJECTION_QUESTION = None  # noqa: N806
-    questions: dict[str, Any] = {"solved": SOLVED_QUESTION}
-    if INJECTION_QUESTION is not None:
-        questions["injection"] = INJECTION_QUESTION
+    questions: dict[str, Any] = {"solved": SOLVED_QUESTION, "injection": INJECTION_QUESTION}
     decided = await decide_many([hit_state(query, hit) for hit in hits], questions, slot=SLOT)
     if not any(decision is not None for decision in decided):
         return None

@@ -1,3 +1,4 @@
+import { PersonDecisionRequiredError, requirePersonDecision } from '@/lib/agent-api/person-decision'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { recordAuditEvent } from '@/lib/audit/service'
 import {
@@ -48,6 +49,7 @@ export interface UpdateFolderInput {
   name?: string
   parentId?: string | null
   description?: string | null
+  byAgent?: boolean
 }
 
 export interface DeleteFolderInput {
@@ -178,26 +180,49 @@ async function recordFolderAccessChange(
   })
 }
 
+function moveChangesAccess(tree: ReadonlyMap<string, AccessFolder>, from: string | null, to: string | null): boolean {
+  const before = restrictionsAt(tree, from)
+  const after = restrictionsAt(tree, to)
+  return before.length !== after.length || before.some((entry, i) => entry.id !== after[i].id)
+}
+
+const ACCESS_CHANGING_MOVE = 'Moving a folder to where other people can open it'
+
+export async function requirePersonForAccessChange(
+  organizationId: string,
+  projectId: string,
+  moves: ReadonlyArray<{ folderId: string; to: string | null }>,
+): Promise<void> {
+  if (moves.length === 0) return
+  const tree = await folderTree(organizationId, projectId)
+  const changes = moves.some(({ folderId, to }) => {
+    const folder = tree.get(folderId)
+    return folder !== undefined && moveChangesAccess(tree, folder.parentId, to)
+  })
+  if (changes) requirePersonDecision(ACCESS_CHANGING_MOVE)
+}
+
 async function checkMove(
   session: AuthorizedSession,
   projectId: string,
   folder: { id: string; parentId: string | null },
   parentId: string | null,
+  byAgent: boolean,
 ): Promise<AccessFolder[] | null> {
   const tree = await folderTree(session.organizationId, projectId)
-  const before = restrictionsAt(tree, folder.parentId)
-  const after = restrictionsAt(tree, parentId)
-  const unchanged = before.length === after.length && before.every((entry, i) => entry.id === after[i].id)
+  const changed = moveChangesAccess(tree, folder.parentId, parentId)
   let accessAfter: AccessFolder[] | null = null
-  if (!unchanged) {
+  if (changed) {
     await requireProjectAccess(session, projectId, 'project:manage')
     if (unreadableFoldersBelow(tree, await clearanceOf(session, projectId), folder.id).length > 0) {
       throw folderSubtreeUnreadableError()
     }
     const own = tree.get(folder.id)
-    accessAfter = [...after, ...(own && own.accessMode === 'custom' ? [own] : [])]
+    accessAfter = [...restrictionsAt(tree, parentId), ...(own && own.accessMode === 'custom' ? [own] : [])]
   }
   await assertFolderMoveKeepsIfcOpen(session.organizationId, projectId, folder.id, parentId)
+  if (changed && byAgent) throw new PersonDecisionRequiredError(ACCESS_CHANGING_MOVE)
+  if (changed) requirePersonDecision(ACCESS_CHANGING_MOVE)
   return accessAfter
 }
 
@@ -210,7 +235,7 @@ export async function updateProjectFolder(input: UpdateFolderInput, session: Aut
   }
   const moving = input.parentId !== undefined && input.parentId !== folder.parentId
   await requireFolderWrite(session, input.projectId, moving ? [folder.id, input.parentId ?? null] : [folder.id])
-  const accessAfter = moving ? await checkMove(session, input.projectId, folder, input.parentId ?? null) : null
+  const accessAfter = moving ? await checkMove(session, input.projectId, folder, input.parentId ?? null, input.byAgent === true) : null
 
   const result = await updateShelfFolder(session, shelf, input)
   if (!result.ok || !moving || result.folder.parentId === folder.parentId) return result

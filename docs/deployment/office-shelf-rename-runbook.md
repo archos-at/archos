@@ -16,11 +16,8 @@ authz-catalog Job.
 
 ## Object store keys: nothing to migrate
 
-`documents.storage_key` holds the key of every object, written at upload and never
-re-derived ("a later rename or move never rewrites a stored key, which is read off
-the row"). New uploads get `org/<org>/office_shelf/...`; existing objects keep
-their `archiv` keys and stay reachable. Do not copy or rename objects. The org
-purger deletes `org/<org>/` as a whole, so both spellings go together.
+The file service owns the object keys and names them by the file's id
+(`apps/files/service/src/api/files.rs`). Do not copy or rename objects.
 
 ## Permission `org:archiv:manage` to `org:office_shelf:manage`
 
@@ -44,9 +41,8 @@ the points and the document rows together.
 
 Until it is done, writers keep the prefix the data has
 (`OFFICE_SHELF_COLLECTION_PREFIX = 'archiv_'`, TS and Python, held equal by
-`collection-prefix.spec.ts`). Readers and authorizers (`apps/workspace/bff/proxy/collection-authz.ts`,
-`TENANT_PREFIXES`, `apps/agent-host/src/agent_host/jobs/access.py`, `physical_for_scope`) accept both prefixes,
-so a re-tagged organization already works.
+`collection-prefix.spec.ts`). Readers and authorizers (`TENANT_PREFIXES`,
+`apps/agent-host/src/agent_host/jobs/access.py`, `physical_for_scope`) accept both prefixes, so a re-tagged organization already works.
 
 Per organization, with the app in maintenance for that organization (no upload,
 no delete):
@@ -56,7 +52,7 @@ no delete):
 
    ```bash
    curl -X POST "$QDRANT_URL/collections/piloti_office/points/payload?wait=true" \
-     -H 'content-type: application/json' -d '{
+     -H "api-key: $QDRANT_API_KEY" -H 'content-type: application/json' -d '{
        "payload": {"scope": "office_shelf_<org>"},
        "filter": {"must": [{"key": "scope", "match": {"value": "archiv_<org>"}}]}}'
    ```

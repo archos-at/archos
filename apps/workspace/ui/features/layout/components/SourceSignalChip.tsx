@@ -1,6 +1,6 @@
 'use client'
 
-import { forwardRef, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Archive, FileText, Globe, Ruler, Scale } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { SourceSignal, SourceTint } from '@/lib/source-kinds'
@@ -27,7 +27,7 @@ const chipClasses =
   'border px-2.5 text-xs font-medium transition-[color,background-color,box-shadow,filter] duration-snap ease-out ' +
   'motion-reduce:transition-none ' +
   '[&>svg]:size-3 [&>svg]:shrink-0 ' +
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
+  'focus-visible:ring-2 focus-visible:ring-ring/50'
 
 const chipTouchClasses = 'pointer-coarse:h-11 pointer-coarse:px-3.5'
 
@@ -88,34 +88,3 @@ export const SourceSignalChipLink = ({
     </a>
   )
 }
-
-interface SourceSignalChipToggleProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  signal: SourceSignal
-  active: boolean
-}
-
-export const SourceSignalChipToggle = forwardRef<HTMLButtonElement, SourceSignalChipToggleProps>(
-  function SourceSignalChipToggle({ signal, active, className, children, ...props }, ref) {
-    const Icon = SIGNAL_ICON[signal]
-    const { borderColor, ...tint } = sourceSignalStyle(signal)
-    return (
-      <button
-        ref={ref}
-        type="button"
-        aria-pressed={active}
-        className={cn(
-          chipClasses,
-          chipTouchClasses,
-          'cursor-pointer',
-          active ? '' : 'border-transparent hover:border-border shadow-xs hover:shadow-xs',
-          className
-        )}
-        style={active ? { ...tint, borderColor } : tint}
-        {...props}
-      >
-        <Icon aria-hidden="true" />
-        <span className="truncate">{children}</span>
-      </button>
-    )
-  }
-)

@@ -15,6 +15,7 @@ vi.mock('@/lib/sharing/access', () => ({
 
 vi.mock('@/lib/sharing/directory', () => ({
   loadOrganizationDirectory: vi.fn(),
+  loadOrganizationDirectoryStrict: vi.fn(),
   unknownPerson: (userId: string) => ({ userId, email: null, name: userId, profilePictureUrl: null }),
 }))
 
@@ -64,7 +65,7 @@ import type { Document } from '@/lib/db/schema/documents'
 import type { ResourceRole } from '@/lib/db/schema/resource-shares'
 import { findDocumentForSession } from '@/lib/documents/access'
 import { requireResourceAccess, requireResourceWriteAccess } from '@/lib/sharing/access'
-import { loadOrganizationDirectory } from '@/lib/sharing/directory'
+import { loadOrganizationDirectory, loadOrganizationDirectoryStrict } from '@/lib/sharing/directory'
 import {
   addResourceAssignment,
   listAssignmentCandidates,
@@ -97,7 +98,7 @@ function stubCallerRole(role: ResourceRole, projectId: string | null = 'proj_1')
 beforeEach(() => {
   vi.mocked(isCollaborationEnabled).mockReturnValue(true)
   stubCallerRole('collaborator')
-  vi.mocked(loadOrganizationDirectory).mockResolvedValue(
+  vi.mocked(loadOrganizationDirectoryStrict).mockResolvedValue(
     new Map([
       ['user_me', person('user_me', 'Matthias')],
       ['user_anna', person('user_anna', 'Anna')],
@@ -105,6 +106,7 @@ beforeEach(() => {
       ['user_carol', person('user_carol', 'Carol')],
     ]),
   )
+  vi.mocked(loadOrganizationDirectory).mockImplementation((organizationId) => loadOrganizationDirectoryStrict(organizationId))
   vi.mocked(filterUsersWithProjectAccess).mockResolvedValue(new Set(['user_anna', 'user_bob']))
   vi.mocked(userHoldsProjectPermission).mockImplementation(async (_session, _project, userId) => userId !== 'user_carol')
   vi.mocked(findDocumentForSession).mockResolvedValue(projectDocument(null))
@@ -123,6 +125,12 @@ function onlyAnnaReadsTheFolder(): void {
 }
 
 describe('listAssignmentCandidates', () => {
+  it('fails rather than answering that there is nobody when the directory cannot be read', async () => {
+    vi.mocked(loadOrganizationDirectoryStrict).mockRejectedValueOnce(new Error('WorkOS unavailable'))
+
+    await expect(listAssignmentCandidates(session, 'document', 'doc_1')).rejects.toThrow('WorkOS unavailable')
+  })
+
   it('lets a collaborator list project members, excluding themselves', async () => {
     const candidates = await listAssignmentCandidates(session, 'document', 'doc_1')
 

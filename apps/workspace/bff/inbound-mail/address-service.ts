@@ -89,19 +89,22 @@ function auditAddress(
   })
 }
 
-export async function createInboundMailAddress(session: AuthorizedSession, projectId: string): Promise<InboundMailAddressView> {
+export async function createInboundMailAddress(
+  session: AuthorizedSession,
+  projectId: string,
+): Promise<InboundMailAddressView & { created: boolean }> {
   await requireAddressManager(session, projectId)
   requireDomain()
-  if (await findActiveAddress(projectId)) return addressView(session, projectId)
+  if (await findActiveAddress(projectId)) return { ...(await addressView(session, projectId)), created: false }
   for (let attempt = 0; attempt < MINT_ATTEMPTS; attempt += 1) {
     const written = await insertAddress(await newAddress(session, projectId))
     if (written.ok) {
       auditAddress(session, 'inbound_mail_address.created', written.value.id, projectId)
       captureServer({ event: 'inbound_mail_address_created', distinctId: session.userId, organizationId: session.organizationId, properties: {} })
       publishProjectChanged(session.organizationId, projectId)
-      return addressView(session, projectId)
+      return { ...(await addressView(session, projectId)), created: true }
     }
-    if (written.conflict === 'active') return addressView(session, projectId)
+    if (written.conflict === 'active') return { ...(await addressView(session, projectId)), created: false }
   }
   throw new ConflictError('Could not mint a project mail address. Try again.')
 }

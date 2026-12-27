@@ -1,18 +1,21 @@
+import { z } from 'zod'
+
 export const NAME_CONFLICT_REASON = 'name_conflict'
 export const REPLACE_UNAVAILABLE_REASON = 'replace_unavailable'
 
 export const NAME_CONFLICT_RESOLUTIONS = ['replace', 'keep_both', 'skip'] as const
 export type NameConflictResolution = (typeof NAME_CONFLICT_RESOLUTIONS)[number]
 
-export interface NameConflict {
-  reason: typeof NAME_CONFLICT_REASON
-  name: string
-  folderId: string | null
-  existingDocumentId: string
-  existingName: string
-  suggestedName: string
-  choices?: readonly NameConflictResolution[]
-}
+export const nameConflictSchema = z.object({
+  reason: z.literal(NAME_CONFLICT_REASON),
+  name: z.string(),
+  folderId: z.string().nullable(),
+  existingDocumentId: z.string(),
+  existingName: z.string(),
+  suggestedName: z.string(),
+  choices: z.array(z.enum(NAME_CONFLICT_RESOLUTIONS)).readonly().optional(),
+})
+export type NameConflict = z.infer<typeof nameConflictSchema>
 
 export const WITHOUT_REPLACE: readonly NameConflictResolution[] = ['keep_both', 'skip']
 

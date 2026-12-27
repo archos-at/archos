@@ -11,9 +11,7 @@ from .envelope import triangulate
 from .envelope_geometry_survey import KIND_ORDER
 from .envelope_geometry_survey import ROUTE_BOUNDED_SPACES
 from .envelope_geometry_survey import ROUTE_DECLARED
-from .envelope_geometry_survey import ROUTE_UNDECIDED
 from .envelope_geometry_survey import SLOPE_REPORT_FRACTION
-from .envelope_geometry_survey import TRANSPARENT_TYPES
 from .envelope_geometry_survey import _survey
 from .envelope_geometry_texts import _compactness_caveat
 from .envelope_geometry_texts import _no_envelope
@@ -278,9 +276,7 @@ __all__ = [
     "KIND_ORDER",
     "ROUTE_BOUNDED_SPACES",
     "ROUTE_DECLARED",
-    "ROUTE_UNDECIDED",
     "SLOPE_REPORT_FRACTION",
-    "TRANSPARENT_TYPES",
     "VOLUME_RELATIVE_TOLERANCE",
     "compactness",
     "envelope_area_by_orientation",

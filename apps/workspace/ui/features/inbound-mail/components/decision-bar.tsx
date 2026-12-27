@@ -20,11 +20,9 @@ export interface DecisionBarProps {
   onOpenFiling: () => void
   onFile?: () => void
   onDismiss: () => void
-  filing: boolean
   dismissing: boolean
   yieldPrimary?: boolean
   openRef?: Ref<HTMLButtonElement>
-  className?: string
 }
 
 export function blockerText(blocker: DraftBlocker, t: Translate, summary?: Pick<DraftSummary, 'ownClaimedMail'>, impersonation = false): string | null {
@@ -50,11 +48,9 @@ export function DecisionBar({
   onOpenFiling,
   onFile,
   onDismiss,
-  filing,
   dismissing,
   yieldPrimary = false,
   openRef,
-  className,
 }: DecisionBarProps): JSX.Element {
   const hintId = useId()
   const dismissId = useId()
@@ -66,7 +62,7 @@ export function DecisionBar({
   const hint = direct ? t('filing.directHint') : questions > 0 ? t('filing.openHintQuestions', { count: questions }) : t('filing.openHint')
 
   return (
-    <PinnedBar data-testid="decision-bar" className={className}>
+    <PinnedBar data-testid="decision-bar">
       {/* On a desk what the presses do stands on the left, the presses on the right; on a phone the one note stands above them.
           DOM order is the reading order: „Verwerfen“, then the primary nearest the thumb. For an impersonation
           „Verwerfen“ IS the primary: it moves last, and „Einordnen …“ (once opened) is the quiet one. */}
@@ -82,7 +78,7 @@ export function DecisionBar({
           </p>
         </div>
         <div className="flex shrink-0 gap-2 sm:gap-3">
-          {/* While a batch bar is up its „Verwerfen“ is the one on screen: two raised „Verwerfen“ for two scopes was round 3. */}
+          {/* While a batch bar is up, its „Verwerfen“ is the only one on screen. */}
           {showsDismiss && (
             <BusyButton
               type="button"
@@ -91,7 +87,6 @@ export function DecisionBar({
               busy={dismissing}
               busyLabel={t('bar.dismissBusy')}
               onClick={onDismiss}
-              blocked={filing}
               className={cn('min-w-0 flex-1 sm:flex-none', dismissFirst && 'order-last')}
               aria-describedby={dismissId}
               data-testid="decision-dismiss"
@@ -106,7 +101,7 @@ export function DecisionBar({
               size="sm"
               variant={direct || dismissFirst || yieldPrimary ? 'secondary' : 'default'}
               onClick={onOpenFiling}
-              disabled={filing || dismissing}
+              disabled={dismissing}
               aria-haspopup="dialog"
               aria-describedby={impersonation || direct ? undefined : hintId}
               className={cn('min-w-0 sm:flex-none', showsDismiss ? 'flex-[2]' : 'flex-1')}
@@ -116,20 +111,18 @@ export function DecisionBar({
             </Button>
           )}
           {offersFiling && direct && (
-            <BusyButton
+            <Button
               type="button"
               size="sm"
               variant={yieldPrimary ? 'secondary' : 'default'}
-              busy={filing}
-              busyLabel={t('bulk.fileSuggestedBusy')}
-              blocked={dismissing}
+              disabled={dismissing}
               onClick={onFile}
               aria-describedby={hintId}
               className="min-w-0 flex-[2] sm:flex-none"
               data-testid="decision-file"
             >
               {t('filing.fileNow')}
-            </BusyButton>
+            </Button>
           )}
         </div>
       </div>

@@ -3,12 +3,11 @@
  * Accessibility audit of the /dev preview routes: axe-core with the WCAG 2.0,
  * 2.1 and 2.2 level A and AA rule sets, light and dark, desktop and phone.
  *
- *   bun run a11y                     every /dev route; starts its own `next dev`
+ *   bun run a11y                     every /dev route, 48 to a `next dev` of its own; uses the running one for a few named routes
  *   bun run a11y -- /dev/atoms       only the routes named
  *   bun run a11y -- --shard 2/4      the second quarter of the routes (CI runs four)
  *   A11Y_BASE_URL=http://localhost:3001 bun run a11y   use a dev server that is already running
- *   A11Y_CHROME=/path/to/chrome      a Chrome or Chromium binary (default: Playwright's own,
- *                                    `bunx playwright-core install chromium`)
+ *   A11Y_CHROME=/path/to/chrome      a Chrome or Chromium binary (default: see capture-browser.mjs)
  *   A11Y_CONCURRENCY=3               routes audited at once
  *
  * The routes are every `app/dev/**\/page.tsx`, so a new preview is audited
@@ -37,7 +36,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
-import { auditRoutes, inShard, judgeAgainstBaseline, parseArgs, previewRoutes, startDevServer } from './preview-audit.mjs'
+import { auditPreviews, inShard, judgeAgainstBaseline, parseArgs, previewRoutes, refuseUnrendered } from './preview-audit.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const require = createRequire(import.meta.url)
@@ -57,7 +56,7 @@ const CONCURRENCY = Math.max(1, Number(process.env.A11Y_CONCURRENCY ?? 3))
  * to dark (the media feature and the `dark` class, as the app's theme does) and
  * audited again, which halves the page loads a dev server has to serve.
  */
-async function auditRoute(browser, base, route, found) {
+async function auditRoute(browser, base, route, found, unrendered) {
   for (const viewport of VIEWPORTS) {
     const context = await browser.newContext({ viewport, colorScheme: 'light' })
     const page = await context.newPage()
@@ -81,7 +80,7 @@ async function auditRoute(browser, base, route, found) {
         }
       }
     } catch (error) {
-      found.set(`${route} ${scheme} ${viewport.name} load-failed`, { count: 1, sample: String(error.message).slice(0, 120), help: 'route did not render' })
+      unrendered.push(`${route} ${scheme} ${viewport.name}: ${String(error.message).slice(0, 120)}`)
     }
     await context.close().catch(() => {})
   }
@@ -93,21 +92,18 @@ const pending = existsSync(PENDING) ? JSON.parse(readFileSync(PENDING, 'utf8')) 
 const all = args.named.length ? args.named : discovered.filter((route) => !pending.includes(route))
 const stalePending = args.named.length ? [] : pending.filter((route) => !discovered.includes(route))
 const routes = inShard(all, args.shard)
-const server = process.env.A11Y_BASE_URL ? undefined : await startDevServer()
-const base = process.env.A11Y_BASE_URL ?? server.origin
-console.log(`auditing ${routes.length} of ${all.length} routes against ${base}; ${args.named.length ? 0 : pending.length} pending (scripts/a11y-pending-routes.json)`)
+console.log(`auditing ${routes.length} of ${all.length} routes; ${args.named.length ? 0 : pending.length} pending (scripts/a11y-pending-routes.json)`)
 
 const found = new Map()
-try {
-  await auditRoutes({
-    routes,
-    concurrency: CONCURRENCY,
-    executablePath: process.env.A11Y_CHROME,
-    auditRoute: (browser, route) => auditRoute(browser, base, route, found),
-  })
-} finally {
-  server?.stop()
-}
+const unrendered = []
+await auditPreviews({
+  routes,
+  baseUrl: process.env.A11Y_BASE_URL,
+  concurrency: CONCURRENCY,
+  executablePath: process.env.A11Y_CHROME,
+  auditRoute: (browser, base, route) => auditRoute(browser, base, route, found, unrendered),
+})
+refuseUnrendered(unrendered)
 process.exit(
   judgeAgainstBaseline({ baseline: BASELINE, found, routes, discovered, args, title: 'a11y', stalePending, pendingFile: 'scripts/a11y-pending-routes.json' }),
 )

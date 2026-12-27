@@ -67,13 +67,17 @@ export async function assertConversationAcceptsUploads(
 
 export async function deleteConversation(
   session: AuthorizedSession,
-  conversationId: string
+  conversationId: string,
+  { onlyIfEmpty = false }: { onlyIfEmpty?: boolean } = {}
 ): Promise<void> {
   await authorizeConversationDelete(session, conversationId)
 
   await assertNoActiveHold(session.organizationId, 'conversation', conversationId)
 
-  const marked = await markConversationDeleting(conversationId, session.organizationId, session.userId)
+  const marked = await markConversationDeleting(conversationId, session.organizationId, session.userId, {
+    onlyIfEmpty,
+  })
+  if (!marked && onlyIfEmpty) throw new ConflictError('This chat is not empty.', { reason: 'not_empty' })
   if (!marked) throw new NotFoundError()
 
   await eraseMarkedConversation(session.organizationId, conversationId)
@@ -193,11 +197,13 @@ async function eraseMarkedConversation(organizationId: string, conversationId: s
     )
   }
 
+  if (!(await discardConversationDrafts(conversationId))) {
+    throw new UpstreamError('Deleting the chat’s drafts failed; the chat was kept so it can be retried.')
+  }
+
   await deleteConversationInOrg(conversationId, organizationId)
 
   await purgeConversationCollaboration(conversationId)
 
   await recordConversationErased(conversationId, organizationId)
-
-  await discardConversationDrafts(conversationId)
 }

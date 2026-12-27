@@ -43,7 +43,6 @@ def mark(target: str) -> str:
 @pytest.fixture(autouse=True)
 def _clean_slate():
     RAN.clear()
-    turn_status._retrieval_round.set(None)
     yield
     RAN.clear()
 

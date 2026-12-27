@@ -47,7 +47,6 @@ async def spanned[T](name: str, awaitable: Awaitable[T]) -> T:
 @dataclass(frozen=True)
 class TurnRefusal:
     message: str
-    retry_after_seconds: int | None = None
     outcome: str = "refused"
 
 
@@ -103,7 +102,7 @@ async def answer_turn[StateT](
                             final = item
     except TurnAdmissionError as error:
         logger.warning("Turn refused by admission control: %s", error)
-        refusal = TurnRefusal(str(error), error.retry_after_seconds, outcome="admission_refused")
+        refusal = TurnRefusal(str(error), outcome="admission_refused")
     except BudgetExceededError as error:
         logger.warning("Turn stopped by budget enforcement: %s", error)
         refusal = TurnRefusal(str(error), outcome="budget_exceeded")
@@ -116,5 +115,5 @@ async def answer_turn[StateT](
 
 
 def refused(refusal: TurnRefusal, *, message_id: str) -> RunFinishedBody:
-    result = TurnResult(message_id=message_id, text=refusal.message, retry_after_seconds=refusal.retry_after_seconds)
+    result = TurnResult(message_id=message_id, text=refusal.message)
     return RunFinishedBody(outcome="refused", result=result)

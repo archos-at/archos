@@ -4,11 +4,13 @@ import { readingFailureFactsOf } from '../documents/reading-failure'
 import type { IngestFailureCategory } from '../documents/retry-policy'
 import type { StoredQuarantineVerdict } from '../upload-screening/quarantine'
 import type { FilesDocument, FilesVerdict } from '../files-contract/types.generated'
+import { isFiledMail, isFiledUnread } from '@/shared/config/project-formats'
 
 export const DECLARED_FILE_KEY = 'filesFile'
 export const DECLARED_ROUND_KEY = 'filesRound'
 export const READ_KEY = 'filesRead'
 export const DECLARED_HASH_KEY = 'ingestContentHash'
+export const MAIL_RELEASED_HASH_KEY = 'mailReleasedHash'
 export const DECLARED_AT_KEY = 'filesReadDeclaredAt'
 export const READING_KEY = 'filesReading'
 const BACKGROUND_JOB_KEY = 'bffJobId'
@@ -57,10 +59,6 @@ function readOf(metadata: Record<string, unknown>): { file: string; round: numbe
   return typeof file === 'string' && typeof round === 'number' ? { file, round } : null
 }
 
-export function sha256Of(hex: string): string {
-  return hex.startsWith('sha256:') ? hex : `sha256:${hex}`
-}
-
 export function storedVerdictOf(verdict: FilesVerdict): StoredQuarantineVerdict {
   return {
     reasons: verdict.reasons.map((reason) => ({
@@ -79,6 +77,16 @@ export function storedVerdictOf(verdict: FilesVerdict): StoredQuarantineVerdict 
 
 function kept(row: Pick<Document, 'status'>): DocumentStatus {
   return row.status === 'cancelled' ? 'cancelled' : 'stored'
+}
+
+type Verdict = Pick<FilesStateChange, 'screeningOutcome' | 'screenedHash' | 'judged'>
+
+/** Nothing ever reads a file that is only filed, so its verdict comes with the filing. A mail gets one only from a person. */
+function verdictOfKept(row: Pick<Document, 'filename' | 'screeningOutcome' | 'metadata'>, judgedHash: string | null): Verdict {
+  if (!isFiledUnread(row.filename) || row.screeningOutcome === 'quarantined') return {}
+  const isMail = isFiledMail(row.filename)
+  if (isMail && (judgedHash === null || stringAt(metadataOf(row), MAIL_RELEASED_HASH_KEY) !== judgedHash)) return {}
+  return { screeningOutcome: isMail ? 'released' : 'unchecked', screenedHash: judgedHash, judged: { judgedHash, passed: true } }
 }
 
 function inFlight(row: Pick<Document, 'status'>, metadata: Record<string, unknown>, pushed: FilesDocument, status: DocumentStatus): DocumentStatus {
@@ -124,7 +132,7 @@ export function changeOf(row: Document, pushed: FilesDocument): FilesStateChange
         judged: { judgedHash, passed: pushed.reading.screening.check !== 'off' || row.screeningOutcome !== 'quarantined' },
       }
     case 'kept':
-      return { ...settled, status: kept(row) }
+      return { ...settled, status: kept(row), ...verdictOfKept(row, judgedHash) }
     case 'queued':
     case 'waiting':
       return { ...settled, status: pushed.wanted === 'kept' ? kept(row) : inFlight(row, metadata, pushed, 'pending') }

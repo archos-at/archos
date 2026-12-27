@@ -165,7 +165,9 @@ def mark(
         f"INSERT INTO {QUEUE_TABLE} "
         "(collection, folder_path, organization_id, depth, dirty_since, marked_at, attempts) "
         "VALUES (:collection, :folder_path, :organization_id, :depth, :now, :now, 0) "
-        "ON CONFLICT (collection, folder_path) DO UPDATE SET marked_at = excluded.marked_at, "
+        "ON CONFLICT (collection, folder_path) DO UPDATE SET "
+        f"marked_at = CASE WHEN excluded.marked_at > {QUEUE_TABLE}.marked_at "
+        f"THEN excluded.marked_at ELSE {QUEUE_TABLE}.marked_at END, "
         f"organization_id = COALESCE(excluded.organization_id, {QUEUE_TABLE}.organization_id)",
         rows,
         url,
@@ -306,6 +308,11 @@ def get_manifest(collection: str, folder_path: str, *, url: str | None = None) -
     statement = f"SELECT manifest FROM {MANIFEST_TABLE} {_MANIFEST_KEY}"
     rows = _read(statement, {"collection": collection, "path": folder_path}, url)
     return rows[0][0] if rows else None
+
+
+def carded_folders(collection: str, *, url: str | None = None) -> set[str]:
+    statement = f"SELECT folder_path FROM {MANIFEST_TABLE} WHERE collection = :collection"
+    return {row[0] for row in _read(statement, {"collection": collection}, url)}
 
 
 def put_manifest(collection: str, folder_path: str, manifest: str, *, url: str | None = None) -> None:

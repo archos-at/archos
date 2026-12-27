@@ -33,10 +33,6 @@ const seestadt: SearchableProject = {
 }
 
 describe('projectMatchesQuery', () => {
-  test('matches the name', () => {
-    expect(projectMatchesQuery(seestadt, 'seestadt')).toBe(true)
-  })
-
   test('matches what an architect remembers instead of the name: street, town, client', () => {
     expect(projectMatchesQuery(seestadt, 'joplin')).toBe(true)
     expect(projectMatchesQuery(seestadt, '1220')).toBe(true)

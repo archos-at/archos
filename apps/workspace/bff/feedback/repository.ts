@@ -9,6 +9,7 @@ import type { FeedbackQuery, RatingsFilters } from './filters'
 import { VOTED_ANSWER_JOIN } from './turn-join'
 import { OUTSIDE_RESTRICTED_USE, sqlList, VOTE_PROJECT, voteScope } from './vote-scope'
 import { isTraceId } from '@/lib/langfuse/config'
+import { isUuid } from '@/lib/ids'
 
 export { OUTSIDE_RESTRICTED_USE }
 
@@ -82,10 +83,8 @@ export async function deleteAnswerFeedbackForUser(
   return rows[0]?.id ?? null
 }
 
-const ANSWER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
 export async function getAnswerTraceId(messageId: string, organizationId: string): Promise<string | null> {
-  if (!ANSWER_ID.test(messageId)) return null
+  if (!isUuid(messageId)) return null
   const db = getDb()
   const rows = rowsOf(
     await db.execute(sql`
@@ -119,7 +118,7 @@ export async function getPersistedAnswerConversationId(
   messageId: string,
   organizationId: string,
 ): Promise<string | null> {
-  if (!ANSWER_ID.test(messageId)) return null
+  if (!isUuid(messageId)) return null
   const db = getDb()
   const rows = rowsOf(
     await db.execute(sql`

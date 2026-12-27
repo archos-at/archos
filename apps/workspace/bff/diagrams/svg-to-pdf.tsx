@@ -487,12 +487,6 @@ export async function renderDiagramPdf(input: DiagramPdfInput): Promise<Uint8Arr
             {input.root.children.map((child, index) => toPdfNode(child, index))}
           </Svg>
         </View>
-        {/*
-          The marking is the artifact, not the chrome. The grey byline in the
-          Files pane stays in the app; this line is what reaches the Behörde,
-          which is where liability starts — the same argument the `.docx`
-          export makes for its first-page block.
-        */}
         <View style={{ height: FOOTER_HEIGHT, justifyContent: 'flex-end' }}>
           <Text style={{ fontFamily: 'Helvetica', fontSize: 8, color: '#6b7280' }}>
             {input.marking}

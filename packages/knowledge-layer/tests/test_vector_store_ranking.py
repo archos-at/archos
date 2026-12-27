@@ -5,11 +5,12 @@ import os
 import uuid
 
 import pytest
-from knowledge_layer.vector_store import ChunkRecord
 from knowledge_layer.vector_store import QdrantStore
 from knowledge_layer.vector_store import schema
 from knowledge_layer.vector_store import scope_filter
 from knowledge_layer.vector_store import search
+from knowledge_layer_testing.chunk_writer import ChunkRecord
+from knowledge_layer_testing.chunk_writer import upsert
 from qdrant_client import models
 
 VECTOR = [0.1, 0.2, 0.3]
@@ -87,7 +88,7 @@ def test_a_three_way_rrf_tie_comes_back_in_cosine_order(store):
         ChunkRecord("lexical-top", "Fluchtweg und nochmals Fluchtweg", _at(0.10), {"file_name": "c.pdf"}),
         ChunkRecord("filler", "Wandaufbau", _at(0.50), {"file_name": "d.pdf"}),
     ]
-    store.upsert("proj_a", records)
+    upsert(store, "proj_a", records)
 
     for _ in range(5):
         hits = search.hybrid_search(
@@ -111,7 +112,7 @@ def test_a_tie_between_projects_puts_the_closer_projects_group_first(store):
         "proj_a": ChunkRecord("lexical-top", "Fluchtweg und nochmals Fluchtweg", _at(0.10), {"file_name": "c.pdf"}),
     }
     for scope, record in records.items():
-        store.upsert(scope, [record])
+        upsert(store, scope, [record])
 
     for _ in range(5):
         groups = search.grouped_search(

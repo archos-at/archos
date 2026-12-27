@@ -1,18 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import { MeasureLabel } from './measure-mark'
 import { labelAnchor, roomLabelAnchor } from './measure-mark-recipe'
-
-describe('the label', () => {
-  it('reads as provisional in a muted tone and with ≈ before the value', () => {
-    render(<MeasureLabel x={0} y={0} provisional>5,00 m</MeasureLabel>)
-    const label = screen.getByText(/5,00 m/)
-    expect(label.textContent).toBe('≈ 5,00 m')
-    expect(label).toHaveClass('text-muted-foreground')
-    expect(label).not.toHaveClass('text-foreground')
-    expect(label).toHaveAttribute('data-provisional')
-  })
-})
 
 describe('where a kept room’s label hangs', () => {
   it('is under the room’s middle, where the drawing prints its stamp, and above its floor', () => {

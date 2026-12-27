@@ -838,6 +838,7 @@
           "enum": [
             "queued",
             "running",
+            "waiting",
             "succeeded",
             "failed",
             "interrupted",
@@ -1146,11 +1147,72 @@
           ],
           "additionalProperties": false
         },
+        "approval": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "filed",
+                    "rejected"
+                  ]
+                },
+                "format": {
+                  "type": "string",
+                  "enum": [
+                    "answer",
+                    "excel",
+                    "word",
+                    "pdf",
+                    "powerpoint"
+                  ]
+                },
+                "approverUserId": {
+                  "type": "string"
+                },
+                "approverName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "folder": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "state",
+                "format",
+                "approverUserId",
+                "approverName",
+                "folder"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "backendJobId": {
           "type": [
             "string",
             "null"
           ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
         }
       },
       "required": [
@@ -1174,7 +1236,8 @@
           "ask": "waiting",
           "finish": "done",
           "fail": "failed",
-          "cancel": "cancelled"
+          "cancel": "cancelled",
+          "salvage": "interrupted"
         }
       },
       "running": {

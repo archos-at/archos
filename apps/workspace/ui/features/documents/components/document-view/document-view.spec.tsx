@@ -99,17 +99,5 @@ describe('DocumentView', () => {
       expect(screen.queryByRole('img', { name: 'b.gif' })).toBeNull()
       expect(document.querySelector('img[src="https://example.test/a.gif"]')).toBeNull()
     })
-
-    it('says a next file that is gone is gone', async () => {
-      serve({ ok: false, status: 404 })
-      const { rerender } = render(<DocumentView placement="page" file={image} projectId="proj-1" />)
-      await screen.findByAltText('a.gif')
-
-      rerender(<DocumentView placement="page" file={next} projectId="proj-1" />)
-
-      expect(await screen.findByText(/no longer available/i)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /stop asking about it/i })).toBeInTheDocument()
-      expect(document.querySelector('img[src="https://example.test/a.gif"]')).toBeNull()
-    })
   })
 })

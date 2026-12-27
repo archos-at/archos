@@ -1,16 +1,10 @@
 from __future__ import annotations
 
-import json
-from unittest.mock import MagicMock
-
 import pytest
 
 from agent.cards.model_cards import REFUSED_RETIRED_TYPE
 from agent.cards.model_cards import validate_model_card
 from agent.cards.models import validate_cards
-from agent.cards.registry import get_or_create_card_registry
-from agent.cards.registry import reset_card_registry
-from agent.cards.registry import set_card_registry
 from agent.cards.retired_cards import RETIRED_CARD_REPLACEMENTS
 from agent.cards.retired_cards import RETIRED_CARD_TYPES
 
@@ -31,23 +25,6 @@ class TestEveryChannelRefusesIt:
         assert refusal is not None and refusal.kind == REFUSED_RETIRED_TYPE
         assert refusal.hint is None
         assert RETIRED_CARD_REPLACEMENTS[card_type] in refusal.message
-
-    async def test_emit_card_refuses_it_with_its_replacement(self, card_type):
-        from agent.cards.register import EmitCardConfig
-        from agent.cards.register import emit_card
-
-        registry = get_or_create_card_registry(f"conv-retired-{card_type}")
-        registry.clear()
-        token = set_card_registry(registry)
-        try:
-            async with emit_card(EmitCardConfig(), MagicMock()) as info:
-                message = await info.single_fn(card_json=json.dumps(_payload(card_type)))
-        finally:
-            reset_card_registry(token)
-
-        assert message.startswith("Error")
-        assert RETIRED_CARD_REPLACEMENTS[card_type] in message
-        assert registry.snapshot() == []
 
     def test_post_hoc_generation_drops_it(self, card_type):
         assert [card["type"] for card in validate_cards([_payload(card_type), GOOD])] == ["ifc_model_picker"]
@@ -97,8 +74,3 @@ class TestRetiredContentIsKept:
 
         assert retired_card_markdown({"type": "stair_diagram", "title": "x"}) is None
         assert retired_card_markdown({"type": "typed_table"}) is None
-
-
-def test_the_refusals_teach_no_dialect_block():
-    for replacement in RETIRED_CARD_REPLACEMENTS.values():
-        assert ":::" not in replacement and ":energy-class" not in replacement

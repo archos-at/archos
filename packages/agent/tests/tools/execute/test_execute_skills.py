@@ -7,6 +7,7 @@ from typing import Any
 
 import httpx
 import pytest
+from agent_testing.code_run import run_report
 from agent_testing.skill_folders import office_skill_folders
 from langgraph.store.memory import InMemoryStore
 
@@ -99,7 +100,7 @@ class TestASkillReadThisTurn:
         seen: list[dict] = []
         _runner(monkeypatch, _ok(), seen)
 
-        answer = await run.execute(RUNNER, "export default () => 1")
+        answer = await run_report(RUNNER, "export default () => 1")
 
         sent = _sent(seen[0])
         assert "/workspace/skills/docx/SKILL.md" in sent
@@ -107,21 +108,12 @@ class TestASkillReadThisTurn:
         assert not any(path.startswith("/workspace/skills/xlsx/") for path in sent)
         assert "skills in the run: docx at /workspace/skills/docx/" in answer
 
-    async def test_a_pinned_skill_goes_in_too(self, store, monkeypatch, skills) -> None:
-        skills.pin("xlsx")
-        seen: list[dict] = []
-        _runner(monkeypatch, _ok(), seen)
-
-        await run.execute(RUNNER, "export default () => 1")
-
-        assert "/workspace/skills/xlsx/SKILL.md" in _sent(seen[0])
-
     async def test_an_office_skill_never_goes_in(self, store, monkeypatch, skills) -> None:
         _read(skills, "ours")
         seen: list[dict] = []
         _runner(monkeypatch, _ok(), seen)
 
-        answer = await run.execute(RUNNER, "export default () => 1")
+        answer = await run_report(RUNNER, "export default () => 1")
 
         assert not any(path.startswith(run.SKILLS_DIR) for path in _sent(seen[0]))
         assert "skills in the run" not in answer
@@ -130,7 +122,7 @@ class TestASkillReadThisTurn:
         seen: list[dict] = []
         _runner(monkeypatch, _ok(), seen)
 
-        await run.execute(RUNNER, "export default () => 1")
+        await run_report(RUNNER, "export default () => 1")
 
         assert seen[0]["files"] == []
 
@@ -144,7 +136,7 @@ class TestASkillReadThisTurn:
         }
         _runner(monkeypatch, _ok(changed, deleted=["/workspace/skills/docx/scripts/memo.js"]), [])
 
-        answer = await run.execute(RUNNER, "export default () => 1")
+        answer = await run_report(RUNNER, "export default () => 1")
 
         assert store.search(draft_namespace(CONVERSATION)) == []
         assert "files written: none" in answer
@@ -159,7 +151,7 @@ class TestASkillReadThisTurn:
         seen: list[dict] = []
         _runner(monkeypatch, _ok(deleted=["/workspace/skills/docx/SKILL.md"]), seen)
 
-        await run.execute(RUNNER, "export default () => 1")
+        await run_report(RUNNER, "export default () => 1")
 
         assert _sent(seen[0])["/workspace/skills/docx/SKILL.md"] != b"mine"
         assert await backend.aread(f"{DRAFT_ROOT}skills/docx/SKILL.md")
@@ -170,7 +162,7 @@ class TestASkillReadThisTurn:
         seen: list[dict] = []
         _runner(monkeypatch, _ok(), seen)
 
-        answer = await run.execute(RUNNER, "export default () => 1")
+        answer = await run_report(RUNNER, "export default () => 1")
 
         assert seen[0]["files"] == []
         assert "skill not in the run: docx (its " in answer

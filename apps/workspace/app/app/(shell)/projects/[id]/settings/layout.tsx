@@ -25,7 +25,7 @@ export default async function ProjectSettingsLayout({
         <ProjectSectionTabs>
           <ProjectSettingsNav projectId={id} sections={visibleSettingsSections({ ...access, showSkills: isSkillsEnabled(session) })} />
         </ProjectSectionTabs>
-        <div className="animate-in fade-in-0 slide-in-from-bottom-1 duration-base ease-entrance min-w-0 motion-reduce:animate-none">
+        <div className="page-slot min-w-0">
           {children}
         </div>
       </div>

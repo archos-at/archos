@@ -1,10 +1,12 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import { CONNECTOR_CALL_OPERATION } from '@/shared/cards/connector-call'
 import { answerCardSchema, type AnswerCard } from '@/shared/cards/schemas'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import type { CardRenderer } from '@/features/a2ui/catalog'
-import { FileOperationReceipt, MemoryReceipt, OperationReceipt } from '@/features/cards/components/ProposalReceipts'
+import { isDecisionOperation } from '@/lib/project-decisions/operations'
+import { DecisionReceipt, FileOperationReceipt, MemoryReceipt, OperationReceipt } from '@/features/cards/components/ProposalReceipts'
 import { isCalibrationProposal } from '@/lib/drawing-calibrations/operation'
 
 export interface ProposalTitles {
@@ -12,9 +14,10 @@ export interface ProposalTitles {
   memory: string
 }
 
-export type DrawnProposal = { kind: 'card'; card: AnswerCard } | { kind: 'not-drawn' } | { kind: 'invalid' }
+export type DrawnProposal = { kind: 'card'; card: AnswerCard } | { kind: 'not-drawn' } | { kind: 'connector-call' } | { kind: 'invalid' }
 
 export function cardOfProposal(proposal: ProposedChangeView, titles: ProposalTitles): DrawnProposal {
+  if (proposal.kind === 'operation' && proposal.payload.operation === CONNECTOR_CALL_OPERATION) return { kind: 'connector-call' }
   const raw = rawCardOf(proposal, titles)
   if (!raw) return { kind: 'not-drawn' }
   const parsed = answerCardSchema.safeParse(raw)
@@ -59,8 +62,10 @@ function rawCardOf(proposal: ProposedChangeView, titles: ProposalTitles): Record
 
 export const renderProposalCard: CardRenderer = (card): ReactNode => {
   switch (card.type) {
-    case 'operation_proposal':
-      return <OperationReceipt proposalId={card.proposal_id} title={card.title} operation={card.operation} input={card.input ?? {}} />
+    case 'operation_proposal': {
+      const Receipt = isDecisionOperation(card.operation) ? DecisionReceipt : OperationReceipt
+      return <Receipt proposalId={card.proposal_id} title={card.title} operation={card.operation} input={card.input ?? {}} />
+    }
     case 'file_operation_proposal':
       return card.proposal_id ? (
         <FileOperationReceipt

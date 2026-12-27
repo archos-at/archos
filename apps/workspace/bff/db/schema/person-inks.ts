@@ -17,4 +17,3 @@ export const personInks = pgTable(
     personBounded: check('person_inks_person_bounded', sql`char_length(${table.personId}) BETWEEN 1 AND 128`),
   })
 )
-export type PersonInkRow = typeof personInks.$inferSelect

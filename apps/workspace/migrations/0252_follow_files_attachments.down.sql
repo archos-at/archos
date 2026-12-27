@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0252. ORDER: roll the frontend back first; the newer build writes a
 -- follow's decision about an attachment (`via = 'follow'` on an attachment
 -- part) and starts a follow when a person files a text into a Verlauf.

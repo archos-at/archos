@@ -31,8 +31,7 @@ def test_akn_reads_fedlex_articles_with_their_eids_and_without_footnotes():
     document = Akn({"unit": "article", "language": "de", "version_date_name": "jolux:dateApplicability"}).document(RPG)
     assert document.title == "Bundesgesetz vom 22. Juni 1979 über die Raumplanung (Raumplanungsgesetz, RPG)"
     assert document.version == "2026-07-01"
-    article = document.passage("art_16_b")
-    assert article is not None
+    [article] = [p for p in document.passages if p.anchor == "art_16_b"]
     assert (article.number, article.heading) == ("Art. 16b", "Benutzungsverbot und Beseitigung")
     assert article.text.startswith("1 Bauten und Anlagen, die nicht mehr zonenkonform verwendet werden")
     assert "Eingefügt durch" not in article.text and "AS 2000" not in article.text
@@ -114,7 +113,7 @@ _VERSION_PAGE = (
 
 
 def test_ris_xml_reads_only_the_text_block_of_a_version_page_with_its_links_inline():
-    engine = RisXml(get_source("at-ris").engine_config())
+    engine = RisXml(get_source("at-ris").engine)
     _title, text = engine.text(_VERSION_PAGE)
     assert text.splitlines() == [
         "§ 4*)",
@@ -131,8 +130,8 @@ def test_akn_eids_are_the_anchors_at_any_unit_the_record_names():
     assert "art_16_b/para_1" in anchors and "art_16_b/para_2" in anchors
     assert anchors.index("art_1/para_1") < anchors.index("art_16_b/para_1")
     assert len(anchors) == len(set(anchors)), "an eId is unique within the document"
-    subsection = document.passage("art_16_b/para_2")
-    assert subsection is not None and subsection.number == "2"
+    [subsection] = [p for p in document.passages if p.anchor == "art_16_b/para_2"]
+    assert subsection.number == "2"
     assert subsection.text.startswith("Wurde die Bewilligung befristet")
 
 

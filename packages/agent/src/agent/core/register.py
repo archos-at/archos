@@ -75,8 +75,9 @@ class ResearchAgentConfig(FunctionBaseConfig, name="research_agent"):
     card_repair_llm: LLMRef | None = Field(
         default=None,
         description=(
-            "The small model that fixes ONE envelope card the validator refused (`cards/repair.py`) in a "
-            "few thousand tokens. Unset drops such a card, and records it, and turns off `repair_pass`."
+            "The small model for two corrections after the answer: it rewrites one card the validator refused "
+            "(`cards/repair.py`) and, with `repair_pass`, a misremembered quotation. Unset drops such a card, "
+            "and records it, and ships the marked quotation."
         ),
     )
     claim_judge_llm: LLMRef | None = Field(
@@ -90,10 +91,6 @@ class ResearchAgentConfig(FunctionBaseConfig, name="research_agent"):
             "Whether agent skills are offered: the catalog in the conversation head and their SKILL.md "
             "behind `read_file` (ADR-0135). False offers no catalog and no skill read."
         ),
-    )
-    skill_allowlist: list[str] = Field(
-        default_factory=list,
-        description="Optional skill-name allowlist; empty = every resolved skill is offered.",
     )
 
 
@@ -117,9 +114,6 @@ async def _resolve_skill_runtime(config: ResearchAgentConfig) -> SkillRuntime | 
     resolved = await asyncio.to_thread(
         resolver.resolve, context.organization_id, project_id=context.project_id, user_id=context.user_id
     )
-    if config.skill_allowlist:
-        allow = set(config.skill_allowlist)
-        resolved = tuple(skill for skill in resolved if skill.name in allow)
     if not resolved:
         return None
     return SkillRuntime(resolved, project_id=context.project_id)

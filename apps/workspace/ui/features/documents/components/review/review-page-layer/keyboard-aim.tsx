@@ -73,7 +73,7 @@ export function KeyboardAim({
       data-testid="review-aim"
       data-anchored={anchor ? true : undefined}
       onKeyDown={onKeyDown}
-      className="focus-visible:ring-ring/60 pointer-events-none absolute inset-0 z-30 rounded-[2px] outline-none focus-visible:ring-2 focus-visible:ring-inset"
+      className="focus-visible:ring-ring/60 pointer-events-none absolute inset-0 z-30 rounded-[2px] focus-visible:ring-2 focus-visible:ring-inset"
     >
       {anchor && (
         <span

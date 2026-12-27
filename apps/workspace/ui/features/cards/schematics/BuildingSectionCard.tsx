@@ -8,7 +8,7 @@ import {
   SchematicCard,
   SvgLabel,
 } from './kit'
-import { sketchLine, sketchRect } from './rough'
+import { groundHatch, sketchLine, sketchRect } from './rough'
 import type { NormReferenceData, SectionMarkerData, SectionStoreyData } from '@/shared/cards/schemas'
 
 interface BuildingSectionCardProps {
@@ -111,22 +111,9 @@ export const BuildingSectionCard: FC<BuildingSectionCardProps> = ({
     depth -= storey.height_m
   })
 
-  const groundTicks: ReactNode[] = []
-  for (let x = 46; x <= 312; x += 12) {
-    if (x > bx - 8 && x < bx + bw + 8) continue
-    groundTicks.push(
-      <line
-        key={`tick-${x}`}
-        x1={x}
-        y1={groundY}
-        x2={x - 7}
-        y2={groundY + 7}
-        stroke="var(--muted-foreground)"
-        strokeWidth={0.8}
-        opacity={0.5}
-      />
-    )
-  }
+  const besideBuilding = Array.from({ length: 23 }, (_, i) => 46 + i * 12).filter(
+    (x) => x <= bx - 8 || x >= bx + bw + 8
+  )
 
   return (
     <SchematicCard icon={Building2} title={title} note={note} reference={reference}>
@@ -148,7 +135,7 @@ export const BuildingSectionCard: FC<BuildingSectionCardProps> = ({
           stroke="var(--foreground)"
           strokeWidth={1.5}
         />
-        {groundTicks}
+        {groundHatch(besideBuilding, groundY)}
         <SvgLabel x={318} y={groundY - 8} anchor="end" mono size={9}>
           ±0,00
         </SvgLabel>

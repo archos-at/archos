@@ -7,6 +7,8 @@ import type {
   InboxListResponse,
   InboxMutationResult,
   InboxSummaryResponse,
+  WaitingOnResponse,
+  WaitingOnView,
 } from './types'
 
 export type InboxFetch = (path: string, init?: RequestInit) => Promise<Response>
@@ -30,7 +32,7 @@ export class InboxRequestError extends Error {
 const mutationResultSchema = z.object({ affected: z.number(), pending: z.number() })
 const archiveAllResultSchema = mutationResultSchema.extend({ archivedAt: z.string() })
 const unreadAnchorsSchema = z.object({ anchorIds: z.array(z.string()) })
-const summarySchema = z.object({ pending: z.number() })
+const summarySchema = z.object({ pending: z.number(), unread: z.number() })
 const itemSchema = z.custom<InboxItemView>(
   (value) =>
     typeof value === 'object' &&
@@ -41,9 +43,13 @@ const itemSchema = z.custom<InboxItemView>(
 const listSchema: z.ZodType<InboxListResponse> = z.object({
   items: z.array(itemSchema),
   pending: z.number(),
-  counts: z.object({ requests: z.number(), unread: z.number() }),
+  counts: z.object({ requests: z.number(), news: z.number(), unread: z.number(), later: z.number() }),
   hasMore: z.boolean(),
   nextCursor: z.string().nullable(),
+})
+
+const waitingOnSchema: z.ZodType<WaitingOnResponse> = z.object({
+  waiting: z.array(z.custom<WaitingOnView>((value) => typeof (value as { id?: unknown } | null)?.id === 'string')),
 })
 
 export interface ListInboxQuery {
@@ -64,6 +70,7 @@ export interface InboxClient {
   summary(): Promise<InboxSummaryResponse>
   markRead(itemIds: readonly string[]): Promise<InboxMutationResult>
   markAllRead(): Promise<InboxMutationResult>
+  markNewsRead(upTo: string): Promise<InboxMutationResult>
   markMarkRead(mark: MarkRef): Promise<InboxMutationResult>
   markMarksSetRead(documentId: string): Promise<InboxMutationResult>
   markRevisionRead(documentId: string): Promise<InboxMutationResult>
@@ -72,6 +79,11 @@ export interface InboxClient {
   archive(itemId: string): Promise<InboxMutationResult>
   unarchive(itemId: string): Promise<InboxMutationResult>
   archiveAll(): Promise<InboxArchiveAllResult>
+  archiveMany(itemIds: readonly string[]): Promise<InboxArchiveAllResult>
+  waitingOn(): Promise<WaitingOnResponse>
+  remind(itemId: string): Promise<{ reminded: number }>
+  snooze(itemId: string, until: string): Promise<InboxMutationResult>
+  unsnooze(itemId: string): Promise<InboxMutationResult>
   unarchiveAll(archivedAt: string): Promise<InboxMutationResult>
 }
 
@@ -92,6 +104,7 @@ export function createInboxClient(request: InboxFetch = defaultFetch): InboxClie
 
   const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) })
   const itemPath = (itemId: string) => `${BASE}/${encodeURIComponent(itemId)}/archive`
+  const snoozePath = (itemId: string) => `${BASE}/${encodeURIComponent(itemId)}/snooze`
 
   return {
     list: async ({ filter = 'all', cursor, type, projectId, limit }: ListInboxQuery = {}) => {
@@ -105,6 +118,7 @@ export function createInboxClient(request: InboxFetch = defaultFetch): InboxClie
     summary: () => call(`${BASE}/summary`, undefined, summarySchema),
     markRead: (itemIds) => call(INBOX_READ_PATH, post({ itemIds }), mutationResultSchema),
     markAllRead: () => call(INBOX_READ_PATH, post({ all: true }), mutationResultSchema),
+    markNewsRead: (upTo) => call(INBOX_READ_PATH, post({ news: true, upTo }), mutationResultSchema),
     markMarkRead: ({ documentId, annotationId }) =>
       call(
         INBOX_READ_PATH,
@@ -120,9 +134,14 @@ export function createInboxClient(request: InboxFetch = defaultFetch): InboxClie
       return (await call(`${BASE}/unread-anchors?${params.toString()}`, undefined, unreadAnchorsSchema)).anchorIds
     },
     markUnread: (itemIds) => call(`${BASE}/unread`, post({ itemIds }), mutationResultSchema),
-    archive: (itemId) => call(itemPath(itemId), { method: 'POST' }, mutationResultSchema),
+    archive: (itemId) => call(itemPath(itemId), { method: 'POST', keepalive: true }, mutationResultSchema),
     unarchive: (itemId) => call(itemPath(itemId), { method: 'DELETE' }, mutationResultSchema),
     archiveAll: () => call(`${BASE}/archive`, post({ all: true }), archiveAllResultSchema),
+    archiveMany: (itemIds) => call(`${BASE}/archive`, post({ itemIds }), archiveAllResultSchema),
+    waitingOn: () => call(`${BASE}/waiting`, undefined, waitingOnSchema),
+    remind: (itemId) => call(`${BASE}/waiting/${encodeURIComponent(itemId)}/remind`, { method: 'POST' }, z.object({ reminded: z.number() })),
+    snooze: (itemId, until) => call(snoozePath(itemId), post({ until }), mutationResultSchema),
+    unsnooze: (itemId) => call(snoozePath(itemId), { method: 'DELETE' }, mutationResultSchema),
     unarchiveAll: (archivedAt) =>
       call(`${BASE}/archive`, { method: 'DELETE', body: JSON.stringify({ archivedAt }) }, mutationResultSchema),
   }

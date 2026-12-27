@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -27,6 +28,17 @@ import { mailThreadCopy } from '@/i18n/namespaces/mail-thread'
 const NEW_THREAD_NAME_MAX = 240
 
 type Targets = { kind: 'loading' } | { kind: 'ready'; threads: MailThreadSummaryView[] } | { kind: 'failed' }
+
+async function everyThread(client: MailThreadClient, projectId: string): Promise<MailThreadSummaryView[]> {
+  const threads: MailThreadSummaryView[] = []
+  let cursor: string | undefined
+  do {
+    const page = await client.list(projectId, { cursor })
+    threads.push(...page.items)
+    cursor = page.nextCursor ?? undefined
+  } while (cursor)
+  return threads
+}
 
 export interface DetachDialogProps {
   open: boolean
@@ -63,11 +75,10 @@ export function DetachDialog({ open, onOpenChange, projectId, thread, entry, fol
     setName('')
     setThreadId('')
     setTargets({ kind: 'loading' })
-    client
-      .list(projectId)
-      .then((page) => {
+    everyThread(client, projectId)
+      .then((every) => {
         if (!current) return
-        const threads = page.items.filter((candidate) => candidate.id !== thread.id)
+        const threads = every.filter((candidate) => candidate.id !== thread.id)
         setTargets({ kind: 'ready', threads })
         setMode(threads.length > 0 ? 'existing' : 'new')
       })
@@ -118,9 +129,7 @@ export function DetachDialog({ open, onOpenChange, projectId, thread, entry, fol
 
   return (
     <>
-      {/* A form, so the kit's form dialog: the title and what happens, the choice, then „Abbrechen“ as the raised press
-          beside the primary, as in every dialog that asks for input. The confirm dialog's bare „Abbrechen“ and its
-          red primary, near unreadable while disabled, were the shape of a destructive question, and this is none. */}
+      {/* A form, not a destructive question: the kit's form dialog. */}
       <Dialog open={open} onOpenChange={(next) => (pending ? undefined : landed.current ? onOpenChange(next) : guard.onOpenChange(next))}>
         <DialogContent
           className="sm:max-w-lg"
@@ -215,12 +224,14 @@ export function DetachDialog({ open, onOpenChange, projectId, thread, entry, fol
               </RadioGroup>
             </fieldset>
 
-            {refusal && (
-              <Alert data-testid="mail-thread-detach-refusal" data-reason={refusal}>
-                <AlertTriangle aria-hidden className="text-warning" />
-                <AlertTitle className="line-clamp-none font-normal">{t(`refusals.${refusal}`)}</AlertTitle>
-              </Alert>
-            )}
+            <Arrival>
+              {refusal && (
+                <Alert data-testid="mail-thread-detach-refusal" data-reason={refusal}>
+                  <AlertTriangle aria-hidden className="text-warning" />
+                  <AlertTitle className="line-clamp-none font-normal">{t(`refusals.${refusal}`)}</AlertTitle>
+                </Alert>
+              )}
+            </Arrival>
 
             <DialogFooter>
               <Button type="button" variant="secondary" disabled={pending} onClick={() => guard.onOpenChange(false)} data-testid="mail-thread-detach-cancel">

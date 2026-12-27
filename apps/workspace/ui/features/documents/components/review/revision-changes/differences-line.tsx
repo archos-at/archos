@@ -55,7 +55,7 @@ export function DifferencesLine({ comparisons, pickedByName }: { comparisons: re
               type="button"
               aria-label={t('review.revisionChanges.differencesExplain')}
               data-attr="review-differences-explain"
-              className="hover:text-foreground touch-target rounded-inline focus-visible:ring-ring/60 inline-flex size-4 shrink-0 items-center justify-center outline-none focus-visible:ring-2"
+              className="hover:text-foreground touch-target rounded-inline focus-visible:ring-ring/60 inline-flex size-4 shrink-0 items-center justify-center focus-visible:ring-2"
             >
               <Info className="size-3" aria-hidden />
             </button>

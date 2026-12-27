@@ -8,6 +8,7 @@ import { getPlatformOrganizationId } from '@/lib/authz/platform'
 import { requirePersonDecision } from '@/lib/agent-api/person-decision'
 import { knowledgeRecords } from '@/lib/db/schema/knowledge-records'
 import { knowledgeChangeRequests } from '@/lib/db/schema/knowledge-platform'
+import { deleteSecret } from '@/lib/llm-credentials/secret-store'
 import { CaptureFetchError, callPublicSources, refusalDetail } from './capture-fetch'
 import { configuredSource } from './onboarding'
 import { type BuiltInSource, builtInSources, checkSourceConfig, recordedConfig, type SourceCheck } from './source-checks'
@@ -259,7 +260,7 @@ export async function setPlatformSourceCredential(
   const organizationId = await getPlatformOrganizationId()
   if (!organizationId) throw new ServiceUnavailableError('The platform organization is not configured.')
   const recordId = sourceRecordId(sourceKey)
-  const credential = await platformTransaction(async (tx) => {
+  const { credential, replaced } = await platformTransaction(async (tx) => {
     const [record] = await tx
       .select({ id: knowledgeRecords.id })
       .from(knowledgeRecords)
@@ -268,6 +269,7 @@ export async function setPlatformSourceCredential(
     if (/\s/.test(secret)) throw new UnprocessableError('A key has no whitespace or line break.')
     return storeSourceCredential(tx, { recordId, organizationId, secret, setBy: person.userId, decisionSource })
   })
+  for (const row of replaced) await deleteSecret(row)
   await recordAuditEvent({
     organizationId,
     actor: { userId: person.userId, email: person.email },

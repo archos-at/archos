@@ -43,19 +43,68 @@ describe('liveLine', () => {
   test('once its call is under way, the line says what the call does, with the title it carries', () => {
     const steps = [
       retrieval(1, 'status.retrieval.read', {}),
-      storedStep({
-        id: 'action:1',
-        kind: 'action',
-        call_id: '1',
-        round: 1,
-        verb: 'read',
-        status: 'ok',
-        target: 'oib-rl-2-2023-text-80c174ce27a0.pdf',
-        title: 'OIB-Richtlinie 2, Ausgabe Mai 2023',
-        pages: '2',
-      }),
+      {
+        ...storedStep({
+          id: 'action:1',
+          kind: 'action',
+          call_id: '1',
+          round: 1,
+          verb: 'read',
+          status: 'running',
+          target: 'oib-rl-2-2023-text-80c174ce27a0.pdf',
+          title: 'OIB-Richtlinie 2, Ausgabe Mai 2023',
+          pages: '2',
+        }),
+        isComplete: false,
+      },
     ]
     expect(liveLine(steps, tDe, '')).toBe('Liest OIB-Richtlinie 2, Ausgabe Mai 2023, S.\u00A02 …')
+  })
+
+  const call = (id: string, state: string, title: string) => ({
+    ...storedStep({ id: `action:${id}`, kind: 'action', call_id: id, round: 1, verb: 'read', status: state, target: `${title}.pdf`, title }),
+    isComplete: state !== 'running',
+  })
+
+  test('of parallel calls it names one that still runs, not the one that ended last', () => {
+    const steps = [call('1', 'running', 'OIB-Richtlinie 2'), call('2', 'ok', 'OIB-Richtlinie 4')]
+    expect(liveLine(steps, tDe, '')).toBe('Liest OIB-Richtlinie 2 …')
+  })
+
+  test('once every call ended it says the results are being weighed, until the next step says more', () => {
+    const steps = [retrieval(1, 'status.retrieval.read', {}), call('1', 'ok', 'OIB-Richtlinie 2')]
+    expect(liveLine(steps, tDe, '')).toBe('Wertet die Ergebnisse aus …')
+    expect(liveLine(steps, tEn, '')).toBe('Going through the results …')
+    const next = retrieval(2, 'status.retrieval.page', { document: 'OIB-Richtlinie 4' })
+    expect(liveLine([...steps, next], tDe, '')).toBe('Liest OIB-Richtlinie 4 …')
+  })
+
+  test('says what is done in the open model while the call runs, and what follows from it once the call ended', () => {
+    const inModel = (state: string, target: string, over: Record<string, unknown> = {}) => [{
+      ...storedStep({ id: 'action:1', kind: 'action', call_id: '1', round: 1, verb: 'workspace', status: state, target, ...over }),
+      isComplete: state !== 'running',
+    }]
+    expect(liveLine(inModel('running', 'cad-read'), tDe, '')).toBe('Liest das offene Modell …')
+    expect(liveLine(inModel('ok', 'cad-read'), tDe, '')).toBe('Wertet das Modell aus …')
+    expect(liveLine(inModel('ok', 'cad-read', { query: 'Zone' }), tDe, '')).toBe('Wertet aus: Räume …')
+    expect(liveLine(inModel('running', 'cad-change-preview'), tDe, '')).toBe('Erstellt die Vorschau in Archicad …')
+    expect(liveLine(inModel('ok', 'cad-change-preview'), tDe, '')).toBe('Fasst die Vorschau zusammen …')
+    expect(liveLine(inModel('running', 'cad-change-preview'), tEn, '')).toBe('Creates the preview in Archicad …')
+    expect(liveLine(inModel('error', 'cad-change-preview'), tDe, '')).toBe('Wertet die Ergebnisse aus …')
+  })
+
+  test('says a preview of a change is made, never that the change is tried out in the model', () => {
+    const wordsOf = (copy: unknown): string[] =>
+      typeof copy === 'string' ? [copy] : copy && typeof copy === 'object' ? Object.values(copy).flatMap(wordsOf) : []
+    const previewWords = (copy: unknown): string[] =>
+      copy && typeof copy === 'object'
+        ? Object.entries(copy).flatMap(([key, value]) => (key === 'openModelPreview' ? wordsOf(value) : previewWords(value)))
+        : []
+    for (const copy of Object.values(chatCopy.messages)) {
+      const said = previewWords(copy)
+      expect(said.length).toBeGreaterThan(3)
+      for (const words of said) expect(words).not.toMatch(/prob|rehears|tries|tried|trial/i)
+    }
   })
 
   test('the newest phraseable step wins; a technical record says nothing', () => {
@@ -151,6 +200,10 @@ describe('answerDegradations', () => {
       }),
     ]
     expect(answerDegradations(steps)).toEqual(['no_valid_citations', 'no_report_file'])
+  })
+
+  test('a step stored with the former reason token still says the basis was not read', () => {
+    expect(answerDegradations([technical('degraded', { degraded: true, reasons: ['grundlage_unread'] })])).toEqual(['basis_unread'])
   })
 
   test('no record is the ordinary case', () => {

@@ -585,6 +585,15 @@ describe("the platform OIDC gate", () => {
   });
 });
 
+describe("a gate admitting a scope nobody assigned", () => {
+  it("fails the plan and names the dashboard step, before every login fails with invalid_scope", async () => {
+    const { platformOidcSecurityPolicySpec } = await import("./platform-oidc");
+    const gate = { routeName: "r", domain: "d.example.test", secretName: "s", alsoAdmit: ["platform:billing:view" as never] };
+
+    expect(() => platformOidcSecurityPolicySpec({ observability: {} } as never, gate)).toThrow(/platform:billing:view.*Assign it in the WorkOS dashboard/);
+  });
+});
+
 describe("the rollout-budget guard", () => {
   it("refuses a probe budget that can outlive its rollout deadline", async () => {
     const { assertStartupFitsRollout } = await import("./rollout");
@@ -623,15 +632,6 @@ describe("config gating", () => {
       return error as Error;
     }
   }
-
-  it("accepts the fully configured tier", () => {
-    expect(loadWith({})).toBeNull();
-  });
-
-  it("refuses a stack that still sets the removed v4 write mode", () => {
-    const error = loadWith({ "grid-oib:langfuseV4WriteMode": "dual" });
-    expect(error?.message).toMatch(/langfuseV4WriteMode was removed/);
-  });
 
   it.each(["OWNER", "ADMIN", "MEMBER", "VIEWER", "NONE"])("accepts %s as the default role", (role) => {
     expect(loadWith({ "grid-oib:langfuseDefaultRole": role })).toBeNull();

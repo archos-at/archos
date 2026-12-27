@@ -119,6 +119,7 @@ export function withRegion(
   return {
     ...draft,
     region: { x, y, w: round(Math.min(region.w, 1 - x)), h: round(Math.min(region.h, 1 - y)) },
+    scope: 'page',
   }
 }
 

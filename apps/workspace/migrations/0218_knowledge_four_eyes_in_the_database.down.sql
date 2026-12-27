@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0218. ORDER: roll the frontend back first; the newer build expects a
 -- domain expert's approval on every request and refuses an override over an
 -- unchecked pasted page.

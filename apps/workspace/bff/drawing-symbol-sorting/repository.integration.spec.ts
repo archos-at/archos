@@ -4,8 +4,7 @@
  * Drawing symbol sorting (migration 0296) against a REAL Postgres through the
  * restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/drawing-symbol-sorting/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/drawing-symbol-sorting/repository.integration.spec.ts
  *
  * What it proves, each a claim about SQL a mocked handle cannot disagree with:
  *   - a sorting reads back as written: kinds and groups in their order, each

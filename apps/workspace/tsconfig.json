@@ -83,12 +83,6 @@
       "@/types/*": [
         "./types/*"
       ],
-      "@/utils": [
-        "./utils"
-      ],
-      "@/utils/*": [
-        "./utils/*"
-      ],
       "@/test-utils": [
         "./tests/test-utils"
       ],

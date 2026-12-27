@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0197. ORDER: roll the frontend back first; the newer build writes
 -- `sender_class`, files a verified writer's mail as them (`via = 'sender'`) and
 -- reads the class in the E-Mail-Eingang.

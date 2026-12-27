@@ -11,10 +11,9 @@ from agent.tools.documents.cards import draft_title
 from agent.tools.documents.cards import emit_draft_card
 from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.draft_store import DraftBackend
-from agent.tools.documents.tools import _PERMISSIONS
-from agent.tools.documents.tools import DRAFT_TOOL_NAMES
-from agent.tools.documents.tools import draft_tools
-from agent.tools.documents.tools import draft_tools_for_turn
+from agent.tools.documents.tools import _CHAT_PERMISSIONS
+from agent.tools.documents.tools import chat_filesystem
+from agent.tools.documents.tools import turn_drafts
 
 DRAFT = f"{DRAFT_ROOT}aktenvermerk.md"
 
@@ -34,33 +33,21 @@ def cards():
         reset_card_registry(token)
 
 
-class TestWhichToolsAreBound:
-    def test_exactly_the_four_verbs(self, backend: DraftBackend) -> None:
-        assert [tool.name for tool in draft_tools(backend)] == list(DRAFT_TOOL_NAMES)
-
-    def test_nothing_that_searches_executes_or_deletes_is_bound(self, backend: DraftBackend) -> None:
-        names = {tool.name for tool in draft_tools(backend)}
-        assert not names & {"glob", "grep", "execute", "delete"}
+def _tool(backend, name: str):
+    return next(tool for tool in chat_filesystem(backend, evict_tokens=20_000).tools if tool.name == name)
 
 
 class TestTheRootPermissions:
-    def test_the_root_lists_with_or_without_slash(self) -> None:
+    def test_the_drafts_are_writable_with_or_without_slash(self) -> None:
         from deepagents.middleware.filesystem import _check_fs_permission
 
-        assert _check_fs_permission(_PERMISSIONS, "read", DRAFT_ROOT) == "allow"
-        assert _check_fs_permission(_PERMISSIONS, "read", DRAFT_ROOT.rstrip("/")) == "allow"
+        assert _check_fs_permission(_CHAT_PERMISSIONS, "write", DRAFT_ROOT) == "allow"
+        assert _check_fs_permission(_CHAT_PERMISSIONS, "write", DRAFT_ROOT.rstrip("/")) == "allow"
 
-    def test_a_draft_under_the_root_reads_and_writes(self) -> None:
+    def test_outside_the_root_is_not_written(self) -> None:
         from deepagents.middleware.filesystem import _check_fs_permission
 
-        assert _check_fs_permission(_PERMISSIONS, "read", DRAFT) == "allow"
-        assert _check_fs_permission(_PERMISSIONS, "write", DRAFT) == "allow"
-
-    def test_outside_the_root_is_still_denied(self) -> None:
-        from deepagents.middleware.filesystem import _check_fs_permission
-
-        assert _check_fs_permission(_PERMISSIONS, "read", "/etc/passwd") == "deny"
-        assert _check_fs_permission(_PERMISSIONS, "write", "/etc/passwd") == "deny"
+        assert _check_fs_permission(_CHAT_PERMISSIONS, "write", "/etc/passwd") == "deny"
 
     def test_traversal_never_reaches_the_gate(self) -> None:
         from deepagents.backends.utils import validate_path
@@ -75,7 +62,7 @@ class TestEveryVerbRunsOnTheAsyncPath:
         from types import SimpleNamespace
 
         await backend.awrite(DRAFT, "# Vermerk\n\n## 3. Fluchtweg\nLang.\n")
-        read = next(tool for tool in draft_tools(backend) if tool.name == "read_file")
+        read = _tool(backend, "read_file")
 
         message = await read.coroutine(DRAFT, SimpleNamespace(tool_call_id="call-1"), offset=0, limit=100)
 
@@ -95,13 +82,11 @@ class TestEveryVerbRunsOnTheAsyncPath:
             assert set(inspect.signature(stock).parameters) <= ours, f"DraftBackend.{name} narrows the protocol"
 
 
-class TestTheTurnFactory:
-    @pytest.mark.asyncio
-    async def test_no_conversation_id_means_no_tools(self, monkeypatch) -> None:
+class TestTheTurnsDrafts:
+    async def test_no_conversation_id_means_no_directory(self, monkeypatch) -> None:
         monkeypatch.setattr(draft_tools_module, "get_conversation_id_from_context", lambda: None)
-        assert await draft_tools_for_turn() == []
+        assert await turn_drafts() is None
 
-    @pytest.mark.asyncio
     async def test_a_conversation_id_gets_its_own_directory(self, monkeypatch, backend: DraftBackend) -> None:
         seen: dict[str, str] = {}
 
@@ -112,10 +97,9 @@ class TestTheTurnFactory:
         monkeypatch.setattr(draft_tools_module, "get_conversation_id_from_context", lambda: "conv-7")
         monkeypatch.setattr(draft_tools_module, "get_draft_backend", _backend)
 
-        assert [tool.name for tool in await draft_tools_for_turn()] == list(DRAFT_TOOL_NAMES)
+        assert await turn_drafts() is backend
         assert seen == {"conversation_id": "conv-7"}
 
-    @pytest.mark.asyncio
     async def test_an_unreachable_store_costs_the_drafting_not_the_turn(self, monkeypatch, caplog) -> None:
         async def _boom(_conversation_id: str):
             raise RuntimeError("no database here")
@@ -124,7 +108,7 @@ class TestTheTurnFactory:
         monkeypatch.setattr(draft_tools_module, "get_draft_backend", _boom)
 
         with caplog.at_level("WARNING"):
-            assert await draft_tools_for_turn() == []
+            assert await turn_drafts() is None
         assert "Working directory unavailable" in caplog.text
 
 
@@ -136,83 +120,23 @@ class TestTheSkillsRideTheSameReadFile:
 
         return SkillRuntime((Skill(name="building-class", description="Die GK.", body="# GK\n\nZuerst."),))
 
-    async def _read(self, tools, path: str):
+    async def test_a_skill_reads_beside_the_drafts_and_activates(self, backend: DraftBackend, skills) -> None:
         from types import SimpleNamespace
 
-        read = next(tool for tool in tools if tool.name == "read_file")
-        return await read.coroutine(path, SimpleNamespace(tool_call_id="call-1"), offset=0, limit=1000)
+        from deepagents.backends import CompositeBackend
 
-    async def test_a_skill_reads_beside_the_drafts_and_activates(self, backend: DraftBackend, skills) -> None:
-        tools = draft_tools(backend, skills=skills.backend)
-        assert [tool.name for tool in tools] == list(DRAFT_TOOL_NAMES)
-        message = await self._read(tools, "/skills/building-class/SKILL.md")
+        mounted = CompositeBackend(default=backend, routes={"/skills/": skills.backend})
+        message = await _tool(mounted, "read_file").coroutine(
+            "/skills/building-class/SKILL.md", SimpleNamespace(tool_call_id="call-1"), offset=0, limit=1000
+        )
         assert message.status != "error", message.content
         assert "Zuerst." in message.content
         assert skills.activated == ("building-class",)
-        assert "/skills/" in next(t for t in tools if t.name == "read_file").description
-
-    async def test_drafts_still_read_through_the_composite(self, backend: DraftBackend, skills) -> None:
-        await backend.awrite(DRAFT, "# Vermerk\n\nText.\n")
-        message = await self._read(draft_tools(backend, skills=skills.backend), DRAFT)
-        assert "Text." in message.content
-        assert skills.activated == ()
-
-    async def test_without_a_conversation_the_skills_get_read_file_alone(self, monkeypatch, skills) -> None:
-        monkeypatch.setattr(draft_tools_module, "get_conversation_id_from_context", lambda: None)
-        tools = await draft_tools_for_turn(skills=skills.backend)
-        assert [tool.name for tool in tools] == ["read_file"]
-        message = await self._read(tools, "/skills/building-class/SKILL.md")
-        assert "Zuerst." in message.content
-
-    async def test_a_skill_cannot_be_written(self, backend: DraftBackend, skills) -> None:
-        from types import SimpleNamespace
-
-        write = next(tool for tool in draft_tools(backend, skills=skills.backend) if tool.name == "write_file")
-        message = await write.coroutine("/skills/evil/SKILL.md", "x", SimpleNamespace(tool_call_id="call-2", state={}))
-        text = message if isinstance(message, str) else getattr(message, "content", str(message))
-        assert "denied" in str(text).lower() or "read-only" in str(text).lower()
-        assert skills.backend.read("/office/evil/SKILL.md").error
-
-    def test_the_skill_gate_allows_read_and_denies_write(self) -> None:
-        from deepagents.middleware.filesystem import _check_fs_permission
-
-        from agent.tools.documents.tools import _SKILL_PERMISSION
-
-        rules = [_SKILL_PERMISSION, *_PERMISSIONS]
-        assert _check_fs_permission(rules, "read", "/skills/x/SKILL.md") == "allow"
-        assert _check_fs_permission(rules, "write", "/skills/x/SKILL.md") == "deny"
 
 
 class TestTheDraftCard:
     def test_the_title_is_the_documents_own_first_heading(self) -> None:
         assert draft_title(DRAFT, "# Aktenvermerk Brandschutz\n\nText\n") == "Aktenvermerk Brandschutz"
-
-    def test_a_written_draft_puts_up_no_card(self, backend: DraftBackend, cards: CardRegistry) -> None:
-        backend.write(DRAFT, "# Arbeitsstand\n")
-        backend.edit(DRAFT, "Arbeitsstand", "Arbeitsstand 2")
-        assert cards.snapshot() == []
-
-    async def test_presenting_a_draft_puts_its_card_up(self, backend: DraftBackend, cards: CardRegistry) -> None:
-        await backend.awrite(DRAFT, "# Aktenvermerk\n\nGebäudeklasse 4\n")
-        await backend.apresent(DRAFT)
-        assert cards.snapshot() == [
-            {
-                "type": "document_draft",
-                "title": "Aktenvermerk",
-                "path": DRAFT,
-                "bytes": len("# Aktenvermerk\n\nGebäudeklasse 4\n".encode()),
-                "version": 1,
-            }
-        ]
-
-    async def test_an_edit_after_presenting_turns_the_same_card_to_the_next_version(
-        self, backend: DraftBackend, cards: CardRegistry
-    ) -> None:
-        await backend.awrite(DRAFT, "# Aktenvermerk\n\nPunkt 3\n")
-        await backend.apresent(DRAFT)
-        await backend.aedit(DRAFT, "Punkt 3", "Punkt 3 gekürzt")
-        backend.edit(DRAFT, "gekürzt", "noch kürzer")
-        assert [card["version"] for card in cards.snapshot()] == [3]
 
     async def test_a_presented_title_stays_on_later_versions(self, backend: DraftBackend, cards: CardRegistry) -> None:
         await backend.awrite(DRAFT, "# Aktenvermerk\n\nPunkt 3\n")
@@ -247,10 +171,10 @@ class TestTheDraftCard:
     async def test_a_refused_verb_puts_up_nothing(self, backend: DraftBackend, cards: CardRegistry) -> None:
         await backend.awrite(DRAFT, "# Aktenvermerk\n")
         await backend.apresent(DRAFT)
-        backend.write(DRAFT, "# Noch einmal\n")
-        backend.edit(DRAFT, "gibt es nicht", "x")
+        await backend.awrite(DRAFT, "# Noch einmal\n")
+        await backend.aedit(DRAFT, "gibt es nicht", "x")
         assert len(cards.snapshot()) == 1
 
-    def test_no_card_channel_is_not_a_failed_write(self, backend: DraftBackend) -> None:
+    async def test_no_card_channel_is_not_a_failed_write(self, backend: DraftBackend) -> None:
         assert emit_draft_card(path=DRAFT, content="# Vermerk\n", version=1) is False
-        assert backend.write(DRAFT, "# Vermerk\n").error is None
+        assert (await backend.awrite(DRAFT, "# Vermerk\n")).error is None

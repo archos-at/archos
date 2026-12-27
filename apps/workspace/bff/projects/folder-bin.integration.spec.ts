@@ -4,8 +4,7 @@
  * The Papierkorb against a REAL Postgres (migration 0115, ADR-0088), through
  * the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/projects/folder-bin.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/projects/folder-bin.integration.spec.ts
  *
  * Every rule here is a claim about SQL: which rows a listing leaves out, what
  * the triggers refuse, what the hold predicate covers, which answers the
@@ -154,8 +153,8 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
       await bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
       expect(declaredIds().sort()).toEqual([doc.plan, doc.officeShelf].sort())
       expect(binnedAtDeclare).toEqual([expect.anything()])
-      expect(await docsRepo.documentExistsInCollection(doc.plan, COLLECTION, ORG)).toBe(false)
-      expect(await docsRepo.documentExistsInCollection(doc.sitePlan, COLLECTION, ORG)).toBe(true)
+      expect(await docsRepo.findReadableStoredFileById(doc.plan, COLLECTION, ORG)).toBeNull()
+      expect(await docsRepo.findReadableStoredFileById(doc.sitePlan, COLLECTION, ORG)).toMatchObject({ id: doc.sitePlan })
       const [entry] = await queueRow(folder.plans)
       expect(entry.payload).toMatchObject({ documents: 2 })
     })
@@ -250,6 +249,10 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
         release = resolve
       })
       let insertedId = ''
+      let inserted!: () => void
+      const isInserted = new Promise<void>((resolve) => {
+        inserted = resolve
+      })
       const upload = inOrg(() =>
         db.transaction(async (tx) => {
           const rows = await tx.execute<{ id: string }>(sql`
@@ -257,10 +260,11 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
             VALUES (${ORG}, ${USER}, 'Spät.pdf', gen_random_uuid(), ${COLLECTION}, 'completed', 'project', ${projectId}::uuid, ${folder.officeShelf}::uuid)
             RETURNING id`)
           insertedId = ids(rows)[0]
+          inserted()
           await gate
         })
       )
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await isInserted
       const deleting = bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
       await new Promise((resolve) => setTimeout(resolve, 200))
       release()

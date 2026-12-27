@@ -13,7 +13,6 @@ import type { ArchiveMail } from '@/lib/mail-import/archive-client'
 import { archiveThreadName, numbered } from '@/lib/mail-import/naming'
 import {
   answeredEntryOf,
-  readableWithThread,
   RENDER_LEASE_MS,
   RENDER_LEASE_RETRY_MS,
   renderEntriesOf,
@@ -25,7 +24,6 @@ import {
 import {
   commitArchiveEntry,
   commitArchiveRender,
-  findArchiveEntry,
   findEntryWithMessageId,
   findPendingThreadsOfImport,
   giveUpPendingRender,
@@ -44,6 +42,7 @@ import {
   type ArchiveAttachmentOutcome,
   type ArchiveMessage,
 } from './archive-entry'
+import { readableWithThread } from './attachment-rows'
 import { mailThreadIngestFacts } from './ingest-facts'
 import { clampSentAt, domainOf } from './mail-threading'
 import type { MailThreadParticipant } from './mail-thread-wire'
@@ -58,25 +57,12 @@ import { MAIL_THREAD_RENDER_COPY } from './render-copy'
 import {
   acquireRenderLease,
   findCurrentVersions,
+  findEntry,
   findThreadEntryRows,
   findThreadRow,
   findWritableThread,
   releaseRenderLease,
 } from './write-repository'
-
-export {
-  archiveAttachmentRowsOf,
-  archiveEntryIdOf,
-  archiveEntryOf,
-  archiveMessageOf,
-  archiveThreadIdOf,
-  archiveThreadMatches,
-  counterpartOf,
-  NOT_FILED_REASON_OF_SKIP,
-  threadingMessageOf,
-  type ArchiveAttachmentOutcome,
-  type ArchiveMessage,
-} from './archive-entry'
 
 const MAX_THREAD_NAME_ATTEMPTS = 50
 
@@ -138,7 +124,7 @@ export async function appendArchiveEntry(
   const entryId = archiveEntryIdOf(mailImport.id, mail.position)
   const createdThreadId = archiveThreadIdOf(mailImport.id, mail.position)
 
-  const own = await findArchiveEntry(mailImport.projectId, entryId)
+  const own = await findEntry(mailImport.projectId, entryId)
   if (own) return filedOutcome(filing, own.threadId, createdThreadId, entryId)
 
   const message = archiveMessageOf(mail, new Date(mailImport.createdAt))
@@ -292,7 +278,6 @@ async function commitEntry(
     const rendition = renderMailThread({
       title: input.title ?? LONGEST_TITLE,
       locale,
-      continues: null,
       entries: [...earlier, renderEntryOf(entry, lines)],
     })
     if (rendition.bytes + RENDERED_BYTES_MARGIN > MAIL_THREAD_MAX_RENDERED_BYTES) return false
@@ -410,7 +395,7 @@ async function renderThread(filing: ArchiveFiling, threadId: string, target: Arc
   const names = current ? [current.document.filename] : newThreadFilenames(thread, rows, filing.mailImport.userEmail)
 
   for (const filename of names) {
-    const rendition = renderMailThread({ title: threadTitleOf(filename), locale: thread.locale, continues: null, entries })
+    const rendition = renderMailThread({ title: threadTitleOf(filename), locale: thread.locale, entries })
     if (rendition.bytes > MAIL_THREAD_MAX_RENDERED_BYTES) {
       await giveUpPendingRender(threadId)
       return { kind: 'skipped', skip: { name: threadTitleOf(filename), reason: 'size' } }

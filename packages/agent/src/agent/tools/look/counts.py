@@ -81,8 +81,6 @@ def note_count(document_id: str, file_name: str, found: Count, revision_id: str 
     held: dict[str, Any] = {"document": document, "count": count}
     if found.with_example > found.total and (example := clamp_region(found.example)) is not None:
         held["example"] = example
-    if found.symbol is not None and found.symbol.meaning:
-        held["meaning"] = found.symbol.meaning
     ringed = _ringed(found, len(count["rings"]))
     if registry is None and door is not None:
         door.append({**held, "ringed": ringed == RINGED})
@@ -153,7 +151,7 @@ def _counted_numbers(sentence: str) -> set[int]:
 
 def _said(content: str, entries: Sequence[dict[str, Any]]) -> set[int]:
     sentences = [sentence for sentence in _SENTENCES.split(content) if sentence.strip()]
-    stems = {_stem(word) for e in entries for word in (e["count"].get("what"), e.get("meaning")) if word} - {""}
+    stems = {_stem(e["count"]["what"]) for e in entries if e["count"].get("what")} - {""}
     naming = [sentence for sentence in sentences if any(stem in sentence.casefold() for stem in stems)]
     return {number for sentence in naming or sentences for number in _counted_numbers(sentence)}
 

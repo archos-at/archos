@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
 
@@ -41,6 +42,10 @@ const AGENT_ONLY: Readonly<Record<string, { category: Category; reason: string }
   web_search: {
     category: 'external-service',
     reason: 'a proxied search; the person has a browser',
+  },
+  read_web_page: {
+    category: 'external-service',
+    reason: 'a proxied read of a page the search found; the person has a browser',
   },
   propose_file_change: {
     category: 'agent-mechanics',

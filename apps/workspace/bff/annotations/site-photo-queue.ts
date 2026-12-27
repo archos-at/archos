@@ -3,7 +3,7 @@ import { v5 as uuidv5 } from 'uuid'
 import { restrictedCollectionBase } from '@/lib/authz/folder-access-rule'
 import type { Document } from '@/lib/db/schema/documents'
 import { withTenant } from '@/lib/db/tenant-context'
-import { insertJobIfAbsent } from '@/lib/jobs-queue/repository'
+import { enqueueJobIfAbsent } from '@/lib/jobs-queue/enqueue'
 import { BFF_JOB_PRIORITY, type SitePhotoCheckPayload } from '@/lib/jobs-queue/types'
 import { isSitePhoto } from './site-photo-subject'
 
@@ -32,7 +32,7 @@ export async function queueSitePhotoCheck(
   if (!checksOnUpload(document)) return false
   try {
     return await withTenant({ organizationId }, () =>
-      insertJobIfAbsent({
+      enqueueJobIfAbsent({
         kind: 'site_photo_check',
         organizationId,
         priority: BFF_JOB_PRIORITY.bulk,

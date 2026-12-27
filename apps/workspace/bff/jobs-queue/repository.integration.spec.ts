@@ -6,8 +6,7 @@
  * click finds the open job by its payload, and a `bff-job` run takes, saves,
  * fails and finishes only the row it holds (ADR-0150).
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/jobs-queue/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/jobs-queue/repository.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  */
@@ -125,25 +124,6 @@ describe.skipIf(!url)('bff_job_queue reads and writes from the BFF', () => {
       repo.findOpenJobId({ kind: 'reindex_project', organizationId: ORG_A, matching: { projectId: 'p-started' } }),
     )
     expect(open).toBe(jobId)
-  })
-
-  it('finds the newest dead job of a kind by its payload, in the caller’s lane only, with its reason', async () => {
-    const dead = await enqueueAs(ORG_A, 'p-gave-up', 'bim_extract')
-    await enqueueAs(ORG_A, 'p-gave-up', 'bim_extract') // still queued: not dead
-    await enqueueAs(ORG_B, 'p-gave-up', 'bim_extract')
-    await context.withPlatformAccess('test: bury the job', () =>
-      db.execute(sql`UPDATE bff_job_queue SET status = 'dead', dead_at = now(), last_error = 'object store down' WHERE job_id = ${dead}::uuid`),
-    )
-
-    const found = await context.withTenant({ organizationId: ORG_A }, () =>
-      repo.findDeadJob({ kind: 'bim_extract', organizationId: ORG_A, matching: { projectId: 'p-gave-up' } }),
-    )
-    const none = await context.withTenant({ organizationId: ORG_A }, () =>
-      repo.findDeadJob({ kind: 'bim_extract', organizationId: ORG_A, matching: { projectId: 'p-never' } }),
-    )
-
-    expect(found).toEqual({ jobId: dead, lastError: 'object store down' })
-    expect(none).toBeNull()
   })
 
   const platform = <T>(fn: () => Promise<T>) => context.withPlatformAccess('test: a run', fn)

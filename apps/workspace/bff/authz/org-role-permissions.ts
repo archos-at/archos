@@ -11,11 +11,15 @@ async function rolePermissionMap(organizationId: string): Promise<Record<string,
   })
 }
 
-export async function rolePermissions(organizationId: string, roles: readonly string[]): Promise<ReadonlySet<string>> {
+export async function lookupRolePermissions(organizationId: string, roles: readonly string[]): Promise<ReadonlySet<string>> {
   if (roles.length === 0) return new Set()
+  const map = await rolePermissionMap(organizationId)
+  return new Set(roles.flatMap((role) => map[role] ?? []))
+}
+
+export async function rolePermissions(organizationId: string, roles: readonly string[]): Promise<ReadonlySet<string>> {
   try {
-    const map = await rolePermissionMap(organizationId)
-    return new Set(roles.flatMap((role) => map[role] ?? []))
+    return await lookupRolePermissions(organizationId, roles)
   } catch (error) {
     console.warn(`[authz] role lookup failed for ${organizationId}:`, error)
     return new Set()
@@ -25,7 +29,9 @@ export async function rolePermissions(organizationId: string, roles: readonly st
 export async function rolesHoldPermission(
   organizationId: string,
   roles: readonly string[],
-  permission: string
+  permission: string,
+  options: { strict?: boolean } = {}
 ): Promise<boolean> {
-  return (await rolePermissions(organizationId, roles)).has(permission)
+  const held = await (options.strict ? lookupRolePermissions : rolePermissions)(organizationId, roles)
+  return held.has(permission)
 }

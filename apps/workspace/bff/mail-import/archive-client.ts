@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { z } from 'zod'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { internalServiceHeaders } from '@/lib/internal-auth'
@@ -110,7 +111,7 @@ function onWire(archive: ArchiveRef) {
 }
 
 async function post(path: string, body: unknown): Promise<Response> {
-  const response = await fetch(`${getBackendUrl()}${path}`, {
+  const response = await agentHostFetch(`${getBackendUrl()}${path}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

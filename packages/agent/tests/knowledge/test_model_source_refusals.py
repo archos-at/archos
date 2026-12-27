@@ -30,10 +30,6 @@ def rejection_message(error: urllib.error.HTTPError) -> str:
 
 
 class TestTheMessageAnAgentSeesWhenAQueryIsRefused:
-    def test_reads_the_key_the_envelope_actually_carries(self):
-        error = http_error(400, {"error": "gt/gte/lt/lte need a numeric value", "code": "BAD_REQUEST"})
-        assert rejection_message(error) == "gt/gte/lt/lte need a numeric value"
-
     def test_names_the_key_the_schema_did_not_recognise(self):
         error = http_error(
             400,

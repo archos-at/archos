@@ -10,7 +10,11 @@ describe('recordSchemas', () => {
   const all = recordSchemas([...PROPOSED_RECORD_TYPES])
 
   it('writes what the record types share once, so all of them stay a read of two or three pages', () => {
-    expect(JSON.stringify(all).length).toBeLessThanOrEqual(40_500)
+    expect(
+      JSON.stringify(all).length,
+      'The knowledge schemas outgrew what a model reads at once. Write a part the types repeat once and reference it ' +
+        '(`referenceTables`, record-schemas.ts), or shorten descriptions; do not raise the limit.',
+    ).toBeLessThanOrEqual(40_500)
   })
 
   it('leaves out a default of null or none, which says only what leaving the field out says', () => {

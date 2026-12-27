@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
+import { toast } from 'sonner'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@/test-utils'
 import { server } from '@/mocks/server'
@@ -12,6 +13,8 @@ import { FileListView } from './file-list-view'
 import type { FileItem } from './project-file-workspace'
 import { filingBarEntries, suggestionsByDocument, suggestionsByFolder } from '../lib/filing-suggestions'
 import { PRODUCT_NAME } from '@/lib/brand'
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 
 type FileProposal = Extract<ProposedChangeView, { kind: 'file_operation' }>
 
@@ -126,6 +129,35 @@ describe('FilingViewBar', () => {
     await user.click(await within(permitDecisions).findByRole('button', { name: 'Move' }))
     expect(await within(permitDecisions).findByText('Moved to “Behörde/Bescheide”.')).toBeInTheDocument()
     await waitFor(() => expect(onSettled).toHaveBeenCalled())
+  })
+
+  it('names the files that stayed behind when only part of a folder’s files moved', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post('/api/proposals/:id/apply', ({ params }) => {
+        const next = {
+          ...store.get(String(params.id))!,
+          status: 'partially_applied' as const,
+          canDecide: false,
+          results: [
+            { label: 'MA37.pdf', ok: true },
+            { label: 'MA22.pdf', ok: false, reason: 'The folder already has a document with this name.' },
+          ],
+        }
+        store.set(next.id, next)
+        return HttpResponse.json({ proposal: next })
+      })
+    )
+    const onSettled = renderView([PERMIT_DECISIONS, BRIEF])
+    const [permitDecisions] = screen.getAllByTestId('filing-bar-line')
+    await user.click(await within(permitDecisions).findByRole('button', { name: 'Move' }))
+    const outcome = '1 of 2 moved to “Behörde/Bescheide”. Not moved: MA22.pdf.'
+    expect(await within(permitDecisions).findByText(outcome)).toHaveAttribute(
+      'title',
+      'The folder already has a document with this name.'
+    )
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(outcome)
+    expect(onSettled).toHaveBeenCalled()
   })
 
   it('shows a reader who may not decide no buttons', async () => {

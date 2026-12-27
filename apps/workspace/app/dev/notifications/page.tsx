@@ -77,8 +77,8 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       if (url.startsWith('/api/notifications/push/config')) return Response.json(config)
       if (url.startsWith('/api/notifications/push/devices')) return Response.json({ devices: [] })
       if (url.startsWith('/api/notifications/push/preferences')) return Response.json({ preferences: DEFAULT_PUSH_PREFERENCES })
-      if (url.startsWith('/api/inbox/summary')) return Response.json({ pending: 1 })
-      if (url.startsWith('/api/inbox')) return Response.json({ items: ITEMS, pending: 1, counts: { requests: 1, unread: 1 }, hasMore: false, nextCursor: null })
+      if (url.startsWith('/api/inbox/summary')) return Response.json({ pending: 1, unread: 0 })
+      if (url.startsWith('/api/inbox')) return Response.json({ items: ITEMS, pending: 1, counts: { requests: 1, news: 0, unread: 1 }, hasMore: false, nextCursor: null })
       if (url.startsWith('/api/stream')) return new Response(null, { status: 404 })
       return real(input, init)
     }
@@ -109,11 +109,11 @@ export default function NotificationsDevPage(): JSX.Element {
     thisDeviceOn: true,
     thisDeviceId: 'd-iphone',
     devices: FIXTURE_DEVICES,
-    preferences: { showContent: true, categories: { ...DEFAULT_PUSH_PREFERENCES.categories, activity: false } },
+    preferences: { ...DEFAULT_PUSH_PREFERENCES, inbox: { ...DEFAULT_PUSH_PREFERENCES.inbox, activity: false } },
   })
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main data-testid="notifications-preview" className="mx-auto flex max-w-3xl flex-col gap-10 p-4 text-foreground sm:p-8">
         {view !== 'inbox' && (
           <>

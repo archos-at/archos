@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { emptySkillSnapshot } from '@/lib/jobs/types'
@@ -103,6 +104,7 @@ describe.skipIf(!url)('run reconciler SQL against live Postgres (migration 0096)
   })
 
   it('claims only active runs older than the window, across organizations, oldest first', async () => {
+    const before = Date.now()
     const claimed = await withPlatformAccess('test: claim', () =>
       repository.claimRunsToReconcile(minutesAgo(10), 500),
     )
@@ -110,7 +112,7 @@ describe.skipIf(!url)('run reconciler SQL against live Postgres (migration 0096)
     expect(mine.map((row) => nameOf(row.id)).sort()).toEqual(['elsewhere', 'queued', 'stale'])
     for (const row of mine) {
       expect(row.reconcileCheckedAt).toBeInstanceOf(Date)
-      expect(Date.now() - (row.reconcileCheckedAt as Date).getTime()).toBeLessThan(60_000)
+      expect((row.reconcileCheckedAt as Date).getTime()).toBeGreaterThan(before - 60_000)
     }
   })
 

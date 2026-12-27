@@ -27,15 +27,13 @@ const PHONE_MAX_HEIGHT = 220
 export const MeasuredShape: FC<{
   measured: MeasureStepPlace
   frame: DrawnFrame
-  label?: string
-}> = ({ measured, frame, label }) => {
+}> = ({ measured, frame }) => {
   const { shape, box } = measured
   const shares = pointsInMark(box, frame.mark, shape.points)
   const pixels = shares.map(([x, y]) => [x * frame.width, y * frame.height] as const)
   const line = pixels.map(([x, y]) => `${x},${y}`).join(' ')
   const area = shape.quantity === 'area'
   const ends = area ? pixels : [pixels[0], pixels[pixels.length - 1]]
-  const [labelX, labelY] = labelPoint(shape.quantity, shares)
   const Path = area ? 'polygon' : 'polyline'
   return (
     <>
@@ -72,15 +70,6 @@ export const MeasuredShape: FC<{
           />
         ))}
       </svg>
-      {label && (
-        <span
-          data-testid="measure-label"
-          className="bg-sheet text-meta pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full px-1.5 font-medium whitespace-nowrap tabular-nums shadow-xs"
-          style={{ left: `${labelX * 100}%`, top: `${labelY * 100}%` }}
-        >
-          {label}
-        </span>
-      )}
     </>
   )
 }

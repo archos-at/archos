@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { CARD_INTERACTIVITY } from './card-decision'
-import { CARD_PREVIEW_FIXTURES, PREVIEW_EXCLUDED, previewFixtureFor } from './preview-fixtures'
+import { CARD_PREVIEW_FIXTURES, PREVIEW_EXCLUDED } from './preview-fixtures'
 
 const ALL_TYPES = Object.keys(CARD_INTERACTIVITY)
 
@@ -26,16 +26,5 @@ describe('card preview fixtures', () => {
       expect(card?.type).toBe(type)
     }
     expect(Object.keys(CARD_PREVIEW_FIXTURES).length).toBe(ALL_TYPES.length - Object.keys(PREVIEW_EXCLUDED).length)
-  })
-
-  it('parsing fills the schema defaults an authored fixture omits', () => {
-    const calculation = previewFixtureFor('calculation')
-    expect(calculation).toMatchObject({ type: 'calculation' })
-    expect(calculation).toHaveProperty('note', null)
-  })
-
-  it('returns undefined for a type it cannot preview', () => {
-    expect(previewFixtureFor('ifc_viewer')).toBeUndefined()
-    expect(previewFixtureFor('not_a_card')).toBeUndefined()
   })
 })

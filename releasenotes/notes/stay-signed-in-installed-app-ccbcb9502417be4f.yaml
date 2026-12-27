@@ -1,0 +1,11 @@
+---
+# area: general
+# date: 2026-12-22
+fixes:
+  - >
+    ARCHOS on your Home Screen now always opens your workspace. After a sign-in
+    ran out it could open our website instead; now it asks you to sign in.
+  - >
+    Opened without a connection, ARCHOS says so in your language and loads the
+    page by itself once the connection is back, instead of showing the browser's
+    error page.

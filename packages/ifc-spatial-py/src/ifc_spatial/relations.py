@@ -4,6 +4,8 @@ from typing import Any
 
 import ifcopenshell.util.element as ue
 
+from ifc_spatial.operators_guards import _has
+
 from .envelope import Answer
 from .envelope import ElementRef
 from .envelope import MissingFact
@@ -117,13 +119,6 @@ def elements_of_storey(model: SpatialModel, storey_global_id: str) -> Answer[lis
 
     ordered = [seen[key] for key in sorted(seen)]
     return declared(model.refs(ordered), from_=[storey_global_id, *[e.GlobalId for e in ordered]], method=method)
-
-
-def _has(model: SpatialModel, ifc_type: str) -> bool:
-    try:
-        return len(model.file.by_type(ifc_type)) > 0
-    except RuntimeError:
-        return False
 
 
 __all__ = ["connects", "elements_of_storey"]

@@ -1,7 +1,7 @@
 import { zipSync, strToU8 } from 'fflate'
 import { describe, expect, test } from 'vitest'
+import { packedByAMac } from '@/test-utils/zip-raw-names'
 import {
-  base64ToBytes,
   buildTree,
   bytesToBase64,
   checkNewPath,
@@ -79,6 +79,10 @@ describe('draftFromZip', () => {
     ])
   })
 
+  test('keeps the umlauts of a file name a Mac packed', () => {
+    expect(draftFromZip(packedByAMac({ 'fire-check/assets/Übersicht.txt': 'a' })).map(({ path }) => path)).toEqual(['assets/Übersicht.txt'])
+  })
+
   test('takes a zip with SKILL.md at its root as it is', () => {
     const zip = zipSync({ 'SKILL.md': strToU8('s'), 'references/a.md': strToU8('a') })
     expect(draftFromZip(zip).map(({ path }) => path)).toEqual(['SKILL.md', 'references/a.md'])
@@ -109,5 +113,5 @@ test('problemsByPath groups the validator problems by file, the folder-wide ones
 
 test('base64 round-trips bytes', () => {
   const bytes = new Uint8Array([0, 1, 2, 250, 255])
-  expect(base64ToBytes(bytesToBase64(bytes))).toEqual(bytes)
+  expect(Uint8Array.from(atob(bytesToBase64(bytes)), (char) => char.charCodeAt(0))).toEqual(bytes)
 })

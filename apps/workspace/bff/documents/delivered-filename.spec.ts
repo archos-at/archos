@@ -9,11 +9,6 @@ import { contentDisposition } from './content-disposition'
 describe('the name a filed agent file downloads under', () => {
   const filed = agentDocumentFilename('0b6c3c39-8d62-4c62-9a3f-7d1c1f0d2a11', 'Flächenaufstellung Haus B.xlsx')
 
-  it('was the namespaced row name, which a browser saves as generated_<uuid>_…', () => {
-    expect(filed).toBe('generated/0b6c3c39-8d62-4c62-9a3f-7d1c1f0d2a11/Flächenaufstellung Haus B.xlsx')
-    expect(contentDisposition('attachment', filed)).toContain("filename*=UTF-8''generated%2F")
-  })
-
   it('is the plain name, umlauts and spaces kept in filename*', () => {
     expect(deliveredFilename(filed)).toBe('Flächenaufstellung Haus B.xlsx')
     expect(contentDisposition('attachment', deliveredFilename(filed))).toBe(

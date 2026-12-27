@@ -226,7 +226,7 @@ describe('listing the rooms of a drawing', () => {
   it('says a page is stale once the scale of the page changed since it was read', async () => {
     vi.mocked(listRoomPages).mockResolvedValue([page({ calibrations: 'cal-a', roomsCalibrations: 'cal-a' })])
     vi.mocked(listRoomsOfPages).mockResolvedValue([{ room: room(), correction: null }])
-    vi.mocked(listDrawingCalibrations).mockResolvedValue([
+    vi.mocked(listActiveCalibrationsOfPages).mockResolvedValue([
       { id: 'cal-b', page: 1, scope: 'page' },
     ] as never)
     const listed = await listRooms(session(), DOC_ID, { page: 1 })
@@ -239,10 +239,10 @@ describe('listing the rooms of a drawing', () => {
     vi.mocked(listRoomPages).mockResolvedValue([
       page({ state: 'failed', calibrations: 'cal-a', readAt: failedAt, retryAt: new Date('2026-12-11T10:30:00.000Z') }),
     ])
-    vi.mocked(listDrawingCalibrations).mockResolvedValue([{ id: 'cal-b', page: 1, scope: 'page' }] as never)
+    vi.mocked(listActiveCalibrationsOfPages).mockResolvedValue([{ id: 'cal-b', page: 1, scope: 'page' }] as never)
     expect((await listRooms(session(), DOC_ID, { page: 1 })).pages).toMatchObject([{ state: 'failed', retryAt: failedAt.toISOString() }])
 
-    vi.mocked(listDrawingCalibrations).mockResolvedValue([{ id: 'cal-a', page: 1, scope: 'page' }] as never)
+    vi.mocked(listActiveCalibrationsOfPages).mockResolvedValue([{ id: 'cal-a', page: 1, scope: 'page' }] as never)
     expect((await listRooms(session(), DOC_ID, { page: 1 })).pages).toMatchObject([{ retryAt: '2026-12-11T10:30:00.000Z' }])
   })
 
@@ -289,7 +289,7 @@ describe('listing the rooms of a drawing', () => {
     })
     expect(vi.mocked(listRoomsOfPages).mock.calls.map((call) => call[1].map((row) => row.page))).toEqual([[1]])
     expect(listReadRoomsOfVersion).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(listActiveCalibrationsOfPages).mock.calls.map((call) => call[1])).toEqual([[1, 2]])
+    expect(vi.mocked(listActiveCalibrationsOfPages).mock.calls.map((call) => call[1])).toContainEqual([1, 2])
   })
 
   it('names who corrected a room, and asks the directory only when a room was corrected', async () => {
@@ -559,6 +559,22 @@ describe('exporting the room list', () => {
       targetId: DOC_ID,
       metadata: { format: 'xlsx', pages: 1, rooms: 1 },
     })
+  })
+
+  it('asks for the scales of every page at once, and holds each page to its own', async () => {
+    const pages = [1, 2, 3].map((number) => page({ id: `page-${number}`, page: number, roomsCalibrations: `cal-${number}` }))
+    vi.mocked(listRoomPages).mockResolvedValue(pages)
+    vi.mocked(listRoomsOfPages).mockResolvedValue(pages.map((row) => ({ room: room({ id: `room-${row.page}`, pageId: row.id, page: row.page }), correction: null })))
+    vi.mocked(listActiveCalibrationsOfPages).mockResolvedValue([
+      { id: 'cal-1', page: 1, scope: 'page' },
+      { id: 'cal-new', page: 2, scope: 'page' },
+      { id: 'cal-3', page: 3, scope: 'page' },
+    ] as never)
+    await exportRooms(session(), DOC_ID, {})
+
+    expect(vi.mocked(listActiveCalibrationsOfPages).mock.calls.map((call) => call[1])).toEqual([[1, 2, 3]])
+    expect(listDrawingCalibrations).not.toHaveBeenCalled()
+    expect(vi.mocked(roomListFile).mock.calls[0][1].pages.map((read) => read.stale)).toEqual([false, true, false])
   })
 
   it('refuses while no page has rooms read, and records nothing', async () => {

@@ -21,8 +21,8 @@ const FILE_ITEMS = [
 ]
 
 const PROFILE_PATCH = [
-  { op: 'add' as const, path: '/facts/heat_supply', value: 'heat_pump' },
-  { op: 'add' as const, path: '/facts/escape_level_m', value: 25 },
+  { op: 'add' as const, path: '/facts/heat_supply@bldg1', value: 'heat_pump' },
+  { op: 'add' as const, path: '/facts/escape_level_m@bldg1', value: 25 },
 ]
 
 export const DEMO = {
@@ -37,6 +37,7 @@ export const DEMO = {
   profileDismissed: id(9),
   operationOpen: id(10),
   operationIds: id(11),
+  filesGone: id(12),
 } as const
 
 const NAMED = {
@@ -121,6 +122,14 @@ const seed = (): Map<string, ProposedChangeView> =>
           id: DEMO.filesReadOnly,
           kind: 'file_operation',
           payload: { operation: 'move', operations: FILE_ITEMS.slice(0, 2), note: null },
+        },
+        {
+          ...base,
+          canDecide: false,
+          canOnlyDismiss: true,
+          id: DEMO.filesGone,
+          kind: 'file_operation',
+          payload: { operation: 'move', operations: FILE_ITEMS.slice(0, 1), note: null },
         },
         { ...base, id: DEMO.memoryOpen, kind: 'memory', payload: MEMORY },
         {

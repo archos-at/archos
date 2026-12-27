@@ -9,6 +9,8 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { useReviewCalibration, type ReviewCalibration } from '../../hooks/use-review-calibration'
 import type { DocumentReview } from '../../hooks/use-document-review'
+import { usePageInk } from '../../hooks/use-page-ink'
+import { useSheetView } from '../../hooks/use-sheet-view'
 import { usePlanTags } from '../../hooks/use-plan-tags'
 import { pageWideRatio } from '../../lib/sheet-snap'
 import { InlineMarkPeek } from '../inline-mark-peek'
@@ -77,7 +79,10 @@ export function PlanPageLayer({
 }: PlanLayerProps & { page: number; calibration: ReviewCalibration }): JSX.Element {
   const { review, cardsBeside, frame, covered, uncover } = props
   const card = usePlanCard(props)
-  const { anchor, tags } = usePlanTags({ page, review: { ...review, older: !review.revisions.isCurrent }, answer: props.answer })
+  const { anchor, tags, size, taken } = usePlanTags({ page, review: { ...review, older: !review.revisions.isCurrent } })
+  const answered = [...(props.answer?.places ?? []), ...(props.answer?.rings ?? [])].some((place) => place.page === page)
+  const { ink, read } = usePageInk(anchor, { wanted: answered, taken, aspect: size.width > 0 ? size.height / size.width : 1 })
+  const view = useSheetView(anchor, { wanted: answered, size })
   return (
     <>
       <span ref={anchor} aria-hidden className="pointer-events-none absolute inset-0" />
@@ -99,7 +104,7 @@ export function PlanPageLayer({
           cardsBeside ? ({ placement }) => (review.draft && review.draft.page !== page ? null : card(placement)) : undefined
         }
       />
-      <AnswerPlacesLayer page={page} answer={props.answer} tags={tags} />
+      <AnswerPlacesLayer page={page} answer={props.answer} size={size} ink={ink} ready={read} view={view} />
       <InlineMarkPeek page={page} review={review} />
     </>
   )

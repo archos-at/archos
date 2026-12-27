@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import time
 from collections.abc import Awaitable
 from collections.abc import Callable
@@ -20,28 +19,6 @@ from agent_host.turn_record import TurnFrames
 logger = logging.getLogger(__name__)
 
 LOCAL_REPLAY_FRAMES = 2000
-
-_ADDITIVE_FIELDS_ENV = "WIRE_V2_ADDITIVE_FIELDS"
-
-STAGED_SERVER_FIELDS: tuple[tuple[str, str, str], ...] = (
-    ("hello", "value", "accepts"),
-    ("RUN_FINISHED", "result", "reasoning_effort"),
-)
-
-
-def additive_wire_fields_enabled() -> bool:
-    return os.getenv(_ADDITIVE_FIELDS_ENV, "on").strip().lower() not in ("0", "false", "no", "off", "")
-
-
-def for_open_tabs(frame: dict[str, Any]) -> dict[str, Any]:
-    if additive_wire_fields_enabled():
-        return frame
-    kind = frame.get("name") if frame.get("type") == "CUSTOM" else frame.get("type")
-    for staged_kind, member, key in STAGED_SERVER_FIELDS:
-        inner = frame.get(member)
-        if kind == staged_kind and isinstance(inner, dict):
-            inner.pop(key, None)
-    return frame
 
 
 def _now_ms() -> int:
@@ -102,6 +79,6 @@ class TurnWire:
         if self.on_stamp is not None:
             self.on_stamp(body, self.seq)
         event = stamp(body, conversation_id=self.conversation_id, turn_id=self.turn_id, seq=self.seq, ts=_now_ms())
-        frame = for_open_tabs(to_frame(event))
+        frame = to_frame(event)
         self._frames.append(frame)
         return await self._publish(self.conversation_id, frame)

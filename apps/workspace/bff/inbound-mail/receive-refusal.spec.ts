@@ -95,14 +95,9 @@ describe('a refused delivery', () => {
 })
 
 describe('describeError', () => {
-  it('follows causes and keeps an object store’s code and status, never a message', () => {
-    const s3 = Object.assign(new Error('Access Denied for org secret'), {
-      name: 'AccessDenied',
-      Code: 'AccessDenied',
-      $metadata: { httpStatusCode: 403 },
-    })
-    const outer = new Error('outer', { cause: s3 })
-    expect(describeError(outer)).toBe('Error < AccessDenied:AccessDenied:http403')
+  it('follows causes and keeps their codes, never a message', () => {
+    const outer = new Error('outer', { cause: Object.assign(new Error('connect to org secret refused'), { code: 'ECONNREFUSED' }) })
+    expect(describeError(outer)).toBe('Error < Error:ECONNREFUSED')
     expect(describeError(outer)).not.toContain('secret')
   })
 

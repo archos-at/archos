@@ -7,7 +7,7 @@ import { CommentPin } from '@/components/ui/comment-pin'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { reviewMeetingsCopy } from '@/i18n/namespaces/review-meetings'
-import { formatCalendarDate, formatShortDay, localCalendarDay } from '@/lib/format'
+import { formatDate, formatShortDay, localCalendarDay } from '@/lib/format'
 import { isLive, isMeasurement, isOverdue, type AnnotationView } from '@/lib/annotations/types'
 import type { MeetingRecordView } from '@/lib/review-meetings/wire'
 import { cn } from '@/lib/utils'
@@ -21,11 +21,12 @@ import { markInk, pinLabel } from './review-page-layer'
 import { FindingGlyph } from './finding-look'
 import type { CarriedMeta } from '../../lib/revision-changes'
 import { CarriedMetaLine } from './revision-changes/carried-meta'
+import { markRef, pinFace } from '../../lib/mark-ref'
 
 /** A row of the one list: the pin, a title on one line, and one line that says where the item stands. */
 export const ballRowClassName = (selected = false): string =>
   cn(
-    'flex h-14 w-full items-center gap-3.5 pr-3 pl-4 text-left transition-colors duration-quick ease-out outline-none',
+    'flex h-14 w-full items-center gap-3.5 pr-3 pl-4 text-left transition-colors duration-quick ease-out',
     'hover:bg-hover focus-visible:ring-ring/60 focus-visible:ring-2 focus-visible:ring-inset',
     selected && 'bg-selected hover:bg-selected',
   )
@@ -61,7 +62,7 @@ export function BallRowContent({
       </span>
       <CommentPin
         as="span"
-        number={annotation.number}
+        number={pinFace(annotation)}
         color={markInk(annotation)}
         proposed={annotation.status === 'proposed'}
         found={foundByAgent(annotation)}
@@ -115,7 +116,7 @@ function RowMeta({
         : annotation.kind === 'question'
           ? t('review.row.answeredBy', { name })
           : t('review.row.closedBy', { name })
-    return t('review.row.closed', { number: annotation.number, ended })
+    return isChange(annotation) ? [markRef(annotation), ended].join(' · ') : t('review.row.closed', { number: annotation.number, ended })
   }
   if (annotation.finding) {
     return (
@@ -131,7 +132,7 @@ function RowMeta({
   if (isChange(annotation)) return <ChangeMeta annotation={annotation} viewerId={viewerId} />
   if (carried) return <CarriedMetaLine meta={carried} />
   const photo = looksFixedOnPhoto(annotation)
-  if (photo) return `${t('sitePhoto.proposal.looksFixed', { date: formatCalendarDate(photo.takenAt, locale) })} · ${t('review.ball.ask.confirm')}`
+  if (photo) return `${t('sitePhoto.proposal.looksFixed', { date: formatDate(photo.takenAt, locale) })} · ${t('review.ball.ask.confirm')}`
   if (annotation.doneAt) {
     const raiser = raisedBy(annotation)
     const doer = annotation.doneByName ?? t('review.someone')

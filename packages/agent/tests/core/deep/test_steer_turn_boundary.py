@@ -4,7 +4,6 @@ from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
 from langchain_core.messages import ToolMessage
 
-from agent.common.message_utils import get_latest_user_query
 from agent.common.message_utils import turn_question
 from agent.common.question_language import question_language
 from agent.common.steering import SteerNote
@@ -39,7 +38,6 @@ class TestASteerIsNotTheQuestion:
     def test_every_reader_of_the_question_reads_the_question(self):
         messages = _thread()
         assert turn_question(messages).content == GERMAN
-        assert get_latest_user_query(messages) == GERMAN
         assert _question(messages) == GERMAN
 
     def test_an_english_steer_after_a_german_question_keeps_the_answer_german(self):

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { EXTRACTOR_VERSION, type OfficeConventions } from './extract'
 import type { StoredDecision } from './lines'

@@ -4,13 +4,11 @@ import type { VisualDetail } from '../components/page-readings'
 
 export function useVisualDetails({
   file,
-  showMetadataPanel,
   hasVisualContent,
   setShownPage,
   turnFrame,
 }: {
   file: FileItem
-  showMetadataPanel: boolean
   hasVisualContent: boolean
   setShownPage: (page: number | 'turning' | null) => void
   turnFrame: { current: number | null }
@@ -40,7 +38,7 @@ export function useVisualDetails({
   }, [detailsBasis])
 
   useEffect(() => {
-    if (!showMetadataPanel || !hasVisualContent || details !== null) return
+    if (!hasVisualContent || details !== null) return
     let cancelled = false
     setDetailsLoading(true)
     fetch(`/api/documents/${file.id}/visual-details`)
@@ -63,7 +61,7 @@ export function useVisualDetails({
       cancelled = true
       setDetailsLoading(false)
     }
-  }, [showMetadataPanel, hasVisualContent, details, file.id, detailsBasis])
+  }, [hasVisualContent, details, file.id, detailsBasis])
 
   const retryDetails = useCallback(() => {
     setDetailsFailed(false)

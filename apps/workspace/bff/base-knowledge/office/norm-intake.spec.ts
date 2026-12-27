@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/office-shelf/service', () => ({ uploadOfficeShelfDocument: vi.fn() }))
@@ -14,7 +15,7 @@ vi.mock('./service', () => ({
 }))
 vi.mock('./text-effects', () => ({ withholdText: vi.fn(async () => true) }))
 vi.mock('./folder-norms-repository', () => ({ keepAsOrdinaryFiles: vi.fn() }))
-vi.mock('./repository', () => ({ readShelfDocument: vi.fn() }))
+vi.mock('./repository', () => ({ visibleOfficeDocuments: vi.fn() }))
 vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({ shelfReaderFor: vi.fn(async () => ({ kind: 'member', userId: 'user-1' })) }))
 
 import { NORM_COVERS, normCoverFile } from '@/app/dev/_fixtures/norm-covers'
@@ -26,7 +27,7 @@ import { uploadOfficeShelfDocument } from '@/lib/office-shelf/service'
 import { readOfficeEntries, type StoredEntry } from '../store/repository'
 import { keepAsOrdinaryFiles } from './folder-norms-repository'
 import { proposeBaseKnowledge, takeAsNorm, uploadToOfficeShelf } from './norm-intake'
-import { readShelfDocument } from './repository'
+import { visibleOfficeDocuments } from './repository'
 import { recordProposal } from './service'
 import { withholdText } from './text-effects'
 
@@ -192,7 +193,7 @@ describe('an upload on the Normen tab', () => {
 
 describe('proposing an Ordner file as a norm (“Aus Ordnern übernehmen”, base-knowledge-propose)', () => {
   it('takes it the way “Als Norm führen” does: recorded with the folder it came from, held, and moved under the standards root', async () => {
-    vi.mocked(readShelfDocument).mockResolvedValue({ id: 'doc-1', fileName: 'Brandschutz_Leitfaden.pdf', folderId: 'folder-plans' } as never)
+    vi.mocked(visibleOfficeDocuments).mockResolvedValue(new Map([['doc-1', { id: 'doc-1', fileName: 'Brandschutz_Leitfaden.pdf', folderId: 'folder-plans' }]]))
 
     expect(await proposeBaseKnowledge(MANAGER, { documentId: 'doc-1', kind: 'guideline' }, 'agent')).toEqual({ id: 'edition_new' })
 
@@ -209,7 +210,7 @@ describe('proposing an Ordner file as a norm (“Aus Ordnern übernehmen”, bas
   })
 
   it('refuses a document the reader cannot see, and a member', async () => {
-    vi.mocked(readShelfDocument).mockResolvedValue(null)
+    vi.mocked(visibleOfficeDocuments).mockResolvedValue(new Map())
     await expect(proposeBaseKnowledge(MANAGER, { documentId: 'doc-1' })).rejects.toBeInstanceOf(NotFoundError)
     await expect(proposeBaseKnowledge({ ...MANAGER, permissions: [] } as AuthorizedSession, { documentId: 'doc-1' })).rejects.toBeInstanceOf(ForbiddenError)
     expect(recordProposal).not.toHaveBeenCalled()

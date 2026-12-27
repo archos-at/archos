@@ -9,7 +9,8 @@ import { listFailedDocumentPageInOrg } from './repository'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { findOpenJobId } from '@/lib/jobs-queue/repository'
 import { emptyCounts, recordJobFailure, requesterOf, type JobCounts, type JobSliceResult, type ReingestFailedPayload } from '@/lib/jobs-queue/types'
-import { REINDEX_CONCURRENCY, forEachBounded } from './reindex'
+import { inPool } from '@/lib/utils/in-pool'
+import { REINDEX_CONCURRENCY } from './reindex'
 import { reingestDocument } from './reingest'
 
 export interface ReingestFailedOrgResult {
@@ -86,7 +87,7 @@ export async function runReingestFailedSlice(
   })
 
   const counts: JobCounts = { ...payload.counts, failedNames: [...payload.counts.failedNames] }
-  await forEachBounded(ids, REINDEX_CONCURRENCY, async (id) => {
+  await inPool(ids, REINDEX_CONCURRENCY, async (id) => {
     const outcome = await retryFailedDocument(session, id)
     if (outcome === 'failed') recordJobFailure(counts, id)
     else counts[outcome] += 1

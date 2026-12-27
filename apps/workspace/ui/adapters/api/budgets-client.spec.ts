@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiRequestError } from './api-error'
-import { removeBudgetPolicy, setBudgetPolicy } from './budgets-client'
+import { setBudgetPolicy } from './budgets-client'
 
 const fetchMock = vi.fn()
 
@@ -51,29 +51,5 @@ describe('setBudgetPolicy', () => {
 
     expect(failure).toBeInstanceOf(ApiRequestError)
     expect(failure).toMatchObject({ status: 422 })
-  })
-})
-
-describe('removeBudgetPolicy', () => {
-  it('DELETEs the subject to the budgets route', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json({ removed: true }))
-
-    await removeBudgetPolicy({ scope: 'project', subjectId: 'p-1' })
-
-    expect(fetchMock).toHaveBeenCalledWith('/api/organization/budgets', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scope: 'project', subjectId: 'p-1' }),
-    })
-  })
-
-  it('surfaces a failed removal with its status', async () => {
-    fetchMock.mockResolvedValueOnce(new Response('nope', { status: 403 }))
-
-    const failure = await removeBudgetPolicy({ scope: 'member', subjectId: 'u' }).catch(
-      (error: unknown) => error,
-    )
-
-    expect(failure).toMatchObject({ status: 403 })
   })
 })

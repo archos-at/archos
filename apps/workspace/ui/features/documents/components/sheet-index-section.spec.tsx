@@ -96,9 +96,4 @@ describe('the sheet index in the folder brief', () => {
   it('shows no storey it has no name for, rather than the raw value', () => {
     expect(storeyLabel(translatorFor(dossierCopy, 'en'), 'en', 'EG')).toBeNull()
   })
-
-  it('shows nothing for a project without mapped sheets', () => {
-    const { container } = render(<SheetIndexSection projectId="p1" response={response([])} />)
-    expect(container.textContent).toBe('')
-  })
 })

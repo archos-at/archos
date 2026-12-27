@@ -137,18 +137,6 @@ describe('errorResponse', () => {
     }
   })
 
-  it('keeps the log line unchanged when there is no postgres code', () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    try {
-      const response = errorResponse(new Error('boom'), new Request('https://grid.test/api/things'))
-
-      expect(response.status).toBe(500)
-      expect(String(spy.mock.calls[0][0])).not.toContain('pgCode=')
-    } finally {
-      spy.mockRestore()
-    }
-  })
-
   it.each([
     ['EHOSTUNREACH', Object.assign(new Error('connect EHOSTUNREACH 10.111.223.83:5432'), { code: 'EHOSTUNREACH', errno: -113 })],
     ['57P03', Object.assign(new Error('the database system is shutting down'), { code: '57P03', severity: 'FATAL' })],

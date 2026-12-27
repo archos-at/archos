@@ -47,7 +47,7 @@ def add_note_embedding_routes(router: APIRouter) -> None:
 
             model = LlamaIndexRetriever.DEFAULT_EMBED_MODEL
             base_url = LlamaIndexRetriever.DEFAULT_EMBED_BASE_URL
-            api_key = resolve_embed_api_key(base_url, model)
+            api_key = await asyncio.to_thread(resolve_embed_api_key, base_url, model)
             if not api_key:
                 logger.warning("No embeddings API key resolved; notes stay on the lexical path")
                 return NoteEmbeddingResponse(vectors=[], fingerprint="", dimensions=0, error="embedder_not_configured")

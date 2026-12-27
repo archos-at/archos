@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Back to one filed document per run, whatever produced it.
 --
 -- This direction NARROWS, so unlike the up migration it can fail on real data:

@@ -34,4 +34,24 @@ describe('useDocumentRoles', () => {
     await waitFor(() => expect(result.current.bindings).toEqual([]))
     expect(result.current.documents).toEqual([])
   })
+
+  it('does not call a role free when the assignments could not be listed', async () => {
+    let fails = true
+    server.use(
+      http.get('/api/projects/:id/document-roles', () =>
+        fails ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json({ roles: [] })
+      ),
+      http.get('/api/documents', () => HttpResponse.json({ documents: [], nextCursor: null }))
+    )
+
+    const { result } = renderHook(() => useDocumentRoles('proj-1'))
+
+    await waitFor(() => expect(result.current.failed).toBe(true))
+    expect(result.current.bindings).toBeNull()
+
+    fails = false
+    await result.current.refresh()
+    await waitFor(() => expect(result.current.bindings).toEqual([]))
+    expect(result.current.failed).toBe(false)
+  })
 })

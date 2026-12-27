@@ -17,6 +17,8 @@ import type { ProductFeedback } from '@/lib/db/schema/product-feedback'
 import { getOwnProductFeedback } from '@/lib/product-feedback/repository'
 import { resolveResourceAccess } from '@/lib/sharing/access'
 import { describeResource } from '@/lib/sharing/registry'
+import { CAD_PLACES } from '@/components/shell/cad-places'
+import { minutesPageHref } from '@/features/documents/lib/minutes-href'
 import { INBOX_TARGET_REGISTRY, findInboxTarget, type InboxTargetLinkContext } from './targets'
 
 function makeSession(organizationId = 'org_1'): AuthorizedSession {
@@ -59,6 +61,12 @@ describe('the organization target', () => {
       access!.deepLink({ itemType: 'base_knowledge.new_edition', anchorId: 'önorm b 1600@2023-02-01', entryId: 'edition_1' }),
     ).toBe('/app/base-knowledge?entry=edition_1')
     expect(access!.deepLink({ itemType: 'base_knowledge.new_edition', anchorId: 'önorm b 1600@2023-02-01' })).toBe('/app/base-knowledge')
+  })
+
+  it('opens a computer that runs an older version in the list of the office’s computers, by the path every way to it takes', async () => {
+    const access = await organizationTarget.resolve(makeSession(), 'org_1')
+
+    expect(access!.deepLink({ itemType: 'cad.computer_outdated', anchorId: 'dev_7:1.4.0' })).toBe(CAD_PLACES.officeComputers.path)
   })
 
   it('redacts a row addressed to a DIFFERENT organization', async () => {
@@ -193,6 +201,14 @@ describe('where an anchor lands (marks, proposals and Fassungen anchor rows too)
     return deepLink.mock.calls.at(-1)?.[1]
   }
 
+  it('opens sent minutes on their own page', async () => {
+    vi.mocked(resolveResourceAccess).mockResolvedValue(reachable)
+    const access = await INBOX_TARGET_REGISTRY.document.resolve(makeSession(), 'res_1')
+    expect(access!.deepLink({ itemType: 'drawing_review.minutes_sent', anchorId: 'minutes-1' })).toBe(
+      minutesPageHref('res_1', { minutesId: 'minutes-1' })
+    )
+  })
+
   it.each(['agent.asks_you', 'agent.work_done', 'agent.work_failed', 'annotation.assigned_to_you', 'annotation.activity'] as const)(
     'opens a document at the mark for %s',
     async (itemType) => {
@@ -219,6 +235,17 @@ describe('where an anchor lands (marks, proposals and Fassungen anchor rows too)
       changes: true,
       projectId: 'proj_1',
     })
+  })
+
+  it('opens a page at the line that names the reader, and quotes no other row into its link', async () => {
+    const excerpt = 'Die Türbreite prüft @Anna Weber.'
+    expect(await linkFor('document', { itemType: 'document.mentioned', anchorId: 'version-1', excerpt })).toEqual({
+      anchorId: 'version-1',
+      markId: undefined,
+      passage: excerpt,
+      projectId: 'proj_1',
+    })
+    expect(await linkFor('document', { itemType: 'annotation.mentioned', anchorId: 'ann-1', excerpt })).toMatchObject({ passage: undefined })
   })
 
   it('does not read a proposal id as a message of the chat it was made in', async () => {

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from agent.knowledge.law_lookup import sections as _sections
 from agent.knowledge.law_lookup.sections import PASSAGE_MAX_CHARS
-from agent.knowledge.law_lookup.sections import cut_on_subsection
 from agent.knowledge.law_lookup.source import law_source
 
 _LAW_SOURCE = law_source("at-ris")
@@ -14,6 +13,10 @@ def split_sections(text):
 
 def subsection_body(section, subsection):
     return _sections.subsection_body(section, subsection, _LAW_SOURCE.grammar)
+
+
+def cut_on_subsection(text):
+    return _sections.cut_on_subsection(text, _LAW_SOURCE.grammar)
 
 
 def headings_index(sections):
@@ -54,9 +57,6 @@ class TestSplitting:
 
         assert len(sections) == 1
         assert "tritt in Kraft" in sections[0].body
-
-    def test_a_document_with_no_paragraphs_splits_into_nothing(self):
-        assert split_sections("Der Verwaltungsgerichtshof hat entschieden: …") == []
 
     def test_a_section_body_runs_to_the_next_section_and_no_further(self):
         body = split_sections(_LAW)[0].body
@@ -124,6 +124,15 @@ class TestAbsaetze:
         assert "Nachweis des Eigentums" in body
         assert "Die Baupläne" not in body
 
+    def test_a_first_subsection_on_a_line_of_its_own_keeps_its_text(self):
+        section = split_sections("§ 81.\n(1)\nBei Gebäuden gilt die Höhe.\n(2)\nAnsonsten der Umriss.")[0]
+
+        body, subsection = subsection_body(section, "1")
+
+        assert subsection == "1"
+        assert "Bei Gebäuden gilt die Höhe." in body
+        assert "Ansonsten" not in body
+
     def test_a_subsection_the_section_does_not_have_returns_the_whole_section(self):
         body, subsection = subsection_body(split_sections(_LAW)[0], "9")
 
@@ -132,9 +141,6 @@ class TestAbsaetze:
 
 
 class TestCutting:
-    def test_a_short_passage_is_returned_untouched(self):
-        assert cut_on_subsection("(1) Kurz.") == "(1) Kurz."
-
     def test_a_long_passage_is_cut_on_a_subsection_boundary(self):
         text = "\n".join(f"({index}) " + "Wort " * 120 for index in range(1, 12))
 

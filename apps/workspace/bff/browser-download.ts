@@ -11,6 +11,14 @@ export function startBrowserDownload(url: string, filename?: string): void {
   anchor.remove()
 }
 
+const BLOB_URL_LIFETIME_MS = 60_000
+
+export function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob)
+  window.setTimeout(() => URL.revokeObjectURL(url), BLOB_URL_LIFETIME_MS)
+  startBrowserDownload(url, filename)
+}
+
 export function fileNameFromDisposition(header: string | null, fallback: string): string {
   const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header ?? '')?.[1]
   if (encoded) {
@@ -33,12 +41,7 @@ export async function downloadFetched(href: string, fallbackName: string, init?:
       const reason = body?.details?.reason
       return { saved: false, status: response.status, reason: typeof reason === 'string' ? reason : null }
     }
-    const url = URL.createObjectURL(await response.blob())
-    try {
-      startBrowserDownload(url, fileNameFromDisposition(response.headers.get('content-disposition'), fallbackName))
-    } finally {
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    }
+    saveBlob(await response.blob(), fileNameFromDisposition(response.headers.get('content-disposition'), fallbackName))
     return { saved: true }
   } catch {
     return { saved: false, status: null, reason: null }

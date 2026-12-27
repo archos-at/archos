@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import type { OperationInput } from './dispatch'
 import { type Slot, SLOTS, flatFieldsOf, flatNameOf, slotFieldsOf } from './flat-input'
-import { type Field, type Schema, accepts, elementOf, fieldsOf, isObject, recordValueOf, schemasAt } from './input-fields'
+import { type Field, type Schema, accepts, elementOf, fieldsOf, recordValueOf, schemasAt } from './input-fields'
+import { isRecord } from './json-record'
 import { IDEMPOTENCY_KEY_PATTERN } from './door-idempotency'
 import type { AgentOperation } from './operation'
 
@@ -53,7 +54,7 @@ function unknownIn(schema: Schema, value: unknown, path: Path): Found[] {
     const element = elementOf(schema)
     return element ? value.flatMap((item, index) => unknownIn(element, item, [...path, index])) : []
   }
-  if (!isObject(value)) return []
+  if (!isRecord(value)) return []
   const fields = fieldsOf(schema, value)
   if (!fields) return []
   const open = recordValueOf(schema)
@@ -71,7 +72,7 @@ function unknownIn(schema: Schema, value: unknown, path: Path): Found[] {
 
 function strayFields(slot: Slot, value: unknown): Found[] {
   if (value === undefined) return []
-  if (!isObject(value)) return [{ kind: 'unknown', path: [slot], schemas: [], value }]
+  if (!isRecord(value)) return [{ kind: 'unknown', path: [slot], schemas: [], value }]
   return Object.entries(value).map(([key, held]) => ({ kind: 'unknown', path: [key], schemas: [], value: held }))
 }
 

@@ -1,11 +1,9 @@
 import 'server-only'
-import { desc, eq, inArray } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { platformLessonEvents, platformLessons, type PlatformLesson } from '@/lib/db/schema/platform-lessons'
 import { selectCapacityEvictions } from './capacity'
-import type { updateLessonWithEvent } from './repository'
-
-type Tx = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0]
+import { retireLessonsIn, type Tx, type updateLessonWithEvent } from './repository'
 
 async function evictOverCapacityIn(
   tx: Tx,
@@ -20,25 +18,7 @@ async function evictOverCapacityIn(
     .orderBy(desc(platformLessons.lastReportedAt), desc(platformLessons.reportCount))
   const excess = selectCapacityEvictions(active, maxActive, protectedId)
   if (excess.length === 0) return []
-  const now = new Date()
-  await tx
-    .update(platformLessons)
-    .set({
-      status: 'retired',
-      retiredAt: now,
-      retiredBy: actor,
-      retiredReason: 'evicted_capacity',
-      updatedAt: now,
-    })
-    .where(inArray(platformLessons.id, excess))
-  await tx.insert(platformLessonEvents).values(
-    excess.map((id) => ({
-      lessonId: id,
-      action: 'retired' as const,
-      actor,
-      detail: { reason: 'evicted_capacity' },
-    }))
-  )
+  await retireLessonsIn(tx, excess, 'evicted_capacity', actor)
   return excess
 }
 

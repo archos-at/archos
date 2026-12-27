@@ -8,7 +8,7 @@ import type { FileWork } from '../../lib/file-work'
 import { FileWorkList } from './FileWorkList'
 
 const inGerman = (node: ReactElement) => (
-  <I18nProvider initialLocale="de" fixedLocale>
+  <I18nProvider initialLocale="de">
     {node}
   </I18nProvider>
 )
@@ -69,7 +69,7 @@ describe('FileWorkList', () => {
       />
     )
     const row = screen.getByTestId('file-work-row')
-    expect(row).toHaveTextContent('Excel-Tabelle wird erstellt: Raumbuch.xlsx')
+    expect(row).toHaveTextContent('Raumbuch.xlsx wird erstellt')
     expect(row).toHaveTextContent('wird noch einmal versucht')
     expect(row.textContent).not.toMatch(/Fehler|fehlgeschlagen|error/i)
   })
@@ -134,8 +134,8 @@ describe('FileWorkList', () => {
         ]}
       />
     )
-    expect(screen.getByRole('list', { name: 'Berechnungen' })).toBeInTheDocument()
-    expect(screen.getByTestId('file-work-row')).toHaveTextContent(/^Berechnung\s·\sErgebnis: summe 92,87$/)
+    expect(screen.getByRole('list', { name: 'Arbeitsschritte' })).toBeInTheDocument()
+    expect(screen.getByTestId('file-work-row')).toHaveTextContent(/^Ergebnis: summe 92,87$/)
 
     await userEvent.click(screen.getByTestId('file-work-toggle'))
 

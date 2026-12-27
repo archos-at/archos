@@ -19,6 +19,11 @@ if TYPE_CHECKING:
 
 
 def _settle_listing(row: Any, listing: Listing) -> None:
+    from agent.knowledge.unread_shelves import anything_unread
+
+    if anything_unread() and not (listing.files or listing.folders):
+        row.finish("error")
+        return
     if listing.error:
         row.finish("empty", missing=True)
         return
@@ -82,8 +87,14 @@ def _model_message(file: EstateFile) -> str:
 def _empty_message(file: EstateFile) -> str:
     return (
         f"{file.path} holds no readable text yet: it may still be being read, or nothing could be read from it. "
-        "Not readable here is not the same as not in the project; say it could not be read."
+        "Not readable here is not the same as not there; say it could not be read."
     )
+
+
+def _no_such_pages(file: EstateFile, text: stored_pages.PageText, wanted: Sequence[int]) -> str:
+    if text.page_count and max(wanted) > text.page_count:
+        return f"{file.path} has {text.page_count} page(s); page(s) {pages_label(wanted)} do not exist."
+    return f"Page(s) {pages_label(wanted)} of {file.path} hold no text."
 
 
 def _rebuilt_line(text: stored_pages.PageText) -> str:
@@ -142,13 +153,25 @@ def _read_trailer(
     return "\n".join(lines)
 
 
+def _window_trailer(text: stored_pages.PageText, wanted: Sequence[int] | None, next_line: int | None) -> str:
+    part = pages_label(sorted(text.by_number)) if wanted and len(text.by_number) < text.page_count else ""
+    if next_line is not None:
+        return f'Next: pages="{part}", offset={next_line}.' if part else f"Next: offset={next_line}."
+    if part:
+        return f"That is page(s) {part} of {text.page_count}. Read without `pages` for all of it."
+    return "That is the whole file."
+
+
 def _older_revision_notice(file: EstateFile) -> str:
     from agent.knowledge.restricted_use import may_name
     from knowledge_layer.read_passage import older_revision_line
+    from knowledge_layer.read_passage import unconfirmed_revision_line
 
     current = file.row.superseded_by
-    if not current or not may_name(file.row.collection):
+    if not may_name(file.row.collection):
         return ""
+    if not current:
+        return unconfirmed_revision_line(file.row.file_name, file.row.newer_read).strip()
     return older_revision_line(file.row.file_name, current).strip()
 
 
@@ -172,22 +195,13 @@ def document_licence(collection: str, file_name: str, *, unindexed: Any = None, 
     fields = [LICENCE_CLASS_KEY, QUOTE_MAX_CHARS_KEY, AI_PROCESSING_KEY, EDITION_KEY]
     try:
         records = list(get_store().scroll(collection, document_chunks(file_name, document_id), limit=1, fields=fields))
-    except Exception:  # noqa: BLE001 - fails closed, see the docstring
+    except Exception:  # noqa: BLE001 - fails closed: an unreadable licence counts as licensed
         return LicenceTerms(licence_class=LICENSED)
     return licence_from_metadata(records[0].payload or {}) if records else unindexed
 
 
 def file_licence(row: Any) -> Any:
-    from agent.common.licensed_text import licence_from_metadata
-
-    stated = licence_from_metadata(
-        {
-            "licence_class": row.licence_class,
-            "quote_max_chars": row.quote_max_chars,
-            "ai_processing_attested": row.ai_processing_attested,
-        }
-    )
-    return stated or document_licence(row.collection, row.file_name, document_id=row.document_id)
+    return document_licence(row.collection, row.file_name, document_id=row.document_id)
 
 
 _RECALL_POINTS = 4000
@@ -244,7 +258,7 @@ def _page_hit(
         body=body[:budget] if truncated else body,
         body_truncated=truncated,
         path=file.path,
-        licence=file_licence(file.row),
+        licence=file.licence,
         version=version,
     )
 
@@ -283,7 +297,7 @@ def _chunk_hit(file: EstateFile, chunk: Any) -> Any:
         body=cut_at_word(content, _CHUNK_TRUNCATE_CHARS) if truncated else content,
         body_truncated=truncated,
         path=file.path,
-        licence=licence_from_metadata(chunk.metadata) or file_licence(file.row),
+        licence=licence_from_metadata(chunk.metadata) or file.licence,
         version=SourceVersion.indexed(chunk.metadata, shelf),
     )
 

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { gateNamesLaw } from '@/lib/base-knowledge/wire/project-law'
 import type { GateState } from '@/lib/base-knowledge/wire/vocab'
 import { answersFromProfile } from '@/lib/project-profile/intake-profile'
@@ -16,7 +17,7 @@ import {
   type SetupScopeOptions,
 } from './setup-scope'
 import { sameProfileValue, suggestedAssumption, withAlternative } from './profile-edits'
-import type { DerivationView } from './types'
+import type { DerivationView, DismissedValue } from './types'
 
 export const buildingClassKey = (buildingId: string): string => `building_class@${buildingId}`
 
@@ -35,13 +36,7 @@ export function classificationFor(
 export function withoutDerivedClasses(profile: ProjectProfile, definition: ProjectIntakeDefinition): ProjectProfile {
   let current = profile
   for (const buildingId of buildingIdsOf(profile, definition)) {
-    const key = buildingClassKey(buildingId)
-    current = withoutDerivedSuggestion(current, key).profile
-    const fact = current.facts[key]
-    if (fact?.alternatives?.some(isDerived)) {
-      const alternatives = fact.alternatives.filter((entry) => !isDerived(entry))
-      current = { ...current, facts: { ...current.facts, [key]: { ...fact, alternatives } } }
-    }
+    current = withoutDerivedClass(current, buildingClassKey(buildingId)).profile
   }
   return current
 }
@@ -112,9 +107,14 @@ function derivationEvidence(view: DerivationView): DerivationEvidence {
   return { kind: 'derivation', rule: view.rule, citation: view.citation, inputs: view.inputs }
 }
 
-const isDerived = (alternative: ProfileAlternative) => alternative.evidence.some((entry) => entry.kind === 'derivation')
+export const isDerived = (alternative: ProfileAlternative) => alternative.evidence.some((entry) => entry.kind === 'derivation')
 
-function withoutDerivedSuggestion(profile: ProjectProfile, key: string): { profile: ProjectProfile; changed: boolean } {
+interface DerivedChange {
+  profile: ProjectProfile
+  changed: boolean
+}
+
+function withoutDerivedSuggestion(profile: ProjectProfile, key: string): DerivedChange {
   const current = profile.assumptions[key]
   const derived = current?.source === 'agent_suggested' && (current.evidence ?? []).some((entry) => entry.kind === 'derivation')
   if (!derived) return { profile, changed: false }
@@ -123,33 +123,58 @@ function withoutDerivedSuggestion(profile: ProjectProfile, key: string): { profi
   return { profile: { ...profile, assumptions }, changed: true }
 }
 
+function withAlternatives(profile: ProjectProfile, key: string, alternatives: ProfileAlternative[]): DerivedChange {
+  const fact = profile.facts[key]
+  if (isDeepStrictEqual(alternatives, fact.alternatives ?? [])) return { profile, changed: false }
+  return { profile: { ...profile, facts: { ...profile.facts, [key]: { ...fact, alternatives } } }, changed: true }
+}
+
+function withoutDerivedClass(profile: ProjectProfile, key: string): DerivedChange {
+  const suggestion = withoutDerivedSuggestion(profile, key)
+  const fact = suggestion.profile.facts[key]
+  if (!fact) return suggestion
+  const stated = withAlternatives(suggestion.profile, key, (fact.alternatives ?? []).filter((entry) => !isDerived(entry)))
+  return { profile: stated.profile, changed: suggestion.changed || stated.changed }
+}
+
+function withDerivedAlternative(profile: ProjectProfile, key: string, value: number, evidence: DerivationEvidence, now: string): DerivedChange {
+  const held = profile.facts[key].alternatives ?? []
+  const recordedAt = held.find((entry) => isDerived(entry) && sameProfileValue(entry.value, value))?.recordedAt ?? now
+  return withAlternatives(profile, key, withAlternative(held.filter((entry) => !isDerived(entry)), value, evidence, recordedAt))
+}
+
+export interface DerivedClassOptions extends SetupScopeOptions {
+  dismissed?: readonly DismissedValue[]
+}
+
 export function withDerivedClass(
   profile: ProjectProfile,
   definition: ProjectIntakeDefinition,
   buildingId: string,
   now: string,
-  options: SetupScopeOptions
-): { profile: ProjectProfile; changed: boolean } {
+  options: DerivedClassOptions
+): DerivedChange {
   const key = buildingClassKey(buildingId)
   const classification = classificationFor(profile, options)
-  if (!classification) return withoutDerivedSuggestion(profile, key)
+  if (!classification) return withoutDerivedClass(profile, key)
   const view = deriveForBuilding(profile, definition, buildingId, classification)
-  if (view.value === null) return withoutDerivedSuggestion(profile, key)
+  const { value } = view
+  if (value === null || options.dismissed?.some((entry) => entry.key === key && sameProfileValue(entry.value, value))) {
+    return withoutDerivedClass(profile, key)
+  }
   const evidence = derivationEvidence(view)
 
   const fact = profile.facts[key]
   if (fact) {
-    if (sameProfileValue(fact.value, view.value)) return { profile, changed: false }
-    const alternatives = withAlternative((fact.alternatives ?? []).filter((entry) => !isDerived(entry)), view.value, evidence, now)
-    return { profile: { ...profile, facts: { ...profile.facts, [key]: { ...fact, alternatives } } }, changed: true }
+    return sameProfileValue(fact.value, value) ? withoutDerivedClass(profile, key) : withDerivedAlternative(profile, key, value, evidence, now)
   }
 
   const current = profile.assumptions[key]
-  if (current && sameProfileValue(current.value, view.value) && JSON.stringify(current.evidence) === JSON.stringify([evidence])) {
+  if (current && sameProfileValue(current.value, value) && isDeepStrictEqual(current.evidence, [evidence])) {
     return { profile, changed: false }
   }
   const next = {
-    ...suggestedAssumption(view.value, derivedReason(view.citation), [evidence], now),
+    ...suggestedAssumption(value, derivedReason(view.citation), [evidence], now),
     ...(current?.alternatives?.length ? { alternatives: current.alternatives } : {}),
   }
   return { profile: { ...profile, assumptions: { ...profile.assumptions, [key]: next } }, changed: true }

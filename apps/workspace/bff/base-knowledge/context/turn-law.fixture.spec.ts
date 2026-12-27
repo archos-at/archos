@@ -10,7 +10,7 @@
  * Austrian office's turn carries once the Austria and EU packs are published.
  * The agent's parity test validates the fixture against the schema and parses
  * it without losing a use; the answer suite reads the same file
- * (`scripts/turn_census/fixture_law.py`).
+ * (`evals/turn_census/fixture_law.py`).
  *
  * `task generate` rewrites both; commit them with the change that moved them.
  */
@@ -57,6 +57,7 @@ const contextAt = (territoryId: string, entitled = 'AT', at = graph) =>
     resolveKnowledgeContext({
       homeCountry: 'AT',
       entitled: new Set(['AT', entitled]),
+      released: new Set(['AT', entitled]),
       sites: [{ territoryId, certainty: 'verified', basis: 'project' }],
       graph: at,
       truncated: false,

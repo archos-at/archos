@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChatStore, Conversation } from '../types'
 
@@ -20,7 +21,9 @@ const personalChat = {
   updatedAt: new Date(),
 } as Conversation
 
-beforeEach(() => create.mockClear())
+beforeEach(() => {
+  create.mockClear()
+})
 
 describe('a chat’s server row is stamped with its own project, never the open page’s (ADR-0193 rule 2)', () => {
   it('creates a chat without a project as one, while a project page is open', async () => {

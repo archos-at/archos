@@ -131,6 +131,7 @@ def insert_personal_memory_item(
     content: str,
     provenance_type: str = "agent",
     topic: str | None = None,
+    supersedes_content: str | None = None,
 ) -> PersonalMemoryWrite | None:
     if kind not in VALID_PERSONAL_KINDS:
         raise ValueError(f"Invalid kind '{kind}'. Must be one of: {sorted(VALID_PERSONAL_KINDS)}")
@@ -144,6 +145,8 @@ def insert_personal_memory_item(
     }
     if kept_topic := memory_topic(topic):
         body["topic"] = kept_topic
+    if supersedes_content:
+        body["supersedesContent"] = supersedes_content.strip()[:MAX_CONTENT_CHARS]
     answer = _call(envelope, MEMORY_NOTE, {"scope": "personal", **body})
     written = personal_write_of(answer)
     if written is None:

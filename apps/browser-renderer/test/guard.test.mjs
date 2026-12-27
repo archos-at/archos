@@ -178,7 +178,24 @@ describe("a session", () => {
     const g = guard();
     assert.ok(command(g, "Target.createTarget", { url: "about:blank" }).forward);
     assert.ok(command(g, "Target.createTarget", { url: "about:blank" }).forward);
-    assert.match(refusal(command(g, "Target.createTarget", { url: "about:blank" })), /at most 2 pages/);
+    assert.match(refusal(command(g, "Target.createTarget", { url: "about:blank" })), /at most 2 pages open/);
+  });
+
+  test("gives a page back once the browser has closed it, and one the browser did not open", () => {
+    const g = guard({ outputBytes: 1024 });
+    const open = (id) => g.command(JSON.stringify({ id, method: "Target.createTarget", params: { url: "about:blank" } }));
+    open(1);
+    g.fromBrowser(JSON.stringify({ id: 1, result: { targetId: "first" } }));
+    open(2);
+    g.fromBrowser(JSON.stringify({ id: 2, result: { targetId: "second" } }));
+    g.fromBrowser(JSON.stringify({ method: "Target.targetDestroyed", params: { targetId: "of-the-browser" } }));
+    assert.match(refusal(open(3)), /at most 2 pages open/, "a target this run did not open gives nothing back");
+    g.fromBrowser(JSON.stringify({ method: "Target.targetDestroyed", params: { targetId: "first" } }));
+    g.fromBrowser(JSON.stringify({ method: "Target.targetDestroyed", params: { targetId: "first" } }));
+    assert.ok(open(4).forward);
+    assert.match(refusal(open(5)), /at most 2 pages open/, "one closed page makes room for one");
+    g.fromBrowser(JSON.stringify({ id: 4, error: { code: -32000, message: "Failed to open a new tab" } }));
+    assert.ok(open(6).forward);
   });
 
   test("counts every byte the browser sends to the client and ends the session past the cap", () => {

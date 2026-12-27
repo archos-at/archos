@@ -94,8 +94,7 @@ def provision_call(provision: str, territory: str, as_of: str | None = None, *, 
     )
 
 
-TRANSITION_QUERY = "Schlussbestimmungen Inkrafttreten Übergangsbestimmungen anhängige Verfahren"
-DEVIATIONS_QUERY = "Abweichungen Maßgaben {work}"
+TRANSITION_QUERY = "Kraft"
 
 
 def law_text_call(query: str, binding: EditionBinding, as_of: str | None) -> str:
@@ -121,7 +120,7 @@ def unrecorded_deviations(editions: Sequence[EditionBindings], day: str, land: s
     return [
         f"The binding data records no deviation of {binding.law} from {work} in {binding.territory}; "
         f"whether it makes {work} binding with deviations stands in its text: "
-        f"{law_text_call(DEVIATIONS_QUERY.format(work=work), binding, day or edition.law_until(binding))}"
+        f"{law_text_call(work, binding, day or edition.law_until(binding))}"
         for edition, binding in bindings
     ]
 

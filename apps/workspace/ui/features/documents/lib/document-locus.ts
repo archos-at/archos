@@ -1,5 +1,6 @@
+import { HIGHLIGHT_PARAM } from '@/lib/documents/highlight-param'
+
 export const PAGE_PARAM = 'page'
-export const HIGHLIGHT_PARAM = 'highlight'
 
 export const HIGHLIGHT_LINK_CHARS = 200
 

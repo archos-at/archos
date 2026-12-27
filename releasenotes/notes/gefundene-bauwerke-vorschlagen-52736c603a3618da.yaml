@@ -1,0 +1,9 @@
+---
+# area: projects
+# date: 2026-12-07
+features:
+  - >
+    When the documents describe several buildings, the project setup now
+    proposes each one with its name and the sentence and page that name it.
+    Only a building you take over is added, with the values found for it as
+    suggestions, and one you dismiss is not proposed again.

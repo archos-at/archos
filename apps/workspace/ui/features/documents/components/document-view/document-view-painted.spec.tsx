@@ -54,11 +54,4 @@ describe('the view says how fast it draws a page', () => {
       }),
     )
   })
-
-  it('says beside the conversation that it was drawn there', async () => {
-    render(<DocumentView placement="beside" file={mockFile} projectId="proj-1" />)
-
-    await waitFor(() => expect(paints()).toHaveLength(1))
-    expect(paints()[0]).toEqual(expect.objectContaining({ phase: 'first', placement: 'beside' }))
-  })
 })

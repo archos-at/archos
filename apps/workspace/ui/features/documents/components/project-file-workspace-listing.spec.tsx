@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { type ReactNode } from 'react'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -7,12 +6,12 @@ import { server } from '@/mocks/server'
 import { act } from 'react'
 import { NormDialogProvider } from '@/components/norms/norm-dialog-slot'
 import { NormDialog } from '@/features/base-knowledge/components/norm-dialog'
-import { useProjectDocuments } from '../hooks/use-project-documents'
+import { useDocumentUpload } from '../hooks/use-document-upload'
 import { ProjectFileWorkspace } from './project-file-workspace'
 import type { DocumentWireRow } from '../lib/file-item'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { useFilePreviewStore } from '../stores/file-preview-store'
-import { findFileButton, renderWorkspace, resetPreviewStore } from './project-file-workspace.fixtures'
+import { findFileButton, openFileFilter, renderWorkspace, resetPreviewStore } from './project-file-workspace.fixtures'
 
 const mockUploadFiles = vi.fn()
 
@@ -59,8 +58,8 @@ vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
   PdfViewerDialog: () => null,
 }))
 
-vi.mock('../hooks/use-project-documents', () => ({
-  useProjectDocuments: vi.fn().mockImplementation(() => ({
+vi.mock('../hooks/use-document-upload', () => ({
+  useDocumentUpload: vi.fn().mockImplementation(() => ({
     uploadFiles: mockUploadFiles,
     retryFile: vi.fn(),
     isUploading: false,
@@ -70,26 +69,12 @@ vi.mock('../hooks/use-project-documents', () => ({
   })),
 }))
 
-vi.mock('@/components/shell/project-section-frame', () => ({
-  ProjectSectionActions: ({ children }: { children: ReactNode }) => children,
-  ProjectSectionTabActions: () => null,
-  useSectionTabActionsSlot: () => false,
-  ProjectSectionPlace: () => null,
-  useSectionPlaceSlot: () => false,
-  useSectionToolTier: () => null,
-  SectionLevelTools: () => null,
-  useSectionNewFolder: () => null,
-  useSectionPrimaryYields: () => false,
-  useInSectionToolRow: () => false,
-}))
-
 vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({
     authRequired: true,
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -204,33 +189,6 @@ describe('ProjectFileWorkspace — server-seeded first paint', () => {
     expect(await findFileButton(/Einreichplan\.pdf/)).toBeInTheDocument()
     expect(documentsRequests).toBe(1)
   })
-
-  it('re-reads the listing when the authorship chip narrows it server-side', async () => {
-    const requested: string[] = []
-    server.use(
-      http.get('/api/documents', ({ request }) => {
-        requested.push(new URL(request.url).searchParams.get('authoredBy') ?? '')
-        return HttpResponse.json({ documents: [] })
-      }),
-      http.get('/api/projects/:projectId/folders', () => HttpResponse.json({ folders: [] })),
-    )
-
-    renderWorkspace(
-      <ProjectFileWorkspace
-        projectId="proj-1"
-        projectName="Test"
-        collectionName="test-coll"
-        initialFiles={[seededFile]}
-        initialFolders={[]}
-      />,
-    )
-    expect(await findFileButton(/Einreichplan\.pdf/)).toBeInTheDocument()
-
-    await userEvent.click(screen.getByRole('button', { name: /filter/i }))
-    await userEvent.click(await screen.findByLabelText(`By ${PRODUCT_NAME}`))
-
-    await waitFor(() => expect(requested).toEqual(['agent']))
-  })
 })
 
 describe('ProjectFileWorkspace — the authorship filter', () => {
@@ -240,7 +198,7 @@ describe('ProjectFileWorkspace — the authorship filter', () => {
     resetPreviewStore()
   })
 
-  it('asks the LISTING for agent-authored rows rather than filtering what it already has', async () => {
+  it('asks the listing for agent-authored rows, and for the whole estate again when the chip is released', async () => {
     const searches: string[] = []
     server.use(
       http.get('/api/projects/:projectId/folders', () => HttpResponse.json({ folders: [] })),
@@ -251,31 +209,10 @@ describe('ProjectFileWorkspace — the authorship filter', () => {
     )
 
     renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
-
     await waitFor(() => expect(searches.length).toBeGreaterThan(0))
     expect(searches[0]).not.toContain('authoredBy')
 
-    await userEvent.click(screen.getByTestId('file-filter-menu-trigger'))
-    await userEvent.click(await screen.findByLabelText(`By ${PRODUCT_NAME}`))
-
-    await waitFor(() => expect(searches.at(-1)).toContain('authoredBy=agent'))
-    expect(searches.at(-1)).toContain('projectId=proj-1')
-  })
-
-  it('goes back to the whole estate when the chip is released', async () => {
-    const searches: string[] = []
-    server.use(
-      http.get('/api/projects/:projectId/folders', () => HttpResponse.json({ folders: [] })),
-      http.get('/api/documents', ({ request }) => {
-        searches.push(new URL(request.url).search)
-        return HttpResponse.json({ documents: [] })
-      }),
-    )
-
-    renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
-    await waitFor(() => expect(searches.length).toBeGreaterThan(0))
-
-    await userEvent.click(screen.getByTestId('file-filter-menu-trigger'))
+    await openFileFilter()
     const check = await screen.findByLabelText(`By ${PRODUCT_NAME}`)
     await userEvent.click(check)
     await waitFor(() => expect(searches.at(-1)).toContain('authoredBy=agent'))
@@ -319,14 +256,10 @@ describe('ProjectFileWorkspace — a filter keeps what it matches', () => {
     )
   })
 
-  const openMenu = async () => {
-    await userEvent.click(screen.getByTestId('file-filter-menu-trigger'))
-  }
-
   it('keeps listing the files a kind filter matches, instead of the empty-filter panel', async () => {
     renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
     await findFileButton(/foto\.jpg/i)
-    await openMenu()
+    await openFileFilter()
     await userEvent.click(await screen.findByLabelText('Photo'))
 
     expect(await findFileButton(/foto\.jpg/i)).toBeInTheDocument()
@@ -337,7 +270,7 @@ describe('ProjectFileWorkspace — a filter keeps what it matches', () => {
   it('says a filter emptied the level only when the level really is empty, and clearing restores it', async () => {
     renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
     await findFileButton(/foto\.jpg/i)
-    await openMenu()
+    await openFileFilter()
     await userEvent.click(await screen.findByLabelText('3D model (IFC)'))
     await userEvent.keyboard('{Escape}')
 
@@ -510,8 +443,9 @@ describe('ProjectFileWorkspace — a folder larger than one page', () => {
     expect(await findFileButton(/Neu-Plan\.pdf/)).toBeInTheDocument()
     expect(requests).toBe(0)
 
-    await userEvent.click(screen.getByTestId('file-filter-menu-trigger'))
-    await userEvent.click(await screen.findByRole('radio', { name: /^status$/i }))
+    await openFileFilter()
+    await userEvent.click(await screen.findByTestId('file-filter-sort'))
+    await userEvent.click(await screen.findByRole('option', { name: /^status$/i }))
 
     expect(await screen.findByText(/showing the newest 20 documents/i)).toBeInTheDocument()
     expect(requests).toBe(20)
@@ -532,21 +466,6 @@ describe('ProjectFileWorkspace — norms that could go to the Bürobibliothek', 
     resetPreviewStore()
   })
 
-  it('asks for the level’s norms with the office standards on, and offers them above the files', async () => {
-    const asked: string[] = []
-    server.use(
-      http.get('/api/documents', () => HttpResponse.json({ documents: [] })),
-      http.get('/api/projects/:projectId/norms', ({ request }) => {
-        asked.push(request.url)
-        return HttpResponse.json(norms)
-      }),
-    )
-    renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" officeStandards />)
-
-    expect(await screen.findByTestId('project-norm-offer')).toHaveTextContent('ÖNORM B 1600')
-    expect(new URL(asked[0]).pathname).toBe('/api/projects/proj-1/norms')
-  })
-
   it('opens the norm dialog for the norms the person just uploaded, once they are offered', async () => {
     server.use(
       http.get('/api/documents', () => HttpResponse.json({ documents: [] })),
@@ -560,7 +479,7 @@ describe('ProjectFileWorkspace — norms that could go to the Bürobibliothek', 
     expect(await screen.findByTestId('project-norm-offer')).toBeInTheDocument()
     expect(screen.queryByTestId('norm-dialog')).not.toBeInTheDocument()
 
-    const onStored = vi.mocked(useProjectDocuments).mock.calls.at(-1)?.[0]?.onStored
+    const onStored = vi.mocked(useDocumentUpload).mock.calls.at(-1)?.[0]?.onStored
     act(() => onStored?.([{ documentId: 'doc-norm', fileName: 'OENORM_B_1600.pdf' }]))
 
     const dialog = await screen.findByTestId('norm-dialog')

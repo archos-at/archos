@@ -2,12 +2,14 @@ import 'server-only'
 import { createHash, randomUUID } from 'node:crypto'
 import { publishProjectChanged } from '@/lib/realtime/door-events'
 import { inboundMailDomain, redactProjectAddresses } from './address'
-import { MailReadRefusedError, readMail, redactRead, unreadableRead, type MailRead } from './read-client'
+import { isReaderFault, MailReadRefusedError, readMail, redactRead, unreadableRead, type MailRead } from './read-client'
 import { findAddressToken } from './repository'
 import { queueSenderFiling } from './receive-sender'
 import { mailScreeningFor } from './screening'
 import { eraseStagedObjects, putStagedObject } from './staging'
 import { recordReread, type UnreadText } from './sweep-repository'
+
+const READER_FAULT_FINAL_AFTER_MS = 24 * 60 * 60 * 1000
 
 export type RereadOutcome = 'read' | 'later' | 'gone'
 
@@ -45,10 +47,13 @@ export async function rereadHeldText(mail: UnreadText, timeoutMs: number): Promi
 
 async function readAgain(mail: UnreadText, timeoutMs: number): Promise<MailRead | null> {
   try {
-    return await readMail({ organizationId: mail.organizationId, fileId: mail.rawFileId }, timeoutMs)
+    const read = await readMail({ organizationId: mail.organizationId, fileId: mail.rawFileId }, timeoutMs)
+    return isReaderFault(read) && !readerHadItsDay(mail) ? null : read
   } catch (error) {
     if (error instanceof MailReadRefusedError) return unreadableRead('failed')
     console.warn(`[inbound-mail] the reader did not answer for mail ${mail.id} again; its text waits unread`)
     return null
   }
 }
+
+const readerHadItsDay = (mail: UnreadText): boolean => mail.readerFaultAt.getTime() - mail.receivedAt.getTime() >= READER_FAULT_FINAL_AFTER_MS

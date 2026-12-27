@@ -223,4 +223,48 @@ describe.skipIf(!DATABASE)('blog posts on Postgres', () => {
       payload.create({ collection: 'users', data: { email: 'short@example.com', password: 'short', role: 'editor' }, ...as('admin') }),
     ).rejects.toThrow(/password/i);
   });
+
+  test("a new CMS starts with the website's posts, drafts as drafts, and takes them over once", async () => {
+    const taken = await payload.find({ collection: 'posts', where: { importHash: { exists: true } }, locale: 'all', limit: 0, depth: 0 });
+    const { default: records } = await import('../../src/seed/blog-posts.json');
+    expect(taken.totalDocs).toBe(records.length);
+    const live = (docs: { status?: string; _status?: string | null }[]) => docs.filter((d) => (d.status ?? d._status) === 'published').length;
+    expect(live(taken.docs)).toBe(live(records));
+    await payload.delete({ collection: 'posts', id: taken.docs[0].id });
+    const { seedPosts } = await import('../../src/seed/posts');
+    await seedPosts(payload, () => {});
+    expect((await payload.count({ collection: 'posts', where: { importHash: { exists: true } } })).totalDocs).toBe(records.length - 1);
+    await payload.delete({ collection: 'posts', where: { importHash: { exists: true } } });
+    await seedPosts(payload, () => {});
+    expect((await payload.count({ collection: 'posts', where: { importHash: { exists: true } } })).totalDocs).toBe(0);
+  });
+
+  test('the address follows the title until the post is live, in each language', async () => {
+    const { slug: _, ...untitled } = post('Ein erster Gedanke');
+    const draft = await payload.create({ collection: 'posts', data: untitled as never, draft: true, ...as('editor') });
+    expect(draft.slug).toBe('ein-erster-gedanke');
+    const twin = await payload.create({ collection: 'posts', data: untitled as never, draft: true, ...as('editor') });
+    expect(twin.slug).toBe('ein-erster-gedanke-2');
+    const save = (data: Record<string, unknown>, who: 'editor' | 'publisher' = 'editor', locale: 'de' | 'en' = 'de') =>
+      payload.update({ collection: 'posts', id: draft.id, data, draft: data._status !== 'published', locale, ...as(who) });
+    expect((await save({ title: 'Türen für alle' })).slug).toBe('tueren-fuer-alle');
+    expect((await save({ title: 'Doors for all' }, 'editor', 'en')).slug).toBe('doors-for-all');
+    await save({ _status: 'published' }, 'publisher');
+    expect((await save({ title: 'Türen und Tore' })).slug).toBe('tueren-fuer-alle');
+    const moved = await save({ slug: 'tueren-und-tore', _status: 'published' }, 'publisher');
+    expect([moved.slug, moved.previousSlugs]).toEqual(['tueren-und-tore', ['tueren-fuer-alle']]);
+    const back = await save({ slug: 'tueren-fuer-alle', _status: 'published' }, 'publisher');
+    expect(back.previousSlugs).toEqual(['tueren-und-tore']);
+    const copy = await payload.duplicate({ collection: 'posts', id: draft.id, ...as('editor') });
+    expect([copy.slug, copy.previousSlugs ?? []]).toEqual(['tueren-und-tore', []]);
+  });
+
+  test('what the website would not show cannot be published, and publishing ends the review', async () => {
+    const draft = await payload.create({ collection: 'posts', data: post('Not ready', { stage: 'in_review' }), draft: true, ...as('editor') });
+    const publish = (data: Record<string, unknown>) => payload.update({ collection: 'posts', id: draft.id, data: { ...data, _status: 'published' }, ...as('publisher') });
+    await expect(publish({ cover: null })).rejects.toThrow(/Drawing/);
+    await expect(publish({ body: null })).rejects.toThrow(/Body/);
+    await expect(publish({ coverType: 'image' })).rejects.toThrow(/Image/);
+    expect((await publish({})).stage).toBeNull();
+  });
 });

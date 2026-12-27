@@ -11,16 +11,18 @@ import { InspectorGroup } from '@/components/ui/inspector-group'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { formatDate } from '@/lib/format'
+import { formatAbsoluteTime, formatDate } from '@/lib/format'
 import { distinguishingTailLength } from '@/lib/text/middle-truncate'
 import { cn } from '@/lib/utils'
 import type { RevisionLinks, RevisionHistoryEntry } from '@/lib/documents/revision-links'
 import type { DocumentLifecycleClient } from '@/lib/documents/lifecycle-client'
 import { documentLifecycleClient, versionFileUrl } from '@/lib/documents/lifecycle-client'
+import { documentTitle } from '@/lib/documents/display-name'
 import type { DocumentVersionView } from '@/lib/documents/lifecycle-types'
 import { readDocumentText } from '@/lib/documents/text-client'
 import { documentReadFamily } from '@/lib/documents/document-status'
 import type { FileItem } from '../file-types'
+import { isPageFile } from '../document-kind'
 import {
   newestVersion,
   useDocumentLifecycle,
@@ -29,17 +31,18 @@ import {
 import {
   availableLifecycleGestures,
   canArchiveDocument,
+  decidedOf,
   lifecycleNeedsReader,
   type DocumentLifecycleViewer,
 } from '../lib/document-lifecycle'
-import { resolvePerson, revisionStanding } from '../lib/revision-standing'
+import { useRevisionUndo } from '../hooks/use-revision-undo'
+import { resolvePerson, revisionStanding, standingOfPage, type RevisionStanding } from '../lib/revision-standing'
 import {
   buildRevisionTimeline,
   revisionTag,
   latestAct,
   numberOfVersion,
   versionActs,
-  versionContentUrl,
   type RevisionTag,
   type HeadRow,
   type LinkedRow,
@@ -48,13 +51,16 @@ import {
   type VersionAct,
   type VersionRow,
 } from '@/lib/documents/revision-timeline'
+import { isIfcFilename } from '@/lib/bim/types'
 import { requestRevisionLink } from '../lib/revision-request'
-import { changeCaptionFor, keepTogether } from '../lib/revision-rail-copy'
+import { isModelRead } from '../lib/in-flight-wording'
+import { changeCaptionFor, copiedFrom, keepTogether } from '../lib/revision-rail-copy'
 import { rowChange, rowHasContent } from '../lib/revision-row-content'
 import { DocumentArchiveAction } from './document-archive-action'
 import { DocumentReviewControls, type DocumentReviewControlsProps } from './document-review-controls'
 import { TextComparisonView, type TextComparison } from './revision-text-comparison'
 import { DocumentVersionStateBadge } from './document-version-badge'
+import { VersionOpenAction } from './version-open-action'
 import { useRevisionCompare, type SourceLoader } from './revision-compare'
 import { captureRevisionCompared } from './revision-compare/lib/compare-analytics'
 import type { CompareFile } from './revision-compare/types'
@@ -115,10 +121,13 @@ export function DocumentRevisions({
 
   const { listing, loading, failed, pending, reviewers, act, restore } = useDocumentLifecycle({
     documentId: file.id,
+    contentHash: file.contentHash,
     withReviewers: viewer !== undefined,
     client,
     onChanged: onLifecycleChanged,
   })
+
+  const offerUndo = useRevisionUndo()
 
   const [textComparison, setTextComparison] = useState<TextComparison | null>(null)
   const openMailOrigin = useOpenMailOrigin(projectId ?? '', mailThreadClient)
@@ -146,6 +155,7 @@ export function DocumentRevisions({
           status: 'done',
           from: { number: numberOf(older.id), content: from.text },
           to: { number: numberOf(newer.id), content: to.text },
+          startsOnly: from.truncated || to.truncated,
         })
       } catch {
         if (currentId.current === fileId) setTextComparison({ rowKey: row.key, status: 'failed' })
@@ -170,10 +180,12 @@ export function DocumentRevisions({
   const newest = newestVersion(versions)
   const lifecycle = listing?.lifecycle ?? 'active'
 
+  const isPage = isPageFile(file)
+  const settlesByItself = isPage && newest?.state === 'draft'
   const attention =
     (suggestion !== null && !askedOnPlan) ||
     supersededBy !== null ||
-    (viewer !== undefined && listing !== null && lifecycleNeedsReader(newest, lifecycle, viewer))
+    (viewer !== undefined && listing !== null && !settlesByItself && lifecycleNeedsReader(newest, lifecycle, viewer))
   const [open, setOpen] = useState(attention)
   const openedForAttention = useRef(attention)
   useEffect(() => {
@@ -191,13 +203,20 @@ export function DocumentRevisions({
         onRevisionChanged?.(fileId, answer.newer)
         onRevisionChanged?.(olderId, answer.older)
         if (currentId.current === fileId) setFacts(answer.newer)
+        offerUndo(linked ? 'yes' : 'no', { answered: [{ newerId: fileId, olderId }] }, (revisions) => {
+          for (const { id, revision } of revisions) {
+            if (!revision) continue
+            onRevisionChanged?.(id, revision)
+            if (id === fileId && currentId.current === fileId) setFacts(revision)
+          }
+        })
       } catch {
         if (currentId.current === fileId) toast.error(t('preview.revision.saveError'))
       } finally {
         setBusy(false)
       }
     },
-    [file.id, onRevisionChanged, t],
+    [file.id, offerUndo, onRevisionChanged, t],
   )
 
   const compareText = useCallback(
@@ -226,7 +245,7 @@ export function DocumentRevisions({
     return <Skeleton className={cn('h-16 w-full rounded-surface', className)} />
   }
 
-  const newestRead = documentReadFamily(file.status)
+  const newestRead = isModelRead(file.inFlight) ? 'readable' : documentReadFamily(file.status)
   const rows = buildRevisionTimeline({
     versions,
     publishedVersionId: listing?.publishedVersionId ?? null,
@@ -238,14 +257,15 @@ export function DocumentRevisions({
     predecessorStandsIn: file.authoredBy !== 'agent',
   })
   rowsRef.current = rows
-  const standing = revisionStanding({
+  const standingOf = isPage ? standingOfPage : (standing: RevisionStanding) => standing
+  const standing = standingOf(revisionStanding({
     rows,
     newest,
     lifecycle,
     reviewerUserIds: listing?.reviewerUserIds ?? [],
     viewer,
     newestRead,
-  })
+  }))
 
   const listedNames = new Map((listing?.people ?? []).map((person) => [person.userId, person.name]))
   const assigneeNames = new Map(Object.entries(names ?? {}))
@@ -253,14 +273,20 @@ export function DocumentRevisions({
   const person = (userId: string | null) =>
     resolvePerson(userId, viewer?.userId, listedNames, assigneeNames, candidateNames)
 
-  const actLine = (act: VersionAct): string => {
-    const key = act.key === 'uploaded' && file.authoredBy === 'agent' ? 'created' : act.key
+  const madeAs = (versionNumber: number) => {
+    if (isPage) return versionNumber > 1 ? 'pageEdited' : 'pageCreated'
+    return file.authoredBy === 'agent' ? 'created' : 'uploaded'
+  }
+  const actLine = (act: VersionAct, { versionNumber }: DocumentVersionView): string => {
+    const key = act.key === 'uploaded' ? madeAs(versionNumber) : act.key
     const who = person(act.actor)
+    const time = formatAbsoluteTime(act.when, locale)
+    if (act.key === 'copied') return `${copiedFrom(who, t)} · ${keepTogether(time)}`
     const name =
       who.kind === 'you' ? t('preview.revision.rail.byYou') : who.kind === 'name' ? who.name : t('preview.revision.rail.bySomeone')
     return t('preview.revision.rail.act', {
       act: t(`lifecycle.versions.${key}`),
-      name: keepTogether(`${name} · ${formatDate(act.when, locale)}`),
+      name: keepTogether(`${name} · ${time}`),
     })
   }
   const uploadedOn = (when: string | null): string[] =>
@@ -277,8 +303,8 @@ export function DocumentRevisions({
   const firstChangeKey = rows.find((row) => rowChange(row, changeSummary) !== null)?.key ?? null
 
   const showTimeline = rows.length > 1 || rows.some((row) => rowHasContent(row, changeSummary !== null))
-  const offersApprove =
-    viewer !== undefined && listing !== null && availableLifecycleGestures(newest, lifecycle, viewer).includes('approve')
+  const decisions = viewer !== undefined && listing !== null ? availableLifecycleGestures(newest, lifecycle, viewer).filter((gesture) => gesture !== 'archive') : []
+  const offersApprove = decisions.includes('approve')
 
   const textComparisonRow = (row: TimelineRow) =>
     textComparison?.rowKey === row.key ? <TextComparisonView comparison={textComparison} /> : null
@@ -301,7 +327,7 @@ export function DocumentRevisions({
         attr: 'document-version-download',
       })
     }
-    if (row.predecessor && predecessorNumber !== null && openable && row.predecessor.bytesReadable !== false) {
+    if (!isIfcFilename(file.filename) && row.predecessor && predecessorNumber !== null && openable && row.predecessor.bytesReadable !== false) {
       const predecessor = row.predecessor
       menu.push({
         type: 'item',
@@ -313,7 +339,7 @@ export function DocumentRevisions({
         attr: 'revision-text-compare',
       })
     }
-    if (canManage && !row.current && (version.state === 'published' || version.state === 'superseded')) {
+    if (canManage && !row.current && !version.copiedAt && (version.state === 'published' || version.state === 'superseded')) {
       menu.push({
         type: 'item',
         id: 'restore',
@@ -328,15 +354,19 @@ export function DocumentRevisions({
       <RevisionTimelineRow
         key={row.key}
         label={numberLabel(row.number)}
-        tag={row.newest ? ownTag : null}
+        tag={row.newest && !version.copiedAt ? ownTag : null}
         marker={row.current ? t('preview.revision.current') : null}
         badge={
           !row.newest && NOTABLE_ROW_STATES.has(version.state) ? (
-            <DocumentVersionStateBadge versionState={version.state} always className="bg-background" />
+            <DocumentVersionStateBadge
+              subject={file.modelCopy ? { modelCopy: file.modelCopy, decided: decidedOf(version.state) } : { modelCopy: null, versionState: version.state }}
+              always
+              className="bg-background"
+            />
           ) : null
         }
         newest={index === 0}
-        acts={acts.map(actLine)}
+        acts={acts.map((act) => actLine(act, version))}
         comment={version.reviewComment}
         changeCaption={change ? changeCaption : null}
         change={change}
@@ -346,16 +376,14 @@ export function DocumentRevisions({
         dataset={{ kind: 'version', version: String(version.versionNumber), state: version.state, number: String(row.number) }}
         action={
           row.current || !openable ? null : (
-            <RowAction asChild>
-              <a
-                href={everArrived ? versionFileUrl(file.id, version.id) : versionContentUrl(file.id, version.id)}
-                target="_blank"
-                rel="noreferrer"
-                data-testid="revision-version-open"
-              >
-                {t('preview.revision.versions.open')}
-              </a>
-            </RowAction>
+            <VersionOpenAction
+              file={file}
+              versionId={version.id}
+              hasFile={everArrived}
+              label={t('preview.revision.versions.open')}
+              name={numberLabel(row.number)}
+              origin={actLine(latestAct(version), version)}
+            />
           )
         }
         menu={menu}
@@ -481,7 +509,7 @@ export function DocumentRevisions({
     return renderLinkedRow(row, index)
   }
 
-  const headerAct = !showTimeline && newest ? actLine(latestAct(newest)) : null
+  const headerAct = !showTimeline && newest ? actLine(latestAct(newest), newest) : null
 
   return (
     <Collapsible
@@ -504,7 +532,7 @@ export function DocumentRevisions({
           <CollapsibleTrigger asChild>
             <button data-attr="document-revisions-toggle"
               type="button"
-              className="touch-target duration-snap hover:text-foreground focus-visible:ring-ring flex min-h-5 w-full items-center gap-1.5 text-left tracking-[inherit] transition-colors ease-out outline-none [text-transform:inherit] focus-visible:ring-2 focus-visible:ring-offset-1 motion-reduce:transition-none"
+              className="touch-target duration-snap hover:text-foreground focus-visible:ring-ring flex min-h-5 w-full items-center gap-1.5 text-left tracking-[inherit] transition-colors ease-out [text-transform:inherit] focus-visible:ring-2 focus-visible:ring-offset-1 motion-reduce:transition-none"
               data-testid="document-revisions-toggle"
             >
               <History className="size-3.5 shrink-0" aria-hidden />
@@ -523,11 +551,8 @@ export function DocumentRevisions({
 
         {/* ONE region, divided by what each part asks: where the document
             stands, the decision, the agent's suggestion, the history, and the
-            one-way door. They used to run together as one undivided column
-            that widened into a card only while something was asked, so the
-            section changed material, and width, under the reader's eye.
-            Attention is now the group's stronger edge, and the decision's
-            own primary button. */}
+            one-way door. Attention is the group's stronger edge and the
+            decision's own primary button. */}
         <InspectorGroup
           className={cn(
             '[&>*+*]:border-border/60 [&>*+*]:border-t',
@@ -537,24 +562,23 @@ export function DocumentRevisions({
         {/* Outside the content, on purpose: this is what the section says when
             it is shut, and it is the reason somebody opens it. */}
         <div className="p-3">
-          <RevisionHeader standing={standing} person={person} headerAct={headerAct} />
+          <RevisionHeader standing={standing} modelCopy={file.modelCopy ?? null} person={person} headerAct={headerAct} />
         </div>
 
         {/* `empty:hidden`: open with nothing to say (no viewer, no suggestion,
             a lone Fassung) it would still take the group's hairline above it
             and draw a second rule along the group's foot. */}
         <CollapsibleContent className="[&>*+*]:border-border/60 [&>*+*]:border-t empty:hidden">
-          {viewer !== undefined && listing !== null && newest !== null && (
+          {viewer !== undefined && newest !== null && (decisions.length > 0 || newest.behind) && (
             <div className="space-y-1.5 p-3">
               <DocumentReviewControls
                 version={newest}
                 lifecycle={lifecycle}
                 viewer={viewer}
                 pending={pending}
-                onAct={(gesture, options) => void act(gesture, options)}
+                onAct={act}
                 reviewers={reviewers}
                 revisionNumber={standing.number ?? undefined}
-                publishBare
                 openMarks={openMarks}
                 actingName={viewer.userId ? (assigneeNames.get(viewer.userId) ?? listedNames.get(viewer.userId) ?? null) : null}
               />
@@ -603,12 +627,9 @@ export function DocumentRevisions({
               confirm says everything it does before it does it. */}
           {viewer !== undefined && listing !== null && canArchiveDocument(listing.lifecycle, viewer) && (
             <div className="px-3 py-1.5">
-            {/* The group's hairline is the divider here, so the action's own
-                top rule (`border-t`, for where it stands alone) is taken off. */}
             <DocumentArchiveAction
-              compact
-              className="border-t-0 pt-0"
-              filename={file.filename}
+              filename={isPage ? documentTitle(file) : file.filename}
+              isPage={isPage}
               pending={pending === 'archive'}
               onArchive={() => void act('archive')}
             />

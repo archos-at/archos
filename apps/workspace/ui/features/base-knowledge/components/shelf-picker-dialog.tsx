@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState, type JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 import { listShelfCandidates, type ShelfCandidate } from '@/adapters/api/base-knowledge-client'
 import { Button } from '@/components/ui/button'
 import {
@@ -20,14 +20,12 @@ import { useDebouncedValue } from '@/hooks/use-debounced-value'
 interface ShelfPickerDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  recorded: ReadonlySet<string>
   onPick: (documentId: string) => Promise<void>
 }
 
 export function ShelfPickerDialog({
   open,
   onOpenChange,
-  recorded,
   onPick,
 }: ShelfPickerDialogProps): JSX.Element {
   const t = useTranslations(baseKnowledgeCopy)
@@ -50,15 +48,11 @@ export function ShelfPickerDialog({
     }
   }, [open, query, attempt])
 
-  const shown = useMemo(
-    () => (candidates ?? []).filter((candidate) => !recorded.has(candidate.id)).slice(0, 50),
-    [candidates, recorded],
-  )
-
   const take = async (candidate: ShelfCandidate) => {
     setBusy(candidate.id)
     try {
       await onPick(candidate.id)
+      setCandidates((current) => current?.filter(({ id }) => id !== candidate.id) ?? null)
       onOpenChange(false)
     } finally {
       setBusy(null)
@@ -83,14 +77,14 @@ export function ShelfPickerDialog({
           <LoadError title={t('shelfPicker.loadError')} onRetry={() => setAttempt((n) => n + 1)} />
         ) : candidates === null ? (
           <Skeleton className="h-24 w-full" />
-        ) : shown.length === 0 ? (
+        ) : candidates.length === 0 ? (
           <p className="text-muted-foreground text-sm">{t('shelfPicker.none')}</p>
         ) : (
           <ul
             className="max-h-80 divide-y overflow-y-auto"
             data-testid="base-knowledge-shelf-candidates"
           >
-            {shown.map((candidate) => (
+            {candidates.slice(0, 50).map((candidate) => (
               <li key={candidate.id} className="flex items-center justify-between gap-3 py-2">
                 <span className="min-w-0 truncate text-sm">{candidate.name}</span>
                 <Button

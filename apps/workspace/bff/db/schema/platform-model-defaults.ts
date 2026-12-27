@@ -12,4 +12,3 @@ export const platformModelDefaults = pgTable('platform_model_defaults', {
 })
 
 export type PlatformModelDefault = typeof platformModelDefaults.$inferSelect
-export type NewPlatformModelDefault = typeof platformModelDefaults.$inferInsert

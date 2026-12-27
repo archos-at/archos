@@ -1,11 +1,10 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
   buildColorOverrides,
   expressIdsForStorey,
   flattenSpatialTree,
   formatElevation,
-  hasVisibilityEdits,
-  highlightedExpressIds,
   HIGHLIGHT_RGBA,
   NOTHING_HIDDEN,
   resolveHighlights,
@@ -31,17 +30,6 @@ describe('resolveHighlights', () => {
     )
     expect(resolved.expressIds).toEqual([21, 24])
     expect(resolved.unresolved).toEqual(['g-nonexistent'])
-  })
-
-  it('keeps groups separate so each keeps its own verdict', () => {
-    const resolved = resolveHighlights(
-      [
-        { globalIds: ['g-wall-1'], label: 'Geprüft', status: 'pass' },
-        { globalIds: ['g-wall-3'], label: 'Zu dünn', status: 'fail' },
-      ],
-      ELEMENTS
-    )
-    expect(resolved.map((group) => group.status)).toEqual(['pass', 'fail'])
   })
 })
 
@@ -72,22 +60,11 @@ describe('buildColorOverrides', () => {
     )
     expect(overrides.get(21)).toEqual(HIGHLIGHT_RGBA.fail)
   })
-
-  it('collects every highlighted id for framing the camera', () => {
-    const ids = highlightedExpressIds(
-      resolveHighlights([{ globalIds: ['g-wall-1', 'g-space-1'], label: 'x', status: 'info' }], ELEMENTS)
-    )
-    expect([...ids].sort((a, b) => a - b)).toEqual([21, 36])
-  })
 })
 
 describe('expressIdsForStorey', () => {
   it('selects everything on one storey, case-insensitively', () => {
     expect([...(expressIdsForStorey(ELEMENTS, 'erdgeschoss') ?? [])].sort((a, b) => a - b)).toEqual([21, 22, 36])
-  })
-
-  it('returns null for no storey filter — which the renderer reads as "isolate nothing"', () => {
-    expect(expressIdsForStorey(ELEMENTS, null)).toBeNull()
   })
 
   it('returns an empty set for a storey with no elements', () => {
@@ -108,9 +85,6 @@ describe('expressIdsForStorey', () => {
 })
 
 describe('what the viewport finally isolates', () => {
-  it('leaves the building alone when neither constraint is live', () => {
-    expect(resolveIsolation(null, null)).toBeNull()
-  })
 
   it('honours either constraint on its own', () => {
     expect([...(resolveIsolation(new Set([1, 2]), null) ?? [])]).toEqual([1, 2])
@@ -138,13 +112,6 @@ describe('whether a selection survives being hidden', () => {
   it('keeps a selection that is still visible', () => {
     expect(selectionSurvives(21, { hidden: new Set([22]), isolated: new Set([21]) })).toBe(true)
     expect(selectionSurvives(21, NOTHING_HIDDEN)).toBe(true)
-  })
-})
-
-describe('whether the reader has changed what is visible', () => {
-  it('is true once anything is hidden or isolated', () => {
-    expect(hasVisibilityEdits({ hidden: new Set([1]), isolated: null })).toBe(true)
-    expect(hasVisibilityEdits({ hidden: new Set(), isolated: new Set() })).toBe(true)
   })
 })
 

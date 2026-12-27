@@ -1,0 +1,8 @@
+#!/bin/sh
+root="$(git rev-parse --show-toplevel)"
+for prek in "$root/.venv/bin/prek" "$root/.venv/Scripts/prek.exe"; do
+  [ -L "$root/.venv" ] && break
+  [ -x "$prek" ] && exec "$prek" run --stage pre-commit
+done
+echo "pre-commit: $root has no .venv of its own (a git worktree starts without one, and a link to another checkout's runs that checkout's code). Nothing was committed. Fix: task setup" >&2
+exit 1

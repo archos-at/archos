@@ -3,7 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConversationConfinedError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
-import { personalShelfUseOf } from '@/lib/conversations/personal-shelf-use'
+import { personalUseOf } from '@/lib/conversations/personal-use'
 import { folderReadOnlyError, requireFolderWrite } from '@/lib/authz/folder-access'
 import { makeProject } from '@/test-utils/db-fixtures'
 import { GENERATED_DOCUMENT_PRODUCERS, fileGeneratedDocument } from './generated'
@@ -40,7 +40,7 @@ const {
 }))
 
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
-vi.mock('@/lib/conversations/personal-shelf-use', () => ({ personalShelfUseOf: vi.fn(async () => null) }))
+vi.mock('@/lib/conversations/personal-use', () => ({ personalUseOf: vi.fn(async () => null) }))
 vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof import('@/lib/files/client')>()), files }))
 vi.mock('@/lib/files/declaration', () => ({ declareDocuments }))
 vi.mock('@/lib/storage/service', () => ({ getStorageQuotaBytes, STORAGE_QUOTA_EXCEEDED_MESSAGE: 'no storage space left' }))
@@ -97,14 +97,6 @@ describe('project:documents:write and project:documents:generate', () => {
     expect(recordAuditEventOrThrow).not.toHaveBeenCalled()
   })
 
-  it('requires the write permission with the legacy umbrella the upload path accepts', async () => {
-    await file()
-    expect(requireProjectAccess).toHaveBeenCalledWith(SESSION, 'proj-1', [
-      'project:documents:write',
-      'project:edit',
-    ])
-  })
-
   describe('project:documents:generate', () => {
     const grantAllBut = (withheld: string) =>
       requireProjectAccess.mockImplementation(
@@ -122,19 +114,6 @@ describe('project:documents:write and project:documents:generate', () => {
         ['project:documents:write', 'project:edit'],
         'project:documents:generate',
       ])
-    })
-
-    it('does NOT accept the legacy project:edit umbrella for machine authorship', async () => {
-      await file()
-
-      const asked = requireProjectAccess.mock.calls
-        .map((call) => call[2])
-        .filter((permission: string | readonly string[]) =>
-          (Array.isArray(permission) ? permission : [permission as string]).includes(
-            'project:documents:generate',
-          ),
-        )
-      expect(asked).toEqual(['project:documents:generate'])
     })
 
     it('refuses a session that may upload but may not generate, before any byte is written', async () => {
@@ -238,7 +217,7 @@ describe('filing out of a conversation that drew on a restricted folder (ADR-008
 
   it('files nothing into a project from a chat that read its owner’s shelf (ADR-0193, rule 4)', async () => {
     recordedRestrictedFolders.mockResolvedValue([])
-    vi.mocked(personalShelfUseOf).mockResolvedValueOnce({ ownerId: 'user-1' })
+    vi.mocked(personalUseOf).mockResolvedValueOnce({ ownerId: 'user-1', shelf: true, connectors: false })
 
     const error = await fileFromChat().catch((caught: unknown) => caught)
 

@@ -87,8 +87,6 @@ def _gate(facts: TurnFacts) -> GateDecision:
 def _reflection_gate(facts: TurnFacts) -> GateDecision:
     if facts.temporary:
         return GateDecision.skip("temporary_conversation")
-    if facts.run_id:
-        return GateDecision.skip("commissioned_run")
     if not facts.project_id:
         return GateDecision.skip("no_project")
     text = (facts.answer or "").strip()

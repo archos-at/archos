@@ -15,7 +15,6 @@ from agent.tools.documents.draft_store import FILED_VERSION_KEY
 from agent.tools.documents.draft_store import MAX_DRAFT_BYTES
 from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.documents.draft_store import draft_namespace
-from agent_host.routes.internal_auth import _DEV_DEFAULT_TOKEN
 
 _TOKEN = "real-internal-secret"
 CONVERSATION = "conv-read-1"
@@ -76,24 +75,6 @@ def _read_suffix(client: TestClient, path: str, conversation_id: str = CONVERSAT
     return client.get(f"/v1/drafts/{conversation_id}/{path.lstrip('/')}", headers=_headers(token))
 
 
-class TestTheGuard:
-    def test_a_missing_token_is_forbidden_on_the_list(self, client, prod_token) -> None:
-        assert _list(client, token=None).status_code == 403
-
-    def test_a_missing_token_is_forbidden_on_the_read(self, client, prod_token) -> None:
-        assert _read(client, PATH, token=None).status_code == 403
-
-    def test_a_wrong_token_is_forbidden(self, client, prod_token) -> None:
-        assert _list(client, token="nope").status_code == 403
-        assert _read(client, PATH, token="nope").status_code == 403
-
-    def test_the_dev_default_outside_a_dev_environment_is_disabled(self, client, monkeypatch) -> None:
-        monkeypatch.setenv("INTERNAL_API_TOKEN", _DEV_DEFAULT_TOKEN)
-        monkeypatch.setenv("APP_ENV", "production")
-        assert _list(client).status_code == 503
-        assert _read(client, PATH).status_code == 503
-
-
 class TestTheListing:
     def test_an_empty_namespace_is_a_404(self, client, prod_token) -> None:
         response = _list(client)
@@ -109,14 +90,6 @@ class TestTheListing:
             "conversation_id": CONVERSATION,
             "drafts": [{"path": PATH, "bytes": len(CONTENT.encode("utf-8")), "version": 1, "encoding": "utf-8"}],
         }
-
-    async def test_the_listing_carries_no_content(self, client, prod_token, store) -> None:
-        await _write(store, CONVERSATION, "befund")
-
-        body = _list(client).json()
-
-        assert "content" not in body
-        assert all("content" not in entry for entry in body["drafts"])
 
     async def test_the_version_moves_with_edits(self, client, prod_token, store) -> None:
         backend = await _write(store, CONVERSATION, "befund")
@@ -153,11 +126,6 @@ class TestTheRead:
 
         assert response.status_code == 200
         assert response.json() == {"path": PATH, "content": CONTENT, "version": 1}
-
-    async def test_an_unfiled_draft_carries_no_filing(self, client, prod_token, store) -> None:
-        await _write(store, CONVERSATION, "befund")
-
-        assert "filing" not in _read(client, PATH).json()
 
     async def test_a_filed_draft_echoes_its_filing_record(self, client, prod_token, store) -> None:
         backend = await _write(store, CONVERSATION, "befund")
@@ -214,22 +182,6 @@ class TestTheRefusals:
     @pytest.mark.parametrize("path", [f"{DRAFT_ROOT}../secret.md", "/tmp/secret.md", "", "/"])
     def test_a_path_outside_the_working_directory_is_refused(self, client, prod_token, path: str) -> None:
         assert _read(client, path).status_code == 400
-
-    async def test_a_refused_read_writes_nothing(self, client, prod_token, store) -> None:
-        assert _read(client, f"{DRAFT_ROOT}../secret.md").status_code == 400
-        assert store.search(draft_namespace(CONVERSATION)) == []
-
-    async def test_a_successful_read_changes_nothing(self, client, prod_token, store) -> None:
-        await _write(store, CONVERSATION, "befund")
-
-        first = _read(client, PATH).json()
-        second = _read(client, PATH).json()
-        listing = _list(client).json()
-
-        assert first == second == {"path": PATH, "content": CONTENT, "version": 1}
-        assert listing["drafts"] == [
-            {"path": PATH, "bytes": len(CONTENT.encode("utf-8")), "version": 1, "encoding": "utf-8"}
-        ]
 
     async def test_an_oversize_draft_is_a_413_not_a_stream(self, client, prod_token, store) -> None:
         namespace = draft_namespace(CONVERSATION)

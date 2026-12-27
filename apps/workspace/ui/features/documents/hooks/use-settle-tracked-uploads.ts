@@ -58,12 +58,16 @@ export function useSettleTrackedUploads(
     const { batch, next } = nextStatusBatch(ids, offset.current)
     offset.current = next
     const reads = await readDocumentStatuses(batch, { fetcher })
-    const { trackedFiles, updateTrackedFile } = useDocumentsStore.getState()
+    const { trackedFiles, updateTrackedFile, dismissTrackedFiles } = useDocumentsStore.getState()
     for (const upload of rows) {
       const read = reads.get(upload.serverFileId ?? '')
-      if (read?.kind !== 'row') continue
+      if (!read) continue
       const current = trackedFiles.find((f) => f.id === upload.id)
       if (!current || !isReadingOnServer(current)) continue
+      if (read.kind === 'gone') {
+        dismissTrackedFiles([upload.id])
+        continue
+      }
       const patch =
         trackedPatchFromStatus(read.fields.status, read.fields.errorMessage, read.fields.quarantine) ??
         inFlightPatch(current, read.fields.inFlight)

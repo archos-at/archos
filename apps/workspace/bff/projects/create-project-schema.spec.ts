@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import type { GeocodeResult } from '@/lib/geocoding/types'
 import { createProjectSchema, isAgentSetup } from './create-project-schema'
 import { LEGACY_AGENT_SETUP } from './legacy-project-setup'
+import { renameProjectSchema } from './project-wire'
 
 const location: GeocodeResult = {
   label: 'Hauptstraße 12, 1010 Wien',
@@ -30,15 +31,10 @@ describe('createProjectSchema', () => {
     expect(isAgentSetup(undefined)).toBe(false)
   })
 
-  it('still reads `bundesland` from a tab that has not reloaded (remove after one release)', () => {
-    expect(createProjectSchema.parse({ name: 'Haus', bundesland: 'tirol' })).toEqual({
-      name: 'Haus',
-      setup: 'agent',
-      federalState: 'tyrol',
-    })
-    expect(createProjectSchema.parse({ name: 'Haus', bundesland: 'tirol', federalState: 'vienna' })).toMatchObject({
-      federalState: 'vienna',
-    })
+  it('refuses a name of spaces only, and does not count the spaces around one', () => {
+    expect(createProjectSchema.safeParse({ name: '   ' }).success).toBe(false)
+    expect(renameProjectSchema.safeParse({ name: '   ' }).success).toBe(false)
+    expect(renameProjectSchema.parse({ name: ` ${'a'.repeat(255)} ` })).toEqual({ name: 'a'.repeat(255) })
   })
 
   it('refuses an unknown setup, a location outside Austria, an unknown Bundesland and stray fields', () => {

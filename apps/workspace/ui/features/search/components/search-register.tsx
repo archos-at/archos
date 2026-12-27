@@ -21,7 +21,8 @@ import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { documentReadFamily } from '@/lib/documents/document-status'
-import type { DocumentHit } from '@/lib/search/search-wire'
+import { REGISTER_COLUMNS, type RegisterColumn } from '@/lib/search/saved-search-wire'
+import type { DocumentHit, SearchShelf } from '@/lib/search/search-wire'
 import { useSearchLabels } from '../hooks/use-search-labels'
 import { documentHitHref } from '../lib/search-hrefs'
 import { useSearchReturn } from '../hooks/use-search-return'
@@ -30,11 +31,9 @@ import {
   columnSortState,
   effectiveSort,
   FIXED_REGISTER_COLUMN,
-  REGISTER_COLUMNS,
   sortByColumn,
   toggleRegisterColumn,
   visibleRegisterColumns,
-  type RegisterColumn,
 } from '../lib/search-sort'
 import { compactFilters, type SearchUrlState } from '../lib/search-url'
 import { titleSpan } from '../lib/register-cells'
@@ -60,10 +59,12 @@ import {
   RegisterTitle,
   HitBadge,
   ShelfMark,
-  SupersededMark,
+  RevisionMark,
 } from './search-atoms'
 
 const NUMERIC: ReadonlySet<RegisterColumn> = new Set(['pages'])
+
+const SHELF_LABELS = { office_shelf: 'where.officeShelf', personal: 'where.personalShelf' } satisfies Record<Exclude<SearchShelf, 'project'>, string>
 
 const SETTING: Readonly<Record<RegisterColumn, Exclude<CellSetting, 'header'>>> = {
   planNumber: 'code',
@@ -81,6 +82,10 @@ const SETTING: Readonly<Record<RegisterColumn, Exclude<CellSetting, 'header'>>> 
 }
 
 const SUPERSEDED_REM = 5.5
+const NEWEST_REM = 13
+
+const revisionMarkRem = (hits: readonly DocumentHit[]): number =>
+  hits.some((hit) => hit.newest && !hit.superseded) ? NEWEST_REM : hits.some((hit) => hit.superseded) ? SUPERSEDED_REM : 0
 
 function useColumnFits(columns: readonly RegisterColumn[], hits: readonly DocumentHit[]): ColumnFit[] {
   const t = useTranslations(searchCopy)
@@ -102,7 +107,7 @@ function useColumnFits(columns: readonly RegisterColumn[], hits: readonly Docume
       case 'author':
         return hit.author ? withoutLegalForm(hit.author) : null
       case 'project':
-        return hit.shelf === 'office_shelf' ? t('where.officeShelf') : hit.projectName
+        return hit.shelf === 'project' ? hit.projectName : t(SHELF_LABELS[hit.shelf])
       case 'folder':
         return hit.folderName
       case 'uploaded':
@@ -118,7 +123,7 @@ function useColumnFits(columns: readonly RegisterColumn[], hits: readonly Docume
     const min = headerRem(t(`register.columns.${column}`))
     if (column !== 'title') return { min, want: valuesRem(hits.map((hit) => text(column, hit)), SETTING[column]) }
     const want = valuesRem(ownColumn.map((hit) => text(column, hit)), SETTING[column])
-    return { min, want: want + (ownColumn.some((hit) => hit.superseded) ? SUPERSEDED_REM : 0), rest: true }
+    return { min, want: want + (revisionMarkRem(ownColumn)), rest: true }
   })
 }
 
@@ -342,7 +347,7 @@ function RegisterLine({ hit, columns, active, id, marked }: LineProps): JSX.Elem
       case 'title':
         return (
           <RegisterCell key={column} kind="strong" title={hit.title ?? hit.name} span={span}>
-            <RegisterTitle mark={hit.superseded ? <SupersededMark /> : null}>
+            <RegisterTitle mark={hit.superseded || hit.newest ? <RevisionMark hit={hit} /> : null}>
               <RegisterLink href={documentHitHref(hit, from)}>{hit.title ?? hit.name}</RegisterLink>
             </RegisterTitle>
           </RegisterCell>
@@ -356,8 +361,8 @@ function RegisterLine({ hit, columns, active, id, marked }: LineProps): JSX.Elem
       case 'project':
         return (
           <RegisterCell key={column} kind="mark">
-            {hit.shelf === 'office_shelf' ? (
-              <ShelfMark shelf="office_shelf" label={t('where.officeShelf')} />
+            {hit.shelf !== 'project' ? (
+              <ShelfMark shelf={hit.shelf} label={t(SHELF_LABELS[hit.shelf])} />
             ) : hit.projectName ? (
               <ShelfMark shelf="project" label={hit.projectName} />
             ) : null}
@@ -427,13 +432,13 @@ function RegisterStackLine({ hit, columns, active, id, marked }: LineProps): JSX
       title={hit.title ?? hit.name}
       meta={columns.map(meta)}
       where={
-        !shown.has('project') ? undefined : hit.shelf === 'office_shelf' ? (
-          <ShelfMark shelf="office_shelf" label={t('where.officeShelf')} wrap />
+        !shown.has('project') ? undefined : hit.shelf !== 'project' ? (
+          <ShelfMark shelf={hit.shelf} label={t(SHELF_LABELS[hit.shelf])} wrap />
         ) : hit.projectName ? (
           <ShelfMark shelf="project" label={hit.projectName} wrap />
         ) : undefined
       }
-      aside={hit.superseded ? <SupersededMark /> : shown.has('status') && exception ? <HitBadge>{exception}</HitBadge> : undefined}
+      aside={hit.superseded || hit.newest ? <RevisionMark hit={hit} /> : shown.has('status') && exception ? <HitBadge>{exception}</HitBadge> : undefined}
       active={active}
       testId={marked ? `search-register-row-${hit.id}` : undefined}
       actions={menus ? <DocumentHitMenu hit={hit} /> : undefined}

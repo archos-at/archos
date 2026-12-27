@@ -21,8 +21,7 @@
  * against the real migration chain, through the restricted runtime role, like
  * the rest of the BIM SQL suite (ADR-0041, `task db:test:rls`).
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/bim/model-shelf.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/bim/model-shelf.integration.spec.ts
  */
 
 import { sql } from 'drizzle-orm'
@@ -56,6 +55,7 @@ describe.skipIf(!url)('listBimModels shelf scoping', () => {
   }
   let PROJECT: string
   let OTHER_PROJECT: string
+  let REVISED_PROJECT: string
 
   beforeAll(async () => {
     vi.stubEnv('APP_DATABASE_URL', url)
@@ -158,6 +158,33 @@ describe.skipIf(!url)('listBimModels shelf scoping', () => {
       }),
       null
     )
+
+    REVISED_PROJECT = await seedProject('haus-c')
+    const seedRevision = async (filename: string, cameIn: string, lastRead: string): Promise<string> => {
+      const documentId = await seedDocument({ filename, scope: 'project', projectId: REVISED_PROJECT, conversationId: null })
+      const modelId = await seedModel(documentId, REVISED_PROJECT)
+      await withPlatformAccess('date a revision', async () => {
+        await db.execute(sql`UPDATE documents SET created_at = ${cameIn}::timestamptz WHERE id = ${documentId}::uuid`)
+        await db.execute(sql`UPDATE bim_models SET updated_at = ${lastRead}::timestamptz WHERE id = ${modelId}::uuid`)
+      })
+      return documentId
+    }
+    await seedRevision('haus_v1.ifc', '2026-01-01T09:00:00Z', '2026-06-01T09:00:00Z')
+    await seedRevision('haus_v2.ifc', '2026-02-01T09:00:00Z', '2026-02-01T09:05:00Z')
+    const replaced = await seedRevision('halle.ifc', '2025-12-01T09:00:00Z', '2026-03-01T09:05:00Z')
+    await withPlatformAccess('replace a file', () =>
+      db.execute(sql`
+        WITH version AS (
+          INSERT INTO document_versions
+            (organization_id, document_id, project_id, version_number, state, origin, file_id, created_by, created_at)
+          VALUES
+            (${ORG}, ${replaced}::uuid, ${REVISED_PROJECT}::uuid, 2, 'published', 'upload', gen_random_uuid(), 'seed',
+             '2026-03-01T09:00:00Z')
+          RETURNING id, document_id
+        )
+        UPDATE documents SET published_version_id = version.id FROM version WHERE documents.id = version.document_id
+      `)
+    )
   }, 60_000)
 
   afterAll(async () => {
@@ -182,6 +209,16 @@ describe.skipIf(!url)('listBimModels shelf scoping', () => {
     const listed = await listBimModels(ORG, { projectId: null, includeOfficeShelf: true, reader: REVIEWER_READER })
 
     expect(listed.map((model) => model.id)).toEqual([models.officeShelf])
+  })
+
+  it('lists by when a file came in, whichever model was read last', async () => {
+    const listed = await listBimModels(ORG, { projectId: REVISED_PROJECT, reader: REVIEWER_READER })
+
+    expect(listed.map((model) => [model.filename, model.arrivedAt])).toEqual([
+      ['halle.ifc', new Date('2026-03-01T09:00:00Z')],
+      ['haus_v2.ifc', new Date('2026-02-01T09:00:00Z')],
+      ['haus_v1.ifc', new Date('2026-01-01T09:00:00Z')],
+    ])
   })
 
   it('keeps a project’s own scoping exact when the Archiv is not included', async () => {

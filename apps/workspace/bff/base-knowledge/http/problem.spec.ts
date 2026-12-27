@@ -1,5 +1,6 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { ConflictError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
+import { ConflictError, NotFoundError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
 import { PROBLEM_CONTENT_TYPE, asProblem, toProblem } from './problem'
 
 describe('a refusal as a problem', () => {
@@ -26,5 +27,10 @@ describe('a refusal as a problem', () => {
     expect(await response.json()).toMatchObject({ status: 404, code: 'NOT_FOUND' })
     expect(await asProblem(async () => ({ ok: true }))).toEqual({ ok: true })
     await expect(asProblem(async () => { throw new Error('boom') })).rejects.toThrow('boom')
+  })
+
+  it('leaves a failure behind the app to the route, which logs and reports it', async () => {
+    const unreachable = new UpstreamError('Knowledge backend unreachable')
+    await expect(asProblem(async () => { throw unreachable })).rejects.toBe(unreachable)
   })
 })

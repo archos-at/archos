@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0271: one live document per (organization, collection, filename) again, as 0246 defined it.
 
 DO $$

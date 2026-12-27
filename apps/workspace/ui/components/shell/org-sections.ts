@@ -14,7 +14,7 @@ export const PERSONAL_SHELF_PATH = '/app/personal-shelf'
 
 export type RailMode = 'personal' | 'project'
 
-const under = (pathname: string, base: string): boolean => pathname === base || pathname.startsWith(`${base}/`)
+export const under = (pathname: string, base: string): boolean => pathname === base || pathname.startsWith(`${base}/`)
 
 export function railModeOf(pathname: string): RailMode | null {
   const path = pathname.split('?')[0]

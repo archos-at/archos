@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { elementName, modelMenuEntries, readableElementName, type ModelMenuActions, type ModelMenuState } from './model-menu'

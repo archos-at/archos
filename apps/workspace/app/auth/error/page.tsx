@@ -15,7 +15,7 @@ import { errorsCopy } from '@/i18n/namespaces/errors'
 const ErrorContent = (): ReactNode => {
   const router = useRouter()
   const { authRequired } = useAppConfig()
-  const { signIn } = useAuth()
+  const { signIn, isAuthenticated } = useAuth()
   const searchParams = useSearchParams()
   const t = useTranslations(errorsCopy)
   const error = searchParams?.get('error') || 'Default'
@@ -29,7 +29,13 @@ const ErrorContent = (): ReactNode => {
     }
   }, [authRequired, router])
 
-  if (!authRequired) {
+  const signedInSince = error === 'SessionExpired' && isAuthenticated
+
+  useEffect(() => {
+    if (signedInSince) router.replace('/app')
+  }, [signedInSince, router])
+
+  if (!authRequired || signedInSince) {
     return (
       <div className="flex items-center justify-center py-8">
         <Spinner size="default" label={t('auth.redirecting')} />

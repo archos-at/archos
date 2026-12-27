@@ -7,7 +7,6 @@ import type { DocumentRole } from '@/lib/project-profile/document-roles'
 export interface PromptRoleBinding {
   role: DocumentRole
   scopeInstanceId: string | null
-  confidence: 'declared' | 'suggested'
   filename: string
   displayName: string | null
 }
@@ -63,15 +62,7 @@ function renderSlot(slot: Slot, names: BuildingNames): string {
   const definition = documentRoleDefinition(slot.role)
   const head = `- ${definition.label}${scopeSuffix(slot.scopeInstanceId, names)}`
 
-  if (slot.bindings.length === 1) {
-    const only = slot.bindings[0]
-    const unconfirmed = only.confidence === 'suggested' ? ' [nicht bestätigt]' : ''
-    return `${head}: ${label(only)}${unconfirmed}`
-  }
-
-  const unconfirmed = slot.bindings.filter((binding) => binding.confidence === 'suggested').length
-  const suffix = unconfirmed > 0 ? `, ${unconfirmed} davon nicht bestätigt` : ''
-  return `${head}: ${slot.bindings.length} Dokumente${suffix}`
+  return `${head}: ${slot.bindings.length === 1 ? label(slot.bindings[0]) : `${slot.bindings.length} Dokumente`}`
 }
 
 export function missingSlots(

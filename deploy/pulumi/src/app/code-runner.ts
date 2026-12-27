@@ -6,7 +6,7 @@ import { commonLabels } from "../platform/namespaces";
 import { type RolloutProfile, gracefulShutdown, surgeRollout } from "../platform/rollout";
 import { installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
 import { hardenedContainerSecurityContext } from "../platform/security";
-import { SCALER_COOLDOWN_SECONDS, SCALER_POLLING_SECONDS } from "./keda-scaling";
+import { installResourceScaledObject } from "./keda-scaling";
 import { browserRendererEnv } from "./browser-renderer";
 import { CHAT_TIER } from "./tier-names";
 import { cpuUtilizationTarget, scaledCpuRequest } from "../config/cpu-requests";
@@ -35,11 +35,6 @@ export const CODE_RUNNER_ROLLOUT: RolloutProfile = {
   terminationGracePeriodSeconds: LONGEST_RUN_SECONDS + 20,
   endpointDrainSeconds: 5,
 };
-
-export const CODE_RUNNER_SCALE_BEHAVIOR = {
-  scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: "Percent", value: 100, periodSeconds: 30 }] },
-  scaleDown: { stabilizationWindowSeconds: 300, policies: [{ type: "Pods", value: 1, periodSeconds: 60 }] },
-} as const;
 
 export function codeRunnerUrl(): string {
   return `http://${CODE_RUNNER.name}:${CODE_RUNNER.port}`;
@@ -80,7 +75,7 @@ export function installCodeRunner(
         template: {
           metadata: { labels },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             automountServiceAccountToken: false,
             imagePullSecrets,
             terminationGracePeriodSeconds: shutdown.terminationGracePeriodSeconds,
@@ -144,27 +139,20 @@ export function installCodeRunnerScaling(
 ): k8s.apiextensions.CustomResource {
   const { name } = CODE_RUNNER;
   const { minReplicas, maxReplicas, cpuTargetPercent } = cfg.codeRunner;
-  return new k8s.apiextensions.CustomResource(
+  return installResourceScaledObject({
     name,
-    {
-      apiVersion: "keda.sh/v1alpha1",
-      kind: "ScaledObject",
-      metadata: { name, namespace, labels: commonLabels(name) },
-      spec: {
-        scaleTargetRef: { name: runner.deployment.metadata.name },
-        minReplicaCount: minReplicas,
-        maxReplicaCount: maxReplicas,
-        pollingInterval: SCALER_POLLING_SECONDS,
-        cooldownPeriod: SCALER_COOLDOWN_SECONDS,
-        advanced: { horizontalPodAutoscalerConfig: { behavior: CODE_RUNNER_SCALE_BEHAVIOR } },
-        // CPU only. workerd keeps a finished run's memory until the slot is recycled, and an idle
-        // pod already holds about 1.15 GiB (four slots with the Typst files), so a memory trigger
-        // reads every pod as busy and pins the autoscaler at maxReplicas (2026-11-20).
-        triggers: [
-          { type: "cpu", metricType: "Utilization", metadata: { value: String(cpuUtilizationTarget(cpuTargetPercent)) } },
-        ],
-      },
-    },
-    { provider, dependsOn: [runner.deployment, ...dependsOn] },
-  );
+    namespace,
+    provider,
+    labels: commonLabels(name),
+    deployment: runner.deployment,
+    minReplicas,
+    maxReplicas,
+    // CPU only. workerd keeps a finished run's memory until the slot is recycled, and an idle
+    // pod already holds about 1.15 GiB (four slots with the Typst files), so a memory trigger
+    // reads every pod as busy and pins the autoscaler at maxReplicas (2026-11-20).
+    triggers: [
+      { type: "cpu", metricType: "Utilization", metadata: { value: String(cpuUtilizationTarget(cpuTargetPercent)) } },
+    ],
+    dependsOn,
+  });
 }

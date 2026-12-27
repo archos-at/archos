@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { render, screen } from '@/test-utils'
 import { EMPTY_REVISION_LINKS, type RevisionLinks, type RevisionRef } from '@/lib/documents/revision-links'
 import type { FileItem } from '../file-types'
-import { RevisionCount, OlderRevisionBadge, isOlderRevisionEntry } from './revision-badge'
+import { RevisionCount, OlderRevisionBadge, UnconfirmedNewerBadge, isOlderRevisionEntry } from './revision-badge'
 
 const ref = (id: string): RevisionRef => ({ id, filename: `${id}.pdf` })
 
@@ -61,5 +61,26 @@ describe('OlderRevisionBadge', () => {
     const { container } = render(<OlderRevisionBadge file={doc(current(2))} />)
     expect(container).toBeEmptyDOMElement()
     expect(isOlderRevisionEntry(doc(current(2)))).toBe(false)
+  })
+})
+
+describe('UnconfirmedNewerBadge', () => {
+  const read = (standing: 'open' | 'unclear' | 'confirmed', overrides: Partial<RevisionLinks> = {}) =>
+    doc({ ...EMPTY_REVISION_LINKS, newest: { ...ref('c'), index: 'C', standing, steps: 2 }, ...overrides })
+
+  it('names the newer index that was read, and that nobody confirmed it', () => {
+    render(<UnconfirmedNewerBadge file={read('open')} />)
+    expect(screen.getByTestId('revision-badge')).toHaveTextContent('Newer revision: Index C')
+    expect(screen.getByTestId('revision-badge')).toHaveAttribute('title', expect.stringContaining('nobody has confirmed it'))
+  })
+
+  it('claims no newer index where what was read clashes', () => {
+    render(<UnconfirmedNewerBadge file={read('unclear')} />)
+    expect(screen.getByTestId('revision-badge')).toHaveTextContent(/^Revision unclear$/)
+  })
+
+  it('leaves a replaced document to its own badge', () => {
+    const { container } = render(<UnconfirmedNewerBadge file={read('confirmed', { supersededBy: ref('b') })} />)
+    expect(container).toBeEmptyDOMElement()
   })
 })
