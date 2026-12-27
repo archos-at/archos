@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-25
+improvements:
+  - >
+    A newly uploaded one-page plan in a project is now marked in the document list and on the plan when its file name ends
+    in another revision than its title block prints (a date or scale may follow). Comparing two versions says so once the
+    changes are marked, and what the title block prints stays the one that counts.

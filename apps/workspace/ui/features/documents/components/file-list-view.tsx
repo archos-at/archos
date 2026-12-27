@@ -31,6 +31,7 @@ import { FilingSuggestionSlot, useFilingHighlighted } from './filing-suggestion'
 import { HIGHLIGHT_OUTLINE_INSET } from '@/components/ui/highlight'
 import { ROW_REVEAL, TABLE_ROW_HAIRLINE } from '@/components/ui/row-hairline'
 import { FileName } from './file-name'
+import { FileNameIndexNote } from '@/features/documents/file-name-index-note'
 import { OpenMarksChip } from './open-marks-chip'
 import { BaseKnowledgeChip } from './base-knowledge-chip'
 import { RovingFocusContext, rovingKey, useRovingArea, useRovingItem } from '../hooks/use-roving-focus'
@@ -382,6 +383,7 @@ const FileListRowItem = memo(function FileListRowItem({
             </span>
             {file.modelCopy && <ModelCopyNote copy={file.modelCopy} />}
             {file.sourceDeletedAt && <SourceDeletedNote at={file.sourceDeletedAt} />}
+            <FileNameIndexNote inName={file.revisionFacts?.fileNameSaysIndex} titleBlock={indexCode} />
             {/* In a ranked result the second line is WHY this row is here: the snippet answers the query, and a
                 search result that hides it asks the reader to take the ranking on trust. */}
             {semantic && (file.snippet ?? '') !== '' && (

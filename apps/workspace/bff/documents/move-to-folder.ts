@@ -223,7 +223,7 @@ async function replaceWithMoved(
     import('@/lib/pages/working-copy'),
     import('@/lib/pages/service'),
   ])
-  const file = { name: holder.filename, type: document.contentType ?? UNKNOWN_CONTENT_TYPE }
+  const file = { name: holder.filename, type: document.contentType ?? UNKNOWN_CONTENT_TYPE, copyOf: { metadata: document.metadata } }
   await withNewestBytes(document, (bytes) =>
     uploadToShelf(session, shelf, { file: { ...file, ...bytes }, folderId: holder.folderId, onConflict: { replaces: holder.id } }, request),
   )

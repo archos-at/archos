@@ -11,6 +11,7 @@ import { recordAuditEvent } from '@/lib/audit/service'
 import { isFiledMail, isFiledUnread } from '@/shared/config/project-formats'
 import { declareDocuments } from '@/lib/files/declaration'
 import { MAIL_RELEASED_HASH_KEY } from '@/lib/files/state-mapping'
+import { deliveryOf } from './index-in-name'
 import { leftToTheSweep } from './stale-pending'
 import { admitDocument, copyFile, forgetFile, storeFile, type StoredFile } from '@/lib/storage/admission'
 import { publishShelfChanged } from './shelf-live'
@@ -58,6 +59,7 @@ export interface StoredSource {
   size: number
   fileId: string
   writtenBy?: DocumentSubmitActor
+  copyOf?: { metadata: unknown }
 }
 
 export type UploadSource = File | StoredSource
@@ -71,6 +73,7 @@ export interface ShelfUploadInput {
   mailRelease?: boolean
   uploadBatchId?: string | null
   revisionOf?: string | null
+  arrivedAs?: string
   priority?: UploadPriority
   documentType?: DocumentTypeTag
   mailThread?: MailThreadIngestFacts
@@ -160,6 +163,7 @@ interface PlaceUploadInput {
   folderId: string | null
   originPath: string | null
   file: UploadSource
+  arrivedAs: string | undefined
   metadata: Record<string, unknown> | null
   uploadBatchId: string | null
   revisionOfId: string | null
@@ -282,13 +286,21 @@ function placeUpload(session: AuthorizedSession, input: PlaceUploadInput, stored
   })
 }
 
+function rowMetadataOf(input: PlaceUploadInput, contentHash: string) {
+  const noted = { ...input.metadata, ...(input.mailReleased ? { [MAIL_RELEASED_HASH_KEY]: contentHash } : {}) }
+  const metadata = {
+    ...(Object.keys(noted).length > 0 && { ...noted, ingestContentHash: contentHash }),
+    ...deliveryOf(input.arrivedAs === undefined ? input.file : { name: input.arrivedAs }, contentHash),
+  }
+  return Object.keys(metadata).length > 0 ? metadata : null
+}
+
 async function writeRow(
   session: AuthorizedSession,
   input: PlaceUploadInput,
   stored: StoredFile,
   placed: { superseded: boolean; documentId: string; filename: string },
 ): Promise<void> {
-  const noted = { ...input.metadata, ...(input.mailReleased ? { [MAIL_RELEASED_HASH_KEY]: stored.contentHash } : {}) }
   const bytes = {
     fileId: stored.fileId,
     fileSize: stored.fileSize,
@@ -297,7 +309,7 @@ async function writeRow(
     folderId: input.folderId ?? null,
     createdBy: session.userId,
     uploadBatchId: input.uploadBatchId,
-    metadata: Object.keys(noted).length === 0 ? null : { ...noted, ingestContentHash: stored.contentHash },
+    metadata: rowMetadataOf(input, stored.contentHash),
   }
   if (placed.superseded) {
     await replaceDocumentFile(session.organizationId, placed.documentId, bytes)
@@ -366,6 +378,7 @@ async function prepareUpload(
     folderId,
     originPath,
     file,
+    arrivedAs: input.arrivedAs,
     metadata: filingChoice ? { [FILING_CHOICE_METADATA_KEY]: filingChoice } : null,
     uploadBatchId,
     revisionOfId: revision.revisionOf ? (input.revisionOf ?? null) : null,

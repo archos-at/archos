@@ -106,7 +106,7 @@ const conflict = {
 
 const stored = (documentId: string, filename: string) => ({ documentId, filename, status: 'uploaded' as const })
 
-const storedSource = (id: string, name: string) => ({ name, type: 'application/pdf', size: 2, fileId: `file_${id}`, writtenBy: 'human' })
+const storedSource = (id: string, name: string) => ({ name, type: 'application/pdf', size: 2, fileId: `file_${id}`, writtenBy: 'human', copyOf: { metadata: source(id).metadata } })
 
 describe('runCopyItemsSlice', () => {
   beforeEach(() => {

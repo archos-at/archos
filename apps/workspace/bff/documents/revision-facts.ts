@@ -5,6 +5,7 @@ export interface RevisionFacts {
   scale?: string
   title?: string
   page?: number
+  fileNameSaysIndex?: string
 }
 
 const MAX_TEXT_LENGTH = 80
