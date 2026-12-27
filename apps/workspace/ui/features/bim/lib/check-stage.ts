@@ -85,6 +85,9 @@ export function subjectFindings(subject: BimConfirmedReadings, missing: string):
 const valuesOf = (subjects: readonly BimConfirmedReadings[], ruleId: string | null): ReadonlyMap<string, string> =>
   new Map(subjects.filter((subject) => subject.ruleId === ruleId).flatMap(({ readings }) => readings.flatMap(({ value, elements }) => elements.map(({ globalId }) => [globalId, value] as const))))
 
+const states = (label: string, value: string): boolean =>
+  label.split(value).some((before, at, parts) => at + 1 < parts.length && !/[\p{L}\d.,]$/u.test(before) && !/^[\p{L}\p{N}/]/u.test(parts[at + 1]))
+
 export function judgedFindings(
   groups: readonly JudgedGroup[],
   elements: ReadonlyMap<string, BimReadElement>,
@@ -104,7 +107,7 @@ export function judgedFindings(
             topic: id,
             value,
             words: `${nameOf(element)} · ${value ?? label}`,
-            note: `${placeOf(element)}: ${[label, value !== null && label.includes(value) ? null : value].filter(Boolean).join(', ')}.`,
+            note: `${placeOf(element)}: ${(value === null || states(label, value) ? [label] : [label, value]).join(', ')}.`,
             status,
             dotted: true,
           }

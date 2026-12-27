@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-27
+fixes:
+  - >
+    A note taken over from a judged building model keeps the measured value
+    when its text already names a longer number, such as "2 m" beside "12 m".
