@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport
 from httpx import AsyncClient
 
+from agent.common.llm_credentials import OrgKeys
 from agent_host.routes.consistency_check import add_consistency_check_routes
 
 
@@ -193,7 +194,7 @@ async def test_consistency_check_uses_byok_credential_when_org_header_present(ap
     mock_post = AsyncMock(side_effect=_capture)
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("agent.common.llm_credentials.resolve_org_llm_credential", return_value=byok):
+        with patch("agent.common.llm_credentials.resolve_org_keys", return_value=OrgKeys(byok=byok)):
             with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
                 response = await client.post(
                     "/v1/consistency-check", json=_body(), headers={"x-organization-id": "org-1"}

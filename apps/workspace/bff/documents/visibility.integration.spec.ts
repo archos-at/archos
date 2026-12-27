@@ -595,6 +595,16 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
     })
   })
 
+  describe('an upload whose content is not checked yet', () => {
+    it('is explained to the person who uploaded it, and does not exist for anybody else', async () => {
+      const doc = await insert({ scope: 'project', status: 'pending', outcome: null, authoredBy: 'user', createdBy: OTHER })
+      const name = { documentId: doc.id }
+      await expect(repo.findReadableStoredFileById(doc.id, COLLECTION, ORG, { userId: OTHER })).resolves.toBeNull()
+      await expect(repo.findUncheckedDocumentOf(OTHER, name, COLLECTION, ORG)).resolves.toEqual({ status: 'pending' })
+      await expect(repo.findUncheckedDocumentOf('user_somebody_else', name, COLLECTION, ORG)).resolves.toBeNull()
+    })
+  })
+
   describe('the file of an archived document', () => {
     it('is found by nobody until the document is active again', async () => {
       const doc = await insert({ scope: 'project', status: 'completed', outcome: 'clean', authoredBy: 'user', createdBy: OTHER })

@@ -4,11 +4,14 @@ import random
 
 MAX_RETRIES = 3
 BASE_DELAY_SECONDS = 1.0
-IN_FLIGHT_MARKER = "in-flight"
+IN_FLIGHT_MARKERS = ("in-flight", "in_flight_budget_exhausted")
 
 
 def is_transient_credit_402(status_code: int, body: bytes) -> bool:
-    return status_code == 402 and IN_FLIGHT_MARKER in body.decode("utf-8", "replace").lower()
+    if status_code != 402:
+        return False
+    text = body.decode("utf-8", "replace").lower()
+    return any(marker in text for marker in IN_FLIGHT_MARKERS)
 
 
 def delay_seconds(attempt: int) -> float:

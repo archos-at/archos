@@ -8,6 +8,7 @@ import pytest
 
 from agent.common import LLMProvider
 from agent.common import request_llm_context
+from agent.common.llm_credentials import OrgCredentialUnavailable
 from agent.common.request_llm_context import RequestLLMContext
 from agent.common.request_llm_context import read_request_llm_context
 
@@ -74,6 +75,15 @@ class TestTheReader:
 
         assert context.zdr_only is True, "a privacy control must not switch itself off"
         assert (context.model_overrides, context.reasoning_efforts, context.credential) == ({}, {}, None)
+
+    async def test_an_unreadable_model_key_refuses_the_turn(self, threads, monkeypatch):
+        def down():
+            raise OrgCredentialUnavailable("down")
+
+        monkeypatch.setattr(request_llm_context, "get_org_llm_credential_from_context", down)
+
+        with pytest.raises(OrgCredentialUnavailable):
+            await read_request_llm_context()
 
     def test_an_inactive_context_keeps_the_boot_provider(self):
         provider = _identity_provider()

@@ -251,7 +251,7 @@ class TestTheOrganization:
 
         monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
         monkeypatch.setattr(bff_http, "get_json", get_json)
-        credential = llm_credentials._fetch_credential("org_byok")
+        credential = llm_credentials._fetch_keys("org_byok").byok
         assert credential.base_url == EU_BASE
         assert asked == [("/api/internal/llm-credential", {"organizationId": "org_byok"})]
 

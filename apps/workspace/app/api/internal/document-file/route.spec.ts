@@ -10,6 +10,7 @@ vi.mock('@/lib/auth/require-auth', () => ({
 vi.mock('@/lib/documents/repository', () => ({
   findStoredFilesByCollectionAndFilename: vi.fn(async () => []),
   findReadableStoredFileById: vi.fn(async () => null),
+  findUncheckedDocumentOf: vi.fn(async () => null),
 }))
 
 vi.mock('@/lib/documents/version-repository', () => ({ listVersionsToServe: vi.fn(async () => []) }))
@@ -36,7 +37,7 @@ import { admitPersonalShelf } from '@/lib/conversations/personal-shelf-use'
 import { withTenant } from '@/lib/db/tenant-context'
 import { activeCalibrationsOfPage } from '@/lib/drawing-calibrations/page-read'
 import { symbolSortingOfPage } from '@/lib/drawing-symbol-sorting/page-read'
-import { findReadableStoredFileById, findStoredFilesByCollectionAndFilename } from '@/lib/documents/repository'
+import { findReadableStoredFileById, findStoredFilesByCollectionAndFilename, findUncheckedDocumentOf } from '@/lib/documents/repository'
 import { listVersionsToServe } from '@/lib/documents/version-repository'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import { REQUEST_CONTEXT_HEADER_NAMES, buildRequestContextEnvelope } from '@/lib/request-context'
@@ -135,6 +136,7 @@ describe('GET /api/internal/document-file', () => {
     vi.clearAllMocks()
     vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([])
     vi.mocked(findReadableStoredFileById).mockResolvedValue(null)
+    vi.mocked(findUncheckedDocumentOf).mockResolvedValue(null)
     vi.mocked(listVersionsToServe).mockResolvedValue([])
     vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
     vi.stubEnv('APP_ENV', 'development')
@@ -204,6 +206,7 @@ describe('GET /api/internal/document-file', () => {
     it('404s an id with no readable row in that collection', async () => {
       vi.mocked(findReadableStoredFileById).mockResolvedValue(null)
       expect((await GET(request(`?collection=proj_1&documentId=${DRAFT.id}`))).status).toBe(404)
+      expect(findUncheckedDocumentOf).not.toHaveBeenCalled()
     })
   })
 
@@ -295,6 +298,32 @@ describe('GET /api/internal/document-file', () => {
       expect(vi.mocked(refuseLicensedFileForScript)).toHaveBeenCalledWith('org_1', STORED.id)
       const look = await GET(request('?collection=proj_1&filename=plan.png', 'test-token', envelope()))
       expect(look.status).toBe(200)
+    })
+
+    it.each([
+      ['uploaded', 'still_reading'],
+      ['pending', 'still_reading'],
+      ['processing', 'still_reading'],
+      ['failed', 'unread'],
+      ['cancelled', 'unread'],
+      ['quarantined', 'held'],
+    ])('tells the person who uploaded a %s document why it is not served: %s', async (status, reason) => {
+      vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([])
+      vi.mocked(findUncheckedDocumentOf).mockResolvedValue({ status })
+
+      const byName = await GET(request('?collection=proj_1&filename=plan.dxf', 'test-token', envelope()))
+      const byId = await GET(request(`?collection=proj_1&documentId=${STORED.id}`, 'test-token', envelope()))
+
+      for (const res of [byName, byId]) {
+        expect(res.status).toBe(404)
+        const body = await res.json()
+        expect(body).toMatchObject({ details: { reason } })
+        expect(body).not.toHaveProperty('fileId')
+      }
+      expect(vi.mocked(findUncheckedDocumentOf).mock.calls).toEqual([
+        ['user_asker', { filename: 'plan.dxf' }, 'proj_1', 'org_1'],
+        ['user_asker', { documentId: STORED.id }, 'proj_1', 'org_1'],
+      ])
     })
 
     it('404s a collection outside the signed scope, before any lookup', async () => {

@@ -287,6 +287,11 @@ async def _write(
 
 
 async def _build(folder: queue.Due, context: _Collection, llm: Any, report: RunReport) -> Outcome:
+    with _ledger(context.organization_id):
+        return await _built(folder, context, llm, report)
+
+
+async def _built(folder: queue.Due, context: _Collection, llm: Any, report: RunReport) -> Outcome:
     if context.owned is not None and folder.folder_path not in context.owned:
         return "skipped"
     inputs = folder_inputs(folder.collection, folder.folder_path, context.rows, context.cards, context.descriptions)
@@ -310,12 +315,11 @@ async def _build(folder: queue.Due, context: _Collection, llm: Any, report: RunR
         if existing is not None:
             await asyncio.to_thread(_restamp, folder, context, existing, "stale")
         return "stale"
-    with _ledger(context.organization_id):
-        try:
-            generation = await _write(inputs, existing, update, llm)
-        except build.GenerationRejected as rejected:
-            await asyncio.to_thread(queue.add_tokens, context.organization_id, rejected.tokens)
-            raise
+    try:
+        generation = await _write(inputs, existing, update, llm)
+    except build.GenerationRejected as rejected:
+        await asyncio.to_thread(queue.add_tokens, context.organization_id, rejected.tokens)
+        raise
     report.trace_id = report.trace_id or generation.trace_id
     await asyncio.to_thread(queue.add_tokens, context.organization_id, generation.tokens)
     draft = build.validate(generation.reply, inputs)

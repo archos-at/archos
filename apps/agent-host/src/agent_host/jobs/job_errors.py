@@ -41,10 +41,14 @@ def sanitize_job_error(exc: BaseException) -> str:
             return _WALL_CLOCK_TIMEOUT_MSG
         return _GENERIC_TIMEOUT_MSG
     from agent.common.canned_replies import ZDR_MODEL_REFUSED_MESSAGE
+    from agent.common.office_key_failure import office_key_failure
+    from agent.common.office_key_failure import office_key_message
     from agent.common.openrouter import is_data_policy_refusal
 
     if is_data_policy_refusal(exc):
         return ZDR_MODEL_REFUSED_MESSAGE
+    if failure := office_key_failure(exc):
+        return office_key_message(failure, english=False)
     if isinstance(exc, GraphRecursionError):
         return _GRAPH_RECURSION_ERROR_MSG
     if root_module in _LLM_PROVIDER_ERROR_MODULES:

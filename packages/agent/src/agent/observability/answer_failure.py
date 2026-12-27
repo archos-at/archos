@@ -4,6 +4,8 @@ from typing import Any
 from typing import Final
 
 from agent.common.cost_tracking import BudgetExceededError
+from agent.common.office_key_failure import office_key_failure
+from agent.common.office_key_failure import office_key_failure_in
 from agent.common.rate_limit_errors import exception_chain
 from agent.observability import posthog_client
 
@@ -21,6 +23,8 @@ def _status_of(error: BaseException) -> object:
 
 
 def reason_for(exc: BaseException) -> str:
+    if failure := office_key_failure(exc):
+        return failure
     reasons: set[str] = set()
     for error in exception_chain(exc):
         status = _status_of(error)
@@ -39,6 +43,8 @@ def reason_for(exc: BaseException) -> str:
 
 
 def reason_for_text(text: str | None) -> str:
+    if failure := office_key_failure_in(text or ""):
+        return failure
     lowered = (text or "").lower()
     if "402" in lowered and ("credit" in lowered or "payment" in lowered) or "insufficient credits" in lowered:
         return PROVIDER_CREDITS
