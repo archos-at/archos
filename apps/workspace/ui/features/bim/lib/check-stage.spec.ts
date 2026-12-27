@@ -87,6 +87,8 @@ describe('a judgement', () => {
     const found = (label: string) => judgedFindings(judgementIn({ highlights: [{ ...doors, label, value: '0,785 m' }] }), elements, subjects)
     expect(found('Zu schmal')).toMatchObject([{ words: 'a · 0,785 m', note: 'a, EG: Zu schmal, 0,785 m.' }])
     expect(found('Nur 0,785 m breit')).toMatchObject([{ note: 'a, EG: Nur 0,785 m breit.' }])
+    expect(found('Unter 10,785 m')).toMatchObject([{ note: 'a, EG: Unter 10,785 m, 0,785 m.' }])
+    expect(found('Nur 0,785 m² frei')).toMatchObject([{ note: 'a, EG: Nur 0,785 m² frei, 0,785 m.' }])
   })
 })
 
