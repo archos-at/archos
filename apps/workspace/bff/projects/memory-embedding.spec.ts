@@ -47,10 +47,10 @@ describe('backfillAfterRecall', () => {
     const { set, where } = mockUpdates()
     vi.mocked(embedNotes).mockResolvedValue([{ vector: [1, 0], fingerprint: 'model-a' }])
 
-    backfillAfterRecall([note('n-1', 'Die Attika ist 1,10 m hoch')], [{ id: 'n-1', embeddingModel: null }], null, true)
+    backfillAfterRecall('org_1', [note('n-1', 'Die Attika ist 1,10 m hoch')], [{ id: 'n-1', embeddingModel: null }], null, true)
     await vi.waitFor(() => expect(where).toHaveBeenCalled())
 
-    expect(embedNotes).toHaveBeenCalledWith(['[derived_fact] Die Attika ist 1,10 m hoch'])
+    expect(embedNotes).toHaveBeenCalledWith('org_1', ['[derived_fact] Die Attika ist 1,10 m hoch'])
     expect(set).toHaveBeenCalledWith(expect.objectContaining({ embedding: [1, 0], embeddingModel: 'model-a' }))
     expect(where).toHaveBeenCalledWith(and(eq('pm.id', 'n-1'), eq('pm.content', 'Die Attika ist 1,10 m hoch')))
   })
@@ -60,6 +60,7 @@ describe('backfillAfterRecall', () => {
     const embedded = { vector: [1, 0], fingerprint: 'model-a' }
 
     backfillAfterRecall(
+      'org_1',
       [note('current', 'a', 0.4), note('unscored-current', 'b'), note('other-model', 'c'), note('none', 'd')],
       [
         { id: 'current', embeddingModel: 'model-a' },
@@ -71,11 +72,11 @@ describe('backfillAfterRecall', () => {
       false
     )
 
-    expect(embedNotes).toHaveBeenCalledWith(['[derived_fact] c', '[derived_fact] d'])
+    expect(embedNotes).toHaveBeenCalledWith('org_1', ['[derived_fact] c', '[derived_fact] d'])
   })
 
   it('does nothing when the build neither ranked by a vector nor skipped one', () => {
-    backfillAfterRecall([note('n-1', 'a')], [{ id: 'n-1', embeddingModel: null }], null, false)
+    backfillAfterRecall('org_1', [note('n-1', 'a')], [{ id: 'n-1', embeddingModel: null }], null, false)
     expect(embedNotes).not.toHaveBeenCalled()
   })
 })

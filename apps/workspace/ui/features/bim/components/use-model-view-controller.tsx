@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 
+import { floorToCutOver } from '../lib/check-stage'
 import type { BimViewerElement } from '../lib/model-index'
 import {
   buildModelHref,
@@ -315,7 +316,8 @@ export function useModelViewController(options: ModelViewOptions) {
   )
 
   const { cutAboveFloor, cutAboveZero, floorOf, opening, showStorey, showPlan, showModel } = useStoreySwitch({ levels, storey, viewport, setView, asOneStep })
-  const check = useModelCheck({ documentId: own, open: toolTab === 'compliance', view, viewRef, showView, floorOf, fit: viewport.fit, marks })
+  const floorCut = useMemo(() => floorToCutOver(elementList, floorOf), [elementList, floorOf])
+  const check = useModelCheck({ documentId: own, open: toolTab === 'compliance', view, viewRef, showView, floorOf: floorCut, fit: viewport.fit, marks })
 
   const [opened, setOpened] = useState<string | null>(null)
   const opensOnPlan = own !== null && opened !== own && opening !== null && namesNoPlace(view)

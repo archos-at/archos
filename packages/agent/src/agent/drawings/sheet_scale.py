@@ -41,6 +41,7 @@ _ARROW_DEGREES = 8.0
 _ON_LINE_PT = 0.5
 _TERMINATOR_REACH = 1.5
 _MERGE_PT = 0.3
+MAX_TOLD = 4
 
 
 @dataclass(frozen=True)
@@ -391,10 +392,34 @@ def _cross(first: int, second: int) -> bool:
     return min(apart, 180 - apart) >= _CROSSING_DEGREES
 
 
+def _told(sheet: Sheet, check: FigureCheck, metres_per_point: float) -> str:
+    x, y = sheet.share(check.figure.centre)
+    drawn = check.span_pt * metres_per_point
+    return (
+        f'"{inert(check.figure.text, 20)}" at x={x:.4f} y={y:.4f} (written {check.metres:.2f} m, drawn {drawn:.2f} m)'
+    )
+
+
+def _which_figures(sheet: Sheet, found: Corroboration) -> str:
+    said = []
+    for head, agrees in (("Do not agree", False), ("Agree", True)):
+        rows = [check for check in found.checks if check.agrees is agrees]
+        if not rows:
+            continue
+        listed = "; ".join(_told(sheet, check, found.hint.metres_per_point) for check in rows[:MAX_TOLD])
+        more = f"; {len(rows) - MAX_TOLD} more" if len(rows) > MAX_TOLD else ""
+        said.append(f"{head} at 1:{display_ratio(found.hint.metres_per_point):.4g}: {listed}{more}")
+    return ". ".join(said)
+
+
 def why_not_here(found: Corroboration, point: Point) -> str:
     nearest = min(found.checks, key=lambda check: distance_to_segment(point, *check.ends))
     if not nearest.agrees:
-        return f"the dimension figure nearest this place ({inert(nearest.figure.text)}) does not agree with it"
+        drawn = nearest.span_pt * found.hint.metres_per_point
+        return (
+            f"the dimension figure nearest this place ({inert(nearest.figure.text)}) does not agree with it: "
+            f"written {nearest.metres:.2f} m, drawn {drawn:.2f} m"
+        )
     past = {_bearing(check) for check in found.checks if check.agrees and _runs_past(check, point)}
     if any(_cross(first, second) for first in past for second in past):
         return ""
@@ -495,7 +520,9 @@ def scale_at(sheet: Sheet, point: Point, calibrations: Sequence[Calibration] = (
         return _uncalibrated(sheet, point, hint)
     found = corroborate(sheet, hint)
     if not found.corroborated:
-        return _uncalibrated(sheet, point, f"{hint.label} is not corroborated: {found.why_not}", hint, found)
+        which = _which_figures(sheet, found)
+        why = f"{hint.label} is not corroborated: {found.why_not}"
+        return _uncalibrated(sheet, point, f"{why}. {which}" if which else why, hint, found)
     elsewhere = why_not_here(found, point)
     if elsewhere:
         return _uncalibrated(

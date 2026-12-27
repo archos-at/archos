@@ -57,9 +57,20 @@ def _operation(
 
 
 def _read(
-    name: str, *, step: str, status: str | None = None, corpus: str | None = None, source: str | None = None
+    name: str,
+    *,
+    step: str,
+    status: str | None = None,
+    corpus: str | None = None,
+    source: str | None = None,
+    records: bool = False,
 ) -> Member:
-    return _operation(name, step=step, status=status, corpus=corpus, evidence=Source(source=source) if source else None)
+    evidence = Source(source=source, records=records) if source else None
+    return _operation(name, step=step, status=status, corpus=corpus, evidence=evidence)
+
+
+def _listing(name: str) -> Member:
+    return _read(name, step="documents", corpus="documents", source=KNOWLEDGE_SOURCE, records=True)
 
 
 def _other_projects(name: str) -> Member:
@@ -96,13 +107,13 @@ DOOR_OPERATIONS: dict[str, Member] = {
     ),
 }
 
-FILES_LISTING = _read(FILES_LISTING_TOOL, step="documents", corpus="documents", source=KNOWLEDGE_SOURCE)
+FILES_LISTING = _listing(FILES_LISTING_TOOL)
 
 FILES_BROWSE_VALUES: dict[str, Member] = {
-    "list": _read("ls", step="documents", corpus="documents", source=KNOWLEDGE_SOURCE),
+    "list": _listing("ls"),
     "tree": FILES_LISTING,
     "revisions": FILES_LISTING,
-    "glob": _read("glob", step="documents", corpus="documents", source=KNOWLEDGE_SOURCE),
+    "glob": _listing("glob"),
     "grep": _read("grep", step="corpus", corpus="documents", source=KNOWLEDGE_SOURCE),
     "read": _read("read_file", step="reading", corpus="documents", source=KNOWLEDGE_SOURCE),
 }

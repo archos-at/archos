@@ -3698,6 +3698,14 @@
       "de": [
         "Konnektor entfernen"
       ]
+    },
+    "preference-get#help": {
+      "en": [
+        "how do I measure a plan in the app"
+      ],
+      "de": [
+        "Wie funktioniert das in der App"
+      ]
     }
   },
   "persons": {

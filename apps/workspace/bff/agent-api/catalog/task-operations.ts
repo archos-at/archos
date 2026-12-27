@@ -28,7 +28,11 @@ export const taskChange = mergeOperations({
   summary: 'Hand work to a task, create, change, pause, delete or run a task; stop or review a task run',
   description:
     'Tasks of one project (`projectId`; `taskId` and `runId` from task-get), by `act`. ' +
-    'Any other work is `create`: a task with its own prompt and, if one fits, a skill from skill-get. Only `delete`, ' +
+    'Any other work is `create`: a task with its own prompt and, if one fits, a skill from skill-get. The person says ' +
+    '“Automatisierung”. To set one up, ask only what each run does and what comes out (skip what they already said), ' +
+    'find the documents, folder and office template in the project, then propose `create` once with a full `brief`: ' +
+    'mark what you assumed as `assumed`, name what is `missing`, leave the schedule out unless they asked for a time. ' +
+    'To change one, read it with task-get first and propose `update`. Only `delete`, ' +
     '`template-delete` and `run-cancel` destroy anything: ask the person before those, not the others. Follow a run with task-get ' +
     '`view: runs`.',
   valueText: {
@@ -40,7 +44,7 @@ export const taskChange = mergeOperations({
     delete: '`delete` deletes a task for good, its runs stay.',
     run: '`run` runs a task now.',
     'run-cancel': '`run-cancel` stops a running run.',
-    'run-review': '`run-review` accepts or rejects a finished run, a rejection’s reason going to the next run.',
+    'run-review': '`run-review` accepts or rejects a finished run, a rejection’s reason going to the next run; accepting files a result that waits for approval.',
     'template-save': '`template-save` saves a task as an office template: its prompt, skill, how many files it needs and cadence, none of its files.',
     'template-update': '`template-update` changes an office template’s name, description, category or prompt (`templateId` from `view: templates`).',
     'template-delete': '`template-delete` deletes an office template; the tasks made from it keep their prompt.',

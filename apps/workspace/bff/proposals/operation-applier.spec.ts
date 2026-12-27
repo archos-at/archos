@@ -95,6 +95,28 @@ describe('an accepted card reaches its route as that card', () => {
   })
 })
 
+describe('what a person set on the card of a task', () => {
+  const task: OperationPayload = {
+    ...payload('task-create'),
+    input: { ...payload('task-create').input, body: { name: 'Offene Punkte', prompt: 'Sammle sie.', brief: { output: { format: 'excel' } } } },
+  }
+
+  it('goes into the call that creates it', async () => {
+    vi.mocked(callOperation).mockResolvedValue({ status: 201, ok: true, body: {} })
+    await applyOperation(task, { session: SESSION, task: { start: true, scope: 'me', approverUserId: 'user_mia' } })
+    expect(vi.mocked(callOperation).mock.calls[0]?.[1]).toMatchObject({
+      body: { start: true, brief: { output: { format: 'excel' }, scope: 'me', approverUserId: 'user_mia' } },
+    })
+  })
+
+  it('changes nothing about any other operation', async () => {
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: {} })
+    const rename = { ...payload('project-rename'), input: { ...payload('project-rename').input, body: { name: 'Haus Linde' } } }
+    await applyOperation(rename, { session: SESSION, task: { start: true } })
+    expect(vi.mocked(callOperation).mock.calls[0]?.[1]).toEqual(rename.input)
+  })
+})
+
 describe('a route that refuses an accepted card', () => {
   const refused = (body: unknown) => {
     vi.mocked(callOperation).mockResolvedValue({ status: 409, ok: false, body })

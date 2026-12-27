@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { INTAKE_READING, INTAKE_WAITING } from '@/app/dev/_fixtures/project-intake'
-import { withArrivedFiles } from './arrived-files'
+import { arrivalOf, withArrivedFiles } from './arrived-files'
 
 const files = (...statuses: ('uploading' | 'ingesting' | 'success' | 'failed' | 'held')[]) => statuses.map((status) => ({ status }))
 
@@ -16,5 +16,14 @@ describe('the files that have just arrived', () => {
 
   it('change nothing once the intake counts for itself', () => {
     expect(withArrivedFiles(INTAKE_READING, files('ingesting'))).toBe(INTAKE_READING)
+  })
+})
+
+describe('arrivalOf', () => {
+  it('counts what has arrived of what is coming, without what was canceled', () => {
+    expect(arrivalOf([{ status: 'uploading' }, { status: 'ingesting' }, { status: 'success' }, { status: 'failed' }, { status: 'canceled' }])).toEqual({
+      arrived: 2,
+      total: 4,
+    })
   })
 })

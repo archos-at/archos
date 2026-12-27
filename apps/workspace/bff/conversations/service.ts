@@ -52,7 +52,7 @@ import {
 import type { z } from 'zod'
 import { CONVERSATION_PAGE_MAX, MESSAGE_PAGE_MAX, type createConversationSchema } from './conversation-wire'
 import { parseMessageIncludes, toMessageView, type MessageListResponse } from './message-view'
-import { fanOutMessageActivity } from './message-activity'
+import { announceChangedMessage, fanOutMessageActivity } from './message-activity'
 import { screenedInputs, screenedPromptState } from './message-screening'
 import {
   NOBODY_ADDRESSED,
@@ -265,7 +265,7 @@ export async function updateMessageDetail(
     stages?: unknown
   }
 ): Promise<Message> {
-  await requireResourceAccess(session, 'conversation', conversationId, 'collaborator')
+  const access = await requireResourceAccess(session, 'conversation', conversationId, 'collaborator')
 
   const metadata: Record<string, unknown> = {}
   const deepMergeKeys: string[] = []
@@ -301,6 +301,15 @@ export async function updateMessageDetail(
 
   const row = await mergeMessageMetadata(conversationId, messageId, metadata, deepMergeKeys)
   if (!row) throw new NotFoundError()
+  if (metadata.promptState) {
+    await announceChangedMessage({
+      organizationId: session.organizationId,
+      conversationId,
+      visibility: access.visibility,
+      ownerUserId: session.userId,
+      row,
+    })
+  }
   return row
 }
 

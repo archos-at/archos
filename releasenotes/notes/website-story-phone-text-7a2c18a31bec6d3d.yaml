@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-26
+fixes:
+  - >
+    On a phone, the sentences of the home page's drawing stand clear of the
+    lines again.

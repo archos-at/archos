@@ -14,6 +14,8 @@ from typing import Any
 import httpx
 
 from agent.common import provider_limiter
+from agent.common.cost_tracking import USAGE_ROLE_DICTATION
+from agent.common.cost_tracking import record_completion_usage
 from agent.common.credential_resolution import ResolvedCredential
 from agent.common.openrouter import limited_async_http_client
 from agent.common.openrouter import targets_openrouter
@@ -93,9 +95,7 @@ _QUOTES = ('""', "“”", "„“", "''", "«»", "»«")
 @dataclass(frozen=True)
 class Polished:
     text: str
-    response: dict[str, Any]
     model: str
-    is_byok: bool
 
 
 @dataclass(frozen=True)
@@ -206,6 +206,12 @@ async def _complete(route: Route, messages: list[dict[str, str]], max_tokens: in
     ):
         data = await _post(client, f"{route.cred.base_url}/chat/completions", route, messages, max_tokens)
         generation.finish(data)
+        record_completion_usage(
+            data,
+            role=USAGE_ROLE_DICTATION,
+            requested_model=route.cred.model,
+            is_byok=route.cred.source == "byok",
+        )
         return data
 
 
@@ -223,7 +229,7 @@ def _accepted(route: Route, cleaned: str, data: dict[str, Any]) -> Polished | No
             word_count(text),
         )
         return None
-    return Polished(text=text, response=data, model=route.cred.model, is_byok=route.cred.source == "byok")
+    return Polished(text=text, model=route.cred.model)
 
 
 async def _attempt(

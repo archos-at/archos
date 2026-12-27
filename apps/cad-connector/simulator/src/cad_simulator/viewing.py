@@ -96,7 +96,13 @@ def plan_views(archicad: Archicad, given: dict) -> dict:
 
 def containing_databases(archicad: Archicad, given: dict) -> dict:
     windows = [archicad.element(guid).window for guid in given_guids(given["elements"])]
-    return {"databases": [{"databaseId": {"guid": WINDOWS[one]}, "windowType": one, "name": ""} for one in windows]}
+    return {"databases": [_database(archicad, one) for one in windows]}
+
+
+def _database(archicad: Archicad, window: str) -> dict:
+    if drawn := archicad.windows.get(window):
+        return {"databaseId": {"guid": window}, "windowType": drawn.shown_as, "name": drawn.name}
+    return {"databaseId": {"guid": WINDOWS[window]}, "windowType": window, "name": ""}
 
 
 def projection(archicad: Archicad, given: dict) -> dict:

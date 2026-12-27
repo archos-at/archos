@@ -4,12 +4,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Editor } from '@tiptap/core'
 import { toast } from 'sonner'
 import { I18nProvider } from '@/i18n'
+import type { SketchDrawingProps } from '@/shared/components/SketchDrawing/sketch-drawing'
 import type { PageView } from '@/lib/pages/page-wire'
 import type { PageWriting } from '../hooks/use-page-writing'
 import { uploadBesidePage } from '../lib/page-upload'
 import { NO_DISCUSSION, PageEditor } from './page-editor'
 
 vi.mock('../lib/page-upload', async (original) => ({ ...(await original<typeof import('../lib/page-upload')>()), uploadBesidePage: vi.fn() }))
+const canvas = vi.hoisted(() => ({ picture: vi.fn<() => Promise<Blob | null>>() }))
+vi.mock('@/shared/components/SketchDrawing/sketch-drawing', async () => {
+  const { useEffect } = await import('react')
+  return {
+    SketchDrawing: ({ onReady, onDirtyChange, initialPicture }: SketchDrawingProps) => {
+      useEffect(() => onReady({ picture: canvas.picture }), [onReady])
+      return (
+        <button type="button" data-picture={initialPicture} onClick={() => onDirtyChange(true)}>
+          Strich
+        </button>
+      )
+    },
+  }
+})
 vi.mock('@/features/search', () => ({ postSearch: vi.fn().mockResolvedValue({ sections: {} }), documentHitHref: () => '/app' }))
 vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ user: { id: 'user_me', name: 'Anna Maier' } }) }))
 vi.mock('@/lib/assignments/client', () => ({ listAssignmentCandidates: vi.fn().mockResolvedValue([]) }))
@@ -322,5 +337,72 @@ describe('the menu of a table', () => {
     vi.spyOn(editor.view.dom.querySelector('th') as HTMLElement, 'getBoundingClientRect').mockImplementation(boxAt(50, 20, 60, 30))
     act(() => void editor.chain().focus().setTextSelection(4).run())
     expect((await screen.findByTestId('page-table-menu')).parentElement?.style.top).toBe('13px')
+  })
+})
+
+describe('a sketch on the page', () => {
+  const SKETCH = '![Hof](/api/documents/d1/file "sketch")'
+  const picturesIn = (editor: Editor) => (editor.getJSON().content ?? []).filter(({ type }) => type === 'image').map(({ attrs }) => attrs)
+  const press = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+  const drawOn = async (): Promise<Editor> => {
+    const editor = await open(SKETCH)
+    await userEvent.click(await screen.findByRole('button', { name: 'Skizze bearbeiten' }))
+    await press('Strich')
+    return editor
+  }
+
+  beforeEach(() => {
+    canvas.picture.mockResolvedValue(new Blob(['x'], { type: 'image/png' }))
+    vi.mocked(uploadBesidePage).mockReset().mockResolvedValue({ id: 'd2', name: 'Skizze.png' })
+  })
+
+  it('is drawn on again from its own picture, and keeps its caption', async () => {
+    const editor = await drawOn()
+    expect(screen.getByRole('button', { name: 'Strich' })).toHaveAttribute('data-picture', '/api/documents/d1/file')
+    await press('Fertig')
+    await waitFor(() => expect(picturesIn(editor)).toMatchObject([{ src: '/api/documents/d2/file', alt: 'Hof', title: 'sketch' }]))
+    expect(vi.mocked(uploadBesidePage).mock.calls[0]?.[1]).toMatchObject({ name: 'Skizze.png', type: 'image/png' })
+    expect(screen.queryByTestId('page-sketch')).toBeNull()
+  })
+
+  it('stays open with the drawing when it could not be saved', async () => {
+    vi.mocked(uploadBesidePage).mockRejectedValueOnce(new Error('offline'))
+    const editor = await drawOn()
+    await press('Fertig')
+    expect(await screen.findByText(/wurde nicht gespeichert/)).toBeInTheDocument()
+    await press('Fertig')
+    await waitFor(() => expect(picturesIn(editor)).toMatchObject([{ src: '/api/documents/d2/file' }]))
+  })
+
+  it('uploads nothing when nothing was drawn', async () => {
+    const editor = await open(SKETCH)
+    await userEvent.click(await screen.findByRole('button', { name: 'Skizze bearbeiten' }))
+    await press('Fertig')
+    expect(screen.queryByTestId('page-sketch')).toBeNull()
+    expect(uploadBesidePage).not.toHaveBeenCalled()
+    expect(picturesIn(editor)).toMatchObject([{ src: '/api/documents/d1/file' }])
+  })
+
+  it('asks before it drops what was drawn', async () => {
+    await drawOn()
+    await press('Abbrechen')
+    expect(screen.getByTestId('page-sketch')).toBeInTheDocument()
+    await userEvent.click(await screen.findByTestId('unsaved-edit-confirm'))
+    await waitFor(() => expect(screen.queryByTestId('page-sketch')).toBeNull())
+    expect(uploadBesidePage).not.toHaveBeenCalled()
+  })
+
+  it('lies beside the page when the page was left before it was done', async () => {
+    const warned = vi.spyOn(toast, 'warning')
+    await drawOn()
+    cleanup()
+    await waitFor(() => expect(uploadBesidePage).toHaveBeenCalledOnce())
+    await waitFor(() => expect(warned).toHaveBeenCalledWith(expect.stringContaining('Skizze')))
+  })
+
+  it('offers no pen on an ordinary picture', async () => {
+    await open('![Hof](/api/documents/d1/file)')
+    await screen.findByTestId('page-image')
+    expect(screen.queryByRole('button', { name: 'Skizze bearbeiten' })).toBeNull()
   })
 })

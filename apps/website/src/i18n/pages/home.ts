@@ -42,7 +42,27 @@ const de = {
   knowledge: {
     title: 'Das Wissen Ihres Büros\nwird nutzbar.',
     text: 'Jedes Projekt erzeugt Wissen: Pläne, Modelle, Protokolle, E-Mails, Details, Entscheidungen. Heute liegt es verteilt in Ordnern, Servern, Systemen und Köpfen. {name} führt es zusammen und macht es für das ganze Team nutzbar.',
-    videoLabel: 'Animation: Jedes Projekt erzeugt Wissen. Wer es braucht, muss suchen. Ihr Wissen arbeitet für Sie.',
+    story: {
+      drawing: 'Zeichnung: Sechs Unterlagen eines Projekts liegen verstreut, werden zu einem Stapel geordnet und fügen sich am Ende zu einem Haus.',
+      beats: [
+        'Jedes Projekt erzeugt Wissen.',
+        'Doch es liegt verstreut.',
+        'Wer es braucht, muss suchen.',
+        '{name} führt es zusammen.',
+        'Nutzbar für das ganze Team.',
+        'Ihr Wissen arbeitet für Sie.',
+        'Damit Sie\nentwerfen können,\nerledigt {name}\nden Rest.',
+      ],
+      documents: ['Pläne', 'Protokolle', 'Modelle', 'E-Mails', 'Details', 'Entscheidungen'],
+      places: ['Server', 'Aufgabenmanagement', 'Cloud', 'Postfach', 'Ordner', 'Köpfe'],
+      roles: [
+        { role: 'Projektleitung', work: 'Projektfragen beantworten' },
+        { role: 'Entwurf', work: 'Baurecht abgleichen' },
+        { role: 'BIM-Koordination', work: 'Modelle prüfen' },
+        { role: 'Ausführungsplanung', work: 'Planstände vergleichen' },
+      ],
+      steps: ['Neuer Planstand', 'Gegen Programm geprüft', 'Abweichung markiert', 'Team informiert'],
+    },
     link: 'Ein Vormittag mit dem Company Brain',
     intelligence: {
       title: 'Vom Projektwissen\nzur Projektintelligenz.',
@@ -185,7 +205,27 @@ const en: typeof de = {
   knowledge: {
     title: 'The knowledge of your office\nbecomes usable.',
     text: 'Every project creates knowledge: plans, models, minutes, emails, details, decisions. Today it is spread across folders, servers, systems and people’s heads. {name} brings it together and makes it usable for the whole team.',
-    videoLabel: 'Animation: every project creates knowledge. Whoever needs it has to search. Your knowledge works for you.',
+    story: {
+      drawing: 'Drawing: six documents of a project lie scattered, are ordered into a stack and come together as a house in the end.',
+      beats: [
+        'Every project creates knowledge.',
+        'But it is scattered.',
+        'Whoever needs it has to search.',
+        '{name} brings it together.',
+        'Usable for the whole team.',
+        'Your knowledge works for you.',
+        'So that you can\ndesign, {name}\ndoes the rest.',
+      ],
+      documents: ['Plans', 'Minutes', 'Models', 'Emails', 'Details', 'Decisions'],
+      places: ['Server', 'Task manager', 'Cloud', 'Inbox', 'Folders', 'People’s heads'],
+      roles: [
+        { role: 'Project lead', work: 'Answer project questions' },
+        { role: 'Design', work: 'Check building law' },
+        { role: 'BIM coordination', work: 'Check models' },
+        { role: 'Construction planning', work: 'Compare plan revisions' },
+      ],
+      steps: ['New plan revision', 'Checked against the brief', 'Deviation marked', 'Team informed'],
+    },
     link: 'A morning with the company brain',
     intelligence: {
       title: 'From project knowledge\nto project intelligence.',

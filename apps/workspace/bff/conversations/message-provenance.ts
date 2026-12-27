@@ -168,6 +168,7 @@ export interface MessageProvenance {
   answerConfidenceVersion?: 1 | 2
   confidencePending?: true
   lookupFoundNothing?: true
+  restsOnRecords?: true
 }
 
 /** What the browser alone knows of a turn; the rest arrives on the wire under these keys. */
@@ -195,6 +196,7 @@ export const PROVENANCE_WIRE_KEYS = {
   answerConfidenceVersion: 'answer_confidence_version',
   confidencePending: 'confidence_pending',
   lookupFoundNothing: 'lookup_found_nothing',
+  restsOnRecords: 'rests_on_records',
 } as const satisfies Record<Exclude<keyof MessageProvenance, BrowserProvenance>, string>
 
 export const ANSWER_PROVENANCE_FIELDS = [
@@ -592,6 +594,7 @@ export function sanitizeProvenance(input: unknown): MessageProvenance | null {
   }
   if (input.confidencePending === true) out.confidencePending = true
   if (input.lookupFoundNothing === true) out.lookupFoundNothing = true
+  if (input.restsOnRecords === true) out.restsOnRecords = true
 
   return Object.keys(out).length > 0 ? out : null
 }

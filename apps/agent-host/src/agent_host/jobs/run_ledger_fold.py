@@ -133,6 +133,12 @@ class RunLedgerFold:
             self._flush_now = True
             self._dirty = True
 
+    def note_waiting(self) -> None:
+        with self._lock:
+            self._status = next_run_status(self._status, "waiting")
+            self._flush_now = True
+            self._dirty = True
+
     def _schedule_flush(self) -> None:
         with self._lock:
             self._dirty = True

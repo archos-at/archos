@@ -147,7 +147,7 @@ function OperationInput({
                   type="button"
                   variant="link"
                   size="sm"
-                  className="ml-1 h-auto p-0 align-baseline"
+                  className="ml-1 h-auto p-0 text-xs align-baseline"
                   aria-expanded={open}
                   onClick={() => onToggle(key)}
                 >

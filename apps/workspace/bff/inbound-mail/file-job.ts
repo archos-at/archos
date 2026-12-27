@@ -295,6 +295,7 @@ async function fileAttachment(
           decision.fileName ?? part.filename ?? `attachment-${part.position}`,
           { type: part.contentType }
         ),
+        arrivedAs: part.filename ?? '',
         revisionOf: decision.targetDocumentId,
         screeningRelease: decision.screeningRelease,
         uploadBatchId: await attachmentBatch(run),

@@ -173,7 +173,7 @@ export async function implicateMemoryFromFeedback(input: {
   const text = input.comment.trim()
   if (!text) return 0
   try {
-    const embedded = await embedNote(text.slice(0, 500))
+    const embedded = await embedNote(input.organizationId, text.slice(0, 500))
     if (!embedded) return 0
     const db = getDb()
     const owner = input.projectId

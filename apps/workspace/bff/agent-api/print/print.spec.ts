@@ -537,6 +537,19 @@ describe('what a connected service answers', () => {
   })
 })
 
+it('a recheck with nothing open says so instead of answering no rows', () => {
+  const text = printed('annotation-recheck', { olderId: 'a', olderName: 'EG_B.pdf', newerId: 'b', marks: [], withheld: false })
+  expect(text).toContain('it has no open mark, or none of its open marks got an answer')
+})
+
+it('a recheck says where each mark stood and whether that place changed', () => {
+  const mark = { annotationId: 'm', number: 1, kind: 'comment', page: 1, place: { x: 0.25, y: 0.5, w: 0, h: 0 }, placed: null, changed: true, body: 'Tür' }
+  const text = printed('annotation-recheck', { olderId: 'a', olderName: 'EG_B.pdf', newerId: 'b', marks: [mark], withheld: false })
+  expect(text).toContain('place')
+  expect(text).toContain('0.25')
+  expect(text).toContain('changed')
+})
+
 it('a project’s parties print every address rule with its id and every role to pick, however many there are', () => {
   const addresses = Array.from({ length: 12 }, (_, at) => ({ id: `22acb9dd-aa27-418f-b0f6-0000000000${10 + at}`, kind: 'address', value: `person.${at}@ib-keller.example` }))
   const roles = [{ key: 'client' }, ...Array.from({ length: 500 }, (_, at) => ({ id: `role-${at}`, label: `Office role number ${at}` }))]
@@ -545,4 +558,15 @@ it('a project’s parties print every address rule with its id and every role to
   for (const role of roles.slice(1)) expect(pages.join('\n')).toContain('id' in role ? role.id : role.key)
   for (const page of pages) expect(page.length).toBeLessThanOrEqual(PAGE_CHARS + 1_000)
   expect(pages[0]).toContain('may read the parties but not change them')
+})
+
+it('a help page is read whole: when it helps, every step and where it opens', () => {
+  const read = {
+    page: 'docs.measure', title: 'Messen', summary: 'Strecken messen.', href: '/app/help/features/docs/measure',
+    when: ['Ein Maß fehlt.'], steps: ['Öffnen Sie den Plan.', 'Wählen Sie "Messen".'], ask: 'Miss die Tür.', opens: '/app/projects/p1/files',
+  }
+  const pages = [{ page: 'docs.measure_rooms', title: 'Räume', summary: 'Räume auslesen.', href: '/app/help/features/docs/measure_rooms' }]
+  const text = printed('help-get', { read, pages }, { query: { page: 'docs.measure' } })
+  for (const said of [read.summary, read.when[0], ...read.steps, read.ask, read.opens, read.href, 'docs.measure_rooms']) expect(text).toContain(said)
+  expect(text).not.toContain('Not shown')
 })

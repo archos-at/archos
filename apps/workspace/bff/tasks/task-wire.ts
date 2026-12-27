@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { sinceSchema } from '@/lib/day-bound'
 import { DOCUMENT_LIST_CURSOR_MAX_LENGTH } from '@/lib/documents/list-cursor'
-import type { RunStatus } from '@/lib/runs/run-ledger-types'
+import type { RunApproval, RunStatus } from '@/lib/runs/run-ledger-types'
 import {
   TASK_KINDS,
   TASK_RUN_STATUSES,
@@ -10,6 +10,7 @@ import {
   type TaskRunStatus,
   type TaskRunTrigger,
 } from './task-vocabulary'
+import type { TaskBriefView } from './brief'
 import type { GroundingSnapshotView, TaskGroundingView } from './grounding'
 
 export const TASK_PAGE_DEFAULT_LIMIT = 50
@@ -64,6 +65,7 @@ export interface TaskView {
   output: 'chat'
   dataSources: string[] | null
   grounding: TaskGroundingView | null
+  brief?: TaskBriefView | null
   pinnedAt: string | null
   templateId: string | null
   template: TaskTemplateLink | null
@@ -84,6 +86,9 @@ export interface TaskRunSummary {
   docs: number
 }
 
+
+export type { RunApproval }
+
 export interface TaskRunView {
   id: string
   taskId: string | null
@@ -94,6 +99,7 @@ export interface TaskRunView {
   review: TaskReview | null
   reviewReason: string | null
   filedDocumentId: string | null
+  approval?: RunApproval | null
   conversationId: string | null
   runMessageId: string | null
   trigger: TaskRunTrigger

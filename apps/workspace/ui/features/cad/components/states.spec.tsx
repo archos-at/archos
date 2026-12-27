@@ -15,8 +15,9 @@ import { CadDoorway } from './doorway'
 import { OpenModelNotice } from './open-model-notice'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), back: vi.fn() }), usePathname: () => '/app/cad' }))
+const switchToOrganization = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>(async () => {}))
 vi.mock('@workos-inc/authkit-nextjs/components', () => ({
-  useAuth: () => ({ switchToOrganization: vi.fn(), user: null, loading: false }),
+  useAuth: () => ({ switchToOrganization, user: null, loading: false }),
   useAccessToken: () => ({}),
 }))
 
@@ -63,7 +64,6 @@ describe('the window beside the program', () => {
   it.each([
     ['signed-out', 'signed-out', 'Anmelden'],
     ['unreachable', 'unreachable', null],
-    ['other-office', 'other-office', 'Zu „Atelier Nord“ wechseln'],
     ['connector-outdated', 'outdated', 'Jetzt aktualisieren'],
     ['trouble', 'trouble', 'Ohne Modell weiter'],
   ] satisfies [SceneName, string, string | null][])('%s: a short sentence, at most one press, and no error code', async (name, state, press) => {
@@ -74,6 +74,25 @@ describe('the window beside the program', () => {
     const said = (shown.textContent ?? '').replace(presses[0]?.textContent ?? '', '')
     expect(said.length).toBeLessThan(80)
     expect(said).not.toMatch(/fehler|problem|ungültig|\d{3}/i)
+  })
+
+  it('leads out of the wrong office both ways: to the office Archicad has, or Archicad to this one', async () => {
+    doorway('other-office')
+    const shown = await settled('other-office')
+    expect(within(shown).getAllByRole('button').map((one) => one.textContent)).toEqual([
+      expect.stringContaining('Zu „Atelier Nord“ wechseln'),
+      expect.stringContaining('Archicad mit „Berger Architekten“ verbinden'),
+    ])
+  })
+
+  it('offers the other offices of a person whose project is not in this one, and says when switching failed', async () => {
+    switchToOrganization.mockRejectedValueOnce(new Error('offline'))
+    doorway('no-projects')
+    fireEvent.click(await screen.findByRole('button', { name: 'Das Projekt liegt in einem anderen Büro' }))
+    expect(screen.queryByRole('button', { name: /Zu „Berger Architekten“/ })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Zu „Atelier Nord“ wechseln' }))
+    expect(switchToOrganization).toHaveBeenCalledWith('org-2')
+    expect((await screen.findByRole('alert')).textContent).toContain('Der Wechsel hat nicht geklappt')
   })
 
   it('never waits for ever: after a while it offers to go on without the model', async () => {

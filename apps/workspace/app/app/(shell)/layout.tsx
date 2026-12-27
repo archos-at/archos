@@ -5,6 +5,7 @@ import { AppShellChrome } from '@/components/shell/app-shell-chrome'
 import { RailChatsProvider } from '@/features/layout/components/rail-chats-provider'
 import { ChatResumeRecorder } from '@/features/chat/components/chat-resume-recorder'
 import { WaitingTextField } from '@/features/chat/components/WaitingTextField'
+import { FeatureOffersProvider } from '@/features/feature-offers/offers-provider'
 import { CadOfferProvider } from '@/features/cad'
 import { UnseenNewsProvider } from '@/components/shell/unseen-news'
 import { RouteFocus } from '@/shared/components/route-focus'
@@ -41,6 +42,7 @@ export default async function AppShellLayout({
     <UnseenNewsProvider state={chrome.whatsNew}>
     <ShellNormDialog>
     <CadOfferProvider offered={chrome.cadSetupOffered}>
+    <FeatureOffersProvider offers={chrome.featureOffers}>
     <CadWayIn open={chrome.cadAvailable}>
     <AppShellChrome
       projects={chrome.projects}
@@ -88,6 +90,7 @@ export default async function AppShellLayout({
       <PersonInks inks={chrome.personInks} />
     </AppShellChrome>
     </CadWayIn>
+    </FeatureOffersProvider>
     </CadOfferProvider>
     </ShellNormDialog>
     </UnseenNewsProvider>

@@ -5,6 +5,7 @@ import {
   Calculator,
   ChevronDown,
   Cog,
+  DraftingCompass,
   FileImage,
   FileSpreadsheet,
   FileText,
@@ -39,6 +40,7 @@ const FORMAT_ICONS: Partial<Record<DraftFileFormat, LucideIcon>> = {
   csv: FileSpreadsheet,
   powerpoint: Presentation,
   image: FileImage,
+  drawing: DraftingCompass,
 }
 
 const iconOf = (work: FileWork): LucideIcon =>

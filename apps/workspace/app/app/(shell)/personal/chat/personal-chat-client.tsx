@@ -34,13 +34,13 @@ const PersonalChatContent = ({ canCollaborate, arrival }: PersonalChatClientProp
   const searchParams = useSearchParams()
 
   const sessionParam = searchParams?.get('session') ?? null
-  const enterThisSide = useEffectEvent(() => enterSide(null, sessionParam))
+  const newParam = searchParams?.get('new') ?? null
+  const enterThisSide = useEffectEvent(() => enterSide(null, sessionParam, newParam !== null))
   useEffect(() => {
     enterThisSide()
     void loadServerConversations(undefined, 'personal')
   }, [loadServerConversations])
 
-  const newParam = searchParams?.get('new') ?? null
   const startNewChat = useCallback(() => {
     startNewSessionDraft()
     dropUrlParams('new', 'session')

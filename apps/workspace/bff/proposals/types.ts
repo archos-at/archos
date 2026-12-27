@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { taskChoicesSchema } from '@/lib/tasks/brief'
 import { ProjectProfilePatchOperationSchema } from '@/lib/project-profile/types'
 import { PROJECT_MEMORY_CONFIDENCES, PROJECT_MEMORY_KINDS } from '@/lib/projects/memory-vocabulary'
 import { memoryTopicField } from '@/lib/memory-topics/wire'
@@ -200,6 +201,7 @@ export const proposedChangeViewSchema = z.discriminatedUnion('kind', [
     targets: z.array(operationTargetViewSchema).optional(),
     /** The stored decisions a change to the log speaks about, as this reader may read them. */
     decisions: z.array(namedDecisionSchema).optional(),
+    officeWide: z.boolean().optional().describe('For an automation: whether this reader may offer it to the whole office.'),
   }),
   proposedChangeBaseSchema.extend({
     kind: z.literal('office_shelf_norm'),
@@ -295,6 +297,7 @@ export type ApplyProposalRequest = z.infer<typeof applyProposalRequestSchema>
 export const applyProposalBodySchema = applyProposalRequestSchema
   .extend({
     norms: z.array(confirmedNormSchema).min(1).max(MAX_SUGGESTED_NORMS).optional(),
+    task: taskChoicesSchema.optional().describe('For a proposed task: whether it starts now, its approver and its scope, as set on its card.'),
     without: z
       .array(z.guid())
       .max(5000)

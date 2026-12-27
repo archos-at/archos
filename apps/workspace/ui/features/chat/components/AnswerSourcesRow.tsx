@@ -30,6 +30,8 @@ interface AnswerSourcesRowProps {
   documents: CitedDocument[]
   anchorPrefix?: string
   routingDecision?: 'meta' | 'shallow' | 'deep' | 'error'
+  /** The answer rests on workspace records (a file listing, a workspace read), not on general knowledge. */
+  restsOnRecords?: boolean
   isStreaming?: boolean
   /** `strip`: one line of whole chips and how many more there are, for the answer footer's single row. */
   /** `list`: every source from `from` on, wrapped, with no label: the footer drawer's full list. */
@@ -94,6 +96,7 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
   documents: allDocuments,
   anchorPrefix,
   routingDecision,
+  restsOnRecords = false,
   isStreaming = false,
   layout = 'strip',
   from = 0,
@@ -109,7 +112,7 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
   if (documents.length === 0) {
     if (evidence.length > 0) return null
     const isSubstantive = routingDecision !== 'meta' && routingDecision !== 'error'
-    if (!isSubstantive) return null
+    if (!isSubstantive || restsOnRecords) return null
     if (isStreaming) {
       return <div className="min-h-6" aria-hidden="true" />
     }

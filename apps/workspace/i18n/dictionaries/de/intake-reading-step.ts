@@ -10,6 +10,9 @@ export const intakeReadingStep: typeof en.intakeReadingStep = {
     completed: '{productName} hat Ihre Unterlagen ausgewertet',
   },
   lead: {
+    reading: 'Was {productName} findet, sehen Sie hier sofort. Gefragt wird danach nur, was die Einstufung ändert.',
+    ready: 'Gefragt wird jetzt nur, was die Einstufung ändert.',
+    completed: 'Was {productName} gefunden hat, steht im Steckbrief.',
     failed: 'Was {productName} bis dahin gefunden hat, bleibt. Ein neuer Versuch wertet aus, was noch fehlt.',
     waiting: '{productName} beginnt mit der Auswertung, sobald Dokumente in der Ablage liegen.',
     waitingWithDocuments: 'Die Unterlagen sind da. Die Auswertung beginnt in einem Moment.',
@@ -18,7 +21,9 @@ export const intakeReadingStep: typeof en.intakeReadingStep = {
   retryBusy: 'Wird gestartet …',
   nextAnyway: 'Trotzdem weiter zu den Rückfragen',
   documents: {
-    of: '{read} von {total} für den Steckbrief ausgewertet',
+    eyebrow: 'Für den Steckbrief ausgewertet',
+    total: 'von {total}',
+    filedUnread: '{filed} abgelegt, {readable} lesbar. {count, plural, one {# Datei} other {# Dateien}} kann {productName} nicht lesen. Sie {count, plural, one {liegt} other {liegen}} trotzdem in der Ablage.',
     read: '{count, plural, one {# Dokument} other {# Dokumente}} für den Steckbrief ausgewertet',
     aria: '{read} von {total} Dokumenten für den Steckbrief ausgewertet',
     unread: '{count, plural, one {# Dokument} other {# Dokumente}} noch nicht für den Steckbrief ausgewertet',
@@ -29,6 +34,7 @@ export const intakeReadingStep: typeof en.intakeReadingStep = {
     addFiles: 'Dateien auswählen',
     addFolder: 'Ordner auswählen',
     uploading: 'Wird hochgeladen …',
+    of: '{read} von {total} für den Steckbrief ausgewertet',
   },
   milestones: {
     label: 'Fortschritt der Erfassung',
@@ -76,5 +82,6 @@ export const intakeReadingStep: typeof en.intakeReadingStep = {
   },
   toFiling: 'Zur Ablage',
   withoutDocuments: 'Ohne Unterlagen weiter',
+  background: 'Im Hintergrund weiter',
   next: 'Weiter zu den Rückfragen',
 }

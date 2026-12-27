@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
+import type { ProgramTask } from '@/lib/cad/program-page'
 import { CadEntry } from './cad-entry'
 
 const replace = vi.fn()
@@ -15,10 +16,10 @@ vi.mock('@/features/cad', () => ({
 }))
 const OFFICE = { name: 'Berger', organizations: [], canCreateProjects: false, managesOffice: false }
 
-const enter = (spoken: 'de' | null, office: typeof OFFICE | null = OFFICE) =>
+const enter = (spoken: 'de' | null, office: typeof OFFICE | null = OFFICE, task: ProgramTask | null = null) =>
   render(
     <I18nProvider initialLocale="en">
-      <CadEntry spoken={spoken} office={office} />
+      <CadEntry spoken={spoken} office={office} task={task} />
     </I18nProvider>
   )
 
@@ -37,6 +38,12 @@ describe('the entrance from the CAD program', () => {
     enter(null)
     fireEvent.click(screen.getByRole('button'))
     expect(replace).toHaveBeenCalledWith('/app/projects/p1/chat?new=1')
+  })
+
+  it('carries what the menu of the program asked for into that chat', () => {
+    enter(null, OFFICE, 'stamps')
+    fireEvent.click(screen.getByRole('button'))
+    expect(replace).toHaveBeenCalledWith('/app/projects/p1/chat?new=1&task=stamps')
   })
 
   it('has a page of its own for an office without the program', () => {

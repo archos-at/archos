@@ -4,6 +4,7 @@ import { type ReactNode, Suspense, useCallback, useEffect, useEffectEvent, useRe
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/adapters/auth'
 import { useAskedModelStart } from '@/features/cards/hooks/use-asked-model-start'
+import { useTaskOfProgram } from '@/features/cards/hooks/use-task-of-program'
 import { MainLayout } from '@/features/layout'
 import { useChatStore } from '@/features/chat/store'
 import { composerSubjectFor } from '@/features/chat/lib/composer-subject-side'
@@ -64,9 +65,10 @@ const ProjectChatContent = ({
   }, [searchParams, startNewSessionDraft])
   useNewChatParam(newParam, isAuthenticated && Boolean(sessionUserId), startNewChat)
   useCarriedToChat(Boolean(newParam))
+  useTaskOfProgram()
 
   const sessionParam = searchParams?.get('session') ?? null
-  const enterThisSide = useEffectEvent(() => enterSide(projectId, sessionParam))
+  const enterThisSide = useEffectEvent(() => enterSide(projectId, sessionParam, newParam !== null))
   useEffect(() => {
     enterThisSide()
     void loadServerConversations(projectId, 'project')

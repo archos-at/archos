@@ -2801,6 +2801,97 @@
       "when": 1798000860000,
       "tag": "0399_model_check_without_diff_in_skill",
       "breakpoints": true
+    },
+    {
+      "idx": 400,
+      "version": "7",
+      "when": 1798000920000,
+      "tag": "0400_model_lists_and_office_rooms_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 401,
+      "version": "7",
+      "when": 1798000980000,
+      "tag": "0401_model_lists_refresh_keeps_everything",
+      "breakpoints": true
+    },
+    {
+      "idx": 402,
+      "version": "7",
+      "when": 1798288800000,
+      "tag": "0402_task_brief_and_waiting_run",
+      "breakpoints": true
+    },
+    {
+      "idx": 403,
+      "version": "7",
+      "when": 1798288860000,
+      "tag": "0403_model_stamps_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 404,
+      "version": "7",
+      "when": 1798288920000,
+      "tag": "0404_build_up_catalogue_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 405,
+      "version": "7",
+      "when": 1798288980000,
+      "tag": "0405_plan_revision_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 406,
+      "version": "7",
+      "when": 1798289040000,
+      "tag": "0406_project_history_and_mail_filing_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 407,
+      "version": "7",
+      "when": 1798289100000,
+      "tag": "0407_detail_review_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 408,
+      "version": "7",
+      "when": 1798289160000,
+      "tag": "0408_detail_returns_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 409,
+      "version": "7",
+      "when": 1798289220000,
+      "tag": "0409_detail_model_match_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 410,
+      "version": "7",
+      "when": 1798289280000,
+      "tag": "0410_detail_skills_read_the_real_archicad",
+      "breakpoints": true
+    },
+    {
+      "idx": 411,
+      "version": "7",
+      "when": 1798289340000,
+      "tag": "0411_skills_say_what_the_door_does",
+      "breakpoints": true
+    },
+    {
+      "idx": 412,
+      "version": "7",
+      "when": 1798377300000,
+      "tag": "0412_skills_work_as_they_say",
+      "breakpoints": true
     }
   ]
 }

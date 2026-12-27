@@ -40,6 +40,7 @@ endif ()
 add_library (palette ${addonKind}
     palette/connector_host.cpp
     palette/devkit.cpp
+    palette/dock_place.cpp
     palette/installation.cpp
     palette/main.cpp
     palette/workspace_palette.cpp

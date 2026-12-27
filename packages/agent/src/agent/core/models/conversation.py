@@ -43,6 +43,7 @@ class ConversationState(BaseModel):
     decision_log: str | None = None
     proposal_decisions: str | None = None
     review_decisions: str | None = None
+    conversation_run: str | None = None
     folder_descriptions: str | None = None
     office_folder_descriptions: str | None = None
     office_standards: str | None = None
@@ -56,6 +57,7 @@ class ConversationState(BaseModel):
     quote_stamps: list[dict[str, Any]] | None = None
     confidence_pending: bool = False
     lookup_found_nothing: bool = False
+    rests_on_records: bool = False
     reasoning_effort: str | None = None
     pending_interaction: dict[str, Any] | None = None
     routing_decision: RoutingDecision | None = None

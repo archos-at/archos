@@ -9,6 +9,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import type { TextPlacementList, TextPlacementView } from '@/lib/base-knowledge/platform/text-wire'
 import { countryName } from '@/lib/format'
+import { lawMapHref } from './law-map/request-link'
 
 const TEXTS = '/api/platform/knowledge/texts'
 const MAX_PAGES = 20
@@ -84,7 +85,7 @@ export function PlacementLine({ placement }: { placement: TextPlacementView | un
       {edition ? <span className="truncate">{edition}</span> : null}
       {placement.changeRequestId ? (
         <Link
-          href={`/app/platform/countries?request=${placement.changeRequestId}`}
+          href={lawMapHref(placement.countryId, placement.changeRequestId)}
           className="text-foreground underline underline-offset-2"
           onClick={keep}
         >

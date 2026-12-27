@@ -353,6 +353,7 @@ COPY --link --from=builder --chown=1001:1001 /app/bff/proxy/ws-upgrade-headers.j
 COPY --link --from=builder --chown=1001:1001 /app/bff/proxy/ws-teardown.js ./bff/proxy/ws-teardown.js
 # And this one to pick which chat address a chat socket dials (ADR-0080).
 COPY --link --from=builder --chown=1001:1001 /app/bff/proxy/backend-target.js ./bff/proxy/backend-target.js
+COPY --link --from=builder --chown=1001:1001 /app/bff/proxy/own-origin.js ./bff/proxy/own-origin.js
 # And this one to build a chat turn's headers and signed envelope (ADR-0106).
 COPY --link --from=builder --chown=1001:1001 /app/bff/turns/turn-headers.js ./bff/turns/turn-headers.js
 # And this one to open the shared rate-limit store's Dragonfly connection.

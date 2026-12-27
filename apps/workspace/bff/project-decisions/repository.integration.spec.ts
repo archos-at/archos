@@ -14,7 +14,7 @@ const embedder = vi.hoisted(() => ({ vectors: null as Record<string, number[]> |
 vi.mock('@/lib/upload-screening/service', () => ({ maskChatText: vi.fn(async (_organizationId: string, text: string) => ({ text: text.replaceAll('Huber', '[Name]') })) }))
 vi.mock('@/lib/knowledge/embeddings', async (original) => ({
   ...(await original<typeof import('@/lib/knowledge/embeddings')>()),
-  embedNotes: async (texts: string[]) => {
+  embedNotes: async (_organizationId: string | null, texts: string[]) => {
     embedder.asked.push(...texts)
     return embedder.vectors && texts.map((text) => ({ vector: embedder.vectors![text] ?? [0, 0, 1], fingerprint: 'test-embedder' }))
   },

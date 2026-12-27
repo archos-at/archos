@@ -294,7 +294,7 @@ export const createConversationActions = (
       set({ projectId }, false, 'setProjectId')
     },
 
-    enterSide: (projectId: string | null, linkedId: string | null = null) => {
+    enterSide: (projectId: string | null, linkedId: string | null = null, startsNewChat = false) => {
       if (composerSubjectFor(get(), projectId) !== get().composerSubject) {
         set(subjectOnSide(null, undefined), false, 'enterSide:dropOtherSideSubject')
       }
@@ -306,6 +306,7 @@ export const createConversationActions = (
       }
       if (open) set(withoutOpenConversation(projectId), false, 'enterSide:leaveOtherSide')
       else set({ projectId }, false, 'enterSide')
+      if (startsNewChat) return
       const reopen = linkedId ?? rememberedOnSide(get(), projectId)
       const last = conversations.find((c) => c.id === reopen && onSide(c) && c.userId === currentUserId)
       if (last) get().selectConversation(last.id)

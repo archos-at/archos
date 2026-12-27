@@ -11,7 +11,7 @@ export type Size = readonly [width: number, height: number]
 
 /** Each picture's size in the product's own pixels, so its words are the size they have in the product. */
 export const PICTURES = {
-  revision: { wide: [1280, 730], middle: [900, 640], narrow: [358, 584] },
+  revision: { wide: [1280, 730], middle: [900, 640], narrow: [390, 468] },
   notes: { wide: [1200, 480], middle: [900, 480], narrow: [358, 560] },
   sources: { wide: [1010, 314], middle: [900, 420], narrow: [342, 500] },
   clearance: { wide: [1200, 330], middle: [900, 350], narrow: [342, 446] },

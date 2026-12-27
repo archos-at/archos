@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BimConfirmedReadings } from '@/lib/bim/rule-confirmations'
-import { checkCut, judgedFindings, listedLines, readingLines, subjectFindings, topicName, valueRange } from './check-stage'
+import { checkCut, floorToCutOver, judgedFindings, listedLines, readingLines, subjectFindings, topicName, valueRange } from './check-stage'
 import { judgementIn } from './judgement'
 
 const element = (globalId: string, storeyName = 'EG') => ({ globalId, name: globalId, storeyName })
@@ -20,7 +20,12 @@ const subject = (overrides: Partial<BimConfirmedReadings>): BimConfirmedReadings
 })
 
 const FLOORS: Record<string, number> = { EG: 0, OG: 3 }
-const floorOf = (storey: string | null) => (storey === null ? null : (FLOORS[storey] ?? null))
+const BUILDING = [
+  { globalId: 'dach', ifcType: 'IfcSlab', predefinedType: 'ROOF' },
+  { globalId: 'gaube', ifcType: 'IfcRoof', predefinedType: null },
+  { globalId: 'decke', ifcType: 'IfcSlab', predefinedType: 'FLOOR' },
+]
+const floorOf = floorToCutOver(BUILDING, (storey) => (storey === null ? null : (FLOORS[storey] ?? null)))
 
 describe('the lines of a subject', () => {
   const doors = subject({ readings: [line('0,70 m', 'a'), line('0,90 m', 'b', 'c')], unread: 3, unknowns: [{ ...element('d'), reading: 'Keine Breite' }] })
@@ -80,6 +85,16 @@ describe('a judgement', () => {
       [2, 'w · Feuerwiderstand fehlt', 'w, OG: Feuerwiderstand fehlt.'],
     ])
   })
+
+  it('shows the value the answer states before the one the model has, and says it once', () => {
+    const subjects = [subject({ readings: [line('0,885 m', 'a')] })]
+    const elements = new Map([['a', element('a')]])
+    const found = (label: string) => judgedFindings(judgementIn({ highlights: [{ ...doors, label, value: '0,785 m' }] }), elements, subjects)
+    expect(found('Zu schmal')).toMatchObject([{ words: 'a · 0,785 m', note: 'a, EG: Zu schmal, 0,785 m.' }])
+    expect(found('Nur 0,785 m breit')).toMatchObject([{ note: 'a, EG: Nur 0,785 m breit.' }])
+    expect(found('Unter 10,785 m')).toMatchObject([{ note: 'a, EG: Unter 10,785 m, 0,785 m.' }])
+    expect(found('Nur 0,785 m² frei')).toMatchObject([{ note: 'a, EG: Nur 0,785 m² frei, 0,785 m.' }])
+  })
 })
 
 describe('topicName', () => {
@@ -104,5 +119,11 @@ describe('checkCut', () => {
     expect(checkCut([element('a'), element('b', 'OG')], floorOf)).toBeNull()
     expect(checkCut([element('a', 'KG')], floorOf)).toBeNull()
     expect(checkCut([], floorOf)).toBeNull()
+  })
+
+  it('never cuts away the roof it is to show', () => {
+    expect(checkCut([element('dach', 'OG'), element('gaube', 'OG')], floorOf)).toBeNull()
+    expect(checkCut([element('dach', 'OG'), element('a', 'OG')], floorOf)).toBeNull()
+    expect(checkCut([element('decke', 'OG')], floorOf)).toEqual({ atMetres: 4, flipped: false })
   })
 })

@@ -21,7 +21,7 @@ DRAWINGS = frozenset(
 )
 HEIGHTS = ("zCoordinate", "level")
 HEIGHT_POINTS = ("coordinates", "basePoint")
-PLACE_FIELDS = frozenset({*POINT_FIELDS, *HEIGHTS, POSITION, SHIFT, ROTATION, MIRRORED, "floorIndex"})
+PLACE_FIELDS = frozenset({*POINT_FIELDS, "geometry", *HEIGHTS, POSITION, SHIFT, ROTATION, MIRRORED, "floorIndex"})
 
 
 class Placed(NamedTuple):
@@ -61,7 +61,7 @@ async def changing_stories(instance: Instance, plan: Plan, steps: Sequence[Plann
 
 
 def _made_moved_or_placed_anew(plan: Plan, steps: Sequence[PlannedStep]) -> Iterator[Placed]:
-    numbers = {one.number for one in steps}
+    numbers = {one.number for one in steps if not one.in_a_drawing}
     touched = {guid for one in steps for guid in one.touched()}
     anew = {host_or_own_guid(item) for one in steps if one.places_anew for item in one.items}
     for guid, one in plan.drafts.items():

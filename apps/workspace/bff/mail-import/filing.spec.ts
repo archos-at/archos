@@ -175,7 +175,7 @@ describe('fileMail', () => {
     expect(markInflight).toHaveBeenCalledWith('org_1', 'imp_1', 7, 'folder_mail')
     expect(uploadedNames()).toEqual([`${LEAF} – Plan.pdf`])
     expect(uploadedNames().some((name) => name.endsWith('.md'))).toBe(false)
-    expect(vi.mocked(uploadDocument).mock.calls[0][1]).toMatchObject({ folderId: 'folder_mail', priority: 'bulk' })
+    expect(vi.mocked(uploadDocument).mock.calls[0][1]).toMatchObject({ folderId: 'folder_mail', priority: 'bulk', arrivedAs: 'Plan.pdf' })
     expect(readArchiveAttachment).toHaveBeenCalledTimes(1)
     expect(result).toMatchObject({ filesFiled: 1, filesSkipped: 1, skipped: [{ file: 'Fwd', reason: 'embedded_message' }] })
   })

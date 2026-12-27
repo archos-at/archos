@@ -6,6 +6,7 @@ import { guardedKernel, type RendererLike } from '../components/ifc-viewer-canva
 import { runExclusive } from '../lib/geometry-queue'
 import { ModelDownloadError } from '../lib/load-failure'
 import { unwrapModelSource } from '../lib/model-source'
+import { placedMeshes } from '../lib/placed-meshes'
 import { axesInRenderFrame, hasGrid, type AxisLine } from '../lib/plan-axes'
 import { planOpeningsOf, type PlanOpenings } from '../lib/plan-openings'
 import { copyFrame, frameOf, noteGeometryEvent } from '../lib/render-frame'
@@ -37,7 +38,7 @@ async function readVersion(url: string, signal: AbortSignal): Promise<ReadVersio
       for await (const event of geometry.processAdaptive(buffer)) {
         signal.throwIfAborted()
         noteGeometryEvent(frame, event)
-        if (event.type === 'batch') meshes.push(...event.meshes)
+        if (event.type === 'batch') meshes.push(...placedMeshes(event.meshes))
       }
       const lines = hasGrid(buffer) ? (geometry.parseGridAxes(buffer, { x: 0, y: 0, z: 0, needsShift: false }) ?? []) : []
       return {

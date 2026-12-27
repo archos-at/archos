@@ -7,10 +7,10 @@ import { ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError }
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
 import type { ProjectIntakeRow } from '@/lib/db/schema/project-intakes'
-import { withTenant } from '@/lib/db/tenant-context'
 import { fetchBackendJobOutcome, JobProbeError } from '@/lib/jobs/backend-client'
 import { recordDecisionScore } from '@/lib/langfuse/decision-score'
-import { extractableDocuments, type ExtractableDocument } from '@/lib/project-experience/readable-files'
+import type { ExtractableDocument } from '@/lib/project-experience/readable-files'
+import { filedDocuments, readableDocuments } from './filed-documents'
 import { withUnreadableSources } from './source-documents'
 import { getLocale } from '@/i18n/server'
 import type { ProjectIntakeDefinition } from '@/lib/project-profile/intake-types'
@@ -104,11 +104,6 @@ async function requireProject(organizationId: string, projectId: string) {
   return project
 }
 
-export async function readableDocuments(organizationId: string, projectId: string): Promise<ExtractableDocument[]> {
-  const project = await requireProject(organizationId, projectId)
-  return withTenant({ organizationId }, () => extractableDocuments(organizationId, projectId, project.collectionName))
-}
-
 export function contentKeyOf(document: Pick<ExtractableDocument, 'contentHash' | 'updatedAt'>): string {
   return document.contentHash ?? `updated:${document.updatedAt.toISOString()}`
 }
@@ -178,9 +173,9 @@ const intakeCompleted = () =>
 
 export async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow): Promise<IntakeView> {
   const { organizationId } = session
-  const [profile, documents, canDecide, canManage, applicableLaw, records, names] = await Promise.all([
+  const [profile, { readable: documents, filedUnread }, canDecide, canManage, applicableLaw, records, names] = await Promise.all([
     loadProfile(organizationId, row.projectId),
-    readableDocuments(organizationId, row.projectId),
+    filedDocuments(organizationId, row.projectId),
     holds(session, row.projectId, PROFILE_WRITE),
     row.mode === 'closing' ? holds(session, row.projectId, 'project:manage') : Promise.resolve(false),
     projectLawFor(organizationId, row.projectId), readSetupRecords(organizationId),
@@ -193,6 +188,7 @@ export async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow):
     row, profile, definition: shown, applicableLaw,
     needs: withUnreadableSources(needsOf(profile, row, records, shown), documents), records,
     unreadDocuments: unread.length,
+    filedUnread,
     readingDocuments: { readable: documents, unread },
     reader: { userId: session.userId, names },
     canDecide,

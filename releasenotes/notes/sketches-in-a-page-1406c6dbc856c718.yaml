@@ -1,0 +1,9 @@
+---
+# area: documents
+# date: 2026-12-27
+features:
+  - >
+    You can now sketch directly on a page: type /Skizze, draw freehand in
+    place, and the sketch stays there as a picture that also prints with the
+    page. "Skizze bearbeiten" opens it again, and does the same for sketches
+    the agent drew into the page.

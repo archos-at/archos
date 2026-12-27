@@ -186,7 +186,7 @@ export function AttachmentRow({
                 {folderTarget?.kind === 'new' && <NewMark className="ml-1.5 align-[1px]">{t('suggestion.newFolder')}</NewMark>}
               </PlaceFact>
               {draft.revisionOf === null && !(folderMissing && folderBelow === 'only') && (
-                <Button type="button" size="sm" variant="secondary" className="px-2.5 text-xs" onClick={() => setPickerOpen(true)} data-testid={folderMissing ? 'attachment-folder-choose' : 'attachment-folder-change'}>
+                <Button type="button" size="sm" variant="secondary" className="px-2.5" onClick={() => setPickerOpen(true)} data-testid={folderMissing ? 'attachment-folder-choose' : 'attachment-folder-change'}>
                   <FolderInput className="size-3.5" aria-hidden />
                   {folderMissing ? t('target.chooseFolder') : t('target.changeFolder')}
                 </Button>

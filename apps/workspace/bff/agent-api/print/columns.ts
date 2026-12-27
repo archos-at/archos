@@ -5,7 +5,7 @@ import { callOfRoute } from './call'
 import { cadChange, cadCheck, cadRead, cadShow } from './cad'
 import { officeReports } from './cad-reports'
 import { cadReleases, officeUpdates } from './cad-updates'
-import { isEmpty, type Row } from './cell'
+import { isEmpty, quotedWord, type Row } from './cell'
 import { connectedComputers, modelCopies, modelSharing } from './connected-models'
 import { connector, connectorDirectory, connectors, connectorsInChat, foundTools, memberConnectors } from './connector-layouts'
 import { at, byteSize, type Chosen, column, counted, dayColumn, factLine, type Layout, list, namesOf, onlyFrom, record, titled, totalOf, unconfirmedNewer, within } from './layout'
@@ -381,9 +381,38 @@ const QUOTE_COLUMNS = [
   column('link', 'url'),
 ]
 
+const RECHECK_COLUMNS = ['annotationId', 'number', 'kind', 'verdict', 'reason', 'method', 'sure', 'changed', 'canCarry', 'page', 'place', 'placed', 'body'].map((key) => column(key))
+
+/** No row is not a verdict: say that there was nothing to look for. */
+function nothingRechecked(body: Row): string[] {
+  if (!Array.isArray(body.marks) || body.marks.length > 0 || body.withheld === true) return []
+  return [`Nothing of ${quotedWord(String(body.olderName))} was rechecked on this revision: it has no open mark, or none of its open marks got an answer.`]
+}
+
 const checkedQuotes: Chosen = (body) => {
   const rows = recordsIn(at(body.answer, 'sources'))
   return rows && rows.length > 0 ? { noun: 'checked quotes', rows, columns: QUOTE_COLUMNS } : null
+}
+
+const HELP_COLUMNS = [column('page'), column('title'), column('summary'), column('href')]
+
+const helpAnswer: Chosen = (body) => {
+  if (!Array.isArray(body.pages)) return null
+  const leadsTo = { noun: 'help pages', rows: recordsIn(body.pages), columns: HELP_COLUMNS }
+  if (!isRecord(body.read)) return leadsTo
+  const { title, summary, href, opens, ask, when, steps } = body.read
+  const lines = (lead: string, said: unknown) => (Array.isArray(said) && said.length > 0 ? [{ lead, blocks: said.map(String) }] : [])
+  return {
+    ...leadsTo,
+    noun: 'help pages it leads to',
+    head: [`Help page ${quotedWord(String(title))}: ${String(summary)}`],
+    facts: [
+      `The page: ${String(href)}`,
+      ...(opens ? [`It opens in the app at ${String(opens)}`] : []),
+      ...(ask ? [`A message that gets it done in the chat: ${quotedWord(String(ask))}`] : []),
+    ],
+    opening: [...lines('When it helps:', when), ...lines('How it is done, step by step:', steps)],
+  }
 }
 
 export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
@@ -424,6 +453,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'base-knowledge-list': list('entries', 'base knowledge entries', BASE_KNOWLEDGE_COLUMNS),
   'project-task-run-list': list('runs', 'task runs', RUN_COLUMNS, (body) => ({ facts: onlyFrom(body, 'runs started') })),
   'task-template-list': list('templates', 'task templates', TEMPLATE_COLUMNS),
+  'annotation-recheck': list('marks', 'rechecked marks', RECHECK_COLUMNS, (body) => ({ facts: nothingRechecked(body) })),
   'project-annotation-list': projectIssues,
   'project-upload-list': uploads,
   'project-decision-list': decisions,
@@ -433,6 +463,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-issue-chat-list': list('issues', 'issues', [column('messageId'), ...MARK_COLUMNS]),
   'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
+  'help-get': helpAnswer,
   'organization-model-sharing-get': modelSharing,
   'organization-computers-get': connectedComputers,
   'organization-cad-updates-get': officeUpdates,

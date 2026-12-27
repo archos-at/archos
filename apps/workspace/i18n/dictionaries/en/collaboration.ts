@@ -630,6 +630,9 @@ export const collaboration = {
       taskRunWaiting: {
         title: '{productName} has a question about “{subject}”',
         body: 'Answer it in the thread and {productName} carries on.',
+        variants: {
+          approval: { title: '“{subject}” is waiting for your approval', body: 'The result is in the chat. Approve it and {productName} files it.' },
+        },
       },
       documentReviewRequested: {
         title: '{actor} asked you to review {subject}',

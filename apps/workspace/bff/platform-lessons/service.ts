@@ -94,7 +94,7 @@ const FINGERPRINT_PROBE_TTL_MS = 10 * 60 * 1000
 
 async function backfillLessonEmbeddings(): Promise<void> {
   if (!fingerprintProbe || Date.now() - fingerprintProbe.at > FINGERPRINT_PROBE_TTL_MS) {
-    const probe = await embedNote('fingerprint probe')
+    const probe = await embedNote(null, 'fingerprint probe')
     if (!probe) return
     fingerprintProbe = { fingerprint: probe.fingerprint, at: Date.now() }
   }
@@ -102,6 +102,7 @@ async function backfillLessonEmbeddings(): Promise<void> {
   const missing = await listLessonsMissingEmbedding(probe.fingerprint, LESSON_BACKFILL_BATCH)
   if (missing.length === 0) return
   const embedded = await embedNotes(
+    null,
     missing.map((lesson) => enrichForEmbedding(lesson.content, [lesson.category]))
   )
   if (!embedded) return
@@ -169,6 +170,7 @@ async function sweep(limit: number): Promise<SweepResult> {
     }
 
     const reportVector = await embedNote(
+      null,
       enrichForEmbedding([comment, question].filter(Boolean).join(' '), [report.reason ?? 'other'])
     )
     const semantic = reportVector
@@ -229,6 +231,7 @@ async function sweep(limit: number): Promise<SweepResult> {
     }
 
     const lessonVector = await embedNote(
+      null,
       enrichForEmbedding(outcome.lesson, [outcome.category])
     )
 

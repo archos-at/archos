@@ -10,15 +10,18 @@ import { PRODUCT_NAME } from '@/lib/brand'
 import { FilePreviewBridge } from '@/features/documents/components/file-preview-host'
 import { CadOfficeProvider } from '@/features/cad'
 import { officeBesideModel } from '@/lib/cad/office'
+import { FeatureOffersInProject } from '@/features/feature-offers/offers-provider'
 import { ProjectFileDrop } from '@/features/documents/components/project-file-drop'
 import { CurrentProjectProvider } from '@/features/projects/lib/current-project'
 import { ProjectStatusBanner } from '@/features/projects/components/project-status-banner'
 import { lifecycleViewOf } from '@/lib/projects/project-status'
 import { holdsManageEvenWhenClosed } from '@/lib/projects/settings-access'
-import { isDecisionLogEnabled, isInboundMailEnabled, isMailImportEnabled } from '@/lib/authz/feature-flags'
+import { isDecisionLogEnabled, isInboundMailEnabled, isMailImportEnabled, isProjectSetupWindowEnabled } from '@/lib/authz/feature-flags'
 import { requireMailReviewer } from '@/lib/inbound-mail/access'
+import { offersInProject } from '@/lib/features/offers-of'
 import { findProjectIntake } from '@/lib/project-intake/repository'
-import { ProjectSetupSheet } from '@/features/project-intake/components/setup-sheet'
+import { ProjectSetupWindow } from '@/features/project-intake/components/setup-sheet'
+import { ProjectSetupSheet } from '@/features/project-intake/sheet/components/setup-sheet'
 
 interface ProjectLayoutProps {
   children: React.ReactNode
@@ -58,7 +61,7 @@ export default async function ProjectLayout({
     const { id } = await params
     const access = await requireProjectAccess(session, id, 'project:view')
 
-    const [current, rootAccess, inboundMail, setupOpen, cadOffice] = await Promise.all([
+    const [current, rootAccess, inboundMail, setupOpen, cadOffice, offers] = await Promise.all([
       findProjectInOrg(id, session.organizationId),
       projectRootAccess(session, id).catch((error: unknown): 'read' => {
         console.error('[projects] could not ask the root access for the project drop:', error)
@@ -73,8 +76,10 @@ export default async function ProjectLayout({
         }
       ),
       officeBesideModel(),
+      offersInProject(session, id),
     ])
     if (!current) notFound()
+    const ProjectSetup = isProjectSetupWindowEnabled(session) ? ProjectSetupWindow : ProjectSetupSheet
     const canChangeStatus =
       current.status !== 'active' &&
       (await holdsManageEvenWhenClosed(session, id).catch((error: unknown) => {
@@ -115,10 +120,10 @@ export default async function ProjectLayout({
                 mailArchives={isMailImportEnabled(session)}
               >
                 <ProjectSectionFrame projectId={id} projectName={current.name} inboundMail={inboundMail} decisions={isDecisionLogEnabled(session)}>
-                  {children}
+                  <FeatureOffersInProject held={offers}>{children}</FeatureOffersInProject>
                 </ProjectSectionFrame>
                 {/* The setup, as a sheet over whichever project page is open (`?setup=<step>`, KAN-82). */}
-                <ProjectSetupSheet
+                <ProjectSetup
                   projectId={id}
                   projectName={current.name}
                   collectionName={current.collectionName}

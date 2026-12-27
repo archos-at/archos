@@ -13,6 +13,7 @@ import { BcfFileActions } from '@/features/bim'
 import { PageDocument, type PageDiscussion } from '../../pages'
 import { EVIDENCE_INK } from '@/shared/cards/look'
 import { isBcfFilename } from '@/lib/bim/types'
+import { isDrawingOriginal, isFiledUnread } from '@/shared/config/project-formats'
 import type { RoomView } from '@/lib/document-rooms/wire'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
@@ -26,6 +27,8 @@ import { ChangeMarks, markPins } from './change-marks'
 import { PlanComparisonLayer, PlanComparisonLine, PlanComparisonSteps } from './plan-comparison'
 import { receiveSheet, useIsSheetInTheAir, useIsSheetOnItsWay } from '../../sheet-flight'
 import { IndexChip } from './index-chip'
+import { FileNameIndexNote } from '@/features/documents/file-name-index-note'
+import { indexCodeOf } from '../file-list-columns'
 import { hasUnconfirmedNewer } from '../revision-badge'
 import { LinkQuestionLine } from './link-question-line'
 import { PlanRoomSheet, PlanRoomsLayer } from './plan-rooms'
@@ -297,7 +300,16 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         }
         stageCorner={
           interactive && !(narrow && (measuring || asking)) && !questionNamesTheSheet ? (
-            <IndexChip file={file} review={review} changes={changes} onOpenDocument={state.onOpenDocument} />
+            <div className="flex flex-wrap items-center gap-1">
+              <IndexChip file={file} review={review} changes={changes} onOpenDocument={state.onOpenDocument} />
+              {review.revisions.isCurrent && (
+                <FileNameIndexNote
+                  inName={file.revisionFacts?.fileNameSaysIndex}
+                  titleBlock={indexCodeOf(file)}
+                  className="bg-desk rounded-control px-2.5 py-1"
+                />
+              )}
+            </div>
           ) : undefined
         }
         stageOverlay={
@@ -366,7 +378,9 @@ function PlanUnavailable({ state }: { state: DocumentViewState }): JSX.Element {
         ? isHeld
           ? t('preview.heldNoPreview')
           : t('preview.loadFailed')
-        : t('preview.noInlinePreview')
+        : isFiledUnread(state.file.filename)
+          ? t(isDrawingOriginal(state.file.filename) ? 'preview.filedUnreadDrawing' : 'preview.filedUnread')
+          : t('preview.noInlinePreview')
   let action: ReactNode = null
   if (previewGone) {
     action = (

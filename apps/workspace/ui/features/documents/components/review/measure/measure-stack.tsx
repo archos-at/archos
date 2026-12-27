@@ -110,7 +110,7 @@ export function MeasureStack({
             <Button
               size="sm"
               variant="secondary"
-              className="pointer-events-auto ml-2 h-7 pointer-coarse:h-11"
+              className="pointer-events-auto ml-2 h-7 text-xs pointer-coarse:h-11"
               data-testid="measure-set-scale"
               onClick={() => onSetScale(shownPage)}
             >

@@ -126,7 +126,12 @@ const de = {
   phone: {
     greeting: 'Guten Morgen, Jonathan.',
     ask: 'Frage stellen …',
-    changes: { asks: 'Was ist neu seit Rev. C?', follows: 'Zeig mir den Einbauschrank.', leads: ['Drei Änderungen im Modul:', 'Er steht jetzt beim Eingang:'] },
+    changes: {
+      asks: ['Was ist neu im Plan?', 'Zeig mir den Einbauschrank.', 'Und was ist beim Bad neu?'],
+      looking: 'Sieht im Plan nach …',
+      overview: 'Drei Änderungen im Grundriss.',
+      answers: ['Neu: Arbeitsplatz in der Küchenzeile.', 'Neu: Einbauschrank am Eingang.', 'Neu: Installationswand am Bad.'],
+    },
     asks: 'Was ist zur Cafeteria noch offen?',
     answer: [
       { text: 'Zwei Punkte: der Weg der Abluft', sources: [0] },
@@ -263,7 +268,12 @@ const en: typeof de = {
   phone: {
     greeting: 'Good morning, Jonathan.',
     ask: 'Ask a question …',
-    changes: { asks: 'What is new since Rev. C?', follows: 'Show me the wardrobe.', leads: ['Three changes in the module:', 'It now stands at the entrance:'] },
+    changes: {
+      asks: ['What is new in the plan?', 'Show me the wardrobe.', 'And what is new at the bathroom?'],
+      looking: 'Checking the plan …',
+      overview: 'Three changes in the floor plan.',
+      answers: ['New: a desk in the kitchen run.', 'New: a wardrobe at the entrance.', 'New: a service wall at the bathroom.'],
+    },
     asks: 'What is still open for the cafeteria?',
     answer: [
       { text: 'Two points: where the exhaust air goes', sources: [0] },

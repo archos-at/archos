@@ -16,12 +16,12 @@ export const SCRIPT_READ_TOOL = {
     `${SCRIPT_RUN}'s description says how to call them and make files.`,
 }
 
-/** Whether any value of the operation only reads: what a reading script's `tools` holds. */
-export function reads(principal: AgentPrincipal, name: string): boolean {
+/** Whether the name is an operation with no value that only reads. A name that is no operation is refused when called, with why. */
+export function changes(principal: AgentPrincipal, name: string): boolean {
   const op = findCallableOperation(principal, name)
-  if (!op) return findVisibleBackendOperation(principal, name)?.annotations.readOnlyHint === true
+  if (!op) return findVisibleBackendOperation(principal, name)?.annotations.readOnlyHint === false
   const routes = isMerged(op) ? visibleVariants(principal, op).flatMap((value) => routesOf(op.variants[value] as VariantRoutes)) : [op]
-  return classesOf(routes.map((route) => annotationsOf(route))).includes('read')
+  return !classesOf(routes.map((route) => annotationsOf(route))).includes('read')
 }
 
 export function notInAReadingScript(operations: readonly string[]): string {

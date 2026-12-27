@@ -56,7 +56,7 @@ export function LookSaveBar(props: LookSaveBarProps): JSX.Element {
             {marked > 0 ? (
               <p>
                 {t('refused.marked', { count: marked })}{' '}
-                <Button data-attr="appearance-refusal-show" variant="link" size="sm" className="h-auto p-0" onClick={onShow}>
+                <Button data-attr="appearance-refusal-show" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={onShow}>
                   {t('refused.show')}
                 </Button>
               </p>

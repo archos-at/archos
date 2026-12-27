@@ -2,7 +2,7 @@ import type { BimConfirmedReadings } from '@/lib/bim/rule-confirmations'
 import { bothEnds } from '@/lib/bim/reading-summary'
 import type { BimReadElement } from '@/lib/bim/reading-types'
 import type { JudgedGroup } from './judgement'
-import type { BimHighlightStatus } from './model-index'
+import type { BimHighlightStatus, BimViewerElement } from './model-index'
 import { cutOverFloor, type BimSection, type BimViewerCameraState } from './viewer-camera'
 
 const MOST_NAMED_PER_JUDGEMENT = 25
@@ -85,26 +85,29 @@ export function subjectFindings(subject: BimConfirmedReadings, missing: string):
 const valuesOf = (subjects: readonly BimConfirmedReadings[], ruleId: string | null): ReadonlyMap<string, string> =>
   new Map(subjects.filter((subject) => subject.ruleId === ruleId).flatMap(({ readings }) => readings.flatMap(({ value, elements }) => elements.map(({ globalId }) => [globalId, value] as const))))
 
+const states = (label: string, value: string): boolean =>
+  label.split(value).some((before, at, parts) => at + 1 < parts.length && !/[\p{L}\d.,]$/u.test(before) && !/^[\p{L}\p{N}/]/u.test(parts[at + 1]))
+
 export function judgedFindings(
   groups: readonly JudgedGroup[],
   elements: ReadonlyMap<string, BimReadElement>,
   subjects: readonly BimConfirmedReadings[],
 ): CheckFinding[] {
   return groups
-    .flatMap(({ id, label, status, globalIds, ruleId }) => {
+    .flatMap(({ id, label, status, globalIds, ruleId, value: stated }) => {
       const values = valuesOf(subjects, ruleId)
       return globalIds
         .flatMap((globalId) => elements.get(globalId) ?? [])
         .slice(0, MOST_NAMED_PER_JUDGEMENT)
         .map(({ globalId, name, storeyName }) => {
-          const value = values.get(globalId) ?? null
+          const value = stated ?? values.get(globalId) ?? null
           const element = { globalId, name, storeyName }
           return {
             ...element,
             topic: id,
             value,
             words: `${nameOf(element)} · ${value ?? label}`,
-            note: `${placeOf(element)}: ${[label, value].filter(Boolean).join(', ')}.`,
+            note: `${placeOf(element)}: ${(value === null || states(label, value) ? [label] : [label, value]).join(', ')}.`,
             status,
             dotted: true,
           }
@@ -113,9 +116,19 @@ export function judgedFindings(
     .map((finding, index) => ({ ...finding, number: index + 1 }))
 }
 
-/** Cut open just over the floor the findings share, so all of them are seen; over several floors nothing is cut and the rest turns to glass. */
-export function checkCut(findings: readonly Pick<CheckFinding, 'storeyName'>[], floorOf: (storey: string | null) => number | null): BimSection | null {
-  const floors = new Set(findings.map((finding) => floorOf(finding.storeyName)))
+export type FloorOf = (finding: Pick<CheckFinding, 'globalId' | 'storeyName'>) => number | null
+
+export function floorToCutOver(
+  elements: readonly Pick<BimViewerElement, 'globalId' | 'ifcType' | 'predefinedType'>[],
+  floorOf: (storey: string | null) => number | null,
+): FloorOf {
+  const roofs = new Set(elements.filter(({ ifcType, predefinedType }) => ifcType === 'IfcRoof' || predefinedType === 'ROOF').map(({ globalId }) => globalId))
+  return ({ globalId, storeyName }) => (roofs.has(globalId) ? null : floorOf(storeyName))
+}
+
+/** Cut open just over the floor the findings share, so all of them are seen; over several floors, or for a roof, nothing is cut and the rest turns to glass. */
+export function checkCut(findings: readonly Pick<CheckFinding, 'globalId' | 'storeyName'>[], floorOf: FloorOf): BimSection | null {
+  const floors = new Set(findings.map(floorOf))
   const [floor] = floors
   return floors.size === 1 && floor !== null ? { atMetres: cutOverFloor(floor), flipped: false } : null
 }

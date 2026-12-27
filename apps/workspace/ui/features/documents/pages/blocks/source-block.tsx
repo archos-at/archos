@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { useFieldText } from '../hooks/use-field-text'
 import { deleteRun } from '../lib/block-moves'
 import { returnBelow, stepsThroughHistory } from '../lib/leaving-fields'
+import { openSketch, sketchStartOf } from '../lib/open-sketch'
 import { sourceTextOf, type SourceText } from '../lib/source-text'
 import { SELECTED_BLOCK } from './block-frame'
 
@@ -43,6 +44,12 @@ export function SourceBlock({ node, editor, selected, getPos, updateAttributes }
     if (at === undefined || text.trim() !== '') return at
     deleteRun(editor, { from: at, to: at + node.nodeSize })
     return undefined
+  }
+  const isSketch = sketchStartOf(node) !== null
+  const edit = (): void => {
+    const at = getPos()
+    if (!isSketch) setSource(sourceTextOf(value))
+    else if (at !== undefined) openSketch(editor, { from: at, to: at + node.nodeSize })
   }
   const backToText = (): void => {
     const at = close()
@@ -90,9 +97,9 @@ export function SourceBlock({ node, editor, selected, getPos, updateAttributes }
             className={cn(!writing && 'dark:bg-sheet dark:hover:bg-sheet-hover opacity-0 group-hover/source:opacity-100 group-data-[selected=true]/source:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100')}
             data-attr="page-source-edit"
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => (writing ? backToText() : setSource(sourceTextOf(value)))}
+            onClick={() => (writing ? backToText() : edit())}
           >
-            {t(writing ? 'source.done' : 'source.edit')}
+            {t(writing ? 'source.done' : isSketch ? 'sketch.edit' : 'source.edit')}
           </Button>
         </div>
       )}

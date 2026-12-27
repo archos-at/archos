@@ -56,7 +56,7 @@ export const SkillReviewPanel: FC<SkillReviewPanelProps> = ({
           onClick={onRun}
           disabled={running}
           aria-busy={running}
-          className="h-8 px-3.5 text-xs"
+          className="h-8 px-3.5"
           data-testid="skill-review-run"
         >
           {/* Both labels stay mounted so the button does not change width when

@@ -51,6 +51,15 @@ function Transition() {
   )
 }
 
+function OwnChat() {
+  return (
+    <div className="flex w-[680px] max-w-full flex-col gap-4" data-testid="run-block-own-chat">
+      <UserMessage content="Was ist seit dem letzten Lauf neu?" timestamp="2026-12-21T06:00:00.000Z" sentAutomatically />
+      <RunBlock ledger={RUN_DONE} title="Neues im Projekt" projectId={PROJECT} />
+    </div>
+  )
+}
+
 const FRAME_MS = 1400
 
 function Motion(): JSX.Element {
@@ -112,6 +121,8 @@ export default function RunBlockPreview(): JSX.Element {
           <Motion />
         ) : variant === 'transition' ? (
           <Transition />
+        ) : variant === 'own-chat' ? (
+          <OwnChat />
         ) : (
           <>
             <Panel

@@ -200,5 +200,8 @@ export function png(): Uint8Array {
   return out
 }
 
+export const dxf = (entities = '0\nLINE\n8\nPW_NEU\n10\n0\n20\n0\n11\n5\n21\n0\n'): Uint8Array =>
+  encoder.encode(`0\nSECTION\n2\nENTITIES\n${entities}0\nENDSEC\n0\nEOF\n`)
+
 export const svg = (inner = '<rect x="0" y="0" width="10" height="10" fill="#ccc"/>'): Uint8Array =>
   encoder.encode(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><title>Diagramm</title>${inner}</svg>`)

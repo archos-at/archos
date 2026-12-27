@@ -282,7 +282,7 @@ async function fileAttachment(
     if (error instanceof AttachmentUnreadableError) return { filed: false, reason: 'unreadable' }
     throw error
   }
-  return fileBytes(context, folder.id, desired, bytes, attachment.content_type ?? '', claimed, origin)
+  return fileBytes(context, folder.id, desired, attachment.filename, bytes, attachment.content_type ?? '', claimed, origin)
 }
 
 async function refusalBeforeReading(
@@ -318,6 +318,7 @@ async function fileBytes(
   context: FilingContext,
   folderId: string,
   desired: string,
+  arrivedAs: string,
   bytes: Uint8Array,
   contentType: string,
   claimed: Set<string>,
@@ -336,6 +337,7 @@ async function fileBytes(
         folderId,
         onConflict: 'replace',
         file,
+        arrivedAs,
         priority: 'bulk',
         uploadBatchId: context.uploadBatch.id,
         mailOrigin: origin,

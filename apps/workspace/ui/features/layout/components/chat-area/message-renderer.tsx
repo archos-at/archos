@@ -51,6 +51,7 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
           mentions={message.mentions}
           currentUserId={currentUserId}
           answerExcerpt={message.answerExcerpt?.text}
+          sentAutomatically={message.sentAutomatically}
           files={files && <MessageFiles files={files} conversationId={conversationId} />}
         />
       )
@@ -111,6 +112,7 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
             answerConfidenceVersion={message.answerConfidenceVersion}
             confidencePending={message.confidencePending}
             lookupFoundNothing={message.lookupFoundNothing}
+            restsOnRecords={message.restsOnRecords}
             citationsRemoved={message.citationsRemoved}
             readSources={message.readSources}
             researchTruncated={message.researchTruncated}

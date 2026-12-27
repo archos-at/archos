@@ -7939,6 +7939,20 @@
     "release-note-list"
    ]
   },
+  "preference-get#help": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "help-get"
+   ]
+  },
   "preference-get#user": {
    "kind": "variant",
    "domain": "collaboration",

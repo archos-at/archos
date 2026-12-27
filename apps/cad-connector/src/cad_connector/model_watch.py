@@ -7,6 +7,7 @@ from cad_connector.archicad_port import ArchicadPort, ConnectionLost, WrongMomen
 from cad_connector.bridge import Bridge
 from cad_connector.element_changes import ElementChanges
 from cad_connector.instances import Instance, OpenInstances, ProjectSwitched
+from cad_connector.model_show import end_highlight_of_an_earlier_project_or_connector
 from cad_connector.official_server import ServerGone, ToolRefused
 from cad_connector.wire import CallFailed, Problem, Waiting
 
@@ -102,6 +103,7 @@ class ModelWatch:
                     await instance.confirm_project()
                     project_at = started + PROJECT_SECONDS
                 await instance.archicad.unchanging.wait()
+                await end_highlight_of_an_earlier_project_or_connector(instance)
                 await self._look_at_selection(instance)
                 await instance.archicad.unchanging.wait()
                 if await changes.look(instance, self.nobody_asks):

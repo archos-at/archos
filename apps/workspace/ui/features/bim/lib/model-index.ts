@@ -18,6 +18,7 @@ export interface BimHighlightGroup {
   status: BimHighlightStatus
   /** The reading of the model the verdict is about. */
   ruleId?: string
+  value?: string
 }
 
 export interface ResolvedHighlight extends BimHighlightGroup {

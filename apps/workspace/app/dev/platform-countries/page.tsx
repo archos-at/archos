@@ -254,24 +254,6 @@ function Preview(): JSX.Element {
   const t = useTranslations(platformCopy)
   const [country, setCountry] = useState<string | null>(null)
   useEffect(() => setCountry(new URLSearchParams(window.location.search).get('country')), [])
-  useEffect(() => {
-    const which = new URLSearchParams(window.location.search).get('request')
-    if (which !== '1' && which !== 'alone') return
-    let cancelled = false
-    const open = (): void => {
-      if (cancelled) return
-      const buttons = document.querySelectorAll<HTMLButtonElement>('[data-testid="country-review-waiting"] button')
-      const button = which === 'alone' ? buttons[buttons.length - 1] : buttons[0]
-      if (button) button.click()
-      else window.setTimeout(open, 100)
-    }
-    const handle = window.setTimeout(open, 300)
-    return () => {
-      cancelled = true
-      window.clearTimeout(handle)
-    }
-  }, [])
-
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8 md:px-8" data-testid="platform-countries-preview">
       {country ? (
