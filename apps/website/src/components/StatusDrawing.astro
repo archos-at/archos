@@ -3,9 +3,9 @@
  * The drawing beside the text of a status page (404, 410, 500): a line drawing with the
  * blog covers' frame and pens (covers.css), drawn as the page loads (status.css).
  *
- *   missing  a floor plan: a door opens onto a room that was never built. The walk line
- *            from the entrance runs through the door and ends in the empty outline (404).
- *   gone     the same plan with the opening walled up: the new wall is the solid element,
+ *   missing  the brand symbol, half built: one of its two walls stands, the other is only an
+ *            outline. The walk line from outside ends where the room would have been (404).
+ *   gone     a floor plan whose opening is walled up: the new wall is the solid element,
  *            and the walk line ends in front of it (410).
  *   fault    a beam has lost the column at its end (hidden lines) and sags onto a
  *            temporary prop; a level line and a dimension show how far (500).
@@ -13,6 +13,7 @@
  * Decorative: the heading beside it says what happened, so the drawing is hidden from
  * assistive technology and has no words. Canvas 960 × 800 on the covers' 40-unit grid.
  */
+import { wallAboutCentre } from '../lib/raised-symbol';
 import '../styles/brand/covers.css';
 import '../styles/brand/status.css';
 
@@ -60,7 +61,37 @@ const mask = (name: string) => `url(#${id}-${name})`;
   <path class="grid" d={grid} />
 
   {
-    kind !== 'fault' && (
+    kind === 'missing' && (
+      <>
+        <defs>
+          <mask id={`${id}-stands`} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H} style="mask-type: alpha">
+            <path class="ui-status-mask" pathLength="1" stroke-width="460" d="M120 320H800" style="--ui-step: 0" />
+          </mask>
+          <mask id={`${id}-walk`} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H} style="mask-type: alpha">
+            <path class="ui-status-mask" pathLength="1" stroke-width="28" d="M120 658L380 508" style="--ui-step: 5" />
+          </mask>
+        </defs>
+        <g class="ui-status-fade" style="--ui-step: 1">
+          <path class="axis" d="M118 736L842 318M210 214L790 549" />
+        </g>
+        <g transform="translate(480 400) scale(1.18)">
+          <g class="ui-status-fade" style="--ui-step: 4">
+            <path class="hidden" d={wallAboutCentre('front')} />
+          </g>
+        </g>
+        <g mask={mask('stands')}>
+          <path class="solid" transform="translate(480 400) scale(1.18)" d={wallAboutCentre('back')} />
+        </g>
+        <g mask={mask('walk')}>
+          <circle class="solid" cx="120" cy="658" r="7" />
+          <path class="view" d="M120 658L380 508M358 512L380 508L370 530" />
+        </g>
+      </>
+    )
+  }
+
+  {
+    kind === 'gone' && (
       <>
         <defs>
           {/* Each mask is the path its part is drawn along, wide enough to cover the part. */}
@@ -70,13 +101,8 @@ const mask = (name: string) => `url(#${id}-${name})`;
             <path class="ui-status-mask is-quick" pathLength="1" stroke-width="44" d="M320 590H470V440" style="--ui-step: 0" />
           </mask>
           <mask id={`${id}-walk`} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H} style="mask-type: alpha">
-            <path class="ui-status-mask" pathLength="1" stroke-width="28" d={kind === 'missing' ? 'M280 680V400H640' : 'M280 680V400H444'} style="--ui-step: 5" />
+            <path class="ui-status-mask" pathLength="1" stroke-width="28" d="M280 680V400H444" style="--ui-step: 5" />
           </mask>
-          {kind === 'missing' && (
-            <mask id={`${id}-swing`} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H} style="mask-type: alpha">
-              <path class="ui-status-mask" pathLength="1" stroke-width="14" d="M460 440A80 80 0 0 1 380 360" style="--ui-step: 2" />
-            </mask>
-          )}
         </defs>
 
         {/* The dimension chain over the plan: the room that is there, and the one that is not. */}
@@ -99,35 +125,14 @@ const mask = (name: string) => `url(#${id}-${name})`;
         </g>
 
         {/* The opening, walled up: the new wall is what changed, so it is the solid element. */}
-        {kind === 'gone' && (
-          <g class="ui-status-fade" style="--ui-step: 3">
-            <rect class="solid" x="460" y="360" width="20" height="80" />
-          </g>
-        )}
-
-        {
-          kind === 'missing' && (
-            <>
-              <g mask={mask('swing')}>
-                <path class="view" d="M380 360A80 80 0 0 0 460 440" />
-              </g>
-              <g class="ui-status-leaf" style="--ui-hinge: 460px 360px; --ui-step: 2">
-                <g>
-                  <rect class="paper cut" x="380" y="357" width="80" height="6" />
-                </g>
-              </g>
-            </>
-          )
-        }
+        <g class="ui-status-fade" style="--ui-step: 3">
+          <rect class="solid" x="460" y="360" width="20" height="80" />
+        </g>
 
         {/* The walk line: from outside, through the entrance, to where the visitor wanted to go. */}
         <g mask={mask('walk')}>
           <circle class="solid" cx="280" cy="680" r="7" />
-          {kind === 'missing' ? (
-            <path class="view" d="M280 680V400H640M624 392L640 400L624 408" />
-          ) : (
-            <path class="view" d="M280 680V400H444M428 392L444 400L428 408" />
-          )}
+          <path class="view" d="M280 680V400H444M428 392L444 400L428 408" />
         </g>
       </>
     )

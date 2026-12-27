@@ -16,8 +16,8 @@
  * build can see `packages/` (each builds from its own directory). The website's
  * `bun run check` runs `--check`, so a hand-edited copy or master fails CI
  * instead of shipping. The same check holds
- * the inline `currentColor` copy of the symbol (INLINE_COPIES) to the master;
- * writing rewrites that copy's `viewBox`, `aspect` and `path` too.
+ * the inline `currentColor` copies of the symbol (INLINE_COPIES) to the master;
+ * writing rewrites their `viewBox`, `aspect` and `path` too.
  *
  * The share card (1200 x 630, every page's og:image) is the wordmark and the
  * tagline, outlined the same way, so a rename or a new tagline redraws it here.
@@ -66,11 +66,12 @@ const TRACKING = -0.02
 
 const SVG_COPIES = MARK_COPIES.map((path) => resolve(repoRoot, path))
 /**
- * Where the symbol is drawn inline in `currentColor` (PDF exports and the MCP
- * server's icon): the `viewBox`, `aspect` and `path` lines of a `BRAND_MARK` object.
- * This script writes them; `--check` compares them.
+ * Where the symbol is drawn inline in `currentColor` (the workspace's icons and
+ * PDF exports, the MCP server's icon, the website's homepage): the `viewBox`,
+ * `aspect` and `path` lines of a `BRAND_MARK` object. This script writes them;
+ * `--check` compares them.
  */
-const INLINE_COPIES = [resolve(uiRoot, 'bff/brand.ts')]
+const INLINE_COPIES = [resolve(uiRoot, 'bff/brand.ts'), resolve(siteRoot, 'src/lib/brand-mark.ts')]
 
 const identity = JSON.parse(readFileSync(resolve(brandRoot, 'identity.json'), 'utf8'))
 const { name, tagline } = identity
@@ -285,8 +286,8 @@ const setupIcon = ico(
 write(MASTER, masterSvg)
 write(SETUP_WORDMARK, setupWordmark())
 write(resolve(setupArt, 'setup.ico'), setupIcon)
-for (const [file, ground, letter] of [['background', INK, PAPER], ['background-dark', PAPER, INK]])
-  write(resolve(setupArt, `../../macos/art/${file}.png`), await lowerLeftOfInstaller(await png(launcher(ground, letter, RADIUS), 112)))
+for (const [file, ground, ink] of [['background', INK, PAPER], ['background-dark', PAPER, INK]])
+  write(resolve(setupArt, `../../macos/art/${file}.png`), await lowerLeftOfInstaller(await png(launcher(ground, ink, RADIUS), 112)))
 for (const path of SVG_COPIES) write(path, named)
 write(resolve(siteRoot, 'public/favicon.ico'), favicon)
 write(resolve(siteRoot, 'public/apple-touch-icon.png'), touch)

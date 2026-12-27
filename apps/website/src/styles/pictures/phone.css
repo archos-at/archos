@@ -131,7 +131,7 @@
 .phone-said.is-note { --throw: 130px; }
 .phone-said[data-pointed] { background: var(--app-desk); }
 .phone-said > :is(.app-face, .app-glyph) { width: 30px; height: 30px; font-size: 12px; }
-.phone-said > .app-glyph svg { width: 15px; height: 15px; }
+.phone-said > .app-glyph svg { width: 14px; height: 14px; }
 .phone-said small { display: block; color: var(--app-muted); font-size: 14px; line-height: 18px; }
 .phone-said p { font-size: 15px; line-height: 22px; }
 .phone-said .takes-turns { min-height: 30px; align-items: center; }

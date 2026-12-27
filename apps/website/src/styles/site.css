@@ -367,6 +367,10 @@ button.ui-nav-link {
   margin-top: var(--space-4);
 }
 
+.mail-form-sent > .mail-form-symbol {
+  width: 72px;
+}
+
 .mail-form-sent > .ui-btn {
   margin-top: var(--space-8);
 }

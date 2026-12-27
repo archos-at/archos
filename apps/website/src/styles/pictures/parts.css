@@ -129,7 +129,7 @@ button.app-pin::before { content: ""; position: absolute; inset: -11px; }
 [data-typing] > .app-send, .app-entry:has(input:not(:placeholder-shown)) > .app-send { background: var(--app-ink); color: var(--app-paper); }
 
 .app-glyph { position: relative; display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--app-ink); color: var(--app-paper); }
-.app-glyph svg { width: 12px; height: 12px; }
+.app-glyph svg { width: 11px; height: 11px; fill: currentColor; stroke: none; }
 .app-glyph::after { content: ""; position: absolute; inset: -3px; border: 1px solid color-mix(in oklch, var(--app-ink) 50%, transparent); border-radius: 50%; opacity: 0; transition: opacity 200ms; }
 [data-working] .app-glyph::after { opacity: 1; animation: app-breathe 1.4s ease-in-out infinite; }
 @keyframes app-breathe { 50% { opacity: 0.15; } }

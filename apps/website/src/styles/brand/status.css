@@ -3,7 +3,7 @@
 
    The text says what happened and what to do, in the plain house voice. The drawing next to
    it says the same in the language of a construction drawing, with the blog covers' pens
-   (covers.css): a door that opens onto a room that was never built (404), the same opening
+   (covers.css): the brand symbol with only one of its two walls built (404), an opening
    walled up (410), a beam that lost its column and stands on a temporary prop (500).
 
    The drawing is drawn once as the page loads, then holds still. A wall or a line is drawn
@@ -46,9 +46,8 @@
 @media (max-width: 767px) { .ui-cover.ui-status-drawing { aspect-ratio: 3 / 2; } }
 /* The masks that uncover a part: drawn in user units, so pathLength and the dash agree. */
 .ui-cover .ui-status-mask { fill: none; stroke: var(--ink); stroke-linecap: square; stroke-linejoin: miter; vector-effect: none; }
-/* A part that turns (the door leaf, the beam) turns about its own point (`--ui-hinge`, in
-   drawing units). The beam rests where it sagged to (`--ui-sag`). */
-.ui-status-drawing :is(.ui-status-leaf, .ui-status-leaf > *, .ui-status-sag) { transform-box: view-box; transform-origin: var(--ui-hinge); }
+/* The beam turns about its own point (`--ui-hinge`, in drawing units) and rests where it sagged to (`--ui-sag`). */
+.ui-status-drawing .ui-status-sag { transform-box: view-box; transform-origin: var(--ui-hinge); }
 .ui-status-drawing .ui-status-sag { transform: rotate(var(--ui-sag)); }
 
 @media screen and (prefers-reduced-motion: no-preference) {
@@ -57,18 +56,10 @@
   .ui-status-drawing .ui-status-mask.is-quick { animation-duration: var(--duration-slow); }
   /* Something seen beyond, a dimension: it arrives. */
   .ui-status-drawing .ui-status-fade { animation: ui-status-fade var(--duration-slow) var(--ease-settle) backwards; }
-  /* The door swings open about its hinge. */
-  .ui-status-drawing .ui-status-leaf { animation: ui-status-swing var(--duration-reveal) var(--ease-settle) backwards; }
   /* The beam is drawn level and sags onto the prop. */
   .ui-status-drawing .ui-status-sag { animation: ui-status-level var(--duration-reveal) var(--ease-settle) backwards; }
   /* Each part waits its step. Last, so no shorthand above resets it. */
   .ui-status-drawing [style*="--ui-step"] { animation-delay: calc(var(--ui-step) * var(--duration-quick)); }
-}
-
-/* A pointer resting on the drawing moves the door a little, as a draught would. */
-@media screen and (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
-  .ui-status-drawing .ui-status-leaf > * { transition: transform var(--duration-slow) var(--ease-settle); }
-  .ui-status-figure:hover .ui-status-leaf > * { transform: rotate(-14deg); }
 }
 
 @keyframes ui-status-draw {
@@ -77,11 +68,6 @@
 }
 @keyframes ui-status-fade {
   from { opacity: 0; }
-}
-/* The leaf is not there until its wall is: it appears as it starts to turn. */
-@keyframes ui-status-swing {
-  0% { transform: rotate(-90deg); opacity: 0; }
-  10% { opacity: 1; }
 }
 @keyframes ui-status-level {
   from { transform: none; }

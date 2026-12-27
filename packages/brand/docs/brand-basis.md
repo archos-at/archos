@@ -75,6 +75,18 @@ there is no icon, and a thing (skills, what's new) has an icon of its own. No sp
 (`grid/no-sparkle-icon`). `BrandMarkIcon` draws it at 3/4 of its box. The product's name set in
 running type beside the agent's avatar is an author's name, not the wordmark.
 
+On the website the symbol stands where it says something, never as decoration:
+
+- **The homepage**: beside the founders as a small building on its plan (`RaisedSymbol`: the plan,
+  then both walls rise to the symbol; what is drawn around it, shade included, lies on the ground,
+  never on the symbol), and above the section on Claude and ChatGPT.
+- **The page on Claude and ChatGPT**: the point every line of the drawing starts from.
+- **After an enquiry is sent**: its walls rise above the confirmation.
+- **The page for a wrong address**: one wall stands, the other is an outline.
+- **Drawn pictures of the workspace**: the agent's avatar, as in the workspace.
+
+Not in the header, the footer, the blog, the glossary, legal pages, buttons, lists or backgrounds.
+
 The share card (`apps/website/public/media/share-card.png`, 1200 × 630, every page's
 `og:image`) is the stacked lockup on the warm white: the wordmark, the tagline below it at the
 gap X, left-aligned with at least X of clear space, and the domain in ink-muted at the foot.

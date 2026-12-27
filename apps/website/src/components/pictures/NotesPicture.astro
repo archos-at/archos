@@ -6,6 +6,7 @@ import type { Locale } from '../../i18n/paths';
 import identity, { withName } from '../../lib/identity';
 import Cursor from './Cursor.astro';
 import Face from './Face.astro';
+import BrandSymbol from '../BrandSymbol.astro';
 import Icon from './Icon.astro';
 import Mark from './Mark.astro';
 import MovingPicture from './MovingPicture.astro';
@@ -72,7 +73,7 @@ const threads = [
       <button type="button" class="app-tool is-desktop" data-add aria-label={notes.mine.send}><Icon name="message-square-plus" /></button>
     </div>
     <section class="app-card app-pops notes-agent" data-agent>
-      <div class="app-head notes-agent-head"><span class="app-glyph"><Icon name="sparkles" /></span><strong>{identity.name}</strong><small>{agent.region}</small></div>
+      <div class="app-head notes-agent-head"><span class="app-glyph"><BrandSymbol /></span><strong>{identity.name}</strong><small>{agent.region}</small></div>
       <div class="notes-agent-body">
         <p class="app-quote">{agent.question}</p>
         <div class="takes-turns">
