@@ -246,6 +246,13 @@ describe('a page the open app fetches after the session has ended', () => {
     expect(locationOf(response).pathname).toBe('/api/auth/signin')
   })
 
+  test('leads to the sign-in when the service worker hands the opened page on', async () => {
+    const request = new NextRequest('https://app.dev.piloti.at/app/projects', {
+      headers: { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'empty' },
+    })
+    expect(locationOf(await throughProxy(request, authkitRedirect())).pathname).toBe('/api/auth/signin')
+  })
+
   test.each(['/app/projects', '/api/documents'])('marks the refusal of %s, so the page knows the session is over', async (path) => {
     const response = await throughProxy(fetched(path, 'empty'), authkitRedirect())
 

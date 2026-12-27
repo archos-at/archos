@@ -26,6 +26,7 @@ import { connectorOperations } from './connectors'
 import { conversationsOperations } from './conversations'
 import { designSystemOperations } from './design-systems'
 import { documentRoomOperations } from './document-rooms'
+import { planDrawingOperations } from './plan-drawings'
 import { documentsOperations } from './documents'
 import { foldersOperations } from './folders'
 import { personalShelfOperations } from './personal-shelf'
@@ -78,6 +79,7 @@ const unordered = [
   ...sheetRevisionOperations,
   ...drawingReviewOperations,
   ...documentRoomOperations,
+  ...planDrawingOperations,
   ...reviewMeetingOperations,
   ...sitePhotoOperations,
   ...conversationsOperations,

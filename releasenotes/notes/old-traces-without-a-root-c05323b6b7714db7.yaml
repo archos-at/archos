@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-27
+security:
+  - >
+    Internal diagnostic logs of chat answers are now deleted after 30 days even
+    when a log is incomplete.

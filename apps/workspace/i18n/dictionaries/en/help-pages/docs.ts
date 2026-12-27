@@ -200,6 +200,21 @@ export const docs = {
     ],
     ask: 'Read every room with its area from this plan and show them to me as a list.',
   },
+  plan_drawings: {
+    summary: 'Sketch by hand over a plan, visible to everyone on the project.',
+    when: [
+      'A line over the plan says it faster than a sentence.',
+      'You want to try an idea on the plan without changing the file.',
+      'You want to see what was drawn on the previous revision.',
+    ],
+    steps: [
+      'Open the plan and choose [[files.preview.drawings.draw]].',
+      'Draw, and choose [[files.preview.drawings.done]].',
+      'Once there are drawings, the switch [[files.preview.drawings.label]] at the top right of the plan hides and shows what was drawn.',
+      'The arrow beside it lays the drawings of older versions over the plan, faded.',
+    ],
+    ask: 'Draw the escape route onto this floor plan.',
+  },
   versions: {
     summary: 'See what changed between two revisions of a plan, and release a version.',
     when: [

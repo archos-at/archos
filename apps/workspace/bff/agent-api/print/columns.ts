@@ -22,6 +22,15 @@ const whyItCalls = (attention: unknown): string | null => {
   return unread === 'answered' ? 'unread answer' : unread === 'failed' ? 'answer failed' : null
 }
 
+const DRAWING_COLUMNS = [
+  column('id'),
+  column('page'),
+  column('title'),
+  column('author', 'authorName'),
+  column('form'),
+  column('elements', 'elements', (row) => (Array.isArray(row.elements) ? row.elements.length : null)),
+  dayColumn('updated', 'updatedAt'),
+]
 const CONVERSATION_COLUMNS = [
   column('id'),
   column('title'),
@@ -454,6 +463,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-task-run-list': list('runs', 'task runs', RUN_COLUMNS, (body) => ({ facts: onlyFrom(body, 'runs started') })),
   'task-template-list': list('templates', 'task templates', TEMPLATE_COLUMNS),
   'annotation-recheck': list('marks', 'rechecked marks', RECHECK_COLUMNS, (body) => ({ facts: nothingRechecked(body) })),
+  'plan-drawing-list': list('drawings', 'drawings', DRAWING_COLUMNS, () => ({ aside: ['versions'] })),
   'project-annotation-list': projectIssues,
   'project-upload-list': uploads,
   'project-decision-list': decisions,

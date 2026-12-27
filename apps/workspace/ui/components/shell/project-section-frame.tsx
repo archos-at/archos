@@ -21,6 +21,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { useInboundMailWaitingShown } from '@/hooks/use-inbound-mail-waiting'
 import { PHONE_QUERY } from '@/hooks/use-is-mobile'
 import { useMediaQuery } from '@/hooks/use-media-query'
+import { useInsideProgram } from './inside-program'
 import { PhoneBarActions } from './phone-bar-actions'
 import { SectionNav, type SectionNavItem } from './section-nav'
 import { SECTION_CONTENT_WIDTH, SECTION_HEADER_CLASS } from './section-layout'
@@ -213,6 +214,7 @@ export function ProjectSectionFrame({
   const [tabsSlot, setTabsSlot] = useState<HTMLElement | null>(null)
   const [placeState, setPlace] = useState<SectionPlace | null>(null)
   const phone = useMediaQuery(PHONE_QUERY)
+  const inside = useInsideProgram()
 
   if (isProjectChatPath(pathname, projectId)) {
     return <>{children}</>
@@ -263,7 +265,7 @@ export function ProjectSectionFrame({
             tools={actions}
             toolsPending={allFiles}
             toolsAtEnd={actionsOnTitle}
-            places={files && (inboundMail || decisions) ? <FilesTabs projectId={projectId} inboundMail={inboundMail} decisions={decisions} pathname={pathname} /> : undefined}
+            places={files && !inside && (inboundMail || decisions) ? <FilesTabs projectId={projectId} inboundMail={inboundMail} decisions={decisions} pathname={pathname} /> : undefined}
             placesOnPhone={!opened}
             titleStart={backLink}
           />

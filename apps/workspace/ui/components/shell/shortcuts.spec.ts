@@ -117,3 +117,11 @@ describe('modifierLabel', () => {
     },
   )
 })
+
+describe('inside the CAD program', () => {
+  test('the keys lead to a new chat, another project and the search, and nowhere else', () => {
+    const flags = { showAutomation: true, showKnowledge: true, canAccessInbox: true, canAccessOfficeShelf: true, canAccessOfficeStandards: true, insideProgram: true }
+    expect(jumpTargets(flags).map((target) => target.key).sort()).toEqual(['c', 'p', 'u'])
+    expect(resolveJump('f', flags, { mode: 'project', projectId: 'p1' })).toBeNull()
+  })
+})

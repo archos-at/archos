@@ -74,6 +74,7 @@ run          bff/annotations/passage-marks.integration.spec.ts
 run          bff/pages/pages.integration.spec.ts
 run          bff/pages/page-rows.integration.spec.ts
 run          bff/person-inks/repository.integration.spec.ts
+run          bff/plan-drawings/repository.integration.spec.ts
 run          bff/annotations/project-repository.integration.spec.ts
 run          bff/project-decisions/repository.integration.spec.ts
 run          bff/project-decisions/service.integration.spec.ts

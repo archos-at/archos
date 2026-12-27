@@ -8,9 +8,7 @@ import { locationRegisterFor } from './location-register'
 import { computeNeeds } from './needs'
 import type { IntakeMode, Need } from './types'
 import { AT_SETUP_RECORDS } from './at-setup.fixtures'
-import { withShippedFallback } from '@/lib/base-knowledge/rulesets/shipped'
 import { procedureDateOf } from '@/lib/project-profile/intake-stages/project-basis'
-import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 
 const AT = '2026-11-10T00:00:00.000Z'
 
@@ -97,17 +95,14 @@ export async function parityCases(): Promise<ParityCase[]> {
   })
 }
 
-export const NOTHING_RELEASED: readonly StoredRuleset[] = withShippedFallback([])
-
-export const AUSTRIA_RELEASED: readonly StoredRuleset[] = withShippedFallback(AT_SETUP_RECORDS)
-
 function asDevelopRead(needs: readonly Need[]): Need[] {
   return needs.map(({ sourceDocuments: _namedFromFoundIn, display: _shownOnceConfirmed, ...need }) => need)
 }
 
-export function setupReadings(parityCase: ParityCase, records: readonly StoredRuleset[] = NOTHING_RELEASED) {
+export function setupReadings(parityCase: ParityCase) {
   const { profile, location, mode } = parityCase
   const definition = projectIntakeDefinitionV1
+  const records = AT_SETUP_RECORDS
   const needs = asDevelopRead(computeNeeds(profile, definition, { mode, dismissed: [], records }))
   return {
     needs,
@@ -128,8 +123,8 @@ function canonical(value: unknown): string {
   return JSON.stringify(value)
 }
 
-export function parityRow(parityCase: ParityCase, records: readonly StoredRuleset[] = NOTHING_RELEASED) {
-  const readings = setupReadings(parityCase, records)
+export function parityRow(parityCase: ParityCase) {
+  const readings = setupReadings(parityCase)
   const hash = (value: unknown) => createHash('sha256').update(canonical(value)).digest('hex').slice(0, 16)
   return {
     name: parityCase.name,

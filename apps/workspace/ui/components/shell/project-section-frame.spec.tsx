@@ -214,3 +214,23 @@ describe('ProjectSectionFrame', () => {
     })
   })
 })
+
+describe('the files inside the CAD program', () => {
+  test('open from a link without the tabs that lead on to the mail and the decisions', () => {
+    const frame = (
+      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien" inboundMail decisions>
+        <p>files body</p>
+      </ProjectSectionFrame>
+    )
+    const mail = () => document.querySelector('a[href="/app/projects/p1/files/mail"]')
+    const { unmount } = render(frame)
+    expect(mail()).not.toBeNull()
+    unmount()
+
+    vi.stubGlobal('CadHost', {})
+    render(frame)
+    expect(screen.getByText('files body')).toBeInTheDocument()
+    expect(mail()).toBeNull()
+    vi.unstubAllGlobals()
+  })
+})

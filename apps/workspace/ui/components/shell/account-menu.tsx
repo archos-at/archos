@@ -60,6 +60,7 @@ export interface AccountMenuProps {
   organizationName?: string | null
   /** The button that opened the menu shows initials alone, so the menu says whose it is. */
   introduces: boolean
+  insideProgram: boolean
   authRequired: boolean
   canManagePlatform: boolean
   organizations: readonly SwitchableOrganization[]
@@ -76,6 +77,7 @@ export function AccountMenu({
   email,
   organizationName,
   introduces,
+  insideProgram,
   authRequired,
   canManagePlatform,
   organizations,
@@ -100,12 +102,16 @@ export function AccountMenu({
         introduces={introduces}
         note={authRequired ? null : t('userMenu.authNotConfigured')}
       />
-      <Place href="/app/profile" icon={UserRound} label={t('userMenu.profile')} />
-      <Place href="/app/memory" icon={Brain} label={t('userMenu.memory')} testId="user-menu-memory" />
+      {!insideProgram && (
+        <>
+          <Place href="/app/profile" icon={UserRound} label={t('userMenu.profile')} />
+          <Place href="/app/memory" icon={Brain} label={t('userMenu.memory')} testId="user-menu-memory" />
+        </>
+      )}
       <CadPlaces />
-      <Place href="/app/organization" icon={Building2} label={t('userMenu.organization')} />
+      {!insideProgram && <Place href="/app/organization" icon={Building2} label={t('userMenu.organization')} />}
       {organizations.length > 1 && <OrganizationSwitcherMenu organizations={organizations} />}
-      {canManagePlatform && <Place href="/app/platform" icon={ServerCog} label={t('userMenu.platform')} />}
+      {canManagePlatform && !insideProgram && <Place href="/app/platform" icon={ServerCog} label={t('userMenu.platform')} />}
 
       <Divider />
       <DropdownMenuChoice
@@ -127,11 +133,15 @@ export function AccountMenu({
 
       <Divider />
       <Place href={HELP_PATH} icon={CircleHelp} label={t('userMenu.help')} testId="user-menu-help" />
-      <Place href="/app/whats-new" icon={Sparkles} label={t('userMenu.whatsNew')} mark={unseenNews ? t('userMenu.whatsNewUnseen') : undefined} />
-      <DropdownMenuItem onSelect={() => onStartTour()} className={ACCOUNT_MENU_ROW}>
-        <Compass aria-hidden />
-        {t('userMenu.productTour')}
-      </DropdownMenuItem>
+      {!insideProgram && (
+        <>
+          <Place href="/app/whats-new" icon={Sparkles} label={t('userMenu.whatsNew')} mark={unseenNews ? t('userMenu.whatsNewUnseen') : undefined} />
+          <DropdownMenuItem onSelect={() => onStartTour()} className={ACCOUNT_MENU_ROW}>
+            <Compass aria-hidden />
+            {t('userMenu.productTour')}
+          </DropdownMenuItem>
+        </>
+      )}
       {feedback && (
         <DropdownMenuItem
           onSelect={() => feedback.onOpen()}

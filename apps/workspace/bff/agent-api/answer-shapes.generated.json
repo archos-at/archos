@@ -5832,6 +5832,35 @@
     "  path: string; projectId: string | null; updatedAt: string;",
     "}"
   ],
+  "plan-drawing-copy": [
+    "{ copied: number }"
+  ],
+  "plan-drawing-delete": [
+    "{ deleted: boolean }"
+  ],
+  "plan-drawing-draw": [
+    "{ drawing: Drawing }",
+    "Drawing = {",
+    "  id: string; authorKind: \"agent\" | \"person\"; authorName: string | null; copied: boolean; createdBy: string;",
+    "  elements: Record<string, unknown>[]; form: \"scene\" | \"skeleton\"; mayDelete: boolean; mine: boolean;",
+    "  page: number; revision: number; title: string | null; updatedAt: string; versionId: string;",
+    "}"
+  ],
+  "plan-drawing-list": [
+    "{",
+    "  documentId: string; drawings: Drawing[]; mayDraw: boolean; nextCursor: string | null;",
+    "  versionId: string | null; versions: Version[];",
+    "}",
+    "Drawing = {",
+    "  id: string; authorKind: \"agent\" | \"person\"; authorName: string | null; copied: boolean; createdBy: string;",
+    "  elements: Record<string, unknown>[]; form: \"scene\" | \"skeleton\"; mayDelete: boolean; mine: boolean;",
+    "  page: number; revision: number; title: string | null; updatedAt: string; versionId: string;",
+    "}",
+    "Version = {",
+    "  authors: string[]; code: string | null; current: boolean; documentId: string; drawings: number;",
+    "  filename: string; number: number; versionId: string;",
+    "}"
+  ],
   "platform-answer-feedback-digest-get": [
     "{ digest: FeedbackDigest | null; error: string | null }",
     "FeedbackDigest = {",

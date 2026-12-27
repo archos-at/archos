@@ -1,6 +1,6 @@
-import austria from '@/lib/base-knowledge/rulesets/seeds/at-setup-fact-definitions.json'
 import { FOUND_IN } from '../intake-options'
 import type { ProjectIntakeOption, ProjectIntakeQuestion, ProjectIntakeStage } from '../intake-types'
+import subdivisions from './site-subdivisions.json'
 
 const COUNTRY_OPTIONS: ProjectIntakeOption[] = [
   { value: 'at', label: 'Österreich (AT)' },
@@ -9,19 +9,21 @@ const COUNTRY_OPTIONS: ProjectIntakeOption[] = [
   { value: 'other', label: 'Anderes Land' },
 ]
 
-const AUSTRIA = (() => {
-  const subdivisions = austria.body.payload.subdivisions
-  const options: ProjectIntakeOption[] = subdivisions.options.map((option) => ({ value: option.token, label: option.label }))
-  options.push({ value: subdivisions.outside.token, label: subdivisions.outside.label })
-  return { label: subdivisions.label, options, country: austria.territoryIds[0].toLowerCase() }
-})()
+export const SITE_SUBDIVISIONS = subdivisions as {
+  country: string
+  label: string
+  options: readonly { token: string; label: string; territoryId: string }[]
+  outside: string
+}
 
-export const SITE_SUBDIVISIONS = {
-  country: AUSTRIA.country,
-  label: AUSTRIA.label,
-  options: austria.body.payload.subdivisions.options.map(({ token, label, territoryId }) => ({ token, label, territoryId })),
-  outside: austria.body.payload.subdivisions.outside.token,
-} as const
+const AUSTRIA = {
+  label: SITE_SUBDIVISIONS.label,
+  country: SITE_SUBDIVISIONS.country,
+  options: [
+    ...SITE_SUBDIVISIONS.options.map((option): ProjectIntakeOption => ({ value: option.token, label: option.label })),
+    { value: SITE_SUBDIVISIONS.outside, label: 'Außerhalb Österreichs' },
+  ],
+}
 
 export const PROJECT_BASIS_STAGE: ProjectIntakeStage = {
   id: 'A',

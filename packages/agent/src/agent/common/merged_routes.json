@@ -267,6 +267,7 @@
         "model": "document-model-get",
         "rooms": "document-rooms-list",
         "rooms-export": "document-rooms-export",
+        "drawings": "plan-drawing-list",
         "calibrations": "drawing-calibration-list",
         "measure": "document-measure"
       }
@@ -394,7 +395,10 @@
         "rooms-read": "document-rooms-read",
         "rooms-keep": "document-rooms-keep",
         "room-correct": "document-room-update",
-        "room-revert": "document-room-correction-revert"
+        "room-revert": "document-room-correction-revert",
+        "draw": "plan-drawing-draw",
+        "drawings-copy": "plan-drawing-copy",
+        "drawing-delete": "plan-drawing-delete"
       }
     },
     "feedback-change": {
@@ -2782,6 +2786,35 @@
       ],
       "body": true
     },
+    "plan-drawing-copy": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "plan-drawing-delete": {
+      "params": [
+        "id",
+        "drawingId"
+      ]
+    },
+    "plan-drawing-draw": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "plan-drawing-list": {
+      "params": [
+        "id"
+      ],
+      "query": [
+        "versionId",
+        "page",
+        "limit",
+        "cursor"
+      ]
+    },
     "project-annotation-list": {
       "query": [
         "status",
@@ -4961,6 +4994,7 @@
     "personal-memory-list",
     "personal-shelf-folder-bin-list",
     "personal-shelf-folder-list",
+    "plan-drawing-list",
     "platform-answer-feedback-digest-get",
     "platform-answer-feedback-export",
     "platform-answer-feedback-get",

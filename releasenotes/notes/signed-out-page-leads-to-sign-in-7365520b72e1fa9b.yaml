@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-27
+fixes:
+  - >
+    Opening ARCHOS after your session has ended now leads to the sign-in. In
+    some browsers the page showed only the words "Failed to fetch".

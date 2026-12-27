@@ -209,6 +209,15 @@ export const DOCS = {
     ],
     proof: 'ui/features/documents/components/document-view/rooms-table.spec.tsx',
   },
+  'docs.plan_drawings': {
+    uses: ['plan_drawing_changed'],
+    clicks: [
+      'plan-tool-draw', 'plan-drawing-done', 'plan-drawing-cancel', 'plan-drawings-toggle', 'plan-drawings-versions',
+      'plan-drawings-version-toggle', 'plan-drawings-copy', 'plan-drawing-remove',
+    ],
+    operations: ['plan-drawing-list', 'plan-drawing-draw', 'plan-drawing-copy', 'plan-drawing-delete'],
+    proof: 'ui/features/documents/plan-drawings/drawings-switch.spec.tsx',
+  },
   'docs.versions': {
     uses: [
       'document_release_changed', 'revision_compared', 'document_revision_linked', 'revision_change_opened', 'revision_change_annotated',

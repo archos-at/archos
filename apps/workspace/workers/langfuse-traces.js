@@ -300,13 +300,14 @@ const DEFAULT_MAX_PAGES = 100
 const DEFAULT_MAX_DURATION_MS = 120_000
 
 /**
- * Delete traces whose root observation started before `cutoff`, at most
+ * Delete traces with an observation that started before `cutoff`, at most
  * `maxBatches` delete requests, `maxPages` list requests and `maxDurationMs` per call, so a
  * backlog drains over several runs instead of hammering the API in one.
  *
- * Roots only (`isRootObservation`): a page then holds up to 1000 traces rather
- * than 1000 spans of a few, and deleting the trace takes its spans with it. A
- * trace whose root span was never recorded is not found by this.
+ * Roots first (`isRootObservation`): a page then holds up to 1000 traces rather
+ * than 1000 spans of a few, and deleting the trace takes its spans with it. What
+ * is left of the budget goes to a listing of every observation, for the traces
+ * whose root span was never recorded.
  *
  * @param {TraceClient} client
  * @param {Date} cutoff  exclusive
@@ -319,46 +320,50 @@ async function deleteTracesBefore(
   cutoff,
   { maxBatches = DEFAULT_MAX_BATCHES, maxPages = DEFAULT_MAX_PAGES, maxDurationMs = DEFAULT_MAX_DURATION_MS, now = Date.now } = {},
 ) {
+  /** @type {Set<string>} */
   const pending = new Set()
-  let traces = 0
+  /** @type {Set<string>} */
+  const seen = new Set()
   let batches = 0
   let pages = 0
-  let capped = false
-  const cutoffMs = cutoff.getTime()
   const startedMs = now()
-  const pagesOfOld = client.observationPages({
-    toStartTime: cutoff.toISOString(),
-    isRootObservation: true,
-    fields: 'core',
-  })
-  for await (const page of pagesOfOld) {
-    pages += 1
-    for (const observation of page) {
-      const startedAt = Date.parse(observation.startTime ?? '')
-      if (!(startedAt < cutoffMs)) {
-        throw new LangfuseError('Langfuse returned an observation newer than the cutoff', {
-          transient: false,
-          kind: 'time filter ignored',
-        })
+  const spent = () => batches >= maxBatches || pages >= maxPages || now() - startedMs >= maxDurationMs
+
+  /** @param {{ isRootObservation?: boolean }} scope */
+  async function drain(scope) {
+    for await (const page of client.observationPages({ toStartTime: cutoff.toISOString(), ...scope, fields: 'core' })) {
+      pages += 1
+      for (const traceId of traceIdsBefore(page, cutoff)) {
+        if (seen.has(traceId)) continue
+        seen.add(traceId)
+        pending.add(traceId)
       }
-      if (observation.traceId) pending.add(observation.traceId)
+      batches += await flushBatches(client, pending, { all: false, room: maxBatches - batches })
+      if (spent()) return true
     }
-    const sent = await flushBatches(client, pending, { all: false, room: maxBatches - batches })
-    batches += sent
-    traces += sent * MAX_DELETE_BATCH
-    if (batches >= maxBatches || pages >= maxPages || now() - startedMs >= maxDurationMs) {
-      capped = true
-      break
+    return false
+  }
+
+  const capped = (await drain({ isRootObservation: true })) || (await drain({}))
+  batches += await flushBatches(client, pending, { all: true, room: maxBatches - batches })
+  return { traces: seen.size - pending.size, batches, capped: capped || pending.size > 0 }
+}
+
+/**
+ * @param {Observation[]} page
+ * @param {Date} cutoff
+ * @returns {string[]}
+ */
+function traceIdsBefore(page, cutoff) {
+  for (const { startTime } of page) {
+    if (!(Date.parse(startTime ?? '') < cutoff.getTime())) {
+      throw new LangfuseError('Langfuse returned an observation newer than the cutoff', {
+        transient: false,
+        kind: 'time filter ignored',
+      })
     }
   }
-  if (!capped && pending.size > 0 && batches < maxBatches) {
-    const last = pending.size
-    batches += await flushBatches(client, pending, { all: true, room: 1 })
-    traces += last
-  } else if (pending.size > 0) {
-    capped = true
-  }
-  return { traces, batches, capped }
+  return page.flatMap(({ traceId }) => (traceId ? [traceId] : []))
 }
 
 /**

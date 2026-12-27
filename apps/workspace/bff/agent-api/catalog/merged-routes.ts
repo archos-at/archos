@@ -50,6 +50,7 @@ export const MERGED_ROUTES = {
     model: 'document-model-get',
     rooms: 'document-rooms-list',
     'rooms-export': 'document-rooms-export',
+    drawings: 'plan-drawing-list',
     calibrations: 'drawing-calibration-list',
     measure: 'document-measure',
   },
@@ -202,6 +203,9 @@ export const MERGED_ROUTES = {
     'rooms-keep': 'document-rooms-keep',
     'room-correct': 'document-room-update',
     'room-revert': 'document-room-correction-revert',
+    draw: 'plan-drawing-draw',
+    'drawings-copy': 'plan-drawing-copy',
+    'drawing-delete': 'plan-drawing-delete',
   },
   'drawing-calibration-change': {
     set: 'drawing-calibration-set',

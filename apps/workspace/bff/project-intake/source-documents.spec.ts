@@ -5,8 +5,9 @@
 import { describe, expect, it } from 'vitest'
 import { FOUND_IN, foundInKinds } from '@/lib/project-profile/intake-options'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
+import { AT_SETUP_RECORDS } from './at-setup.fixtures'
 import { computeNeeds } from './needs'
-import { AUSTRIA_RELEASED, parityCases } from './setup-parity.fixtures'
+import { parityCases } from './setup-parity.fixtures'
 import {
   documentHolds,
   unreadableReason,
@@ -56,7 +57,7 @@ describe('the documents a need of a real profile is found in', async () => {
     cases
       .filter((parityCase) => parityCase.placement === placement)
       .flatMap(({ profile, mode }) =>
-        computeNeeds(profile, projectIntakeDefinitionV1, { mode, dismissed: [], records: AUSTRIA_RELEASED })
+        computeNeeds(profile, projectIntakeDefinitionV1, { mode, dismissed: [], records: AT_SETUP_RECORDS })
       )
 
   it.each(['austria', 'unplaced', 'abroad', 'contradictory'])(

@@ -1,4 +1,5 @@
 import { Laptop, PackageMinus, type LucideIcon } from 'lucide-react'
+import { insideTheProgram } from './inside-program'
 import { CAD_PAGE_PATH, OWN_COMPUTERS_PATH } from './landing'
 
 export const OFFICE_CAD_PATH = '/app/organization/cad'
@@ -21,8 +22,6 @@ export const CAD_PLACES = {
 } as const
 
 export type CadPlace = keyof typeof CAD_PLACES
-
-const insideTheProgram = (): boolean => typeof window !== 'undefined' && 'CadHost' in window
 
 type MenuCadPlace = Extract<CadPlace, 'doorway' | 'ownComputers' | 'ownInstallation'>
 

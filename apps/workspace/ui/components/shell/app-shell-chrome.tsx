@@ -13,6 +13,7 @@ import { AppSidebar } from './app-sidebar'
 import { PhonePlaceProvider, PhoneProjectProvider } from './phone-floating-bar'
 import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
+import { useInsideProgram } from './inside-program'
 import { useRecordLastPlace } from './last-place'
 import { PageSwipe } from './page-swipe'
 import { useRailSide, type RailSide } from './rail-side'
@@ -24,7 +25,7 @@ import { ProjectOverviewWindow } from './project-overview-window'
 import { shellAccount } from './shell-account'
 import type { OverviewProject } from '@/lib/projects/overview-project'
 import type { SidebarUser } from './sidebar-user-menu'
-import type { TourEligibility } from '@/lib/onboarding/product-tour'
+import { NO_TOURS, type TourEligibility } from '@/lib/onboarding/product-tour'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
 
 const EMPTY_ACTIVITY: Record<string, string> = {}
@@ -76,6 +77,7 @@ export function AppShellChrome({
     return () => stand(null)
   }, [stand, mode, projectId])
 
+  const inside = useInsideProgram()
   useVisualViewport()
   const account = shellAccount(chrome)
 
@@ -90,7 +92,7 @@ export function AppShellChrome({
       canAccessOfficeShelf={chrome.canAccessOfficeShelf}
       canAccessInbox={chrome.canAccessInbox}
       canManageOrganization={chrome.canManageOrganization}
-      eligible={chrome.tours}
+      eligible={inside ? NO_TOURS : chrome.tours}
     >
     <FeedbackProvider userEmail={chrome.user?.email ?? null}>
     <OpenSetupsProvider value={chrome.openSetups ?? NO_SETUPS}>

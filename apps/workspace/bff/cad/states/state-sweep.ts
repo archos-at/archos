@@ -24,6 +24,7 @@ export const TIED_TO_A_VERSION = [
   ['drawing_reviews', 'version_id'],
   ['drawing_calibrations', 'version_id'],
   ['document_room_corrections', 'version_id'],
+  ['plan_drawings', 'version_id'],
   ['inbound_mail_parts', 'document_version_id'],
   ['mail_thread_entries', 'first_version_id'],
   ['mail_thread_entry_attachments', 'document_version_id'],

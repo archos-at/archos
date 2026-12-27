@@ -23,6 +23,7 @@ import { isModelRead } from '../../lib/in-flight-wording'
 import { isCitable, isCitableStatus, isNeverIndexed, isSettlingStatus } from '../document-status'
 import { useFileFacts } from '../../hooks/use-file-facts'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
+import { usePlanDrawings } from '../../plan-drawings/use-plan-drawings'
 import { useDocumentReview } from '../../hooks/use-document-review'
 import { usePassageMarks } from '../../hooks/use-passage-marks'
 import { usePreviewLoader } from '../../hooks/use-preview-loader'
@@ -222,6 +223,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const discussed = reviewEnabled || textMarked
   useMarksTally(file, { discussion, discussed, onMarksChanged })
   const narrow = layout.width === 'narrow'
+  const drawings = usePlanDrawings(file.id, { enabled: reviewEnabled, room: review.room })
   const calibration = usePlanCalibration(review)
   const plan = usePlanMarks({
     documentId: file.id,
@@ -627,6 +629,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     canAsk,
     canAskDocument,
     planTools,
+    drawings,
     refusedTools,
     fileView,
     sentTo,

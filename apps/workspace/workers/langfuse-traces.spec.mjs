@@ -246,6 +246,32 @@ describe('deleteTracesBefore (the retention sweep)', () => {
     expect(deletes[0].body.traceIds).toEqual(['t0', 't1', 't2'])
   })
 
+  it('also deletes a trace whose root was never recorded, and asks for each trace once', async () => {
+    const roots = old(2)
+    const everything = [...old(2), { traceId: 'rootless', startTime: '2026-08-01T10:00:00.000Z' }]
+    const { fetchImpl, lists, deletes } = fakeLangfuse([])
+    const answerDeletes = fetchImpl.getMockImplementation()
+    fetchImpl.mockImplementation(async (url, init) => {
+      const answer = await answerDeletes(url, init)
+      if (init.method === 'DELETE') return answer
+      const rootsOnly = new URL(url).searchParams.get('isRootObservation') === 'true'
+      return reply(200, { data: rootsOnly ? roots : everything, meta: {} })
+    })
+
+    const result = await deleteTracesBefore(clientFor(fetchImpl), cutoff)
+
+    expect(result).toEqual({ traces: 3, batches: 1, capped: false })
+    expect(lists.map((list) => list.query.isRootObservation)).toEqual(['true', undefined])
+    expect(deletes[0].body.traceIds).toEqual(['t0', 't1', 'rootless'])
+  })
+
+  it('deletes what it found when the page budget ends before a full batch', async () => {
+    const { fetchImpl, deletes } = fakeLangfuse(Array.from({ length: 10 }, (_, i) => old(10, i * 10)))
+    const result = await deleteTracesBefore(clientFor(fetchImpl), cutoff, { maxPages: 2 })
+    expect(result).toEqual({ traces: 20, batches: 1, capped: true })
+    expect(deletes[0].body.traceIds).toHaveLength(20)
+  })
+
   it('caps the delete requests per run and says the backlog is not drained', async () => {
     const { fetchImpl, deletes, lists } = fakeLangfuse(Array.from({ length: 10 }, (_, i) => old(1000, i * 1000)))
 

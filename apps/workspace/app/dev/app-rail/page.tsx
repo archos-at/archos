@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import { useEffect } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { AppSidebar } from '@/components/shell/app-sidebar'
+import { CadWayIn } from '@/components/shell/cad-way-in'
 import { KeyboardShortcuts } from '@/components/shell/keyboard-shortcuts'
 import { recordRecentProject } from '@/components/shell/recent-projects'
 import { useShellOverlays } from '@/components/shell/shell-overlays'
@@ -20,7 +21,9 @@ installConnectionHealthFake()
 
 if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   try {
-    const variant = new URLSearchParams(window.location.search).get('variant')
+    const asked = new URLSearchParams(window.location.search)
+    if (asked.get('inside') === 'archicad') Object.assign(window, { CadHost: { getStatus: () => Promise.resolve('{}') } })
+    const variant = asked.get('variant')
     window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(variant === 'collapsed'))
     if (variant === 'wide') window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(WIDE_WIDTH))
     else window.localStorage.removeItem(SIDEBAR_WIDTH_STORAGE_KEY)
@@ -74,6 +77,7 @@ export default function AppRailPreview(): JSX.Element {
   }, [open, setSheetOpen])
 
   return (
+    <CadWayIn open>
     <DevRailChats pathname={previewPath} empty={params?.get('chats') === 'empty'} quiet={params?.get('chats') === 'quiet'}>
     <div
       className="bg-background text-foreground flex h-dvh flex-col overflow-hidden md:flex-row"
@@ -115,5 +119,6 @@ export default function AppRailPreview(): JSX.Element {
       <KeyboardShortcuts authRequired canAccessInbox canAccessOfficeShelf={!viewer} canAccessOfficeStandards={!viewer} showAutomation={!viewer} />
     </div>
     </DevRailChats>
+    </CadWayIn>
   )
 }
