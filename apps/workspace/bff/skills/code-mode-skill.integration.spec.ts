@@ -45,6 +45,15 @@ describe.skipIf(!url)('the skills an agent picks from, against live Postgres', (
       }
     })
   })
+
+  it('tell an agent at the door where an answer’s fields are and when a skill is in a run', async () => {
+    const { withPlatformAccess } = await import('@/lib/db/tenant-context')
+    const { findPlatformSkillRowByName } = await import('./platform-repository')
+    await withPlatformAccess('code-mode skill integration spec', async () => {
+      expect((await findPlatformSkillRowByName('code-mode'))!.body).toContain('`describe-operation` shows the fields where it can')
+      expect((await findPlatformSkillRowByName('making-files'))!.body).toContain('one the source names by that')
+    })
+  })
   it('name only commands of the open model that a read may run', async () => {
     const { withPlatformAccess } = await import('@/lib/db/tenant-context')
     const { findPlatformSkillRowByName, listPlatformSkillFiles } = await import('./platform-repository')
