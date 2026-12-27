@@ -2,10 +2,13 @@ import type { KnowledgeRecordType } from '@/lib/base-knowledge/wire/vocab'
 import type { PagePassage } from './comparison-store'
 import { nameOf, type RecordBody, stringsIn } from './record-names'
 
-/** Our own filing of a text; no official page states it. */
+/** Our own filing and our own test questions; no official page states them. */
 const SET_BY_THE_OFFICE: Partial<Record<KnowledgeRecordType, readonly string[]>> = {
   manifestation: ['corpusFile', 'form', 'language', 'licenceClass'],
   work: ['connectsBy'],
+  territory: ['coverageLevel'],
+  ruleset: ['purpose', 'payloadSchema'],
+  golden_case: ['question', 'language', 'context', 'mustNot', 'tags'],
 }
 
 export interface ProposedEntry {

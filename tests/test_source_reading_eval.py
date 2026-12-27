@@ -12,8 +12,8 @@ sys.path.insert(0, str(REPO_ROOT / "evals"))
 import source_reading_eval as trial  # noqa: E402
 
 
-def case(entry: str, mistake: str | None = None) -> trial.Case:
-    return {"mistake": mistake, "entry": {"id": entry}, "sources": []}
+def case(entry: str, mistake: str | None = None, *, by_hand: bool = False) -> trial.Case:
+    return {"mistake": mistake, "handWritten": by_hand, "entry": {"id": entry}, "sources": []}
 
 
 def row(entry: str, kind: str, verdict: str | None, *doubts: str) -> dict:
@@ -44,8 +44,9 @@ def test_the_score_counts_what_was_caught_and_what_was_blocked_apart():
 def test_a_sample_keeps_the_right_version_of_every_wrong_entry():
     cases = [case(name, mistake) for name in "abcde" for mistake in (None, "another_date")]
 
-    picked = trial.sample(cases, 2)
+    picked = trial.sample([*cases, case("by-hand", "may_as_must", by_hand=True)], 2)
 
+    assert picked.pop()["entry"]["id"] == "by-hand"
     wrong = {one["entry"]["id"] for one in picked if one["mistake"]}
     right = {one["entry"]["id"] for one in picked if not one["mistake"]}
     assert len(wrong) == 2
@@ -63,3 +64,17 @@ def test_a_model_that_never_answers_ends_the_trial_without_numbers():
     with pytest.raises(trial.EvalUnreachable):
         asyncio.run(trial.read_all([case(str(n)) for n in range(40)], ask, at_once=1))
     assert asked == trial.UNREACHABLE_IN_A_ROW
+
+
+def test_the_hand_written_cases_are_reported_apart():
+    by_hand = [row("h", trial.RIGHT, "follows"), row("h", "may_as_must", "follows")]
+    derived = [row("d", trial.RIGHT, "follows"), row("d", "another_date", "doubt", "validFrom")]
+    rows = [r | {"hand_written": r in by_hand} for r in by_hand + derived]
+    report = {"date": "d", "model": "m", "too_short": 0, "rows": rows}
+
+    text = trial.summary(report | {"hand_written": trial.score(by_hand), "score": trial.score(derived)})
+
+    first, second = text.split("## Released entries")
+    assert "Wrong entries caught: 0 of 1" in first
+    assert "- may_as_must: h" in first
+    assert "Wrong entries caught: 1 of 1" in second

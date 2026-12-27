@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { proposedRecordSchema } from './wire'
 import type { ReleaseBundle } from './release-wire'
-import { sourceReadingCases } from './source-reading-cases'
+import { handWrittenCases, sourceReadingCases } from './source-reading-cases'
 
 const CAPTURE = '00000000-0000-4000-8000-000000000001'
 const PAGE = 'Overview. Region North | in force since 10 April 2021. Region South | in force since 1 July 2023. Edition 2019 of the guideline, issued 12 April 2019.'
@@ -43,5 +43,21 @@ describe('sourceReadingCases', () => {
     expect(wrong[0]!.entry.claims).toEqual({ ...right!.entry.claims, validFrom: '2023-07-01' })
     expect(wrong[1]!.entry.claims).toEqual({ ...right!.entry.claims, fromId: 'work:south-law', provision: 'south § 1' })
     for (const one of wrong) expect(one.sources).toEqual(right!.sources)
+  })
+})
+
+describe('handWrittenCases', () => {
+  const statement = { mistake: 'condition_unsaid' as const, page: 'law.example.org', quote: 'Region North | in force since 10 April 2021', question: 'Since when?', right: 'In the north since 10 April 2021', wrong: 'Since 10 April 2021 everywhere' }
+
+  it('pairs the right statement with the wrong one over the same page, and leaves only the statement to the source', () => {
+    const [right, wrong] = handWrittenCases([bundle], { statements: [statement], rows: [] })
+    expect([right!.mistake, wrong!.mistake]).toEqual([null, 'condition_unsaid'])
+    expect(wrong!.sources).toEqual(right!.sources)
+    expect(wrong!.entry.claims).not.toEqual(right!.entry.claims)
+    expect(Object.keys(right!.entry.claims).filter((claim) => !right!.entry.set_by_the_office.includes(claim))).toEqual(['expected'])
+  })
+
+  it('refuses a quote no released page holds any more', () => {
+    expect(() => handWrittenCases([bundle], { statements: [{ ...statement, quote: 'Region East | in force since 2 May 2020' }], rows: [] })).toThrow(/no released page holds/)
   })
 })

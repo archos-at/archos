@@ -34,12 +34,15 @@ def kind_of(case: Case) -> str:
 
 
 def sample(cases: list[Case], each: int | None) -> list[Case]:
-    """Up to `each` cases of every mistake, with the released version of every entry they were made from."""
+    """Every hand-written case, up to `each` derived ones of a mistake, and the released version of their entries."""
     if each is None:
         return cases
     pick = random.Random(SEED)
     by_mistake: dict[str, list[Case]] = defaultdict(list)
+    hand_written = [case for case in cases if case["handWritten"]]
     for case in cases:
+        if case["handWritten"]:
+            continue
         by_mistake[kind_of(case)].append(case)
     wrong = [
         case
@@ -48,7 +51,7 @@ def sample(cases: list[Case], each: int | None) -> list[Case]:
         for case in pick.sample(found, min(each, len(found)))
     ]
     entries = {case["entry"]["id"] for case in wrong}
-    return [case for case in by_mistake[RIGHT] if case["entry"]["id"] in entries] + wrong
+    return [case for case in by_mistake[RIGHT] if case["entry"]["id"] in entries] + wrong + hand_written
 
 
 def share(part: int, whole: int) -> float | None:
@@ -83,16 +86,15 @@ def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def summary(report: dict[str, Any]) -> str:
-    result, right, wrong = report["score"], report["score"]["right"], report["score"]["wrong"]
+def group_lines(title: str, result: dict[str, Any], rows: list[dict[str, Any]]) -> list[str]:
+    right, wrong = result["right"], result["wrong"]
     telling = result["wrong_where_the_right_one_passed"]
-    lines = [
-        f"# Second reader, {report['date']} ({report['model']})",
+    return [
+        f"## {title}",
         "",
         f"Wrong entries caught: {wrong['caught']} of {wrong['read']}",
         f"Of those whose right version passed: {telling['caught']} of {telling['read']}",
         f"Right entries blocked: {right['blocked']} of {right['read']}",
-        f"Right entries that go to a person before the reader, their quotes being too short: {report['too_short']}",
         f"No reading came about: {result['not_read']}",
         "",
         "| mistake | wrong | caught | missed |",
@@ -100,10 +102,25 @@ def summary(report: dict[str, Any]) -> str:
         *(f"| {kind} | {n['wrong']} | {n['caught']} | {n['missed']} |" for kind, n in result["mistakes"].items()),
         "",
         "Missed:",
-        *(
-            f"- {row['kind']}: {row['id']}"
-            for row in report["rows"]
-            if row["kind"] != RIGHT and row["verdict"] == "follows"
+        *(f"- {row['kind']}: {row['id']}" for row in rows if row["kind"] != RIGHT and row["verdict"] == "follows"),
+        "",
+    ]
+
+
+def summary(report: dict[str, Any]) -> str:
+    rows = report["rows"]
+    lines = [
+        f"# Second reader, {report['date']} ({report['model']})",
+        "",
+        f"Released entries that go to a person before the reader, their quotes being too short: {report['too_short']}",
+        "",
+        *group_lines(
+            "Written by hand: the quote is right, the statement is not",
+            report["hand_written"],
+            [row for row in rows if row["hand_written"]],
+        ),
+        *group_lines(
+            "Released entries, one value changed", report["score"], [row for row in rows if not row["hand_written"]]
         ),
     ]
     return "\n".join(lines)
@@ -125,6 +142,7 @@ async def read_all(cases: list[Case], ask: Ask, at_once: int) -> tuple[list[dict
         return {
             "id": case["entry"]["id"],
             "kind": kind_of(case),
+            "hand_written": case["handWritten"],
             "verdict": answer["verdict"],
             "doubts": answer["doubts"],
             "error": answer["error"],
@@ -177,7 +195,8 @@ def main(argv: list[str] | None = None) -> int:
         "date": date.today().isoformat(),
         "model": model,
         "too_short": len(made["tooShort"]),
-        "score": score(rows),
+        "score": score([row for row in rows if not row["hand_written"]]),
+        "hand_written": score([row for row in rows if row["hand_written"]]),
         "rows": rows,
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)

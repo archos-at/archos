@@ -419,10 +419,15 @@ describe.skipIf(!url)('approving country law on a handed-over confirmation (ADR-
           VALUES (gen_random_uuid(), ${id}::uuid, ${revision!.revisionId}::uuid, ${captureId}::uuid, 'official', null, 'https://law.example.org/x', ${SHA}, '[]'::jsonb, now(), 'x')`),
       )
 
+    const verdict = { revisionId: revision!.revisionId, claimPath: 'title', decision: 'accepted' as const, sourceChecked: true }
+    const decide = () => store.platformTransaction((tx) => store.insertReviewDecisions(tx, id, { by: owner.userId, decisionSource: 'handed_over' }, [verdict]))
+
     await compare(first.captureId)
     expect(await uncompared()).toBe(true)
+    await expect(decide()).rejects.toSatisfy(causeOf(/source check with its comparison/))
     await compare(second.captureId)
     expect(await uncompared()).toBe(false)
+    await decide()
   })
 
   it('names the agent’s approvals in the exported release, and shows them where it is carried to', async () => {
