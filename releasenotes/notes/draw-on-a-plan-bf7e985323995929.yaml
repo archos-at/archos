@@ -4,7 +4,7 @@
 features:
   - >
     You can now draw by hand on a plan: the pencil beside it opens the drawing
-    tools, and the switch "Zeichnungen" at the top hides and shows what was
+    tools, and the switch "Zeichnungen" on the plan hides and shows what was
     drawn, by you, your colleagues or the agent. Drawings belong to a version;
     those of older versions can be laid over the current plan, faded, and
     taken over.

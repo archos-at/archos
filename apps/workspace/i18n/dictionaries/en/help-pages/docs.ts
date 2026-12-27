@@ -210,7 +210,7 @@ export const docs = {
     steps: [
       'Open the plan and choose [[files.preview.drawings.draw]].',
       'Draw, and choose [[files.preview.drawings.done]].',
-      'The switch [[files.preview.drawings.label]] at the top hides and shows what was drawn.',
+      'Once there are drawings, the switch [[files.preview.drawings.label]] at the top right of the plan hides and shows what was drawn.',
       'The arrow beside it lays the drawings of older versions over the plan, faded.',
     ],
     ask: 'Draw the escape route onto this floor plan.',

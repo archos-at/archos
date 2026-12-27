@@ -210,7 +210,7 @@ export const docs: typeof en.helpPages.features.docs = {
     steps: [
       'Öffnen Sie den Plan und wählen Sie [[files.preview.drawings.draw]].',
       'Zeichnen Sie und wählen Sie [[files.preview.drawings.done]].',
-      'Der Schalter [[files.preview.drawings.label]] oben blendet das Gezeichnete aus und ein.',
+      'Sobald etwas gezeichnet ist, blendet der Schalter [[files.preview.drawings.label]] rechts oben am Plan es aus und ein.',
       'Der Pfeil daneben legt die Zeichnungen älterer Fassungen blass über den Plan.',
     ],
     ask: 'Zeichne den Fluchtweg in diesen Grundriss ein.',

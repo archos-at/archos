@@ -22,6 +22,7 @@ import { TouchHint } from './plan-hint'
 import { PlaceOffView } from './place-off-view'
 import { DrawingsLayer } from '../../plan-drawings/drawings-layer'
 import { DrawingStage } from '../../plan-drawings/drawing-stage'
+import { DrawingsSwitch } from '../../plan-drawings/drawings-switch'
 import { PlanRail } from './plan-rail'
 import { useSheetMenuHost } from './use-sheet-menu-host'
 import { DeskMenu, type DeskSpot } from './desk-menu'
@@ -319,6 +320,9 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
           <>
             {stepsThroughChanges && state.comparison && !awaitsSheet && <PlanComparisonSteps comparison={state.comparison} />}
             {state.answer && interactive && <PlaceOffView answer={state.answer} />}
+            {interactive && review.revisions.isCurrent && drawings.page === null && !(!wide && (measuring || asking || state.comparison)) && (
+              <DrawingsSwitch documentId={file.id} drawings={drawings} compact={narrow} />
+            )}
             {drawings.page !== null && <DrawingStage key={drawings.page} page={drawings.page} drawings={drawings} well={well} />}
             {wordsShown && !stepsThroughChanges && drawings.page === null && <PlanRail state={state} footPx={wide ? 0 : coveredFoot} />}
             {desk && marks.menu && <DeskMenu at={desk} state={state} host={marks.menu} onClose={() => setDesk(null)} />}

@@ -10,25 +10,28 @@ import { Switch } from '@/components/ui/switch'
 import { useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { cn } from '@/lib/utils'
 import type { DrawingView, DrawnVersion } from '@/lib/plan-drawings/wire'
 import type { PlanDrawings } from './use-plan-drawings'
 
-/** Shows and hides what was drawn on a plan, and beside it the choice of older versions to lay over it. */
-export function DrawingsSwitch({ documentId, drawings }: { documentId: string; drawings: PlanDrawings }): JSX.Element | null {
+/** Floats over the plan's top right corner once anybody drew on it: shows and hides the drawings, and beside it the choice of older versions to lay over it. */
+export function DrawingsSwitch({ documentId, drawings, compact = false }: { documentId: string; drawings: PlanDrawings; compact?: boolean }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const label = useId()
   const [removing, setRemoving] = useState<DrawingView | null>(null)
   if (!drawings.any) return null
   return (
-    <div className="border-input flex h-8 shrink-0 items-center gap-2 rounded-control border pl-2.5 pointer-coarse:h-11" data-testid="plan-drawings-switch">
-      <span id={label} className="flex items-center gap-1.5 text-sm">
-        <Pencil aria-hidden className="hidden size-3.5 @max-2xl:block" />
-        <span className="@max-2xl:sr-only">{t('preview.drawings.label')}</span>
+    <div
+      className="bg-popover rounded-surface absolute top-3 right-5 z-[9] flex h-10 items-center gap-2 border pr-1 pl-3 shadow-md pointer-coarse:h-12 phone:right-[max(0.5rem,env(safe-area-inset-right))]"
+      data-testid="plan-drawings-switch"
+    >
+      <span id={label} className="text-sm">
+        {compact && <Pencil aria-hidden className="size-4" />}
+        <span className={cn(compact && 'sr-only')}>{t('preview.drawings.label')}</span>
       </span>
       <Switch
         className="scale-90"
         checked={drawings.shown}
-        disabled={drawings.page !== null}
         onCheckedChange={drawings.setShown}
         aria-labelledby={label}
         data-attr="plan-drawings-toggle"

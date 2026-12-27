@@ -22,7 +22,6 @@ import type { PreviewSteps } from '../preview-steps'
 import type { StepDirection } from '../../lib/step-key'
 import type { CameFrom } from '../../hooks/use-page-trail'
 import { hrefOnShelf } from '../../lib/copy-shelf'
-import { DrawingsSwitch } from '../../plan-drawings/drawings-switch'
 import { useShownTitle } from '../../pages/lib/shown-titles'
 import type { DocumentViewState } from './use-document-view-state'
 
@@ -109,7 +108,6 @@ export function ViewHeader({ state, placeLabel, cameFrom = null, onExpand, steps
           <TooltipContent>{state.presenceSentence}</TooltipContent>
         </Tooltip>
       )}
-      {state.reviewEnabled && <DrawingsSwitch documentId={file.id} drawings={state.drawings} />}
       {asks && (
         <Button
           type="button"
