@@ -317,7 +317,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'personal-shelf-folder-restore': { step: 'documents', phrase: 'folderRestore', card: 'operation_proposal' },
   'personal-shelf-folder-update': { step: 'documents', phrase: 'folderUpdate', card: 'operation_proposal' },
   'plan-drawing-copy': { step: 'drawing', phrase: 'drawingsCopy', card: 'operation_proposal' },
-  'plan-drawing-delete': { step: 'drawing', phrase: 'drawingRemove', card: 'operation_proposal' },
+  'plan-drawing-delete': { step: 'drawing', phrase: 'drawingRemove', card: 'operation_proposal', destructive: true },
   'plan-drawing-draw': { step: 'drawing', phrase: 'planDraw', card: null },
   'plan-drawing-list': { step: 'drawing', phrase: 'drawingsRead', card: null },
   'project-annotation-list': { step: 'annotations', phrase: 'annotationsRead', card: null },
