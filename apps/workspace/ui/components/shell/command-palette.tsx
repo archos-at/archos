@@ -51,6 +51,7 @@ import { searchCopy } from '@/i18n/namespaces/search'
 import { shortcutsCopy } from '@/i18n/namespaces/shortcuts'
 import { CAD_PLACES, MENU_ENTRY_OF, menuCadPlaces } from './cad-places'
 import { useCadWayIn } from './cad-way-in'
+import { useInsideProgram } from './inside-program'
 import { ShortcutKeys } from './shortcut-keys'
 import { LEADER_KEY, MOD, type JumpTarget } from './shortcuts'
 import { NEW_PROJECT_PATH, PROJECT_OVERVIEW_PATH } from './landing'
@@ -97,6 +98,7 @@ const GENERAL_KEYS = ['p', 'o']
 const NEXT_PLACES = ['c', 'f', 'j', 'i', 'a']
 const OFFERED_UNASKED = ['new-page', 'new-project', 'all-projects']
 const DESTINATION_MIN_CHARS = 2
+const NOT_INSIDE_PROGRAM = ['new-project', 'organization', 'profile', 'connectors']
 
 function beginsAWord(label: string, words: string): boolean {
   return ` ${label.toLowerCase()}`.includes(` ${words.toLowerCase()}`)
@@ -166,7 +168,9 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     const isDark = theme === 'dark' || (theme === 'system' && prefersDark)
     setTheme(isDark ? 'light' : 'dark')
   }, [theme, setTheme])
-  const newPage = useNewPageOffer()
+  const inside = useInsideProgram()
+  const offeredPage = useNewPageOffer()
+  const newPage = inside ? null : offeredPage
   const [leavesForPage, setLeavesForPage] = React.useState(false)
   React.useEffect(() => {
     if (open) setLeavesForPage(false)
@@ -176,7 +180,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     setLeavesForPage(true)
     onOpenChange(false)
   }
-  const general: PaletteEntry[] = [
+  const everywhere: PaletteEntry[] = [
     ...(newPage
       ? [
           {
@@ -201,6 +205,8 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     { key: 'toggle-theme', label: t('toggleTheme'), icon: theme === 'dark' ? Sun : Moon, run: toggleTheme, changesSomething: true },
     ...(authRequired ? [{ key: 'sign-out', label: tCommon('actions.signOut'), icon: LogOut, run: () => void signOut(), changesSomething: true }] : []),
   ]
+
+  const general = inside ? everywhere.filter((entry) => !NOT_INSIDE_PROGRAM.includes(entry.key)) : everywhere
 
   const named: PaletteEntry[] =
     newPage && words !== ''

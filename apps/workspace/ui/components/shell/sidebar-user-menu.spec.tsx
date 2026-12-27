@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 import { render, screen } from '@/test-utils'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { HELP_PATH } from '@/lib/features/help-paths'
 import userEvent from '@testing-library/user-event'
 
 vi.mock('@workos-inc/authkit-nextjs/components', () => ({ useAuth: () => ({ switchToOrganization: vi.fn() }) }))
@@ -52,5 +53,32 @@ describe('SidebarUserMenu', () => {
     await openMenu([])
 
     expect(screen.queryByTestId('user-menu-switch-organization')).not.toBeInTheDocument()
+  })
+})
+
+describe('the account menu inside the CAD program', () => {
+  test('holds the connection, the look, the language, the help and the way out, and another office for who has one', async () => {
+    vi.stubGlobal('CadHost', {})
+    render(
+      <CadWayIn open>
+        <SidebarUserMenu
+          authRequired
+          canManagePlatform
+          user={{ name: 'Anna Berger' }}
+          organizations={[
+            { id: 'org_1', name: 'Test Office', current: true },
+            { id: 'org_2', name: 'Other Office', current: false },
+          ]}
+        />
+      </CadWayIn>,
+    )
+    await userEvent.click(screen.getByRole('button'))
+    await screen.findByRole('menu')
+    const hrefs = screen.getAllByRole('menuitem').flatMap((item) => item.getAttribute('href') ?? [])
+    expect(hrefs).toEqual(['/app/profile#cad-connection', '/app/profile#cad-installation', HELP_PATH])
+    expect(screen.getByTestId('user-menu-switch-organization')).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Product tour' })).toBeNull()
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument()
+    vi.unstubAllGlobals()
   })
 })

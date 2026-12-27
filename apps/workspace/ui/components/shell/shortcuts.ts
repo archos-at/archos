@@ -91,6 +91,7 @@ export function isModifierKey(key: string): boolean {
 
 export interface ShortcutFlags extends ProjectSectionFlags {
   inboundMail?: boolean
+  insideProgram?: boolean
 }
 
 export interface JumpTarget {
@@ -104,6 +105,9 @@ export interface JumpTarget {
 }
 
 export const PERSONAL_JUMP_KEY = 'm'
+
+/** A new chat, another project, the search. */
+const INSIDE_PROGRAM_KEYS: readonly string[] = ['c', 'p', 'u']
 
 const PERSONAL_COUNTERPART: Partial<Record<ProjectSectionKey, string>> = {
   chat: NEW_PERSONAL_CHAT_HREF,
@@ -148,7 +152,8 @@ export function jumpTargets(flags: ShortcutFlags): JumpTarget[] {
     icon: section.icon,
   }))
 
-  return [...OFFICE_JUMP_TARGETS, ...sections]
+  const targets = [...OFFICE_JUMP_TARGETS, ...sections]
+  return flags.insideProgram ? targets.filter((target) => INSIDE_PROGRAM_KEYS.includes(target.key)) : targets
 }
 
 export function resolveJump(
