@@ -11,8 +11,10 @@ vi.mock('./repository', () => ({
   updateRun: vi.fn(),
   closeActiveRun: vi.fn(),
   listRejectedReviewsForDefinition: vi.fn(),
+  findPreviousResult: vi.fn(),
   findRunById: vi.fn(),
 }))
+vi.mock('@/lib/conversations/draft-backend', () => ({ listDraftPathsInBackend: vi.fn() }))
 vi.mock('./basis-access', () => ({ readableBasis: vi.fn(async () => new Map()), sessionBasisReader: vi.fn((session: { userId: string }, projectId: string) => ({ userId: session.userId, projectId })) }))
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn(async () => new Map()) }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
@@ -32,6 +34,7 @@ vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer }))
 
 import { NotFoundError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
+import { listDraftPathsInBackend } from '@/lib/conversations/draft-backend'
 import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
@@ -48,17 +51,21 @@ import {
   completeRunForOutcome,
   PREVIOUS_DECISIONS_HEADER,
   previousDecisionsBlock,
+  PREVIOUS_RESULT_HEADER,
+  PREVIOUS_RESULT_MAX_CHARS,
+  previousResultBlock,
   recordRunOutcome,
-  reviewTask,
   toTaskRunViews,
 } from './service'
 import { readableBasis } from './basis-access'
+import { reviewTask } from './review'
 
 const emptySkill = {} as SkillSnapshot
 
 const definition = {
   id: 'job-1',
   organizationId: 'org_1',
+  plan: {},
 }
 
 const run = {
@@ -150,6 +157,29 @@ describe('completeRunForOutcome', () => {
   })
 })
 
+describe('a run whose file waits for approval', () => {
+  const brief = { output: { format: 'excel', structure: [] }, rules: [], criteria: [], missing: [], folder: 'Protokolle', scope: 'project' }
+  const filing = { ...run, kind: 'chat', conversationId: 's_run_1', plan: { ...run.plan, brief } } as unknown as TaskRun
+
+  it('ends and waits in one write', async () => {
+    vi.mocked(listDraftPathsInBackend).mockResolvedValueOnce(['/drafts/Punkteliste.xlsx'])
+    await complete(filing, { status: 'success', report: 'Fertig.' })
+    expect(vi.mocked(repository.closeActiveRun).mock.calls[0][2]).toMatchObject({ status: 'succeeded', filingStatus: 'awaiting_approval' })
+  })
+
+  it('ends without waiting when it wrote no file', async () => {
+    vi.mocked(listDraftPathsInBackend).mockResolvedValueOnce([])
+    const { run: ended } = await complete(filing, { status: 'success', report: 'Diese Woche gibt es keine offenen Punkte.' })
+    expect([ended.status, ended.filingStatus]).toEqual(['succeeded', undefined])
+  })
+
+  it('stays open while its files cannot be listed, so the approval is not lost', async () => {
+    vi.mocked(listDraftPathsInBackend).mockRejectedValueOnce(new Error('drafts down'))
+    await expect(completeRunForOutcome(filing, { status: 'success', report: 'Fertig.' })).rejects.toThrow('drafts down')
+    expect(repository.closeActiveRun).not.toHaveBeenCalled()
+  })
+})
+
 describe('reviewTask', () => {
   const reviewer = { ...pinned, userId: 'user_reviewer', email: 'reviewer@example.test' } as AuthorizedSession
 
@@ -180,6 +210,39 @@ describe('reviewTask', () => {
     vi.mocked(repository.findRunInProject).mockResolvedValueOnce(null)
 
     await expect(reviewTask(reviewer, 'proj-1', 'run-x', { decision: 'accepted' })).rejects.toBeInstanceOf(NotFoundError)
+  })
+})
+
+describe('previousResultBlock', () => {
+  const runAt = new Date('2026-12-14T07:00:00Z')
+
+  it('quotes the last result with its date, as something to compare with', async () => {
+    vi.mocked(repository.findPreviousResult).mockResolvedValueOnce({ runAt, report: 'Drei neue Pläne.' })
+
+    const block = await previousResultBlock(definition, 48_000)
+
+    expect(repository.findPreviousResult).toHaveBeenCalledWith('job-1', 'org_1', false)
+    expect(block.startsWith(`### ${PREVIOUS_RESULT_HEADER}`)).toBe(true)
+    expect(block).toContain('2026-12-14T07:00:00.000Z')
+    expect(block).toContain('<previous_result>\nDrei neue Pläne.\n</previous_result>')
+  })
+
+  it('stays within its bound and within the room, and is left out when there is hardly any', async () => {
+    const report = 'x'.repeat(100_000)
+    vi.mocked(repository.findPreviousResult).mockResolvedValue({ runAt, report })
+
+    expect((await previousResultBlock(definition, 48_000)).match(/x+/)?.[0]).toHaveLength(PREVIOUS_RESULT_MAX_CHARS)
+    expect((await previousResultBlock(definition, 2_000)).length).toBeLessThanOrEqual(2_000)
+    expect(await previousResultBlock(definition, 600)).toBe('')
+  })
+
+  it('is empty on the first run, and never stops a run from firing', async () => {
+    vi.mocked(repository.findPreviousResult).mockResolvedValueOnce(null)
+    expect(await previousResultBlock(definition, 48_000)).toBe('')
+
+    vi.mocked(repository.findPreviousResult).mockRejectedValueOnce(new Error('db gone'))
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    expect(await previousResultBlock(definition, 48_000)).toBe('')
   })
 })
 
@@ -515,6 +578,7 @@ describe('recordRunOutcome', () => {
         'run-1',
         'org_1',
         expect.objectContaining({ status: 'succeeded', error: null }),
+        undefined,
       )
       expect(recordAuditEvent).toHaveBeenCalledTimes(1)
       expect(emitInboxItems).toHaveBeenCalledTimes(1)

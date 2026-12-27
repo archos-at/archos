@@ -4,15 +4,10 @@
  */
 
 import { sql } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { closeDb } from '@/lib/db'
 import { BimModelNotReadyError, buildBimPredicate, runBimQuery } from './query'
 import { platform, seedQueryFixture, type QueryFixture } from './query.fixtures'
-
-vi.mock('@/lib/base-knowledge/context/service', async () => {
-  const { settledContext } = await import('./rule-basis.fixtures')
-  return { contextForPage: vi.fn(async () => settledContext()) }
-})
 
 const url = process.env.TEST_DATABASE_URL
 

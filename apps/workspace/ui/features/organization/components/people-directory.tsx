@@ -47,16 +47,7 @@ function RoleLabels({ slugs }: { slugs: readonly string[] }): JSX.Element {
 
 function RoleLabel({ slug }: { slug: string }): JSX.Element {
   const t = useTranslations(organizationCopy)
-  const roleName = officeRoleName(slug, t)
-  return (
-    <div className="flex flex-col gap-0.5">
-      {/* Name above, slug below — and only the slug when the catalog has no
-          name for it, because printing the same string twice reads as a
-          rendering fault. */}
-      <span>{roleName}</span>
-      {roleName.toLowerCase() !== slug.toLowerCase() ? <code className="text-muted-foreground font-mono text-xs">{slug}</code> : null}
-    </div>
-  )
+  return <span>{officeRoleName(slug, t)}</span>
 }
 
 const MEMBERSHIP_STATUSES: ReadonlySet<string> = new Set(['active', 'inactive', 'pending'])

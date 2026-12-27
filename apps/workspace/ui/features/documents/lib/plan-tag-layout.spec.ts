@@ -1,14 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { PxBox } from './change-mark-layout'
-import { layOutPlanTags, letterTag, PIN_PX, type Share, type TagLayout, type TagSpot, type TagToLay } from './plan-tag-layout'
+import { layOutPlanTags, PIN_PX, type Share, type TagLayout, type TagSpot, type TagToLay } from './plan-tag-layout'
 
 const SIZE = { width: 1000, height: 800 }
 
 const overlap = (a: PxBox, b: PxBox): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 
-const pin = (id: string, x: number, y: number): TagToLay => ({ id, kind: 'pin', point: { x, y }, w: PIN_PX, h: PIN_PX })
-const letter = (name: string, x: number, y: number): TagToLay => ({ id: letterTag(name), kind: 'letter', point: { x, y }, w: 24, h: 24 })
+const pin = (id: string, x: number, y: number): TagToLay => ({ id, point: { x, y }, w: PIN_PX, h: PIN_PX })
 
 /** Text given in px, as the share of the page the layer reads it as. */
 const textAt = (x: number, y: number, w: number, h: number): Share => ({ x: x / SIZE.width, y: y / SIZE.height, w: w / SIZE.width, h: h / SIZE.height })
@@ -18,7 +17,7 @@ const pointOf = (tag: TagToLay): PxBox => ({ x: tag.point.x * SIZE.width - 1, y:
 function bodyOf(tag: TagToLay, spot: TagSpot): PxBox {
   const x = tag.point.x * SIZE.width + spot.dx
   const y = tag.point.y * SIZE.height + spot.dy
-  return tag.kind === 'pin' ? { x, y: y - tag.h, w: tag.w, h: tag.h } : { x: x - tag.w / 2, y: y - tag.h / 2, w: tag.w, h: tag.h }
+  return { x, y: y - tag.h, w: tag.w, h: tag.h }
 }
 
 /** What a person sees go wrong: a tag over the plan's text or a change label, over another tag, or over another tag's point. */
@@ -30,20 +29,19 @@ function trouble(layout: TagLayout, tags: readonly TagToLay[], blocked: readonly
     for (const box of blocked) if (overlap(body, px(box))) found.push(`${tag.id} covers text`)
     for (const other of tags.slice(at + 1)) if (overlap(body, bodyOf(other, layout.get(other.id)!))) found.push(`${tag.id} covers ${other.id}`)
     for (const other of tags) {
-      const letterOverPin = tag.kind === 'letter' && other.kind === 'pin'
-      if (other !== tag && !letterOverPin && overlap(body, pointOf(other))) found.push(`${tag.id} covers the point of ${other.id}`)
+      if (other !== tag && overlap(body, pointOf(other))) found.push(`${tag.id} covers the point of ${other.id}`)
     }
   })
   return found
 }
 
-describe('where a pin or a letter stands on the plan', () => {
+describe('where a pin stands on the plan', () => {
   it('keeps the classic spot, body up right of the point and tip on it, where nothing is in the way', () => {
-    const tags = [pin('a1', 0.5, 0.5), letter('A', 0.2, 0.2)]
+    const tags = [pin('a1', 0.5, 0.5), pin('a2', 0.2, 0.2)]
     const layout = layOutPlanTags({ tags, text: [], labels: [], size: SIZE })
 
     expect(layout.get('a1')).toEqual({ slot: 0, dx: 0, dy: 0, end: null })
-    expect(layout.get(letterTag('A'))).toEqual({ slot: 0, dx: 0, dy: 0, end: null })
+    expect(layout.get('a2')).toEqual({ slot: 0, dx: 0, dy: 0, end: null })
   })
 
   it('steps off a room stamp a short leader away, its body on the page and clear of its own point', () => {
@@ -62,21 +60,12 @@ describe('where a pin or a letter stands on the plan', () => {
 
   it('stands clear of a change’s label or fold as of text', () => {
     const label = textAt(498, 370, 40, 18)
-    const tags = [pin('a10', 0.5, 0.5), letter('B', 0.52, 0.475)]
+    const tags = [pin('a10', 0.5, 0.5), pin('a11', 0.52, 0.475)]
     const layout = layOutPlanTags({ tags, text: [], labels: [label], size: SIZE })
 
     expect(layout.get('a10')!.end).not.toBeNull()
-    expect(layout.get(letterTag('B'))!.end).not.toBeNull()
+    expect(layout.get('a11')!.end).not.toBeNull()
     expect(trouble(layout, tags, [label])).toEqual([])
-  })
-
-  it('lays the answer’s letter first, so the pin under it is the one that steps aside', () => {
-    const tags = [pin('a8', 0.3, 0.3), letter('A', 0.3, 0.3)]
-    const layout = layOutPlanTags({ tags, text: [], labels: [], size: SIZE })
-
-    expect(layout.get(letterTag('A'))!.end).toBeNull()
-    expect(layout.get('a8')!.end).not.toBeNull()
-    expect(trouble(layout, tags, [])).toEqual([])
   })
 
   it('never covers a neighbouring pin or its point', () => {
@@ -118,15 +107,6 @@ describe('where a pin or a letter stands on the plan', () => {
     expect(layOutPlanTags({ tags, text: [], labels: [], size: SIZE, previous: held }).get('a1')!.end).toBeNull()
   })
 
-  it('lays letters before pins whatever order they arrive in', () => {
-    const pins = [pin('a1', 0.5, 0.5), pin('a2', 0.52, 0.5)]
-    const text = [textAt(505, 380, 55, 12)]
-    const once = layOutPlanTags({ tags: [...pins, letter('A', 0.51, 0.49)], text, labels: [], size: SIZE })
-    const again = layOutPlanTags({ tags: [letter('A', 0.51, 0.49), ...pins], text, labels: [], size: SIZE })
-
-    expect(Object.fromEntries(again)).toEqual(Object.fromEntries(once))
-  })
-
   it('finds room among thousands of text runs on a dense plan', () => {
     const text: Share[] = []
     for (let column = 0; column < 80; column++) {
@@ -135,7 +115,7 @@ describe('where a pin or a letter stands on the plan', () => {
         text.push(textAt(column * 12.5, row * 13.3, 10, 6))
       }
     }
-    const tags = [pin('a1', 0.5, 0.5), letter('A', 0.49, 0.51)]
+    const tags = [pin('a1', 0.5, 0.5)]
     const layout = layOutPlanTags({ tags, text, labels: [], size: SIZE })
 
     expect(text.length).toBeGreaterThan(4000)

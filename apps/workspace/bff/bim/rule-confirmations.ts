@@ -1,4 +1,4 @@
-import type { BimRuleResult } from './rule-types'
+import type { BimSubjectReadings } from './reading-types'
 
 export interface BimCheckConfirmation {
   ruleId: string
@@ -9,17 +9,17 @@ export interface BimCheckConfirmation {
   confirmedAt: string
 }
 
-export interface BimRuleResultWithConfirmation extends BimRuleResult {
+export interface BimConfirmedReadings extends BimSubjectReadings {
   confirmation: BimCheckConfirmation | null
   confirmationStale: boolean
 }
 
 export function attachConfirmations(
-  results: readonly BimRuleResult[],
+  results: readonly BimSubjectReadings[],
   confirmations: readonly BimCheckConfirmation[],
   currentModelId: string,
   seriesModelIds: readonly string[] = [currentModelId]
-): BimRuleResultWithConfirmation[] {
+): BimConfirmedReadings[] {
   const inSeries = new Set(seriesModelIds.length > 0 ? seriesModelIds : [currentModelId])
   inSeries.add(currentModelId)
 
@@ -38,7 +38,7 @@ export function attachConfirmations(
   }
 
   return results.map((result) => {
-    const confirmation = result.hint ? null : (byRule.get(result.ruleId) ?? null)
+    const confirmation = byRule.get(result.ruleId) ?? null
     return {
       ...result,
       confirmation,

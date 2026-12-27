@@ -1023,6 +1023,80 @@ async def test_attach_on_another_replica_cannot_miss_a_frame_while_its_relay_sub
     assert seqs == list(range(1, seqs[-1] + 1))
 
 
+@pytest.mark.parametrize("second_window_on", ["the owner", "another replica"])
+async def test_two_windows_on_one_chat_both_read_the_answer_to_its_end(harness, second_window_on):
+    owner, relay, _ = _replicas()
+    gate = Gate()
+    on_owner = harness(gate.turn, owner)
+    asker = on_owner.connect()
+    asker.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: gate.calls)
+
+    elsewhere = on_owner if second_window_on == "the owner" else harness(gate.turn, relay)
+    windows = [asker, elsewhere.connect(), elsewhere.connect()]
+    for window in windows[1:]:
+        window.client(type="attach", turn_id="t1", after_seq=0)
+        await until(lambda window=window: len(window.events()) == 3)
+    gate.release.set()
+
+    for window in windows:
+        await until(lambda window=window: _last(window) == "RUN_FINISHED")
+        seqs = [event["seq"] for event in window.events()]
+        assert seqs == list(range(1, seqs[-1] + 1))
+
+
+async def test_an_open_window_of_another_person_does_not_read_along(harness):
+    h = harness(answering)
+    colleague, asker = h.connect(token="tok-colleague"), h.connect()
+    colleague.client(type="user_message", message_id="t0", text="?")
+    await until(lambda: _last(colleague, "t0") == "RUN_FINISHED")
+
+    asker.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(asker) == "RUN_FINISHED")
+
+    assert colleague.events() == []
+
+
+@pytest.mark.parametrize("second_window_on", ["the owner", "another replica"])
+async def test_closing_one_window_leaves_the_other_reading(harness, second_window_on):
+    owner, relay, _ = _replicas()
+    gate = Gate()
+    on_owner = harness(gate.turn, owner)
+    asker = on_owner.connect()
+    asker.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: gate.calls)
+
+    elsewhere = on_owner if second_window_on == "the owner" else harness(gate.turn, relay)
+    stays, closes = elsewhere.connect(), elsewhere.connect()
+    for window in (stays, closes):
+        window.client(type="attach", turn_id="t1", after_seq=0)
+        await until(lambda window=window: window.events())
+    closes.inbox.put_nowait(_DISCONNECT)
+    await until(lambda: elsewhere.tasks[-1].done())
+    gate.release.set()
+
+    await until(lambda: _last(stays) == "RUN_FINISHED")
+
+
+async def test_a_window_that_takes_no_bytes_does_not_hold_up_the_other(harness, monkeypatch):
+    monkeypatch.setattr(chat_registry, "WINDOW_WRITE_TIMEOUT_S", 0.05)
+    gate = Gate()
+    h = harness(gate.turn)
+    asker, asleep = h.connect(), h.connect()
+    asker.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: gate.calls)
+    asleep.client(type="attach", turn_id="t1", after_seq=0)
+    await until(lambda: len(asleep.events()) == 3)
+
+    async def never(frame: dict) -> None:
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(asleep, "send_json", never)
+    gate.release.set()
+
+    await until(lambda: _last(asker) == "RUN_FINISHED", timeout=5)
+
+
 async def test_attach_for_a_turn_nobody_has_is_turn_not_found(harness):
     sock = harness().connect()
     sock.client(type="attach", turn_id="t-gone", after_seq=0)

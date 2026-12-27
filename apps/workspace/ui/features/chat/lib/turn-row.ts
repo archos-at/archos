@@ -1,4 +1,4 @@
-import { replyTurnId } from '@/lib/turns/reply-turn'
+import { questionOfTurn, replyTurnId } from '@/lib/turns/reply-turn'
 import type { ChatMessage } from '../types'
 
 interface TurnOfChat {
@@ -23,8 +23,12 @@ export const turnStartedBy = (conversationId: string, message: ChatMessage): str
   return replyTurnId(conversationId, { turnId: message.id, interactionId: message.promptId })
 }
 
-/** The row that shows the turn's steps. */
+/** The row that shows the turn's steps: its question, the approval its decision went on from, or the question a reply goes back to. */
 export const turnRowIndex = (messages: readonly ChatMessage[], { conversationId, turnId }: TurnOfChat): number => {
   const asked = messages.findIndex((message) => message.id === turnId)
-  return asked >= 0 ? asked : messages.findLastIndex((message) => turnStartedBy(conversationId, message) === turnId)
+  if (asked >= 0) return asked
+  const approval = messages.findLastIndex((message) => turnStartedBy(conversationId, message) === turnId)
+  if (approval >= 0) return approval
+  const question = questionOfTurn(messages, conversationId, turnId)
+  return question ? messages.indexOf(question) : -1
 }

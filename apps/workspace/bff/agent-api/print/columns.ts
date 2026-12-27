@@ -2,7 +2,11 @@ import type { OperationName } from '../catalog'
 import { isRecord } from '../json-record'
 import { bimElement, bimModels } from './bim-layouts'
 import { callOfRoute } from './call'
+import { cadChange, cadCheck, cadRead, cadShow } from './cad'
+import { officeReports } from './cad-reports'
+import { cadReleases, officeUpdates } from './cad-updates'
 import { isEmpty, quotedWord, type Row } from './cell'
+import { connectedComputers, modelCopies, modelSharing } from './connected-models'
 import { connector, connectorDirectory, connectors, connectorsInChat, foundTools, memberConnectors } from './connector-layouts'
 import { at, byteSize, type Chosen, column, counted, dayColumn, factLine, type Layout, list, namesOf, onlyFrom, record, titled, totalOf, unconfirmedNewer, within } from './layout'
 import { revisionCompare } from './revision-layouts'
@@ -10,7 +14,7 @@ import { citedSources, wikiPage } from './wiki-page-layout'
 import { classification, overview, projectMembers, projectRecord, projects, recordedPeople } from './project-layouts'
 import { moreFollow, words } from './shape'
 import { type Column, recordsIn } from './table'
-import { INBOX_COLUMNS, MARK_COLUMNS, projectIssue, projectIssues, RUN_COLUMNS, TEMPLATE_COLUMNS, WAITING_ON_COLUMNS } from './work-layouts'
+import { decision, decisions, decisionFolders, INBOX_COLUMNS, MARK_COLUMNS, projectIssue, projectIssues, RUN_COLUMNS, TEMPLATE_COLUMNS, WAITING_ON_COLUMNS } from './work-layouts'
 
 const whyItCalls = (attention: unknown): string | null => {
   if (at(attention, 'waits') === true) return 'waits for their answer'
@@ -390,6 +394,27 @@ const checkedQuotes: Chosen = (body) => {
   return rows && rows.length > 0 ? { noun: 'checked quotes', rows, columns: QUOTE_COLUMNS } : null
 }
 
+const HELP_COLUMNS = [column('page'), column('title'), column('summary'), column('href')]
+
+const helpAnswer: Chosen = (body) => {
+  if (!Array.isArray(body.pages)) return null
+  const leadsTo = { noun: 'help pages', rows: recordsIn(body.pages), columns: HELP_COLUMNS }
+  if (!isRecord(body.read)) return leadsTo
+  const { title, summary, href, opens, ask, when, steps } = body.read
+  const lines = (lead: string, said: unknown) => (Array.isArray(said) && said.length > 0 ? [{ lead, blocks: said.map(String) }] : [])
+  return {
+    ...leadsTo,
+    noun: 'help pages it leads to',
+    head: [`Help page ${quotedWord(String(title))}: ${String(summary)}`],
+    facts: [
+      `The page: ${String(href)}`,
+      ...(opens ? [`It opens in the app at ${String(opens)}`] : []),
+      ...(ask ? [`A message that gets it done in the chat: ${quotedWord(String(ask))}`] : []),
+    ],
+    opening: [...lines('When it helps:', when), ...lines('How it is done, step by step:', steps)],
+  }
+}
+
 export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'bim-model-list': bimModels,
   'bim-model-query': bimElement,
@@ -400,6 +425,11 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-record-get': recordedPeople,
   'classification-evaluate': classification,
   'project-list': projects,
+  'cad-read': cadRead,
+  'cad-change-preview': cadChange,
+  'cad-change-withdraw': cadChange,
+  'cad-check': cadCheck,
+  'cad-show': cadShow,
   'conversation-list': list('conversations', 'conversations', CONVERSATION_COLUMNS),
   'inbox-list': list('items', 'inbox items', INBOX_COLUMNS, (body) => ({
     facts: [...onlyFrom(body, 'items that came or changed'), ...(factLine('In the whole inbox', [...counted({ pending: body.pending }), ...counted(body.counts)]).facts ?? [])],
@@ -426,10 +456,20 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'annotation-recheck': list('marks', 'rechecked marks', RECHECK_COLUMNS, (body) => ({ facts: nothingRechecked(body) })),
   'project-annotation-list': projectIssues,
   'project-upload-list': uploads,
+  'project-decision-list': decisions,
+  'project-decision-get': decision,
+  'project-decision-folders': decisionFolders,
   'project-issue-get': projectIssue,
   'project-issue-chat-list': list('issues', 'issues', [column('messageId'), ...MARK_COLUMNS]),
   'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
+  'help-get': helpAnswer,
+  'organization-model-sharing-get': modelSharing,
+  'organization-computers-get': connectedComputers,
+  'organization-cad-updates-get': officeUpdates,
+  'organization-cad-reports-get': officeReports,
+  'platform-cad-releases-get': cadReleases,
+  'organization-model-copies-get': modelCopies,
   'project-parties-get': list('parties', 'parties', PARTY_COLUMNS, partyRulesAndRoles),
   'project-topics-get': list('topics', 'topics', TOPIC_COLUMNS, (body) => ({ facts: topicsReadOnly(body) })),
   'project-topic-get': list('mails', 'e-mails', TOPIC_MAIL_COLUMNS, topicPage),

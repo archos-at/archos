@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 
 from agent import project_context
+from agent.common.tool_facts import collecting_facts
 from agent.tools.bim import model_query
 from agent.tools.bim.failures import NO_PROJECT_TEXT
 from agent.tools.bim.failures import QUERY_UNAVAILABLE_TEXT
@@ -238,20 +239,18 @@ class TestTheOlderRevisionOfAComparison:
     def _two_revisions(self, listing) -> None:
         listing[:] = [header(HAUS_A, "Haus-A-v2.ifc"), header(HAUS_A_OLD, "Haus-A-v1.ifc")]
 
-    @pytest.mark.parametrize("op", ["compare", "compliance-diff"])
-    async def test_a_part_of_the_older_file_name_becomes_its_id(self, op) -> None:
-        call_input = await prepared(query_arguments({"op": op, "baseModelId": "v1"}, HAUS_A))
+    async def test_a_part_of_the_older_file_name_becomes_its_id(self) -> None:
+        call_input = await prepared(query_arguments({"op": "compare", "baseModelId": "v1"}, HAUS_A))
 
-        assert call_input["body"] == {"op": op, "baseModelId": HAUS_A_OLD}
+        assert call_input["body"] == {"op": "compare", "baseModelId": HAUS_A_OLD}
 
     async def test_an_id_is_left_for_the_route_to_check(self) -> None:
         call_input = await prepared(query_arguments({"op": "compare", "baseModelId": HAUS_B}, HAUS_A))
 
         assert call_input["body"]["baseModelId"] == HAUS_B
 
-    @pytest.mark.parametrize("op", ["compare", "compliance-diff"])
-    async def test_naming_no_counterpart_is_refused(self, op) -> None:
-        text = await refused(query_arguments({"op": op}, HAUS_A))
+    async def test_naming_no_counterpart_is_refused(self) -> None:
+        text = await refused(query_arguments({"op": "compare"}, HAUS_A))
 
         assert "zweite Revision benannt werden" in text
 
@@ -319,17 +318,6 @@ class TestWhatTheModelIsToldOfAnAnswer:
         assert "Storeys: EG (40 elements)" in text
         assert "Element types: IfcWall (12)" in text
 
-    async def test_a_compliance_answer_links_the_bcf_export_with_the_facts_it_was_asked_with(self, monkeypatch) -> None:
-        monkeypatch.setattr(model_query, "get_project_id_from_context", lambda: PROJECT)
-        structured = {"op": "compliance", "model": {"filename": "Haus A.ifc"}, "summary": "s", "compliance": []}
-        body = {"op": "compliance", "buildingClass": 4, "mainUse": "Residential"}
-
-        text = await model_query.present(*answered(structured, body), {})
-
-        assert (
-            f"/api/projects/{PROJECT}/bim/checks/export?model=Haus%20A.ifc&buildingClass=4&mainUse=residential" in text
-        )
-
     async def test_an_element_row_carries_a_link_the_model_can_copy(self, monkeypatch) -> None:
         monkeypatch.setattr(model_query, "get_project_id_from_context", lambda: PROJECT)
         structured = {
@@ -342,6 +330,19 @@ class TestWhatTheModelIsToldOfAnAnswer:
         text = await model_query.present(*answered(structured, {"op": "elements"}), {})
 
         assert f"/app/projects/{PROJECT}/model?model=Haus-A.ifc&element=G1" in text
+
+    async def test_an_answer_is_evidence_for_the_answer_check_and_a_refusal_is_none(self, monkeypatch) -> None:
+        monkeypatch.setattr(model_query, "get_project_id_from_context", lambda: PROJECT)
+        structured = {"op": "overview", "model": {"filename": "Haus-A.ifc"}, "summary": "120 Bauteile."}
+        problem = {"status": 409, "code": "MODEL_NOT_READY", "detail": "Model is still being extracted"}
+
+        with collecting_facts() as read:
+            await model_query.present(*answered(structured, {"op": "overview"}), {})
+        with collecting_facts() as refused:
+            await model_query.present(*answered(None, {"op": "overview"}, is_error=True, problem=problem), {})
+
+        assert "Model: Haus-A.ifc" in read.evidence and "120 Bauteile." in read.evidence
+        assert refused.evidence == ""
 
     async def test_a_model_not_ready_is_the_answer_for_the_turn(self) -> None:
         problem = {"status": 409, "code": "MODEL_NOT_READY", "detail": "Model is still being extracted"}

@@ -47,6 +47,7 @@ vi.mock('@/lib/jobs/backend-client', async (importOriginal) => ({
 }))
 
 import { BadRequestError, ConflictError, NotFoundError, UpstreamError } from '@/lib/api/errors'
+import { runMessageId } from '@/lib/tasks/task-thread'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
 import { requireResourceAccess } from '@/lib/sharing/access'
@@ -73,7 +74,6 @@ import {
   findRunMessageByBackendJobId,
   getRunView,
   ledgerOpForEnding,
-  runMessageId,
   settleRunLedger,
   writeRunReport,
 } from './service'

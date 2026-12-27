@@ -11,6 +11,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { isLive, isMeasurement } from '@/lib/annotations/types'
 import type { DocumentReview } from '../../hooks/use-document-review'
+import { foundByAgent, waitsOn } from '../../lib/review-balls'
 import { MarkBody } from './mark-body'
 import { markInk } from './review-page-layer'
 import { hasLiveMarks, openMarksShortLabel } from '../open-marks-chip'
@@ -69,6 +70,8 @@ export function AnnotationsSummary({
               type="button"
               data-testid="annotations-summary-row"
               onClick={() => onShowMark(annotation.id)}
+              onPointerEnter={() => review.hover(annotation.id)}
+              onPointerLeave={() => review.hover(null)}
               className="hover:bg-hover border-border/60 flex w-full items-start gap-2.5 border-t px-3 py-2.5 text-left first:border-t-0"
             >
               <CommentPin
@@ -76,6 +79,8 @@ export function AnnotationsSummary({
                 number={annotation.number}
                 color={markInk(annotation)}
                 proposed={annotation.status === 'proposed'}
+                found={foundByAgent(annotation)}
+                forYou={waitsOn(annotation, { me: review.me, canDecide: review.canAnnotate })}
               />
               <span className="min-w-0 flex-1">
                 <span className="text-foreground line-clamp-2 text-xs leading-5">

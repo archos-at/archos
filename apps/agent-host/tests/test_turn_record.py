@@ -4,9 +4,12 @@ import json
 from pathlib import Path
 from typing import Any
 
+from agent.common.wire_v2 import RunFinishedBody
+from agent.common.wire_v2 import TurnResult
 from agent_host.turn_record import MAX_STEP_ROWS
 from agent_host.turn_record import TurnFrames
 from agent_host.turn_record import touches_steps
+from agent_host.turn_record import turn_row_metadata
 
 WIRE = Path(__file__).resolve().parents[3] / "contracts" / "wire" / "v2"
 
@@ -73,3 +76,14 @@ def test_keeps_the_rows_the_stored_derivation_reads_and_no_more():
     kept = frames.steps
     assert len(kept) == MAX_STEP_ROWS + 1
     assert kept[0]["seq"] == 1 and kept[-1]["seq"] == MAX_STEP_ROWS + 6  # a kept row still takes its end
+
+
+def test_a_refused_and_a_failed_turn_say_so_beside_their_text():
+    refused = RunFinishedBody(outcome="refused", result=TurnResult(message_id="m-1", text="Kontingent erreicht."))
+    failed = RunFinishedBody(
+        outcome="answered", result=TurnResult(message_id="m-2", text="Das ging nicht.", routing_decision="error")
+    )
+
+    assert (turn_row_metadata(refused) or {})["refused"] is True
+    metadata = turn_row_metadata(failed) or {}
+    assert (metadata["routing_decision"], "refused" in metadata) == ("error", False)

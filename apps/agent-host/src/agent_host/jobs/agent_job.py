@@ -33,10 +33,13 @@ from .job_outcome import JobOutcome
 from .job_outcome import finish
 from .job_outcome import finish_failed
 from .job_outcome import persist
+from .job_question import finish_asking
+from .job_question import own_chat_of
 from .job_status import _current_job_status
 from .job_status import _finalize_cancelled_run
 from .job_status import _update_status_if_not_terminal
 from .report_passes import _bound_card_registry
+from .run_chat_hold import holding_run_chat
 from .run_ledger_fold import RunLedgerFold
 
 logger = logging.getLogger(__name__)
@@ -190,11 +193,16 @@ async def _execute_claimed(scope: JobScope, request: JobRequest) -> None:
         exporters = {name: configured.instance for name, configured in builder._telemetry_exporters.items()}
         with request_trace_tag_context(request.request_trace_tags or {}):
             async with ExporterManager.from_exporters(exporters).start(context_state=run.state):
-                result = await _run(scope, request, run, agent_cls=agent_cls, models=models, tools=tools)
-                outcome: JobOutcome = await persist(
-                    scope, request, run, result, agent_cls=agent_cls, models=models, builder=builder, config=config
-                )
-                await finish(scope, request, outcome)
+                chat = own_chat_of(request, getattr(config.workflow, "checkpoint_db", None))
+                async with holding_run_chat(chat, request.job_id):
+                    result = await _run(scope, request, run, agent_cls=agent_cls, models=models, tools=tools, chat=chat)
+                    if getattr(result, "pending_interaction", None):
+                        await finish_asking(scope, request, result)
+                        return
+                    outcome: JobOutcome = await persist(
+                        scope, request, run, result, agent_cls=agent_cls, models=models, builder=builder, config=config
+                    )
+                    await finish(scope, request, outcome)
 
 
 async def _claim(scope: JobScope, request: JobRequest) -> bool:
@@ -209,7 +217,9 @@ async def _claim(scope: JobScope, request: JobRequest) -> bool:
     return True
 
 
-async def _run(scope: JobScope, request: JobRequest, run: RunContext, *, agent_cls: type, models, tools) -> Any:
+async def _run(
+    scope: JobScope, request: JobRequest, run: RunContext, *, agent_cls: type, models, tools, chat=None
+) -> Any:
     from agent.common.cost_tracking import BudgetSnapshot
     from agent.common.cost_tracking import track_llm_costs
     from agent.common.pinned_versions import pin_versions
@@ -226,6 +236,7 @@ async def _run(scope: JobScope, request: JobRequest, run: RunContext, *, agent_c
         verbose=verbose,
         callbacks=callbacks,
         job_id=request.job_id,
+        chat=chat,
     )
     reads_lessons = "platform_lessons" in agent_cls.state_model.model_fields
     platform_lessons = await read_platform_lessons(request) if reads_lessons else None

@@ -2,6 +2,7 @@
  * @vitest-environment node
  */
 
+import { RUN_STATUSES_WITH_A_JOB } from '@/lib/tasks/task-vocabulary'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/tasks/repository', () => ({
@@ -216,7 +217,7 @@ describe('reconcileRun', () => {
     expect(recordRunOutcome).toHaveBeenCalledWith(
       run,
       { status: 'success', error: null, report: '# Bericht' },
-      { onlyIfActive: true },
+      { onlyIfActive: true, from: RUN_STATUSES_WITH_A_JOB },
     )
     expect(order).toEqual(['message', 'row'])
   })
@@ -284,7 +285,7 @@ describe('reconcileRun', () => {
 
       expect(await reconcileRun(run, CONFIG, NOW)).toBe('closed')
 
-      expect(recordRunOutcome).toHaveBeenCalledWith(run, { status: 'success', report: '# Bericht' }, { onlyIfActive: true })
+      expect(recordRunOutcome).toHaveBeenCalledWith(run, { status: 'success', report: '# Bericht' }, { onlyIfActive: true, from: RUN_STATUSES_WITH_A_JOB })
       expect(writeRunReport).not.toHaveBeenCalled()
     })
 
@@ -294,7 +295,7 @@ describe('reconcileRun', () => {
 
       expect(await reconcileRun(run, CONFIG, NOW)).toBe('closed')
 
-      expect(recordRunOutcome).toHaveBeenCalledWith(run, { status: 'success', report: null }, { onlyIfActive: true })
+      expect(recordRunOutcome).toHaveBeenCalledWith(run, { status: 'success', report: null }, { onlyIfActive: true, from: RUN_STATUSES_WITH_A_JOB })
     })
 
     it('still fails a lost job whose block reads as live, after the grace', async () => {
@@ -307,7 +308,7 @@ describe('reconcileRun', () => {
       expect(recordRunOutcome).toHaveBeenCalledWith(
         run,
         { status: 'failure', error: LOST_JOB_REASON },
-        { onlyIfActive: true },
+        { onlyIfActive: true, from: RUN_STATUSES_WITH_A_JOB },
       )
     })
 
@@ -320,7 +321,7 @@ describe('reconcileRun', () => {
       expect(recordRunOutcome).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ status: 'success', report: '# Aus dem Speicher' }),
-        { onlyIfActive: true },
+        { onlyIfActive: true, from: RUN_STATUSES_WITH_A_JOB },
       )
     })
   })

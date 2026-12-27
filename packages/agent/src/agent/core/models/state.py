@@ -54,6 +54,7 @@ class ResearchAgentState(BaseModel):
     reasoning_effort: str | None = None
     research_truncated: bool | None = None
     citations_removed: dict[str, Any] | None = None
+    pending_interaction: dict[str, Any] | None = None
 
     @property
     def observed_routing(self) -> ObservedRouting:

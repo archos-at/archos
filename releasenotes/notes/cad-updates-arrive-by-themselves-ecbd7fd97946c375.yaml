@@ -1,0 +1,16 @@
+---
+# area: administration
+# date: 2026-12-24
+features:
+  - >
+    New versions of {productName} in Archicad now reach the office's computers by themselves, and one that does not
+    start properly gives way to the installed version at once. Under Organization, Archicad, the office chooses
+    whether its computers take it as soon as it is out, some days later or only once the office says yes.
+improvements:
+  - >
+    The office's list of connected computers says whether each one updates itself, which version it took and why
+    a new one did not start.
+operators:
+  - >
+    CAD_RELEASE_URL names the signed release the build publishes; without it the download page keeps the installer
+    addresses it had. The platform console rolls a version out to a share of the computers or takes it back for good.

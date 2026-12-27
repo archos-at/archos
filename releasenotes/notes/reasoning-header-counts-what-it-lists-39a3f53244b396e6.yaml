@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-23
+fixes:
+  - >
+    The reasoning line above an answer now counts the same steps its opened list shows, and a step done several times
+    says its count once. Its warning names what went wrong in a narrow window too, not only a number.

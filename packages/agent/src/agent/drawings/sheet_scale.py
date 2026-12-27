@@ -216,9 +216,8 @@ def _terminators(sheet: Sheet, index: int, reach: float) -> list[tuple[float, fr
     length = math.hypot(bx - ax, by - ay)
     unit = ((bx - ax) / length, (by - ay) / length)
     found: list[tuple[float, float]] = []
-    for other in index_of(sheet).near_line((ax, ay), (bx, by)):
-        if other == index:
-            continue
+    near = index_of(sheet).near_line((ax, ay), (bx, by)) - {index}
+    for other in index_of(sheet).touching(near, (ax, ay), unit, length, 2 * _ON_LINE_PT):
         ends = table.ends(other)
         along = _meeting(ends, bool(table.flags[other] & 2), (ax, ay), unit, length, reach)
         if along is not None:
@@ -287,7 +286,8 @@ def _line_candidates(sheet: Sheet, figure: Figure) -> list[tuple[float, int, flo
     dx, dy = figure.direction
     limit = math.sin(math.radians(_PARALLEL_DEGREES))
     found: list[tuple[float, int, float]] = []
-    for index in index_of(sheet).near_box(cx - reach, cy - reach, cx + reach, cy + reach):
+    near = index_of(sheet).near_box(cx - reach, cy - reach, cx + reach, cy + reach)
+    for index in index_of(sheet).touching(near, (cx, cy), (dx, dy), 0.0, reach):
         ax, ay, bx, by = table.ends(index)
         length = math.hypot(bx - ax, by - ay)
         if length < figure.height or abs((bx - ax) * dy - (by - ay) * dx) > limit * length:
@@ -335,17 +335,15 @@ def _between_marks(
 
 def _dimension_ends(sheet: Sheet, figure: Figure) -> tuple[Point, Point] | None:
     table = sheet.segments
-    found: list[tuple[float, tuple[Point, Point]]] = []
-    for off, index, along in _line_candidates(sheet, figure):
+    for _, index, along in _line_candidates(sheet, figure):
         ax, ay, bx, by = table.ends(index)
         length = math.hypot(bx - ax, by - ay)
         stretch = _between_marks(_terminators(sheet, index, _TERMINATOR_REACH * figure.height), along, length)
         if stretch is None:
             continue
         ux, uy = (bx - ax) / length, (by - ay) / length
-        ends = ((ax + stretch[0] * ux, ay + stretch[0] * uy), (ax + stretch[1] * ux, ay + stretch[1] * uy))
-        found.append((off, ends))
-    return min(found, key=lambda item: item[0])[1] if found else None
+        return (ax + stretch[0] * ux, ay + stretch[0] * uy), (ax + stretch[1] * ux, ay + stretch[1] * uy)
+    return None
 
 
 def corroborate(sheet: Sheet, hint: Hint) -> Corroboration:

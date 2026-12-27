@@ -58,7 +58,7 @@ const posting = blogPosting(site, {
 const page = pageOfPost(post);
 const data = datasetOfPost(post);
 const graph = data
-  ? [posting, dataset(site, { ...data.copy[locale], path: postPath(locale, post), file: data.publicPath, language: data.textLanguage, published: pubDate })]
+  ? [posting, dataset(site, { ...data.copy[locale], path: postPath(locale, post), files: [{ path: data.publicPath, type: 'application/zip' }], language: data.textLanguage, published: pubDate })]
   : [posting];
 const crumbs = [
   { name: c.title, path: blogPath(locale) },

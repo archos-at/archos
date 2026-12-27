@@ -75,8 +75,18 @@ def same_pen(first: float, second: float) -> bool:
     return abs(first - second) <= PEN_SLACK + PEN_TOLERANCE * max(first, second)
 
 
+def of_one_pen(pens: np.ndarray, pen: float) -> np.ndarray:
+    if math.isinf(pen):
+        return np.isinf(pens)
+    return np.isfinite(pens) & (np.abs(pens - pen) <= PEN_SLACK + PEN_TOLERANCE * np.maximum(pens, pen))
+
+
+def lightest_as_heavy_as(floor: float) -> float:
+    return floor if math.isinf(floor) else floor - (PEN_SLACK + PEN_TOLERANCE * floor)
+
+
 def at_least(pen: float, floor: float) -> bool:
-    return math.isinf(pen) or pen >= floor - (PEN_SLACK + PEN_TOLERANCE * floor if not math.isinf(floor) else 0)
+    return pen >= lightest_as_heavy_as(floor)
 
 
 def union_length(spans: Iterable[tuple[float, float]]) -> float:

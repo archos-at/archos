@@ -34,7 +34,7 @@ async def _answered_turn(monkeypatch, socket: _Socket | None) -> ChatRegistry:
     monkeypatch.setattr(chat_turn, "_persist_in_background", lambda *args: None)
     registry = ChatRegistry()
     if socket is not None:
-        registry.set_socket(CONVERSATION_ID, socket)
+        registry.set_socket(CONVERSATION_ID, socket, subject=None)
     turn = RunningTurn(wire=TurnWire(CONVERSATION_ID, TURN_ID, registry.publish), asker_subject=None)
     registry.start_turn(turn)
     await turn.wire.send(RunStartedBody(message_id=turn.message_id))
@@ -74,8 +74,8 @@ class TestTheSinkCannotDamageAnything:
         assert await registry.send_stage(CONVERSATION_ID, TURN_ID, READY) is False
 
     async def test_a_socket_that_raises_on_write_is_reported_not_raised(self, monkeypatch) -> None:
-        registry = await _answered_turn(monkeypatch, _Socket())
-        registry.set_socket(CONVERSATION_ID, _Socket(raise_on_send=True))
+        registry = await _answered_turn(monkeypatch, socket=None)
+        registry.set_socket(CONVERSATION_ID, _Socket(raise_on_send=True), subject=None)
 
         assert await registry.send_stage(CONVERSATION_ID, TURN_ID, READY) is False
 

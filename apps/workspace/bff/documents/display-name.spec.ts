@@ -17,6 +17,12 @@ describe('documentDisplayName', () => {
     expect(documentDisplayName({ filename: 'plan.pdf' })).toBe('plan.pdf')
   })
 
+  it('names the copy of a model after the model, and after a rename as somebody wrote it', () => {
+    const copy = { filename: 'Haus v2.9 2.ifc', modelCopy: { name: 'Haus v2.9' } }
+    expect(documentDisplayName(copy)).toBe('Haus v2.9')
+    expect(documentDisplayName({ ...copy, displayName: 'Einreichung.ifc' })).toBe('Einreichung.ifc')
+  })
+
   it('treats a blank rename as no rename', () => {
     expect(documentDisplayName({ filename: 'plan.pdf', displayName: '   ' })).toBe('plan.pdf')
     expect(documentDisplayName({ filename: 'plan.pdf', displayName: '' })).toBe('plan.pdf')

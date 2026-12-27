@@ -15,8 +15,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { extractIfcModel, IfcExtractionError, looksLikeStepIfc } from './extract'
 import { buildStoredRuleInputs, readStoredRuleInputs } from './rule-inputs'
-import { SETTLED_BASES } from './rule-basis.fixtures'
-import { runBimRules } from './rules'
+import { readBimSubjects } from './readings'
+import { subjectOf } from './readings.fixtures'
 import { createZip } from './zip'
 import type { BimModelIndex } from './types'
 
@@ -252,43 +252,47 @@ END-ISO-10303-21;`
   })
 })
 
-describe('IsExternal, from the file to the verdict', () => {
+describe('IsExternal, from the file to the reading', () => {
+  const UNSTATED = 'nicht angegeben, ob das Bauteil außen liegt'
   const EXTERNAL_WALL_FLAG = "#44=IFCPROPERTYSINGLEVALUE('IsExternal',$,IFCBOOLEAN(.T.),$);"
 
-  async function envelopeRule(edit: (step: string) => string) {
+  async function envelope(edit: (step: string) => string) {
     const step = edit(readFileSync(FIXTURE, 'latin1'))
     const bytes = new TextEncoder().encode(step)
     const index = await extractIfcModel(bytes.buffer as ArrayBuffer, 'sample-building.ifc')
     const stored = readStoredRuleInputs(buildStoredRuleInputs(index.elements, false))
-    const results = runBimRules(stored?.elements ?? [], { bases: SETTLED_BASES, mainUse: 'residential' })
-    return results.find((result) => result.ruleId === 'oib6-u-value-external-wall')
+    return subjectOf(readBimSubjects(stored?.elements ?? [], {}), 'oib6-u-value-external-wall')
   }
 
-  it('judges the flagged walls on the value the file publishes', async () => {
-    const rule = await envelopeRule((step) => step)
+  it('reads the flagged walls with the value the file publishes', async () => {
+    const walls = await envelope((step) => step)
 
-    expect([rule?.passed, rule?.undecidable]).toEqual([3, 0])
+    expect([walls.read, walls.unread]).toEqual([3, 0])
+    expect(walls.readings.some(({ reading }) => reading.includes(UNSTATED))).toBe(false)
   })
 
   it('reads a flag the exporter wrote as a label', async () => {
-    const rule = await envelopeRule((step) =>
+    const walls = await envelope((step) =>
       step.replace(EXTERNAL_WALL_FLAG, "#44=IFCPROPERTYSINGLEVALUE('IsExternal',$,IFCLABEL('TRUE'),$);")
     )
 
-    expect([rule?.passed, rule?.undecidable]).toEqual([3, 0])
+    expect([walls.read, walls.unread]).toEqual([3, 0])
+    expect(walls.readings.some(({ reading }) => reading.includes(UNSTATED))).toBe(false)
   })
 
-  it('leaves the walls undecidable when the file drops the flag', async () => {
-    const rule = await envelopeRule((step) => step.replace('(#44,#45,#46,#47)', '(#45,#46,#47)'))
+  it('says so when the file drops the flag', async () => {
+    const walls = await envelope((step) => step.replace('(#44,#45,#46,#47)', '(#45,#46,#47)'))
 
-    expect([rule?.passed, rule?.undecidable]).toEqual([0, 3])
+    expect(walls.read).toBe(3)
+    expect(walls.readings.every(({ reading }) => reading.includes(UNSTATED))).toBe(true)
   })
 
-  it('leaves the walls undecidable when the file says it does not know', async () => {
-    const rule = await envelopeRule((step) =>
+  it('says so when the file says it does not know', async () => {
+    const walls = await envelope((step) =>
       step.replace(EXTERNAL_WALL_FLAG, "#44=IFCPROPERTYSINGLEVALUE('IsExternal',$,IFCLOGICAL(.U.),$);")
     )
 
-    expect([rule?.passed, rule?.undecidable]).toEqual([0, 3])
+    expect(walls.read).toBe(3)
+    expect(walls.readings.every(({ reading }) => reading.includes(UNSTATED))).toBe(true)
   })
 })

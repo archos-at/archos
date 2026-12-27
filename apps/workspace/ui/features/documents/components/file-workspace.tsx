@@ -25,7 +25,7 @@ import { useCompletionToast } from '../hooks/use-completion-toast'
 import { useErrorToast } from '../hooks/use-error-toast'
 import { useDocumentsStore } from '../store'
 import { useDocumentSelection } from '../hooks/use-document-selection'
-import { useRootSortEntry } from '../hooks/use-root-sort-entry'
+import { useAdvancedEntries } from '../hooks/use-advanced-entries'
 import { useLevelScroll } from '../hooks/use-level-scroll'
 import { useUndoShortcut } from '../hooks/use-undo-shortcut'
 import { usePasteShortcut } from '../hooks/use-paste-shortcut'
@@ -78,7 +78,6 @@ import { useStableCallback } from '@/hooks/use-stable-callback'
 import { useFolderNavigation } from '../hooks/use-folder-navigation'
 import { useFolderTreeShown } from '../hooks/use-folder-tree-state'
 
-
 export interface FileWorkspaceProps {
   shelf: FileShelf
   renderHeader: (controls: ReactNode, state: { count: number | null }) => ReactNode
@@ -87,7 +86,7 @@ export interface FileWorkspaceProps {
   initialNextCursor?: string | null
   initialFolderId?: string | null
   initialPhone?: boolean
-  renderLevelNotice?: (level: { folderId: string | null; revision: string; reload: () => void }) => ReactNode
+  renderLevelNotice?: (level: { folderId: string | null; files: readonly FileItem[]; revision: string; reload: () => void }) => ReactNode
 }
 
 const renderDocumentActions = (): ReactNode => <DocumentActionsTrigger />
@@ -234,7 +233,7 @@ function ShelfListing({
   const { pickable, mayChange } = picking
   const levelRevision = useMemo(() => levelFiles.map((file) => `${file.id}:${file.status ?? ''}`).join('|'), [levelFiles])
   const reloadLevel = useCallback(() => void reloadAll(), [reloadAll])
-  const levelNotice = searchingNow || sliceOpen ? null : renderLevelNotice?.({ folderId: selectedFolderId, revision: levelRevision, reload: reloadLevel })
+  const levelNotice = searchingNow || sliceOpen ? null : renderLevelNotice?.({ folderId: selectedFolderId, files: levelFiles, revision: levelRevision, reload: reloadLevel })
 
   const pickFilesRef = useRef<((folderId?: string | null) => void) | null>(null)
   const uploadInto = useCallback((folderId: string) => pickFilesRef.current?.(folderId), [])
@@ -249,6 +248,7 @@ function ShelfListing({
       onImportMailArchive={shelf.openMailImport}
       onImportPages={() => pageImport.choose(selectedFolderId)}
       acceptsMailArchives={Boolean(shelf.takeMailArchives)}
+      projectFolder={shelf.projectId !== null}
       {...props}
     />
   )
@@ -257,7 +257,7 @@ function ShelfListing({
       ? uploader({ allowFolders: true, takesFiles, newPage, onNewFolder: takesFiles && !tree.error ? () => setNamingFolder(true) : undefined, pickFilesRef, pickFolderRef, ...props })
       : undefined
 
-  const { mayRootSort, rootSortShelf, rootSortOpen, setRootSortOpen, advancedEntries } = useRootSortEntry(shelf, canManage && access.mayWriteAt(null), topLevelOccupied)
+  const { mayRootSort, rootSortShelf, rootSortOpen, setRootSortOpen, advancedEntries } = useAdvancedEntries(shelf, canManage && access.mayWriteAt(null), topLevelOccupied)
 
   const rootToolsInMenu = phone && !tree.error
   const mayStartSelection = !sliceOpen && !search.semantic.active && pickable.length > 0

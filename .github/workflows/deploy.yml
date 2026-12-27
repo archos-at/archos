@@ -207,7 +207,7 @@ jobs:
         if: ${{ env.ALREADY_DEPLOYED != 'true' }}
         id: posthog-release
         continue-on-error: true
-        uses: PostHog/resolve-release@89d59077eb9b832f5ed92055b46760b9abc705f9 # v2.1.0
+        uses: PostHog/resolve-release@6ba93db7afe643ad98e1d893610dca64f1405124 # v2.1.1
         with:
           hog-version: 1.1.1
           hog-sha256: 8cc4a8549f30bf38650a8c721e0c33562f50610450e482a9b0525cf16a9e3bac # hog-linux-x64.tar.gz

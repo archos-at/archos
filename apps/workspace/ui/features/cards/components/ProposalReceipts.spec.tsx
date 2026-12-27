@@ -71,7 +71,7 @@ const memoryCard = (
   />
 )
 
-const PATCH: ProjectProfilePatchOperation[] = [{ op: 'add', path: '/facts/heat_supply', value: 'heat_pump' }]
+const PATCH = [{ op: 'add' as const, path: '/facts/heat_supply', value: 'heat_pump' }] satisfies ProjectProfilePatchOperation[]
 
 const profileProposal = (patch: Partial<ProfileProposal> = {}): ProfileProposal => ({
   ...proposalBase(),
@@ -213,7 +213,7 @@ describe('memory proposal with a proposal_id', () => {
     expect(follows(apply, project)).toBe(true)
     expect(follows(project, discard)).toBe(true)
     for (const button of [apply, project, discard]) {
-      expect(button).toHaveClass('max-sm:w-full', 'max-sm:h-11')
+      expect(button).toHaveClass('max-sm:pointer-coarse:w-full', 'max-sm:pointer-coarse:h-11')
     }
   })
 
@@ -492,7 +492,7 @@ describe('AnswerCards hands a card its proposal_id', () => {
     ],
     [
       'project_profile_patch',
-      { type: 'project_profile_patch', title: 'Update', rationale: 'Because.', patch: PATCH.map((op) => ({ ...op, value: op.value })), proposal_id: PROPOSAL_ID },
+      { type: 'project_profile_patch', title: 'Update', rationale: 'Because.', patch: PATCH, proposal_id: PROPOSAL_ID },
     ],
     [
       'file_operation_proposal',

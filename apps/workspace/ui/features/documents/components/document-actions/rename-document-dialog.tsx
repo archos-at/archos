@@ -48,7 +48,10 @@ export function RenameDocumentDialog({
   const t = useTranslations(DOCUMENT_SCOPE_COPY[scope])
   const tPages = useTranslations(pagesCopy)
   const currentName = documentDisplayName(document)
-  const { stem, extension } = splitDocumentName(currentName)
+  const ownName = documentDisplayName({ ...document, displayName: null })
+  const written = document.displayName?.trim() || document.filename
+  const { extension } = splitDocumentName(written)
+  const stem = extension !== '' && currentName.endsWith(extension) ? currentName.slice(0, -extension.length) : currentName
   const [value, setValue] = useState(stem)
   const [error, setError] = useState<DocumentNameError | 'nameTaken' | null>(null)
   const [takenName, setTakenName] = useState('')
@@ -60,10 +63,10 @@ export function RenameDocumentDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, document.id])
 
-  const nextName = composeDocumentName(value, currentName)
-  const unchanged = nextName === currentName
+  const nextName = composeDocumentName(value, written)
+  const unchanged = value.trim() === stem || nextName === currentName
   const isPage = isPageFile(document)
-  const isRenamed = !isPage && currentName !== document.filename
+  const isRenamed = !isPage && currentName !== ownName
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -82,7 +85,7 @@ export function RenameDocumentDialog({
 
   const handleRestore = async () => {
     if (pending) return
-    settle(await onRename(null), document.filename)
+    settle(await onRename(null), ownName)
   }
 
   const settle = (outcome: RenameOutcome, asked: string) => {

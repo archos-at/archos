@@ -3,7 +3,8 @@ import type { BimQuery } from './query-schema'
 import type { BimHealth } from './validate'
 import type { BimComparison } from './compare'
 import type { BimQuantityRow, BimRoomSchedule } from './schedule'
-import type { BimComplianceChange, BimComplianceSummary, BimRuleResult } from './rules'
+import type { BimMissingTotal, BimReadingSummary } from './reading-summary'
+import type { BimSubjectReadings } from './reading-types'
 import type { BimProfileSuggestion } from './profile'
 import type { BimElementListRow, BimGroupedCount, BimPropertyCatalogEntry, findBimElement } from './repository'
 import type { BimModelSummary, BimUnits } from './types'
@@ -22,11 +23,9 @@ export interface BimQueryResult {
   caveat?: string | null
   comparison?: BimComparison
   schedule?: BimRoomSchedule
-  compliance?: BimRuleResult[]
-  complianceSummary?: BimComplianceSummary
-  complianceChanges?: BimComplianceChange[]
-  comparedWith?: string
-  complianceShoppingList?: Array<{ path: string; elements: number; rules: string[] }>
+  compliance?: BimSubjectReadings[]
+  complianceSummary?: BimReadingSummary
+  complianceShoppingList?: BimMissingTotal[]
   takeoff?: BimQuantityRow[]
   profileSuggestions?: BimProfileSuggestion[]
   types?: Array<{ ifcType: string; elements: number }>

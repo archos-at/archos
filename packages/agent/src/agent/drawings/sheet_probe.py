@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from dataclasses import replace
 from itertools import combinations
 
+import numpy as np
+
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import SegmentTable
 from agent.drawings.sheet_types import Sheet
@@ -25,6 +27,7 @@ _EPSILON = 1e-9
 class SegmentIndex:
     def __init__(self, table: SegmentTable, width_pt: float, height_pt: float) -> None:
         self.table = table
+        self.ends = np.array(table.coords, dtype=float).reshape(-1, 4)
         self.columns = max(1, math.ceil(width_pt / _CELL_PT))
         self.rows = max(1, math.ceil(height_pt / _CELL_PT))
         cells: dict[int, list[int]] = defaultdict(list)
@@ -53,6 +56,17 @@ class SegmentIndex:
             for column in range(first_column, last_column + 1):
                 found.update(self.cells.get(base + column, ()))
         return found
+
+    def touching(self, near: Iterable[int], origin: Point, unit: Point, length: float, off: float) -> list[int]:
+        """Those of the lines near a stretch that come within a distance of it: a quick look before the exact one."""
+        rows = np.fromiter(near, dtype=np.intp)
+        ends = self.ends[rows].reshape(-1, 2, 2) - origin
+        across = ends[:, :, 0] * unit[1] - ends[:, :, 1] * unit[0]
+        along = ends[:, :, 0] * unit[0] + ends[:, :, 1] * unit[1]
+        slack = off + ON_POINT_PT
+        beside = (across.min(axis=1) <= slack) & (across.max(axis=1) >= -slack)
+        level = (along.min(axis=1) <= length + slack) & (along.max(axis=1) >= -slack)
+        return rows[beside & level].tolist()
 
     def near_line(self, start: Point, end: Point) -> set[int]:
         steps = max(1, math.ceil(math.hypot(end[0] - start[0], end[1] - start[1]) / _CELL_PT))

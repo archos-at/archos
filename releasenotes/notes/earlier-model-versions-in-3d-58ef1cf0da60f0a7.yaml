@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-23
+features:
+  - >
+    "Open" on an earlier version of a building model now shows that building in 3D. The file itself stays under
+    "Download".

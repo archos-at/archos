@@ -14,17 +14,11 @@ export const whatsNew: typeof en.whatsNew = {
   newer: 'Neueste Wochen',
   older: 'Ältere Wochen',
   pageLabel: 'Seiten mit Wochen',
-  notice: {
-    title: 'Neu diese Woche',
-    open: 'Alle Neuerungen ansehen',
-    close: 'Schließen',
-    stop: 'Nicht mehr anzeigen',
-  },
   settings: {
     title: 'Neuerungen',
-    description: 'Einmal pro Woche ein kurzer Hinweis, was sich in {productName} geändert hat.',
-    label: 'Wöchentliche Neuerungen als Hinweis anzeigen',
-    hint: 'Zeigt die Zusammenfassung jeder neuen Woche einmal. Alle Neuerungen finden Sie jederzeit im Benutzermenü unter Neuerungen.',
+    description: 'Was sich in {productName} geändert hat, steht im Benutzermenü unter Neuerungen.',
+    label: 'Neue Wochen im Benutzermenü markieren',
+    hint: 'Neben Neuerungen steht „Neu“, bis Sie die Seite öffnen.',
     failed: 'Die Einstellung konnte nicht gespeichert werden. Bitte erneut versuchen.',
   },
   areas: {

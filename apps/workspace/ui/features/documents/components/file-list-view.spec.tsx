@@ -5,6 +5,8 @@ import { FileListView } from './file-list-view'
 import { FolderRow } from './folder-table-row'
 import type { FolderItem } from '../file-types'
 import type { FileItem } from './project-file-workspace'
+import type { ModelCopying } from '@/lib/cad/states/state-wire'
+import type { ModelCopy } from '@/lib/documents/model-copy'
 
 const doc = (filename: string, overrides: Partial<FileItem> = {}): FileItem => ({
   id: filename,
@@ -37,6 +39,9 @@ const renderList = (files = FILES, overrides: Partial<Parameters<typeof FileList
 
 const rowNames = (): string[] =>
   screen.getAllByTestId('file-list-row').map((row) => row.querySelector('[data-row-text] .sr-only, [data-row-text] .truncate')?.textContent ?? '')
+
+const NEWEST = { at: '2026-06-03T11:22:00Z', by: 'Anna Berger' }
+const copyOf = (copying: ModelCopying): ModelCopy => ({ name: 'Haus', standing: { newest: NEWEST, copying, answers: { kind: 'newest' } } })
 
 describe('FileListView', () => {
   it('shows the newest first without being asked', () => {
@@ -267,6 +272,31 @@ describe('FileListView — the plan’s Index and who has it', () => {
     const line = screen.getByTestId('file-list-meta')
     expect(line).toHaveTextContent(/^Index C · In review · /)
     expect(within(line.parentElement!).getByText('Anna Erste')).toBeInTheDocument()
+  })
+
+  it('names one time for a model that is copied by itself: when its current version came', () => {
+    renderList([doc('Haus 2.ifc', { fileSize: 300, modelCopy: copyOf({ kind: 'on', since: '2026-06-01T08:00:00Z' }) })])
+    expect(screen.getByTestId('file-list-meta')).toHaveTextContent(/^300 B$/)
+    expect(screen.getByText(/^Current version: .+, Anna Berger · from Archicad$/)).toBeInTheDocument()
+    expect(screen.getByText('Haus')).toBeInTheDocument()
+    expect(screen.queryByText('Haus 2.ifc')).not.toBeInTheDocument()
+  })
+
+  it('calls the copy the last one, not the current one, once copying is off, and never says somebody released it', () => {
+    const paused = copyOf({ kind: 'paused', since: '2026-06-03T12:51:00Z', by: 'Anna Berger' })
+    renderList([doc('Haus 2.ifc', { versionState: 'published', versionCount: 3, modelCopy: paused })])
+    expect(screen.getByText(/^Last version: .+, Anna Berger · Copying switched off .+, Anna Berger$/)).toBeInTheDocument()
+    expect(screen.queryByText('Published')).not.toBeInTheDocument()
+  })
+
+  it('says no approval of a copy even where the approval column stands for the files beside it', () => {
+    const copy = copyOf({ kind: 'on', since: '2026-06-01T08:00:00Z' })
+    renderList([
+      doc('Haus 2.ifc', { id: 'copy', versionState: 'published', versionCount: 3, modelCopy: copy }),
+      doc('Plan.pdf', { id: 'plan', versionState: 'draft', versionCount: 2 }),
+    ])
+    expect(screen.getAllByText('Draft').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Published')).not.toBeInTheDocument()
   })
 
   it('lets the current drawing stand out from the one it replaced', () => {

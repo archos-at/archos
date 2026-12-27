@@ -108,11 +108,12 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
       existingFileCount: presentFiles.length,
       existingFileSizes: new Map(presentFiles.map((f) => [f.fileName, f.fileSize])),
       durableCorpus: Boolean(projectId || officeShelf || personalShelf),
+      projectFolder: shelf === 'project',
     }),
-    [presentFiles, projectId, officeShelf, personalShelf]
+    [presentFiles, projectId, officeShelf, personalShelf, shelf]
   )
 
-  const refusalOf = useCallback((file: File) => uploadRefusal(file, fileUploadConfig), [fileUploadConfig])
+  const refusalOf = useCallback((file: File) => uploadRefusal(file, fileUploadConfig, { projectFolder: shelf === 'project' }), [fileUploadConfig, shelf])
 
   useUploadOrchestrator({ collectionName, projectId, officeShelf, personalShelf, onComplete })
 
@@ -227,6 +228,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
             folderId: resolvedFolderId(file),
             folderPath: options?.folderPathFor?.(file) ?? null,
             screeningReleased: options?.screeningReleased?.(file) === true,
+            ...(options?.mailReleased?.(file) ? { mailReleased: true as const } : {}),
             ...(revisionOfFile(file) ? { revisionOf: revisionOfFile(file) } : {}),
             ...(onConflictOf(file) ? { onConflict: onConflictOf(file) } : {}),
           },
@@ -276,6 +278,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
           asksAboutConflicts: options?.onNameConflicts !== undefined,
           asNorm,
           screeningReleased: (file) => options?.screeningReleased?.(file),
+          mailReleased: (file) => options?.mailReleased?.(file),
           failureCopy,
           outcome,
           updateTrackedFile,
@@ -501,6 +504,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
           folderIdFor: (each) => intentOf(each)?.folderId,
           folderPathFor: (each) => intentOf(each)?.folderPath,
           screeningReleased: (each) => intentOf(each)?.screeningReleased === true,
+          mailReleased: (each) => intentOf(each)?.mailReleased === true,
           revisionOf: (each) => intentOf(each)?.revisionOf,
           onConflict: (each) => intentOf(each)?.onConflict,
           onNameConflicts: lastConflictHandler.current ?? undefined,

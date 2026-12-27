@@ -1,0 +1,14 @@
+---
+import Icon from './Icon.astro';
+
+interface Props {
+  /** Without a number the place holds up, and a tick stands in the dot */
+  number?: number;
+  /** What the dot says once it opens into a pill */
+  label: string;
+}
+
+const { number, label } = Astro.props;
+---
+
+<span class="app-mark app-pops"><b>{number ?? <Icon name="circle-check" />}</b><span><span>{label}</span></span></span>

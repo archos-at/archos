@@ -21,10 +21,12 @@ function useSourceLabel(): (source: ConfidentialSource) => string {
   }
 }
 
-export const ConfidentialReleaseNotice: FC<{ filing: DraftFiling }> = ({ filing }) =>
+type Releasing = Pick<DraftFiling, 'releaseSources' | 'releaseRequest' | 'isFiling' | 'keepConfidential'> & { release: () => Promise<unknown> }
+
+export const ConfidentialReleaseNotice: FC<{ filing: Releasing }> = ({ filing }) =>
   filing.releaseSources ? <ReleaseRequest key={filing.releaseRequest} filing={filing} sources={filing.releaseSources} /> : null
 
-const ReleaseRequest: FC<{ filing: DraftFiling; sources: ConfidentialSource[] }> = ({ filing, sources }) => {
+const ReleaseRequest: FC<{ filing: Releasing; sources: ConfidentialSource[] }> = ({ filing, sources }) => {
   const t = useTranslations(chatCopy)
   const label = useSourceLabel()
   const [checked, setChecked] = useState(false)

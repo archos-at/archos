@@ -19,6 +19,7 @@ import {
   findPublishedVersion,
   insertDocumentVersion,
   insertPublishedVersion,
+  MAX_CHANGE_NOTE_CHARS,
 } from './version-repository'
 
 const ORIGIN_BY_OP: Record<CreateVersionInput['op'], DocumentVersionOrigin> = {
@@ -38,6 +39,7 @@ export interface CreateVersionInput {
   actingHuman?: boolean
   supplier?: BytesSupplier
   originConversationId?: string | null
+  automatic?: { changeNote: string | null }
   writtenBy?: DocumentSubmitActor
 }
 
@@ -68,6 +70,7 @@ export async function createDocumentVersion(
     createdInConversationId: input.originConversationId ?? null,
     baseVersionId: transition.to === 'draft' ? input.document.publishedVersionId : null,
     origin: ORIGIN_BY_OP[input.op],
+    changeNote: input.automatic?.changeNote?.slice(0, MAX_CHANGE_NOTE_CHARS) ?? null,
     ...(transition.to === 'published'
       ? { state: 'published' as const, publishedBy: session.userId, publishedAt: now }
       : { state: transition.to }),
@@ -81,7 +84,7 @@ export async function createDocumentVersion(
     document: input.document,
     version,
     previous: promoted?.superseded[0] ?? null,
-    transition,
+    transition: input.automatic ? { ...transition, effects: transition.effects.filter((effect) => effect !== 'announceNewRevision') } : transition,
     input: { request: input.request, actingHuman: input.actingHuman },
   })
   return version
@@ -90,6 +93,7 @@ export async function createDocumentVersion(
 export type UploadedBytes = Pick<DocumentVersion, 'contentType' | 'fileSize' | 'contentHash'> & {
   fileId: string
   originConversationId?: string | null
+  automatic?: CreateVersionInput['automatic']
   writtenBy?: DocumentSubmitActor
 }
 
@@ -109,6 +113,7 @@ export async function recordUploadedVersionOrForget(
         fileSize: stored.fileSize,
         contentHash: stored.contentHash,
         originConversationId: stored.originConversationId ?? null,
+        automatic: stored.automatic,
         writtenBy: stored.writtenBy,
         request,
       }).catch((error: unknown) => {

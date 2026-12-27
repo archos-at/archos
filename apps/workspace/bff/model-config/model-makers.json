@@ -1,0 +1,22 @@
+[
+  { "vendor": "ai21", "company": "AI21 Labs", "country": "IL" },
+  { "vendor": "amazon", "company": "Amazon", "country": "US" },
+  { "vendor": "anthropic", "company": "Anthropic", "country": "US" },
+  { "vendor": "baidu", "company": "Baidu", "country": "CN" },
+  { "vendor": "cohere", "company": "Cohere", "country": "CA" },
+  { "vendor": "deepseek", "company": "DeepSeek", "country": "CN", "spelled": { "deepseek": "DeepSeek" } },
+  { "vendor": "google", "company": "Google", "country": "US" },
+  { "vendor": "liquid", "company": "Liquid AI", "country": "US" },
+  { "vendor": "meta-llama", "company": "Meta", "country": "US" },
+  { "vendor": "microsoft", "company": "Microsoft", "country": "US" },
+  { "vendor": "minimax", "company": "MiniMax", "country": "CN", "spelled": { "minimax": "MiniMax" } },
+  { "vendor": "mistralai", "company": "Mistral AI", "country": "FR" },
+  { "vendor": "moonshotai", "company": "Moonshot AI", "country": "CN" },
+  { "vendor": "nvidia", "company": "NVIDIA", "country": "US" },
+  { "vendor": "openai", "company": "OpenAI", "country": "US", "spelled": { "gpt": "GPT", "oss": "OSS" } },
+  { "vendor": "perplexity", "company": "Perplexity", "country": "US" },
+  { "vendor": "qwen", "company": "Alibaba", "country": "CN" },
+  { "vendor": "tencent", "company": "Tencent", "country": "CN" },
+  { "vendor": "x-ai", "company": "xAI", "country": "US" },
+  { "vendor": "z-ai", "company": "Zhipu AI", "country": "CN", "spelled": { "glm": "GLM" } }
+]

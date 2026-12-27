@@ -12,10 +12,6 @@ const LOCALES = [
 
 describe('automation copy', () => {
   for (const { locale, tasks, quote } of LOCALES) {
-    it(`${locale}: the runs hint names the action each run offers, word for word`, () => {
-      expect(tasks.pane.runsHint).toContain(quote(tasks.runs.again))
-    })
-
     it(`${locale}: the office hint names the task menu and its item, with no glyph standing in for them`, () => {
       expect(tasks.recommended.officeEmpty).not.toMatch(/[⋯···…]/u)
       expect(tasks.recommended.officeEmpty).toContain(quote(tasks.pane.more))

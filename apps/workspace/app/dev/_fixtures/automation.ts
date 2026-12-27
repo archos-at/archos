@@ -1,8 +1,8 @@
 import type { GroundingSnapshot, TaskGroundingView } from '@/lib/tasks/grounding'
 import { BUILTIN_TEMPLATES } from '@/lib/task-templates/catalog'
 import type { TaskTemplateView } from '@/lib/task-templates/wire'
+import { SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
-import type { RunLedger, RunView } from '@/lib/runs/run-ledger-types'
 import type { SkillListItem } from '@/adapters/api/skills-client'
 
 export const AUTOMATION_PROJECT_ID = 'p1'
@@ -144,6 +144,8 @@ const OFFICE_PLAN_STATUS_TEMPLATE: TaskTemplateView = {
 
 export const FIXTURE_TEMPLATES: TaskTemplateView[] = [...BUILTIN_TEMPLATES, OFFICE_TOPO_TEMPLATE, OFFICE_PLAN_STATUS_TEMPLATE]
 
+const COMPARE_FILES = BUILTIN_TEMPLATES.find((template) => template.id === 'builtin:compare-files')!
+
 const fixtureDocument = (id: string): FixtureDocument | undefined =>
   [...PROJECT_DOCUMENTS, ...OFFICE_DOCUMENTS].find((row) => row.id === id)
 
@@ -213,8 +215,32 @@ const taskBase = {
   updatedAt: daysAgo(1),
 }
 
+const punchListBrief: TaskView['brief'] = {
+  output: { format: 'excel', template: 'Punkteliste', structure: ['Punkt', 'Zuständig', 'Frist', 'Quelle'] },
+  rules: [{ text: 'Erledigte Punkte weglassen.' }, { text: 'Nach Frist sortieren.', assumed: true }],
+  criteria: [{ text: 'Jeder Punkt nennt sein Protokoll.', assumed: true }],
+  missing: ['Protokoll der letzten Baubesprechung'],
+  folder: 'Protokolle/Punktelisten',
+  scope: 'project',
+  approverUserId: 'user_tb',
+  approverName: 'T. Baumeister',
+}
+
 export function fixtureTasks(): TaskView[] {
   return [
+    {
+      ...taskBase,
+      id: 't-punkte',
+      name: 'Offene Punkte aus den Protokollen',
+      prompt: 'Sammle die offenen Punkte aus den Protokollen der Woche in einer Liste.',
+      skillName: null,
+      brief: punchListBrief,
+      scheduleCron: '0 8 * * 2',
+      nextRunAt: nextWeekday(2, 8),
+      grounding: groundingView([10], []),
+      pinnedAt: null,
+      lastRunAt: daysAgo(0, 8),
+    },
     {
       ...taskBase,
       id: 't-oib',
@@ -229,10 +255,10 @@ export function fixtureTasks(): TaskView[] {
       ...taskBase,
       id: 't-raumliste',
       name: 'Raumliste V3 mit V4 abgleichen',
-      prompt: FIXTURE_TEMPLATES[0].prompt,
+      prompt: COMPARE_FILES.prompt,
       skillName: 'listen-abgleich',
       templateId: 'builtin:compare-files',
-      template: linkTo(FIXTURE_TEMPLATES[0]),
+      template: linkTo(COMPARE_FILES),
       grounding: groundingView([1, 2], []),
       pinnedAt: daysAgo(3),
       lastRunAt: daysAgo(0, 10, 42),
@@ -245,7 +271,7 @@ export function fixtureTasks(): TaskView[] {
         'Gleiche die Planliste mit den Planköpfen der gewählten Pläne ab: Plannummer, Index, Maßstab und Datum. Melde jede Abweichung mit Fundstelle.',
       skillName: 'listen-abgleich',
       templateId: 'builtin:compare-files',
-      template: linkTo(FIXTURE_TEMPLATES[0], false),
+      template: linkTo(COMPARE_FILES, false),
       scheduleCron: '0 7 * * 1',
       nextRunAt: nextWeekday(1, 7),
       grounding: groundingView([10, 6, 7], []),
@@ -292,11 +318,15 @@ const runBase = {
   error: null,
 }
 
-const withMessage = (run: TaskRunView): TaskRunView => ({ ...run, runMessageId: `m-${run.id}`, conversationId: `c-${run.id}` })
+const withMessage = (run: TaskRunView): TaskRunView => (run.status === 'skipped' ? run : { ...run, runMessageId: `m-${run.id}`, conversationId: `c-${run.id}` })
 
 export function fixtureRuns(): TaskRunView[] {
   const oib3At = daysAgo(7, 14, 40)
+  const pointsFile = { format: 'excel' as const, approverUserId: 'user_tb', approverName: 'T. Baumeister', folder: 'Protokolle/Punktelisten' }
   return ([
+    { ...runBase, id: 'r-punkte-3', taskId: 't-punkte', title: 'Offene Punkte aus den Protokollen', status: 'succeeded', trigger: 'schedule', approval: { ...pointsFile, state: 'open' }, requesterName: 'T. Baumeister', createdAt: daysAgo(0, 8), finishedAt: daysAgo(0, 8, 4), grounding: snapshot([10], daysAgo(0, 8), []) },
+    { ...runBase, id: 'r-punkte-2', taskId: 't-punkte', title: 'Offene Punkte aus den Protokollen', status: 'waiting', trigger: 'schedule', requesterName: 'T. Baumeister', createdAt: daysAgo(7, 8), finishedAt: null, grounding: snapshot([10], daysAgo(7, 8), []) },
+    { ...runBase, id: 'r-punkte-1', taskId: 't-punkte', title: 'Offene Punkte aus den Protokollen', status: 'succeeded', trigger: 'schedule', filedDocumentId: doc(10), approval: { ...pointsFile, state: 'filed' }, requesterName: 'T. Baumeister', createdAt: daysAgo(14, 8), finishedAt: daysAgo(14, 8, 5), grounding: snapshot([10], daysAgo(14, 8), []) },
     { ...runBase, id: 'r-raum-1', taskId: 't-raumliste', title: 'Raumliste V3 mit V4 abgleichen', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(0, 10, 42), finishedAt: daysAgo(0, 10, 45), grounding: snapshot([1, 2], daysAgo(0, 10, 42), []) },
     { ...runBase, id: 'r-oib-5', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4 · Fassungen vom 01.12.', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(0, 9, 40), finishedAt: daysAgo(0, 9, 48), grounding: snapshot([6, 7, 8, 9], daysAgo(0, 9, 40), [OIB2, OIB4], { runId: 'r-oib-3', runAt: oib3At }) },
     { ...runBase, id: 'r-oib-4', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(0, 9, 12), finishedAt: daysAgo(0, 9, 20), grounding: snapshot([6, 7, 8, 9], daysAgo(0, 9, 12), [OIB2, OIB4]) },
@@ -309,147 +339,8 @@ export function fixtureRuns(): TaskRunView[] {
     { ...runBase, id: 'r-chat-2', taskId: null, kind: 'deep-research', trigger: 'delegated', title: 'Belichtung Bauteil A', goal: 'Prüfe, ob alle Aufenthaltsräume in Bauteil A ausreichend belichtet sind.', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(4, 9, 30), finishedAt: daysAgo(4, 9, 41), grounding: null },
     { ...runBase, id: 'r-topo-2', taskId: 't-topo', title: 'Topo-Liste abgleichen', status: 'failed', requesterName: 'M. Gerner', createdAt: daysAgo(2, 11, 15), finishedAt: daysAgo(2, 11, 17), error: 'Raumbuch_TGA.pdf konnte nicht gelesen werden: Die Datei ist passwortgeschützt.', grounding: snapshot([1, 5, 4], daysAgo(2, 11, 15), []) },
     { ...runBase, id: 'r-topo-1', taskId: 't-topo', title: 'Topo-Liste abgleichen', status: 'succeeded', requesterName: 'M. Gerner', createdAt: daysAgo(17), finishedAt: daysAgo(17, 10, 3), grounding: snapshot([1, 5, 4], daysAgo(17), []) },
+    { ...runBase, id: 'r-plan-0', taskId: 't-plannummern', title: 'Plannummern und Indizes', status: 'skipped', trigger: 'schedule', requesterName: 'T. Baumeister', createdAt: daysAgo(8, 7), finishedAt: daysAgo(8, 7), error: SCHEDULE_SKIPPED_BECAUSE.paused, grounding: null },
   ] satisfies TaskRunView[]).map(withMessage)
-}
-
-const FINDINGS: Record<string, string[]> = {
-  't-oib': [
-    'Fluchtweg EG Achse C: 42 m statt höchstens 40 m (OIB-RL 2, 5.1.1)',
-    'Treppenhaus TH2 OG1: Tür T30 statt EI2 30-C (OIB-RL 2, Tab. 2a)',
-    'Rampe Zugang Süd: 8 % statt höchstens 6 % (OIB-RL 4, 2.1.2)',
-  ],
-  't-raumliste': [
-    'Raum 2.14 Büro: Fläche 24,60 m² in V3, 23,90 m² in V4',
-    'Raum 2.15 Besprechung: fehlt in V4',
-    'Raum 3.02 Lager: Nutzung „Lager“ in V3, „Technik“ in V4',
-  ],
-  't-plannummern': [
-    'B_GR_OG1: Planliste nennt Index C, Plankopf Index D',
-    'B_SN_AA: Maßstab 1:100 in der Planliste, 1:50 im Plankopf',
-  ],
-  't-topo': ['Top 4: Nutzfläche 61,2 m² in der Topo-Liste, 59,8 m² in der Flächenaufstellung'],
-}
-
-const REPORTS: Record<string, string> = {
-  't-oib': [
-    '**3 Abweichungen** in Bauteil B gegen OIB-RL 2 und OIB-RL 4, alle anderen geprüften Punkte sind eingehalten.',
-    '',
-    '| Nr. | Befund | Fundstelle | Richtlinie |',
-    '| --- | --- | --- | --- |',
-    '| 1 | Fluchtweg EG Achse C: 42 m statt höchstens 40 m | B_GR_EG.pdf, Achse C | OIB-RL 2, 5.1.1 |',
-    '| 2 | Treppenhaus TH2 OG1: Tür T30 statt EI2 30-C | B_GR_OG1.pdf, TH2 | OIB-RL 2, Tab. 2a |',
-    '| 3 | Rampe Zugang Süd: 8 % statt höchstens 6 % | B_GR_EG.pdf, Raum 0.12 | OIB-RL 4, 2.1.2 |',
-    '',
-    'Das Brandschutzkonzept (Kap. 4.2) nennt für TH2 bereits EI2 30-C; der Grundriss OG1 ist dort noch nicht nachgezogen.',
-  ].join('\n'),
-  't-raumliste': [
-    '**3 Abweichungen** zwischen Raumliste V3 (Einreichung) und V4 (Ausführung), 61 Räume stimmen überein.',
-    '',
-    '1. **Raum 2.14 Büro:** Fläche 24,60 m² in V3, 23,90 m² in V4. Fundstelle: Raumliste_Einreichung.xlsx, Zeile 31 · Raumliste_Ausführung.pdf, S. 3',
-    '2. **Raum 2.15 Besprechung:** fehlt in V4. Fundstelle: Raumliste_Einreichung.xlsx, Zeile 32',
-    '3. **Raum 3.02 Lager:** Nutzung „Lager“ in V3, „Technik“ in V4. Fundstelle: Raumliste_Ausführung.pdf, S. 3',
-    '',
-    'Die Summe der Nutzflächen sinkt dadurch von 1.482,30 m² auf 1.457,00 m².',
-  ].join('\n'),
-  't-plannummern': [
-    '**2 Abweichungen** zwischen Planliste und Planköpfen, 1 Plan stimmt überein.',
-    '',
-    '- **B_GR_OG1:** Planliste nennt Index C, der Plankopf Index D. Fundstelle: Planliste_Einreichung.xlsx, Zeile 14',
-    '- **B_SN_AA:** Maßstab 1:100 in der Planliste, 1:50 im Plankopf. Fundstelle: Planliste_Einreichung.xlsx, Zeile 12',
-  ].join('\n'),
-  't-wochenbericht': [
-    '**Woche 49:** 4 neue Dateien, 2 offene Punkte, 1 Frist.',
-    '',
-    '- **Neu:** B_GR_EG.pdf (Index E), B_GR_OG1.pdf (Index D), Brandschutzkonzept_B.pdf (v3), Planliste_Einreichung.xlsx (Stand 3)',
-    '- **Offen:** Rückmeldung der TGA zum Raumbuch (Stand 11); Tür TH2 im Grundriss OG1 nachziehen',
-    '- **Frist:** Einreichunterlagen Bauteil B bis 18.12.',
-  ].join('\n'),
-  'r-chat-1': [
-    '**Die Stellplätze reichen:** 44 Stellplätze sind geplant, 42 sind für 42 Wohnungen erforderlich.',
-    '',
-    '- **Erforderlich:** 1 Stellplatz je Wohnung. Fundstelle: Bauordnung Wien, Garagengesetz § 50',
-    '- **Geplant:** 44 Stellplätze, davon 2 barrierefrei. Fundstelle: B_GR_EG.pdf, Raum 0.12',
-  ].join('\n'),
-  'r-chat-2': [
-    '**Zwei Räume sind zu knapp belichtet**, alle anderen Aufenthaltsräume in Bauteil A erreichen die Lichteintrittsfläche.',
-    '',
-    '- **Top A.3.04, Zimmer 2:** 1,10 m² Lichteintritt statt mindestens 1,25 m². Fundstelle: OIB-RL 3, 9.1.2',
-    '- **Top A.4.01, Küche:** nur über die Loggia belichtet. Fundstelle: OIB-RL 3, 9.1.3',
-  ].join('\n'),
-  't-topo': 'Top 4: Nutzfläche 61,2 m² in der Topo-Liste, 59,8 m² in der Flächenaufstellung. Fundstelle: Flächenaufstellung_Nutzfläche.xlsx, Zeile 7. Alle anderen Tops stimmen überein.',
-}
-
-const LOCI: Record<string, string[]> = {
-  'B_GR_EG.pdf': ['Achse C', 'Raum 0.12'],
-  'B_GR_OG1.pdf': ['TH2'],
-  'B_SN_AA.pdf': ['Plankopf'],
-  'Brandschutzkonzept_B.pdf': ['Kap. 4.2'],
-  'Raumliste_Einreichung.xlsx': ['Zeile 31', 'Zeile 32'],
-  'Raumliste_Ausführung.pdf': ['S. 3'],
-  'Planliste_Einreichung.xlsx': ['Zeile 12', 'Zeile 14'],
-}
-
-export function fixtureRunView(run: TaskRunView): RunView {
-  const at = (minutes: number) => new Date(new Date(run.createdAt).getTime() + minutes * 60_000).toISOString()
-  const docs = (run.grounding?.documents ?? []).map((doc) => ({
-    name: doc.name,
-    ...(doc.versionLabel ? { title: `${doc.name} · ${doc.versionLabel}` } : {}),
-    loci: LOCI[doc.name] ?? [],
-  }))
-  const guidelines = (run.grounding?.guidelines ?? []).map((guideline) => ({ name: guideline.label, loci: [] }))
-  const active = run.status === 'running' || run.status === 'queued'
-  const failed = run.status === 'failed' || run.status === 'error'
-  const ledger: RunLedger = {
-    runId: run.id,
-    status: active ? 'running' : failed ? 'failed' : 'done',
-    phases: active
-      ? [{ phase: 'planning', startedAt: at(0) }]
-      : failed
-        ? [{ phase: 'planning', startedAt: at(0), endedAt: at(1) }, { phase: 'researching', startedAt: at(1) }]
-        : [
-            { phase: 'planning', startedAt: at(0), endedAt: at(1) },
-            { phase: 'researching', startedAt: at(1), endedAt: at(4) },
-            { phase: 'checking', startedAt: at(4), endedAt: at(6) },
-            { phase: 'writing', startedAt: at(6), endedAt: at(7) },
-          ],
-    steps: active
-      ? [{ id: 's1', phase: 'planning', intent: 'Grundlage lesen', startedAt: at(0), docs: [] }]
-      : [
-          { id: 's1', phase: 'planning', intent: 'Grundlage lesen', startedAt: at(0), docs: [...docs, ...guidelines].map((doc) => ({ ...doc, loci: [] })) },
-          ...(failed
-            ? []
-            : [
-                { id: 's2', phase: 'researching' as const, intent: 'Einträge einander zuordnen', startedAt: at(1), docs },
-                {
-                  id: 's3',
-                  phase: 'checking' as const,
-                  intent: 'Abweichungen mit Fundstelle prüfen',
-                  startedAt: at(4),
-                  docs,
-                  findings: run.taskId ? (FINDINGS[run.taskId] ?? []) : [],
-                },
-              ]),
-        ],
-    ...(failed
-      ? { error: { reason: run.error ?? 'Der Lauf wurde abgebrochen.', completedBefore: ['planning' as const] } }
-      : active
-        ? {}
-        : { result: { reportMessageId: `m-${run.id}`, filedAt: at(7) } }),
-    basis: docs,
-    startedAt: at(0),
-    updatedAt: at(active ? 0 : 7),
-    ...(active ? {} : { finishedAt: at(7) }),
-  }
-  const text = run.status === 'succeeded' ? (REPORTS[run.taskId ?? run.id] ?? null) : null
-  return {
-    runId: run.id,
-    taskId: run.taskId,
-    conversationId: run.conversationId,
-    messageId: run.runMessageId,
-    status: run.status,
-    ledger,
-    report: { text, truncated: false, filedDocumentId: run.filedDocumentId },
-  }
 }
 
 export function installAutomationShim(): void {
@@ -530,10 +421,6 @@ export function automationFetch(real: typeof window.fetch): typeof window.fetch 
     }
     if (rest[0] === 'task-templates') {
       return json({ templates: templates.map((template) => ({ ...template, usedBy: usedBy(template.id) })) })
-    }
-    if (rest[0] === 'runs' && rest[1]) {
-      const run = runs.find((row) => row.id === rest[1])
-      return run ? json(fixtureRunView(run)) : json({ error: 'Run not found', code: 'not_found' }, 404)
     }
     if (rest[0] === 'runs') {
       const taskId = url.searchParams.get('taskId')

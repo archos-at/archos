@@ -1,11 +1,10 @@
 import { PRODUCT_NAME } from '@/lib/brand'
 import { incrementCounter } from '@/lib/cache'
+import { RUN_PROPOSAL_CAP } from '@/lib/agent-host-contract.generated'
 
 export const RUN_PROPOSALS_LEFT_HEADER = 'x-run-proposals-left'
 
 export const RUN_ID_HEADER = 'x-run-id'
-
-export const RUN_PROPOSAL_CAP = 20
 
 const RUN_COUNTED_MS = 60 * 60 * 1000
 
@@ -26,9 +25,8 @@ export function runIdOf(request: Request): string | undefined {
 }
 
 export const RUN_PROPOSALS_SPENT =
-  `This run has filed the ${RUN_PROPOSAL_CAP} proposals one script run may file, so this change was not proposed. ` +
-  'The person reads each proposal on its own card: end the run, say what is waiting for them, and propose the rest ' +
-  `once they have decided. ${PRODUCT_NAME} changed nothing.`
+  `This run has filed ${RUN_PROPOSAL_CAP} proposals, the most one run files, so this change was not proposed. ` +
+  `Each proposal it filed waits on its own card for the person. ${PRODUCT_NAME} changed nothing.`
 
 const counterOf = (run: string) => `run-proposals:${run}`
 

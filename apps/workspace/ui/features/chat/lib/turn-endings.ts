@@ -2,6 +2,7 @@ import type { TurnView } from '@/lib/turns/turn-fold'
 import { runErrorCard, type RunErrorCard } from './run-error'
 import { endsOnApproval, startsTurn, turnStartedBy } from './turn-row'
 import { mapServerMessagesToChatMessages } from './server-message-mapper'
+import { questionIdOfTurn } from './turn-selectors'
 import { conversationById } from './conversation-records'
 import { useChatStore } from '../store'
 import type { ChatMessage } from '../types'
@@ -34,8 +35,10 @@ const storedAnswerOf = async (view: TurnView): Promise<ChatMessage | null | unde
 }
 
 const newestRowOf = (view: TurnView): ChatMessage | undefined => {
-  const newest = ownerOf(view)?.messages.findLast(startsTurn)
-  return newest && turnStartedBy(view.conversationId, newest) === view.turnId ? newest : undefined
+  const owner = ownerOf(view)
+  const newest = owner?.messages.findLast(startsTurn)
+  const started = newest && (turnStartedBy(view.conversationId, newest) === view.turnId || newest.id === questionIdOfTurn(owner, view.turnId))
+  return started ? newest : undefined
 }
 
 const awaitLostTurn = (view: TurnView, partial?: ChatMessage): void => {

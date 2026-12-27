@@ -1,0 +1,54 @@
+---
+import type { Locale } from '../i18n/paths';
+import { answersOf } from '../lib/comparison-data';
+import { isOwn, OFFICE_TASKS, programName, PROGRAMS } from '../lib/office-programs';
+
+interface Props {
+  locale: Locale;
+  words: { open: string; caption: string; columns: string[] };
+  tasks: Record<string, string>;
+}
+
+const { locale, words, tasks } = Astro.props;
+---
+
+<details class="table">
+  <summary><span class="ui-link">{words.open}</span></summary>
+  <div class="table-scroll" tabindex="0" role="region" aria-label={words.caption}>
+    <table class="small">
+      <caption><span>{words.caption}</span></caption>
+      <thead>
+        <tr>
+          <th scope="col">{words.columns[0]}</th>
+          {OFFICE_TASKS.map((task) => <th scope="col">{tasks[task]}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {PROGRAMS.map((program) => (
+          <tr class:list={[isOwn(program) && 'table-own']}>
+            <th scope="row">{programName(program)}</th>
+            {answersOf(program, locale).map(({ cover, word, source }) => (
+              <td class:list={[`table-${cover}`]}>{source ? <a class="ui-link" href={source} rel={isOwn(program) ? undefined : 'noopener'}>{word}</a> : word}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</details>
+
+<style>
+  .table { margin-top: var(--space-6); }
+  .table summary { width: fit-content; cursor: pointer; list-style: none; }
+  .table summary::-webkit-details-marker { display: none; }
+  .table summary:focus-visible, .table-scroll:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+  .table-scroll { margin-top: var(--space-6); overflow-x: auto; }
+  .table table { width: 100%; border-collapse: collapse; }
+  .table caption { padding-bottom: var(--space-4); text-align: left; color: var(--ink-muted); }
+  .table caption span { display: block; max-width: calc(100vw - 2 * var(--space-6)); }
+  .table :is(th, td) { padding: var(--space-3) var(--space-4) var(--space-3) 0; border-bottom: var(--stroke-hairline) solid var(--line-strong); text-align: left; vertical-align: top; white-space: nowrap; }
+  .table th { font-weight: inherit; }
+  .table thead th { white-space: normal; color: var(--ink-muted); }
+  .table .table-none { color: var(--ink-muted); }
+  .table-own th { color: var(--markup); }
+</style>

@@ -6,14 +6,13 @@ import { ArrowRight, PanelRightClose, PanelRightOpen, RotateCw } from 'lucide-re
 import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { SectionLabel } from '@/components/ui/section-label'
+import { PlaceDot } from '@/components/ui/place-dot'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { isMinor } from '@/lib/documents/revision-compare-types'
 import { cn } from '@/lib/utils'
-import { ChangeBadge } from './compare-atoms'
 import { Hinted } from './compare-toolbar'
 import type { ChangeGroup, ChangeRow } from './lib/regions'
 import type { ActiveRegion } from './use-active-region'
@@ -50,7 +49,7 @@ export function ChangesRail({
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   return (
-    <div className="flex w-12 shrink-0 flex-col items-center gap-1.5 border-l py-3" data-testid="compare-changes-rail">
+    <div className="flex w-12 shrink-0 flex-col items-center gap-1.5 py-3" data-testid="compare-changes-rail">
       <Hinted hint={t('compare.changesUnfold')} keys="L">
         <Button
           type="button"
@@ -99,7 +98,8 @@ export function ChangeList({
 }: ChangeListProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const listRef = useRef<HTMLElement | null>(null)
-  const count = groups.reduce((sum, group) => sum + group.rows.length, 0)
+  const rows = groups.flatMap((group) => group.rows)
+  const count = rows.length
   const { pinned } = activeRegion
 
   useEffect(() => {
@@ -116,9 +116,9 @@ export function ChangeList({
   const pagesShown = new Set(groups.map((group) => group.page))
   const listsChanges = count > 0 || groups.length > 0 || loadingPage !== null
   const heading = (
-    <SectionLabel as="h2" id="compare-changes-heading">
+    <h2 id="compare-changes-heading" className="text-base font-semibold">
       {t('compare.changesHeading', { count })}
-    </SectionLabel>
+    </h2>
   )
   return (
     <aside
@@ -218,21 +218,21 @@ function PageGroup({
   const worth = group.rows.filter((row) => !isMinor(row.region))
   return (
     <div className="space-y-1" data-testid="compare-page-group" data-page={group.page}>
-      <h3 className="flex items-baseline gap-2 text-xs font-medium">
+      <h3 className="text-muted-foreground text-xs">
         {t('compare.pageGroup', { page: group.page })}
-        {shownNow && <span className="text-muted-foreground font-normal">{t('compare.pageGroupShown')}</span>}
+        {shownNow && <span className="sr-only"> {t('compare.pageGroupShown')}</span>}
       </h3>
       {worth.length > 0 && (
-        <ol className="space-y-0.5">
+        <ol className="divide-y">
           {worth.map((row) => (
             <ChangeRowButton key={row.number} row={row} activeRegion={activeRegion} onShow={onShow} moves={held?.get(row.number)} />
           ))}
         </ol>
       )}
       {minor.length > 0 && (
-        <div className="space-y-0.5 pt-1" data-testid="compare-minor">
-          <h4 className="text-muted-foreground px-2 text-xs">{t('compare.minorHeading')}</h4>
-          <ol className="space-y-0.5">
+        <div className="pt-3" data-testid="compare-minor">
+          <h4 className="text-muted-foreground text-xs">{t('compare.minorHeading')}</h4>
+          <ol className="divide-y">
             {minor.map((row) => (
               <ChangeRowButton key={row.number} row={row} activeRegion={activeRegion} onShow={onShow} moves={held?.get(row.number)} />
             ))}
@@ -291,20 +291,15 @@ function ChangeRowButton({
         onBlur={() => preview(null)}
         onClick={() => onShow(number)}
         className={cn(
-          'duration-quick flex w-full items-start gap-2 rounded-control p-2 text-left text-sm transition-colors ease-out hover:bg-hover pointer-coarse:min-h-11',
+          'duration-quick -mx-2 my-1 flex w-[calc(100%+1rem)] items-start gap-3 rounded-control p-2 text-left text-sm transition-colors ease-out hover:bg-hover active:bg-pressed pointer-coarse:min-h-11',
           isActive && 'bg-selected hover:bg-selected',
         )}
       >
-        <ChangeBadge number={number} active={isActive} className="mt-px" />
+        <PlaceDot mark={number} quiet={isMinor(region)} />
         <span className="min-w-0 flex-1">
-          {region.triage && (
-            <span className="text-muted-foreground block text-xs" data-testid="compare-change-kind">
-              {t(`compare.kind.${region.triage.kind}`)}
-            </span>
-          )}
-          <span className="block font-medium">{region.label}</span>
+          <span className={cn('block', isMinor(region) ? 'text-muted-foreground' : 'font-semibold')}>{region.label}</span>
           {sentence && (
-            <span id={sentenceId} className="text-muted-foreground mt-0.5 block text-xs leading-relaxed">
+            <span id={sentenceId} className="text-muted-foreground mt-0.5 block leading-relaxed">
               {sentence}
             </span>
           )}

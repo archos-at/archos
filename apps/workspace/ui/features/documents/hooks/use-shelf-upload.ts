@@ -16,6 +16,7 @@ import type { FileShelf, ShelfEndpoints, ShelfUploadApi } from '../lib/file-shel
 import { useUploadDecision, type SettledPlan } from './use-upload-decision'
 import { useNameConflictPrompt } from './use-name-conflict-prompt'
 import type { UploadFilesOptions } from './file-upload-types'
+import type { DropInfo } from './use-file-drag-drop'
 import { sealHeldUploadBatch, type HeldUploadBatch } from '../lib/upload-batch'
 import { UploadScreeningPolicyUnavailableError } from '@/adapters/api/upload-screening-policy'
 
@@ -34,11 +35,12 @@ export interface ShelfUploadOptions {
   uploading?: boolean
   takePageExport?: (files: File[], folderId: string | null) => Promise<File[]>
   importingPages?: boolean
+  folderReviewed?: boolean
 }
 
 export interface UploadTarget {
   folderId?: string | null
-  info?: { truncated: boolean; unreadable: number }
+  info?: DropInfo
   asFiles?: boolean
 }
 
@@ -46,6 +48,7 @@ interface QueuedDrop {
   files: File[]
   folderId: string | null
   asFiles: boolean
+  mailsReleased: boolean
 }
 
 export function useShelfUpload({
@@ -60,9 +63,10 @@ export function useShelfUpload({
   uploading = false,
   takePageExport,
   importingPages = false,
+  folderReviewed = false,
 }: ShelfUploadOptions) {
   const t = useTranslations(filesCopy)
-  const decision = useUploadDecision({ projectId: shelf.projectId ?? null })
+  const decision = useUploadDecision({ projectId: shelf.projectId ?? null, folderReviewed })
   const { propose, setReleased, settle, changeRevision, changeConflict, plan, setOpen, setPending } = decision
   const { uploadFiles, refusalOf } = upload
   const conflictPrompt = useNameConflictPrompt()
@@ -75,7 +79,7 @@ export function useShelfUpload({
     [folders]
   )
 
-  const base = useRef<{ folderId: string | null; path: string | null }>({ folderId: null, path: null })
+  const base = useRef<{ folderId: string | null; path: string | null; mailsReleased: boolean }>({ folderId: null, path: null, mailsReleased: false })
   const [plannedFolderId, setPlannedFolderId] = useState<string | null>(null)
   const plannedFolderName = folders.find((folder) => folder.id === plannedFolderId)?.name ?? null
 
@@ -134,16 +138,18 @@ export function useShelfUpload({
     [t]
   )
 
+  const applyPlan = useRef<(plan: FolderUploadPlan) => Promise<void>>(async () => undefined)
+
   const proposeDrop = useCallback(
     (drop: QueuedDrop): Promise<void> => {
-      const target = { folderId: drop.folderId, path: pathOf(drop.folderId) }
+      const target = { folderId: drop.folderId, path: pathOf(drop.folderId), mailsReleased: drop.mailsReleased }
       base.current = target
       setPlannedFolderId(target.folderId)
       const asFiles = drop.asFiles || !takePageExport ? Promise.resolve(drop.files) : takePageExport(drop.files, drop.folderId)
       return asFiles
         .then(unpackArchives)
         .then((files) => {
-          if (files.length === 0) return undefined
+          if (files.length === 0) return null
           return propose(
             {
               files,
@@ -154,8 +160,11 @@ export function useShelfUpload({
               screeningBasePath: target.path,
               refusalOf,
             },
-            (direct) => void send(direct, { folderIdFor: () => target.folderId, folderPathFor: () => target.path })
+            (direct) => void send(direct, { folderIdFor: () => target.folderId, folderPathFor: () => target.path, mailReleased: () => target.mailsReleased })
           )
+        })
+        .then((settled) => {
+          if (settled) void applyPlan.current(settled)
         })
         .catch((error: unknown) => {
           toast.error(
@@ -184,7 +193,7 @@ export function useShelfUpload({
         else toast.error(t('workspace.mailArchiveNotHere', { count: archives.length, names: archives.map((file) => file.name).join(', ') }))
       }
       if (rest.length === 0) return
-      const drop: QueuedDrop = { files: rest, folderId: target.folderId === undefined ? selectedFolderId : target.folderId, asFiles: target.asFiles === true }
+      const drop: QueuedDrop = { files: rest, folderId: target.folderId === undefined ? selectedFolderId : target.folderId, asFiles: target.asFiles === true, mailsReleased: info?.mailsReleased === true }
       if (busy || queue.current.length > 0) {
         queue.current.push(drop)
         setQueued(queue.current.length)
@@ -251,12 +260,11 @@ export function useShelfUpload({
     [settle, t]
   )
 
-  const applyFolderPlan = useCallback(async () => {
-    if (!plan) return
-    if (filesToUpload(plan).length === 0) return
+  const uploadPlan = useCallback(async (shown: FolderUploadPlan) => {
+    if (filesToUpload(shown).length === 0) return
     setPending(true)
 
-    const settled = await settlePlan(plan)
+    const settled = await settlePlan(shown)
     if (!settled) {
       setPending(false)
       return
@@ -268,7 +276,7 @@ export function useShelfUpload({
     if (byPath === null) return
 
     try {
-      const { folderId: baseFolderId, path: basePath } = base.current
+      const { folderId: baseFolderId, path: basePath, mailsReleased } = base.current
       const folderIdByFile = new Map<File, string | null>()
       for (const planned of selected) {
         folderIdByFile.set(planned.file, planned.targetPath ? (byPath[planned.targetPath] ?? baseFolderId) : baseFolderId)
@@ -284,6 +292,7 @@ export function useShelfUpload({
             return [basePath, target].filter(Boolean).join('/') || null
           },
           screeningReleased: (file) => plannedByFile.get(file)?.screeningReleased === true,
+          mailReleased: () => mailsReleased,
           revisionOf: (file) => {
             const offer = plannedByFile.get(file)?.revisionOf
             return offer?.chosen ? offer.of.id : null
@@ -306,7 +315,13 @@ export function useShelfUpload({
     } finally {
       setPending(false)
     }
-  }, [plan, send, loadFolders, loadFiles, ensureFolders, settlePlan, t, setOpen, setPending])
+  }, [send, loadFolders, loadFiles, ensureFolders, settlePlan, t, setOpen, setPending])
+  useEffect(() => {
+    applyPlan.current = uploadPlan
+  }, [uploadPlan])
+  const applyFolderPlan = useCallback(async () => {
+    if (plan) await uploadPlan(plan)
+  }, [plan, uploadPlan])
 
   return {
     handleUpload,

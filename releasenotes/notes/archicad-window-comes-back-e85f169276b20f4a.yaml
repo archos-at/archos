@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-26
+fixes:
+  - >
+    When the ARCHOS window in Archicad goes blank, for example after an update of ARCHOS, it now opens again by itself
+    where you were.

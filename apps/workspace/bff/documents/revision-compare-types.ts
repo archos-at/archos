@@ -19,6 +19,12 @@ export const mattersOf = (item: Triaged): number => item.triage?.matters ?? 1
 
 export const isMinor = (item: Triaged): boolean => mattersOf(item) < MINOR_BELOW
 
+/** The changes that matter to the plan, and how many others were found beside them; where only small ones were found, they are what matters. */
+export function worthALook<T>(items: readonly T[], triaged: (item: T) => Triaged): { worth: T[]; minor: number } {
+  const worth = items.filter((item) => !isMinor(triaged(item)))
+  return worth.length > 0 ? { worth, minor: items.length - worth.length } : { worth: [...items], minor: 0 }
+}
+
 export const byImportance = <T extends Triaged>(items: readonly T[]): T[] =>
   items
     .map((item, index) => ({ item, index }))
@@ -40,7 +46,6 @@ const changeSchema = z.object({
   lines: z.enum(['changed', 'added', 'removed']).nullable(),
   markup: z.string().max(40).nullable(),
 })
-/** What changed at a place, as data, when both revisions were read as drawings. */
 export type CompareChange = z.infer<typeof changeSchema>
 
 const triageSchema = z.object({ kind: z.enum(TRIAGE_KINDS), sure: unit, matters: unit })
@@ -56,6 +61,22 @@ export interface CompareRegion {
   label: string
   change?: CompareChange
   triage?: CompareTriage
+}
+
+export interface NumberedRegion {
+  number: number
+  region: CompareRegion
+  index: number
+}
+
+export function numberRegions(regions: readonly CompareRegion[]): NumberedRegion[] {
+  const given = regions.map((region, index) => ({ region, index }))
+  const pages = [...new Set(regions.map((region) => region.page))].sort((a, b) => a - b)
+  return pages
+    .flatMap((page) =>
+      byImportance(given.filter((entry) => entry.region.page === page).map((entry) => ({ ...entry, triage: entry.region.triage }))),
+    )
+    .map(({ region, index }, position) => ({ number: position + 1, region, index }))
 }
 
 const compareRegionSchema = z.object({

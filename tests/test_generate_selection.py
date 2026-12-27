@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 CARDS = "scripts/generate/card_schema.py"
 CARDS_IN_THE_UI = "apps/workspace/scripts/generate-card-schemas.mjs"
-FEATURES = "scripts/generate/feature_views.py"
+FEATURES = "apps/workspace/bff/features/posthog-views.spec.ts"
 FILE_SERVICE = "scripts/generate/files_contract.py"
 HOST = "scripts/generate/agent_host_contract.py"
 MODEL_TEXT = "scripts/generate/model_facing_text.py"
@@ -74,7 +74,7 @@ def test_a_test_that_only_names_the_helper_is_no_step(programs) -> None:
         ("scripts/checkout/venv_state.py", {TOOLS}, {CARDS, READ_TOOLS}),
         ("configs/config_oib_openrouter.yml", {READ_TOOLS, MODEL_TEXT}, {FEATURES, OPENAPI}),
         ("configs/knowledge-packs/at.json", {COVERAGE}, {FEATURES}),
-        ("configs/product-features.yaml", {FEATURES}, {FILE_SERVICE}),
+        ("deploy/posthog/views/feature_catalog.sql", {FEATURES}, {FILE_SERVICE}),
         ("configs/subprocessors/attio.yaml", {SUBPROCESSORS}, {FEATURES}),
         ("apps/files/openapi.json", {FILE_SERVICE}, {READ_TOOLS, MODEL_TEXT}),
         ("contracts/cards/schemas.json", {CARDS, CARDS_IN_THE_UI}, {READ_TOOLS, MODEL_TEXT}),
@@ -274,13 +274,13 @@ def test_the_scripts_that_import_the_agent_share_one(gen, programs, monkeypatch)
 
     gen.run_together(scripts)
     assert shared == [{CARDS, HOST, MODEL_TEXT, READ_TOOLS, TOOLS, VOCABULARIES, WIRE}]
-    assert {FEATURES, FILE_SERVICE, SUBPROCESSORS} <= set(alone)
+    assert {FILE_SERVICE, SUBPROCESSORS} <= set(alone)
     assert not shared[0] & set(alone)
 
     alone.clear()
-    gen.run_together([step for step in scripts if step.label in (CARDS, FEATURES)])
+    gen.run_together([step for step in scripts if step.label in (CARDS, SUBPROCESSORS)])
     assert len(shared) == 1
-    assert sorted(alone) == [CARDS, FEATURES]
+    assert sorted(alone) == [CARDS, SUBPROCESSORS]
 
 
 @pytest.fixture

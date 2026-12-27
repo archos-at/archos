@@ -34,7 +34,7 @@ class TestOfficeConventionLines:
         convention = "- " + "c" * 218
         header = "office conventions (" + "h" * 200
         block = "\n".join(["WORKSPACE v1", *([heading] * 5), *([proposal] * 8), header, *([convention] * 6)])
-        assert _bounded_lines(block, WORKSPACE_MAX_CHARS) == block
+        assert _bounded_lines(block, WORKSPACE_MAX_CHARS, "workspace") == block
 
 
 @pytest.fixture

@@ -59,7 +59,7 @@ const rowNames = (): string[] =>
   within(screen.getByTestId('spend-table'))
     .getAllByRole('row')
     .slice(1)
-    .map((row) => row.querySelector('.font-mono')?.textContent ?? '')
+    .map((row) => within(row).getByTestId('spend-series-name').textContent ?? '')
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -77,7 +77,7 @@ describe('BudgetUsageCard — spend visualization', () => {
     render(<BudgetUsageCard isAdmin={false} />)
 
     const bar = await screen.findByTestId('spend-composition')
-    expect(rowNames()).toEqual(['zeta-model', 'alpha-model', 'mid-model'])
+    expect(rowNames()).toEqual(['Zeta Model', 'Alpha Model', 'Mid Model'])
     const fills = Array.from(bar.children).map((el) => (el as HTMLElement).style.backgroundColor)
     expect(fills).toEqual([
       'var(--spend-series-1)', // alpha-model
@@ -99,6 +99,17 @@ describe('BudgetUsageCard — spend visualization', () => {
     expect(fills.filter((fill) => fill === 'var(--spend-other)')).toEqual(['var(--spend-other)'])
     expect(fills.at(-1)).toBe('var(--spend-other)')
     expect(rowNames().at(-1)).toContain('Other models')
+  })
+
+  test('names each model as people say it, as the AI settings do, its id in the tooltip', async () => {
+    stubFetch(usageBody([model('openai/gpt-5.5', 1, 30), model('anthropic/claude-opus-5.5:thinking', 5, 60)]))
+    render(<BudgetUsageCard isAdmin={false} />)
+
+    await screen.findByTestId('spend-table')
+    expect(rowNames()).toEqual(['Claude Opus 5.5', 'GPT 5.5'])
+    const names = within(screen.getByTestId('spend-table')).getAllByTestId('spend-series-name')
+    expect(names.map((name) => name.getAttribute('title'))).toEqual(['anthropic/claude-opus-5.5:thinking', 'openai/gpt-5.5'])
+    expect(within(screen.getByTestId('spend-table')).queryByText('openai/gpt-5.5')).toBeNull()
   })
 
   test('prints every value as text, so nothing is reachable only by hovering', async () => {

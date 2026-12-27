@@ -2,9 +2,9 @@
 
 import type { JSX, ReactNode } from 'react'
 import { useCallback, useState } from 'react'
-import { AlertTriangle, ArrowRight, Check, ChevronDown } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { SectionLabel } from '@/components/ui/section-label'
+import { PlaceDot } from '@/components/ui/place-dot'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { CompareMove, CompareOpening } from '@/lib/documents/revision-compare-types'
@@ -55,10 +55,11 @@ export interface PlanFindingsListProps {
   words: FindingWords
   shown: string | null
   onShow: (key: string, page: number) => void
+  onPreview: (key: string | null) => void
   only: 'openings' | 'moves'
 }
 
-export function PlanFindingsList({ findings, words, shown, onShow, only }: PlanFindingsListProps): JSX.Element | null {
+export function PlanFindingsList({ findings, words, shown, onShow, onPreview, only }: PlanFindingsListProps): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const { apart, matched } = findings.openings
   const openings = apart.length + matched.length
@@ -73,10 +74,11 @@ export function PlanFindingsList({ findings, words, shown, onShow, only }: PlanF
         testId="compare-opening"
         shown={shown === key}
         label={t('compare.openings.show', { name, state })}
-        glyph={wall ? <AlertTriangle className="text-warning size-4" aria-hidden /> : <Check className="text-success size-4" aria-hidden />}
+        glyph={wall ? <PlaceDot mark="!" /> : <Check className="text-success size-4" aria-hidden />}
         title={name}
         lines={[state, page(opening.page)]}
         onShow={() => onShow(key, opening.page)}
+        onPreview={(on) => onPreview(on ? key : null)}
       />
     )
   }
@@ -93,6 +95,7 @@ export function PlanFindingsList({ findings, words, shown, onShow, only }: PlanF
         title={title}
         lines={[note, page(move.page)]}
         onShow={() => onShow(key, move.page)}
+        onPreview={(on) => onPreview(on ? key : null)}
       />
     )
   }
@@ -101,9 +104,9 @@ export function PlanFindingsList({ findings, words, shown, onShow, only }: PlanF
     <>
       {only === 'openings' && (
         <section className="space-y-1" aria-labelledby="compare-openings-heading" data-testid="compare-openings">
-          <SectionLabel as="h2" id="compare-openings-heading">
+          <h2 id="compare-openings-heading" className="text-base font-semibold">
             {t('compare.openings.heading', { count: openings })}
-          </SectionLabel>
+          </h2>
           {apart.length > 0 && <ol className="space-y-0.5">{apart.map(openingRow)}</ol>}
           {matched.length > 0 && (
             <MatchedOpenings count={matched.length} holding={matched.find((found) => found.key === shown)?.key ?? null}>
@@ -114,9 +117,9 @@ export function PlanFindingsList({ findings, words, shown, onShow, only }: PlanF
       )}
       {only === 'moves' && (
         <section className="space-y-1" aria-labelledby="compare-moves-heading" data-testid="compare-moves">
-          <SectionLabel as="h2" id="compare-moves-heading">
+          <h2 id="compare-moves-heading" className="text-base font-semibold">
             {t('compare.moves.heading', { count: findings.moves.length })}
-          </SectionLabel>
+          </h2>
           <ol className="space-y-0.5">{findings.moves.map(moveRow)}</ol>
         </section>
       )}
@@ -138,7 +141,7 @@ function MatchedOpenings({ count, holding, children }: { count: number; holding:
       <CollapsibleTrigger
         data-testid="compare-openings-matched"
         data-attr="compare-openings-matched"
-        className="text-muted-foreground hover:text-foreground touch-target flex items-center gap-1.5 rounded-control px-2 py-1 text-xs transition-colors duration-quick ease-out"
+        className="text-muted-foreground hover:text-foreground touch-target flex items-center gap-1.5 rounded-control py-1 text-xs transition-colors duration-quick ease-out"
       >
         <Check className="text-success size-3 shrink-0" aria-hidden />
         {t('compare.openings.matchedFold', { count })}
@@ -163,6 +166,7 @@ function FindingRow({
   title,
   lines,
   onShow,
+  onPreview,
 }: {
   finding: string
   testId: string
@@ -172,6 +176,7 @@ function FindingRow({
   title: string
   lines: Array<string | null>
   onShow: () => void
+  onPreview: (on: boolean) => void
 }): JSX.Element {
   return (
     <li>
@@ -183,14 +188,18 @@ function FindingRow({
         aria-pressed={shown}
         aria-label={label}
         onClick={onShow}
+        onPointerEnter={() => onPreview(true)}
+        onPointerLeave={() => onPreview(false)}
+        onFocus={() => onPreview(true)}
+        onBlur={() => onPreview(false)}
         className={cn(
-          'duration-quick flex w-full items-start gap-2 rounded-control p-2 text-left text-sm transition-colors ease-out hover:bg-hover pointer-coarse:min-h-11',
+          'duration-quick -mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-control p-2 text-left text-sm transition-colors ease-out hover:bg-hover active:bg-pressed pointer-coarse:min-h-11',
           shown && 'bg-selected hover:bg-selected',
         )}
       >
         <span className="flex size-5 shrink-0 items-center justify-center">{glyph}</span>
         <span className="min-w-0 flex-1">
-          <span className="block font-medium tabular-nums">{title}</span>
+          <span className="block font-semibold tabular-nums">{title}</span>
           {lines.map(
             (line) =>
               line && (

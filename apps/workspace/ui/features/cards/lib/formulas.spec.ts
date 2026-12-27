@@ -6,18 +6,14 @@ import { describe, expect, it } from 'vitest'
 import { answerCardSchema } from '@/shared/cards/schemas'
 import cases from './formula-cases.json'
 import {
-  DAYLIGHT,
-  RENOVATION_FACTOR,
-  STAIR_TABLE,
   SURFACE_RESISTANCE,
-  U_MAX_NEW_BUILD,
   changedInputs,
   compileFormula,
   inputSlots,
   judgeFormula,
+  limitOf,
   sourceValues,
   startedMetres,
-  uValueBound,
   type FormulaCardData,
   type FormulaValues,
   type FormulaWords,
@@ -91,60 +87,50 @@ describe('the hand-computed cases', () => {
   })
 })
 
-describe('the bounds are the Richtlinien’s, transcribed', () => {
-  it('OIB-RL 4 Tabelle 3, by stair type', () => {
-    expect(STAIR_TABLE).toEqual({
-      main: { riserMax: 18, goingMin: 27, row: 'Haupttreppen, ausgenommen Wohnungstreppen' },
-      dwelling: { riserMax: 20, goingMin: 24, row: 'Wohnungstreppen' },
-      secondary: { riserMax: 21, goingMin: 21, row: 'Nebentreppen' },
-    })
+describe('a limit is the passage the answer cites', () => {
+  const reference = { document: 'Regelwerk', section: '1', edition: 'Ausgabe 1', excerpt: '59 65 0,35 24' }
+  const open = { at_least: null, at_most: null, reduced_by_percent: null, reference }
+
+  it('reads the comparison off the ends that are given', () => {
+    expect(limitOf({ ...open, at_least: 59, at_most: 65 })).toEqual({ comparator: 'between', value: 59, upper: 65 })
+    expect(limitOf({ ...open, at_least: 59 })).toEqual({ comparator: '>=', value: 59 })
+    expect(limitOf({ ...open, at_most: 65 })).toEqual({ comparator: '<=', value: 65 })
+    expect(limitOf(open)).toBeNull()
   })
 
-  it('OIB-RL 6 Pkt. 4.4.1, rows 1, 18 and 22, with their heat flow', () => {
-    expect(U_MAX_NEW_BUILD).toEqual({
-      external_wall: { value: 0.35, row: 1, heatFlow: 'horizontal' },
-      roof_or_ceiling_to_outside_air: { value: 0.2, row: 18, heatFlow: 'upward' },
-      floor_over_outside_air: { value: 0.2, row: 22, heatFlow: 'downward' },
-    })
+  it('takes off the share the passage asks to stay below a tabulated value', () => {
+    expect(limitOf({ ...open, at_most: 0.35, reduced_by_percent: 24 })).toEqual({ comparator: '<=', value: 0.266 })
+  })
+
+  it('shows each check with the reference it was given', () => {
+    const { judged } = run(cardOf(byId.get('stair-dwelling') as FormulaCase))
+    const riser = judged.checks.find((check) => check.spec.id === 'riserMax')
+    expect(riser?.spec.reference.excerpt).toBe('Wohnungstreppen: Stufenhöhe höchstens 20 cm, Stufenauftritt mindestens 24 cm')
+    expect(riser?.limit?.value).toBe(20)
+  })
+
+  it.each(['stair-main-within', 'route-within-40-m', 'daylight-above-12-percent', 'u-value-external-wall'])(
+    'computes %s without a verdict where no limit is given',
+    (id) => {
+      const card = structuredClone(cardOf(byId.get(id) as FormulaCase))
+      const formula = card.formula as unknown as Record<string, unknown>
+      for (const key of Object.keys(formula)) if (key === 'limit' || key.endsWith('_limit')) delete formula[key]
+      const { judged } = run(card)
+      expect(judged.checks).toEqual([])
+      expect(judged.results.at(-1)?.value).toBeGreaterThan(0)
+    }
+  )
+
+  it('counts started metres', () => {
+    expect([3, 3.0000000000001, 3.1, 4, 4.1].map((value) => startedMetres(value, 3))).toEqual([0, 0, 1, 1, 2])
+  })
+
+  it('works out U with the surface resistances of EN ISO 6946, Table 7', () => {
     expect(SURFACE_RESISTANCE).toEqual({
       horizontal: { inside: 0.13, outside: 0.04 },
       upward: { inside: 0.1, outside: 0.04 },
       downward: { inside: 0.17, outside: 0.04 },
     })
-  })
-
-  it('OIB-RL 6 Pkt. 4.5 b): a renovation is the table value less 24 %, an unknown measure has no bound', () => {
-    expect(RENOVATION_FACTOR).toBe(0.76)
-    expect(uValueBound('external_wall', 'new_build')).toBe(0.35)
-    expect(uValueBound('external_wall', 'renovation')).toBe(0.266)
-    expect(uValueBound('roof_or_ceiling_to_outside_air', 'renovation')).toBe(0.152)
-    expect(uValueBound('external_wall', null)).toBeNull()
-    expect(uValueBound('external_wall', 'major_renovation')).toBeNull()
-  })
-
-  it('OIB-RL 3 Pkt. 9.1.3 and 9.1.4 count started metres', () => {
-    expect(DAYLIGHT).toMatchObject({ base: 12, raised: 15, raisedFrom: 1.5, perOverhangMetre: 2, overhangFrom: 3, perDepthMetre: 1, depthFrom: 5 })
-    expect([3, 3.0000000000001, 3.1, 4, 4.1].map((value) => startedMetres(value, 3))).toEqual([0, 0, 1, 1, 2])
-  })
-
-  it('names the case’s row in the reference, so the bound can be looked up', () => {
-    const dwelling = run(cardOf(byId.get('stair-dwelling') as FormulaCase))
-    const riser = dwelling.judged.checks.find((check) => check.spec.id === 'riserMax')
-    expect(riser?.spec.reference.section).toBe('Pkt. 3.2.1, Tabelle 3: Wohnungstreppen')
-    expect(riser?.limit?.value).toBe(20)
-    const roof = run(cardOf(byId.get('u-value-roof') as FormulaCase))
-    expect(roof.judged.checks[0].spec.reference.section).toBe('Pkt. 4.4.1, Zeile 18')
-    const renovation = run(cardOf(byId.get('u-value-renovation') as FormulaCase))
-    expect(renovation.judged.checks[0].spec.reference.section).toBe('Pkt. 4.5 b) mit Pkt. 4.4.1, Zeile 1')
-    expect(renovation.judged.checks[0].limit?.value).toBe(0.266)
-    expect(renovation.compiled.caveats.map((caveat) => caveat.key)).toEqual(['uValueRenovation', 'uValueScope'])
-    const unknown = run(cardOf(byId.get('u-value-measure-unknown') as FormulaCase))
-    expect(unknown.judged.checks[0].limit).toBeNull()
-    expect(unknown.compiled.caveats[0].key).toBe('uValueMeasureUnknown')
-    expect(renovation.judged.checks[0].spec.id).toBe('uMaxRenovation')
-    const major = run(cardOf(byId.get('u-value-major-renovation') as FormulaCase))
-    expect(major.judged.checks[0].spec.unknownCase).toBe('majorRenovation')
-    expect(major.compiled.caveats[0].key).toBe('uValueMajorRenovation')
   })
 })
 
@@ -175,25 +161,6 @@ describe('a Rechenweg that reads the way it adds up', () => {
     const { compiled } = run(cardOf(byId.get('daylight-deep-room-under-a-loggia') as FormulaCase))
     expect(compiled.steps[0].label).toBe('requiredShare')
     expect(compiled.steps[0].operands.map((operand) => operand.value)).toEqual([15, 2, 2])
-    expect(compiled.caveats.map((caveat) => caveat.key)).toEqual([
-      'daylightRoomsOnly',
-      'daylightAngle',
-      'daylightOtherLaw',
-      'daylightWinterGarden',
-    ])
-  })
-
-  it('states the Aufenthaltsraum scope and the 45° precondition on every daylight card, raised or not', () => {
-    const { compiled } = run(cardOf(byId.get('daylight-above-12-percent') as FormulaCase))
-    expect(compiled.steps.map((step) => step.label)).toEqual(['daylightShare'])
-    expect(compiled.caveats.map((caveat) => caveat.key)).toEqual(['daylightRoomsOnly', 'daylightAngle', 'daylightWinterGarden'])
-  })
-
-  it('says on every escape route that only OIB-RL 2 is modelled', () => {
-    for (const id of ['route-within-40-m', 'route-exactly-40-m']) {
-      const { compiled } = run(cardOf(byId.get(id) as FormulaCase))
-      expect(compiled.caveats.map((caveat) => caveat.key)).toContain('routeOnlyGuideline2')
-    }
   })
 })
 
@@ -213,7 +180,6 @@ describe('inputs and their source values', () => {
       title: 'Stiege',
       formula: {
         name: 'stair_step_rule',
-        stair_type: 'main',
         riser: { value: 30, min: 10, max: 25 },
         going: { value: 29, min: 40, max: 20 },
       },

@@ -1423,3 +1423,11 @@ def test_only_the_setup_rust_action_keys_the_file_services_crates():
         if "files-crates-" in json.dumps(step.get("with", {}))
     ]
     assert not own, f"restore the crates with ./.github/actions/setup-rust, whose key the saving jobs use: {own}"
+
+
+def test_no_job_of_the_cad_release_restores_a_cache_before_it_uploads_its_build():
+    jobs = load("archicad-addon.yml")["jobs"].values()
+    uses = [[step.get("uses", "") for step in job["steps"]] for job in jobs]
+    uploading = [steps for steps in uses if any(one.startswith("actions/upload-artifact") for one in steps)]
+    assert uploading, "a cache restored beside a build could change it before it is signed"
+    assert [steps for steps in uploading if any(one.startswith("actions/cache") for one in steps)] == []

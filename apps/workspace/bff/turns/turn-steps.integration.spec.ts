@@ -131,6 +131,33 @@ describe.skipIf(!url)('a turn’s Herleitung, stored by the server', () => {
     expect(await reloadedQuestion()).toEqual(browser)
   })
 
+  it('keeps the question’s steps and adds those of the reply to a prompt asked midway, once, for this organization only', async () => {
+    const asked = steps.foldedTurnSteps(THREAD, QUESTION, FRAMES)
+    const reply = replyTurnId(THREAD, { turnId: QUESTION, interactionId: 'int-1' })
+    const replied = FRAMES.map((frame) => ({ ...frame, turn_id: reply }))
+    await as(ORG, () => steps.recordTurnSteps(ORG, THREAD, QUESTION, FRAMES))
+    await as(ORG, () =>
+      repo.insertMessages([
+        {
+          id: randomUUID(),
+          conversationId: THREAD,
+          role: 'assistant',
+          content: 'Welche?',
+          metadata: { messageType: 'prompt', prompt: { promptId: 'int-1', promptParentId: QUESTION } },
+        },
+      ])
+    )
+
+    await expect(as(OTHER_ORG, () => steps.recordTurnSteps(OTHER_ORG, THREAD, reply, replied))).rejects.toThrow()
+    await as(ORG, () => steps.recordTurnSteps(ORG, THREAD, reply, replied))
+    await as(ORG, () => steps.recordTurnSteps(ORG, THREAD, reply, replied))
+
+    const shown = (await reloadedQuestion())!
+    expect(shown.slice(0, asked.length)).toEqual(asked)
+    expect(shown.slice(asked.length).map((step) => step.userMessageId)).toEqual(asked.map(() => reply))
+    expect(new Set(shown.map((step) => step.id)).size).toBe(shown.length)
+  })
+
   it.each([
     ['question', ASKED, 'int-asked'],
     ['approval', APPROVAL, 'int-approval'],
