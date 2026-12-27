@@ -14,6 +14,8 @@ export const OPENROUTER_KEY_CONFIG: Record<ModelWorkload, string> = {
 
 export interface LlmConfig {
   openrouterKeys: Record<ModelWorkload, pulumi.Output<string>>;
+  openrouterManagementKey?: pulumi.Output<string>;
+  officeModelKeysFor: string;
   tavilyApiKey: pulumi.Output<string>;
   embedModel: string;
   embedBaseUrl: string;
@@ -91,6 +93,8 @@ export function loadAppServices(
   return {
     llm: {
       openrouterKeys: openrouterKeys(cfg),
+      openrouterManagementKey: cfg.getSecret("openrouterManagementKey"),
+      officeModelKeysFor: cfg.get("officeModelKeysFor") ?? "",
       tavilyApiKey: cfg.requireSecret("tavilyApiKey"),
       embedModel: cfg.get("embedModel") ?? "openai/text-embedding-3-large",
       embedBaseUrl: cfg.get("embedBaseUrl") ?? "https://openrouter.ai/api/v1",

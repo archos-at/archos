@@ -1,7 +1,7 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { ApiError } from '@/lib/api/api-error'
-import { BadRequestError, ConflictError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
+import { BadRequestError, ConflictError, NotFoundError, ServiceUnavailableError, UnprocessableError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { getCached } from '@/lib/cache'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -315,7 +315,7 @@ export async function resolveActiveCredentialForBackend(
       `[LLM Credentials] secret reveal failed for org ${organizationId} credential ${row.id}:`,
       error,
     )
-    return null
+    throw new ServiceUnavailableError('The model key of the organization could not be read')
   }
 
   const lastUsed = row.lastUsedAt?.getTime() ?? 0

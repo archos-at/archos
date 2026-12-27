@@ -73,6 +73,39 @@ WHERE event = 'budget_blocked' AND timestamp > now() - INTERVAL 1 HOUR AND times
     AND coalesce(toString(properties.app_host), '') NOT IN ('app.dev.piloti.at', 'app.dev.archos.tech')
 UNION ALL
 SELECT
+    concat('[Schlüssel] OpenRouter-Schlüssel eines Büros fehlt oder ist gesperrt (1 h): ', arrayStringConcat(groupUniqArray(concat(toString(properties.organization_id), ' ', toString(properties.problem))), ', ')) AS rule,
+    toFloat(count()) AS breach
+FROM events
+WHERE event = 'office_model_key_problem' AND timestamp > now() - INTERVAL 1 HOUR AND timestamp <= now()
+    AND coalesce(toString(properties.app_host), '') NOT IN ('app.dev.piloti.at', 'app.dev.archos.tech')
+UNION ALL
+SELECT
+    concat('[Credits] Guthaben bei OpenRouter nur noch ', toString(round(balance, 2)), ' USD') AS rule,
+    toFloat(if(readings > 0 AND balance < 20, 1, 0)) AS breach
+FROM (
+    SELECT argMax(toFloat(properties.balance_usd), timestamp) AS balance, count() AS readings
+    FROM events
+    WHERE event = 'model_balance_snapshot' AND timestamp > now() - INTERVAL 1 HOUR AND timestamp <= now()
+        AND coalesce(toString(properties.app_host), '') NOT IN ('app.dev.piloti.at', 'app.dev.archos.tech')
+) AS account
+UNION ALL
+SELECT
+    concat('[Kosten] OpenRouter und unser Verbrauchsbuch weichen ab: ', arrayStringConcat(groupArrayIf(concat(org, ' (', toString(round(openrouter, 2)), ' zu ', toString(round(ledger, 2)), ' USD)'), apart), ', ')) AS rule,
+    toFloat(countIf(apart)) AS breach
+FROM (
+    SELECT org, openrouter, ledger, abs(openrouter - ledger) > greatest(3, 0.1 * openrouter) AS apart
+    FROM (
+        SELECT toString(properties.organization_id) AS org,
+            argMax(toFloat(properties.openrouter_usd), timestamp) AS openrouter,
+            argMax(toFloat(properties.ledger_usd), timestamp) AS ledger
+        FROM events
+        WHERE event = 'office_model_key_snapshot' AND timestamp > now() - INTERVAL 1 HOUR AND timestamp <= now()
+            AND coalesce(toString(properties.app_host), '') NOT IN ('app.dev.piloti.at', 'app.dev.archos.tech')
+        GROUP BY org
+    ) AS latest
+) AS compared
+UNION ALL
+SELECT
     concat('[Budget] Büro über 80 Prozent des Tagesbudgets: ', arrayStringConcat(groupArrayIf(concat(name, ' (', toString(round(pct)), ' Prozent)'), pct >= 80), ', ')) AS rule,
     toFloat(countIf(pct >= 80)) AS breach
 FROM (

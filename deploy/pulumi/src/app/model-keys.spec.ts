@@ -105,3 +105,21 @@ describe("one OpenRouter key per workload", () => {
     expect(stringData[OPENROUTER_SECRET_KEY.ingest]).toBe("or-ingest");
   });
 });
+
+describe("the key that creates one key per office", () => {
+  const holders = (tiers: Record<string, EnvVar[]>) =>
+    Object.keys(tiers).filter((tier) => tiers[tier].some((e) => e.name === "OPENROUTER_MANAGEMENT_KEY"));
+
+  it("reaches the frontend and its jobs alone, with the offices switched on", async () => {
+    const { tiers, stringData } = await load({ [key("openrouterManagementKey")]: "or-manage", [key("officeModelKeysFor")]: "org_a" }); // pragma: allowlist secret
+    expect(stringData.OPENROUTER_MANAGEMENT_KEY).toBe("or-manage");
+    expect(holders(tiers)).toEqual(["frontend", "bff-jobs"]);
+    expect(tiers.frontend.find((e) => e.name === "OFFICE_MODEL_KEYS_FOR")?.value).toBe("org_a");
+  });
+
+  it("is nowhere on a stack that has none", async () => {
+    const { tiers, stringData } = await load({});
+    expect(stringData).not.toHaveProperty("OPENROUTER_MANAGEMENT_KEY");
+    expect(holders(tiers)).toEqual([]);
+  });
+});
