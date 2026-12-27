@@ -9,7 +9,6 @@ import { computeNeeds } from './needs'
 import type { IntakeMode, Need } from './types'
 import { AT_SETUP_RECORDS } from './at-setup.fixtures'
 import { procedureDateOf } from '@/lib/project-profile/intake-stages/project-basis'
-import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 
 const AT = '2026-11-10T00:00:00.000Z'
 
