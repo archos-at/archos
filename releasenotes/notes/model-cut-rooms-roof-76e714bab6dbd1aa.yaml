@@ -1,0 +1,8 @@
+---
+# area: bim
+# date: 2026-12-27
+fixes:
+  - >
+    Rooms in a building model opened at a storey are no longer filled in black,
+    which happened with models such as those from Archicad. When ARCHOS judges
+    the roof, the roof now stays on the building instead of being cut away.

@@ -169,7 +169,7 @@ export async function searchPermitRequirements(
   { maxRecords = PERMIT_MAX_RECORDS, maxPerRecord = PERMIT_MAX_REQUIREMENTS_PER_RECORD } = {}
 ): Promise<FoundPermitRecord[]> {
   if (scopes.length === 0 || !question.trim()) return []
-  const embedded = await embedNote(question, { timeoutMs: 1500 })
+  const embedded = await embedNote(organizationId, question, { timeoutMs: 1500 })
   const relevance = embedded
     ? cosineSimilaritySql(permitRequirements.embedding, embedded.vector)
     : sql<number | null>`null::double precision`

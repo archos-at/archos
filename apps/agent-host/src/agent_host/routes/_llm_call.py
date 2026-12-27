@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 
 from agent.common import provider_limiter
+from agent.common.cost_tracking import record_completion_usage
 from agent.common.credential_resolution import ResolvedCredential
 from agent.common.credential_resolution import read_api_key_env
 from agent.common.credential_resolution import resolve_llm_credential
@@ -70,6 +71,10 @@ def llm_settings(
     return cred
 
 
+def usage_role(trace: str) -> str:
+    return trace.replace("-", "_").replace(".", "_")
+
+
 async def complete(
     cred: ResolvedCredential,
     payload: dict[str, Any],
@@ -95,6 +100,9 @@ async def complete(
             response.raise_for_status()
             data = response.json()
             generation.finish(data)
+            record_completion_usage(
+                data, role=usage_role(trace), requested_model=cred.model, is_byok=cred.source == "byok"
+            )
         content, finish_reason = message_content(data)
     except httpx.HTTPError as exc:
         logger.warning("%s: the model call failed: %s", trace, failure_message(exc))

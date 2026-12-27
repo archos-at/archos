@@ -261,7 +261,17 @@ async def test_a_provider_that_reports_usage_is_believed_over_the_estimate(monke
     await _reranker().rerank("Fluchtweg", [_chunk("a", "x" * 400)])
 
     event = tracker.events[0]
-    assert (event.prompt_tokens, event.cost_source) == (4242, "usage_field")
+    assert (event.prompt_tokens, event.cost_source, event.cost_usd) == (4242, "missing", 0.0)
+
+
+async def test_a_rerank_costs_what_the_provider_says_it_cost(monkeypatch, tracker) -> None:
+    usage = {"search_units": 1, "cost": 0.002}
+    _serve(monkeypatch, lambda request: _ok({"results": [{"index": 0, "relevance_score": 0.9}], "usage": usage}))
+
+    await _reranker().rerank("Fluchtweg", [_chunk("a", "x" * 400)])
+
+    event = tracker.events[0]
+    assert (event.cost_usd, event.cost_source) == (0.002, "usage_field")
 
 
 async def test_a_failed_rerank_is_charged_to_nobody(monkeypatch, tracker) -> None:

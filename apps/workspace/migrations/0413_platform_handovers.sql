@@ -1,4 +1,4 @@
--- 0412: a platform operator hands a confirmation over to their own agent (ADR-0237).
+-- 0413: a platform operator hands a confirmation over to their own agent (ADR-0237).
 --
 -- `platform_handovers`: one row per person and act they handed over. No row, which is
 -- everybody's start, keeps asking. Taking it back deletes the row; the audit log keeps both.

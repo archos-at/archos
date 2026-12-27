@@ -102,7 +102,7 @@ export async function createProjectMemoryItem(
   const exact = await findActiveDuplicate(values)
   if (exact) return mergeInto(exact, await findNamed())
 
-  const embedded = await embedNote(enrichForEmbedding(values.content, [values.kind]))
+  const embedded = await embedNote(values.organizationId, enrichForEmbedding(values.content, [values.kind]))
 
   const near =
     (await findSemanticNearMatch(values, embedded)) ?? (await findActiveNearMatch(values))

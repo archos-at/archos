@@ -50,7 +50,7 @@ export async function searchProjectDecisions(
   limit: number = CROSS_PROJECT_MAX_DECISIONS
 ): Promise<FoundDecision[]> {
   if (scopes.length === 0 || !question.trim()) return []
-  const embedded = await embedNote(question, { timeoutMs: 1500 })
+  const embedded = await embedNote(organizationId, question, { timeoutMs: 1500 })
   const relevance = embedded
     ? cosineSimilaritySql(projectMemory.embedding, embedded.vector)
     : sql<number | null>`null::double precision`

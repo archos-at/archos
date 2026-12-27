@@ -379,6 +379,18 @@ async def test_a_write_up_that_fails_or_goes_astray_on_both_models_leaves_the_pl
 
 
 @pytest.mark.asyncio
+async def test_a_write_up_nobody_uses_is_booked_all_the_same(app, provider):
+    _polish_on(provider)
+    provider.replies = [_ok(RAMBLING), _completion(""), _completion("")]
+
+    assert (await _post(app)).json()["polished"] is False
+
+    [batch] = provider.booked
+    assert batch["activity"] == "dictation"
+    assert [event["costUsd"] for event in batch["events"]][1:] == [0.0001, 0.0001]
+
+
+@pytest.mark.asyncio
 async def test_the_small_model_steps_in_at_once_when_the_fast_one_fails(app, provider):
     _polish_on(provider)
     provider.replies = [_ok(RAMBLING), httpx.Response(503, json={"error": "busy"}), _completion(POLISHED)]
@@ -402,7 +414,7 @@ async def test_a_slow_fast_model_is_overtaken_by_the_small_one(monkeypatch):
 
     async def small():
         started.append(1)
-        return polish.Polished(POLISHED, {}, "vendor/small", False)
+        return polish.Polished(POLISHED, "vendor/small")
 
     result = await asyncio.wait_for(polish.first_polished([fast, small]), timeout=2)
 

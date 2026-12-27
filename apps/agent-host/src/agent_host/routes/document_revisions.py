@@ -17,6 +17,7 @@ from pydantic import Field
 from pydantic import model_validator
 
 from agent.common import provider_limiter
+from agent.common.cost_tracking import record_completion_usage
 from agent.common.openrouter import limited_async_http_client
 from agent.knowledge import dismiss_document_revision_suggestion
 from agent.knowledge import get_available_documents_async
@@ -89,6 +90,9 @@ async def _request_change_summary(
             response.raise_for_status()
             data = response.json()
             generation.finish(data)
+            record_completion_usage(
+                data, role="change_summary", requested_model=cred.model, is_byok=cred.source == "byok"
+            )
         return parse_change_summary(data["choices"][0]["message"]["content"] or "")
     except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
         logger.warning("Change summary request failed: %s", type(exc).__name__)

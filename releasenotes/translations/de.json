@@ -5760,6 +5760,10 @@
     "de": "Bei einem Projekt in Österreich können Antworten jetzt angeben, welche Ausgabe der OIB-Richtlinien das jeweilige Land für verbindlich erklärt hat und seit wann: die Ausgabe 2019 in der Steiermark, in Vorarlberg und im Burgenland, die Ausgabe 2023 in den Ländern, die sie übernommen haben, sowie RL 6 in der Ausgabe 2025 in Wien und Tirol. Eine neuere Ausgabe, die ein Land nicht übernommen hat, wird in den Quellen nicht mehr als verbindlich, sondern als Orientierung gekennzeichnet."
   },
   {
+    "en": "For a project in Vienna, the answer to which edition of OIB-RL 6 is binding now names the section of the ordinance, § 1 WBTV 2023, and not only its gazette number.",
+    "de": "Bei einem Projekt in Wien nennt die Antwort darauf, welche Ausgabe der OIB-RL 6 derzeit verbindlich ist, nun den Paragraphen der Verordnung, § 1 WBTV 2023, und nicht nur deren Kundmachungsnummer."
+  },
+  {
     "en": "For a project outside Austria, or one whose site is not yet stated, the assistant no longer searches or presents Austrian law, OIB guidelines, the legal information system (RIS) or building classes as applying, and says what it does not cover or asks where the project is. Within Austria it no longer cites Vienna's laws for projects in other Länder.",
     "de": "Bei Projekten außerhalb Österreichs oder mit noch nicht angegebenem Standort sucht oder präsentiert der Assistent österreichisches Recht, OIB-Richtlinien, das Rechtsinformationssystem (RIS) oder Gebäudeklassen nicht mehr als anwendbar. Stattdessen gibt er an, was nicht abgedeckt ist, oder fragt nach dem Projektstandort. Innerhalb Österreichs zitiert er bei Projekten in anderen Bundesländern nicht mehr die Gesetze Wiens."
   },
@@ -8402,6 +8406,10 @@
   {
     "en": "Rings, the places an answer names, the region a source was read at and counted symbols are now drawn in one ink on the plan. A draft Anmerkung's pin is now the pin in your own colour, hollow, without the „+“.",
     "de": "Kreise, die in einer Antwort genannten Orte, der Bereich, in dem eine Quelle gelesen wurde, und gezählte Symbole werden im Plan jetzt in derselben Farbe dargestellt. Der Pin einer Entwurfs-Anmerkung ist jetzt hohl, in Ihrer eigenen Farbe und ohne „+“."
+  },
+  {
+    "en": "Rooms in a building model opened at a storey are no longer filled in black, which happened with models such as those from Archicad. When ARCHOS judges the roof, the roof now stays on the building instead of being cut away.",
+    "de": "Räume in einem Gebäudemodell werden beim Öffnen eines Geschosses nicht mehr schwarz ausgefüllt, wie es bei Modellen etwa aus Archicad der Fall war. Wenn ARCHOS das Dach beurteilt, bleibt es nun auf dem Gebäude, statt weggeschnitten zu werden."
   },
   {
     "en": "Rooms on a plan are found whole: a room closes across a window of any width, keeps the floor under its door swing, and its area is measured at the scale a dimension chain confirms, each figure read between its own ticks.",

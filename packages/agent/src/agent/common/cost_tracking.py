@@ -147,6 +147,7 @@ def extract_usage_event(response: Any) -> UsageEvent | None:
 class CostTracker(BaseCallbackHandler):
     raise_error = True
     run_inline = True
+    starts_folder_cards = True
 
     def __init__(
         self,

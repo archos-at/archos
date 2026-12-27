@@ -341,7 +341,7 @@ describe.skipIf(!url)('restricted project memory against live Postgres', () => {
         'Verträge und Personal: Bauleitung durch Frau M.': [0.9, 0.1, 0, 0],
         'payment terms': [1, 0, 0, 0],
       }
-      vi.mocked(embedNote).mockImplementation(async (text: string) => {
+      vi.mocked(embedNote).mockImplementation(async (_organizationId, text) => {
         const key = Object.keys(vectors).find((content) => text.includes(content))
         return key ? { vector: vectors[key], fingerprint: 'meaning' } : null
       })

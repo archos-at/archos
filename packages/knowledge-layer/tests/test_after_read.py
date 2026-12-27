@@ -10,6 +10,7 @@ import pytest
 from knowledge_layer import after_read
 from knowledge_layer.after_read import AfterRead
 
+from agent.common import cost_tracking
 from agent.common import decisions
 from agent.knowledge import learned_revisions
 from agent.knowledge.document_metadata_store import DocumentMetadataStore
@@ -155,3 +156,18 @@ def test_a_step_that_fails_reaches_hatchet_without_its_cause(rows, monkeypatch):
         after_read.after_read_step(step("judge"))
 
     assert raised.value.__cause__ is None and "Grundriss" not in str(raised.value)
+
+
+def test_what_a_step_asks_a_model_is_booked_as_ingest_of_its_office(monkeypatch):
+    posted: list[dict[str, Any]] = []
+    monkeypatch.setattr(cost_tracking, "_post_usage_events", posted.append)
+    monkeypatch.setattr(
+        after_read,
+        "run",
+        lambda _step: {"booked": cost_tracking.record_usage_event(model="m", role="summary", prompt_tokens=7)},
+    )
+
+    assert after_read.after_read_step(step("judge", organization_id="org_1"))["booked"] is True
+
+    [batch] = posted
+    assert (batch["organizationId"], batch["activity"]) == ("org_1", "ingest")
