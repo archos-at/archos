@@ -440,6 +440,16 @@ impl World {
         }
     }
 
+    async fn searchable_without_a_wait(&self, org: &str, id: Uuid) -> Fallible<()> {
+        self.until("the document is searchable", async || {
+            let document: Value = self.ask_as(org, Method::GET, &format!("/v1/documents/{id}")).send().await?.json().await?;
+            let state = document.get("state").and_then(Value::as_str);
+            assert_ne!(state, Some("waiting"), "another office's spent key held it back: {document}");
+            Ok(state == Some("searchable"))
+        })
+        .await
+    }
+
     async fn read(&self, org: &str, name: &str, media: &str, bytes: Vec<u8>) -> Fallible<Uuid> {
         self.read_in(org, &format!("proj_{}", Uuid::new_v4().simple()), name, media, bytes).await
     }
@@ -944,24 +954,38 @@ async fn flow_delivery_each_office_pays_on_the_key_held_for_it_and_a_spent_one_h
     let held = shown_since(0);
     assert!(all_on(&held, HELD_KEY) && held.iter().any(|(route, _, _)| route == "decisions"), "reading and embedding: {held:?}");
 
-    let otherwise_cut = Payload::try_from(json!({ "text": "Derselbe Absatz, wie ihn ein älterer Schnitt ließ." }))?;
-    let of_document = Filter::must([Condition::matches("document_id", document.to_string())]);
-    qdrant.set_payload(SetPayloadPointsBuilder::new(Collection::Office.alias(), otherwise_cut).points_selector(of_document).wait(true)).await?;
+    let outdated = async |document: Uuid| -> Fallible<()> {
+        let otherwise_cut = Payload::try_from(json!({ "text": "Derselbe Absatz, wie ihn ein älterer Schnitt ließ." }))?;
+        let of_document = Filter::must([Condition::matches("document_id", document.to_string())]);
+        qdrant.set_payload(SetPayloadPointsBuilder::new(Collection::Office.alias(), otherwise_cut).points_selector(of_document).wait(true)).await?;
+        let _: (Option<i32>,) = sqlx::query_as(OLDER_CUT).bind(document).fetch_one(&world.database).await?;
+        Ok(())
+    };
     let before = world.outside.asked().len();
-    let _: (Option<i32>,) = sqlx::query_as(OLDER_CUT).bind(document).fetch_one(&world.database).await?;
+    outdated(document).await?;
     world.until("the sweep embeds the office's document again", async || Ok(world.outside.asked().len() > before)).await?;
     assert!(all_on(&shown_since(before), HELD_KEY), "cut again on the office's key: {:?}", shown_since(before));
 
+    let read_before = world.read(SPENT_KEY_ORG, "Lageplan.pdf", "application/pdf", pdf()).await?;
+    world.settled(SPENT_KEY_ORG, read_before, "searchable").await?;
     world.outside.key_spent.store(true, Ordering::SeqCst);
     let spent = world.read(SPENT_KEY_ORG, "Baubeschreibung.pdf", "application/pdf", pdf()).await?;
     let waiting = world.settled(SPENT_KEY_ORG, spent, "waiting").await?;
     assert_eq!(waiting.get("reason"), Some(&json!("provider_refused_payment")), "{waiting}");
     assert!(world.outside.turned_away.load(Ordering::SeqCst) > 0);
 
+    let turned_away = world.outside.turned_away.load(Ordering::SeqCst);
+    outdated(read_before).await?;
+    world.until("the sweep tries the spent office's document", async || Ok(world.outside.turned_away.load(Ordering::SeqCst) > turned_away)).await?;
+    let before = world.outside.asked().len();
+    outdated(document).await?;
+    world.until("the sweep goes on with another office's document", async || Ok(world.outside.asked().len() > before)).await?;
+    assert!(all_on(&shown_since(before), HELD_KEY), "{:?}", shown_since(before));
+
     for (org, scope, key) in [(HELD_KEY_ORG, "proj_held", HELD_KEY), (ORG, "proj_shared", PLATFORM_KEY), (PLATFORM, BASE_CORPUS, PLATFORM_KEY)] {
         let before = world.outside.asked().len();
         let other = world.read_in(org, scope, "Statik.pdf", "application/pdf", pdf::of(&[(scope, 0)])).await?;
-        world.settled(org, other, "searchable").await?;
+        world.searchable_without_a_wait(org, other).await?;
         assert!(all_on(&shown_since(before), key), "{org} {scope}: {:?}", shown_since(before));
     }
 

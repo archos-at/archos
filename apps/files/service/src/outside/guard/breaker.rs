@@ -79,12 +79,6 @@ impl Breakers {
         alike.filter_map(|known| known.office.clone()).collect()
     }
 
-    pub(crate) fn offices_held_back(&self) -> Vec<Org> {
-        let now = Instant::now();
-        let open = self.open();
-        open.iter().filter(|(_, known)| known.until > now).filter_map(|(dependency, _)| dependency.office.clone()).collect()
-    }
-
     pub(crate) fn first_open<'a>(&self, dependencies: impl IntoIterator<Item = &'a Dependency>) -> Option<Waiting> {
         let now = Instant::now();
         let open = self.open();
@@ -201,13 +195,10 @@ mod tests {
         breakers.tripped(refused(KeyOwner::HeldForOffice, &spent));
         assert_eq!(breakers.first_open([&refused(KeyOwner::HeldForOffice, &spent)]), Some(Waiting::ProviderRefusedPayment));
         assert_eq!(breakers.first_open([&refused(KeyOwner::HeldForOffice, &other), &refused(KeyOwner::Deployment, &other)]), None);
-        assert_eq!(breakers.offices_held_back(), std::slice::from_ref(&spent));
         breakers.tripped(busy(KeyOwner::HeldForOffice, &spent));
         assert_eq!(breakers.first_open([&busy(KeyOwner::HeldForOffice, &other)]), Some(Waiting::ProviderBusy));
         assert_eq!(busy(KeyOwner::Office, &spent).office, Some(spent));
         assert_eq!(Dependency::of_a_call(Waiting::IndexUnreachable, KeyOwner::Office, &other), platform(Waiting::IndexUnreachable));
-        tokio::time::sleep(FIRST_PAUSE).await;
-        assert!(breakers.offices_held_back().is_empty(), "after its pause an office is tried again");
         Ok(())
     }
 

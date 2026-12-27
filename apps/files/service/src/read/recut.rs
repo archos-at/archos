@@ -1,13 +1,16 @@
 use crate::config::Patience;
-use crate::domain::{Document, Outcome};
+use crate::domain::{Document, Org, Outcome};
 use crate::observe::meters;
 use crate::read::attempt::{self, Hands};
 use crate::storage::db::{MOST_RECUT_ATTEMPTS, NotRecut, Recut};
+use std::collections::HashMap;
 use std::time::Duration;
 use tokio::sync::watch;
+use tokio::time::Instant;
 use tracing::{info, warn};
 
 const RESTS: Duration = Duration::from_secs(60);
+const SITS_OUT: Duration = Duration::from_secs(60 * 60);
 const BEATS_PER_LEASE: u32 = 3;
 
 #[derive(Debug, Clone)]
@@ -19,9 +22,11 @@ pub(crate) struct Sweep {
 
 impl Sweep {
     pub(crate) async fn run(self, mut stop: watch::Receiver<bool>) {
+        let mut sitting_out: HashMap<Org, Instant> = HashMap::new();
         while !*stop.borrow() {
             self.give_up_crashed().await;
-            let held_back = self.hands.breakers.offices_held_back();
+            sitting_out.retain(|_, until| *until > Instant::now());
+            let held_back: Vec<Org> = sitting_out.keys().cloned().collect();
             let leased = match self.hands.db.lease_outdated_cuts(1, self.lease, &held_back).await {
                 Ok(leased) => leased,
                 Err(error) => {
@@ -29,10 +34,11 @@ impl Sweep {
                     Vec::new()
                 }
             };
-            if let Some(document) = leased.first()
-                && !matches!(self.swept(document, stop.clone()).await, Recut::Later)
-            {
-                continue;
+            if let Some(document) = leased.first() {
+                if !matches!(self.swept(document, stop.clone()).await, Recut::Later) {
+                    continue;
+                }
+                sitting_out.insert(document.org.clone(), Instant::now() + self.patience.waited(SITS_OUT));
             }
             tokio::select! {
                 () = tokio::time::sleep(self.patience.waited(RESTS)) => {}

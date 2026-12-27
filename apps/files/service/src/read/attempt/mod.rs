@@ -144,6 +144,10 @@ async fn attempted(document: &Document, hands: &Hands) -> Outcome {
         Ok(keys) => keys,
         Err(outcome) => return outcome,
     };
+    if let Some(error) = keys.own_refused {
+        warn!(document = %document.id.0, %error, "the file waits, because it must not be read with another key than its office's");
+        return Outcome::Later(Waiting::KeyUnreachable);
+    }
     let owner = keys.reads_on();
     let hands = &hands.keyed(&keys);
     let needed = NEEDED_TO_READ.map(|waiting| Dependency::of_a_call(waiting, owner, &document.org));

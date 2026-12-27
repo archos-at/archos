@@ -31,6 +31,7 @@ pub(crate) struct OfficeKey {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct ModelKeys {
     pub(crate) own: Option<OfficeKey>,
+    pub(crate) own_refused: Option<Unfetched>,
     pub(crate) held_for_it: Option<Secret>,
 }
 
@@ -136,11 +137,6 @@ struct PlatformKey {
     api_key: String,
 }
 
-enum Trouble {
-    NoAnswer(&'static str),
-    Unusable(&'static str),
-}
-
 impl OfficeKeys {
     pub(crate) fn new(route: Url, token: Secret, reach: Reach) -> Result<Self, reqwest::Error> {
         let held = Cache::builder().max_capacity(MOST_HELD).time_to_live(STALE_FOR).build();
@@ -164,28 +160,27 @@ impl OfficeKeys {
                 let held_for = if keys == ModelKeys::default() { NONE_HELD } else { HELD };
                 Ok(Held { keys, fetched: now, ask_again: now + held_for })
             }
-            Err(Trouble::NoAnswer(said)) => {
-                let still_good = before.filter(|held| now < held.fetched + STALE_FOR).ok_or(Unfetched(said))?;
+            Err(said) => {
+                let still_good = before.filter(|held| held.keys.held_for_it.is_some() && now < held.fetched + STALE_FOR).ok_or(Unfetched(said))?;
                 warn!(organisation = org.as_str(), said, "the office's model keys could not be fetched again, and the ones fetched before are used");
                 Ok(Held { ask_again: (now + NONE_HELD).min(still_good.fetched + STALE_FOR), ..still_good })
             }
-            Err(Trouble::Unusable(said)) => Err(Unfetched(said)),
         }
     }
 
-    async fn asked(&self, org: &Org) -> Result<ModelKeys, Trouble> {
+    async fn asked(&self, org: &Org) -> Result<ModelKeys, &'static str> {
         let mut route = self.route.clone();
         route.query_pairs_mut().append_pair("organizationId", org.as_str());
         let asked = self.http.get(route).header(TOKEN, &self.token);
-        let answer = asked.send().await.map_err(|_| Trouble::NoAnswer("the web app did not answer"))?;
+        let answer = asked.send().await.map_err(|_| "the web app did not answer")?;
         if !answer.status().is_success() {
-            return Err(Trouble::NoAnswer("the web app refused"));
+            return Err("the web app refused");
         }
-        let body = answer.bytes().await.map_err(|_| Trouble::NoAnswer("the answer broke off"))?;
-        let misshapen = Trouble::NoAnswer("the answer is not of the expected shape");
+        let body = answer.bytes().await.map_err(|_| "the answer broke off")?;
+        let misshapen = "the answer is not of the expected shape";
         let Ok(answer) = serde_json::from_slice::<Answer>(&body) else { return Err(misshapen) };
         if answer.platform_key_unavailable {
-            return Err(Trouble::NoAnswer("the key held for the office could not be had"));
+            return Err("the key held for the office could not be had");
         }
         let held_for_it = match answer.platform_key {
             Some(key) if key.api_key.is_empty() => return Err(misshapen),
@@ -194,10 +189,11 @@ impl OfficeKeys {
         let own = answer.credential.filter(|credential| !credential.api_key.is_empty() && !credential.base_url.is_empty());
         if let Some(Err(refused)) = own.as_ref().map(|credential| self.reach.admitted(&credential.base_url)) {
             warn!(organisation = org.as_str(), %refused, "the office's own model key is not used: its base URL is not a public address");
-            return Err(Trouble::Unusable("the office's base URL is not a public address"));
+            let own_refused = Some(Unfetched("the office's base URL is not a public address"));
+            return Ok(ModelKeys { own: None, own_refused, held_for_it });
         }
         let own = own.map(|credential| OfficeKey { base_url: credential.base_url, key: Secret::from(credential.api_key) });
-        Ok(ModelKeys { own, held_for_it })
+        Ok(ModelKeys { own, own_refused: None, held_for_it })
     }
 }
 
@@ -218,6 +214,7 @@ mod tests {
     fn keys(own: Option<&str>, held_for_it: bool) -> ModelKeys {
         ModelKeys {
             own: own.map(|base_url| OfficeKey { base_url: base_url.to_owned(), key: Secret::from(OWN) }),
+            own_refused: None,
             held_for_it: held_for_it.then(|| Secret::from(HELD_FOR_IT)),
         }
     }
@@ -351,11 +348,22 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_office_last_known_without_a_key_of_ours_is_not_read_on_the_shared_one_once_the_web_app_refuses() -> Fallible {
+        let (keys_of, _) = web_app(|nth| if nth == 1 { answer(None, None) } else { Err(StatusCode::SERVICE_UNAVAILABLE) }).await?;
+        let org = Org::parse("org_1")?;
+        assert_eq!(keys_of.of(&org).await, Ok(ModelKeys::default()));
+        later(NONE_HELD).await;
+        assert_eq!(keys_of.of(&org).await, Err(Unfetched("the web app refused")));
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn a_key_whose_base_url_is_not_a_public_address_is_refused_and_never_read_as_no_key() -> Fallible {
         let org = Org::parse("org_1")?;
         for private in ["https://169.254.169.254/v1", "https://10.0.0.5/v1", "https://frontend:3000/v1", "http://gateway.example/v1"] {
             let (keys_of, _) = web_app(move |_| answer(Some(private), Some(HELD_FOR_IT))).await?;
-            assert_eq!(keys_of.of(&org).await, Err(Unfetched("the office's base URL is not a public address")), "{private}");
+            let own_refused = Some(Unfetched("the office's base URL is not a public address"));
+            assert_eq!(keys_of.of(&org).await, Ok(ModelKeys { own_refused, ..keys(None, true) }), "{private}");
         }
         Ok(())
     }
