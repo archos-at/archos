@@ -212,6 +212,7 @@ export const docs: typeof en.helpPages.features.docs = {
       'Zeichnen Sie und wählen Sie [[files.preview.drawings.done]].',
       'Sobald etwas gezeichnet ist, blendet der Schalter [[files.preview.drawings.label]] rechts oben am Plan es aus und ein.',
       'Der Pfeil daneben legt die Zeichnungen älterer Fassungen blass über den Plan.',
+      'Unter ⋯ gibt es den Plan auch als PDF: [[files.preview.drawings.pdf]].',
     ],
     ask: 'Zeichne den Fluchtweg in diesen Grundriss ein.',
   },

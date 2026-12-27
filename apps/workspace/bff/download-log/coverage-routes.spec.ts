@@ -70,6 +70,7 @@ const ROUTES: Record<string, RouteDisposition> = {
   'documents/[id]/annotations/export/route.ts': {
     exempt: 'renders the document’s Anmerkungen and their threads as a Protokoll; none of the document’s bytes, and the audit event document.annotations.exported records it.',
   },
+  'documents/[id]/drawings/pdf/route.ts': { via: 'exportPlanDrawings' },
   'documents/[id]/rooms/export/route.ts': {
     exempt: 'renders the rooms read on a plan as an Excel room list (numbers, names, areas, printed stamps); none of the document’s bytes, and the audit event document.rooms.exported records it.',
   },

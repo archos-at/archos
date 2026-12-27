@@ -89,6 +89,7 @@ export const documentRead = mergeOperations({
     rooms: '`rooms` the rooms read on each page of a PDF drawing’s current version, with outline, area and how it was measured.',
     'rooms-export': '`rooms-export` those rooms as an Excel room list.',
     drawings: '`drawings` what people and the agent drew over a plan, on the current version or an older one.',
+    'drawings-pdf': '`drawings-pdf` the plan as a PDF with those drawings in it.',
   },
   discriminator: 'how',
   variants: routesNamed(ROUTES, MERGED_ROUTES['document-read']),

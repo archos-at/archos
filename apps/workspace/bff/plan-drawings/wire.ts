@@ -34,6 +34,30 @@ export const listDrawingsQuerySchema = z
   .strict()
 export type ListDrawingsQuery = z.infer<typeof listDrawingsQuerySchema>
 
+const MAX_OLDER_PRINTED = 20
+
+export const drawingsPdfQuerySchema = z
+  .object({
+    versionId: z.uuid().optional().describe('The version to print; default the current one.'),
+    older: z
+      .string()
+      .max(37 * MAX_OLDER_PRINTED)
+      .transform((ids) => ids.split(',').filter(Boolean))
+      .pipe(z.array(z.uuid()))
+      .optional()
+      .describe('`versionId`s of `versions`, by commas: their drawings are added faded and named.'),
+  })
+  .strict()
+export type DrawingsPdfQuery = z.infer<typeof drawingsPdfQuerySchema>
+
+export const drawingsPdfPath = (documentId: string, older: Iterable<string>): string => {
+  const ids = [...older].join(',')
+  return `/api/documents/${encodeURIComponent(documentId)}/drawings/pdf${ids ? `?${new URLSearchParams({ older: ids })}` : ''}`
+}
+
+export const PDF_REFUSALS = ['no-drawings', 'protected', 'unreadable', 'too-large'] as const
+export type PdfRefusal = (typeof PDF_REFUSALS)[number]
+
 export const drawingViewSchema = z.object({
   id: z.string(),
   versionId: z.string(),

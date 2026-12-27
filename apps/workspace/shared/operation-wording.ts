@@ -319,6 +319,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'plan-drawing-copy': { step: 'drawing', phrase: 'drawingsCopy', card: 'operation_proposal' },
   'plan-drawing-delete': { step: 'drawing', phrase: 'drawingRemove', card: 'operation_proposal', destructive: true },
   'plan-drawing-draw': { step: 'drawing', phrase: 'planDraw', card: null },
+  'plan-drawing-pdf': { step: 'drawing', phrase: 'drawingsPdf', card: null },
   'plan-drawing-list': { step: 'drawing', phrase: 'drawingsRead', card: null },
   'project-annotation-list': { step: 'annotations', phrase: 'annotationsRead', card: null },
   'project-annotations-export': { step: 'annotations', phrase: 'annotationsExport', card: null },

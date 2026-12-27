@@ -1,7 +1,7 @@
 'use client'
 
-import { useMemo } from 'react'
-import { Search } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { FileDown, Search } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -11,6 +11,7 @@ import type { PageShelfFacts } from '@/lib/pages/shelf-facts-wire'
 import { hrefOfDocument } from '../../pages/lib/page-place'
 import { useDocumentActionMenu, type DocumentActionKind, type DocumentActionMenu, type PageMenuHost } from '../document-actions'
 import { exportMenuFor } from '../review/review-export-menu'
+import { downloadDrawingsPdf, hasPrintableDrawings } from '../../plan-drawings/drawings-pdf'
 import type { DocumentViewState } from './use-document-view-state'
 
 const ONLY_DUPLICATE: readonly DocumentActionKind[] = ['duplicate']
@@ -31,6 +32,15 @@ export function useFileMenu(state: DocumentViewState, roundEntries: readonly Act
   const search: ActionMenuEntry[] = state.searchable
     ? [{ type: 'item', id: 'search', label: t('preview.view.search'), icon: Search, onSelect: state.askSearch, movesFocus: true, testId: 'document-view-search', attr: 'document-view-search' }]
     : []
+  const [isPrinting, setIsPrinting] = useState(false)
+  const print = async (): Promise<void> => {
+    setIsPrinting(true)
+    await downloadDrawingsPdf(state.drawings, state.actions.name, t)
+    setIsPrinting(false)
+  }
+  const drawings: ActionMenuEntry[] = hasPrintableDrawings(state.drawings)
+    ? [{ type: 'item', id: 'drawingsPdf', label: t('preview.drawings.pdf'), icon: FileDown, disabled: isPrinting, onSelect: () => void print(), testId: 'plan-drawings-pdf', attr: 'plan-drawings-pdf' }]
+    : []
   return useDocumentActionMenu({
     document: file,
     scope: state.scope,
@@ -41,6 +51,7 @@ export function useFileMenu(state: DocumentViewState, roundEntries: readonly Act
     canManage: state.canManage,
     linkable: state.pageHref !== null,
     href: state.pageHref,
+    downloadEntries: drawings,
     extraEntries: [...search, ...(protocol ? [{ type: 'submenu' as const, id: 'protocol', menu: protocol }] : []), ...roundEntries],
     onRenamed: state.onRenamed,
     onDeleted: state.handleDeleted,
