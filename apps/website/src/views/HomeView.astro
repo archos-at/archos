@@ -1,6 +1,5 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import BrandSymbol from '../components/BrandSymbol.astro';
 import Button from '../components/Button.astro';
 import CheckFlow from '../components/CheckFlow.astro';
 import DuoCards, { type DuoItem } from '../components/DuoCards.astro';
@@ -119,7 +118,6 @@ const founders = c.founders.people.map((person, i) => ({ ...person, portrait: fo
   </section>
 
   <section class="ui-container page-section">
-    <BrandSymbol class="home-symbol" />
     <SectionIntro layout="split" title={c.assistants.title} text={c.assistants.text}>
       <TextLink href={localePath('assistants', locale)} arrow cta="home_assistants" ctaLabel="assistants">{c.assistants.link}</TextLink>
     </SectionIntro>
@@ -170,7 +168,6 @@ const founders = c.founders.people.map((person, i) => ({ ...person, portrait: fo
 </BaseLayout>
 
 <style>
-  :global(.home-symbol) { display: block; width: 44px; margin-bottom: var(--space-6); }
   :global(.home-raised) { width: 100%; max-width: 520px; }
   .home-built-picture { margin-block: var(--space-8) var(--space-16); }
   .home-frontier { display: grid; gap: var(--space-12); }
