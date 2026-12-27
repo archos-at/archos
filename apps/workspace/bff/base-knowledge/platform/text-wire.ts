@@ -37,6 +37,7 @@ export interface AttachedTextView {
   pages: number | null
   sourceId: string | null
   sourceOrigin: 'built_in' | 'released' | 'draft' | null
+  sourceRevisionId: string | null
   countsAsFetched: boolean
   url: string | null
   attachedBy: string | null

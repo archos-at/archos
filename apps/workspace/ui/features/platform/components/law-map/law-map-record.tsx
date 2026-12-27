@@ -235,7 +235,7 @@ export function RecordBody({ revision, name }: { revision: RevisionView; name: (
   return (
     <div className="flex flex-col gap-3" data-testid={`record-${revision.recordId}`}>
       {words}
-      <AgentApproval approval={revision.agentApproval} />
+      <AgentApproval revision={revision} />
       <TechnicalDetails revision={revision} />
     </div>
   )

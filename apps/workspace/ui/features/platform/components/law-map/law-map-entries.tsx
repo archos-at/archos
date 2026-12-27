@@ -8,40 +8,9 @@ import { platformCopy } from '@/i18n/namespaces/platform'
 import type { LawMap } from '@/lib/base-knowledge/platform/law-map'
 import type { ReviewUnit } from '@/lib/base-knowledge/platform/law-map-review'
 import type { CaptureView, RevisionView } from '@/lib/base-knowledge/platform/wire'
+import { fieldLabel, rank } from './claim-fields'
 import { claimWord } from './claim-words'
 import { AgentApproval, SourceQuote } from './law-map-atoms'
-
-const FIELDS = [
-  'name',
-  'title',
-  'kind',
-  'identifiers',
-  'label',
-  'issuer',
-  'competenceTerritoryIds',
-  'seatTerritoryId',
-  'functionCodes',
-  'territoryIds',
-  'addressees',
-  'parents',
-  'issuedOn',
-  'inForceFrom',
-  'inForceTo',
-  'validFrom',
-  'validTo',
-  'workId',
-  'editionId',
-  'form',
-  'language',
-  'licenceClass',
-  'corpusFile',
-  'aliases',
-] as const
-
-const rank = (path: string): number => {
-  const at = (FIELDS as readonly string[]).indexOf(path)
-  return at < 0 ? FIELDS.length : at
-}
 
 const HIDDEN = new Set(['relationType', 'mode', 'fromType', 'toType', 'fromId'])
 
@@ -84,7 +53,7 @@ function Binding({ revision, map }: { revision: RevisionView; map: LawMap }): JS
       </span>
       <span className="text-muted-foreground tabular-nums">{[valueText(from, map), to ? valueText(to, map) : null].filter(Boolean).join(' – ')}</span>
       <div className="col-span-full empty:hidden">
-        <AgentApproval approval={revision.agentApproval} />
+        <AgentApproval revision={revision} />
       </div>
     </li>
   )
@@ -121,7 +90,7 @@ function Record({ revision, map }: { revision: RevisionView; map: LawMap }): JSX
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
         {claims.map((claim) => (
           <div key={claim.path} className="contents">
-            <dt className="text-muted-foreground">{rank(claim.path) < FIELDS.length ? t(`fields.${claim.path}`) : claim.path}</dt>
+            <dt className="text-muted-foreground">{fieldLabel(t, claim.path)}</dt>
             <dd className="break-words">
               {claimWord(tPlatform, claim.path, claim.value) ?? valueText(claim.value, map)}
               {claim.decision === 'rejected' || claim.decision === 'edited' ? <span className="text-destructive"> · {t('claimRejected')}</span> : null}
@@ -130,7 +99,7 @@ function Record({ revision, map }: { revision: RevisionView; map: LawMap }): JSX
         ))}
       </dl>
       {revision.citations.length === 0 ? <p className="text-warning text-xs">{t('noSource')}</p> : null}
-      <AgentApproval approval={revision.agentApproval} />
+      <AgentApproval revision={revision} />
     </li>
   )
 }

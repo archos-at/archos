@@ -1024,9 +1024,9 @@ export const platform = {
         },
         knowledge_approve: {
           title: 'Check sources and approve country law',
-          hint: 'Only what the platform itself finds again on the official page. Everything else stays open and waits for you.',
+          hint: 'Only what the platform finds again on the official page and a second model reads without a doubt. Everything else stays open and waits for you.',
           confirm:
-            'Your agent can then approve legal content without {productName} asking you first. The platform checks that the quote stands word for word on the official page, not that the entry reads it correctly: no person reads that any more. If publishing is handed over too, it reaches all offices without you. Every entry shows that an agent approved it and what it was compared with.',
+            'Your agent can then approve legal content without {productName} asking you first. The platform checks that the quote stands word for word on the official page, and a second model reads whether the entry follows from it. If it has a doubt, you decide. No person reads it any more, and the second model can be wrong too. If publishing is handed over too, it reaches all offices without you. Every entry shows that an agent approved it and what it was compared with.',
         },
       },
       always: {

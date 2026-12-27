@@ -1,11 +1,13 @@
 import 'server-only'
 import { ApiError } from '@/lib/api/errors'
+import type { CitedPassage } from '@/lib/db/schema/knowledge-records'
 import type { Tx } from '../store/repository'
 import { CaptureFetchError, type ConfiguredSource, type FetchedPage, fetchSourcePage } from './capture-fetch'
 import { type ComparableCapture, comparableCapturesOf } from './captures'
-import { type Comparison, comparisonsOf, insertComparisons } from './comparison-store'
+import { type Comparison, comparisonsOf, insertComparisons, revisionsUncompared, sourcesStanding } from './comparison-store'
 import { configuredSource } from './onboarding'
-import { quoteFound } from './quote'
+import { passageAround } from './passages'
+import { MIN_STATEMENT_WORDS, quoteFound, quotesCarryAStatement } from './quote'
 import { builtInSources } from './source-checks'
 import { activeSources } from './sources'
 import { newestPerRecord, platformTransaction, type RequestRevision, requestRevisions } from './store'
@@ -37,6 +39,7 @@ interface Proposed {
 
 interface OfficialPage {
   sourceId: string
+  sourceRevisionId: string | null
   url: string
   sha256: string
   text: string | null
@@ -62,18 +65,20 @@ export function refuseUnconfirmed(unconfirmed: readonly Unconfirmed[]): never {
 
 const pageOfCapture = (capture: ComparableCapture): OfficialPage | null =>
   capture.countsAsFetched && capture.sourceId
-    ? { sourceId: capture.sourceId, url: capture.finalUrl ?? capture.url, sha256: capture.sha256, text: capture.text, fetchedAt: capture.retrievedAt.toISOString() }
+    ? { sourceId: capture.sourceId, sourceRevisionId: capture.sourceRevisionId, url: capture.finalUrl ?? capture.url, sha256: capture.sha256, text: capture.text, fetchedAt: capture.retrievedAt.toISOString() }
     : null
 
 function pageOfText(text: AttachedTextView): OfficialPage | null {
   if (!text.countsAsFetched || !text.sourceId || !text.url || !text.sha256 || !text.attachedAt) return null
-  return { sourceId: text.sourceId, url: text.url, sha256: text.sha256, text: null, fetchedAt: text.attachedAt }
+  return { sourceId: text.sourceId, sourceRevisionId: text.sourceRevisionId, url: text.url, sha256: text.sha256, text: null, fetchedAt: text.attachedAt }
 }
 
-const comparisonWith = (page: OfficialPage, revisionId: string, captureId: string | null): Comparison => ({
+const comparisonWith = (page: OfficialPage, revisionId: string, captureId: string | null, passages: CitedPassage[]): Comparison => ({
+  passages,
   revisionId,
   captureId,
   sourceId: page.sourceId,
+  sourceRevisionId: page.sourceRevisionId,
   url: page.url,
   sha256: page.sha256,
   comparedAt: page.fetchedAt,
@@ -103,6 +108,9 @@ function compareRecord({ revision, captures, text }: Proposed, reached: Readonly
   if (revision.type === 'source') refuse(null, 'registers a source; which source counts as official is a person’s decision.')
   const citations = revision.provenance.citations ?? []
   if (citations.length === 0) refuse(null, 'cites no page.')
+  else if (!quotesCarryAStatement(citations.map((citation) => citation.quote ?? ''))) {
+    refuse(citations[0]?.url ?? null, `quotes fewer than ${MIN_STATEMENT_WORDS} words at a time, too little to carry what it says.`)
+  }
   for (const citation of citations) {
     const capture = captures.get(citation.captureId?.toLowerCase() ?? '')
     if (!capture || !citation.quote) {
@@ -115,9 +123,13 @@ function compareRecord({ revision, captures, text }: Proposed, reached: Readonly
       continue
     }
     officialPages.push(page)
-    if (page.text === null) refuse(page.url, 'answers no text the quote could be found in.')
-    else if (!quoteFound(citation.quote, page.text)) refuse(page.url, 'does not hold the quoted words.')
-    else comparisons.set(capture.id, comparisonWith(page, revisionId, capture.id))
+    if (page.text === null) {
+      refuse(page.url, 'answers no text the quote could be found in.')
+      continue
+    }
+    const around = quoteFound(citation.quote, page.text) ? passageAround(citation.quote, page.text) : null
+    if (around === null) refuse(page.url, 'does not hold the quoted words.')
+    else comparisons.set(capture.id, comparisonWith(page, revisionId, capture.id, [...(comparisons.get(capture.id)?.passages ?? []), { quote: citation.quote, around }]))
   }
 
   if (text) {
@@ -125,7 +137,7 @@ function compareRecord({ revision, captures, text }: Proposed, reached: Readonly
     const fetched = text.url ? reached.get(text.url) : undefined
     const candidates = [...(own ? [own] : []), ...(fetched && !('failure' in fetched) ? [fetched] : []), ...officialPages]
     const same = candidates.find((page) => page.sha256 === text.sha256)
-    if (same) comparisons.set('text', comparisonWith(same, revisionId, null))
+    if (same) comparisons.set('text', comparisonWith(same, revisionId, null, []))
     else refuse(text.url, `keeps a text (${text.corpusFile}) whose bytes are at no official address it names.`)
   }
   return { comparisons: [...comparisons.values()], unconfirmed }
@@ -138,20 +150,21 @@ function compareAll(proposed: readonly Proposed[], reached: ReadonlyMap<string, 
 
 interface OfficialSource {
   sourceId: string
+  sourceRevisionId: string | null
   hosts: readonly string[]
   configured: ConfiguredSource | undefined
 }
 
-/** Built into the product, or released by a person: a source still in a draft proves nothing. */
+/** Built into the product, or released and still standing: a draft, or a release whose second review is due, proves nothing. */
 async function officialSources(): Promise<OfficialSource[]> {
   const [released, builtIn] = await Promise.all([
     platformTransaction(async (tx) => {
-      const sources = await activeSources(tx)
-      return Promise.all(sources.map(async (source) => ({ sourceId: source.key, hosts: source.hosts, configured: await configuredSource(tx, source) })))
+      const sources = await sourcesStanding(tx, await activeSources(tx))
+      return Promise.all(sources.map(async (source) => ({ sourceId: source.key, sourceRevisionId: source.revisionId, hosts: source.hosts, configured: await configuredSource(tx, source) })))
     }),
     builtInSources(),
   ])
-  return [...released, ...builtIn.map((source) => ({ sourceId: source.sourceKey, hosts: source.hosts, configured: undefined }))]
+  return [...released, ...builtIn.map((source) => ({ sourceId: source.sourceKey, sourceRevisionId: null, hosts: source.hosts, configured: undefined }))]
 }
 
 function hostOf(url: string): string | null {
@@ -174,7 +187,7 @@ async function fetchAgain(url: string, sources: readonly OfficialSource[]): Prom
     if (error instanceof CaptureFetchError) return { failure: `could not be fetched again: ${error.message}` }
     throw error
   }
-  return { sourceId: source.sourceId, url: page.finalUrl, sha256: page.sha256, text: page.text, fetchedAt: page.retrievedAt }
+  return { sourceId: source.sourceId, sourceRevisionId: source.sourceRevisionId, url: page.finalUrl, sha256: page.sha256, text: page.text, fetchedAt: page.retrievedAt }
 }
 
 async function fetchAllAgain(urls: readonly string[]): Promise<Map<string, Reached>> {
@@ -220,4 +233,11 @@ export async function requireAllCompared(tx: Tx, requestId: string, by: string):
   )
   if (unconfirmed.length > 0) refuseUnconfirmed(unconfirmed)
   await insertComparisons(tx, requestId, by, comparisons)
+  const withdrawn = await revisionsUncompared(tx, proposed.map(({ revision }) => revision.revisionId))
+  refuseWithdrawn(proposed.filter(({ revision }) => withdrawn.has(revision.revisionId)))
+}
+
+function refuseWithdrawn(withdrawn: readonly Proposed[]): void {
+  if (withdrawn.length === 0) return
+  refuseUnconfirmed(withdrawn.map(({ revision }) => ({ recordId: revision.recordId, url: null, detail: 'was compared with a source that no longer counts as official.' })))
 }

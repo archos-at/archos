@@ -139,6 +139,13 @@ tasks:
     cmds:
       - '../../.venv/bin/python -I ../../evals/root_sort_eval.py {{.CLI_ARGS}}'
 
+  be:eval:source-reading:
+    desc: 'Second-reader eval — how many wrong law entries the reader catches and how many released ones it blocks (NEEDS OPENROUTER_API_KEY; no backend). Usage: task be:eval:source-reading -- --each 20'
+    dir: '{{.ROOT_DIR}}/apps/workspace'
+    cmds:
+      - 'mkdir -p ../../tmp && bun scripts/source-reading-cases.ts > ../../tmp/source-reading-cases.json'
+      - 'cd ../agent-host && ../../.venv/bin/python -I ../../evals/source_reading_eval.py ../../tmp/source-reading-cases.json {{.CLI_ARGS}}'
+
   be:eval:decisions:vision:
     desc: 'Decision-model eval for page images — Jev 1.14 reads a drawing page: kind, view, title block and drawing boxes on the fixture drawings (NEEDS OPENROUTER_API_KEY; no backend)'
     cmds:

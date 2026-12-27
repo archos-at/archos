@@ -45,7 +45,7 @@ describe('HandoverCard', () => {
     render(<HandoverCard />)
 
     await userEvent.click(await screen.findByRole('switch', { name: 'Check sources and approve country law' }))
-    expect(await screen.findByText(/no person reads that any more/)).toBeInTheDocument()
+    expect(await screen.findByText(/No person reads it any more/)).toBeInTheDocument()
     expect(writes()).toHaveLength(0)
   })
 

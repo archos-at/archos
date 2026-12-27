@@ -21,7 +21,7 @@ import type {
   SecondReviewState,
   TerritoryKind,
 } from '@/lib/base-knowledge/wire/vocab'
-import type { FetchSourceOrigin } from './knowledge-records'
+import type { CitedPassage, FetchSourceOrigin, ReaderDoubt } from './knowledge-records'
 
 export interface TerritoryParent {
   id: string
@@ -166,11 +166,25 @@ export const knowledgeSourceComparisons = pgTable('knowledge_source_comparisons'
   revisionId: uuid('revision_id').notNull(),
   captureId: uuid('capture_id'),
   sourceId: text('source_id').notNull(),
+  sourceRevisionId: uuid('source_revision_id'),
   url: text('url').notNull(),
   sha256: text('sha256').notNull(),
+  passages: jsonb('passages').$type<CitedPassage[]>().notNull(),
   comparedAt: timestamp('compared_at', { withTimezone: true }).notNull(),
   createdBy: text('created_by').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const knowledgeSourceReadings = pgTable('knowledge_source_readings', {
+  revisionId: uuid('revision_id').primaryKey(),
+  changeRequestId: uuid('change_request_id').notNull(),
+  contentSha256: text('content_sha256').notNull(),
+  verdict: text('verdict').$type<'follows' | 'doubt'>().notNull(),
+  doubts: jsonb('doubts').$type<ReaderDoubt[]>().notNull(),
+  model: text('model').notNull(),
+  traceId: text('trace_id'),
+  createdBy: text('created_by').notNull(),
+  readAt: timestamp('read_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
 export const knowledgeReleaseMoves = pgTable('knowledge_release_moves', {

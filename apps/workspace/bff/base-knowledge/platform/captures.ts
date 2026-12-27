@@ -108,6 +108,7 @@ export async function capturesOf(tx: Tx, changeRequestId: string, ids: readonly 
 export interface ComparableCapture {
   id: string
   sourceId: string | null
+  sourceRevisionId: string | null
   url: string
   finalUrl: string | null
   sha256: string
@@ -123,6 +124,7 @@ export async function comparableCapturesOf(tx: Tx, changeRequestId: string, ids:
     .select({
       id: knowledgeCitationCaptures.id,
       sourceId: knowledgeCitationCaptures.sourceId,
+      sourceRevisionId: knowledgeCitationCaptures.sourceRevisionId,
       url: knowledgeCitationCaptures.url,
       finalUrl: knowledgeCitationCaptures.finalUrl,
       sha256: knowledgeCitationCaptures.sha256,

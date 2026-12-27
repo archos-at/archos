@@ -1,0 +1,36 @@
+import type { KnowledgeRecordType } from '@/lib/base-knowledge/wire/vocab'
+import type { PagePassage } from './comparison-store'
+import { nameOf, type RecordBody, stringsIn } from './record-names'
+
+/** Our own filing of a text; no official page states it. */
+const SET_BY_THE_OFFICE: Partial<Record<KnowledgeRecordType, readonly string[]>> = {
+  manifestation: ['corpusFile', 'form', 'language', 'licenceClass'],
+  work: ['connectsBy'],
+}
+
+export interface ProposedEntry {
+  recordId: string
+  type: KnowledgeRecordType
+  claims: readonly { path: string; value: unknown }[]
+}
+
+const says = (value: unknown): boolean =>
+  value !== null && value !== undefined && value !== '' && !(typeof value === 'object' && Object.keys(value).length === 0)
+
+/** All the second reader sees: the entry, what its ids stand for, and the text of its sources. Nothing of who wrote it. */
+export function readerInput(entry: ProposedEntry, passages: readonly PagePassage[], bodies: ReadonlyMap<string, RecordBody>) {
+  const claims = Object.fromEntries(entry.claims.filter((claim) => says(claim.value)).map((claim) => [claim.path, claim.value]))
+  const ids = [...new Set(stringsIn(claims))].sort()
+  return {
+    entry: {
+      type: entry.type,
+      id: entry.recordId,
+      claims,
+      names: Object.fromEntries(ids.flatMap((id) => (nameOf(id, bodies) ? [[id, nameOf(id, bodies)!]] : []))),
+      set_by_the_office: (SET_BY_THE_OFFICE[entry.type] ?? []).filter((path) => path in claims),
+    },
+    sources: passages.map(({ url, quote, around }) => ({ url, quote, around })),
+  }
+}
+
+export type ReaderInput = ReturnType<typeof readerInput>

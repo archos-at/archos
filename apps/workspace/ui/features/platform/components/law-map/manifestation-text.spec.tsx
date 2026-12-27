@@ -21,6 +21,7 @@ const TEXT: AttachedTextView = {
   pages: 12,
   sourceId: 'xa-guides',
   sourceOrigin: 'released',
+  sourceRevisionId: null,
   countsAsFetched: true,
   url: 'https://guides.example.org/files/guide-1-2020.pdf',
   attachedBy: 'u',

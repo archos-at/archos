@@ -421,7 +421,7 @@ export const platformKnowledgeOperations = [
       'rejected; `sourceChecked` when you checked the cited capture, or the manifestation’s text, against its source, which ' +
       'an operator-supplied capture and a text nobody fetched (uploaded, or only named) need before approval; a verdict ' +
       'that sets it is the person’s own and is asked of them, unless they handed it over (Platform → Agents): then the platform ' +
-      'fetches each page again from an official source, looks for the quote itself and refuses (409 SOURCE_NOT_CONFIRMED) what it does not find. A verdict is ' +
+      'fetches each page it has not fetched itself yet again from an official source, looks for the quote in what it fetched and refuses (409 SOURCE_NOT_CONFIRMED) what it does not find. A verdict is ' +
       'not an approval and changes nothing offices read. Refused (409) for anyone who wrote a revision in the ' +
       'request, except on a deployment set to one operator alone (dev): there the author records verdicts, ' +
       '`sourceChecked` included, on their own request. A verdict sent without the person’s confirmation is recorded as ' +
@@ -456,7 +456,7 @@ export const platformKnowledgeOperations = [
       'request is not published further; rejecting it again withdraws its preview, and a published one is rolled back ' +
       '(platform-knowledge-rollback), each a separate decision. When the person handed approvals over (Platform → Agents), approving as domain expert runs without ' +
       'asking: always with an `override` reason, recorded as `handed_over` and `single`, and only when the platform matched every record with an official ' +
-      'source (409 SOURCE_NOT_CONFIRMED names the rest; a record that registers a source always goes to the person). Answers `secondReviewDue`, the roles still owed. Audited.',
+      'source (409 SOURCE_NOT_CONFIRMED names the rest; a record that registers a source always goes to the person) and a second model, which sees only the entry and its source text, doubted none (409 READER_IN_DOUBT; READING_GOES_ON: send it again). Answers `secondReviewDue`, the roles still owed. Audited.',
     method: 'POST',
     path: '/api/platform/knowledge/change-requests/[changeRequestId]/decision',
     params: requestParams,

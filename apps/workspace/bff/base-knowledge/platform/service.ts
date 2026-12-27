@@ -20,6 +20,7 @@ import { audit, auditOfDecision, decideInTransaction, SECOND_REVIEW_STATUSES, ty
 import { readOrganizationPlacements } from './organization-countries'
 import { requestSourceChecks, requestTextProblems, runKit, validateRequest } from './onboarding'
 import { insertComparisons } from './comparison-store'
+import { readBeforeApproval } from './second-read'
 import { compareWithOfficialSources } from './source-comparison'
 import { checksOutsideKit } from './text-checks'
 import { pinnedTexts } from './text-store'
@@ -152,6 +153,11 @@ export async function submitPlatformChangeRequest(session: UserSession | null, r
   return { status: 'submitted' }
 }
 
+async function leaveSecondReviewToThePerson(requestId: string, what: string): Promise<void> {
+  const request = await findChangeRequest(requestId)
+  if (request?.secondReview === 'due' && SECOND_REVIEW_STATUSES.includes(request.status)) throw new PersonDecisionRequiredError(what)
+}
+
 const SOURCE_CHECK = 'Marking a cited source as checked'
 
 export async function reviewPlatformChangeRequest(
@@ -162,6 +168,7 @@ export async function reviewPlatformChangeRequest(
   const person = await requirePlatform(session, PLATFORM_PERMISSIONS.knowledgeReview)
   const checked = new Set(decisions.filter((decision) => decision.sourceChecked).map((decision) => decision.revisionId))
   const checkedBy = checked.size > 0 ? requireDecisionOrHandover(SOURCE_CHECK) : null
+  if (checkedBy === 'handed_over') await leaveSecondReviewToThePerson(requestId, SOURCE_CHECK)
   const comparisons = checkedBy === 'handed_over' ? await compareWithOfficialSources(requestId, checked) : []
   await platformTransaction(async (tx) => {
     const request = await lockChangeRequest(tx, requestId)
@@ -196,6 +203,7 @@ export async function decidePlatformChangeRequest(
   const verb = body.override ? 'Approving a change request alone, without a second person' : `${body.decision === 'approve' ? 'Approving' : 'Rejecting'} a change request`
   const mayBeHandedOver = body.decision === 'approve' && role === 'domain_expert'
   const decisionSource = mayBeHandedOver ? requireDecisionOrHandover(verb) : requirePersonDecision(verb)
+  if (decisionSource === 'handed_over') await leaveSecondReviewToThePerson(requestId, verb)
   if (decisionSource === 'handed_over' && !body.override) {
     throw new UnprocessableError('An approval on a handed-over confirmation is one given alone, whoever wrote the records: send override with a reason.')
   }
@@ -205,6 +213,7 @@ export async function decidePlatformChangeRequest(
       throw new ConflictError(`A text of this change request is not the one that was proposed (${problems.length} problem(s)); it is not approved.`, { problems })
     }
   }
+  if (decisionSource === 'handed_over') await readBeforeApproval(requestId, person.userId)
   const outcome = await platformTransaction((tx) => decideInTransaction(tx, requestId, { ...body, role }, { by: person.userId, decisionSource }))
   await audit(person, auditOfDecision(requestId, body, role, decisionSource, outcome))
   return {

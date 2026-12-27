@@ -27,3 +27,10 @@ export function quoteFound(quote: string, text: string): boolean {
   if (!quoteLongEnough(quote)) return false
   return withoutHyphenation(text).includes(withoutHyphenation(quote))
 }
+
+/** What an agent may approve on: at least one quote long enough to be a statement, not only a name or a date. */
+export const MIN_STATEMENT_WORDS = 4
+
+const wordsIn = (text: string) => text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
+
+export const quotesCarryAStatement = (quotes: readonly string[]): boolean => quotes.some((quote) => wordsIn(quote) >= MIN_STATEMENT_WORDS)

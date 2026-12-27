@@ -8,6 +8,7 @@ import {
   knowledgeEditionRevisions,
   knowledgeRecords,
   knowledgeRevisions,
+  type AgentApproved,
   type ComparedSource,
   type KnowledgeProvenance,
   type KnowledgeTextProvenance,
@@ -31,9 +32,11 @@ import type {
   SecondReviewDecision,
   SecondReviewState,
 } from '@/lib/base-knowledge/wire/vocab'
+import { sqlTextArray } from '@/lib/db/sql-list'
 import { appendRevision, BODY_TABLES, type Tx } from '../store/repository'
 import { captureViews } from './captures'
 import { comparisonsOf } from './comparison-store'
+import { readingsOf } from './reading-store'
 import { attachedTexts } from './text-store'
 import { bodyOf, claimsOf, proposalKey, recordIdOf } from './records'
 import { singleOperator } from './single-operator'
@@ -185,6 +188,14 @@ export function canonicalJson(value: unknown): string {
   return `{${entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([name, member]) => `${JSON.stringify(name)}:${canonicalJson(member)}`).join(',')}}`
 }
 
+/** What an import said of a record stays; that an agent approved it does not outlive a change to it. */
+function withoutChangedApproval(current: { provenance: KnowledgeProvenance } | undefined, record: ProposedRecord): KnowledgeProvenance['imported'] {
+  const imported = current?.provenance.imported
+  if (!imported?.agentApproved || canonicalJson(current?.provenance.proposal) === canonicalJson(record)) return imported
+  const { agentApproved: _outlived, ...kept } = imported
+  return kept
+}
+
 export async function insertProposedRecords(
   tx: Tx,
   request: ChangeRequestRow,
@@ -196,7 +207,7 @@ export async function insertProposedRecords(
     text?: KnowledgeTextProvenance
     pins?: ReadonlyMap<string, string>
     imported?: KnowledgeProvenance['imported']
-    agentApproved?: ReadonlyMap<string, ComparedSource[]>
+    agentApproved?: ReadonlyMap<string, AgentApproved>
   },
 ): Promise<ProposedRevision[]> {
   await tx
@@ -233,7 +244,7 @@ export async function insertProposedRecords(
     const agentApproved = context.agentApproved?.get(recordId)
     const imported = context.imported
       ? { ...context.imported, ...(pin ? { sha256: pin } : {}), ...(agentApproved ? { agentApproved } : {}) }
-      : current?.provenance.imported
+      : withoutChangedApproval(current, record)
     const revisionId = await appendRevision(
       tx,
       {
@@ -272,6 +283,23 @@ async function bodiesOf(tx: Tx, revisionIds: readonly string[]): Promise<Map<str
     for (const row of rows) bodies.set(String(row.revisionId), row)
   }
   return bodies
+}
+
+/** The bodies of the records these ids name, and of what those rest on: as this request proposes them, else as released. */
+export async function bodiesNamed(tx: Tx, requestId: string, ids: readonly string[]): Promise<Map<string, Record<string, unknown>>> {
+  const named = new Map<string, Record<string, unknown>>()
+  let wanted = [...new Set(ids)]
+  while (wanted.length > 0) {
+    const revisions = await tx.execute<{ record_id: string; revision_id: string }>(sql`
+      SELECT r.id AS record_id, coalesce(
+        (SELECT v.revision_id FROM knowledge_revisions v WHERE v.record_id = r.id AND v.change_request_id = ${requestId}::uuid ORDER BY v.created_at DESC, v.revision_id DESC LIMIT 1),
+        r.head_revision_id) AS revision_id
+      FROM knowledge_records r WHERE r.id = ANY(${sqlTextArray(wanted)}) AND r.organization_id IS NULL`)
+    const bodies = await bodiesOf(tx, revisions.flatMap((row) => (row.revision_id ? [row.revision_id] : [])))
+    for (const row of revisions) named.set(row.record_id, bodies.get(row.revision_id) ?? {})
+    wanted = [...bodies.values()].flatMap((body) => [body.workId, body.editionId]).filter((id): id is string => typeof id === 'string' && !named.has(id))
+  }
+  return named
 }
 
 export interface RequestRevision {
@@ -339,13 +367,17 @@ export async function reviewedRevisions(tx: Tx, requestId: string): Promise<Revi
 function agentApprovals(
   approvals: readonly (typeof knowledgeApprovals.$inferSelect)[],
   compared: ReadonlyMap<string, ComparedSource[]>,
+  readings: ReadonlyMap<string, { model: string; readAt: Date }>,
   carried: readonly RequestRevision[],
 ): (revisionId: string) => AgentApprovalView | null {
   const handedOver = approvals.find((approval) => approval.decisionSource === 'handed_over')
   return (revisionId) => {
-    if (handedOver) return { approvedFor: handedOver.approver, comparedWith: compared.get(revisionId) ?? [] }
+    if (handedOver) {
+      const reading = readings.get(revisionId)
+      return { approvedFor: handedOver.approver, comparedWith: compared.get(revisionId) ?? [], readBy: reading ? { model: reading.model, readAt: reading.readAt.toISOString() } : null }
+    }
     const there = carried.find((revision) => revision.revisionId === revisionId)?.provenance.imported?.agentApproved
-    return there ? { approvedFor: null, comparedWith: there } : null
+    return there ? { approvedFor: null, ...there } : null
   }
 }
 
@@ -353,7 +385,7 @@ export async function readChangeRequest(id: string): Promise<ChangeRequestView |
   return platformTransaction(async (tx) => {
     const [request] = await tx.select().from(knowledgeChangeRequests).where(eq(knowledgeChangeRequests.id, id))
     if (!request) return null
-    const [revisions, texts, approvals, releases, captures, secondReviewRolesOf, awaiting, unchecked, compared, provenances] = await Promise.all([
+    const [revisions, texts, approvals, releases, captures, secondReviewRolesOf, awaiting, unchecked, compared, readings, provenances] = await Promise.all([
       reviewedRevisions(tx, id),
       attachedTexts(tx, id),
       tx.select().from(knowledgeApprovals).where(eq(knowledgeApprovals.changeRequestId, id)).orderBy(knowledgeApprovals.decidedAt),
@@ -368,14 +400,15 @@ export async function readChangeRequest(id: string): Promise<ChangeRequestView |
       request.status === 'submitted' ? awaitedApprovalRoles(tx, id) : [],
       tx.execute<{ unchecked: boolean }>(sql`SELECT knowledge_sources_unchecked(${id}::uuid) AS unchecked`),
       comparisonsOf(tx, id),
+      readingsOf(tx, id),
       request.carriedFrom ? requestRevisions(tx, id) : [],
     ])
-    const agentApproval = agentApprovals(approvals, compared, provenances)
+    const agentApproval = agentApprovals(approvals, compared, readings, provenances)
     return {
       ...summaryOf(request),
       submittedAt: request.submittedAt?.toISOString() ?? null,
       publishedAt: request.publishedAt?.toISOString() ?? null,
-      revisions: revisions.map((revision) => ({ ...revision, agentApproval: agentApproval(revision.revisionId) })),
+      revisions: revisions.map((revision) => ({ ...revision, agentApproval: agentApproval(revision.revisionId), readerDoubts: readings.get(revision.revisionId)?.doubts ?? [] })),
       texts,
       captures,
       sourcesUnchecked: unchecked[0]?.unchecked === true,

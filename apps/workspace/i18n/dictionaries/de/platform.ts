@@ -1037,9 +1037,9 @@ export const platform: typeof en.platform = {
         },
         knowledge_approve: {
           title: 'Quellen prüfen und Landesrecht freigeben',
-          hint: 'Nur was die Plattform selbst auf der amtlichen Seite wiederfindet. Alles andere bleibt offen und wartet auf Sie.',
+          hint: 'Nur was die Plattform auf der amtlichen Seite wiederfindet und ein zweites Modell ohne Zweifel gegenliest. Alles andere bleibt offen und wartet auf Sie.',
           confirm:
-            'Ihr Agent kann dann Rechtsinhalte freigeben, ohne dass {productName} Sie vorher fragt. Die Plattform prüft, ob das Zitat wörtlich auf der amtlichen Seite steht, nicht, ob der Eintrag es richtig auslegt: Das liest dann kein Mensch mehr. Ist auch das Veröffentlichen übergeben, gilt es ohne Sie für alle Büros. Jeder Eintrag zeigt, dass ein Agent ihn freigegeben hat und womit er verglichen wurde.',
+            'Ihr Agent kann dann Rechtsinhalte freigeben, ohne dass {productName} Sie vorher fragt. Die Plattform prüft, ob das Zitat wörtlich auf der amtlichen Seite steht, und ein zweites Modell liest gegen, ob der Eintrag daraus folgt. Zweifelt es, entscheiden Sie. Kein Mensch liest es dann mehr, und auch das zweite Modell kann sich irren. Ist auch das Veröffentlichen übergeben, gilt es ohne Sie für alle Büros. Jeder Eintrag zeigt, dass ein Agent ihn freigegeben hat und womit er verglichen wurde.',
         },
       },
       always: {

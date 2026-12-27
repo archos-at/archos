@@ -84,6 +84,7 @@ from .routes.similar_passages import add_similar_passages_routes
 from .routes.site_photo_check import add_site_photo_check_routes
 from .routes.skill_review import add_skill_review_routes
 from .routes.skills import add_skill_routes
+from .routes.source_reading import add_source_reading_routes
 from .startup_banner import log_boot_line
 
 logger = logging.getLogger(__name__)
@@ -235,6 +236,7 @@ def api_routers(llm_configs: Mapping[str, Any]) -> tuple[Callable[[APIRouter], N
         add_draft_routes,
         add_skill_routes,
         add_skill_review_routes,
+        add_source_reading_routes,
         functools.partial(add_config_info_routes, llm_configs=llm_configs),
         add_card_catalog_routes,
     )

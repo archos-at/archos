@@ -30,11 +30,15 @@ class LlmEnv:
     model: str
     base_url: str
     key_name: str
+    openrouter_model: str = "openai/gpt-6-luna"
 
 
 SUMMARY_LLM = LlmEnv("SUMMARY_LLM_MODEL", "SUMMARY_LLM_BASE_URL", "SUMMARY_LLM_API_KEY")
 CONSISTENCY_LLM = LlmEnv("CONSISTENCY_LLM_MODEL", "CONSISTENCY_LLM_BASE_URL", "CONSISTENCY_LLM_API_KEY")
 SKILL_REVIEW_LLM = LlmEnv("SKILL_REVIEW_LLM_MODEL", "SKILL_REVIEW_LLM_BASE_URL", "SKILL_REVIEW_LLM_API_KEY")
+SOURCE_READER_LLM = LlmEnv(
+    "SOURCE_READER_LLM_MODEL", "SOURCE_READER_LLM_BASE_URL", "SOURCE_READER_LLM_API_KEY", "openai/gpt-6-sol"
+)
 
 
 @dataclass(frozen=True)
@@ -56,7 +60,7 @@ def llm_settings(
     organization_id: str | None = None, *, env: LlmEnv = SUMMARY_LLM, data_policy: DataPolicy | None = None
 ) -> ResolvedCredential:
     openrouter_key = read_api_key_env("OPENROUTER_API_KEY")
-    default_model = "openai/gpt-6-luna" if openrouter_key else "gpt-4o-mini"
+    default_model = env.openrouter_model if openrouter_key else "gpt-4o-mini"
     default_base = "https://openrouter.ai/api/v1" if openrouter_key else "https://api.openai.com/v1"
 
     base_url = os.getenv(env.base_url, os.getenv("LLM_BASE_URL", default_base))

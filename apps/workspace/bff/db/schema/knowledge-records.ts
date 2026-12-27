@@ -42,6 +42,28 @@ export interface ComparedSource {
   comparedAt: string
 }
 
+export interface CitedPassage {
+  quote: string
+  around: string
+}
+
+/** What the second reader could not see follow from the source; `claim` is `entry` for the entry as a whole. */
+export interface ReaderDoubt {
+  claim: string
+  kind: 'contradicted' | 'not_stated' | 'words_not_found' | 'no_verdict' | 'quote_too_little' | 'left_out'
+  detail: string
+}
+
+export interface ReadBy {
+  model: string
+  readAt: string
+}
+
+export interface AgentApproved {
+  comparedWith: ComparedSource[]
+  readBy: ReadBy | null
+}
+
 export interface KnowledgeProvenance {
   proposedBy?: 'reading' | 'person' | 'agent'
   confirmedBy?: string
@@ -50,7 +72,7 @@ export interface KnowledgeProvenance {
   proposal?: Record<string, unknown>
   viaClient?: string
   text?: KnowledgeTextProvenance
-  imported?: { bundle: string; sha256?: string; agentApproved?: ComparedSource[] }
+  imported?: { bundle: string; sha256?: string; agentApproved?: AgentApproved }
   filedFrom?: { folderId: string | null; upload?: true }
   cover?: KnowledgeCoverReading
 }

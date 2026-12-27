@@ -6184,7 +6184,7 @@
     "}",
     "RevisionView = {",
     "  agentApproval?: AgentApprovalView {…} | null; citations: Citation {…}[]; claims: ClaimView {…}[];",
-    "  createdBy: string; recordId: string; revisionId: string;",
+    "  createdBy: string; readerDoubts?: ReaderDoubt {…}[]; recordId: string; revisionId: string;",
     "  type: \"authority\" | \"edition\" | \"golden_case\" | \"manifestation\" | \"relation\" | \"ruleset\" | (3 more values);",
     "}",
     "SecondReview = { at: string | null; by: string | null; state: \"confirmed\" | \"disputed\" | \"due\" | \"void\" }",
@@ -6196,12 +6196,14 @@
     "  attachedAt: string | null; attachedBy: string | null; bytes: number | null; corpusFile: string;",
     "  countsAsFetched: boolean; editionId: string; origin: \"upload\" | \"url\" | null; pages: number | null;",
     "  recordId: string; revisionId: string; sha256: string | null; sourceId: string | null;",
-    "  sourceOrigin: \"built_in\" | \"draft\" | \"released\" | null; url: string | null;",
+    "  sourceOrigin: \"built_in\" | \"draft\" | \"released\" | null; sourceRevisionId: string | null; url: string | null;",
     "}",
     "ReleaseWarning = { code: \"country_states_no_coverage\"; detail: string; recordId: string }"
   ],
   "platform-knowledge-change-request-get#AgentApprovalView": [
-    "AgentApprovalView = { approvedFor: string | null; comparedWith: ComparedSource {…}[] }"
+    "AgentApprovalView = {",
+    "  approvedFor: string | null; comparedWith: ComparedSource {…}[]; readBy: ReadBy {…} | null;",
+    "}"
   ],
   "platform-knowledge-change-request-get#Citation": [
     "Citation = { captureId?: string; note?: string; quote?: string; url?: string }"
@@ -6211,6 +6213,15 @@
   ],
   "platform-knowledge-change-request-get#ComparedSource": [
     "ComparedSource = { comparedAt: string; sha256: string; sourceId: string; url: string }"
+  ],
+  "platform-knowledge-change-request-get#ReadBy": [
+    "ReadBy = { model: string; readAt: string }"
+  ],
+  "platform-knowledge-change-request-get#ReaderDoubt": [
+    "ReaderDoubt = {",
+    "  claim: string; detail: string;",
+    "  kind: \"contradicted\" | \"left_out\" | \"no_verdict\" | \"not_stated\" | \"quote_too_little\" | \"words_not_found\";",
+    "}"
   ],
   "platform-knowledge-change-request-list": [
     "{ changeRequests: ChangeRequestSummary[]; nextCursor: string | null }",
@@ -6490,7 +6501,7 @@
     "  attachedAt: string | null; attachedBy: string | null; bytes: number | null; corpusFile: string;",
     "  countsAsFetched: boolean; editionId: string; origin: \"upload\" | \"url\" | null; pages: number | null;",
     "  recordId: string; revisionId: string; sha256: string | null; sourceId: string | null;",
-    "  sourceOrigin: \"built_in\" | \"draft\" | \"released\" | null; url: string | null;",
+    "  sourceOrigin: \"built_in\" | \"draft\" | \"released\" | null; sourceRevisionId: string | null; url: string | null;",
     "}"
   ],
   "platform-knowledge-text-list": [
@@ -6508,7 +6519,7 @@
     "  attachedAt: string | null; attachedBy: string | null; bytes: number | null; corpusFile: string;",
     "  countsAsFetched: boolean; editionId: string; origin: \"upload\" | \"url\" | null; pages: number | null;",
     "  recordId: string; revisionId: string; sha256: string | null; sourceId: string | null;",
-    "  sourceOrigin: \"built_in\" | \"draft\" | \"released\" | null; url: string | null;",
+    "  sourceOrigin: \"built_in\" | \"draft\" | \"released\" | null; sourceRevisionId: string | null; url: string | null;",
     "}"
   ],
   "platform-knowledge-title-update": [

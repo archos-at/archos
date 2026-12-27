@@ -11,6 +11,10 @@ import type { FetchedPage } from './capture-fetch'
 
 const fixed = vi.hoisted(() => ({ platformOrg: `org_platform_handed_${Date.now().toString(36)}` }))
 const audit = vi.hoisted(() => ({ record: vi.fn(async (..._args: unknown[]) => undefined) }))
+const reader = vi.hoisted(() => ({
+  asked: [] as { entry: { id: string; claims: Record<string, unknown>; names: Record<string, string>; set_by_the_office: string[] }; sources: { quote: string; around: string }[] }[],
+  answer: null as null | ((id: string) => object | null),
+}))
 const official = vi.hoisted(() => ({ pages: new Map<string, { text: string | null; sha256: string }>(), fetched: [] as string[] }))
 
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: async () => true }))
@@ -25,6 +29,13 @@ vi.mock('@/lib/authz/platform', async (importOriginal) => {
   }
 })
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: audit.record }))
+vi.mock('@/lib/filing/ask-agent', () => ({
+  askAgent: async (_organizationId: string, _path: string, body: (typeof reader.asked)[number]) => {
+    reader.asked.push(body)
+    const data = reader.answer ? reader.answer(body.entry.id) : { verdict: 'follows', doubts: [], model: 'vendor/reader' }
+    return data ? { data, error: null, traceId: 'trace_1' } : { data: null, error: 'llm_request_failed', traceId: null }
+  },
+}))
 vi.mock('./indexing', () => ({ enqueueIndexRuns: async () => ({ enqueued: 0, failed: 0 }), enqueueDeindex: async () => 0, readIndexStatus: vi.fn() }))
 vi.mock('./source-checks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./source-checks')>()),
@@ -60,6 +71,7 @@ const causeOf = (reason: RegExp) => (error: unknown) => reason.test(`${String(er
 describe.skipIf(!url)('approving country law on a handed-over confirmation (ADR-0239)', () => {
   let service: typeof import('./service')
   let store: typeof import('./store')
+  let comparison: typeof import('./source-comparison')
   let captures: typeof import('./captures')
   let wire: typeof import('./wire')
   let transfer: typeof import('./release-transfer')
@@ -147,6 +159,7 @@ describe.skipIf(!url)('approving country law on a handed-over confirmation (ADR-
     vi.stubEnv('APP_DATABASE_URL', url)
     service = await import('./service')
     store = await import('./store')
+    comparison = await import('./source-comparison')
     captures = await import('./captures')
     wire = await import('./wire')
     transfer = await import('./release-transfer')
@@ -157,6 +170,8 @@ describe.skipIf(!url)('approving country law on a handed-over confirmation (ADR-
     audit.record.mockClear()
     official.pages.clear()
     official.fetched.length = 0
+    reader.asked.length = 0
+    reader.answer = null
   })
   afterEach(() => vi.unstubAllEnvs())
 
@@ -169,11 +184,66 @@ describe.skipIf(!url)('approving country law on a handed-over confirmation (ADR-
     const view = await service.getPlatformChangeRequest(owner, id)
     expect(view.approvals).toEqual([expect.objectContaining({ approver: owner.userId, decisionSource: 'handed_over', overrideReason: REASON })])
     expect(view.revisions.map((revision) => revision.agentApproval)).toEqual([
-      { approvedFor: owner.userId, comparedWith: [{ sourceId: 'official', url: page, sha256: SHA, comparedAt: expect.any(String) }] },
+      { approvedFor: owner.userId, comparedWith: [{ sourceId: 'official', url: page, sha256: SHA, comparedAt: expect.any(String) }], readBy: { model: 'vendor/reader', readAt: expect.any(String) } },
     ])
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'platform.knowledge.change_request_approved_alone', metadata: expect.objectContaining({ decisionSource: 'handed_over', reason: REASON }) }),
     )
+  })
+
+  const DOUBT = { verdict: 'doubt', doubts: [{ claim: 'title', kind: 'contradicted', detail: 'Die Seite nennt ein anderes Gesetz.' }], model: 'vendor/reader' }
+
+  it('approves nothing the second reader doubts, keeps the doubt for the person, and asks for no second opinion on the same entry', async () => {
+    const { id } = await submitted('doubted', { basis: 'fetched' })
+    await plainAgent(() => review(id, false))
+    reader.answer = () => DOUBT
+    const recordId = `work:handed-doubted-${RUN}`
+    await expect(handedOver(() => approve(id))).rejects.toMatchObject({ code: 'READER_IN_DOUBT', details: { problems: [{ recordId, doubts: DOUBT.doubts }] } })
+    expect(reader.asked).toEqual([
+      expect.objectContaining({
+        entry: expect.objectContaining({ id: recordId, claims: expect.objectContaining({ title: 'Baugesetz doubted' }) }),
+        sources: [expect.objectContaining({ quote: 'Baugesetz doubted, Fassung 2026', around: expect.stringContaining('Behörde ist der Stadtsenat.') })],
+      }),
+    ])
+
+    reader.answer = null
+    await expect(handedOver(() => approve(id))).rejects.toMatchObject({ code: 'READER_IN_DOUBT' })
+    expect(reader.asked).toHaveLength(1)
+    expect(await rows('knowledge_approvals', id)).toHaveLength(0)
+    const [revision] = (await service.getPlatformChangeRequest(owner, id)).revisions
+    expect(revision?.readerDoubts).toEqual(DOUBT.doubts)
+
+    await expect(service.decidePlatformChangeRequest(owner, id, { decision: 'approve', override: { reason: REASON } })).resolves.toMatchObject({ status: 'approved' })
+  })
+
+  it('keeps to a doubt when the same entry is proposed again in another request', async () => {
+    const first = await submitted('again', { basis: 'fetched' })
+    await plainAgent(() => review(first.id, false))
+    reader.answer = () => DOUBT
+    await expect(handedOver(() => approve(first.id))).rejects.toMatchObject({ code: 'READER_IN_DOUBT' })
+    const second = await submitted('again', { basis: 'fetched' })
+    await plainAgent(() => review(second.id, false))
+    reader.answer = null
+    await expect(handedOver(() => approve(second.id))).rejects.toMatchObject({ code: 'READER_IN_DOUBT' })
+    expect(reader.asked).toHaveLength(1)
+  })
+
+  it('approves nothing while the reader does not answer, and stores nothing of it', async () => {
+    const { id } = await submitted('silent', { basis: 'fetched' })
+    await plainAgent(() => review(id, false))
+    for (const answer of [() => null, () => ({ ...DOUBT, doubts: [] }), () => ({ ...DOUBT, verdict: 'follows' })]) {
+      reader.answer = answer
+      await expect(handedOver(() => approve(id))).rejects.toMatchObject({ code: 'NOT_READ' })
+    }
+    expect(await rows('knowledge_source_readings', id)).toHaveLength(0)
+    expect(await rows('knowledge_approvals', id)).toHaveLength(0)
+  })
+
+  it('leaves to the person an entry whose quotes are too short to carry it', async () => {
+    const { id } = await submitted('short', { basis: 'fetched', quote: 'Baugesetz short, Fassung' })
+    await plainAgent(() => review(id, false))
+    await expect(handedOver(() => approve(id))).rejects.toMatchObject({ code: 'SOURCE_NOT_CONFIRMED', details: { problems: [expect.objectContaining({ detail: expect.stringMatching(/fewer than 4 words/) })] } })
+    expect(reader.asked).toHaveLength(0)
   })
 
   it('fetches a pasted page again before it counts as checked, and approves only after that', async () => {
@@ -217,6 +287,41 @@ describe.skipIf(!url)('approving country law on a handed-over confirmation (ADR-
     expect(await rows('knowledge_source_comparisons', id)).toHaveLength(4)
   })
 
+  it('takes a comparison back when its source is rolled back, and counts no source whose second review is due', async () => {
+    const release = await submitted('source-of', { basis: 'fetched' }, owner, 'source')
+    await review(release.id, false)
+    await approve(release.id)
+    const { id } = await submitted('withdrawn', { basis: 'fetched' })
+    await plainAgent(() => review(id, false))
+    const recordId = `source:handed-source-of-${RUN}`
+    const run = <T extends Record<string, unknown>>(query: ReturnType<typeof sql>) => store.platformTransaction((tx) => tx.execute<T>(query))
+    const [source] = await run<{ revision_id: string }>(sql`SELECT revision_id FROM knowledge_revisions WHERE record_id = ${recordId}`)
+    const move = (action: 'publish' | 'rollback', from: string | null, to: string | null) => run(sql`
+      INSERT INTO knowledge_release_moves (record_id, channel, action, from_revision_id, to_revision_id, change_request_id, released_by, decision_source)
+      VALUES (${recordId}, 'stable', ${action}, ${from}::uuid, ${to}::uuid, ${release.id}::uuid, 'x', 'app')`)
+    const uncompared = async () => (await run<{ uncompared: boolean }>(sql`SELECT knowledge_sources_uncompared(${id}::uuid) AS uncompared`))[0]?.uncompared
+
+    const [cited] = await run<{ revision_id: string; capture_id: string }>(sql`
+      SELECT revision_id, provenance #>> '{citations,0,captureId}' AS capture_id FROM knowledge_revisions WHERE change_request_id = ${id}::uuid`)
+    await run(sql`INSERT INTO knowledge_source_comparisons (id, change_request_id, revision_id, capture_id, source_id, source_revision_id, url, sha256, passages, compared_at, created_by)
+      VALUES (gen_random_uuid(), ${id}::uuid, ${cited!.revision_id}::uuid, ${cited!.capture_id}::uuid, ${recordId.slice('source:'.length)}, ${source!.revision_id}::uuid, 'https://law.example.org/x', ${SHA}, '[]'::jsonb, now(), 'x')`)
+    expect(await uncompared()).toBe(true)
+    await move('publish', null, source!.revision_id)
+    expect(await uncompared()).toBe(false)
+    const whileDue = await store
+      .platformTransaction(async (tx) => {
+        await tx.execute(sql`UPDATE knowledge_change_requests SET second_review = 'due' WHERE id = ${release.id}::uuid`)
+        const [row] = await tx.execute<{ uncompared: boolean }>(sql`SELECT knowledge_sources_uncompared(${id}::uuid) AS uncompared`)
+        throw Object.assign(new Error('undone'), { uncompared: row?.uncompared })
+      })
+      .catch((error: { uncompared?: boolean }) => error.uncompared)
+    expect(whileDue).toBe(true)
+    await run(sql`UPDATE knowledge_change_requests SET status = 'published', published_at = now() WHERE id = ${release.id}::uuid`)
+    await move('rollback', source!.revision_id, null)
+    expect(await uncompared()).toBe(true)
+    await expect(handedOver(() => approve(id))).rejects.toMatchObject({ code: 'SOURCE_NOT_CONFIRMED', details: { problems: [expect.objectContaining({ detail: expect.stringMatching(/no longer counts as official/) })] } })
+  })
+
   it('leaves to the person what registers a source, a rejection, another role and an approval without its reason', async () => {
     const source = await submitted('registers', { basis: 'fetched' }, owner, 'source')
     await store.platformTransaction((tx) =>
@@ -241,11 +346,12 @@ describe.skipIf(!url)('approving country law on a handed-over confirmation (ADR-
     await plainAgent(() => review(id, false))
     await expect(handedOver(() => approve(id))).resolves.toMatchObject({ status: 'approved', approval: 'single', secondReview: 'due' })
     await expect(handedOver(() => approve(id))).rejects.toMatchObject({ code: 'PERSON_DECISION_REQUIRED' })
+    await expect(handedOver(() => approve(id, { decision: 'approve' }))).rejects.toMatchObject({ code: 'PERSON_DECISION_REQUIRED' })
     await expect(handedOver(() => review(id, true))).rejects.toMatchObject({ code: 'PERSON_DECISION_REQUIRED' })
     await expect(approve(id, { decision: 'approve' })).resolves.toMatchObject({ secondReview: 'confirmed' })
   })
 
-  it('holds in the database: no handed-over approval without its comparisons, no handed-over verdict that checked nothing', async () => {
+  it('holds in the database: no handed-over approval without its comparisons and readings, no handed-over verdict that checked nothing', async () => {
     const { id } = await submitted('backstop', { basis: 'fetched' })
     const insert = (overrideReason?: string) =>
       store.platformTransaction((tx) => store.insertApproval(tx, { changeRequestId: id, approver: owner.userId, role: 'domain_expert', decisionSource: 'handed_over', overrideReason }))
@@ -254,6 +360,19 @@ describe.skipIf(!url)('approving country law on a handed-over confirmation (ADR-
     await expect(
       store.platformTransaction((tx) => store.insertReviewDecisions(tx, id, { by: owner.userId, decisionSource: 'handed_over' }, [first!])),
     ).rejects.toSatisfy(causeOf(/source check with its comparison/))
+
+    const [revision] = await store.platformTransaction((tx) => store.requestRevisions(tx, id))
+    await store.platformTransaction((tx) => comparison.requireAllCompared(tx, id, owner.userId))
+    await expect(insert(REASON)).rejects.toSatisfy(causeOf(/without a doubt/))
+    const read = (verdict: string, doubts: string) =>
+      store.platformTransaction((tx) =>
+        tx.execute(sql`INSERT INTO knowledge_source_readings (revision_id, change_request_id, content_sha256, verdict, doubts, model, created_by)
+          VALUES (${revision!.revisionId}::uuid, ${id}::uuid, ${SHA}, ${verdict}, ${doubts}::jsonb, 'vendor/reader', 'x')`),
+      )
+    await expect(read('follows', '[{"claim":"title"}]')).rejects.toSatisfy(causeOf(/verdict_known/))
+    await expect(read('doubt', '[]')).rejects.toSatisfy(causeOf(/verdict_known/))
+    await read('doubt', '[{"claim":"title"}]')
+    await expect(insert(REASON)).rejects.toSatisfy(causeOf(/without a doubt/))
   })
 
   it('names the agent’s approvals in the exported release, and shows them where it is carried to', async () => {
@@ -263,9 +382,11 @@ describe.skipIf(!url)('approving country law on a handed-over confirmation (ADR-
     await service.publishPlatformChangeRequest(owner, id, { channel: 'preview' })
     await service.publishPlatformChangeRequest(owner, id, { channel: 'stable' })
     const bundle = await transfer.exportCountryRelease(owner, 'AT')
-    expect(bundle.agentApproved).toContainEqual({ recordId: `work:handed-exported-${RUN}`, comparedWith: [expect.objectContaining({ url: page, sha256: SHA })] })
+    expect(bundle.agentApproved).toContainEqual({ recordId: `work:handed-exported-${RUN}`, comparedWith: [expect.objectContaining({ url: page, sha256: SHA })], readBy: { model: 'vendor/reader', readAt: expect.any(String) } })
     const { releaseBundleSchema } = await import('./release-wire')
     expect(releaseBundleSchema.safeParse(bundle).success).toBe(true)
+    expect(bundle.format).toBe('knowledge-release/2')
+    expect(releaseBundleSchema.safeParse({ ...bundle, format: 'knowledge-release/1' }).success).toBe(false)
 
     const own = `work:handed-exported-${RUN}`
     const records = bundle.records.filter((record) => record.type === 'work' && `work:${record.key}` === own)
@@ -276,6 +397,14 @@ describe.skipIf(!url)('approving country law on a handed-over confirmation (ADR-
       { proposedBy: 'agent', carriedFrom: { sha256: SHA, sourceDeployment: 'dev', sourceSeq: 1, promotion: 'test' } },
     )
     const there = await service.getPlatformChangeRequest(owner, carried.changeRequestId)
-    expect(there.revisions.map((revision) => revision.agentApproval)).toEqual([{ approvedFor: null, comparedWith: [expect.objectContaining({ url: page })] }])
+    expect(there.revisions.map((revision) => revision.agentApproval)).toEqual([{ approvedFor: null, comparedWith: [expect.objectContaining({ url: page })], readBy: expect.objectContaining({ model: 'vendor/reader' }) }])
+
+    await store.platformTransaction(async (tx) => {
+      const request = await store.lockChangeRequest(tx, carried.changeRequestId)
+      const changed = { ...records[0]!, title: 'Baugesetz exported, geändert' } as (typeof records)[number]
+      await store.insertProposedRecords(tx, request!, [changed], { createdBy: owner.userId, proposedBy: 'person' })
+    })
+    const [changed] = (await service.getPlatformChangeRequest(owner, carried.changeRequestId)).revisions
+    expect(changed?.agentApproval).toBeNull()
   })
 })

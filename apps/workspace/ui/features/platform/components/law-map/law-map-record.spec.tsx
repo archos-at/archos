@@ -70,10 +70,17 @@ const body = (one: RevisionView) => render(<RecordBody revision={one} name={name
 describe('RecordBody', () => {
   test('says that an agent approved a record, and links the official page it was compared with', () => {
     const page = 'https://law.example.org/act-1'
-    body({ ...CASE, agentApproval: { approvedFor: 'someone', comparedWith: [{ sourceId: 'official', url: page, sha256: 'a'.repeat(64), comparedAt: '2026-12-27T15:14:00Z' }] } })
+    body({ ...CASE, agentApproval: { approvedFor: 'someone', comparedWith: [{ sourceId: 'official', url: page, sha256: 'a'.repeat(64), comparedAt: '2026-12-27T15:14:00Z' }], readBy: { model: 'vendor/reader', readAt: '2026-12-27T15:15:00Z' } } })
     const shown = screen.getByTestId('agent-approval')
     expect(shown).toHaveTextContent('Approved for another person by an agent, without a person reading it first.')
     expect(within(shown).getByRole('link')).toHaveAttribute('href', page)
+    expect(shown).toHaveTextContent(/by a second model without a doubt \(vendor\/reader\)/)
+  })
+
+  test('says what the second reader doubted, so that a person can decide', () => {
+    body({ ...CASE, readerDoubts: [{ claim: 'entry', kind: 'left_out', detail: 'Point 2.2 is excepted.' }] })
+    expect(screen.getByTestId('reader-doubts')).toHaveTextContent('The entry leaves something out: Point 2.2 is excepted.')
+    expect(screen.queryByTestId('agent-approval')).not.toBeInTheDocument()
   })
 
   test('says nothing of an agent on a record a person approved', () => {
