@@ -14,10 +14,10 @@ from agent.common.pinned_versions import pinned_version
 from agent.common.source_kinds import BASE_CORPUS_COLLECTION
 from agent.common.source_kinds import current_collection
 from agent.common.stored_file import INDEX_FALLBACK_REASONS
-from agent.common.stored_file import VERSION_REFUSALS
+from agent.common.stored_file import TOLD_REFUSALS
 from agent.common.stored_file import StoredFile
 from agent.common.stored_file import StoredFileUnavailable
-from agent.common.stored_file import version_refusal_message
+from agent.common.stored_file import told_refusal_message
 from agent.common.version_ref import ServedVersion
 from agent.common.version_ref import VersionSelector
 
@@ -74,8 +74,8 @@ class StoredReadRefused(Exception):
 
 
 def _refused(file_name: str, version: VersionSelector | None, reason: str) -> StoredReadRefused:
-    if reason in VERSION_REFUSALS:
-        return StoredReadRefused(version_refusal_message(file_name, version, reason))
+    if reason in TOLD_REFUSALS:
+        return StoredReadRefused(told_refusal_message(file_name, version, reason))
     if reason == "ambiguous":
         from agent.common.stored_file import ambiguous_name_message
 

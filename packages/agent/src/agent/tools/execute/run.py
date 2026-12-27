@@ -11,12 +11,12 @@ from functools import partial
 from typing import Any
 
 from agent import project_context
-from agent.common.stored_file import VERSION_REFUSALS
+from agent.common.stored_file import TOLD_REFUSALS
 from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
 from agent.common.stored_file import locate_stored_file
 from agent.common.stored_file import read_stored_file
-from agent.common.stored_file import version_refusal_message
+from agent.common.stored_file import told_refusal_message
 from agent.common.tool_errors import ReportedFailure
 from agent.common.version_ref import version_tag
 from agent.knowledge.restricted_use import note_collections_read
@@ -30,6 +30,7 @@ from ..documents.draft_store import get_draft_backend
 from ..documents.draft_store import get_draft_store
 from ..documents.scratch import is_scratch_path
 from ..documents.scratch import read_scratch
+from ..look.resolve import NOT_FOUND
 from ..look.resolve import resolve_document
 from .code_tools import CodeTools
 from .design import DESIGN_DIR
@@ -146,10 +147,12 @@ async def _document_bytes(name: str, budget: int) -> tuple[str, str, bytes, str 
         raise _Refusal(str(refused), "unresolved") from refused
     if isinstance(resolved, str):
         raise _Refusal(resolved, "unresolved")
-    if not resolved.collection:
+    if resolved.base_corpus:
         raise _Refusal(
             f"'{resolved.file_name}' is a base-corpus document; read it with read_file instead.", "base_corpus"
         )
+    if not resolved.collection:
+        raise _Refusal(NOT_FOUND.format(name=resolved.file_name), "unresolved")
     headers = _headers()
     try:
         stored = await asyncio.to_thread(
@@ -169,8 +172,8 @@ async def _document_bytes(name: str, budget: int) -> tuple[str, str, bytes, str 
             raise _Refusal(LICENSED_COPY.format(name=resolved.file_name), "licensed_copy") from exc
         if exc.reason == "ambiguous":
             raise _Refusal(ambiguous_name_message(resolved.file_name), "unresolved") from exc
-        if exc.reason in VERSION_REFUSALS:
-            message = version_refusal_message(resolved.file_name, resolved.version, exc.reason)
+        if exc.reason in TOLD_REFUSALS:
+            message = told_refusal_message(resolved.file_name, resolved.version, exc.reason)
             raise _Refusal(message, "unreadable") from exc
         raise _Refusal(
             f"'{resolved.file_name}' could not be read for the script ({exc.reason}).", "unreadable"

@@ -35,9 +35,16 @@ Reason = Literal[
     "no_such_version",
     "version_held",
     "licensed_copy",
+    "still_reading",
+    "unread",
+    "held",
 ]
 
 VERSION_REFUSALS: frozenset[str] = frozenset({"no_such_version", "version_held"})
+
+UNCHECKED_REASONS: frozenset[str] = frozenset({"still_reading", "unread", "held"})
+
+TOLD_REFUSALS: frozenset[str] = VERSION_REFUSALS | UNCHECKED_REASONS
 
 INDEX_FALLBACK_REASONS: frozenset[str] = frozenset({"missing", "no_store", "unreachable", "no_organization"})
 
@@ -108,6 +115,33 @@ def _refusal_reason(refusal: bff_http.BffRefusedError) -> str | None:
     return reason if isinstance(reason, str) else None
 
 
+_UNCHECKED = {
+    "still_reading": (
+        "'{name}' is still being read: until that is done and its content is checked, no tool can open it. Do not try "
+        "other tools on it. Tell the person that this file is not ready yet and that they can ask again once the chat "
+        "shows it as read, and do now what does not need it."
+    ),
+    "unread": (
+        "'{name}' could not be read: it may be damaged or of a kind that is not read, so no tool can open it. Do not "
+        "try other tools on it. Tell the person so and ask for the file exported or saved again."
+    ),
+    "held": (
+        "'{name}' is held back by the check of its content, so no tool can open it. Do not try other tools on it. Tell "
+        "the person so; a reviewer of the office can release it."
+    ),
+}
+
+
+def unchecked_message(file_name: str, reason: str) -> str:
+    return _UNCHECKED[reason].format(name=file_name)
+
+
+def told_refusal_message(file_name: str, version: VersionSelector | None, reason: str) -> str:
+    if reason in UNCHECKED_REASONS:
+        return unchecked_message(file_name, reason)
+    return version_refusal_message(file_name, version, reason)
+
+
 def version_refusal_message(file_name: str, version: VersionSelector | None, reason: str) -> str:
     asked = f"{file_name}@{version.shown()}" if version is not None else file_name
     if reason == "no_such_version":
@@ -132,6 +166,12 @@ def _reason_of(refusal: bff_http.BffRefusedError) -> Reason:
         return "no_such_version"
     if refusal.status == 404 and reason == "version_held":
         return "version_held"
+    if refusal.status == 404 and reason == "still_reading":
+        return "still_reading"
+    if refusal.status == 404 and reason == "unread":
+        return "unread"
+    if refusal.status == 404 and reason == "held":
+        return "held"
     if refusal.status == 404 and reason == "no_bytes":
         return "missing"
     if refusal.status >= 500:
