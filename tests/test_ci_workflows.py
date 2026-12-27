@@ -1004,7 +1004,7 @@ def test_both_frontend_builds_start_from_turbopack_cache_and_only_a_push_writes_
     seed = next(s for s in steps if s.get("id") == "seed")
     assert "@$digest" in seed["run"]
     keep = next(s for s in builds if s["with"].get("target") == "next-cache")
-    assert keep["if"] == "inputs.next-cache == 'true' && inputs.push == 'true'"
+    assert keep["if"] == "inputs.next-cache == 'true' && inputs.push == 'true' && steps.seed.outputs.fresh != 'true'"
 
 
 def test_the_local_stack_job_opens_the_pages_with_both_sets_of_flags_on_the_real_file_service():
