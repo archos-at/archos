@@ -18,7 +18,6 @@ export interface PlanDrawings {
   older: readonly DrawingView[]
   olderShown: ReadonlySet<string>
   showOlder: (version: DrawnVersion, shown: boolean) => Promise<void>
-  /** The page being drawn on. */
   page: number | null
   draw: (page: number) => void
   stop: () => void
