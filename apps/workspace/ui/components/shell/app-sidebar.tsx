@@ -22,6 +22,7 @@ import { navCopy } from '@/i18n/namespaces/nav'
 import { InboundMailWaitingBadge } from './inbound-mail-waiting-badge'
 import { useInboundMailWaiting } from '@/hooks/use-inbound-mail-waiting'
 import { InboxGlance, InboxPendingBadge } from '@/features/collaboration/components'
+import { useInsideProgram } from './inside-program'
 import { SetupRailEntry } from './setup-entries'
 import { cn } from '@/lib/utils'
 import { SidebarBrand } from './sidebar-brand'
@@ -141,7 +142,8 @@ function AppSidebarFrame(props: AppSidebarProps) {
   const side = shownSide(pending, { mode: projectId === null ? 'personal' : 'project', projectId })
   const mode: RailMode = side.mode
   const sideProjectId = side.projectId
-  const inboundMail = useInboundMailWaiting(sideProjectId, inboundMailEnabled)
+  const inside = useInsideProgram()
+  const inboundMail = useInboundMailWaiting(sideProjectId, inboundMailEnabled && !inside)
   const reduceMotion = useReducedMotion()
   const slide = reduceMotion ? 0 : SIDE_DIRECTION[mode]
 
@@ -174,11 +176,12 @@ function AppSidebarFrame(props: AppSidebarProps) {
       shortcutKey: item.shortcutKey,
     })),
   }))
-  const officeItems = groups.filter((group) => group.key === 'org').flatMap((group) => group.items)
-  const sideItems =
+  const officeItems = inside ? [] : groups.filter((group) => group.key === 'org').flatMap((group) => group.items)
+  const allSideItems =
     mode === 'personal'
       ? personalRailItems(railPath, t, chatOpen)
       : [...groups.filter((group) => group.key !== 'org').flatMap((group) => group.items), projectSettingsItem(base, railPath, t)]
+  const sideItems = inside ? allSideItems.filter((item) => item.key === 'chat') : allSideItems
 
   const pillId = railActivePillId(iconRail, mode)
   const rowProps = (item: RailItemModel) => ({
@@ -215,7 +218,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
         onChat={onChat}
         newChatHref={sideProjectId === null ? NEW_PERSONAL_CHAT_HREF : `/app/projects/${sideProjectId}/chat?new=1`}
         back={back ? { href: back.href, label: t('backTo', { label: t(`sections.${back.sectionKey}`) }) } : null}
-        menuMark={phoneMenuMark}
+        menuMark={inside ? undefined : phoneMenuMark}
       />
 
       <Sidebar
@@ -241,7 +244,10 @@ function AppSidebarFrame(props: AppSidebarProps) {
           )}
         >
           <SidebarBrand iconRail={iconRail} />
-          <RailModeSwitch mode={mode} projects={projects} collapsed={iconRail} inDrawer={isMobile} navigate={navigateSide} tourAnchor={TOUR_ANCHORS.sides} />
+          {/* From the personal side the switch is the only way back to a project. */}
+          {(!inside || mode === 'personal') && (
+            <RailModeSwitch mode={mode} projects={projects} collapsed={iconRail} inDrawer={isMobile} navigate={navigateSide} tourAnchor={TOUR_ANCHORS.sides} />
+          )}
           {projectId !== null && onSide && <ProjectRecorder projectId={projectId} />}
         </SidebarHeader>
 
@@ -270,7 +276,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
                 <SidebarMenu className="gap-px">{sideItems.map(row)}</SidebarMenu>
               </nav>
               {/* An unfinished setup waits here, one click from where it was left (KAN-82). */}
-              {mode === 'project' && !iconRail && <SetupRailEntry projectId={sideProjectId} />}
+              {mode === 'project' && !iconRail && !inside && <SetupRailEntry projectId={sideProjectId} />}
               {railChats && (iconRail ? <RailChatsStrip chats={railChats} pillId={pillId} /> : <RailChatList key={sideProjectId ?? mode} chats={railChats} />)}
             </motion.div>
           </AnimatePresence>

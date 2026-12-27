@@ -20,7 +20,9 @@ installConnectionHealthFake()
 
 if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   try {
-    const variant = new URLSearchParams(window.location.search).get('variant')
+    const asked = new URLSearchParams(window.location.search)
+    if (asked.get('inside') === 'archicad') Object.assign(window, { CadHost: { getStatus: () => Promise.resolve('{}') } })
+    const variant = asked.get('variant')
     window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(variant === 'collapsed'))
     if (variant === 'wide') window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(WIDE_WIDTH))
     else window.localStorage.removeItem(SIDEBAR_WIDTH_STORAGE_KEY)

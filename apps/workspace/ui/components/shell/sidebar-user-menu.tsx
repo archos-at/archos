@@ -21,6 +21,7 @@ import { navCopy } from '@/i18n/namespaces/nav'
 import { cn } from '@/lib/utils'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
 import { AccountMenu } from './account-menu'
+import { useInsideProgram } from './inside-program'
 import { useUnseenNews } from './unseen-news'
 
 export interface SidebarUser {
@@ -64,8 +65,10 @@ export function SidebarUserMenu({
   const setTheme = useLayoutStore((s) => s.setTheme)
   const startTour = useStartProductTour()
   const openFeedbackThreads = useOpenFeedbackThreads()
-  const feedbackAvailable = useFeedbackAvailable()
-  const feedbackUpdatedCount = useFeedbackUpdatedCount()
+  const inside = useInsideProgram()
+  const feedbackAvailable = useFeedbackAvailable() && !inside
+  const updatedCount = useFeedbackUpdatedCount()
+  const feedbackUpdatedCount = inside ? 0 : updatedCount
   const unseenNews = useUnseenNews()
   const tFeedback = useTranslations(feedbackCopy)
 
@@ -135,6 +138,7 @@ export function SidebarUserMenu({
           email={user?.email}
           organizationName={organizationName}
           introduces={compact}
+          inside={inside}
           authRequired={authRequired}
           canManagePlatform={canManagePlatform}
           organizations={organizations}

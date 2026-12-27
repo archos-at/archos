@@ -445,3 +445,33 @@ describe('folding the rail by keyboard', () => {
     expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toHaveFocus()
   })
 })
+
+describe('inside the CAD program the rail holds the chats and the way to another project', () => {
+  const everything = { canAccessOfficeShelf: true, canAccessOfficeStandards: true, showAutomation: true, inboundMailEnabled: true, phoneMenuMark: <i data-testid="menu-mark" /> }
+  const places = (): (string | null)[] => screen.getAllByRole('link').map((link) => link.getAttribute('href'))
+  afterEach(() => vi.unstubAllGlobals())
+
+  test('leads to the files, the automation, the settings and the office only outside of it', () => {
+    const elsewhere = ['/app/projects/p1/files', '/app/projects/p1/automation', '/app/projects/p1/settings', '/app/inbox', '/app/office-shelf']
+    const { unmount } = render(<AppSidebar {...baseProps} {...everything} />)
+    expect(places()).toEqual(expect.arrayContaining(elsewhere))
+    expect(screen.getByTestId('rail-mode-personal')).toBeInTheDocument()
+    unmount()
+
+    vi.stubGlobal('CadHost', {})
+    render(<AppSidebar {...baseProps} {...everything} />)
+    expect(places()).toContain('/app/projects/p1/chat?new=1')
+    for (const place of elsewhere) expect(places()).not.toContain(place)
+    expect(screen.queryByTestId('rail-mode-personal')).toBeNull()
+    expect(screen.getByTestId('selector')).toBeInTheDocument()
+    expect(screen.queryByTestId('menu-mark')).toBeNull()
+  })
+
+  test('keeps the switch on the personal side, where nothing else leads back to a project', () => {
+    vi.stubGlobal('CadHost', {})
+    pathname = '/app/personal/chat'
+    render(<AppSidebar {...baseProps} {...everything} projectId={null} />)
+    expect(screen.getByTestId('rail-mode-project')).toBeInTheDocument()
+    expect(places()).not.toContain('/app/personal-shelf')
+  })
+})

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 
 import { useShortcutsPreference } from '@/hooks/use-shortcuts-preference'
 import { CommandPalette } from './command-palette'
+import { useInsideProgram } from './inside-program'
 import { projectIdFromPathname } from './org-sections'
 import { moveTo, shownSide, useRailSide } from './rail-side'
 import { sideOfPath } from './shell-side'
@@ -46,6 +47,7 @@ export function KeyboardShortcuts({
   showConnectors = false,
 }: KeyboardShortcutsProps) {
   const { enabled } = useShortcutsPreference()
+  const insideProgram = useInsideProgram()
   const router = useRouter()
   const pathname = usePathname() ?? ''
   const paletteOpen = useShellOverlays((s) => s.paletteOpen)
@@ -62,8 +64,9 @@ export function KeyboardShortcuts({
       canAccessOfficeShelf,
       canAccessOfficeStandards,
       canCollaborate,
-      canAccessInbox,
-      inboundMail,
+      canAccessInbox: canAccessInbox && !insideProgram,
+      inboundMail: inboundMail && !insideProgram,
+      insideProgram,
     }),
     [
       showKnowledge,
@@ -73,6 +76,7 @@ export function KeyboardShortcuts({
       canCollaborate,
       canAccessInbox,
       inboundMail,
+      insideProgram,
     ],
   )
 

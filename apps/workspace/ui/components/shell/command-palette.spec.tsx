@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -672,5 +672,18 @@ describe('CommandPalette: a new page', () => {
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(push).toHaveBeenCalled())
     expect(page.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('CommandPalette inside the CAD program', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('starts no page and no project, and still finds another project', () => {
+    vi.stubGlobal('CadHost', {})
+    pathname = '/app/projects'
+    render(palette())
+    expect(optionNames()).toContain('Alle Projekte')
+    expect(optionNames()).not.toContain('Neues Projekt')
+    expect(optionNames()).not.toContain('Neue Seite')
   })
 })
