@@ -7,7 +7,7 @@ export const baseKnowledgeTimeOperations = [
     domain: 'knowledge',
     summary: 'Which edition of a law or norm applied on a date or to a permit procedure',
     description:
-      'Which edition of `workId` (knowledge-get `view: works` lists the ids) applied when something was submitted. Ask ' +
+      'Which edition of `workId` (knowledge-get `view: works` lists the ids) in the legislating `territoryId` applied when something was submitted. Ask ' +
       'exactly one way: by `asOf`, by `projectId` and `procedureId` (profile facts filed_on@p1, decided_on@p1, …), or ' +
       'by the procedure itself (`filedOn`, …). The reference-date rule and the editions’ ' +
       'transitions decide. `undetermined` says what is missing; an unknown date is never today. `inForceTo` is the ' +
