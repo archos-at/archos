@@ -22,7 +22,10 @@ export function DrawingsSwitch({ documentId, drawings, compact = false }: { docu
   if (!drawings.any) return null
   return (
     <div
-      className="bg-popover rounded-surface absolute top-3 right-5 z-[9] flex h-10 items-center gap-2 border pr-1 pl-3 shadow-md pointer-coarse:h-12 phone:right-[max(0.5rem,env(safe-area-inset-right))]"
+      className={cn(
+        'bg-popover rounded-surface absolute top-3 right-5 z-[9] flex h-10 items-center gap-2 border pr-1 pl-3 shadow-md pointer-coarse:h-12 phone:right-[max(0.5rem,env(safe-area-inset-right))]',
+        compact && 'top-16'
+      )}
       data-testid="plan-drawings-switch"
     >
       <span id={label} className="text-sm">
@@ -42,7 +45,7 @@ export function DrawingsSwitch({ documentId, drawings, compact = false }: { docu
             <ChevronDown className="size-4" aria-hidden />
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-80 p-2" data-testid="plan-drawings-menu">
+        <PopoverContent align="end" sideOffset={10} className="w-80 p-2" data-testid="plan-drawings-menu">
           <Versions documentId={documentId} drawings={drawings} onRemove={setRemoving} />
         </PopoverContent>
       </Popover>
