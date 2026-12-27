@@ -28,6 +28,7 @@ import { LineJoins, PlainTextFirst } from './line-keys'
 import { NeighbourLists } from './neighbour-lists'
 import { PageKeys } from './page-keys'
 import { Passages } from './page-passages'
+import { OpenSketches } from './open-sketch'
 import { PageUploads, type FileHost } from './page-uploads'
 import { PageTaskBox } from './task-boxes'
 import { TabInText } from './text-tabs'
@@ -123,6 +124,7 @@ export function pageExtensions({
       placeholder: ({ editor, node }) => (['paragraph', 'heading', 'toggleSummary'].includes(node.type.name) ? placeholder(nameOf(node.type.name, editor.isEmpty)) : ''),
     }),
     PageUploads.configure(files ? { host: files } : {}),
+    OpenSketches,
     PageClipboard.configure(onPicturesLeftOut ? { onPicturesLeftOut } : {}),
     ArrowWays,
     PlainTextFirst,

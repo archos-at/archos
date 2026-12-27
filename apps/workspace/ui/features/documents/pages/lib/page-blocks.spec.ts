@@ -22,6 +22,7 @@ const ASKED: Asked[] = [
   ['columns3', ['3 columns'], ['drei Spalten']],
   ['contents', ['toc', 'outline'], ['Inhalt']],
   ['image', ['image', 'picture', 'photo'], ['Bild', 'Foto']],
+  ['sketch', ['sketch', 'draw', 'pen'], ['Skizze', 'zeichnen', 'Stift', 'Freihand']],
   ['code', ['code'], []],
   ['subpage', ['page'], ['Seite', 'Unterseite']],
   ['date', ['date', 'today'], ['Datum', 'heute']],
