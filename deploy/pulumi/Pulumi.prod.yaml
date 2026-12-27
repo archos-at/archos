@@ -103,6 +103,7 @@ config:
   grid-oib:providerLimitCeiling: "128"
   grid-oib:providerModelLimitCeiling: "32"
   grid-oib:openrouterWorkspaceId: df64b8a6-4c39-4863-96d8-7e7159c7d390 # the production workspace; the management key covers the organization to read the balance
+  grid-oib:officeModelKeysFor: org_01KYVEVMY9X582SSN872SBTR03 # our own office goes first
   grid-oib:pgPoolerInstances: "2"
   grid-oib:apiMinReplicas: "1"
   grid-oib:apiMaxReplicas: "3"
