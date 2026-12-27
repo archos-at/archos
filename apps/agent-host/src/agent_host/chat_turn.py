@@ -105,15 +105,19 @@ async def persist_turn_result(
     return written
 
 
-def _persist_in_background(
+def _persist_once_out(
     wire: TurnWire,
     organization_id: str | None,
     finished: RunFinishedBody,
+    out: asyncio.Event,
     guard: WriteFence | None = None,
     envelope: SignedEnvelope | None = None,
-) -> asyncio.Task[Any]:
-    return in_background(
-        persist_turn_result(
+) -> asyncio.Task[bool]:
+    async def persist() -> bool:
+        await out.wait()
+        if wire.terminal is not finished:  # the wire dropped it: another terminal ended the turn
+            return False
+        return await persist_turn_result(
             conversation_id=wire.conversation_id,
             organization_id=organization_id,
             finished=finished,
@@ -122,7 +126,8 @@ def _persist_in_background(
             step_frames=wire.step_frames(),
             envelope=envelope,
         )
-    )
+
+    return in_background(persist())
 
 
 async def _report_outcome(turn: RunningTurn, terminal: RunFinishedBody | RunErrorBody) -> None:
@@ -228,8 +233,14 @@ class RunningTurn:
         if self.wire.finished:
             logger.warning("Turn %s already ended; a second terminal is dropped", self.wire.turn_id)
             return
-        await self.wire.send(finished)
-        self.persisting = _persist_in_background(self.wire, self.organization_id, finished, self.guard, self.envelope)
+        answer_out = asyncio.Event()
+        persisting = _persist_once_out(self.wire, self.organization_id, finished, answer_out, self.guard, self.envelope)
+        try:
+            await self.wire.send(finished)
+        finally:
+            answer_out.set()
+            if self.wire.terminal is finished:
+                self.persisting = persisting
 
     def after_terminal(self) -> None:
         if self._followed or self.wire.terminal is None:
