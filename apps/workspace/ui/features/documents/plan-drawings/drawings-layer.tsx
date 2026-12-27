@@ -30,7 +30,7 @@ export function DrawingsLayer({ page, drawings }: { page: number; drawings: Plan
   const named = (author: string | null) => t('preview.drawings.by', { name: author ?? t('preview.drawings.somebody') })
   return (
     <div ref={measure} className="pointer-events-none absolute inset-0" data-testid="plan-drawings-layer">
-      {aspect !== null && 
+      {aspect !== null &&
         older.map((drawing) => {
           const version = drawings.versions.find(({ versionId }) => versionId === drawing.versionId)
           return (

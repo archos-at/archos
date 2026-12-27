@@ -50,7 +50,7 @@ export function DrawingStage({ page, drawings, well }: { page: number; drawings:
       onKeyDown={(event) => event.stopPropagation()}
     >
       <PlanDrawingCanvas drawings={mine} page={sheet} scroller={scroller} readOnly={isSaving} onReady={onReady} onDirtyChange={setDirty} />
-      <div className="bg-popover rounded-surface absolute bottom-16 left-1/2 z-10 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2 border px-3 py-2 shadow-md">
+      <div className="bg-popover rounded-surface absolute bottom-16 left-1/2 z-10 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2 px-3 py-2 shadow-md">
         <span className="mr-2 text-xs" aria-live="polite">
           {state === 'failed' ? (
             <span className="text-destructive">{t('preview.drawings.failed')}</span>

@@ -7,6 +7,8 @@ type Skeletons = Parameters<typeof convertToExcalidrawElements>[0]
 type SceneElements = ReturnType<typeof convertToExcalidrawElements>
 
 const PADDING = 4
+/** How far a pen's ink stands out from its line, in stroke widths. */
+const PEN_REACH = 2.5
 
 export function sceneOf(drawing: Pick<DrawingView, 'form' | 'elements'>, aspect: number): SceneElements {
   if (drawing.form === 'scene') return restoreElements(drawing.elements as unknown as SceneElements, null) as SceneElements
@@ -21,10 +23,12 @@ export interface DrawingPicture {
 
 export async function drawingPicture(drawing: Pick<DrawingView, 'form' | 'elements'>, aspect: number): Promise<DrawingPicture> {
   const elements = sceneOf(drawing, aspect)
-  const [left, top, right, bottom] = getCommonBounds(elements)
-  const svg = await exportToSvg({ elements, appState: { exportBackground: false, exportWithDarkMode: false }, files: null, exportPadding: PADDING })
+  const [left, , right, bottom] = getCommonBounds(elements)
+  const padding = PADDING + Math.max(...elements.map((element) => element.strokeWidth)) * PEN_REACH
+  const svg = await exportToSvg({ elements, appState: { exportBackground: false, exportWithDarkMode: false }, files: null, exportPadding: padding })
+  const height = svg.viewBox.baseVal.height
   return {
     svg: new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }),
-    box: { x: left - PADDING, y: top - PADDING, width: right - left + 2 * PADDING, height: bottom - top + 2 * PADDING },
+    box: { x: left - padding, y: bottom + padding - height, width: right - left + 2 * padding, height },
   }
 }
