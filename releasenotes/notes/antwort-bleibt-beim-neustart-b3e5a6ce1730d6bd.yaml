@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-27
+fixes:
+  - >
+    An answer that arrived just as {productName} was being updated is no longer
+    missing from the chat when you open it again.

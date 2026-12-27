@@ -194,6 +194,14 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'other',
     reason: 'the MCP endpoint itself: it is the door every operation here goes through',
   },
+  'GET /api/platform/handovers': {
+    category: 'other',
+    reason: 'the switches the person sees in Platform → Agents; an agent calls the operation, and the door asks the person or, where they handed it over, does not',
+  },
+  'PUT /api/platform/handovers/[act]': {
+    category: 'other',
+    reason: 'which confirmations the person hands over to their agent: an agent that could widen this would confirm for itself',
+  },
   '* /api/platform/mcp': {
     category: 'other',
     reason: 'the platform door (ADR-0126): the MCP endpoint for the operator console, through which the platform operations are called',

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { runAsActingSession } from './acting-session'
-import { PersonDecisionRequiredError, requireOwnCard, requirePersonDecision } from './person-decision'
+import { PersonDecisionRequiredError, requireDecisionOrHandover, requireInTheApp, requireOwnCard, requirePersonDecision } from './person-decision'
 
 const SESSION = { userId: 'user_a', organizationId: 'org_a' } as unknown as AuthorizedSession
 const decide = () => requirePersonDecision('publishing a change request')
@@ -36,6 +36,26 @@ describe('requirePersonDecision', () => {
 
   it('takes an accepted proposal as the yes given in the app', async () => {
     await expect(runAsActingSession(SESSION, async () => decide(), 'person', { proposalId: 'p_1' })).resolves.toBe('app')
+  })
+})
+
+describe('a confirmation handed over', () => {
+  const onHandover = <T>(run: () => T) => runAsActingSession(SESSION, async () => run(), 'agent', { decisionSource: 'handed_over' })
+
+  it('counts where the act takes one, and is the agent everywhere else', async () => {
+    await expect(onHandover(() => requireDecisionOrHandover('Publishing'))).resolves.toBe('handed_over')
+    await expect(onHandover(decide)).rejects.toBeInstanceOf(PersonDecisionRequiredError)
+  })
+
+  it('is not assumed: an agent call without one is still refused', async () => {
+    const plain = runAsActingSession(SESSION, async () => requireDecisionOrHandover('Publishing'), 'agent')
+    await expect(plain).rejects.toBeInstanceOf(PersonDecisionRequiredError)
+  })
+
+  it.each([undefined, 'elicitation', 'app', 'app-unverified', 'handed_over'] as const)('cannot be widened through a call an agent makes (%s)', async (decisionSource) => {
+    const widen = runAsActingSession(SESSION, async () => requireInTheApp('Handing over'), 'agent', { decisionSource })
+    await expect(widen).rejects.toMatchObject({ status: 403, code: 'IN_THE_APP_ONLY' })
+    expect(() => requireInTheApp('Handing over')).not.toThrow()
   })
 })
 

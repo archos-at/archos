@@ -1,4 +1,7 @@
-use crate::outside::provider::{AskError, Call, DEFAULT_PREFERRED_PROVIDERS, Endpoint, Failed, Provider, Routing, Secret, Sent, Step, Watch, fingerprint};
+use crate::outside::office_key::ModelKeys;
+use crate::outside::provider::{
+    AskError, Call, DEFAULT_PREFERRED_PROVIDERS, Endpoint, Failed, KeyOwner, Provider, Routing, Secret, Sent, Step, Watch, fingerprint,
+};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use futures::{StreamExt, stream};
@@ -31,7 +34,7 @@ impl Embedding {
             model: model.to_owned(),
             key: Secret::from(key),
             routing: Routing::ZeroRetention,
-            own_key: false,
+            key_owner: KeyOwner::Deployment,
             preferred_providers: DEFAULT_PREFERRED_PROVIDERS.map(str::to_owned).to_vec(),
             timeout: DEFAULT_TIMEOUT,
         };
@@ -64,6 +67,10 @@ pub(crate) struct Embedder {
 impl Embedder {
     pub(crate) fn new(provider: Provider, embedding: Embedding) -> Self {
         Self { provider, embedding }
+    }
+
+    pub(crate) fn keyed(&self, keys: &ModelKeys) -> Self {
+        Self { embedding: keys.embedding(&self.embedding), ..self.clone() }
     }
 
     pub(crate) async fn embed(&self, texts: &[String]) -> Result<Embedded, AskError> {
@@ -124,7 +131,7 @@ fn answered(reply: Value, endpoint: &Endpoint, wanted: usize) -> Result<(Vectors
         cached_tokens: 0,
         output_tokens: 0,
         cost_usd: usage.cost,
-        own_key: endpoint.own_key,
+        own_key: endpoint.key_owner == KeyOwner::Office,
     };
     Ok((vectors_of(answer.data, wanted), call))
 }

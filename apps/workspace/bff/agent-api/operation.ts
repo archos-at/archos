@@ -1,6 +1,7 @@
 import type { TaskChoices } from '@/lib/tasks/brief'
 import type { GeneratedContent } from './ai-generated-meta'
 import type { z } from 'zod'
+import type { HandoverAct } from './handover-wire'
 import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { OperationInput, OperationResult } from './dispatch'
@@ -58,6 +59,7 @@ export interface AgentOperation {
   readonly destructive?: boolean
   readonly personDecides?: true
   readonly personDecidesWhen?: (input: OperationInput) => boolean
+  readonly handedOverAs?: HandoverAct
   readonly preparesWrite?: (answer: unknown, input: OperationInput) => PreparedWrite | null
   readonly proposedOnceAs?: (input: OperationInput) => string | undefined
   readonly takesWithout?: true

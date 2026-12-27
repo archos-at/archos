@@ -43,3 +43,16 @@ export function requirePersonDecision(what: string): PersonDecisionSource {
   if (source === 'agent') throw new PersonDecisionRequiredError(what)
   return source
 }
+
+/** For the few acts a person may hand over (`handedOverAs` in the catalog). Everywhere else a handover counts as the agent. */
+export function requireDecisionOrHandover(what: string): PersonDecisionSource | 'handed_over' {
+  return actingDecision()?.decisionSource === 'handed_over' ? 'handed_over' : requirePersonDecision(what)
+}
+
+/** What widens an agent's own reach takes no yes given anywhere an agent could be the one answering. */
+export function requireInTheApp(what: string): void {
+  if (actingDecision() === undefined) return
+  throw new ApiError(403, 'IN_THE_APP_ONLY', `${what} is done by the person in ${PRODUCT_NAME} themselves. Nothing was changed.`, {
+    reason: 'needs_person',
+  })
+}

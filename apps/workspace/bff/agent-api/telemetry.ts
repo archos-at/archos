@@ -53,7 +53,7 @@ function protocolProperties(ctx: McpCallContext): Record<string, string | boolea
   }
 }
 
-export type DecisionSource = 'elicitation' | 'app' | 'app-unverified'
+export type DecisionSource = 'elicitation' | 'app' | 'app-unverified' | 'handed_over'
 
 export type RecordedDecision = CallDecision | 'refused' | 'confirm' | 'declined' | 'person_required'
 

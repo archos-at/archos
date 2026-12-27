@@ -1,6 +1,6 @@
 use crate::outside::provider::{
-    AskError, Call, DEFAULT_BASE_URL, DEFAULT_PREFERRED_PROVIDERS, Endpoint, Failed, Observation, Provider, Routing, Secret, Sent, Step, Unusable, Watch,
-    fingerprint,
+    AskError, Call, DEFAULT_BASE_URL, DEFAULT_PREFERRED_PROVIDERS, Endpoint, Failed, KeyOwner, Observation, Provider, Routing, Secret, Sent, Step, Unusable,
+    Watch, fingerprint,
 };
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -37,7 +37,7 @@ impl Models {
             model: model.to_owned(),
             key: Secret::from(key),
             routing,
-            own_key: false,
+            key_owner: KeyOwner::Deployment,
             preferred_providers: DEFAULT_PREFERRED_PROVIDERS.map(str::to_owned).to_vec(),
             timeout,
         };
@@ -190,7 +190,7 @@ impl Provider {
                 cached_tokens: 0,
                 output_tokens: usage.output_tokens,
                 cost_usd: usage.cost,
-                own_key: endpoint.own_key,
+                own_key: endpoint.key_owner == KeyOwner::Office,
             };
             Ok((Decided(answer.answers), call))
         });
@@ -240,7 +240,7 @@ impl Provider {
                 cached_tokens: usage.prompt_tokens_details.map_or(0, |details| details.cached_tokens),
                 output_tokens: usage.completion_tokens,
                 cost_usd: usage.cost,
-                own_key: ask.endpoint.own_key,
+                own_key: ask.endpoint.key_owner == KeyOwner::Office,
             };
             let outcome = match ended.as_str() {
                 CUT_OFF if !last_round => {

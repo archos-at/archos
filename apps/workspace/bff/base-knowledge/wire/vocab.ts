@@ -146,6 +146,10 @@ export type ReviewDecisionSource = (typeof REVIEW_DECISION_SOURCES)[number]
 export const RELEASE_DECISION_SOURCES = [...DECISION_SOURCES, 'carried'] as const
 export type ReleaseDecisionSource = (typeof RELEASE_DECISION_SOURCES)[number]
 
+/** A publish may also run on the confirmation its person handed over to their agent; an approval never does. */
+export const RELEASE_MOVE_SOURCES = [...RELEASE_DECISION_SOURCES, 'handed_over'] as const
+export type ReleaseMoveSource = (typeof RELEASE_MOVE_SOURCES)[number]
+
 export const RELEASE_CHANNELS = ['preview', 'stable'] as const
 export type ReleaseChannel = (typeof RELEASE_CHANNELS)[number]
 
@@ -182,7 +186,7 @@ export const KNOWLEDGE_VOCABULARIES = {
   'knowledge_approvals.decision_source': RELEASE_DECISION_SOURCES,
   'knowledge_release_moves.channel': RELEASE_CHANNELS,
   'knowledge_release_moves.action': RELEASE_ACTIONS,
-  'knowledge_release_moves.decision_source': RELEASE_DECISION_SOURCES,
+  'knowledge_release_moves.decision_source': RELEASE_MOVE_SOURCES,
   'knowledge_review_decisions.decision_source': REVIEW_DECISION_SOURCES,
   'knowledge_index_runs.state': INDEX_RUN_STATES,
   'knowledge_relation_revisions.relation_type': RELATION_TYPES,

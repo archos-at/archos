@@ -5,7 +5,7 @@ import { recordAuditEvent } from '@/lib/audit/service'
 import { PLATFORM_PERMISSIONS, type PlatformPermission } from '@/lib/authz/permissions'
 import { getPlatformOrganizationId, requirePlatformPermission } from '@/lib/authz/platform'
 import { actingClientId } from '@/lib/agent-api/acting-session'
-import { callDecisionSource, requirePersonDecision } from '@/lib/agent-api/person-decision'
+import { callDecisionSource, requireDecisionOrHandover, requirePersonDecision } from '@/lib/agent-api/person-decision'
 import { homeCountrySchema } from '@/lib/organizations/home-country'
 import type {
   ApprovalRole,
@@ -221,7 +221,7 @@ export async function publishPlatformChangeRequest(
   body: ReleaseChannelBody,
 ): Promise<PublishReceipt> {
   const person = await requirePlatform(session, PLATFORM_PERMISSIONS.knowledgeReview)
-  const decisionSource = requirePersonDecision(`Publishing a change request to ${body.channel}`)
+  const decisionSource = requireDecisionOrHandover(`Publishing a change request to ${body.channel}`)
   const request = await requireRequest(requestId)
   if (request.secondReview === 'disputed') {
     throw new ConflictError(DISPUTED_NOT_PUBLISHED)

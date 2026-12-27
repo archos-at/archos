@@ -171,7 +171,8 @@
       "enum": [
         "app",
         "elicitation",
-        "carried"
+        "carried",
+        "handed_over"
       ]
     },
     "knowledge_review_decisions.decision_source": {
