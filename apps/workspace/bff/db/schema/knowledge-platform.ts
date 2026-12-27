@@ -9,6 +9,7 @@ import type {
   PersonDecisionSource,
   ReleaseAction,
   ReleaseDecisionSource,
+  ReleaseMoveSource,
   ReleaseChannel,
   BindingMode,
   RelationEndType,
@@ -168,7 +169,7 @@ export const knowledgeReleaseMoves = pgTable('knowledge_release_moves', {
   toRevisionId: uuid('to_revision_id'),
   changeRequestId: uuid('change_request_id').notNull(),
   releasedBy: text('released_by').notNull(),
-  decisionSource: text('decision_source').$type<ReleaseDecisionSource>().notNull(),
+  decisionSource: text('decision_source').$type<ReleaseMoveSource>().notNull(),
   releasedAt: timestamp('released_at', { withTimezone: true }).notNull().defaultNow(),
   reason: text('reason'),
 })

@@ -31,6 +31,7 @@ export const platformFleetSettingsOperations = [
     path: '/api/platform/model-defaults',
     body: modelDefaultsPutSchema,
     destructive: true,
+    handedOverAs: 'fleet_settings',
     load: () => import('@/app/api/platform/model-defaults/route'),
   },
   {
@@ -70,6 +71,7 @@ export const platformFleetSettingsOperations = [
     path: '/api/platform/reasoning-efforts',
     body: reasoningEffortsPutSchema,
     destructive: true,
+    handedOverAs: 'fleet_settings',
     load: () => import('@/app/api/platform/reasoning-efforts/route'),
   },
   {
@@ -94,6 +96,7 @@ export const platformFleetSettingsOperations = [
     path: '/api/platform/retrieval-settings',
     body: retrievalSettingsPutSchema,
     destructive: true,
+    handedOverAs: 'fleet_settings',
     load: () => import('@/app/api/platform/retrieval-settings/route'),
   },
   {
