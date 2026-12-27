@@ -38,7 +38,7 @@ type Names = ReadonlyMap<string, { name: string }>
 
 const noVersion = () => new UnprocessableError('Only a file with pages and a version can be drawn on.', { field: 'document', reason: 'not-a-plan' })
 
-async function placeOf(session: AuthorizedSession, doc: Document, versionId: string | undefined): Promise<DrawnOn | null> {
+export async function placeOf(session: AuthorizedSession, doc: Document, versionId: string | undefined): Promise<DrawnOn | null> {
   const at = versionId ?? doc.publishedVersionId ?? null
   if (!at || !hasPages(doc)) return null
   if (at !== doc.publishedVersionId) {
@@ -87,7 +87,7 @@ async function printedIndex(session: AuthorizedSession, doc: Document, version: 
 }
 
 /** The versions of this plan and of the plans it replaced that somebody drew on, this plan's first. */
-async function drawnVersions(session: AuthorizedSession, doc: Document, reader: DocumentReader, names: Names): Promise<DrawnVersion[]> {
+export async function drawnVersions(session: AuthorizedSession, doc: Document, reader: DocumentReader, names: Names): Promise<DrawnVersion[]> {
   const links = (await loadRevisionLinks(session, [doc], reader)).get(doc.id)
   const lineage = [...new Set([doc.id, ...[...(links?.supersedes ?? []), ...(links?.history ?? [])].map((older) => older.id)])]
   const rows = await versionsWithDrawings(session.organizationId, lineage, reader)

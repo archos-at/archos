@@ -1950,6 +1950,20 @@
     "plan-drawing-list"
    ]
   },
+  "document-read#drawings-pdf": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "plan-drawing-pdf"
+   ]
+  },
   "document-read#calibrations": {
    "kind": "variant",
    "domain": "review",

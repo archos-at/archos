@@ -212,6 +212,7 @@ export const docs = {
       'Draw, and choose [[files.preview.drawings.done]].',
       'Once there are drawings, the switch [[files.preview.drawings.label]] at the top right of the plan hides and shows what was drawn.',
       'The arrow beside it lays the drawings of older versions over the plan, faded.',
+      'Under ⋯ you also get the plan as a PDF: [[files.preview.drawings.pdf]].',
     ],
     ask: 'Draw the escape route onto this floor plan.',
   },

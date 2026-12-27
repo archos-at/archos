@@ -1741,6 +1741,7 @@ export const chat: typeof en.chat = {
         roomsKeep: { doing: 'Übernimmt erkannte Räume in den Plan', done: 'Räume übernommen', name: 'Erkannte Räume übernehmen' },
         roomsExport: { doing: 'Exportiert das Raumbuch', done: 'Raumbuch exportiert', name: 'Raumbuch exportieren' },
         drawingsRead: { doing: 'Liest die Zeichnungen auf einem Plan', done: 'Zeichnungen gelesen', name: 'Zeichnungen lesen' },
+        drawingsPdf: { doing: 'Schreibt die Zeichnungen in ein PDF', done: 'PDF mit Zeichnungen erstellt', name: 'PDF mit Zeichnungen erstellen' },
         planDraw: { doing: 'Zeichnet auf den Plan', done: 'Auf den Plan gezeichnet', name: 'Auf den Plan zeichnen' },
         drawingsCopy: { doing: 'Übernimmt die Zeichnungen einer älteren Fassung', done: 'Zeichnungen übernommen', name: 'Zeichnungen übernehmen' },
         drawingRemove: { doing: 'Entfernt eine Zeichnung vom Plan', done: 'Zeichnung entfernt', name: 'Zeichnung entfernen' },

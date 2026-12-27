@@ -35,6 +35,16 @@ describe('the document menu — a surface’s own actions', () => {
   })
 })
 
+describe('the document menu — another way to download', () => {
+  it('stands right under the download of the file, not below delete', async () => {
+    const user = userEvent.setup()
+    render(<MenuOf document={DOCUMENT} scope="files" actions={['download', 'rename', 'delete']} downloadEntries={[{ type: 'item', id: 'marked', label: 'Marked up', onSelect: vi.fn() }]} />)
+    await openMenu(user)
+    const names = (await screen.findAllByRole('menuitem')).map((item) => item.textContent)
+    expect(names.indexOf('Marked up')).toBe(1)
+  })
+})
+
 describe('the document menu — a link', () => {
   it.each([
     ['files', 'For everyone who may see this file in the project'],

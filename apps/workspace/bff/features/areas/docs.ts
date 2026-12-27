@@ -213,9 +213,9 @@ export const DOCS = {
     uses: ['plan_drawing_changed'],
     clicks: [
       'plan-tool-draw', 'plan-drawing-done', 'plan-drawing-cancel', 'plan-drawings-toggle', 'plan-drawings-versions',
-      'plan-drawings-version-toggle', 'plan-drawings-copy', 'plan-drawing-remove',
+      'plan-drawings-version-toggle', 'plan-drawings-copy', 'plan-drawing-remove', 'plan-drawings-pdf',
     ],
-    operations: ['plan-drawing-list', 'plan-drawing-draw', 'plan-drawing-copy', 'plan-drawing-delete'],
+    operations: ['plan-drawing-list', 'plan-drawing-pdf', 'plan-drawing-draw', 'plan-drawing-copy', 'plan-drawing-delete'],
     proof: 'ui/features/documents/plan-drawings/drawings-switch.spec.tsx',
   },
   'docs.versions': {

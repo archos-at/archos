@@ -67,6 +67,7 @@ export interface DocumentActionMenuProps {
   onSelectMode?: () => void
   onShowInFolder?: () => void
   extraEntries?: readonly ActionMenuEntry[]
+  downloadEntries?: readonly ActionMenuEntry[]
   linkable?: boolean
   href?: string | null
   live?: boolean
@@ -95,6 +96,7 @@ export function useDocumentActionMenu({
   onSelectMode,
   onShowInFolder,
   extraEntries = NO_ENTRIES,
+  downloadEntries = NO_ENTRIES,
   linkable = false,
   href = null,
   onTagsUpdated,
@@ -187,7 +189,7 @@ export function useDocumentActionMenu({
       .catch(() => toast.error(filesT('preview.linkCopyFailed')))
   }
 
-  const ownEntries = documentActionEntries({
+  const fileEntries = documentActionEntries({
     document,
     labels: {
       readOnly: filesT('folders.access.readOnlyMenu'),
@@ -272,6 +274,8 @@ export function useDocumentActionMenu({
       : undefined,
     onOpenNewTab: linkable ? () => window.open(documentLink(), '_blank', 'noopener') : undefined,
   })
+  const lastDownload = fileEntries.findLastIndex((entry) => entry.type === 'item' && (entry.id === 'download' || entry.id === 'downloadPdf'))
+  const ownEntries = lastDownload < 0 ? fileEntries : fileEntries.toSpliced(lastDownload + 1, 0, ...downloadEntries)
   const entries: readonly ActionMenuEntry[] =
     extraEntries.length > 0 && ownEntries.length > 0 ? [...ownEntries, { type: 'separator' }, ...extraEntries] : [...ownEntries, ...extraEntries]
 

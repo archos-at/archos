@@ -1732,6 +1732,7 @@ export const chat = {
         roomsKeep: { doing: 'Keeps the detected rooms on the sheet', done: 'Rooms kept', name: 'Keep the detected rooms' },
         roomsExport: { doing: 'Exports the room list', done: 'Room list exported', name: 'Export the room list' },
         drawingsRead: { doing: 'Reads the drawings on a plan', done: 'Drawings read', name: 'Read the drawings' },
+        drawingsPdf: { doing: 'Writes the drawings into a PDF', done: 'PDF with drawings made', name: 'Make a PDF with drawings' },
         planDraw: { doing: 'Draws on the plan', done: 'Drawn on the plan', name: 'Draw on the plan' },
         drawingsCopy: { doing: 'Copies the drawings of an older version', done: 'Drawings copied', name: 'Copy the drawings' },
         drawingRemove: { doing: 'Removes a drawing from the plan', done: 'Drawing removed', name: 'Remove the drawing' },
