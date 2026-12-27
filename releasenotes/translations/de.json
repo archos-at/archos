@@ -1728,6 +1728,10 @@
     "de": "Ein neu hochgeladenes Dokument ist schneller über die Suche auffindbar: Sein Inhalt ist durchsuchbar, sobald er eingelesen wurde, während Zusammenfassung, Tags und Themen noch erstellt werden. Das Dokument wird als abgeschlossen angezeigt, sobald auch diese fertig sind."
   },
   {
+    "en": "A newly uploaded one-page plan in a project is now marked in the document list and on the plan when its file name ends in another revision than its title block prints (a date or scale may follow). Comparing two versions says so once the changes are marked, and what the title block prints stays the one that counts.",
+    "de": "Ein neu hochgeladener einseitiger Plan wird in der Dokumentenliste und auf dem Plan gekennzeichnet, wenn der Dateiname mit einer anderen Revision endet als der Plankopf ausweist (danach können noch ein Datum oder ein Maßstab folgen). Beim Vergleich zweier Versionen wird dies angezeigt, sobald die Änderungen markiert sind; maßgeblich bleibt die Revision im Plankopf."
+  },
+  {
     "en": "A norm moved or taken over into the Büroablage is now confirmed with the values you saw, so answers keep using it instead of waiting unread for a confirmation.",
     "de": "Eine in die Büroablage verschobene oder übernommene Norm wird jetzt mit den angezeigten Werten bestätigt, sodass Antworten sie weiterhin verwenden, statt auf eine ungelesene Bestätigung zu warten."
   },
