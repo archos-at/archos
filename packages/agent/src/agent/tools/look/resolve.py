@@ -76,20 +76,25 @@ class _Unchecked(Exception):
         self.reason = reason
 
 
-async def _probe(file_name: str, document_id: str | None = None) -> str:
+async def _holds(collection: str, file_name: str, document_id: str | None) -> bool | _Unchecked:
     from knowledge_layer.view_image import locate
 
+    try:
+        return await locate(collection, file_name, document_id=document_id) is not None
+    except StoredFileUnavailable as unavailable:
+        if unavailable.reason not in UNCHECKED_REASONS:
+            raise
+        return _Unchecked(file_name, unavailable.reason)
+
+
+async def _probe(file_name: str, document_id: str | None = None) -> str:
     unchecked: _Unchecked | None = None
     for collection in probe_collections():
-        try:
-            stored = await locate(collection, file_name, document_id=document_id)
-        except StoredFileUnavailable as unavailable:
-            if unavailable.reason not in UNCHECKED_REASONS:
-                raise
-            unchecked = unchecked or _Unchecked(file_name, unavailable.reason)
-            continue
-        if stored is not None:
+        held = await _holds(collection, file_name, document_id)
+        if held is True:
             return collection
+        if isinstance(held, _Unchecked):
+            unchecked = unchecked or held
     if unchecked is not None:
         raise unchecked
     return ""
