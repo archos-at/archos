@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-25
+fixes:
+  - >
+    A daylight survey of a model now says when one window is counted for several rooms, and when a declared floor area
+    contradicts the drawn one.
