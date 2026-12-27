@@ -1,0 +1,71 @@
+---
+import figures from '../i18n/figures/three-houses';
+import type { Locale } from '../i18n/paths';
+import { compare } from '../lib/house-differences';
+import { DRAWN_STEPS, firstOrder } from '../lib/houses';
+import { sheet } from '../lib/plan-sheet';
+
+interface Props {
+  locale: Locale;
+  steps: { value: string; text: string }[];
+  unit: string;
+}
+
+const { locale, steps, unit } = Astro.props;
+const { plan: c } = figures[locale];
+const drawn = DRAWN_STEPS.map((step, i) => {
+  const houses = firstOrder[step];
+  const apart = new Set(compare(houses.map(({ elements }) => elements)).differences.map(({ id }) => id));
+  return {
+    ...steps[i],
+    drawing: c.drawings[step],
+    plans: c.storeys.map((storey, s) => ({ storey, ...sheet(houses.map(({ storeys }) => storeys[s]), apart, s === 0) })),
+  };
+});
+---
+
+<ol class="plans" role="list">
+  {drawn.map(({ value, text, drawing, plans }) => (
+    <li>
+      <p class="plans-count"><span class="display">{value}</span> <span class="small">{unit}</span></p>
+      <p class="body plans-step">{text}</p>
+      <div class="plans-storeys" role="img" aria-label={drawing}>
+        {plans.map((plan) => (
+          <div>
+            <svg viewBox="-0.1 -1.1 13.4 10.2">
+              <path class="plans-wall" d={plan.walls} />
+              <path class="plans-wall plans-apart" d={plan.wallsApart} />
+              <path class="plans-paper" d={plan.openings} />
+              <path class="plans-line" d={plan.lines} />
+              <path class="plans-line plans-apart" d={plan.linesApart} />
+            </svg>
+            <p class="small plans-storey">{plan.storey}</p>
+          </div>
+        ))}
+      </div>
+    </li>
+  ))}
+</ol>
+
+<style>
+  .plans { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-16) var(--space-12); }
+  .plans li { display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: 0; }
+  .plans p { margin: 0; }
+  .plans-count { display: flex; align-items: baseline; gap: var(--space-3); padding-top: var(--space-6); border-top: var(--stroke-hairline) solid var(--ink); font-variant-numeric: tabular-nums; }
+  .plans-count .small { color: var(--ink-muted); }
+  .plans .plans-step { margin-top: var(--space-2); }
+  .plans-storeys { display: grid; gap: var(--space-8); margin-top: var(--space-12); }
+  .plans svg { display: block; width: 100%; height: auto; }
+  .plans .plans-storey { margin-top: var(--space-2); color: var(--ink-muted); }
+  .plans-paper { fill: var(--surface); }
+  .plans-wall { fill: var(--ink); }
+  .plans-line { fill: none; stroke: var(--ink); stroke-width: 0.8; vector-effect: non-scaling-stroke; }
+  .plans-wall.plans-apart { fill: var(--markup); }
+  .plans-line.plans-apart { stroke: var(--markup); stroke-width: 1.5; }
+
+  @media (max-width: 1023px) {
+    .plans { grid-template-columns: minmax(0, 1fr); }
+    .plans li { grid-row: auto; display: block; }
+    .plans-storeys { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin-top: var(--space-6); }
+  }
+</style>

@@ -25,6 +25,7 @@ export const SENSITIVE_ROUTES = {
     'confidential-release': 'organization-confidential-release-set',
     'member-connectors': 'organization-member-connectors-set',
     'deleted-folder-content': 'organization-deleted-folder-content-set',
+    'model-sharing': 'organization-model-sharing-set',
     'download-log-retention': 'organization-download-log-retention-set',
     'web-search': 'organization-web-search-set',
   },

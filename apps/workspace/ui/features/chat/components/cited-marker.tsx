@@ -10,6 +10,7 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { HoverPeekPanel } from '@/components/ui/hover-peek-panel'
 import { dragAway } from '@/components/ui/drag-away'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { LIT_RING } from '../source-light'
 import { useHoverPopover, type HoverPopover } from '@/hooks/use-hover-popover'
 import type { SourceTint } from '@/lib/source-kinds'
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
@@ -45,9 +46,11 @@ export const CitedMarker: FC<{
   className?: string
   attr?: string
   onPress?: () => void
+  lit?: boolean
+  onLight?: (on: boolean) => void
   onKeyDown?: (event: KeyboardEvent<HTMLButtonElement>, peek: HoverPopover) => void
   children: (shown: ShownPeek) => ReactNode
-}> = ({ number, name, description, tint, sheetTitle, inText = true, className, attr, onPress, onKeyDown, children }) => {
+}> = ({ number, name, description, tint, sheetTitle, inText = true, className, attr, onPress, lit = false, onLight, onKeyDown, children }) => {
   const t = useTranslations(chatCopy)
   const peek = useHoverPopover()
   const touch = useCoarsePointer()
@@ -60,7 +63,16 @@ export const CitedMarker: FC<{
         type="button"
         data-attr={attr}
         data-citation-marker={number}
+        data-lit={lit || undefined}
         {...peek.triggerProps}
+        onPointerEnter={(event) => {
+          onLight?.(true)
+          peek.triggerProps.onPointerEnter(event)
+        }}
+        onPointerLeave={(event) => {
+          onLight?.(false)
+          peek.triggerProps.onPointerLeave(event)
+        }}
         onFocus={(event) => {
           if (comingBack.delete(event.currentTarget) || touch) peek.triggerProps.onPointerDown()
           else peek.triggerProps.onFocus()
@@ -79,6 +91,7 @@ export const CitedMarker: FC<{
           !inText && OUT_OF_TEXT,
           PRESSABLE,
           'focus-visible:ring-2 focus-visible:ring-ring/50',
+          LIT_RING,
           'hover:brightness-95 dark:hover:brightness-125',
           !tint && PENDING_LOOK,
           className

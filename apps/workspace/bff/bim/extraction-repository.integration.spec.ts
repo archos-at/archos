@@ -45,6 +45,7 @@ const element = (globalId: string): BimElement => ({
   properties: {},
   quantities: {},
 })
+const NO_FILES = { indexFileId: null as string | null, sourceFileId: null as string | null, digestFileId: null as string | null }
 const summary = { schema: 'IFC4', truncatedAt: null } as unknown as BimModelSummary
 
 describe('the extraction-run suite is not silently skipped in CI', () => {
@@ -77,8 +78,8 @@ describe.skipIf(!url)('a model row is moved only by the run that started it', ()
 
   const readModel = async (modelId: string) => {
     const rows = await withPlatformAccess('read the model and its elements', () =>
-      db.execute<{ status: string; error_message: string | null; global_ids: string[] | null }>(sql`
-        SELECT m.status, m.error_message,
+      db.execute<{ status: string; newer_version: string | null; error_message: string | null; global_ids: string[] | null }>(sql`
+        SELECT m.status, m.newer_version, m.error_message,
                (SELECT array_agg(e.global_id) FROM bim_elements e WHERE e.model_id = m.id) AS global_ids
         FROM bim_models m WHERE m.id = ${modelId}::uuid
       `)
@@ -87,14 +88,15 @@ describe.skipIf(!url)('a model row is moved only by the run that started it', ()
   }
 
   const start = (documentId: string) => extraction.startBimModel({ organizationId: ORG, projectId: null, documentId })
-  const complete = (run: BimModelRun, globalId: string) =>
+  const finish = (run: BimModelRun, globalId: string, files = NO_FILES) =>
     extraction.completeBimModel({
       run,
       organizationId: ORG,
       summary,
       elements: [element(globalId)],
-      files: { indexFileId: null, sourceFileId: null, digestFileId: null },
+      files,
     })
+  const complete = async (run: BimModelRun, globalId: string) => (await finish(run, globalId)) !== null
 
   beforeAll(async () => {
     vi.stubEnv('APP_DATABASE_URL', url)
@@ -121,7 +123,7 @@ describe.skipIf(!url)('a model row is moved only by the run that started it', ()
     expect(second.runId).not.toBe(first.runId)
   })
 
-  it('names the files of a finished run on the model, and hands them to the run that replaces it', async () => {
+  it('names the files of a finished run on the model, and gives them up when the run that replaces it is done', async () => {
     const { blobsKeptWithDocument } = await import('@/lib/files/kept-with-document')
     const documentId = await seedDocument('files.ifc')
     const kept = { indexFileId: randomUUID(), sourceFileId: randomUUID(), digestFileId: randomUUID() }
@@ -135,9 +137,36 @@ describe.skipIf(!url)('a model row is moved only by the run that started it', ()
 
     const second = await start(documentId)
 
-    expect(second.replacedFiles.sort()).toEqual(Object.values(kept).sort())
-    expect(await blobsKeptWithDocument(ORG, documentId)).toEqual([])
-    expect(await extraction.modelSourceFile(ORG, first.modelId)).toBeNull()
+    expect(second.replacedFiles).toEqual([])
+    expect(await extraction.modelSourceFile(ORG, first.modelId)).toBe(kept.sourceFileId)
+
+    const next = { indexFileId: randomUUID(), sourceFileId: randomUUID(), digestFileId: randomUUID() }
+    expect((await finish(second, 'files-b', next))?.replacedFiles.sort()).toEqual(Object.values(kept).sort())
+    expect((await blobsKeptWithDocument(ORG, documentId)).sort()).toEqual(Object.values(next).sort())
+  })
+
+  it('serves the last readable version while the next is read, and also when that fails', async () => {
+    const documentId = await seedDocument('never-blank.ifc')
+    const files = { ...NO_FILES, sourceFileId: randomUUID() }
+    const first = await start(documentId)
+    await finish(first, 'version-1', files)
+
+    const unreadable = await start(documentId)
+    expect(await readModel(first.modelId)).toMatchObject({ status: 'ready', newer_version: 'reading', global_ids: ['version-1'] })
+    expect(await extraction.failBimModel(unreadable, ORG, 'not IFC')).toBe(true)
+    expect(await readModel(first.modelId)).toMatchObject({ status: 'ready', newer_version: 'failed', error_message: 'not IFC', global_ids: ['version-1'] })
+    expect(await extraction.failBimModel(unreadable, ORG, 'again')).toBe(false)
+
+    const readable = await start(documentId)
+    await finish(readable, 'version-3', files)
+    expect(await readModel(first.modelId)).toMatchObject({ status: 'ready', newer_version: null, error_message: null, global_ids: ['version-3'] })
+  })
+
+  it('reads anew from nothing where the version before left no source of its own to serve', async () => {
+    const documentId = await seedDocument('no-source.ifc')
+    await complete(await start(documentId), 'version-1')
+    await start(documentId)
+    expect(await readModel((await start(documentId)).modelId)).toMatchObject({ status: 'extracting', newer_version: null })
   })
 
   it('keeps the newer run’s elements when the older run finishes after it', async () => {

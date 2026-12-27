@@ -75,7 +75,7 @@ export const members: typeof en.members = {
     noAccessOption: 'Kein Projektzugriff',
     noAccess: 'Kein Zugriff',
     officeAccess: 'Immer Zugriff',
-    officeAccessNote: 'Verwaltet das Büro und öffnet deshalb jedes Projekt.',
+    officeAccessNote: 'Verwaltet das Büro',
     youBadge: 'Sie',
     emptyTitle: 'Noch keine Mitglieder',
     emptyDescription:

@@ -3,13 +3,32 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { SectionLabel } from '@/components/ui/section-label'
 import { getLegalDocument, legalNavEntries } from '@/lib/legal'
-import { isLegalSlug } from '@/lib/legal/types'
+import { isLegalSlug, type LegalTable } from '@/lib/legal/types'
 import { getLocale, getTranslations } from '@/i18n/server'
 import { legalCopy } from '@/i18n/namespaces/legal'
 
 interface LegalPageProps {
   params: Promise<{ slug: string }>
 }
+
+/** One block per row, each value under its column's name: nothing lies beyond the edge, on a phone either. */
+const Records = ({ headers: [, ...headers], rows }: LegalTable): ReactNode => (
+  <ul className="mt-4 divide-y divide-border rounded-md border border-border text-sm">
+    {rows.map(([name, ...values]) => (
+      <li key={name} className="p-4" data-testid="legal-record">
+        <h3 className="font-medium">{name}</h3>
+        <dl className="mt-2 flex flex-col gap-2 sm:gap-1">
+          {values.map((value, index) => (
+            <div key={headers[index]} className="flex flex-col gap-x-4 sm:flex-row">
+              <dt className="w-44 shrink-0 text-muted-foreground">{headers[index]}</dt>
+              <dd className="min-w-0 [overflow-wrap:anywhere]">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </li>
+    ))}
+  </ul>
+)
 
 const LegalPage = async ({ params }: LegalPageProps): Promise<ReactNode> => {
   const { slug } = await params
@@ -47,30 +66,7 @@ const LegalPage = async ({ params }: LegalPageProps): Promise<ReactNode> => {
             </ul>
           ) : null}
           {section.table ? (
-            <div className="mt-4 overflow-x-auto rounded-md border border-border">
-              <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-muted/50">
-                    {section.table.headers.map((header) => (
-                      <th key={header} className="px-3 py-2 font-medium">
-                        {header}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {section.table.rows.map((row) => (
-                    <tr key={row.join('|')} className="border-b border-border last:border-b-0">
-                      {row.map((cell, cellIndex) => (
-                        <td key={cellIndex} className="px-3 py-2 align-top">
-                          {cell}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Records {...section.table} />
           ) : null}
           {section.notice ? (
             <p className="mt-4 rounded-md border border-border bg-muted/50 p-4 text-sm leading-relaxed">

@@ -6,7 +6,7 @@ vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 const nav = vi.hoisted(() => ({ params: new URLSearchParams(), replace: vi.fn() }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: nav.replace, back: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
-  usePathname: () => '/app/projects/proj_1/files/open-points',
+  usePathname: () => '/app/projects/proj_1/open-points',
   useSearchParams: () => nav.params,
 }))
 
@@ -16,6 +16,7 @@ import { captureDownloads } from '@/test-utils/downloads'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import type { ProjectMarksResponse, ProjectMarkView } from '@/lib/annotations/project-types'
 import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
+import { UndecidedLine } from '@/features/decisions/components/undecided-line'
 import { OpenPointsPanel } from './open-points-panel'
 import { TOOL_ROW_SEARCH_CLASS } from '../file-search-bar'
 
@@ -94,13 +95,13 @@ afterEach(() => {
 
 const show = (initial: ProjectMarksResponse | null = PAGE) =>
   render(
-    <ProjectSectionFrame projectId="proj_1" projectName="Lend" pathname="/app/projects/proj_1/files/open-points">
+    <ProjectSectionFrame projectId="proj_1" projectName="Lend" pathname="/app/projects/proj_1/open-points">
       <OpenPointsPanel projectId="proj_1" currentUserId="user_anna" initial={initial} />
     </ProjectSectionFrame>
   )
 
 const backOf = (href: string | null) => new URL(href ?? '', 'https://example.test').searchParams.get('back')
-const HERE = '/app/projects/proj_1/files/open-points'
+const HERE = '/app/projects/proj_1/open-points'
 
 describe('OpenPointsPanel', () => {
   it('groups the marks by document, each row a link into that document’s review at the mark', () => {
@@ -253,6 +254,14 @@ describe('OpenPointsPanel', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj_1/issues/i1', expect.objectContaining({ body: JSON.stringify({ status: 'resolved', expectedStatus: 'open' }) }))
   })
 
+  it('does not call it all clear while decisions wait', () => {
+    fetchMock.mockImplementation(async () => answer({ marks: [], nextCursor: null }))
+    render(<OpenPointsPanel projectId="proj_1" currentUserId="user_1" initial={{ marks: [], issues: [], nextCursor: null }} alsoOpen={<UndecidedLine projectId="proj_1" questions={2} unconfirmed={1} />} />)
+    expect(screen.queryByText('Nothing open')).not.toBeInTheDocument()
+    expect(screen.queryByText('No open points')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Under Decisions: 2 open questions, one not confirmed yet' })).toHaveAttribute('href', '/app/projects/proj_1/files/decisions?undecided')
+  })
+
   it('says nothing is open when the project has nothing open', async () => {
     fetchMock.mockImplementation(async () => answer({ marks: [], nextCursor: null }))
     show({ marks: [], issues: [], nextCursor: null })
@@ -325,7 +334,7 @@ describe('filing the project’s Protokoll', () => {
   }
   const showFiling = () =>
     render(
-      <ProjectSectionFrame projectId="proj_1" projectName="Lend" pathname="/app/projects/proj_1/files/open-points">
+      <ProjectSectionFrame projectId="proj_1" projectName="Lend" pathname="/app/projects/proj_1/open-points">
         <OpenPointsPanel projectId="proj_1" currentUserId="user_anna" initial={PAGE} filing={{ projectName: 'Lend' }} />
       </ProjectSectionFrame>
     )

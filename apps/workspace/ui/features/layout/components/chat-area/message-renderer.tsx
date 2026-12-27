@@ -51,6 +51,7 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
           mentions={message.mentions}
           currentUserId={currentUserId}
           answerExcerpt={message.answerExcerpt?.text}
+          sentAutomatically={message.sentAutomatically}
           files={files && <MessageFiles files={files} conversationId={conversationId} />}
         />
       )

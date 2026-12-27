@@ -161,8 +161,8 @@ class StairDiagramCard(CardModel):
                 "\n"
                 "Emit for stair questions (e.g. 'does a flight of 17 steps with 18 cm\n"
                 "Steigung, 27 cm Auftritt and 100 cm width fit?'). Draws the step profile to\n"
-                "scale and checks riser/going/width and the comfort rule (2×Steigung +\n"
-                "Auftritt ≈ 59–65 cm) against OIB 4."
+                "scale and checks riser, going, width and the Schrittmaß (2×Steigung +\n"
+                "Auftritt) against the limits you looked up for this kind of stair."
             )
         }
     )
@@ -170,8 +170,8 @@ class StairDiagramCard(CardModel):
     type: Literal["stair_diagram"]
     title: str = Field(min_length=1, description="Title, e.g. 'Treppenlauf – Steigungsverhältnis'")
     riser_count: int = Field(gt=0, description="Number of steps in the flight (drawn)")
-    riser_height: DimensionCheck = Field(description="Steigung (rise) per step; typical limit <= 18 cm")
-    tread_depth: DimensionCheck = Field(description="Auftritt (going) per step; typical limit >= 27 cm on a main stair")
+    riser_height: DimensionCheck = Field(description="Steigung (rise) per step; `required` from the passage")
+    tread_depth: DimensionCheck = Field(description="Auftritt (going) per step; `required` from the passage")
     width: DimensionCheck = Field(description="Usable flight width; limit depends on Gebäudeklasse")
     comfort_note: str | None = Field(default=None, description="Result of the 2×Steigung + Auftritt comfort check")
     reference: NormReference = Field(description="Source of the step-geometry limits")
@@ -285,7 +285,7 @@ class EgressDiagramCard(CardModel):
                 "\n"
                 "Emit for escape-route-length questions ('is a Fluchtweg of 12 m + 26 m\n"
                 "permitted?'). Draws the path segment-by-segment from the worst-case point to\n"
-                "the exit and checks the total against the OIB 2 limit (typically 40 m)."
+                "the exit and checks the total against the limit you looked up."
             )
         }
     )
@@ -293,7 +293,7 @@ class EgressDiagramCard(CardModel):
     type: Literal["egress_diagram"]
     title: str = Field(min_length=1, description="Title, e.g. 'Fluchtweg – Gehweglänge'")
     segments: list[EgressSegment] = Field(description="Path runs from the worst-case point to the exit, in order")
-    total_length: DimensionCheck = Field(description="Sum of segment lengths vs the OIB limit (e.g. <= 40 m)")
+    total_length: DimensionCheck = Field(description="Sum of segment lengths vs the limit you looked up")
     start_label: str | None = Field(default="ungünstigster Punkt", description="Label for the path start")
     exit_label: str | None = Field(default="Treppenhaus", description="Label for the path end/exit")
     reference: NormReference = Field(description="Source of the escape-length limit (OIB 2)")
@@ -331,7 +331,7 @@ class DaylightIncidenceCard(CardModel):
     type: Literal["daylight_incidence"]
     title: str = Field(min_length=1, description="Title, e.g. 'Belichtung – freier Lichteinfall'")
     room_floor_area_m2: float | None = Field(default=None, description="Aufenthaltsraum floor area in m²")
-    glass_area: DimensionCheck = Field(description="Lichteintrittsfläche (m²) vs the ≥12% requirement")
+    glass_area: DimensionCheck = Field(description="Lichteintrittsfläche (m²) vs the share the passage requires")
     window_sill_height_m: float | None = Field(default=None, description="Sill (Parapet) height in metres")
     window_head_height_m: float | None = Field(default=None, description="Window head (Sturz) height in metres")
     obstruction: Obstruction | None = Field(default=None, description="Any object intruding into the 45° light cone")
@@ -351,8 +351,8 @@ class GuardrailCheckCard(CardModel):
                 "An Absturzsicherung (guardrail) elevation with the interacting limits.\n"
                 "\n"
                 "Emit for guardrail/railing questions (OIB 4). Draws the railing to scale and\n"
-                "checks height (>=100 cm, >=110 cm where Absturzhöhe > 12 m), max opening\n"
-                "(<=12 cm cube), bottom gap, and shades the no-climb zone."
+                "checks height, max opening and bottom gap against the limits you looked up\n"
+                "for its Absturzhöhe, and shades the no-climb zone."
             )
         }
     )
@@ -362,7 +362,7 @@ class GuardrailCheckCard(CardModel):
     context: Literal["balcony", "loggia", "staircase", "window", "roof_terrace"] = Field(description="Railing location")
     fall_height: DimensionCheck = Field(description="Absturzhöhe (m) — decides which height limit applies")
     rail_height: DimensionCheck = Field(description="Geländerhöhe (cm) vs the required minimum")
-    max_opening: DimensionCheck = Field(description="Largest opening (cm) vs the <=12 cm cube rule")
+    max_opening: DimensionCheck = Field(description="Largest opening (cm) vs the permitted cube")
     bottom_gap: DimensionCheck | None = Field(default=None, description="Gap at the base (cm)")
     has_horizontal_elements_in_climb_zone: bool | None = Field(default=None, description="Climbable horizontals?")
     reference: NormReference = Field(description="Source of the guardrail limits (OIB 4)")
@@ -395,8 +395,8 @@ class FireAccessPlanCard(CardModel):
                 "\n"
                 "Emit for fire-access questions (OIB 2 / TRVB). Top-down plan: access route\n"
                 "from the road, the Aufstellfläche beside the facade, and the reach distance\n"
-                "from the Aufstellfläche to the farthest necessary entrance (typically\n"
-                "<=80 m). Numeric minimums vary by Land — always corpus-grounded per check."
+                "from the Aufstellfläche to the farthest necessary entrance. The\n"
+                "minimums vary by Land: take each from a passage you read."
             )
         }
     )
@@ -410,7 +410,7 @@ class FireAccessPlanCard(CardModel):
     route_width: DimensionCheck = Field(description="Zufahrt clear width (m) vs the minimum")
     gate_clearance_height: DimensionCheck | None = Field(default=None, description="Durchfahrt clear height (m)")
     staging_area: StagingAreaPlan = Field(description="The fire-brigade standing-area geometry")
-    walk_distance_to_entrance: DimensionCheck = Field(description="Reach to farthest entrance (m), e.g. <=80")
+    walk_distance_to_entrance: DimensionCheck = Field(description="Reach to farthest entrance (m)")
     building_class: str | None = Field(default=None, description="The building's Gebäudeklasse (drives the limit)")
     reference: NormReference = Field(description="Source of the access requirements (OIB 2 / TRVB)")
     note: str | None = Field(default=None, description="Optional clarification")

@@ -70,7 +70,7 @@ updates:
       - dependency-name: "happy-dom"
         update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
       # ext-apps 2.0.4 and 2.1.0 each add ~125 KiB to every MCP App view, and there are
-      # five (ADR-0228). A later release may arrive.
+      # five (ADR-0230). A later release may arrive.
       - dependency-name: "@modelcontextprotocol/ext-apps"
         versions: ["2.0.4", "2.1.0"]
       # A2UI is pinned exactly (ADR-0065): nearly every 0.x minor has broken its

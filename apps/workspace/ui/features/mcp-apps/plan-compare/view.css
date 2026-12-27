@@ -1,1 +1,4 @@
 @import '../host/view.css';
+
+@source '../../../components/place-marks';
+@source '../../../components/motion';

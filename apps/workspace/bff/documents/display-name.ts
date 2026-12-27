@@ -3,6 +3,7 @@ export const MAX_DOCUMENT_NAME_LENGTH = 200
 export interface NamedDocument {
   filename: string
   displayName?: string | null
+  modelCopy?: { name: string } | null
 }
 
 export interface StoredName {
@@ -11,8 +12,7 @@ export interface StoredName {
 }
 
 export function documentDisplayName(document: NamedDocument): string {
-  const renamed = document.displayName?.trim()
-  return renamed ? renamed : document.filename
+  return document.displayName?.trim() || document.modelCopy?.name || document.filename
 }
 
 const MARKDOWN_ENDING = /\.(?:md|markdown)$/i

@@ -71,7 +71,7 @@ export const members = {
     noAccessOption: 'No project access',
     noAccess: 'No access',
     officeAccess: 'Always has access',
-    officeAccessNote: 'Manages the office, so every project is open to them.',
+    officeAccessNote: 'Manages the office',
     youBadge: 'You',
     emptyTitle: 'No members yet',
     emptyDescription: 'Organization members you add will appear here with their project role.',

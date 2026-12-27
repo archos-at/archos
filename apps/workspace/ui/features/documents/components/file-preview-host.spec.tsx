@@ -521,6 +521,21 @@ describe('FilePreviewHost', () => {
       expect(useFilePreviewStore.getState().file?.id).toBe('doc-1')
     })
 
+    it('answers Escape from the card in the chat that shows its file there', async () => {
+      renderPeekWithUndo()
+      const card = document.createElement('div')
+      card.dataset.showsBeside = ''
+      const line = card.appendChild(document.createElement('button'))
+      document.body.append(card)
+
+      await act(async () => {
+        fireEvent.keyDown(line, { key: 'Escape' })
+      })
+
+      expect(useFilePreviewStore.getState().hidden).toBe(true)
+      card.remove()
+    })
+
     it('ignores Escape pressed outside it', async () => {
       renderPeekWithUndo()
 
@@ -744,6 +759,41 @@ describe('FilePreviewHost', () => {
 
       expect(screen.getByTestId('file-preview-host')).toHaveAttribute('data-mode', 'parked')
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('going to another page of the same project', () => {
+    const page = (content: string) => (
+      <FilePreviewBridge side={null}>
+        <div>{content}</div>
+      </FilePreviewBridge>
+    )
+
+    afterEach(() => window.history.replaceState(null, '', '/'))
+
+    it('leaves the open file, so the page gone to is not covered by it', () => {
+      useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
+      const { rerender } = render(page('files'))
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+      nav.pathname = '/app/projects/p1/settings'
+      rerender(page('settings'))
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.getByText('settings')).toBeVisible()
+      expect(useFilePreviewStore.getState().file).toBeNull()
+    })
+
+    it('keeps the file the page gone to asks for by its address', () => {
+      useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
+      nav.pathname = '/app/projects/p1/chat'
+      const { rerender } = render(page('chat'))
+
+      window.history.replaceState(null, '', `/app/projects/p1/files?doc=${FILE.id}`)
+      nav.pathname = '/app/projects/p1/files'
+      rerender(page('files'))
+
+      expect(useFilePreviewStore.getState().file?.id).toBe(FILE.id)
     })
   })
 

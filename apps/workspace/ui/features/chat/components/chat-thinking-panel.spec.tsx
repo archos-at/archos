@@ -37,6 +37,19 @@ describe('ChatThinking', () => {
       rerender(<ChatThinking steps={[createStep()]} isThinking={false} messageFiles={files} />)
       expect(screen.getByTestId('reasoning-flow')).toBeInTheDocument()
     })
+
+    test('in a narrow panel the opened work folds when the answer is there', async () => {
+      const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(368)
+      motionPref.reduced = true
+      const user = userEvent.setup()
+      const { rerender } = render(<ChatThinking steps={[createStep()]} isThinking messageFiles={files} />)
+      await user.click(screen.getByRole('button', { expanded: false }))
+      rerender(<ChatThinking steps={[createStep()]} isThinking answering messageFiles={files} />)
+      expect(screen.getByRole('button', { expanded: true })).toBeInTheDocument()
+      rerender(<ChatThinking steps={[createStep()]} isThinking={false} messageFiles={files} />)
+      expect(screen.queryByRole('button', { expanded: true })).not.toBeInTheDocument()
+      width.mockRestore()
+    })
   })
 
   describe('collapse/expand toggle', () => {

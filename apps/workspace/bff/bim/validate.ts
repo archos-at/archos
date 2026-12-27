@@ -1,4 +1,5 @@
 import { healthScore } from './health-score'
+import { notCarriedBy } from './not-carried'
 import type { BimElement, BimModelIndex } from './types'
 
 export const BIM_ISSUE_STAGES = ['schema', 'identity', 'spatial', 'properties', 'complete'] as const
@@ -305,7 +306,7 @@ function checkProperties({ elements }: RuleInput): RuleResult[] {
   return results
 }
 
-function checkCompleteness({ elements }: RuleInput): RuleResult[] {
+function checkCompleteness({ index, elements }: RuleInput): RuleResult[] {
   const results: RuleResult[] = []
 
   const unnamed = elements.filter((element) => element.name === null)
@@ -361,7 +362,7 @@ function checkCompleteness({ elements }: RuleInput): RuleResult[] {
   }
 
   const classified = elements.filter((element) => element.classifications.length > 0)
-  if (elements.length > 0 && classified.length === 0) {
+  if (elements.length > 0 && classified.length === 0 && !notCarriedBy(index.header).includes('classifications')) {
     results.push({
       rule: 'complete-no-classifications',
       severity: 'info',

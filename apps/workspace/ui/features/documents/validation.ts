@@ -1,5 +1,6 @@
 import type { FileUploadConfig } from '@/shared/context'
-import { IMAGE_EXTENSIONS } from '@/shared/config/file-upload'
+import { IMAGE_EXTENSIONS, uploadExtensionOf } from '@/shared/config/file-upload'
+import { PROJECT_ONLY_EXTENSIONS } from '@/shared/config/project-formats'
 import { isIfcFilename } from '@/lib/bim/types'
 import { ZIP_MIME_TYPES } from './lib/zip-types'
 import { MAIL_ARCHIVE_MIME_TYPES } from './lib/mail-archive'
@@ -36,6 +37,7 @@ export interface ValidationContext {
   existingFileCount: number
   existingFileSizes: ReadonlyMap<string, number>
   durableCorpus?: boolean
+  projectFolder?: boolean
 }
 
 function isImageFileName(fileName: string): boolean {
@@ -64,11 +66,16 @@ export type UploadRefusal =
   | { code: 'FILE_TOO_LARGE'; limit: number }
   | { code: 'FILE_EMPTY' }
 
+const PROJECT_ONLY_MIME = /dwg|dwf|dgn|acad|autocad|sketchup|rfc822|outlook|msword|ms-excel|ms-powerpoint|opendocument|rtf/i
+
+export const withProjectFormatsAccepted = (accept: string): string => [accept, ...PROJECT_ONLY_EXTENSIONS].join(',')
+
 export function uploadRefusal(
   file: Pick<File, 'name' | 'size'>,
-  config: FileUploadConfig
+  config: FileUploadConfig,
+  { projectFolder = false }: { projectFolder?: boolean } = {}
 ): UploadRefusal | null {
-  if (!isValidFileExtension(file.name, config)) {
+  if (!isValidFileExtension(file.name, config) && !(projectFolder && config.projectFormats && PROJECT_ONLY_EXTENSIONS.includes(uploadExtensionOf(file.name)))) {
     return config.imageUploadBlockedReason === 'vlm-unavailable' && isImageFileName(file.name)
       ? { code: 'INVALID_TYPE', reason: 'image-vlm-unavailable' }
       : { code: 'INVALID_TYPE' }
@@ -103,7 +110,7 @@ export function validateFileUpload(
       continue
     }
 
-    const refusal = uploadRefusal(file, config)
+    const refusal = uploadRefusal(file, config, context)
     if (refusal?.code === 'INVALID_TYPE') {
       fileErrors.push({
         file,
@@ -190,13 +197,18 @@ export function validateFileUpload(
 export function checkDraggedFilesSupported(
   dataTransfer: DataTransfer,
   config: FileUploadConfig,
-  { allowZip = false, allowMailArchives = false }: { allowZip?: boolean; allowMailArchives?: boolean } = {}
+  {
+    allowZip = false,
+    allowMailArchives = false,
+    projectFolder = false,
+  }: { allowZip?: boolean; allowMailArchives?: boolean; projectFolder?: boolean } = {}
 ): boolean {
   const items = Array.from(dataTransfer.items)
   for (const item of items) {
     if (item.kind !== 'file') continue
     if (allowZip && ZIP_MIME_TYPES.includes(item.type.toLowerCase())) continue
     if (allowMailArchives && MAIL_ARCHIVE_MIME_TYPES.includes(item.type.toLowerCase())) continue
+    if (projectFolder && config.projectFormats && PROJECT_ONLY_MIME.test(item.type)) continue
     if (!isValidMimeType(item.type, config)) return false
   }
   return true

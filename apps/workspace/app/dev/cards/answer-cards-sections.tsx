@@ -69,8 +69,8 @@ export function AnswerCardSections({ proposalsReady }: { proposalsReady: boolean
                 title: 'Projektkontext aktualisieren: Wärmeversorgung und Fluchtniveau',
                 rationale: 'Sie haben im Gespräch eine Wärmepumpe und ein oberstes Fluchtniveau von 25 m genannt.',
                 patch: [
-                  { op: 'add', path: '/facts/heat_supply', value: 'waermepumpe' },
-                  { op: 'add', path: '/facts/escape_level_m', value: 25 },
+                  { op: 'add', path: '/facts/heat_supply@bldg1', value: 'heat_pump' },
+                  { op: 'add', path: '/facts/escape_level_m@bldg1', value: 25 },
                 ],
               },
             ] as AnswerCard[]}

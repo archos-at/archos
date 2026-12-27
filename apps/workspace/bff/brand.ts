@@ -4,6 +4,9 @@ export const PRODUCT_NAME: string = identity.name
 
 export const CONTACT_EMAIL: string = identity.email
 
+/** The party an office asks for what only the provider of its workspace decides, with how to reach them. */
+export const WORKSPACE_PROVIDER = `the provider of this office’s ${PRODUCT_NAME} workspace (${CONTACT_EMAIL})`
+
 const PRODUCT_NAME_TOKEN = /\{productName\}/g
 
 export function withProductName<T>(dictionary: T): T {

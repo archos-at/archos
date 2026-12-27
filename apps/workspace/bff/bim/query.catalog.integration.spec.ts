@@ -3,16 +3,11 @@
  * @vitest-environment node
  */
 
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { closeDb } from '@/lib/db'
 import { runBimQuery } from './query'
 import { COUNT_CEILING } from './repository'
 import { BIG_MODEL_ELEMENTS, seedQueryFixture, type QueryFixture } from './query.fixtures'
-
-vi.mock('@/lib/base-knowledge/context/service', async () => {
-  const { settledContext } = await import('./rule-basis.fixtures')
-  return { contextForPage: vi.fn(async () => settledContext()) }
-})
 
 const url = process.env.TEST_DATABASE_URL
 

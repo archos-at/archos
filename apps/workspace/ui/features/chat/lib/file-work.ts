@@ -13,6 +13,7 @@ const OFFICE_SKILLS: Readonly<Record<string, readonly DraftFileFormat[] | 'any'>
   'xlsx': ['excel', 'csv'],
   'pptx': ['powerpoint'],
   'pdf': ['pdf', 'image'],
+  'plan-revision': ['pdf', 'drawing'],
   'office-word': ['word'],
   'office-excel': ['excel', 'csv'],
   'office-powerpoint': ['powerpoint'],

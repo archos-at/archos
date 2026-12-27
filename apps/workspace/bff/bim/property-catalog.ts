@@ -2,7 +2,7 @@ import 'server-only'
 import { sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
-import { ifcTypeVariants } from './rules'
+import { ifcTypeVariants } from './ifc-type-variants'
 
 export interface BimPropertyCatalogEntry {
   set: string

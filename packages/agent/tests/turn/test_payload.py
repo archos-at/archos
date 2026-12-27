@@ -46,6 +46,17 @@ class TestExtractTurnInputs:
         assert asked.focus_file_name is None
         assert get_focused_file_name() is None
 
+    def test_lifts_where_the_answer_is_read_and_a_question_that_does_not_say_knows_nothing(self):
+        assert extract_turn_inputs(_message(answer_read_in="cad_window")).answer_read_in == "cad_window"
+        assert extract_turn_inputs(_message()).answer_read_in is None
+        assert extract_turn_inputs("eine Frage").answer_read_in is None
+
+    def test_lifts_the_computer_the_question_was_typed_on_and_nothing_that_is_not_one(self):
+        computer = "5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e"
+        assert extract_turn_inputs(_message(asked_on_computer=computer)).asked_on_computer == computer
+        assert extract_turn_inputs(_message()).asked_on_computer is None
+        assert extract_turn_inputs("eine Frage").asked_on_computer is None
+
     def test_a_plain_question_is_the_whole_question_and_states_nothing_else(self):
         inputs = extract_turn_inputs('  {"query": "x", "data_sources": ["web_search"]}  ')
 

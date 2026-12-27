@@ -1,4 +1,4 @@
-import type { CompareMode, PageSize } from '../types'
+import type { CompareAlignment, CompareMode, PageSize } from '../types'
 
 export const ZOOM_STEPS = [0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 16] as const
 export const FIT_ZOOM = 1
@@ -90,4 +90,22 @@ export function largestView(
   const one = fitScale({ width: area.width - chrome.padding * 2, height: area.height - chrome.padding * 2 }, stage, FIT_ZOOM)
   if (side.scale <= 0 || one <= 0) return null
   return side.scale >= one * SIDE_BY_SIDE_SHARE ? 'side' : single
+}
+
+export type Matrix = readonly [number, number, number, number, number, number]
+export const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0]
+
+/** What lays the older page, drawn at `older` pixels, on the newer one drawn at `newer`; null when it lies there already. */
+export function alignmentMatrix(alignment: CompareAlignment | null | undefined, older: PageSize, newer: PageSize): Matrix | null {
+  if (!alignment || older.width <= 0 || older.height <= 0) return null
+  const [a, b, c, d, e, f] = alignment
+  const matrix: Matrix = [
+    (a * newer.width) / older.width,
+    (b * newer.height) / older.width,
+    (c * newer.width) / older.height,
+    (d * newer.height) / older.height,
+    e * newer.width,
+    f * newer.height,
+  ]
+  return matrix.every((value, index) => Math.abs(value - IDENTITY[index]) < 1e-4) ? null : matrix
 }

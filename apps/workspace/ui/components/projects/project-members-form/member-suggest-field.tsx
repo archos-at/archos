@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { FieldShell, useFieldContext } from '@/components/form'
 import { PersonAvatar } from '@/components/ui/avatar-stack'
 import { Input } from '@/components/ui/input'
@@ -12,6 +12,8 @@ import { cn } from '@/lib/utils'
 import type { Member, ProjectRole } from './member-types'
 
 const MAX_SUGGESTIONS = 6
+
+const hasAccess = (member: Member): boolean => Boolean(member.role || member.officeAccess)
 
 interface MemberSuggestFieldProps {
   label: string
@@ -37,12 +39,13 @@ export function MemberSuggestField({
   const [highlight, setHighlight] = useState(0)
 
   const query = (field.state.value ?? '').trim().toLowerCase()
+  const inputRef = useRef<HTMLInputElement>(null)
   const suggestions = members
     .filter((member) => member.email)
     .filter((member) => `${member.name} ${member.email}`.toLowerCase().includes(query))
     .sort(
       (a, b) =>
-        Number(Boolean(a.role)) - Number(Boolean(b.role)) || a.name.localeCompare(b.name)
+        Number(hasAccess(a)) - Number(hasAccess(b)) || a.name.localeCompare(b.name)
     )
     .slice(0, MAX_SUGGESTIONS)
 
@@ -80,7 +83,9 @@ export function MemberSuggestField({
               setOpen(true)
               setHighlight(0)
             }}
-            onFocus={() => setOpen(true)}
+            ref={inputRef}
+            data-testid="project-member-suggest"
+            onClick={() => setOpen(true)}
             onBlur={() => {
               field.handleBlur()
               setOpen(false)
@@ -111,6 +116,9 @@ export function MemberSuggestField({
           className="max-h-72 w-[var(--radix-popover-trigger-width)] overflow-y-auto rounded-surface p-1"
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
+          onInteractOutside={(event) => {
+            if (event.target === inputRef.current) event.preventDefault()
+          }}
         >
           <div
             id={listboxId}

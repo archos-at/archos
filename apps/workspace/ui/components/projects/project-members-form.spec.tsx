@@ -32,16 +32,20 @@ const mockFetch = (ok: boolean, body: unknown) =>
     json: async () => body,
   })
 
+const openAdd = async (): Promise<void> =>
+  userEvent.click(await screen.findByRole('button', { name: 'Add a member' }))
+
 describe('ProjectMembersForm', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', mockFetch(true, { members }))
   })
 
-  test('managers get the invite form and role controls', async () => {
+  test('managers get the people first, a way to add one, and role controls', async () => {
     render(<ProjectMembersForm projectId="p1" canManage />)
 
     expect(await screen.findByText('Ada Lovelace')).toBeDefined()
-    expect(screen.getByText(/Add a member/i)).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Add a member' })).toBeDefined()
+    expect(screen.queryByLabelText('Member')).toBeNull()
     expect(screen.getAllByLabelText(/Project role for/i).length).toBe(2)
   })
 
@@ -73,6 +77,7 @@ describe('ProjectMembersForm', () => {
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
     render(<ProjectMembersForm projectId="p1" canManage canInvite />)
+    await openAdd()
     await user.type(await screen.findByLabelText('Member'), 'maria@studio.at')
     await user.click(screen.getByRole('button', { name: 'Add member' }))
     await user.click(await screen.findByRole('button', { name: 'Invite to the office' }))
@@ -85,6 +90,7 @@ describe('ProjectMembersForm', () => {
     const user = userEvent.setup()
     render(<ProjectMembersForm projectId="p1" canManage />)
 
+    await openAdd()
     await user.click(await screen.findByLabelText('Member'))
 
     const listbox = screen.getByRole('listbox')
@@ -96,10 +102,29 @@ describe('ProjectMembersForm', () => {
     expect(options[1].textContent).toContain('Admin')
   })
 
+  test('stays open while a member is being added, so a late answer closes no newer entry', async () => {
+    let answer = (_: unknown): void => undefined
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST' ? new Promise((resolve) => (answer = resolve)) : { ok: true, json: async () => ({ members }) }
+    ))
+    const user = userEvent.setup()
+    render(<ProjectMembersForm projectId="p1" canManage />)
+    await openAdd()
+    await user.type(await screen.findByLabelText('Member'), 'grace')
+    await user.click(await screen.findByRole('option', { name: /Grace Hopper/ }))
+    await user.click(screen.getByRole('button', { name: 'Add member' }))
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.getByTestId('project-member-add-dialog')).toBeInTheDocument()
+
+    answer({ ok: true, status: 201, json: async () => ({}) })
+    await waitFor(() => expect(screen.queryByTestId('project-member-add-dialog')).not.toBeInTheDocument())
+  })
+
   test('filters suggestions as you type and fills the email on pick', async () => {
     const user = userEvent.setup()
     render(<ProjectMembersForm projectId="p1" canManage />)
 
+    await openAdd()
     const input = await screen.findByLabelText('Member')
     await user.type(input, 'grace')
 
@@ -115,6 +140,7 @@ describe('ProjectMembersForm', () => {
     const user = userEvent.setup()
     render(<ProjectMembersForm projectId="p1" canManage />)
 
+    await openAdd()
     const input = await screen.findByLabelText('Member')
     await user.click(input)
     await user.keyboard('{ArrowDown}{Enter}')
@@ -190,6 +216,7 @@ describe('ProjectMembersForm', () => {
 
     render(<ProjectMembersForm projectId="p1" canManage />)
 
+    await openAdd()
     const input = await screen.findByLabelText('Member')
     await user.type(input, 'ada@studio.at')
 

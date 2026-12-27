@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-23
+fixes:
+  - >
+    While Archicad asks whether you are the right person to connect, the window beside it now says that Archicad waits
+    for your answer there, instead of showing that it is still connecting.

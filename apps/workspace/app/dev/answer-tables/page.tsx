@@ -38,6 +38,17 @@ const TABLES: { id: string; title: string; source: string }[] = [
 | **Summe** | **70,65 m²** | | **7,50 m²** |`,
   },
   {
+    id: 'storeys',
+    title: 'Geschoße, Räume und zwei Maße',
+    source: `| Geschoß | Raum | Breite | Länge |
+|---|---|---:|---:|
+| Tiefgarage | U01.06 Gang | **1,30 m** | 4,37 m |
+| Erdgeschoß | E00.15 Vorraum | 1,36 m | 5,53 m |
+| 1. Obergeschoß | E01.13 Vorraum | 1,63 m | 5,99 m |
+| 2. Obergeschoß | E02.09 Gang | 1,55 m | 17,32 m |
+| Dachgeschoß | E03.11 Gang | 1,55 m | 3,00 m |`,
+  },
+  {
     id: 'mixed',
     title: 'Vier Spalten mit Text',
     source: `| Anforderung | Wert im Projekt | Grenzwert | Fundstelle |
@@ -83,6 +94,19 @@ const TABLES: { id: string; title: string; source: string }[] = [
 |---|---|---|
 | Grundriss EG | Einreichung_Grundriss_Erdgeschoss_M100_Index_C_2026-11-24_freigegeben.pdf | Index C |
 | Schnitt A | Schnitt_A.pdf | Index B |`,
+  },
+  {
+    id: 'history',
+    title: 'Verlauf mit Widerspruch und Lücke',
+    source: `| Datum | Was | Wer | Quelle | Hinweis |
+|---|---|---|---|---|
+| 04.03.2026 | Einreichplan mit 16 cm Dämmung | Architektur | Einreichplan Blatt 7.pdf, S. 1 [1] | |
+| 22.05.2026 | Bauphysik verlangt mindestens 18 cm | Bauphysik | Bericht Bauphysik.pdf, S. 12 [2] | |
+| 10.06.2026 | Ausführung mit 18 cm festgelegt | Planungsteam | Protokoll 12.pdf, S. 2 [3] | |
+| 09.09.2026 | Statik rechnet weiterhin mit 16 cm | Statik | Mail zur Attika [4] | **Widerspruch zu 22.05.2026** |
+| | Zwischen Protokoll 13.pdf und Protokoll 15.pdf fehlt eine Nummer | | | **Lücke** |
+| 14.10.2026 | Protokoll vom 14.10.2026 liegt nicht im Projekt | | | **Lücke** |
+| 17.12.2026 | Rücklauf mit 20 cm | Prüfung | Detail A-07 Rücklauf.pdf, S. 1 [5] | Grund nicht festgehalten |`,
   },
   {
     id: 'prose',

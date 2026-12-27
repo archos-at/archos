@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-26
+fixes:
+  - >
+    Signing in from the ARCHOS window in Archicad on a Mac no longer closes Archicad. The sign-in page asked for
+    Bluetooth, and macOS ends Archicad for that.

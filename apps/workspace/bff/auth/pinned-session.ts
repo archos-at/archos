@@ -25,7 +25,7 @@ export const MEMBERSHIP_RETRY_MS = 2_000
 
 export type MembershipNow = 'member' | 'left' | 'unknown'
 
-export async function membershipNow({ userId, organizationId }: AuthorizedSession): Promise<MembershipNow> {
+export async function membershipNow({ userId, organizationId }: Pick<AuthorizedSession, 'userId' | 'organizationId'>): Promise<MembershipNow> {
   try {
     return (await lookupSubjectMembership(organizationId, userId))?.role ? 'member' : 'left'
   } catch (error) {

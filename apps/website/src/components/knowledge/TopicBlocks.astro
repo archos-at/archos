@@ -1,0 +1,126 @@
+---
+import copy from '../../i18n/pages/knowledge';
+import type { Locale } from '../../i18n/paths';
+import { sourceLine, type Block, type Source } from '../../lib/knowledge';
+import TopicText from './TopicText.astro';
+
+interface Props {
+  locale: Locale;
+  blocks: Block[];
+  sources: Source[];
+}
+
+const { locale, blocks, sources } = Astro.props;
+const c = copy[locale];
+---
+
+{
+  blocks.map((block) => (
+    <section class="topic-block" data-reveal>
+      <h2 class="heading-2">{block.title}</h2>
+      <div class="topic-content body">
+        {'intro' in block && block.intro && <p><TopicText locale={locale} text={block.intro} /></p>}
+        {block.kind === 'text' && block.paragraphs.map((text) => <p><TopicText locale={locale} text={text} /></p>)}
+        {block.kind === 'rows' && (
+          <dl class="topic-rows">
+            {block.rows.map(({ key, value }) => (
+              <div>
+                <dt><TopicText locale={locale} text={key} /></dt>
+                <dd><TopicText locale={locale} text={value} /></dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {block.kind === 'steps' && (
+          <ol class="topic-steps">
+            {block.steps.map(({ title, text }) => (
+              <li>
+                <h3 class="heading-3">{title}</h3>
+                <p><TopicText locale={locale} text={text} /></p>
+              </li>
+            ))}
+          </ol>
+        )}
+        {block.kind === 'table' && (
+          <>
+            <div class="topic-table" tabindex="0" role="region" aria-label={block.title}>
+              <table role="table">
+                <thead role="rowgroup">
+                  <tr role="row">{block.head.map((cell) => <th scope="col" role="columnheader">{cell}</th>)}</tr>
+                </thead>
+                <tbody role="rowgroup">
+                  {block.rows.map(([first, ...rest]) => (
+                    <tr role="row">
+                      <th scope="row" role="rowheader"><TopicText locale={locale} text={first} /></th>
+                      {rest.map((cell, i) => <td role="cell" data-head={block.head[i + 1]}><TopicText locale={locale} text={cell} /></td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {block.note && <p class="small topic-note"><TopicText locale={locale} text={block.note} /></p>}
+          </>
+        )}
+        {block.kind === 'passage' && (
+          <blockquote class="lead" cite={sources[block.cite?.[0] ?? -1]?.url} lang={block.quoteLang === locale ? undefined : block.quoteLang}>
+            <p>{block.quote}</p>
+          </blockquote>
+        )}
+        {block.cite && block.cite.length > 0 && (
+          <p class="small topic-cite">
+            {c.source}:{' '}
+            {block.cite.map((index, i) => (
+              <>{i > 0 && '; '}<a class="ui-link" href={sources[index].url} rel="noopener">{sourceLine(sources[index])}</a></>
+            ))}
+          </p>
+        )}
+      </div>
+    </section>
+  ))
+}
+
+<style>
+  .topic-block { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-6) var(--space-8); padding: var(--space-12) 0; border-top: var(--stroke-hairline) solid var(--line-strong); }
+  .topic-block > h2 { grid-column: 1 / span 5; margin: 0; }
+  .topic-content { grid-column: 6 / -1; max-width: var(--measure); }
+  .topic-content > :first-child { margin-top: 0; }
+  .topic-content p { margin: var(--space-4) 0 0; text-wrap: pretty; }
+  .topic-content .topic-cite, .topic-content .topic-note { margin-top: var(--space-6); color: var(--ink-muted); }
+
+  .topic-rows { margin: var(--space-6) 0 0; }
+  .topic-rows > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-2) var(--space-6); padding: var(--space-4) 0; border-top: var(--stroke-hairline) solid var(--line); }
+  .topic-rows > div:last-child { border-bottom: var(--stroke-hairline) solid var(--line); }
+  .topic-rows dd { margin: 0; color: var(--ink-muted); }
+
+  .topic-steps { list-style: none; margin: var(--space-6) 0 0; padding: 0; counter-reset: step; }
+  .topic-steps li { position: relative; padding: 0 0 var(--space-8) var(--space-12); counter-increment: step; }
+  .topic-steps li::before { content: counter(step); position: absolute; left: 0; top: 0; font: var(--text-heading-3); color: var(--line-strong); font-variant-numeric: tabular-nums; }
+  .topic-steps h3 { margin: 0; }
+  .topic-steps p { margin-top: var(--space-2); color: var(--ink-muted); }
+
+  .topic-table { margin-top: var(--space-6); overflow-x: auto; }
+  .topic-table:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+  .topic-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .topic-table :is(th, td) { padding: var(--space-3) var(--space-6) var(--space-3) 0; border-bottom: var(--stroke-hairline) solid var(--line); text-align: left; vertical-align: top; font-weight: inherit; }
+  .topic-table :is(th, td):last-child { padding-right: 0; }
+  .topic-table thead th { border-bottom-color: var(--line-strong); color: var(--ink-muted); font: var(--text-small); }
+  .topic-table td { color: var(--ink-muted); }
+
+  .topic-content blockquote { margin: 0; }
+  .topic-content blockquote p { margin: 0; }
+
+  @media (max-width: 1023px) {
+    .topic-block > h2, .topic-content { grid-column: 1 / -1; }
+  }
+  @media (max-width: 767px) {
+    .topic-block { column-gap: 0; padding: var(--space-8) 0; }
+    .topic-rows > div { grid-template-columns: minmax(0, 1fr); }
+    .topic-table :is(table, tbody, tr, th, td) { display: block; }
+    .topic-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .topic-table tr { padding: var(--space-4) 0; border-top: var(--stroke-hairline) solid var(--line); }
+    .topic-table tr:last-child { border-bottom: var(--stroke-hairline) solid var(--line); }
+    .topic-table tbody :is(th, td) { padding: 0; border: 0; }
+    .topic-table td { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-4); margin-top: var(--space-2); }
+    .topic-table td::before { content: attr(data-head); font: var(--text-small); }
+  }
+</style>

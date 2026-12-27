@@ -1,0 +1,64 @@
+{
+  "version": "0.1.0",
+  "defaultWorkspaceUrl": "https://app.archos.tech",
+  "germanEditions": ["GER", "AUT", "CHE"],
+  "rapidjson": {
+    "commit": "297637bc0a0f00dc504dbc1a47ebdaa577f8ae19",
+    "sha256": "104f57d1512da80740a3eca7d7b2acee7f749d79dbf15328ad1869c5c962011b"
+  },
+  "devkits": {
+    "25": {
+      "release": "25.3002",
+      "sha256": "7ff2badc7a81961803357dd5d5edc54b830a878ee5c05955705e795d51cb39c5",
+      "macosSha256": "b040f18fde46fd2a336b2ff89882dc6d57fa22999b2c6aed7a989d8740b162ae"
+    },
+    "26": {
+      "release": "26.3000",
+      "sha256": "d1e96b647596a0976e337b085059e1b2708ea6ee477409de67ef74ca302c5d61",
+      "macosSha256": "5100a5e091255ceb59466f8055492a61849c3f210c42f2bd9731ab41712292a9"
+    },
+    "27": {
+      "release": "27.3001",
+      "sha256": "32dddacd2255c01759e80a7430176afc1d9cc6f327436cbacb1aecf175567686",
+      "macosSha256": "ce31ecafbe91173d5aae37055ee3d755ae1d5e9d03ffaa29453a47c6a672117a"
+    },
+    "28": {
+      "release": "28.3001",
+      "sha256": "1f3a6c84e64c570ae3b84b9b5b286719a29d47380049a91852dbd25618c89970",
+      "macosSha256": "ba03951ef4e95f368b8d08965396c492d7d7be9cfebdbdf9116bc40db6f9c0da"
+    },
+    "29": {
+      "release": "29.3000",
+      "sha256": "f1265fb6dd00da7236091902d8809fcca1fa4d4e92773d55282f9dba06c18f9b",
+      "macosSha256": "928c5ada5ff107a893220be969cf75ec6f0b6e70a87fc6a16d023afdb5b020ac"
+    },
+    "30": {
+      "release": "30.3000",
+      "sha256": "4bff20da39614970426e5a88fb49bb74c742abd56592c94ca76406ed1d831b73",
+      "macosSha256": "d62b0233b9bb442673cc50c79465e749d210487e856e10a3f2e352771d39066c"
+    }
+  },
+  "tapir": {
+    "version": "3.1.0",
+    "schemaSha256": {
+      "command_definitions.js": "8dfcab70acff990ed7d117eddbd2af1ca78d2eb8c307c880d09de8927b9d6347",
+      "common_schema_definitions.js": "f52a0a6a89eca96cc91e0ecd06238d89fa2922872d4637bf11cda7b67b81275b"
+    },
+    "sha256": {
+      "25": "7b281ae3f4b0dc709768391cc3aa87718c5f8dc4785f80757e8ff7aefb6f1adc",
+      "26": "011e380793441a50969f28e78ea734875e56bce876340d74d45da3c4688a9254",
+      "27": "df89df2f8e0ba2407a96750f0c1396d2fd132c09e50c3c3edc864160013a03e6",
+      "28": "f9987485879e065a86630000835d4eb52ecdbde601c259af264f1ae1723d803d",
+      "29": "ac1b4a4700be9e31d0a1b72e16b97aa32c8f95d9c0fc9e91c4a57cf57f6b6774",
+      "30": "516067cabe6edc5f95b74ecf03023079ed921bdd6cf986b5b1c05b08c510a7cf"
+    },
+    "macosSha256": {
+      "25": "f8d246cc4875d89f74bdbb8097e1bfaa1ea3a7d9dfb57565792e00bbdd83a2c2",
+      "26": "8dc036ba02801b01b12d124a941a86ef135c0da0a3b2e676e1c7d846c2c68e4d",
+      "27": "0c72e199adad2eb133c423cd68bc438db6d4b654e81943d04cb6bd3108762b92",
+      "28": "6d37e5954859b87404cbd3968b6954846312045a64882fa63ebbc56d83f99ea4",
+      "29": "14ccb8aebc9ca75408d0ccae7290f5c3cee2197fc5e3a04df321cb0dc704e936",
+      "30": "9b11501aaf5750a66dd12320fa2c1ba60d5a61487091b49cddc06e423f413666"
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@/test-utils'
+import { fireEvent, render, screen, within } from '@/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
 import { MarkdownRenderer } from './MarkdownRenderer'
@@ -334,6 +334,46 @@ describe(':place in an answer about a plan', () => {
     expect(screen.getByRole('button', { name: 'Show place A in the document' })).toHaveAttribute('aria-pressed', 'true')
   })
 
+  const named = (content: string) =>
+    render(
+      <AnswerDataProvider value={{ places: { lit: null, has: () => true, open: vi.fn() } }}>
+        <MarkdownRenderer content={content} />
+      </AnswerDataProvider>
+    )
+
+  it.each([
+    ['the words before it', 'Die Tür zu Wohnen 2 :place[A]{name="Tür zu Wohnen 2"} schlägt auf.', 'Tür zu Wohnen 2'],
+    ['words it sets apart', 'Die **Tür zu Wohnen 2** :place[A]{name="tür zu wohnen 2"} schlägt auf.', 'Tür zu Wohnen 2'],
+  ])('takes the name of its place into the button: %s', (_, content, name) => {
+    const { container } = named(content)
+    expect(screen.getByRole('button', { name: `${name}: Show place A in the document` })).toHaveTextContent(name)
+    expect(container.textContent?.match(/Wohnen 2/g)).toHaveLength(1)
+  })
+
+  it.each([
+    ['another name', 'Die Tür :place[A]{name="Fenster"} schlägt auf.'],
+    ['half a word', 'Die Haustür :place[A]{name="tür"} schlägt auf.'],
+  ])('leaves the sentence as it is written after %s', (_, content) => {
+    const { container } = named(content)
+    expect(screen.getByRole('button', { name: 'Show place A in the document' })).toBeInTheDocument()
+    expect(container.textContent).toMatch(/^Die (Tür|Haustür) A/)
+  })
+
+  it('lets go of a held place on a second press and on Escape', () => {
+    const close = vi.fn()
+    const open = vi.fn()
+    render(
+      <AnswerDataProvider value={{ places: { lit: null, held: 'A', shown: 'A', close, has: () => true, open } }}>
+        <MarkdownRenderer content={'Die Tür :place[A].'} />
+      </AnswerDataProvider>
+    )
+    const letter = screen.getByRole('button', { name: 'Show place A in the document' })
+    fireEvent.click(letter)
+    fireEvent.keyDown(letter, { key: 'Escape' })
+    expect(close).toHaveBeenCalledTimes(2)
+    expect(open).not.toHaveBeenCalled()
+  })
+
   it('opens its place, not the table row it stands in', () => {
     const open = vi.fn()
     const row = vi.fn()
@@ -379,8 +419,23 @@ describe(':place in an answer about a plan', () => {
       </AnswerDataProvider>
     )
     const chip = screen.getByRole('button', { name: 'Show place A in the document' })
-    expect(chip.className).toContain('pointer-coarse:size-[1.625rem]')
-    expect(chip.className).not.toContain('after:-inset')
+    expect(chip.className).toContain('pointer-coarse:min-h-7')
+    expect(chip.className).not.toMatch(/touch-target|after:-inset/)
+  })
+
+  it('tells the plan which letter the mouse rests on, and marks the one looked at', () => {
+    const hover = vi.fn()
+    render(
+      <AnswerDataProvider value={{ places: { lit: null, shown: 'B', has: () => true, hover, open: vi.fn() } }}>
+        <MarkdownRenderer content={':place[A]{page=1 x=0.1 y=0.2} :place[B]{page=1 x=0.4 y=0.2}'} />
+      </AnswerDataProvider>
+    )
+    const [a, b] = screen.getAllByTestId('answer-place')
+    expect(a).not.toHaveAttribute('data-shown')
+    expect(b).toHaveAttribute('data-shown')
+    fireEvent.pointerEnter(a!, { pointerType: 'mouse' })
+    fireEvent.pointerLeave(a!, { pointerType: 'mouse' })
+    expect(hover.mock.calls).toEqual([['A', true], ['A', false]])
   })
 
   it.each([

@@ -8,6 +8,9 @@ export const ROUTES = {
   home: { de: '/', en: '/en/' },
   firms: { de: '/ki-fuer-architekturbueros/', en: '/en/ai-for-architecture-firms/' },
   buildingLaw: { de: '/baurecht/', en: '/en/building-law/' },
+  glossary: { de: '/glossar/', en: '/en/glossary/' },
+  architectureAi: { de: '/ki-in-der-architektur/', en: '/en/ai-in-architecture/' },
+  comparison: { de: '/vergleich/', en: '/en/comparisons/' },
   revisions: { de: '/planstaende-vergleichen/', en: '/en/comparing-plan-revisions/' },
   buildingModel: { de: '/ki-im-bim-modell/', en: '/en/ai-in-the-bim-model/' },
   assistants: { de: '/claude-und-chatgpt-im-architekturbuero/', en: '/en/claude-and-chatgpt-for-architecture-firms/' },
@@ -44,6 +47,11 @@ export function alternateOf(pathname: string): string {
   for (const route of Object.values(ROUTES)) {
     if (here === trimSlash(route.de)) return route.en;
     if (here === trimSlash(route.en)) return route.de;
+  }
+  for (const { de, en } of Object.values(ROUTES)) {
+    if (de === ROUTES.home.de) continue;
+    if (pathname.startsWith(de)) return en + pathname.slice(de.length);
+    if (pathname.startsWith(en)) return de + pathname.slice(en.length);
   }
   if (here === '/en' || here.startsWith('/en/')) return pathname.slice(3) || '/';
   return `/en${pathname}`;

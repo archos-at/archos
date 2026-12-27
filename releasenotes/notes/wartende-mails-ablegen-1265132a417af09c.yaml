@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-26
+features:
+  - >
+    Ask the agent to file the mails that wait in a project: it proposes a folder for each one inside the folder of the
+    firm it came from, named by date and matter, with its attachments, and files them after your yes. Where the folder
+    is not certain it asks you instead of guessing.

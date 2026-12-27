@@ -211,7 +211,7 @@ class TestEveryCallIsTraced:
         async def endpoint(organization_id):
             return decisions._Endpoint(url="https://openrouter.ai/api/alpha/decisions", api_key="k", model="m"), None
 
-        async def post(endpoint, state, questions, *, timeout, client):
+        async def post(endpoint, state, questions, *, timeout, client, on_failure=None):
             assert decisions._shows_images(state)
             if "mark" in questions:
                 return decisions._Outcome(decision=_picked("m0", 0.9))

@@ -25,7 +25,9 @@ import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { formatCredits } from '@/lib/format'
+import { modelName, modelsNamed } from '@/lib/model-config/model-makers'
 import { describeRejections, isZdrListUnavailableResponse } from '@/lib/model-config/rejections'
+import { ModelMaker } from './model-maker'
 import { ZdrGroupNotice, ZdrPolicySection, type ZdrCoverage } from './zdr-policy-section'
 
 interface AgentGroupDto {
@@ -68,7 +70,7 @@ const formatContext = (tokens: number): string =>
 
 const ModelPicker: FC<{
   group: AgentGroupDto
-  onPick: (modelId: string) => void
+  onPick: (modelId: string, name: string) => void
 }> = ({ group, onPick }) => {
   const t = useTranslations(organizationCopy)
   const { locale } = useLocale()
@@ -106,16 +108,16 @@ const ModelPicker: FC<{
                   role="option"
                   aria-selected="false"
                   className="w-full flex-col items-start gap-0.5 px-2 py-1.5"
-                  onClick={() => onPick(model.id)}
+                  onClick={() => onPick(model.id, modelName(model.id, model.name))}
                 >
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate font-mono text-sm">{model.id}</span>
+                    <span className="truncate text-sm">{modelName(model.id, model.name)}</span>
                     {model.zdrSafe === false && (
                       <ShieldAlert className="size-3.5 shrink-0 text-warning" aria-hidden />
                     )}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {t('models.contextWindow')} {formatContext(model.contextLength)}
+                    <span className="font-mono">{model.id}</span> · {t('models.contextWindow')} {formatContext(model.contextLength)}
                     {model.creditsPerRequest !== null &&
                       ` · ${t('models.creditsPerRequest', { credits: formatCredits(model.creditsPerRequest, locale) })}`}
                     {model.zdrSafe === false && ` · ${t('models.noZdrMark')}`}
@@ -149,10 +151,12 @@ export const ModelConfigCard: FC = () => {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [catalogSource, setCatalogSource] = useState<{ source: string; provider: string | null } | null>(null)
   const [zdrOnly, setZdrOnly] = useState(true)
-  const [zdrApplicable, setZdrApplicable] = useState(true)
+  const [zdrApplicable, setZdrApplicable] = useState<boolean | null>(true)
   const [zdrCoverage, setZdrCoverage] = useState<ZdrCoverage | null>(null)
   const [pendingActivate, setPendingActivate] = useState<VersionDto | 'none' | null>(null)
   const [catalogEpoch, setCatalogEpoch] = useState(0)
+  const [modelNames, setModelNames] = useState<Record<string, string>>({})
+  const nameOf = (value: string): string => modelNames[value] ?? modelsNamed(value)
 
   const load = useCallback(async (options?: { quiet?: boolean }) => {
     if (!options?.quiet) setLoading(true)
@@ -162,17 +166,19 @@ export const ModelConfigCard: FC = () => {
       const body = (await res.json()) as {
         agentGroups: AgentGroupDto[]
         defaults: Record<string, string | null>
+        modelNames?: Record<string, string>
         catalogSource: { source: string; provider: string | null } | null
         zdrOnly?: boolean
-        zdrApplicable?: boolean
+        zdrApplicable?: boolean | null
         zdrCoverage?: ZdrCoverage | null
         activeVersion: VersionDto | null
       }
-      setGroups(body.agentGroups)
+      setGroups(body.agentGroups.map((group) => ({ ...group, label: t(`models.groups.${group.id}.label`), description: t(`models.groups.${group.id}.description`) })))
       setDefaults(body.defaults ?? {})
+      setModelNames((known) => ({ ...known, ...body.modelNames }))
       setCatalogSource(body.catalogSource ?? null)
       setZdrOnly(body.zdrOnly !== false)
-      setZdrApplicable(body.zdrApplicable !== false)
+      setZdrApplicable(body.zdrApplicable === undefined ? true : body.zdrApplicable)
       setZdrCoverage(body.zdrCoverage ?? null)
       const flat: Record<string, string> = {}
       for (const [groupId, value] of Object.entries(body.activeVersion?.overrides ?? {})) {
@@ -337,12 +343,14 @@ export const ModelConfigCard: FC = () => {
         {groups.map((group) => {
           const override = draft[group.id]
           const defaultModel = defaults[group.id]
+          const shownModel = override ?? defaultModel
           return (
             <li key={group.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-x-4">
               <div className="min-w-0 sm:flex-1">
                 <p className="text-sm font-medium">{group.label}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">{group.description}</p>
-                {zdrOnly && zdrApplicable && <ZdrGroupNotice groupId={group.id} coverage={zdrCoverage} />}
+                <ModelMaker modelId={shownModel} />
+                {zdrOnly && zdrApplicable !== false && <ZdrGroupNotice groupId={group.id} coverage={zdrCoverage} />}
               </div>
               <div className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto sm:shrink-0">
                 {override ? (
@@ -354,12 +362,13 @@ export const ModelConfigCard: FC = () => {
                     {t('models.defaultBadge')}
                   </Badge>
                 )}
-                <code
+                <span
                   className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1 text-xs sm:max-w-56 sm:flex-none"
-                  title={override ?? defaultModel ?? undefined}
+                  title={shownModel ?? undefined}
+                  data-testid={`model-name-${group.id}`}
                 >
-                  {override ?? defaultModel ?? t('models.defaultModel')}
-                </code>
+                  {shownModel ? nameOf(shownModel) : t('models.defaultModel')}
+                </span>
                 {override && (
                   <Button
                     variant="ghost"
@@ -391,7 +400,8 @@ export const ModelConfigCard: FC = () => {
                     <ModelPicker
                       key={catalogEpoch}
                       group={group}
-                      onPick={(modelId) => {
+                      onPick={(modelId, name) => {
+                        setModelNames((prev) => ({ ...prev, [modelId]: name }))
                         setDraft((prev) => ({ ...prev, [group.id]: modelId }))
                         setPickerGroup(null)
                       }}
@@ -474,9 +484,9 @@ export const ModelConfigCard: FC = () => {
                 <ul className="mt-2 flex flex-wrap gap-1.5">
                   {Object.entries(version.overrides).map(([groupId, value]) => (
                     <li key={groupId}>
-                      <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
-                        {groupId}: {value.model}
-                      </code>
+                      <span className="rounded bg-muted px-1.5 py-0.5 text-xs" title={value.model}>
+                        {labelOf(groupId)}: {nameOf(value.model)}
+                      </span>
                     </li>
                   ))}
                 </ul>

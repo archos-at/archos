@@ -1,0 +1,7 @@
+# area: bim
+# date: 2026-12-26
+features:
+  - >
+    The agent measures your details against the sections of your Archicad model they were cut from and lists what no
+    longer fits, in millimetres, with a proposal which side to correct. Outdated variants do not count, and nothing
+    changes before you say yes.

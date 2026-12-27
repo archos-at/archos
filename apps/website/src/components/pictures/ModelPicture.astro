@@ -1,0 +1,68 @@
+---
+import '../../styles/pictures/model.css';
+import marked from '../../assets/pictures/model-marked.webp';
+import model from '../../assets/pictures/model.webp';
+import copy from '../../i18n/pages/pictures';
+import type { Locale } from '../../i18n/paths';
+import { withName } from '../../lib/identity';
+import Cursor from './Cursor.astro';
+import Icon from './Icon.astro';
+import ModelWalls from './ModelWalls.astro';
+import MovingPicture from './MovingPicture.astro';
+import PhoneModel from './PhoneModel.astro';
+import Place from './Place.astro';
+
+interface Props {
+  locale: Locale;
+  alt: string;
+  class?: string;
+}
+
+const { locale, alt, class: className } = Astro.props;
+const { model: c } = withName(copy[locale]);
+const ELEMENTS = 1284;
+const [scopeBefore, scopeAfter] = c.scope.split('{count}');
+
+// Traced on the drawing, in its own pixels.
+const BUILDING = 'M786 541 1056 386 1096 409 1140 383V336L1322 232 1361 255V215H1373V248L1425 219V198L1697 41 1778 87 1784 99V181L1764 192V228L1783 240V271L1800 290 1880 286 1994 314V352L1870 362H1690L1632 348 1603 372 1428 479 1200 610 970 746H750V700L812 652 786 628Z';
+const MODULES = [
+  'M788 542 1056 388 1139 432 1145 443V510L899 651 878 676 873 674 797 632 791 625Z',
+  'M1141 337 1322 234 1403 281 1409 291V357L1230 462 1141 412Z',
+  'M1426 199 1697 43 1776 89 1782 100V179L1551 309 1515 321 1426 271Z',
+].join('');
+const VEILS = [BUILDING + MODULES, MODULES, BUILDING];
+---
+
+<MovingPicture name="model" locale={locale} alt={alt} class={className}>
+  <div class="app-window">
+    <div class="model-space">
+      <img src={model.src} width={model.width} height={model.height} alt={c.drawing} draggable="false" />
+      <img class="model-marked fades" data-marked src={marked.src} width={marked.width} height={marked.height} alt="" draggable="false" />
+      <svg class="model-shapes" viewBox="0 0 2800 725" aria-hidden="true">
+        <ModelWalls />
+        {VEILS.map((shape, i) => <path class="model-veil fades" data-veil={i} fill-rule="evenodd" d={shape} />)}
+      </svg>
+      <Place index={0} words={c.finding} left />
+    </div>
+    <div class="app-card model-storeys">
+      <p>{c.storeys}</p>
+      <button type="button" data-storey="all" aria-pressed="true">{c.all}</button>
+      {c.levels.map((level, i) => <button type="button" data-storey={i} aria-pressed="false">{level.title}{' '}<span>{level.height}</span></button>)}
+    </div>
+    <div class="app-card model-check">
+      <p class="model-check-title"><strong>{c.name}</strong><small>{scopeBefore}<span data-elements={ELEMENTS} data-locale={locale}>{ELEMENTS.toLocaleString(locale)}</span>{scopeAfter}</small></p>
+      <div class="model-result">
+        <div class="takes-turns">
+          <p class="app-status fades" data-working-line><span class="app-spinner"></span><span class="app-shimmer">{c.working}</span></p>
+          <button type="button" class="model-finding fades" data-finding={c.finding} aria-expanded="false"><span class="app-dot" aria-hidden="true">1</span><strong>{c.finding}</strong><Icon name="chevron-right" /><span>{c.where}</span></button>
+        </div>
+        <div class="grows" data-walls>
+          <div class="model-walls">{c.walls.map((wall, i) => <button type="button" data-wall={i} aria-pressed="false" tabindex="-1">{wall}{' '}<span>{c.empty}</span></button>)}</div>
+        </div>
+      </div>
+      <div class="model-passed"><ul>{c.checks.map((check) => <li class="fades" data-check><Icon name="circle-check" />{check}</li>)}</ul></div>
+    </div>
+  </div>
+  <Cursor />
+  <PhoneModel slot="phone" locale={locale} />
+</MovingPicture>

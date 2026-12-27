@@ -1,4 +1,5 @@
 import 'server-only'
+import { cadChannel } from './cad-channel'
 import type { AnyChannel } from './channel'
 import { documentChannel } from './document-channel'
 import { proposalChannel } from './proposal-channel'
@@ -6,6 +7,7 @@ import { shelfChannel } from './shelf-channel'
 import { channelKind } from './types'
 
 export const CHANNELS: Readonly<Record<string, AnyChannel>> = {
+  [cadChannel.kind]: cadChannel as AnyChannel,
   [documentChannel.kind]: documentChannel as AnyChannel,
   [proposalChannel.kind]: proposalChannel as AnyChannel,
   [shelfChannel.kind]: shelfChannel as AnyChannel,

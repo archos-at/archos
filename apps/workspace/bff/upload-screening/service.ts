@@ -159,6 +159,27 @@ export async function auditScreeningOverride(
   })
 }
 
+export async function auditMailRelease(
+  session: AuthorizedSession,
+  input: { documentId: string; projectId: string; folderId: string | null; filename: string },
+  request?: Request
+): Promise<void> {
+  await recordAuditEvent({
+    organizationId: session.organizationId,
+    actor: { userId: session.userId, email: session.email },
+    action: 'document.quarantine_released',
+    targetType: 'document',
+    targetId: input.documentId,
+    filedIn: filedInOf(input),
+    metadata: { projectId: input.projectId, filename: input.filename.slice(0, 200), reasons: '', terms: '' },
+    request,
+  })
+}
+
+export function readMailRelease(value: FormDataEntryValue | null): boolean {
+  return value === 'project'
+}
+
 export function readScreeningRelease(value: FormDataEntryValue | null): boolean {
   return value === 'name'
 }

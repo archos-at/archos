@@ -1,8 +1,9 @@
 import type { useTranslations } from '@/i18n'
 import { formatByteProgress, formatBytes, formatDurationShort, formatTransferRate } from '@/lib/format'
+import { isFiledMail, isFiledUnread } from '@/shared/config/project-formats'
 import type { TransferSummary, UploadPhase } from './upload-progress'
 
-export function phaseLabel(phase: UploadPhase, percent: number | null, t: ReturnType<typeof useTranslations>): string {
+export function phaseLabel(phase: UploadPhase, percent: number | null, t: ReturnType<typeof useTranslations>, fileName = ''): string {
   switch (phase) {
     case 'uploading':
       return percent === null ? t('uploads.row.uploading') : `${percent}%`
@@ -15,7 +16,8 @@ export function phaseLabel(phase: UploadPhase, percent: number | null, t: Return
     case 'held':
       return t('uploads.row.held')
     case 'stored':
-      return t('uploads.row.stored')
+      if (isFiledMail(fileName)) return t('uploads.row.filedMail')
+      return t(isFiledUnread(fileName) ? 'uploads.row.filedUnread' : 'uploads.row.stored')
     case 'canceled':
       return t('uploads.row.canceled')
     case 'failed':

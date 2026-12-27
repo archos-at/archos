@@ -43,9 +43,8 @@
  * Everything else is the SDK's own: autocapture records clicks and form
  * submits, and markup adds properties to them with `data-ph-capture-attribute-*`
  * (a CTA's area, the language switch). Campaign parameters and the referrer
- * ride on every pageview, and `$pageleave` carries the scroll depth. Two events
- * are the site's: `form_submitted` (`src/components/MailForm.astro`) and `video_played`
- * (`src/components/Video.astro`); the server adds `website_enquiry`. README, "Analytics".
+ * ride on every pageview, and `$pageleave` carries the scroll depth. One event
+ * is the site's: `form_submitted` (`src/components/MailForm.astro`); the server adds `website_enquiry`. README, "Analytics".
  * The loader dispatches `ANALYTICS_READY_EVENT` on `window` after `init`, so the
  * consent note knows the SDK is there to ask.
  *

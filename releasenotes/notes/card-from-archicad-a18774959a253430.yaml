@@ -1,0 +1,7 @@
+---
+# area: agents
+# date: 2026-12-23
+improvements:
+  - >
+    Before you accept a change to the open Archicad model, its card now shows what Archicad works out along with it, such as the head height that rises with a sill, and names the elements by their library part.
+    The number on the card, in its title and in Archicad's undo list is the same, and only counts the elements the change asks for.

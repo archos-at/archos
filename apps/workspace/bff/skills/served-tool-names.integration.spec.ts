@@ -17,6 +17,7 @@ import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
 const url = process.env.TEST_DATABASE_URL
 
 const CLIENT_SIDE: Readonly<Record<string, string>> = {
+  call_operation: 'the call by the operation\'s name, `tools.<name>` in a script-run',
   execute: 'script-run',
   present_draft: 'the files a script-run returns',
   presence: 'the sheet the answer points at',

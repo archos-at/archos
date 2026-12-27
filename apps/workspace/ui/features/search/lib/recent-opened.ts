@@ -31,6 +31,8 @@ export function openedEntry(hit: SearchHit): OpenedEntry {
         officeShelf: hit.shelf === 'office_shelf',
         href: hitHref({ ...hit, passage: null }),
       }
+    case 'decision':
+      return { ...base, title: hit.statement, projectName: hit.projectName, href: hitHref(hit) }
     case 'annotation':
       return { ...base, title: hit.documentName, projectName: hit.projectName, officeShelf: hit.shelf === 'office_shelf', href: hitHref(hit) }
     case 'folder':

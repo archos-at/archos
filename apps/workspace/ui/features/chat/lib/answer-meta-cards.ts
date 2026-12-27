@@ -4,7 +4,8 @@ import type {
   AnswerMetaTakeaway,
   AnswerMetaWork,
 } from '@/lib/conversations/message-answer-meta'
-import type { NormReferenceData } from '@/shared/cards/schemas'
+import { proposalIdOf } from '@/lib/turns/stopped-answer'
+import type { AnswerCard, NormReferenceData } from '@/shared/cards/schemas'
 
 export interface AnatomyVerdict {
   verdict: string
@@ -93,6 +94,38 @@ export function answerMetaToAnatomy(meta: AnswerMeta | undefined): AnswerAnatomy
   if (callout) below.push(callout)
   if (takeaways) below.push(takeaways)
   return { summary, topic, context, verdict, callout, takeaways, work, below }
+}
+
+export function workBeyondProposals(work: AnatomyWork, shownProposals: ReadonlySet<string>): AnatomyWork | null {
+  const left = (items: AnswerMetaWork['proposed']) => items?.filter((item) => !item.ref || !shownProposals.has(item.ref))
+  const rest = {
+    ...work,
+    done: left(work.done),
+    proposed: left(work.proposed),
+    blocked: left(work.blocked),
+    next: left(work.next),
+  }
+  return [rest.done, rest.proposed, rest.blocked, rest.next].some((items) => items?.length) ? rest : null
+}
+
+export function anatomyBesideCards(
+  anatomy: AnswerAnatomy | null,
+  shown: {
+    cards: readonly (AnswerCard | null | undefined)[] | undefined
+    decidedProposals: Readonly<Record<string, unknown>>
+    calloutPlaced: boolean
+  }
+): AnatomyShape[] {
+  const proposals = new Set([
+    ...(shown.cards ?? []).flatMap((card) => proposalIdOf(card) ?? []),
+    ...Object.keys(shown.decidedProposals),
+  ])
+  return (anatomy?.below ?? []).flatMap((shape): AnatomyShape[] => {
+    if (shape.type === 'callout' && shown.calloutPlaced) return []
+    if (shape.type !== 'work_report') return [shape]
+    const work = workBeyondProposals(shape, proposals)
+    return work ? [work] : []
+  })
 }
 
 export function summaryDuplicatesBody(

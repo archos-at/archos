@@ -22,34 +22,89 @@ function line(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number,
   ctx.stroke()
 }
 
-function floorPlan(ctx: CanvasRenderingContext2D, revision: Revision): void {
-  ctx.lineWidth = 6
-  ctx.strokeRect(80, 70, 680, 400)
-  line(ctx, 80, 270, 760, 270, 4)
-  const partition = revision === 'older' ? 420 : 480
-  line(ctx, partition, 70, partition, 270, 4)
-  line(ctx, 250, 270, 250, 470, 4)
-  line(ctx, 560, 270, 560, 470, 4)
-  const doorX = 330
-  line(ctx, doorX, 270, doorX, 270 + (revision === 'older' ? 44 : -44), 2)
+const LIGHT = '#9a9da3'
+
+function wall(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
+  ctx.save()
   ctx.beginPath()
-  ctx.lineWidth = 1
-  ctx.arc(doorX, 270, 44, revision === 'older' ? 0 : -Math.PI / 2, revision === 'older' ? Math.PI / 2 : 0)
+  ctx.rect(x, y, w, h)
+  ctx.fillStyle = '#fff'
+  ctx.fill()
+  ctx.clip()
+  ctx.strokeStyle = LIGHT
+  for (let at = Math.floor((x + y) / 5) * 5; at < x + y + w + h; at += 5) line(ctx, at - y, y, at - y - h, y + h, 0.5)
+  ctx.restore()
+  ctx.lineWidth = 1.4
+  ctx.strokeRect(x, y, w, h)
+}
+
+function glazing(ctx: CanvasRenderingContext2D, x: number, y: number, w: number): void {
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(x, y, w, 10)
+  ctx.fillStyle = INK
+  ctx.lineWidth = 0.8
+  ctx.strokeRect(x, y, w, 10)
+  line(ctx, x, y + 5, x + w, y + 5, 0.6)
+}
+
+function door(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, into: 'up' | 'down'): void {
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(x, y - 4, width, 8)
+  ctx.fillStyle = INK
+  const sign = into === 'up' ? -1 : 1
+  line(ctx, x, y, x, y + sign * width, 1.4)
+  ctx.lineWidth = 0.6
+  ctx.beginPath()
+  ctx.arc(x, y, width, into === 'up' ? -Math.PI / 2 : 0, into === 'up' ? 0 : Math.PI / 2)
   ctx.stroke()
-  const windows = revision === 'older' ? [160, 300] : [160, 300, 620]
-  for (const x of windows) {
-    ctx.lineWidth = 2
-    ctx.strokeRect(x, 64, 80, 12)
+}
+
+function desk(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.strokeStyle = LIGHT
+  ctx.lineWidth = 0.8
+  ctx.strokeRect(x, y, 56, 26)
+  ctx.beginPath()
+  ctx.arc(x + 28, y + 38, 8, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = INK
+}
+
+function floorPlan(ctx: CanvasRenderingContext2D, revision: Revision): void {
+  const older = revision === 'older'
+  const partition = older ? 420 : 480
+  wall(ctx, 80, 64, 680, 10)
+  wall(ctx, 80, 464, 680, 10)
+  wall(ctx, 80, 64, 10, 410)
+  wall(ctx, 750, 64, 10, 410)
+  wall(ctx, 90, 267, 660, 6)
+  wall(ctx, partition - 3, 74, 6, 193)
+  wall(ctx, 247, 273, 6, 191)
+  wall(ctx, 557, 273, 6, 191)
+  for (const x of older ? [160, 300] : [160, 300, 620]) glazing(ctx, x, 64, 80)
+  for (const x of [130, 370, 620]) glazing(ctx, x, 464, 80)
+  door(ctx, 330, 270, 44, older ? 'down' : 'up')
+  door(ctx, 180, 270, 36, 'down')
+  door(ctx, 620, 270, 36, 'down')
+  for (const [x, y] of [[130, 100], [230, 100], [120, 390], [300, 390], [440, 390], [620, 390]]) desk(ctx, x, y)
+  ctx.strokeStyle = LIGHT
+  for (const x of [80, 250, 560, 760]) {
+    ctx.setLineDash([10, 3, 2, 3])
+    line(ctx, x, 40, x, 500, 0.4)
+    ctx.setLineDash([])
   }
-  ctx.lineWidth = 1
-  line(ctx, 80, 510, 760, 510, 1)
-  line(ctx, 80, 500, 80, 520, 1)
-  line(ctx, 760, 500, 760, 520, 1)
-  ctx.font = '14px sans-serif'
-  ctx.fillText('6 800', 400, 504)
+  ctx.strokeStyle = INK
+  line(ctx, 80, 510, 760, 510, 0.6)
+  for (const x of [80, 250, 560, 760]) line(ctx, x, 505, x, 515, 0.6)
+  ctx.font = '10px sans-serif'
+  ctx.fillText('1 700', 152, 505)
+  ctx.fillText('3 100', 392, 505)
+  ctx.fillText('2 000', 648, 505)
   ctx.font = '12px sans-serif'
-  ctx.fillText('Büro 1', 150, 170)
-  ctx.fillText(revision === 'older' ? 'Besprechung' : 'Besprechung (größer)', partition + 14, 170)
+  ctx.fillText('Büro 1', 150, 200)
+  ctx.fillText('Besprechung', 590, 200)
+  ctx.fillText('Büro 2', 150, 340)
+  ctx.fillText('Büro 3', 385, 340)
+  ctx.fillText('Archiv', 640, 340)
 }
 
 export const FIXTURE_OPENING_BOXES: ReadonlyArray<{ tag: string; size: string; box: [number, number, number, number] }> = [
@@ -105,16 +160,24 @@ export function paintFixtureSheet(
   pixelRatio: number,
   size: PageSize = FIXTURE_SIZE,
   openings = false,
+  region = { x: 0, y: 0, width: size.width * scale, height: size.height * scale },
 ): void {
-  canvas.width = Math.max(1, Math.floor(size.width * scale * pixelRatio))
-  canvas.height = Math.max(1, Math.floor(size.height * scale * pixelRatio))
+  canvas.width = Math.max(1, Math.floor(region.width * pixelRatio))
+  canvas.height = Math.max(1, Math.floor(region.height * pixelRatio))
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   ctx.fillStyle = '#fff'
   ctx.fillRect(0, 0, canvas.width, canvas.height)
   const fit = Math.min(size.width / FIXTURE_SIZE.width, size.height / FIXTURE_SIZE.height)
   const ink = scale * pixelRatio * fit
-  ctx.setTransform(ink, 0, 0, ink, 0, ((size.height - FIXTURE_SIZE.height * fit) / 2) * scale * pixelRatio)
+  ctx.setTransform(
+    ink,
+    0,
+    0,
+    ink,
+    -region.x * pixelRatio,
+    (((size.height - FIXTURE_SIZE.height * fit) / 2) * scale - region.y) * pixelRatio,
+  )
   ctx.strokeStyle = INK
   ctx.fillStyle = INK
   ctx.lineCap = 'square'
@@ -131,8 +194,8 @@ export function fixtureSource(revision: Revision, pageCount: number, size: PageS
   return {
     pageCount,
     pageSize: async () => size,
-    render: (page, canvas, { scale, pixelRatio }): RenderHandle => {
-      paintFixtureSheet(canvas, revision, page, scale, pixelRatio, size, openings)
+    render: (page, canvas, { scale, pixelRatio, region }): RenderHandle => {
+      paintFixtureSheet(canvas, revision, page, scale, pixelRatio, size, openings, region)
       return { promise: Promise.resolve(), cancel: () => {} }
     },
     destroy: () => {},
@@ -152,32 +215,32 @@ export const fixtureLoader: SourceLoader = async (file: CompareFile) => {
 export const FIXTURE_OVERLAYS: readonly CompareRegion[] = [
   {
     page: 1,
-    x: 0.66,
-    y: 0.87,
+    x: 0.6595,
+    y: 0.8653,
     w: 0.3,
-    h: 0.1,
+    h: 0.1111,
     label: 'Index C statt B',
     triage: { kind: 'sheet', sure: 0.95, matters: 0.08 },
   },
   {
     page: 1,
-    x: 0.34,
-    y: 0.42,
-    w: 0.12,
-    h: 0.18,
+    x: 0.3833,
+    y: 0.3704,
+    w: 0.0714,
+    h: 0.1684,
     label: 'Türanschlag gedreht',
     triage: { kind: 'opening', sure: 0.9, matters: 0.7 },
   },
   {
     page: 1,
-    x: 0.48,
-    y: 0.1,
-    w: 0.14,
-    h: 0.36,
+    x: 0.4881,
+    y: 0.1145,
+    w: 0.0952,
+    h: 0.3434,
     label: 'Trennwand um 60 cm versetzt',
     triage: { kind: 'layout', sure: 0.92, matters: 0.95 },
   },
-  { page: 1, x: 0.72, y: 0.08, w: 0.11, h: 0.06, label: 'Neues Fenster im Norden' },
+  { page: 1, x: 0.7286, y: 0.0943, w: 0.1143, h: 0.0438, label: 'Neues Fenster im Norden' },
   {
     page: 2,
     x: 0.74,
@@ -196,7 +259,7 @@ const share = ([x, y, w, h]: readonly [number, number, number, number]) => ({
   h: h / FIXTURE_SIZE.height,
 })
 
-const WALLED = new Set(['WD 04', 'WD 05'])
+const WALLED = new Set(['WD 04', 'WD 05', 'WD 06'])
 
 export const FIXTURE_FINDINGS = {
   openings: FIXTURE_OPENING_BOXES.map(({ tag, size, box }) => ({
@@ -204,7 +267,7 @@ export const FIXTURE_FINDINGS = {
     ...share(box),
     tag,
     size,
-    side: 'older' as const,
+    side: tag === 'WD 06' ? ('newer' as const) : ('older' as const),
     counterpart: WALLED.has(tag) ? ('wall' as const) : ('opening' as const),
   })).sort((a, b) => Number(b.counterpart === 'wall') - Number(a.counterpart === 'wall')),
   moves: [

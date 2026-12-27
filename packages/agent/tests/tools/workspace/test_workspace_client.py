@@ -186,7 +186,7 @@ async def test_a_run_outside_a_conversation_names_no_answer(monkeypatch, sent) -
 async def test_two_functions_reach_the_servers_four_tools(monkeypatch, sent) -> None:
     bind(monkeypatch, turn_of("anna"))
     await workspace.run_search("x", domain="projects", limit=3)
-    await workspace.run_call("describe-operation", {"name": "a", "field": "body.files"})
+    await workspace.run_call("describe-operation", {"name": "a", "field": "body.files", "variant": "preview"})
     await workspace.run_call("a")
     await workspace.run_call("report-missing-operation", {"body": {"description": "cannot do b", "category": ""}})
 
@@ -194,8 +194,28 @@ async def test_two_functions_reach_the_servers_four_tools(monkeypatch, sent) -> 
     assert names == ["search-operations", "describe-operation", "call-operation", "report-missing-operation"]
     arguments = [json.loads(r.data)["params"]["arguments"] for r in sent]
     assert arguments[0] == {"query": "x", "limit": 3, "domain": "projects"}
-    assert arguments[1] == {"name": "a", "field": "body.files"}
+    assert arguments[1] == {"name": "a", "field": "body.files", "variant": "preview"}
     assert arguments[3] == {"description": "cannot do b"}
+
+
+async def test_a_described_variant_reaches_the_server(monkeypatch, sent) -> None:
+    bind(monkeypatch, turn_of("anna"))
+    await workspace.run_call("describe-operation", {"name": "a", "variant": "preview"})
+
+    (request,) = sent
+    assert json.loads(request.data)["params"]["arguments"] == {"name": "a", "variant": "preview"}
+
+
+@pytest.mark.parametrize("wrapped", ["call_operation", "call-operation"])
+async def test_a_call_wrapped_in_a_call_runs_the_inner_operation(monkeypatch, sent, wrapped) -> None:
+    bind(monkeypatch, turn_of("anna"))
+    await workspace.call_operation(wrapped, {"name": "a", "input": {"view": "overview"}})
+
+    (request,) = sent
+    params = json.loads(request.data)["params"]
+    assert params["name"] == "call-operation"
+    assert params["arguments"]["name"] == "a"
+    assert params["arguments"]["input"]["view"] == "overview"
 
 
 @pytest.mark.parametrize("headers", [{}, {"x-request-context": "h"}, {"x-request-context-sig": "s"}])

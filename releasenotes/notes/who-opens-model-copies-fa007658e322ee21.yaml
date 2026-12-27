@@ -1,0 +1,7 @@
+---
+# area: administration
+# date: 2026-12-23
+fixes:
+  - >
+    The setup page for Archicad now says plainly who can open the copied versions of a model: everyone with access to
+    its project.

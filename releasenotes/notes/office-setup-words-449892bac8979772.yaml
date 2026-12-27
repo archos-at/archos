@@ -1,0 +1,9 @@
+---
+# area: administration
+# date: 2026-12-23
+features:
+  - >
+    "Archicad & Rechner" now names who in the office has not connected a computer yet, and opens an e-mail that asks us for the data processing agreement.
+fixes:
+  - >
+    "Alle Dienstleister" now says what an AI provider gets from a model open in Archicad, and nothing on it is cut off on a phone any more.

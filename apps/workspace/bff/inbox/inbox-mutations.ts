@@ -7,6 +7,7 @@ import { MARKS_SET_GROUP_ANCHOR, REVISION_INBOX_TYPES } from './registry'
 import {
   archiveAllInboxItems,
   archiveInboxItem,
+  findInboxItemForRecipient,
   markAllInboxItemsRead,
   markAnchorItemsRead,
   markInboxItemsRead,
@@ -17,6 +18,7 @@ import {
   unarchiveInboxItemsArchivedAt,
   unsnoozeInboxItem,
 } from './repository'
+import { resolveTargets } from './inbox-target-access'
 import { countBadgeAcross, lanesFor, mutateAcross, type InboxLane } from './inbox-lanes'
 import type { InboxArchiveAllResult, InboxMutationResult } from './types'
 
@@ -76,11 +78,18 @@ export async function unarchiveAll(session: AuthorizedSession, archivedAt: strin
   return publishPending(session, lanes, restored)
 }
 
+/** Whoever left a project cannot answer there any more, so what still asks them to may go. */
+async function isOutOfReach(session: AuthorizedSession, lane: InboxLane, itemId: string): Promise<boolean> {
+  const row = await findInboxItemForRecipient(lane.organizationId, session.userId, itemId)
+  return row !== null && ![...(await resolveTargets(session, [row])).values()].some(Boolean)
+}
+
 export async function archiveItem(session: AuthorizedSession, itemId: string): Promise<InboxMutationResult> {
   const lanes = await lanesFor(session)
-  const archived = await mutateAcross(session, lanes, async (lane) =>
-    (await archiveInboxItem(lane.organizationId, session.userId, itemId, lane.types)) ? 1 : 0,
-  )
+  const archived = await mutateAcross(session, lanes, async (lane) => {
+    const put = (options?: { outOfReach: boolean }) => archiveInboxItem(lane.organizationId, session.userId, itemId, lane.types, options)
+    return (await put()) || ((await isOutOfReach(session, lane, itemId)) && (await put({ outOfReach: true }))) ? 1 : 0
+  })
   if (archived === 0) throw new NotFoundError()
   return publishPending(session, lanes, archived)
 }

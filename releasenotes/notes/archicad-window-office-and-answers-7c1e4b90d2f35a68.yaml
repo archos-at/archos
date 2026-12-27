@@ -1,0 +1,11 @@
+---
+# area: bim
+# date: 2026-12-26
+improvements:
+  - >
+    When you choose the project for an open Archicad model, you can now switch to another of your offices right there.
+    If Archicad is still connected to the office you left, the window offers to connect it to the new one.
+fixes:
+  - >
+    A question you answered in the browser no longer stays open in the ARCHOS window in Archicad. The same chat in
+    two windows now follows along by itself.

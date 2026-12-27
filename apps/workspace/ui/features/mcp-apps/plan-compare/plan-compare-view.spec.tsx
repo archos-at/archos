@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { answerOf, refusalWith, specApp } from '../host/spec-app'
-import { WHOLE_SHEET, zoomAround, zoomMoved, zoomOnto } from '../host/zoom'
+import { WHOLE_SHEET, zoomAround, zoomBetween, zoomMoved, zoomOnto } from '../host/zoom'
 import { comparedPageOf, olderTransform, pairOfInput } from './compare-result'
 import { PlanCompareView } from './plan-compare-view'
+import { lookAt, restingPlace } from './plan-stage'
 
 const INPUT = { params: { id: 'newer-1' }, body: { older: 'older-1', page: 2 } }
 const region = (label: string, triage?: string) => ({ page: 2, x: 0.4, y: 0.4, w: 0.1, h: 0.1, label, ...(triage ? { triage } : {}) })
@@ -42,6 +43,21 @@ describe('where things stand on the sheet', () => {
     expect(zoomOnto({ x: 0, y: 0, w: 1, h: 1 })).toEqual(WHOLE_SHEET)
   })
 
+  it('keeps the room around a small change in view when asked to come no closer', () => {
+    expect(zoomOnto({ x: 0.4, y: 0.4, w: 0.05, h: 0.05 }, 2.4).scale).toBe(2.4)
+  })
+
+  it('rests the divider beside the change that is open, and in the middle without one', () => {
+    const change = { page: 1, x: 0.4, y: 0.4, w: 0.1, h: 0.1, label: 'New wall' }
+    const { scale, x } = lookAt(change)
+    expect(restingPlace(change)).toBeLessThan(change.x * scale - x)
+    expect(restingPlace(null)).toBe(0.5)
+  })
+
+  it('travels from one zoom to the next in a straight line', () => {
+    expect(zoomBetween(WHOLE_SHEET, { scale: 3, x: 1, y: 2 }, 0.5)).toEqual({ scale: 2, x: 0.5, y: 1 })
+  })
+
   it('zooms around the pointer, and stops at the sheet’s edge when moved', () => {
     expect(zoomAround(WHOLE_SHEET, 2, 0.25, 0.5)).toEqual({ scale: 2, x: 0.25, y: 0.5 })
     expect(zoomAround({ scale: 2, x: 0.25, y: 0.5 }, 0.5)).toEqual(WHOLE_SHEET)
@@ -53,8 +69,7 @@ describe('PlanCompareView', () => {
   it('draws both sheets, and fetches them sharper once a change is opened', async () => {
     const { app, calls } = specApp(() => picture)
     render(<PlanCompareView app={app} input={INPUT} result={compared(['New wall'])} hostContext={undefined} />)
-    expect(await screen.findByAltText('Older version: B.pdf')).toHaveAttribute('src', 'data:image/jpeg;base64,QUJD')
-    expect(screen.getByAltText('Newer version: C.pdf')).toBeInTheDocument()
+    expect(await screen.findByAltText('Newer version: C.pdf')).toHaveAttribute('src', 'data:image/jpeg;base64,QUJD')
     expect(calls).toEqual([
       ['plan-compare-page', { id: 'older-1', page: 2, longSide: 2000 }],
       ['plan-compare-page', { id: 'newer-1', page: 2, longSide: 2000 }],
@@ -62,6 +77,52 @@ describe('PlanCompareView', () => {
     await userEvent.click(screen.getByRole('button', { name: /New wall/ }))
     expect(screen.getByRole('button', { name: /New wall/ })).toHaveAttribute('aria-pressed', 'true')
     await waitFor(() => expect(calls.filter(([, args]) => args.longSide === 4000)).toHaveLength(2))
+  })
+
+  it('opens on what changed, and slides the older sheet over the newer one when asked', async () => {
+    render(<PlanCompareView app={specApp(() => picture).app} input={INPUT} result={compared(['New wall'])} hostContext={undefined} />)
+    expect(await screen.findByTestId('plan-compare-legend')).toHaveTextContent('NewRemoved')
+    expect(screen.queryByTestId('plan-stage-divider')).toBeNull()
+    await userEvent.click(screen.getByRole('radio', { name: 'Swipe' }))
+    expect(screen.getByAltText('Older version: B.pdf')).toBeInTheDocument()
+    expect(screen.getByTestId('plan-stage-divider')).toHaveAttribute('aria-label', 'Divider between the older and the newer version')
+    expect(screen.getByTestId('plan-compare-legend')).toHaveTextContent('BeforeAfter')
+    expect(screen.getByTestId('plan-stage')).not.toContainElement(screen.getByTestId('plan-stage-divider'))
+  })
+
+  it('closes a note with Escape first, and lets go of the change with the next', async () => {
+    render(<PlanCompareView app={specApp(() => picture).app} input={INPUT} result={compared(['New wall'])} hostContext={undefined} />)
+    const change = screen.getByTestId('plan-compare-change')
+    await userEvent.click(change)
+    await userEvent.click(screen.getByTestId('plan-compare-point'))
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByTestId('plan-compare-point-body')).toBeNull()
+    expect(change).toHaveAttribute('aria-pressed', 'true')
+    expect(change).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    expect(change).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('remembers what was kept, asked and half written while another change is open', async () => {
+    const { app } = specApp((name) => (name === 'plan-compare-point' ? answerOf({ annotation: { id: 'a-1' } }) : picture))
+    render(<PlanCompareView app={app} input={INPUT} result={compared(['New wall', 'New door'])} hostContext={undefined} />)
+    const [wall, door] = screen.getAllByTestId('plan-compare-change')
+    await userEvent.click(wall)
+    await userEvent.click(screen.getByTestId('ask-about'))
+    await userEvent.click(screen.getByTestId('plan-compare-point'))
+    await userEvent.click(screen.getByTestId('plan-compare-point-save'))
+    await userEvent.click(door)
+    await waitFor(() => expect(screen.getAllByTestId('plan-compare-point')).toHaveLength(1))
+    await userEvent.click(screen.getByTestId('plan-compare-point'))
+    await userEvent.type(screen.getByTestId('plan-compare-point-body'), ' is too narrow')
+    await userEvent.click(wall)
+    await waitFor(() => expect(screen.queryByTestId('plan-compare-point-body')).toBeNull())
+    expect(screen.getByTestId('plan-compare-point')).toBeDisabled()
+    expect(screen.getByTestId('ask-about')).toBeDisabled()
+    expect(screen.queryByTestId('plan-compare-kept')).toBeNull()
+    await userEvent.click(door)
+    expect(screen.getAllByTestId('plan-compare-kept')).toHaveLength(1)
+    expect(screen.getByTestId('plan-compare-point-body')).toHaveValue('New door is too narrow')
   })
 
   it('counts the places the comparison does not mark, and says that they are not listed', () => {
@@ -112,6 +173,7 @@ describe('PlanCompareView', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }))
     expect(await screen.findByTestId('plan-compare-missing')).toHaveTextContent('Page 3')
     expect(screen.getByRole('button', { name: /New wall/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled()
   })
 
   it('still lists the changes when the sheets cannot be drawn', async () => {

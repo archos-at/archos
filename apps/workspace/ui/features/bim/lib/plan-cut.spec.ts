@@ -50,6 +50,13 @@ describe('the meshes a plan cut passes through', () => {
     expect(meshesAcross([wall, slab, room, upstairs], 'y', 1, visible)).toEqual([wall])
   })
 
+  it('pass by a see-through massing volume, and still cut a solid part without a class of its own', () => {
+    const massing = box(6, 'IfcBuildingElementProxy', [0, 0, 0], [5, 3, 5], [1, 0.27, 0.27, 0.16])
+    const part = box(7, 'IfcBuildingElementProxy', [0, 0, 0], [1, 3, 1])
+    const pane = box(8, 'IfcPlate', [0, 0, 0], [5, 3, 0.02], [0.6, 0.8, 0.9, 0.3])
+    expect(meshesAcross([massing, part, pane], 'y', 1, visible)).toEqual([part, pane])
+  })
+
   it('leave out what the reader hid, and keep only what they isolated', () => {
     expect(meshesAcross([wall, upstairs], 'y', 4, { hidden: new Set([4]), isolated: null })).toEqual([])
     expect(meshesAcross([wall, slab], 'y', -0.1, { hidden: null, isolated: new Set([1]) })).toEqual([])
