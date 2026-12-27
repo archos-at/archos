@@ -1222,6 +1222,7 @@ async def test_a_failing_stage_never_changes_the_answer_frames(harness, one_fram
         sock.client(type="user_message", message_id="t1", text="?")
         await until(lambda: "RUN_FINISHED" in _types(sock.events()))
         await asyncio.gather(*stage_tasks)
+        await until(lambda: CONV not in h.registry._turns)  # a stage held until the terminal is out by now
     finally:
         delivery.register_stage_frame_sink(None)
 

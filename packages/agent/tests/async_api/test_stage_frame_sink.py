@@ -31,7 +31,7 @@ class _Socket:
 
 
 async def _answered_turn(monkeypatch, socket: _Socket | None) -> ChatRegistry:
-    monkeypatch.setattr(chat_turn, "_persist_in_background", lambda *args: None)
+    monkeypatch.setattr(chat_turn, "_persist_once_out", lambda *args: None)
     registry = ChatRegistry()
     if socket is not None:
         registry.set_socket(CONVERSATION_ID, socket, subject=None)
