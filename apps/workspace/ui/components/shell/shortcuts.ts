@@ -28,7 +28,6 @@ import {
   MailOpen,
   MessageCircle,
   MessageSquarePlus,
-  Sparkles,
   SquareCheck,
   SquareDashed,
   WrapText,
@@ -168,11 +167,13 @@ export function resolveJump(
 
 export type ShortcutGroupId = 'general' | 'navigation' | 'chat' | 'search' | 'files' | 'model' | 'review' | 'inbox' | 'inboundMail'
 
+export const AGENT_ICON = 'agent'
+
 export interface ShortcutRow {
   id: string
   label: { namespace: 'nav' | 'collaboration' | 'shortcuts'; key: string }
   keys: readonly KeySegment[]
-  icon: ShortcutIcon
+  icon: ShortcutIcon | typeof AGENT_ICON
   gate?: keyof ShortcutFlags
 }
 
@@ -300,7 +301,7 @@ export function shortcutSections(flags: ShortcutFlags): ShortcutSection[] {
         { id: 'filesStep', label: shortcutLabel('filesStep'), keys: [chord('←'), OR, chord('→')], icon: ArrowLeftRight },
         { id: 'reviewPoint', label: shortcutLabel('reviewPoint'), keys: [chord('C')], icon: MessageSquarePlus },
         { id: 'reviewRegion', label: shortcutLabel('reviewRegion'), keys: [chord('R')], icon: SquareDashed },
-        { id: 'reviewAsk', label: shortcutLabel('reviewAsk'), keys: [chord('P')], icon: Sparkles },
+        { id: 'reviewAsk', label: shortcutLabel('reviewAsk'), keys: [chord('P')], icon: AGENT_ICON },
         { id: 'reviewStep', label: shortcutLabel('reviewStep'), keys: [chord('J'), OR, chord('K')], icon: ArrowDownUp },
         { id: 'reviewSettle', label: shortcutLabel('reviewSettle'), keys: [chord('E')], icon: CircleCheck },
         { id: 'reviewDismiss', label: shortcutLabel('reviewDismiss'), keys: [chord('⌫')], icon: Delete },

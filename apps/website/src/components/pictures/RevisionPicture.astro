@@ -8,6 +8,7 @@ import plan from '../../assets/pictures/module-plan.webp';
 import copy from '../../i18n/pages/pictures';
 import type { Locale } from '../../i18n/paths';
 import identity, { withName } from '../../lib/identity';
+import BrandSymbol from '../BrandSymbol.astro';
 import Answer from './Answer.astro';
 import Cursor from './Cursor.astro';
 import Face from './Face.astro';
@@ -33,6 +34,7 @@ const person = notes.people.jonathan;
 
 <MovingPicture name="revision" locale={locale} alt={alt} class={className} first>
   <img class="revision-photo" src={backdrop.src} alt="" draggable="false" />
+  <BrandSymbol class="photo-signature" />
   <div class="app-window">
     <aside class="app-rail" aria-hidden="true">
       <p class="app-rail-head"><strong>{identity.name}</strong><Icon name="search" /><Icon name="panel-left" /></p>

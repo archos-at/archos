@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { useState } from 'react'
-import { MessageSquare, MoreHorizontal, Pencil, Pin, Play, Wand2 } from 'lucide-react'
+import { MessageSquare, MoreHorizontal, Pencil, Pin, Play, BookmarkPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -124,7 +124,7 @@ export function TaskHeader({
                 </DropdownMenuItem>
               )}
               {canPin && <DropdownMenuItem onSelect={() => void saveTemplate()} data-testid="task-page-save-template">
-                <Wand2 className="size-4" aria-hidden />
+                <BookmarkPlus className="size-4" aria-hidden />
                 <span className="flex flex-col">
                   <span>{t('pane.saveTemplate')}</span>
                   <span className="text-meta text-muted-foreground">{t('pane.saveTemplateHint')}</span>

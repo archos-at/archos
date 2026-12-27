@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 import { Item, ItemActions, ItemContent, ItemList, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
@@ -18,6 +19,7 @@ import { navCopy } from '@/i18n/namespaces/nav'
 import { shortcutsCopy } from '@/i18n/namespaces/shortcuts'
 import { ShortcutKeys, useModifierLabel } from './shortcut-keys'
 import {
+  AGENT_ICON,
   shortcutSections,
   type ShortcutFlags,
   type ShortcutRow,
@@ -51,7 +53,7 @@ function useLabelResolver(): (label: ShortcutRow['label']) => string {
 }
 
 function Row({ row, mod, label }: { row: ShortcutRow; mod: string; label: string }) {
-  const Icon = row.icon
+  const Icon = row.icon === AGENT_ICON ? BrandMarkIcon : row.icon
 
   return (
     <Item data-shortcut={row.id} className="px-3.5 py-2.5">

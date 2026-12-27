@@ -38,8 +38,9 @@
 .picture-hold::after { content: ""; position: absolute; inset: -8px; }
 .picture-hold svg { width: 11px; height: 11px; fill: currentColor; }
 .picture:is(:hover, :focus-within, [data-held]) > .picture-hold { opacity: 1; }
+@media (min-width: 768px) { [data-picture="revision"] > .picture-hold { right: auto; left: 10px; } }
 @media (hover: none) { .picture-hold { right: 6px; bottom: 6px; background: none; opacity: 1; } }
-@media (max-width: 767px) { .picture-hold { right: 10px; top: 10px; bottom: auto; border-radius: 50%; background: color-mix(in oklch, var(--app-paper) 88%, transparent); box-shadow: 0 0 0 1px var(--app-line); } .picture-hold::after { inset: -10px; } }
+@media (max-width: 767px) { .picture > .picture-hold { right: 10px; top: 10px; bottom: auto; border-radius: 50%; background: color-mix(in oklch, var(--app-paper) 88%, transparent); box-shadow: 0 0 0 1px var(--app-line); } .picture-hold::after { inset: -10px; } }
 .picture-hold .is-play, .picture[data-held] .is-pause { display: none; }
 .picture[data-held] .is-play { display: inline; }
 .picture[data-held] .picture-scene * { animation-play-state: paused !important; }
@@ -49,6 +50,7 @@
 :where(.picture-scene) :where(p, ul, ol, li) { margin: 0; padding: 0; list-style: none; max-width: none; }
 .picture-scene svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 :where(.picture-scene) :where(button) { padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; }
+.picture-scene .photo-signature { position: absolute; right: 22px; bottom: 11px; width: 24px; height: auto; color: var(--app-paper); fill: currentColor; stroke: none; }
 .picture-scene :is(button, input):focus-visible { outline: 2px solid var(--app-ink); outline-offset: 2px; }
 .picture-scene [data-person="jonathan"] { --ink: oklch(0.52 0.16 250); --tint: oklch(0.62 0.13 250); }
 .picture-scene [data-person="lena"] { --ink: oklch(0.58 0.16 352); --tint: oklch(0.62 0.13 352); }
@@ -129,7 +131,7 @@ button.app-pin::before { content: ""; position: absolute; inset: -11px; }
 [data-typing] > .app-send, .app-entry:has(input:not(:placeholder-shown)) > .app-send { background: var(--app-ink); color: var(--app-paper); }
 
 .app-glyph { position: relative; display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--app-ink); color: var(--app-paper); }
-.app-glyph svg { width: 12px; height: 12px; }
+.app-glyph svg { width: 11px; height: 11px; fill: currentColor; stroke: none; }
 .app-glyph::after { content: ""; position: absolute; inset: -3px; border: 1px solid color-mix(in oklch, var(--app-ink) 50%, transparent); border-radius: 50%; opacity: 0; transition: opacity 200ms; }
 [data-working] .app-glyph::after { opacity: 1; animation: app-breathe 1.4s ease-in-out infinite; }
 @keyframes app-breathe { 50% { opacity: 0.15; } }

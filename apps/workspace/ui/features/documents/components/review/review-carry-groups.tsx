@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, type JSX, type ReactNode } from 'react'
-import { ChevronRight, Clock, GitCompare, History, Sparkles, UserRound } from 'lucide-react'
+import { ChevronRight, Clock, GitCompare, History, UserRound } from 'lucide-react'
+import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 import NextLink from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
@@ -48,7 +49,7 @@ function CheckFixedButton({
       data-testid={from ? 'review-check-fixed-from' : 'review-check-fixed-earlier'}
       onClick={() => onCheckFixed(marks, from)}
     >
-      {running ? <Spinner size="sm" /> : <Sparkles className="size-3" aria-hidden />}
+      {running ? <Spinner size="sm" /> : <BrandMarkIcon className="size-3" aria-hidden />}
       {running ? t('review.checkFixed.running') : t('review.checkFixed.short')}
     </Button>
   )
@@ -117,7 +118,7 @@ function AgentVerdict({ annotation, viewerId }: { annotation: AnnotationView; vi
   if (!isAgentKind(newest?.authorKind)) return null
   return (
     <span className="text-muted-foreground mt-1 flex gap-1 text-xs leading-4" data-testid="review-carried-verdict">
-      <Sparkles className="mt-0.5 size-3 shrink-0" aria-hidden />
+      <BrandMarkIcon className="mt-0.5 size-3 shrink-0" aria-hidden />
       <span className="line-clamp-3 min-w-0">
         <span className="sr-only">{t('review.checkFixed.verdict')}: </span>
         <MarkBody text={newest.body} mentions={newest.mentions} viewerId={viewerId} clamped />

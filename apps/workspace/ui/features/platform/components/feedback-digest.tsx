@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowRight, RefreshCw, Sparkles, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { ArrowRight, RefreshCw, ThumbsDown, ThumbsUp } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -88,7 +88,6 @@ export function FeedbackDigest({ search, className }: FeedbackDigestProps): JSX.
 
   const title = (
     <CardTitle className="flex items-center gap-2">
-      <Sparkles className="text-muted-foreground size-4" aria-hidden />
       {t('answerFeedback.digest.title')}
     </CardTitle>
   )

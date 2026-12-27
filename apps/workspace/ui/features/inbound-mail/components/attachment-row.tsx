@@ -25,7 +25,6 @@ import { NewMark } from '@/components/ui/filing-chip'
 import { Item } from '@/components/ui/item'
 import { Label } from '@/components/ui/label'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
-import { AgentGlyph } from '@/components/ui/agent-glyph'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { SuggestionReason } from '@/components/ui/suggestion-panel'
 import { documentFilesHref } from '@/features/documents'
@@ -175,8 +174,7 @@ export function AttachmentRow({
         {showTarget && (
           <div className="mt-0.5 flex flex-col gap-1" data-testid="attachment-target">
             {anySuggested && !threeWay && (
-              <p className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
-                {!suggestionLabel && <AgentGlyph size="xs" className="size-4" />}
+              <p className="text-muted-foreground text-xs font-medium">
                 {suggestionLabel ?? t('suggestion.label')}
               </p>
             )}

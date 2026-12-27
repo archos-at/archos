@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type FC } from 'react'
-import { Sparkles } from 'lucide-react'
+import { Megaphone } from 'lucide-react'
 
 import { PreferenceSwitchCard } from '@/components/settings/preference-switch-card'
 import { useTranslations } from '@/i18n'
@@ -28,7 +28,7 @@ export const WhatsNewNoticeSettings: FC<{ initialEnabled: boolean }> = ({ initia
 
   return (
     <PreferenceSwitchCard
-      icon={Sparkles}
+      icon={Megaphone}
       id="whats-new-notice-toggle"
       title={t('title')}
       description={t('description')}

@@ -49,26 +49,47 @@ Machines cannot judge a source. Review holds this rule; `RETRACTED_CLAIMS` in
 
 ## App icon
 
-**Derived, pending designer sign-off.** The design system defines the logo as the wordmark
-alone, „ohne Bildmarke“, and hands over no icon; a browser tab, a home screen and an agent's
-connector list still need a square. So the icon is typographic, taken from the wordmark itself:
+The logo stays the wordmark alone. A browser tab, a home screen and an agent's connector list
+need a square, and there the symbol stands in: two equal walls around one room, seen in
+isometry. One wall stands for the planners, one for ARCHOS, the room between them is the
+project. It is in use now and may still be refined.
 
-- **The letter**: the wordmark's first letter, the product name's initial („A“), in Switzer
-  Semibold, outlined to paths (no font at runtime). It follows `identity.json`: a rename
-  redraws it (`node packages/brand/build-brand-assets.mjs`, whose `--check` fails until then).
+- **Form**: one wall, set twice, the second turned by 180°. Angles of 30° and 90°, arms 1 : 2,
+  wall height 1.25 short arms. `packages/brand/build-brand-assets.mjs` draws it.
 - **Colour**: ink `#0f0e0d` on the warm white `#fafaf9`. Inverted (warm white on ink) for a
   dark colour scheme (the SVG favicon switches by `prefers-color-scheme`) and for the maskable
-  launcher icon. No hue, no gradient, no outline.
-- **Clear space**: on a launcher icon (home screen, manifest, Apple touch icon, 180 px and up)
-  the letter's cap height is X = one third of the tile, so X stays free on every side, as for
-  the wordmark; the maskable icon's letter sits well inside the 80 % safe circle. At tab size
-  (16 to 48 px: `favicon.svg`, `favicon.ico`, the workspace's `icon.svg`) a third would be a
-  five-pixel smudge, so there the letter is 10/16 of the tile (10 px tall at 16 px) and the
-  tile's edge is its clear space.
+  launcher icon. No hue, no gradient, no shading, no outline.
+- **Size on the tile**: on a launcher icon (home screen, manifest, Apple touch icon, 180 px and
+  up) the symbol is 5/12 of the tile wide, well inside the 80 % safe circle. At tab size
+  (16 to 48 px: `favicon.svg`, `favicon.ico`, the workspace's `icon.svg`) it is 3/4 of the tile,
+  with a wider gap between the walls, so it stays open at 16 px.
 - **Shape**: a square with a corner of 20/96 where the platform does not cut its own; full
   bleed for iOS and maskable icons.
-- **Never beside the wordmark.** The icon replaces the word where the word would fall below its
-  minimum size (the app's collapsed icon rail, a PDF cover's foot); it is never set next to it.
+- **Never beside the wordmark.** The symbol replaces the word where the word would fall below
+  its minimum size (an icon, a PDF cover's foot); it is never set next to it.
+
+Beyond icons, the symbol stands in the workspace, flat and in the text colour around it. It
+means ARCHOS wrote or did something: the agent's avatar among people, a mention of it, a button
+that hands work to it. It is never a decoration that says „AI“: where the label already says who,
+there is no icon, and a thing (skills, what's new) has an icon of its own. No sparkle or wand icon
+(`grid/no-sparkle-icon`). `BrandMarkIcon` draws it at 3/4 of its box. The product's name set in
+running type beside the agent's avatar is an author's name, not the wordmark.
+
+On the website the symbol stands where it says something, never as decoration:
+
+- **The homepage**: beside the founders as a small building on its plan (`RaisedSymbol`: the plan,
+  then both walls rise to the symbol; what is drawn around it, shade included, lies on the ground,
+  never on the symbol). Never on its own above a heading.
+- **The page on Claude and ChatGPT**: in a box like the app icon, from which every line of the drawing fans out.
+- **After an enquiry is sent**: its walls rise above the confirmation.
+- **The page for a wrong address**: one wall stands, the other is an outline.
+- **Drawn pictures of the workspace**: beside the name on what ARCHOS wrote, as in the workspace.
+- **As a signature**, small, in the bottom right corner of a picture that fills its frame: the photo
+  behind the first picture of the homepage, the photo on the demo page, the engraving in the footer.
+- **At the end of a blog article**, as an end mark.
+
+Not in the header, beside the footer's wordmark, in the glossary, on legal pages, in buttons, lists or
+as a pattern.
 
 The share card (`apps/website/public/media/share-card.png`, 1200 × 630, every page's
 `og:image`) is the stacked lockup on the warm white: the wordmark, the tagline below it at the

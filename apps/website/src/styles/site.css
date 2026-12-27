@@ -287,6 +287,12 @@ button.ui-nav-link {
   font: var(--text-small);
 }
 
+.post-end {
+  display: block;
+  width: 22px;
+  margin-top: var(--space-8);
+}
+
 .post-back {
   margin-top: var(--space-16);
 }
@@ -365,6 +371,10 @@ button.ui-nav-link {
 
 .mail-form-sent > * + * {
   margin-top: var(--space-4);
+}
+
+.mail-form-sent > .mail-form-symbol {
+  width: 72px;
 }
 
 .mail-form-sent > .ui-btn {

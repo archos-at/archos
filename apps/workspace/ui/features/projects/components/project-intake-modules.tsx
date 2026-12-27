@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { Check, ChevronsUpDown, Sparkles } from 'lucide-react'
+import { Check, ChevronsUpDown } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 
@@ -186,7 +186,6 @@ export function QuickStartToggle({
         title={enabled ? t('intake.quickStartOff') : t('intake.quickStartOn')}
         className="shrink-0"
       >
-        <Sparkles className="size-4" aria-hidden />
         {t('intake.quickStart')}
       </Button>
       <p id="intake-schnellstart-hint" className="sr-only">

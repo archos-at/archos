@@ -68,5 +68,5 @@ export const PROMPT_ICONS = {
   'building-law-check': glyph('M12 4v16M7 20h10M5 8h14M5 8l-2.5 6a2.5 2.5 0 0 0 5 0ZM19 8l-2.5 6a2.5 2.5 0 0 0 5 0Z'),
   'move-page-here': glyph('M13 4H6v16h12v-6M20 4l-9 9M11 8v5h5'),
   'my-day': glyph('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 12l3 3 5-6'),
-  'office-skill': glyph('M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7Z'),
+  'office-skill': glyph('M4 8h16v11H4ZM9 8V5h6v3M4 13h16M9 11.5v3M15 11.5v3'),
 } as const

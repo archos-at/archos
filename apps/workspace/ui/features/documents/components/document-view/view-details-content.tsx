@@ -4,7 +4,7 @@
 
 import type { JSX, ReactNode } from 'react'
 import { toast } from 'sonner'
-import { AlertCircle, FolderTree, Info, RotateCcw, ShieldAlert, Sparkles } from 'lucide-react'
+import { AlertCircle, FolderTree, Info, RotateCcw, ShieldAlert, ScanText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ClampedText } from '@/components/ui/clamped-text'
 import { InspectorGroup, InspectorRow, InspectorSection } from '@/components/ui/inspector-group'
@@ -121,7 +121,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 </>
               )}
               {showIndexedHeading && (
-                <InspectorSection label={t('preview.indexed.title')} icon={Sparkles}>
+                <InspectorSection label={t('preview.indexed.title')} icon={ScanText}>
                   <InspectorGroup>
                     {indexedReady ? (
                       <>

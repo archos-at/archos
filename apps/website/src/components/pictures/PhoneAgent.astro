@@ -1,6 +1,6 @@
 ---
 import identity from '../../lib/identity';
-import Icon from './Icon.astro';
+import BrandSymbol from '../BrandSymbol.astro';
 
 interface Props {
   working: string;
@@ -10,7 +10,7 @@ const { working } = Astro.props;
 ---
 
 <div class="phone-agent fades" data-agent>
-  <p class="phone-agent-name"><span class="app-glyph"><Icon name="sparkles" /></span><span>{identity.name}</span></p>
+  <p class="phone-agent-name"><span class="app-glyph"><BrandSymbol /></span><span>{identity.name}</span></p>
   <div class="takes-turns">
     <p class="app-status fades" data-working-line><span class="app-shimmer">{working}</span></p>
     <slot />

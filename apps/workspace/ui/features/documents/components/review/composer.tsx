@@ -1,7 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type MutableRefObject, type RefObject } from 'react'
-import { ArrowUp, Check, Plus, Sparkles } from 'lucide-react'
+import { ArrowUp, Check, Plus } from 'lucide-react'
+import { BrandMarkIcon } from '@/components/ui/brand-mark-icon'
 import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
@@ -336,7 +337,7 @@ export function Composer({
       data-testid={`${testId}-piloti`}
       onClick={() => onAskAgent(body.trim())}
     >
-      <Sparkles aria-hidden />
+      <BrandMarkIcon aria-hidden />
     </Button>
   ) : mentionAgent ? (
     <Button
