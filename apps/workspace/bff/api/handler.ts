@@ -353,6 +353,12 @@ export async function parseJsonBody<TSchema extends ZodType>(
   }
 }
 
+/** A body that may be left out altogether: then every field has its default. */
+export async function parseOptionalJsonBody<TSchema extends ZodType>(request: Request, schema: TSchema): Promise<output<TSchema>> {
+  const text = await request.text()
+  return parseJsonBody(new Request(request.url, { method: 'POST', body: text.trim() || '{}' }), schema)
+}
+
 const FORM_CONTENT_TYPE = /^\s*(multipart\/form-data|application\/x-www-form-urlencoded)\s*(;|$)/i
 
 export async function parseFormData(request: Request): Promise<FormData> {

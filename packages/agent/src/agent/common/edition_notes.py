@@ -11,7 +11,6 @@ from agent.common.knowledge_context import get_turn_knowledge_context
 
 _BASES = {
     "project": "this project's site",
-    "office": "the office's default place, no project site is stated",
     "jurisdiction": "named in the jurisdiction argument",
 }
 

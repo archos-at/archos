@@ -8,6 +8,9 @@ export const intakeReadingStep = {
     completed: '{productName} has evaluated your documents',
   },
   lead: {
+    reading: 'What {productName} finds shows up here right away. Afterwards it only asks what changes the classification.',
+    ready: 'Now it only asks what changes the classification.',
+    completed: 'What {productName} found is in the profile.',
     failed: 'What {productName} found until then stays. Another attempt evaluates what is still missing.',
     waiting: '{productName} starts evaluating as soon as documents are in the filing.',
     waitingWithDocuments: 'The documents are here. The evaluation starts in a moment.',
@@ -16,7 +19,9 @@ export const intakeReadingStep = {
   retryBusy: 'Starting …',
   nextAnyway: 'On to the questions anyway',
   documents: {
-    of: '{read} of {total} evaluated for the profile',
+    eyebrow: 'Evaluated for the profile',
+    total: 'of {total}',
+    filedUnread: '{filed} filed, {readable} readable. {productName} cannot read {count, plural, one {# file} other {# files}}. {count, plural, one {It is} other {They are}} kept in the filing anyway.',
     read: '{count, plural, one {# document} other {# documents}} evaluated for the profile',
     aria: '{read} of {total} documents evaluated for the profile',
     unread: '{count, plural, one {# document} other {# documents}} not evaluated for the profile yet',
@@ -27,6 +32,7 @@ export const intakeReadingStep = {
     addFiles: 'Choose files',
     addFolder: 'Choose a folder',
     uploading: 'Uploading …',
+    of: '{read} of {total} evaluated for the profile',
   },
   milestones: {
     label: 'Progress of the evaluation',
@@ -74,5 +80,6 @@ export const intakeReadingStep = {
   },
   toFiling: 'Go to filing',
   withoutDocuments: 'Continue without documents',
+  background: 'Continue in the background',
   next: 'On to the questions',
 }

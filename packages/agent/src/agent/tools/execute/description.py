@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..documents.draft_store import DRAFT_ROOT
+from ..workspace.client import RUN_PROPOSAL_CAP
 from .shown import MAX_VALUE_BACK
 
 EXECUTE_DESCRIPTION = (
@@ -54,7 +55,8 @@ def tools_sentence(tools: list[Any]) -> str:
         "that needs its effect waits for the next turn.\n"
         "- A run is code mode: an operation or value describe-operation marks as code mode only (it names script-run) "
         "runs here through call_operation, never as a direct call.\n"
-        "- At most 50 calls per run. A run calls only the tools named here, never the file tools (read_file, ls, "
+        f"- At most 50 calls per run, and {RUN_PROPOSAL_CAP} proposals: a call that would file one more is refused "
+        "and proposes nothing. A run calls only the tools named here, never the file tools (read_file, ls, "
         "grep, glob): read a file before the run, or hand it in with `documents` or `data`.\n"
         f"The tools a run can call: {names}."
     )

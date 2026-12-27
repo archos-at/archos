@@ -15,6 +15,12 @@ const serverMessage = (overrides: Partial<Message> = {}): Message =>
   }) as Message
 
 describe('mapServerMessageToChatMessage', () => {
+  it('keeps that an assignment was sent automatically, and only on a user message', () => {
+    const metadata = { messageType: 'user', sent_automatically: true }
+    expect(mapServerMessageToChatMessage(serverMessage({ metadata }))!.sentAutomatically).toBe(true)
+    expect(mapServerMessageToChatMessage(serverMessage())!.sentAutomatically).toBeUndefined()
+    expect(mapServerMessageToChatMessage(serverMessage({ role: 'assistant', metadata: { sent_automatically: true } }))!.sentAutomatically).toBeUndefined()
+  })
 
   it('infers messageType from role when metadata has none (legacy rows)', () => {
     expect(mapServerMessageToChatMessage(serverMessage({ role: 'user' }))!.messageType).toBe('user')

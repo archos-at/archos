@@ -59,6 +59,7 @@ export function PlaceMarker({
   }, [label, onMeasure])
   const [glidedTo] = useState(arrives === 'after-the-glide')
   const toRight = opens === 'right'
+  const folded = closedOverDot(toRight, grows)
   return (
     <span aria-hidden data-slot="place-marker" data-keeps-its-size="" data-open={open || undefined} className={cn('absolute size-0 drop-shadow-sm', glides && 'duration-base transition-[left,top] ease-entrance motion-reduce:transition-none', glidedTo && 'animate-arrive motion-reduce:animate-none')} style={glidedTo ? { ...style, animationDelay: AFTER_THE_GLIDE, animationFillMode: 'backwards' } : style}>
       {towards !== undefined && (
@@ -74,12 +75,12 @@ export function PlaceMarker({
             light ? 'bg-paper-ink-foreground text-paper-ink border-paper-ink rounded-[13px] border [corner-shape:round]' : 'bg-paper-ink text-paper-ink-foreground',
             grows === 'up' ? '-bottom-[13px]' : '-top-[13px]',
             'absolute flex min-h-[26px] w-max items-center py-[4.5px] text-xs text-left leading-[17px] font-medium',
-            'transition-[clip-path] ease-entrance motion-reduce:transition-none',
+            '[clip-path:var(--pill)] transition-[clip-path] ease-entrance in-data-sheet-moving:[clip-path:var(--pill-closed)] in-data-sheet-moving:transition-none motion-reduce:transition-none',
             toRight ? '-left-[13px] pr-3 pl-[31px]' : '-right-[13px] pr-[31px] pl-3',
             open ? 'duration-base' : 'duration-snap pointer-events-none',
             arrives && open && 'animate-pill-opens motion-reduce:animate-none',
           )}
-          style={{ ['--pill-closed' as string]: closedOverDot(toRight, grows), animationDelay: glidedTo ? AFTER_THE_GLIDE : undefined, clipPath: open ? 'inset(0 round 13px)' : closedOverDot(toRight, grows), maxWidth: Math.min(room ?? WORDS_MAX, WORDS_MAX) }}
+          style={{ '--pill': open ? 'inset(0 round 13px)' : folded, '--pill-closed': folded, animationDelay: glidedTo ? AFTER_THE_GLIDE : undefined, maxWidth: Math.min(room ?? WORDS_MAX, WORDS_MAX) } as CSSProperties}
         >
           <span className="line-clamp-3 text-balance">{label.replace(NUMBERED_NAME, '$1\u00a0$2')}</span>
         </span>

@@ -5,6 +5,7 @@ import { mapServerMessagesToChatMessages } from '../lib/server-message-mapper'
 import { withConversation } from '../lib/conversation-records'
 import { getConversationsClient } from '../lib/conversations-client-access'
 import { runningTurnIn } from '../lib/turn-selectors'
+import { promptAnsweredBy } from '@/lib/turns/reply-turn'
 import { turnRowIndex } from '../lib/turn-row'
 
 const TURN_SILENCE_MS = 70_000
@@ -84,7 +85,9 @@ export const createAnswerRecoverySlice: StateCreator<
 
       const localIds = new Set(target.messages.map((m) => m.id))
 
-      const askedAt = turnRowIndex(mapped, { conversationId, turnId: afterUserMessageId })
+      const answered =
+        mapped.find((m) => m.id === afterUserMessageId) ?? promptAnsweredBy(mapped, conversationId, afterUserMessageId)
+      const askedAt = answered ? mapped.indexOf(answered) : turnRowIndex(mapped, { conversationId, turnId: afterUserMessageId })
       const searchSpace = askedAt >= 0 ? mapped.slice(askedAt + 1) : mapped
       const answers = searchSpace.filter((m) => m.role === 'assistant')
       const recovered = answers.find((m) => !localIds.has(m.id))

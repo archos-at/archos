@@ -25,16 +25,15 @@ describe('the site leaves of a profile, with the Länder the released records li
   })
 })
 
-describe('what is recorded wins, then the office default (sitePlacement, ADR-0158)', () => {
-  const VIENNA = 'AT-9'
+describe('what the project records places it, and nothing else does (sitePlacement)', () => {
   const at = (value: string, extra: Record<string, unknown> = {}) => ({ value, ...extra })
-  const onboardingDefault = at('vienna', { source: 'onboarding_default' })
+  const officeDefault = at('vienna', { source: 'onboarding_default' })
   const postalLand = at('tyrol', { source: 'onboarding_default', evidence: [{ kind: 'derivation', rule: 'postal_code' }] })
-  const place = (profile: Parameters<typeof sitePlacement>[0]) => sitePlacement(profile, AT_SUBDIVISIONS, VIENNA)
+  const place = (profile: Parameters<typeof sitePlacement>[0]) => sitePlacement(profile, AT_SUBDIVISIONS)
 
   it('1. a confirmed fact, over every assumption, the only verified step', () => {
     expect(place({ facts: { federal_state: at('styria') }, assumptions: { federal_state: postalLand } })).toEqual({ step: 'fact', territoryId: 'AT-6' })
-    expect(siteLeaves({ facts: { federal_state: at('styria') } }, AT_SUBDIVISIONS, VIENNA)[0]?.certainty).toBe('verified')
+    expect(siteLeaves({ facts: { federal_state: at('styria') } }, AT_SUBDIVISIONS)[0]?.certainty).toBe('verified')
   })
 
   it('2. a recorded assumption: the postal-code Land, or a typed address’s country', () => {
@@ -42,27 +41,20 @@ describe('what is recorded wins, then the office default (sitePlacement, ADR-015
     expect(place({ assumptions: { country: at('de', { source: 'onboarding_default', evidence: [{ kind: 'person' }] }) } })).toEqual({ step: 'assumption', territoryId: 'DE' })
   })
 
-  it('3. the Land the stored address names, over the onboarding default', () => {
-    const profile = { facts: { site_address: at('Herrengasse 16, 8010 Graz') }, assumptions: { federal_state: onboardingDefault } }
+  it('3. the Land the stored address names', () => {
+    const profile = { facts: { site_address: at('Herrengasse 16, 8010 Graz') }, assumptions: { federal_state: officeDefault } }
     expect(place(profile)).toEqual({ step: 'address', territoryId: 'AT-6', token: 'styria' })
-    expect(siteLeaves(profile, AT_SUBDIVISIONS, VIENNA)).toEqual([{ territoryId: 'AT-6', certainty: 'unverified', basis: 'project' }])
+    expect(siteLeaves(profile, AT_SUBDIVISIONS)).toEqual([{ territoryId: 'AT-6', certainty: 'unverified', basis: 'project' }])
   })
 
-  it('4. the onboarding default where no address names a Land', () => {
-    expect(place({ assumptions: { federal_state: onboardingDefault } })).toEqual({ step: 'onboarding_default', territoryId: 'AT-9' })
-    expect(place({ assumptions: { federal_state: onboardingDefault, site_address: at('Somewhere without a code') } })?.step).toBe('onboarding_default')
-  })
-
-  it('5. the office’s default territory only where no place is recorded at all', () => {
-    expect(place({})).toEqual({ step: 'office_default', territoryId: VIENNA })
-    expect(place(null)).toEqual({ step: 'office_default', territoryId: VIENNA })
-    expect(place({ assumptions: { site_address: at('Somewhere without a code') } })?.step).toBe('office_default')
+  it('places no project in the office’s own place: a stored office default, an empty profile or no project is no site', () => {
+    expect(place({ assumptions: { federal_state: officeDefault } })).toBeNull()
+    expect(place({ assumptions: { federal_state: officeDefault, site_address: at('Somewhere without a code') } })).toBeNull()
+    expect(place({})).toBeNull()
+    expect(place(null)).toBeNull()
+    expect(place({ assumptions: { site_address: at('Somewhere without a code') } })).toBeNull()
     expect(place({ facts: { site_address: at('Marienplatz 1, 80331 München, Deutschland') } })).toBeNull()
-    expect(siteLeaves({}, AT_SUBDIVISIONS, VIENNA)).toEqual([{ territoryId: VIENNA, certainty: 'unverified', basis: 'office' }])
-  })
-
-  it('places nothing without an office default, and never by default a project marked outside', () => {
-    expect(sitePlacement({}, AT_SUBDIVISIONS, null)).toBeNull()
     expect(place({ facts: { federal_state: at('outside_austria') } })).toBeNull()
+    expect(siteLeaves({}, AT_SUBDIVISIONS)).toEqual([])
   })
 })

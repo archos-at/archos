@@ -3,6 +3,7 @@ export const PREFERENCE_ROUTES = {
   'preference-get': {
     'saved-searches': 'saved-search-list',
     'release-notes': 'release-note-list',
+    help: 'help-get',
     user: 'user-preference-get',
     push: 'push-preference-get',
     'push-devices': 'push-device-list',

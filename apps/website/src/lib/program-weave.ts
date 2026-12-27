@@ -1,6 +1,6 @@
-import { isOwn, OFFICE_TASKS, PROGRAMS as OFFICE_PROGRAMS, programName, type OfficeProgram, type OfficeTask } from './office-programs'
+import { coverOf, isOwn, OFFICE_TASKS, PROGRAMS as OFFICE_PROGRAMS, programName, type Cover, type OfficeTask } from './office-programs'
 
-export type Cover = 'whole' | 'partly' | 'none'
+export type { Cover }
 
 export interface Program {
   id: string
@@ -10,11 +10,6 @@ export interface Program {
 }
 
 export const TASKS: OfficeTask[] = OFFICE_TASKS
-
-const coverOf = ({ does }: OfficeProgram, task: OfficeTask): Cover => {
-  const claim = does[task]
-  return claim === undefined ? 'none' : claim.limited ? 'partly' : 'whole'
-}
 
 export const PROGRAMS: Program[] = OFFICE_PROGRAMS.map((program) => ({
   id: program.id,
@@ -82,7 +77,14 @@ const weftBand = (loom: Loom): number => ((loom.weftFibres - 1) * loom.weftSpaci
 const risesPartly = (loom: Loom, offset: number): boolean => Math.abs(offset) <= weftBand(loom) / 2
 
 const weftOnTop = (loom: Loom, cover: Cover, offset: number): boolean =>
-  cover === 'whole' || (cover === 'partly' && risesPartly(loom, offset))
+  cover === 'whole' || ((cover === 'partly' || cover === 'coming') && risesPartly(loom, offset))
+
+const DASHES = 3
+
+const gapsBetweenDashes = (from: number, to: number): Span[] => {
+  const step = (to - from) / (2 * DASHES + 1)
+  return [...Array(DASHES + 1).keys()].map((i): Span => [from + 2 * i * step, from + (2 * i + 1) * step])
+}
 
 const risenHalf = (loom: Loom, cover: Cover): number | null => {
   const risen = spread(loom.weftFibres, weftBand(loom) * 2).filter((offset) => weftOnTop(loom, cover, offset))
@@ -99,9 +101,12 @@ const woven = (covers: Cover[][], loom: Loom): { wefts: Thread[]; warps: Thread[
   const halfWarp = loom.warpWidth / 2
   const wefts = loom.weftCentres.map((centre, row) => {
     const fibres = offsets.map((offset) => {
-      const gaps = loom.warpCentres.flatMap((x, column): Span[] =>
-        weftOnTop(loom, covers[row][column], offset) ? [] : [[x - halfWarp - loom.haloAcross, x + halfWarp + loom.haloAcross]],
-      )
+      const gaps = loom.warpCentres.flatMap((x, column): Span[] => {
+        const cover = covers[row][column]
+        const crossing: Span = [x - halfWarp - loom.haloAcross, x + halfWarp + loom.haloAcross]
+        if (!weftOnTop(loom, cover, offset)) return [crossing]
+        return cover === 'coming' ? gapsBetweenDashes(...crossing) : []
+      })
       const left = loom.weftLeft + random() * loom.fray
       const right = loom.weftRight - random() * loom.fray
       return { at: centre + offset, pieces: pieces(left, right, gaps) }
@@ -136,9 +141,9 @@ export interface Layout {
   haloAcross: number
 }
 
-export const WIDE: Layout = { labels: [48, 96], labelGap: 8, top: 116, row: 40, tail: 22, warpWidth: 46, warpFibres: 7, haloAcross: 5 }
+export const WIDE: Layout = { labels: [92, 140], labelGap: 8, top: 160, row: 40, tail: 22, warpWidth: 46, warpFibres: 7, haloAcross: 5 }
 
-export const NARROW: Layout = { labels: [18, 18], labelGap: 6, top: 32, row: 48, tail: 18, warpWidth: 40, warpFibres: 3, haloAcross: 8 }
+export const NARROW: Layout = { labels: [62, 62], labelGap: 6, top: 76, row: 48, tail: 18, warpWidth: 40, warpFibres: 3, haloAcross: 8 }
 
 const WEFT_FIBRES = 7
 const WEFT_SPACING = 3

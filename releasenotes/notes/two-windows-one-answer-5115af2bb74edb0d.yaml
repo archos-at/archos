@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-26
+fixes:
+  - >
+    When the same chat is open in two windows, for example in the browser and in Archicad, both now receive the whole
+    answer. Before, one of them could keep showing that ARCHOS is working although the answer was ready.

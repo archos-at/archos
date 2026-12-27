@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { INTAKE_COMPLETED, INTAKE_READING, INTAKE_READY } from '@/app/dev/_fixtures/project-intake'
+import { questionRound } from './question-round'
 import { setupProgressOf } from './setup-sheet'
 
 describe('setupProgressOf', () => {
@@ -14,9 +15,9 @@ describe('setupProgressOf', () => {
     })
   })
 
-  it('counts no open questions once work can start', () => {
-    expect(setupProgressOf(INTAKE_READY, 'reading')).toMatchObject({ start: 'read', openQuestions: 0 })
-    expect(setupProgressOf(INTAKE_READING, 'reading')).toMatchObject({ start: 'reading', openQuestions: 0 })
+  it('counts the open questions of an active project too, and never the voluntary documents', () => {
+    expect(setupProgressOf(INTAKE_READY, 'reading')?.openQuestions).toBe(questionRound(INTAKE_READY).openIds.length)
+    expect(questionRound(INTAKE_READY).openIds).not.toContain('documents')
   })
 
   it('counts the documents a running reading has opened', () => {

@@ -57,6 +57,7 @@ export function toDocumentWireRow(
     assignees: row.assignees,
     sourceDeletedAt: row.sourceDeletedAt ?? null,
     marks: row.marks ?? null,
+    modelCopy: row.modelCopy ?? null,
   }
 }
 

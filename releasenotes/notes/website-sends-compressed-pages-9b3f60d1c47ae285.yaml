@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-26
+fixes:
+  - >
+    The website's pages arrive at about a quarter of their former size, so they
+    open sooner on a slow connection.

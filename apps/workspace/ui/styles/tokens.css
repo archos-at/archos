@@ -303,10 +303,12 @@
    | pointing         | 1100ms | one beat of a mark saying "this one" (a citation's|
    |                  |        | chip, its passage in the plan). It plays twice   |
    |                  |        | and rests; nobody waits for it to end.           |
+   | travel           |  720ms | the view gliding over a plan to a place on it,   |
+   |                  |        | so the reader keeps where on the sheet they are. |
 
    Nothing above 320ms is an INTERACTION duration: the ambient values are for
-   things that loop and `pointing` for a mark that beats, and neither is a
-   response.
+   things that loop, `pointing` for a mark that beats and `travel` for a view
+   that moves over a sheet, and none of them is a response.
    ============================================================================= */
 :root {
   --motion-snap: 120ms;
@@ -316,6 +318,7 @@
   --motion-ambient: 1600ms;
   --motion-ambient-slow: 2600ms;
   --motion-pointing: 1100ms;
+  --motion-travel: 720ms;
 }
 
 /* Easings.

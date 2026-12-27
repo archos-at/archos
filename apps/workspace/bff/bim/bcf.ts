@@ -5,8 +5,9 @@ import type { BcfComment, BcfTopic, BcfViewpoint } from '@/lib/bcf/model'
 import { isoDate, writeBcf } from '@/lib/bcf/write'
 import { fileSlug } from '@/lib/text/latinize'
 import { revisionSeriesKey } from './revision-series'
-import { rulesWithOpenWork } from './rules'
-import type { BimElementVerdict, BimRuleResultWithConfirmation } from './rules'
+import { hasGaps } from './reading-summary'
+import type { BimUnreadElement } from './reading-types'
+import type { BimConfirmedReadings } from './rule-confirmations'
 
 const BCF_NAMESPACE = '8f3d6a1e-5c47-4b9e-9a2d-7e1c0b4f8a53'
 
@@ -23,7 +24,7 @@ export interface BcfExportInput {
   projectId: string
   projectName: string | null
   model: BcfModelRef
-  results: readonly BimRuleResultWithConfirmation[]
+  results: readonly BimConfirmedReadings[]
   author: string
 }
 
@@ -37,37 +38,27 @@ export interface BcfExport {
 const guidOf = ({ projectId, model }: BcfExportInput, ...names: string[]): string =>
   uuidv5([projectId, revisionSeriesKey(model.filename), ...names].join(':'), BCF_NAMESPACE)
 
-function verdictLines(verdicts: readonly BimElementVerdict[], total: number, capped: boolean): string[] {
-  const lines = verdicts.slice(0, DESCRIPTION_ROWS).map((verdict) => {
-    const where = verdict.storeyName ? ` (${verdict.storeyName})` : ''
-    return `- ${verdict.name ?? verdict.globalId}${where}: ${verdict.reading}`
+function elementLines(found: readonly BimUnreadElement[], total: number, capped: boolean): string[] {
+  const lines = found.slice(0, DESCRIPTION_ROWS).map((element) => {
+    const where = element.storeyName ? ` (${element.storeyName})` : ''
+    return `- ${element.name ?? element.globalId}${where}: ${element.reading}`
   })
-  const shown = Math.min(verdicts.length, DESCRIPTION_ROWS)
+  const shown = Math.min(found.length, DESCRIPTION_ROWS)
   if (total > shown) {
     lines.push(`- … ${capped ? 'mindestens ' : ''}${total - shown} weitere`)
   }
   return lines
 }
 
-export function bcfDescription(result: BimRuleResultWithConfirmation, model: BcfModelRef): string {
+export function bcfDescription(result: BimConfirmedReadings, model: BcfModelRef): string {
   const sections: string[] = [
-    `Anforderung: ${result.thresholdDe}`,
-    `Quelle: ${result.richtlinie}, Punkt ${result.clause}`,
     `Revision: ${model.filename} (${isoDate(model.updatedAt).slice(0, 10)})`,
     '',
-    `Ergebnis: ${result.passed} erfüllt, ${result.failed} nicht erfüllt, ${result.undecidable} nicht entscheidbar.`,
+    `${result.read} Bauteile mit Wert, ${result.unread} ohne Wert im Modell.`,
+    '',
+    'Ohne Wert:',
+    ...elementLines(result.unknowns, result.unread, result.truncated),
   ]
-
-  if (result.failures.length > 0) {
-    sections.push('', 'Nicht erfüllt:', ...verdictLines(result.failures, result.failed, result.truncated))
-  }
-  if (result.unknowns.length > 0) {
-    sections.push(
-      '',
-      'Nicht entscheidbar:',
-      ...verdictLines(result.unknowns, result.undecidable, result.truncated)
-    )
-  }
   if (result.missing.length > 0) {
     sections.push(
       '',
@@ -78,24 +69,21 @@ export function bcfDescription(result: BimRuleResultWithConfirmation, model: Bcf
 
   sections.push(
     '',
-    'Aus dem Prüfbuch exportiert. Orientierung, keine Rechtsberatung — die Werte stammen aus dem Modell und ersetzen keine Prüfung.'
+    'Aus dem Prüfbuch exportiert: Angaben, die im Modell fehlen. Ob eine Anforderung erfüllt ist, steht hier nicht.'
   )
   return sections.join('\n')
 }
 
-function topicTitle(result: BimRuleResultWithConfirmation): string {
-  const verdict = result.failed > 0 ? 'nicht erfüllt' : 'nicht entscheidbar'
-  return `${result.richtlinie}, Punkt ${result.clause} — ${result.titleDe} (${verdict})`
-}
+const topicTitle = (result: BimConfirmedReadings): string => `${result.titleDe} (Angabe fehlt)`
 
-function flaggedElements(result: BimRuleResultWithConfirmation): string[] {
-  const ids = [...result.failures, ...result.unknowns]
-    .map((verdict) => verdict.globalId)
+function flaggedElements(result: BimConfirmedReadings): string[] {
+  const ids = result.unknowns
+    .map((element) => element.globalId)
     .filter((id) => IFC_GLOBAL_ID.test(id))
   return [...new Set(ids)]
 }
 
-function commentsOf(result: BimRuleResultWithConfirmation, input: BcfExportInput): BcfComment[] {
+function commentsOf(result: BimConfirmedReadings, input: BcfExportInput): BcfComment[] {
   const confirmation = result.confirmation
   if (!confirmation) return []
   const parsed = new Date(confirmation.confirmedAt)
@@ -116,7 +104,7 @@ function commentsOf(result: BimRuleResultWithConfirmation, input: BcfExportInput
   ]
 }
 
-function viewpointsOf(result: BimRuleResultWithConfirmation, input: BcfExportInput): BcfViewpoint[] {
+function viewpointsOf(result: BimConfirmedReadings, input: BcfExportInput): BcfViewpoint[] {
   const selection = flaggedElements(result)
   if (selection.length === 0) return []
   return [
@@ -128,18 +116,17 @@ function viewpointsOf(result: BimRuleResultWithConfirmation, input: BcfExportInp
   ]
 }
 
-function topicOf(result: BimRuleResultWithConfirmation, input: BcfExportInput): BcfTopic {
+function topicOf(result: BimConfirmedReadings, input: BcfExportInput): BcfTopic {
   const { model, author } = input
-  const failed = result.failed > 0
   const settled = result.confirmation !== null && !result.confirmationStale
   return {
     guid: guidOf(input, result.ruleId),
     title: topicTitle(result),
     description: bcfDescription(result, model),
-    topicType: failed ? 'Issue' : 'Request',
+    topicType: 'Request',
     topicStatus: settled ? 'Closed' : 'Open',
-    priority: failed ? 'High' : 'Normal',
-    labels: [result.richtlinie, failed ? 'nicht erfüllt' : 'nicht entscheidbar'],
+    priority: 'Normal',
+    labels: ['Angabe fehlt'],
     assignedTo: null,
     dueDate: null,
     stage: null,
@@ -156,7 +143,7 @@ function topicOf(result: BimRuleResultWithConfirmation, input: BcfExportInput): 
 }
 
 export function buildComplianceBcf(input: BcfExportInput): BcfExport {
-  const topics = rulesWithOpenWork(input.results).map((result) => topicOf(result, input))
+  const topics = input.results.filter(hasGaps).map((result) => topicOf(result, input))
   const stem = fileSlug(input.projectName ?? '', { lowercase: false }) || 'project'
   const revision = isoDate(input.model.updatedAt).slice(0, 10)
   return {

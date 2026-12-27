@@ -13,7 +13,9 @@ const NEGLIGIBLE_SCALE = 1e-3
 
 const STEPS = 24
 
-/** Marks that lie on the stack and keep their own size while it is scaled. */
+/** Said on the sheet while it travels to another place, so what would be in the way then can wait. */
+const MOVING = 'sheetMoving'
+
 const marksOn = (node: HTMLElement): HTMLElement[] => Array.from(node.querySelectorAll<HTMLElement>('[data-keeps-its-size]'))
 
 /** The inverse of a scale that runs evenly from `from` to 1. */
@@ -86,6 +88,7 @@ export class ContentTransform {
     }
     const timing = asWebAnimation(options.travels ? motionTravel : motionBase)
     node.style.transformOrigin = '0 0'
+    if (options.travels) node.dataset[MOVING] = ''
     const moves = [
       node.animate([{ transform: transformCss(from) }, { transform: transformCss(IDENTITY) }], timing),
       ...marksOn(node).map((mark) => mark.animate(sizeKept(from.scale), timing)),
@@ -96,6 +99,7 @@ export class ContentTransform {
         if (this.settling !== settling) return
         this.settling = null
         for (const move of moves) move.cancel()
+        delete node.dataset[MOVING]
         this.rest()
       },
     }

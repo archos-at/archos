@@ -1,0 +1,245 @@
+'use client'
+
+import { useEffect, type JSX } from 'react'
+import { FolderInput } from 'lucide-react'
+import { FactLine } from '@/components/ui/fact-line'
+import { SectionLabel } from '@/components/ui/section-label'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  ChangeBody,
+  ChangeDetails,
+  FiledCoverage,
+  STATE_LINE,
+  commonAction,
+  closedOf,
+  problemOf,
+  useCadChange,
+  useCadWork,
+  useChangeSelection,
+  useElementWords,
+  useHighlightEndsWithCard,
+} from '@/features/cad'
+import { useChatStore } from '@/features/chat/store'
+import { useHtmlViewAsk } from '@/features/html-views/view-host'
+import { useTranslations } from '@/i18n'
+import { cadCopy } from '@/i18n/namespaces/cad'
+import { chatCopy } from '@/i18n/namespaces/chat'
+import { UNLICENSED_MESSAGE } from '@/lib/cad/wire'
+import { CLAUSE_JOIN } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import type { ProposalOfKind } from '../hooks/use-server-proposal'
+import { useServerProposal } from '../hooks/use-server-proposal'
+import { useStateInView } from '../hooks/use-state-in-view'
+import { filingAnswerOf, filingOf, proposedChangeOf } from '../lib/cad-proposal'
+import type { OperationReceiptProps } from './operation-receipts'
+import { ProposalReceipt } from './ProposalReceipt'
+import { OperationReceipt } from './ProposalReceipts'
+import { ProposalShell } from './ProposalShell'
+
+const CARD_WIDTH = 'max-w-[29rem]'
+const ACCEPT_LABEL = {
+  create: 'change.acceptCreate',
+  modify: 'change.accept',
+  delete: 'change.acceptDelete',
+} as const
+
+export function CadChangeReceipt(props: OperationReceiptProps): JSX.Element {
+  const change = proposedChangeOf(props.input)
+  return change ? <ChangeProposal {...props} {...change} /> : <OperationReceipt {...props} />
+}
+
+function ChangeProposal({
+  proposalId,
+  projectId,
+  changeId,
+}: OperationReceiptProps & { projectId: string; changeId: string }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const words = useElementWords()
+  const { change, problem, reload } = useCadChange(projectId, changeId)
+  const server = useServerProposal(proposalId, 'operation', () => void reload())
+  const selection = useChangeSelection(changeId, change)
+  const inChat = useHtmlViewAsk() !== null
+  const sendInChat = useChatStore((state) => state.sendOrPrefill)
+  const status = server.proposal?.status ?? 'proposed'
+  const decided = status !== 'proposed' && status !== 'dismissed'
+
+  const refused = server.problem ? problemOf(server.failure) : null
+  useEffect(() => {
+    if (refused) void reload()
+  }, [refused, reload])
+
+  const withdrawn = change ? closedOf(change) : null
+  const ended = withdrawn ?? (change?.status === 'previewed' && status === 'dismissed' ? status : null)
+  const closed = ended && !(decided && change?.status === 'previewed') ? ended : null
+  const gone = server.problem === 'load' && refused === 'gone' && (change ? change.status === 'previewed' : problem === 'gone')
+  const stage = decided && change?.status === 'previewed' ? 'applying' : change?.status
+  useHighlightEndsWithCard(projectId, changeId, decided || closed !== null || gone || (change !== null && change.status !== 'previewed'))
+  const card = useStateInView<HTMLDivElement>(change && (closed ?? `${stage}:${change.revertedBy !== null}`))
+  if (closed || gone)
+    return (
+      <div ref={card} className={CARD_WIDTH}>
+        <ClosedLine>{t(closed ? `change.${closed}` : 'problems.gone')}</ClosedLine>
+      </div>
+    )
+
+  if (change && (decided || change.status !== 'previewed')) {
+    const told =
+      change.status === 'previewed'
+        ? { ...change, status: 'applying' as const, changes: selection.kept }
+        : change
+    return (
+      <div ref={card} className={CARD_WIDTH}>
+        <ProposalShell tone="pending">
+          {status === 'failed' && change.status === 'previewed' ? (
+            <NotStarted title={change.title} />
+          ) : (
+            <>
+              <ChangeBody change={told} onAsk={inChat ? sendInChat : undefined} onChanged={reload} />
+              <ChangeDetails change={told} />
+            </>
+          )}
+        </ProposalShell>
+      </div>
+    )
+  }
+  const unreadable = change === null && problem !== null
+  const empty = change?.changes.length === 0
+  const refusal =
+    refused && server.problem !== 'load' && server.refusalCode !== 'TEMPORARY_CONVERSATION'
+      ? t(`problems.${refused}`)
+      : null
+  const applying = server.busy?.action === 'apply'
+  const chosen =
+    server.proposal?.canDecide && !applying && !empty ? selection : undefined
+  const elements = words.counted(selection.counted, selection.elements)
+  const action = commonAction(selection.kept.filter((row) => !row.follows))
+  return (
+    <div ref={card} className={CARD_WIDTH}>
+      <ProposalReceipt
+        server={server}
+        oneButton
+        pinnedDecision
+        refusal={refusal}
+        open={
+          change ? (
+            <ChangeBody change={change} selection={applying ? selection : chosen} />
+          ) : unreadable ? (
+            <p className="text-sm">{t(`problems.${problem}`)}</p>
+          ) : (
+            <div role="status" aria-label={t('change.loading')} className="flex flex-col gap-2">
+              <Skeleton className="h-6 w-2/3" />
+              <Skeleton className="h-56 w-full" />
+            </div>
+          )
+        }
+        accept={
+          !change || empty
+            ? null
+            : {
+                label:
+                  selection.kept.length > 0 && (action === null || selection.elements === 0)
+                    ? t('change.acceptAll')
+                    : t(ACCEPT_LABEL[action ?? 'modify'], { elements }),
+                working: t('change.accepting'),
+                body: selection.takenOut > 0 ? { without: [...selection.without] } : undefined,
+              }
+        }
+        acceptBlocked={
+          change && !empty && selection.kept.length === 0 ? t('change.nothingLeft') : undefined
+        }
+        prompt={null}
+        headline={(proposal) =>
+          t(proposal.status === 'dismissed' ? 'change.dismissed' : 'change.decided')
+        }
+        after={change && <ChangeDetails change={change} selection={chosen} />}
+      />
+    </div>
+  )
+}
+
+const ClosedLine = ({ children }: { children: string }): JSX.Element => (
+  <p className={cn(STATE_LINE, 'text-muted-foreground text-sm')} role="status" data-card-state="" data-testid="cad-change-closed">
+    {children}
+  </p>
+)
+
+function NotStarted({ title }: { title: string }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  return (
+    <div role="status" className="flex flex-col gap-1 text-sm">
+      <p className="font-medium">{t('change.states.refused')}</p>
+      <p className="text-muted-foreground">{title}</p>
+      <p>{t('change.untouched')}</p>
+    </div>
+  )
+}
+
+export function CadPublishReceipt({ proposalId, input }: OperationReceiptProps): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const tChat = useTranslations(chatCopy)
+  const server = useServerProposal(proposalId, 'operation')
+  const { proposal } = server
+  const answered = filingAnswerOf(proposal?.results?.[0]?.keptAnswer)
+  const callId = answered?.status === 'running' ? answered.callId : null
+  const { work, problem: lost } = useCadWork(filingOf(proposal?.payload.input ?? input).projectId, callId)
+  const filing = work ?? answered
+  const filed = filing?.status === 'filed' ? filing.document : null
+  const state =
+    filed?.complete === false
+      ? 'incomplete'
+      : filing?.status === 'running' || filing?.status === 'failed'
+        ? filing.status
+        : 'filed'
+  return (
+    <ProposalReceipt
+      server={server}
+      eyebrow={<SectionLabel>{t('title')}</SectionLabel>}
+      title={t('header.file')}
+      open={
+        <FilingPlace
+          input={proposal?.payload.input ?? input}
+          targets={proposal?.targets}
+        />
+      }
+      headline={(proposal) =>
+        proposal.status === 'dismissed'
+          ? tChat('cards.operationProposal.dismissed')
+          : proposal.status === 'failed'
+            ? proposal.results?.some(({ ok, reason }) => !ok && reason === UNLICENSED_MESSAGE)
+              ? t('problems.unlicensed')
+              : tChat('cards.proposalReceipt.failed')
+            : filing?.status === 'failed' && filing.reason === 'unlicensed'
+              ? t('problems.unlicensed')
+              : t(`work.${state}`)
+      }
+      decidedTone={
+        proposal?.status === 'applied' && state !== 'filed'
+          ? state === 'failed'
+            ? 'dismissed'
+            : 'pending'
+          : undefined
+      }
+      decidedBody={() =>
+        filed ? (
+          <FiledCoverage coverage={filed.coverage} />
+        ) : lost ? (
+          <p className="text-sm">{t('work.unsure')}</p>
+        ) : null
+      }
+    />
+  )
+}
+
+function FilingPlace({
+  input,
+  targets,
+}: {
+  input: Record<string, unknown>
+  targets: ProposalOfKind<'operation'>['targets']
+}): JSX.Element | null {
+  const { projectId, folderId } = filingOf(input)
+  const nameOf = (id: string | null): string | null =>
+    id ? (targets?.find((target) => target.id === id)?.name ?? null) : null
+  const place = [nameOf(projectId), nameOf(folderId)].filter(Boolean).join(CLAUSE_JOIN)
+  return place ? <FactLine icon={FolderInput}>{place}</FactLine> : null
+}

@@ -22,6 +22,8 @@ export interface PdfThumbnailRailProps {
   className?: string
 }
 
+export const THUMBNAIL_RAIL_WIDTH = 'w-28 shrink-0'
+
 export const PdfThumbnailRail: FC<PdfThumbnailRailProps> = ({
   doc,
   pages,
@@ -51,7 +53,8 @@ export const PdfThumbnailRail: FC<PdfThumbnailRailProps> = ({
       aria-label={t('viewer.pages')}
       data-testid="pdf-thumbnail-rail"
       className={cn(
-        'scrollbar-hide relative flex w-28 shrink-0 flex-col gap-1 overflow-y-auto overscroll-contain border-r border-border px-2 pt-3 pb-16',
+        'scrollbar-hide relative flex flex-col gap-1 overflow-y-auto overscroll-contain border-r border-border px-2 pt-3 pb-16',
+        THUMBNAIL_RAIL_WIDTH,
         className,
       )}
     >

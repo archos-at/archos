@@ -5,7 +5,7 @@ const reads = vi.hoisted(() => ({ overview: vi.fn(), settings: vi.fn(), instruct
 const session = vi.hoisted(() => ({ organizationId: 'org-1', userId: 'u-1' }))
 vi.mock('@/lib/auth/require-auth', () => ({ withPageSession: (page: (of: typeof session) => unknown) => page(session) }))
 vi.mock('@/lib/authz/organizations', () => ({ canManageSkills: () => true, isOrgAdmin: () => true }))
-vi.mock('@/lib/authz/feature-flags', () => ({ isOfficeStandardsEnabled: () => false, isSkillsEnabled: () => false }))
+vi.mock('@/lib/authz/feature-flags', () => ({ isCadConnectorEnabled: () => false, isOfficeStandardsEnabled: () => false, isSkillsEnabled: () => false }))
 vi.mock('@/lib/organizations/service', () => ({ getOrganizationOverview: reads.overview, getOrgSettings: reads.settings }))
 vi.mock('@/lib/org-instructions/service', () => ({ getOrgInstructions: reads.instructions }))
 vi.mock('@/lib/office-conventions/service', () => ({ listOfficeConventions: async () => [] }))

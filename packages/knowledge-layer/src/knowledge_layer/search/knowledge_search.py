@@ -346,7 +346,7 @@ def path_scope(
         raise ValueError(str(refusal)) from refusal
     if parsed.path == "/":
         return shelf, folder, file_name
-    if parsed.mount is None or parsed.mount == "drafts":
+    if parsed.mount not in MOUNT_SHELVES:
         raise ValueError(
             f'"{path}" is no place knowledge_search reads: /project/, /office/, /personal/, /chat/, /law/oib/ '
             "or a folder in one."

@@ -8,7 +8,7 @@
  * it for every row of `redirects.mjs` (`ROUTE_FATES`), each with and without its trailing
  * slash, plus old aliases the rows do not spell out (`/de/...`, `/en/<German segment>/...`):
  *   - a 301 row must answer 301 with the row's target, and the target must answer 200
- *     (one hop: the target is a page, never another redirect);
+ *     (one hop: the target is a page, never another redirect) and may be indexed;
  *   - a Gone row must answer 410 with the not-found view's "no longer exists" heading;
  *   - a HEAD request answers the same status as the GET.
  * A target that other work adds (`PENDING_TARGETS`, empty now) is reported, not failed,
@@ -63,12 +63,19 @@ const server = spawn(process.execPath, [fileURLToPath(new URL('../runtime/server
 
 const problems = []
 const pending = new Set()
-const targetStatus = new Map()
+const answers = new Map()
 let checked = 0
 
-async function statusOf(path) {
-  if (!targetStatus.has(path)) targetStatus.set(path, (await fetch(`${base}${path}`, { redirect: 'manual' })).status)
-  return targetStatus.get(path)
+function isHidden(response, html) {
+  return /noindex/.test(response.headers.get('x-robots-tag') ?? '') || /<meta name="robots" content="[^"]*noindex/.test(html)
+}
+
+async function answerOf(path) {
+  if (!answers.has(path)) {
+    const response = await fetch(`${base}${path}`, { redirect: 'manual' })
+    answers.set(path, { status: response.status, hidden: isHidden(response, await response.text()) })
+  }
+  return answers.get(path)
 }
 
 async function expect(path, fate) {
@@ -86,7 +93,8 @@ async function expect(path, fate) {
   const target = location && new URL(location, base).pathname
   if (response.status !== 301) return problems.push(`${path}: ${response.status}, expected 301 to ${fate}`)
   if (target !== fate) return problems.push(`${path}: 301 to ${target}, expected ${fate}`)
-  const status = await statusOf(target)
+  const { status, hidden } = await answerOf(target)
+  if (status === 200 && hidden) return problems.push(`${path}: target ${target} is noindex, so search engines drop the old address too`)
   if (status === 200) return
   if (status === 404 && PENDING_TARGETS.has(target)) return pending.add(target)
   problems.push(`${path}: target ${target} answers ${status}, expected 200 (one hop)`)
@@ -113,9 +121,7 @@ async function expectListable(path) {
   const response = await fetch(`${base}${path}`, { redirect: 'manual' })
   if (response.status !== 200) return problems.push(`${path}: in the sitemap and answers ${response.status}`)
   const html = await response.text()
-  if (/noindex/.test(response.headers.get('x-robots-tag') ?? '') || /<meta name="robots" content="[^"]*noindex/.test(html)) {
-    return problems.push(`${path}: in the sitemap and noindex`)
-  }
+  if (isHidden(response, html)) return problems.push(`${path}: in the sitemap and noindex`)
   const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1]
   if (!canonical || new URL(canonical).pathname !== path) problems.push(`${path}: in the sitemap, canonical address ${canonical}`)
   const headings = html.match(/<h1[\s>]/g)?.length ?? 0
@@ -155,11 +161,30 @@ async function expectMarkdownTwin(path, { markdown }) {
   if (!/noindex/.test(response.headers.get('x-robots-tag') ?? '')) problems.push(`${markdown}: could be listed beside its page`)
 }
 
+async function expectCompressed() {
+  const html = await (await fetch(`${base}/`)).text()
+  const [stylesheet] = /\/_astro\/BaseLayout[^"]+\.css/.exec(html) ?? []
+  const wanted = [['/', 'br'], [stylesheet, 'br'], ['/sitemap-0.xml', 'gzip'], ['/', null], ['/media/share-card.png', 'br', null]]
+  for (const [path, accepted, expected = accepted] of wanted) {
+    const response = await fetch(`${base}${path}`, { headers: { 'Accept-Encoding': accepted ?? 'identity' } })
+    const sent = response.headers.get('content-encoding')
+    await response.arrayBuffer()
+    if (response.status !== 200 || sent !== expected) problems.push(`${path}: ${response.status} with Content-Encoding ${sent} for a client that takes ${accepted}, expected ${expected}`)
+  }
+}
+
+async function expectPartUncompressed() {
+  const response = await fetch(`${base}/vergleich.csv`, { headers: { 'Accept-Encoding': 'gzip', Range: 'bytes=100-' } })
+  await response.arrayBuffer()
+  const sent = response.headers.get('content-encoding')
+  if (response.status !== 206 || sent) problems.push(`/vergleich.csv from byte 100: ${response.status} with Content-Encoding ${sent}, expected 206 uncompressed, or a resumed download is damaged`)
+}
+
 async function expectLinksReach() {
   const sources = new Map()
   for (const [path, { links }] of pages) for (const link of links) if (!LEAVES_FOR_THE_APP.has(link)) sources.set(link, sources.get(link) ?? path)
   await Promise.all([...sources].map(async ([link, path]) => {
-    const status = await statusOf(link)
+    const { status } = await answerOf(link)
     if (status !== 200) problems.push(`${path}: links to ${link}, which answers ${status}`)
   }))
 }
@@ -191,6 +216,8 @@ try {
   const paths = await sitemapPaths()
   listed = paths.length
   await expectSearchable(paths)
+  await expectCompressed()
+  await expectPartUncompressed()
   if (listed === 0) problems.push('the sitemaps name no page')
 } finally {
   server.kill()

@@ -7,7 +7,7 @@ import {
   openToOrganizationWhenClosed,
   projectClosedError,
 } from '@/lib/projects/project-status'
-import { hasPermission, ORG_PERMISSIONS, type ProjectPermission } from './permissions'
+import { hasPermission, ORG_PERMISSIONS, PROJECT_PERMISSIONS, type ProjectPermission } from './permissions'
 import { effectiveResourcePermissions } from './resource-check'
 
 export type { ProjectPermission }
@@ -36,6 +36,14 @@ async function projectPermissions(session: AuthorizedSession, projectId: string,
     console.error(`[authz] the permissions on project ${projectId} could not be read:`, error)
     throw new ServiceUnavailableError('Your access to this project could not be checked just now. Try again shortly.')
   }
+}
+
+/** Everything the person may do on an open project of their office; nothing on one that is not theirs. */
+export async function permissionsOnProject(session: AuthorizedSession, projectId: string): Promise<ReadonlySet<string>> {
+  const project = await findProjectTenancy(projectId)
+  if (!project || project.organizationId !== session.organizationId || project.deletedAt || isProjectClosed(project)) return new Set()
+  if (hasPermission(session, ORG_PERMISSIONS.projectsAdminister)) return new Set(Object.values(PROJECT_PERMISSIONS))
+  return projectPermissions(session, projectId, false)
 }
 
 export async function requireProjectAccess(

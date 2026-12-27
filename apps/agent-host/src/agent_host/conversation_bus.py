@@ -370,6 +370,13 @@ def get_bus() -> ConversationBus:
     return _bus
 
 
+def open_bus() -> ConversationBus:
+    """A bus of its own for a job: each job runs on its own event loop, and a Redis client belongs to one."""
+    if _force_multi_for_tests:
+        return ConversationBus(get_bus()._t)
+    return ConversationBus(RedisTransport(os.environ["REDIS_URL"]))
+
+
 def is_multi_replica_bus() -> bool:
     return _force_multi_for_tests or (_bus_enabled() and bool(os.environ.get("REDIS_URL")))
 

@@ -20,6 +20,11 @@ TURN_DECISION_PATH = "/api/internal/turn-decision"
 DECISION_HEADER = "x-turn-decision"
 SIGNATURE_HEADER = "x-turn-decision-signature"
 MAX_AGE_MS = 30 * 60 * 1000
+
+
+WHOLE_WORKSPACE = "all"
+
+
 _TIMEOUT_SECONDS = 2.5
 
 _KINDS = frozenset({"chat", "run", "headless", "external"})
@@ -83,6 +88,9 @@ class TurnDecision:
 
     def headers(self) -> dict[str, str]:
         return {DECISION_HEADER: self.header, SIGNATURE_HEADER: self.signature}
+
+    def reads_open_work(self, project_id: str | None) -> bool:
+        return bool(project_id) and self.workspace_read == WHOLE_WORKSPACE
 
     def fresh(self, now_ms: int | None = None) -> bool:
         now = now_ms if now_ms is not None else int(time.time() * 1000)

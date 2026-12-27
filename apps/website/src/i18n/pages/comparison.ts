@@ -6,26 +6,38 @@ const BAUKI_PRIVACY = 'https://bauki.eu/datenschutz.html';
 const de = {
   title: 'KI-Tools für Architekturbüros: 13 im Vergleich',
   description:
-    'Welche KI für welche Aufgabe im Architekturbüro? 13 Programme und neun Aufgaben, vom Baurecht bis zum Rendering, belegt mit den Angaben der Anbieter.',
+    'Welche KI für welche Aufgabe im Architekturbüro? 13 Programme, zehn Aufgaben. Baurecht, eigene Daten, Räume, Modelle und Planstände zusammen deckt nur eines ab.',
   hero: {
-    title: 'Kein Programm kann alles.\n{name} auch nicht.',
-    text: 'Bei 13 Programmen haben wir nachgelesen, was der Anbieter selbst darüber schreibt, und neun Aufgaben aus dem Büro danebengelegt. Das breiteste deckt sechs davon ab, {name} fünf.',
+    title: 'Sechs Aufgaben.\nEin Programm.',
+    text: '{name} liest Ihr ganzes Projekt und misst in Plan und Modell. Von 13 verglichenen Programmen deckt nur {name} alle sechs roten Aufgaben ab. DWG kommt. Zwei Aufgaben übernimmt {name} nicht. Auch das steht hier.',
   },
   drawing: {
-    label: 'Dreizehn Programme und neun Aufgaben als Gewebe. Wo ein Programm eine Aufgabe übernimmt, liegt sein Faden oben. Kein Faden liegt überall oben. Der rote gehört {name}.',
+    label: 'Dreizehn Programme und zehn Aufgaben als Gewebe. Wo ein Programm eine Aufgabe übernimmt, liegt sein Faden oben. Der rote gehört {name}. Nur er liegt über den ersten sechs Aufgaben durchgehend oben.',
+    together: 'Alle sechs: nur {name}',
     whole: 'Abgedeckt',
     partly: 'Zum Teil',
+    coming: 'Kommt',
     note: 'Angaben der Anbieter, Stand 25.\u00a0Dezember 2026',
+  },
+  table: {
+    open: 'Als Tabelle',
+    caption: 'Welches der 13 Programme welche der zehn Aufgaben abdeckt. Jede Angabe führt zur Seite des Anbieters.',
+    columns: ['Programm', 'Aufgabe', 'Angabe', 'Quelle', 'Stand'],
+    unstated: 'Keine Angabe',
+    no: 'Nein',
+    downloads: 'Zum Weiterverwenden:',
   },
   tasks: {
     title: 'Welches wofür.',
     lead: 'Beginnen Sie bei der Aufgabe, nicht beim Programm.',
     text: 'Jeder Name führt auf die Seite, auf der es der Anbieter selbst sagt.',
     partly: 'zum Teil',
+    coming: 'kommt',
     names: {
       'law-at': 'Baurecht Österreich',
       'law-de': 'Baurecht Deutschland',
       documents: 'Eigene Unterlagen',
+      measuring: 'Räume und Maße',
       dwg: 'DWG',
       'model-check': 'Modelle prüfen',
       'plan-comparison': 'Pläne vergleichen',
@@ -35,28 +47,36 @@ const de = {
     },
     advice: {
       'law-at':
-        '{name} liest die Bauvorschriften aller neun Länder und die OIB-Richtlinien und zeigt die Stelle im Original. Genjus KI ist für juristische Arbeit gemacht und bringt Gerichtsentscheidungen und Kommentare mit.',
+        '{name} liest die Bauvorschriften aller neun Länder und die OIB-Richtlinien und zeigt die Stelle im Original, im selben Projekt wie Plan und Modell. Genjus KI ist für juristische Arbeit gemacht und bringt Gerichtsentscheidungen und Kommentare mit.',
       'law-de':
         'Für ein Projekt in Deutschland nehmen Sie eines dieser fünf. Die deutschen Gesetze hat {name} noch nicht.',
       documents:
-        'Fragen zu hochgeladenen Dateien beantworten die meisten. Arbeitet Ihr Büro ganz in SharePoint und Teams, liegt Microsoft Copilot nahe. {name} ordnet jede Datei einem Projekt zu und antwortet aus dem aktuellen Planstand.',
-      dwg: 'BauKI liest DWG in seiner Windows-App. Solibri importiert daraus die 3D-Geometrie. {name} liest PDF, IFC und DXF, aber kein DWG.',
+        '{name} liest das ganze Projekt, nicht nur die Datei, die Sie gerade hochladen: Ordner, Pläne, Modelle, Office-Dateien und E-Mails. Es antwortet aus dem neuesten Planstand und zeigt zu jeder Antwort die Stelle. Fragen zu hochgeladenen Dateien beantworten die meisten anderen auch. Arbeitet Ihr Büro ganz in SharePoint und Teams, liegt Microsoft Copilot nahe.',
+      measuring:
+        '{name} findet auf dem Plan die Räume und misst Abstände und Flächen, sobald Sie den Maßstab bestätigt haben. Im IFC-Modell misst es Bauteile und Raumhöhen, im DXF-Lageplan die Abstände zur Grundgrenze. BauKI ermittelt Flächen und Mengen aus Plan oder Modell. Solibri misst im Modell.',
+      dwg: 'BauKI liest DWG in seiner Windows-App. Solibri importiert daraus die 3D-Geometrie. {name} liest heute PDF, IFC und DXF. DWG kommt.',
       'model-check':
-        'Solibri ist dafür gemacht: vorgefertigte und eigene Regeln, Kollisionen, IDS. {name} prüft Modelle gegen die Vorgaben des Projekts und das Baurecht.',
+        '{name} prüft Modelle gegen die Vorgaben des Projekts und das Baurecht. Solibri ist das Fachprogramm dafür: vorgefertigte und eigene Regeln, Kollisionen, IDS.',
       'plan-comparison':
         '{name} legt zwei Planstände übereinander und sagt in Worten, was sich geändert hat. Der Planprüfer von reiner.ai vergleicht Pläne nach Kriterien, die Sie vorgeben.',
       rendering:
-        'Veras macht aus Skizze, Bild oder Modell ein Rendering, auch direkt in Archicad und Revit. BauKI macht aus Foto oder Skizze ein Bild und setzt ein IFC-Modell an die wirkliche Adresse. ChatGPT und Microsoft Copilot erzeugen Bilder aller Art. {name} macht keine Renderings.',
+        '{name} zeigt Ihr Modell in 3D und zeichnet Skizzen und Diagramme, macht aber keine Renderings. Veras macht sie aus Skizze, Bild oder Modell, auch direkt in Archicad und Revit. BauKI macht aus Foto oder Skizze ein Bild und setzt ein IFC-Modell an die wirkliche Adresse. ChatGPT und Microsoft Copilot erzeugen Bilder aller Art. Claude und Gemini Notebook zeichnen Diagramme, Solibri zeigt Modelle in 3D.',
       tendering:
         'reiner.ai prüft Leistungsverzeichnisse, Angebote und Schlussrechnungen. BauKI bearbeitet Leistungsverzeichnisse im GAEB-Format. Bei {name} gehört das nicht dazu.',
       writing:
-        'Für Texte aller Art und die Suche im Web sind ChatGPT, Claude und Microsoft Copilot gemacht. {name} schreibt, was aus dem Projekt kommt, etwa Protokolle und Aktenvermerke.',
+        '{name} schreibt Protokolle, Aktenvermerke und Berichte aus den Unterlagen des Projekts, auf Wunsch als Word-, Excel-, PowerPoint- oder PDF-Datei. Für Texte ohne Bezug zu einem Projekt sind ChatGPT, Claude und Microsoft Copilot gemacht.',
     },
   },
-  border: {
-    title: 'Das Baurecht endet an der Grenze.\nDiese Programme auch.',
-    lead: 'Wer in Salzburg und in Freilassing baut, fragt heute zwei.',
-    counts: { 'law-at': 'decken laut Anbieter österreichisches Baurecht ab', 'law-de': 'decken laut Anbieter deutsches ab', both: 'beides' },
+  together: {
+    title: 'Ein Programm.\nOder drei.',
+    lead: 'Ohne {name} brauchen Sie für dieselben sechs Aufgaben drei Programme aus diesem Vergleich: Genjus KI, Solibri und reiner.ai. Gemessen wird dann nur im Modell.',
+    counts: {
+      own: 'der sechs Aufgaben deckt {name} ab',
+      next: 'die nächsten beiden, dazu deutsches statt österreichisches Baurecht',
+      others: 'höchstens jedes andere',
+    },
+    outlook: 'Als Nächstes arbeitet {name} im Modell selbst, zuerst in Archicad.',
+    outlookLink: 'Woran wir bauen',
   },
   data: {
     title: 'Ob Ihre Eingaben ins Training gehen,\nentscheidet oft der Tarif.',
@@ -95,7 +115,7 @@ const de = {
       },
       {
         key: 'Eine Lücke',
-        text: 'Sie heißt nur, dass auf den gelesenen Seiten nichts dazu steht. Das Programm kann es vielleicht trotzdem.',
+        text: 'Sie heißt nur, dass auf den gelesenen Seiten nichts dazu steht. Das Programm kann es vielleicht trotzdem. „Kommt“ heißt bei {name}: zugesagt, aber noch nicht da, und nicht mitgezählt.',
       },
       {
         key: 'Nicht dabei',
@@ -112,11 +132,11 @@ const de = {
   faq: [
     {
       q: 'Welche KI ist die beste für Architekturbüros?',
-      a: 'Das hängt von der Aufgabe ab. Von 13 verglichenen Programmen deckt laut Anbieter keines alle neun Aufgaben ab. Österreichisches Baurecht decken {name} und Genjus KI ab, deutsches fünf andere Programme. Pläne vergleichen {name} und reiner.ai, Modelle prüfen {name} und Solibri, Renderings machen etwa Veras und BauKI. Texte aller Art schreiben ChatGPT, Claude und Microsoft Copilot (Stand 25.\u00a0Dezember 2026).',
+      a: 'Das hängt von der Aufgabe ab. Österreichisches Baurecht, eigene Unterlagen, Räume und Maße, Modellprüfung, Planvergleich und Schreiben zusammen deckt unter 13 verglichenen Programmen nur {name} ab. Die meisten der zehn Aufgaben decken {name} und BauKI ab, je sieben, bei {name} eine davon zum Teil. DWG kommt bei {name} dazu. Deutsches Baurecht decken fünf andere Programme ab, Renderings machen etwa Veras und BauKI. Texte aller Art schreiben ChatGPT, Claude und Microsoft Copilot (Stand 25.\u00a0Dezember 2026).',
     },
     {
       q: 'Welche Alternativen zu Veras gibt es?',
-      a: 'Veras von Chaos macht aus Skizze, Bild oder Modell Renderings, Animationen und 3D-Szenen. In diesem Vergleich visualisiert außerdem BauKI, aus Foto, Skizze oder IFC-Modell. Ein IFC-Modell setzt es auch an die wirkliche Adresse. ChatGPT und Microsoft Copilot erzeugen Bilder allgemeiner Art. {name} ist dafür keine Alternative, es macht keine Renderings.',
+      a: 'Veras von Chaos macht aus Skizze, Bild oder Modell Renderings, Animationen und 3D-Szenen. In diesem Vergleich visualisiert außerdem BauKI, aus Foto, Skizze oder IFC-Modell. Ein IFC-Modell setzt es auch an die wirkliche Adresse. ChatGPT und Microsoft Copilot erzeugen Bilder allgemeiner Art. {name} zeigt Modelle in 3D und zeichnet Skizzen und Diagramme, macht aber keine Renderings.',
     },
     {
       q: 'Welche KI kennt das österreichische Baurecht?',
@@ -136,34 +156,46 @@ const de = {
     },
   ],
   cta: {
-    title: 'Fünf von neun.\nDie zeigen wir Ihnen.',
-    text: 'An einem Projekt aus Ihrem Büro.',
+    title: 'Bringen Sie Ihr schwierigstes Projekt mit.',
+    text: 'Baurecht, Modell und Plan sehen wir uns gemeinsam daran an.',
   },
 };
 
 const en: typeof de = {
   title: 'AI tools for architects: 13 compared',
   description:
-    'Which AI for which task in an architecture office? 13 programs and nine tasks, from building law to rendering, backed by what the vendors say themselves.',
+    'Which AI for which task in an architecture office? 13 programs, ten tasks. Only one covers building law, your own data, rooms, models and plan revisions together.',
   hero: {
-    title: 'No program does it all.\nNot even {name}.',
-    text: 'For 13 programs we read what the vendor itself says about them, and set nine tasks from the office beside it. The broadest covers six of them, {name} five.',
+    title: 'Six tasks.\nOne program.',
+    text: '{name} reads your whole project and measures in plan and model. Of 13 programs compared, only {name} covers all six tasks marked in red. DWG is coming. Two tasks {name} does not take on. That is here, too.',
   },
   drawing: {
-    label: 'Thirteen programs and nine tasks as a weave. Where a program takes on a task, its thread lies on top. No thread lies on top everywhere. The red one is {name}.',
+    label: 'Thirteen programs and ten tasks as a weave. Where a program takes on a task, its thread lies on top. The red one is {name}, the only one on top all the way across the first six tasks.',
+    together: 'All six: only {name}',
     whole: 'Covered',
     partly: 'In part',
+    coming: 'Coming',
     note: 'As stated by the vendors, 25\u00a0December 2026',
+  },
+  table: {
+    open: 'As a table',
+    caption: 'Which of the 13 programs covers which of the ten tasks. Each entry leads to the vendor’s own page.',
+    columns: ['Program', 'Task', 'Coverage', 'Source', 'As of'],
+    unstated: 'Not stated',
+    no: 'No',
+    downloads: 'To reuse:',
   },
   tasks: {
     title: 'Which one for what.',
     lead: 'Start with the task, not the program.',
     text: 'Each name leads to the page where the vendor says so.',
     partly: 'in part',
+    coming: 'coming',
     names: {
       'law-at': 'Austrian building law',
       'law-de': 'German building law',
       documents: 'Your own documents',
+      measuring: 'Rooms and dimensions',
       dwg: 'DWG',
       'model-check': 'Checking models',
       'plan-comparison': 'Comparing plans',
@@ -173,27 +205,35 @@ const en: typeof de = {
     },
     advice: {
       'law-at':
-        '{name} reads the building regulations of all nine states and the OIB guidelines, and shows the passage in the original. Genjus KI is made for legal work and brings court decisions and commentaries.',
+        '{name} reads the building regulations of all nine states and the OIB guidelines, and shows the passage in the original, in the same project as plan and model. Genjus KI is made for legal work and brings court decisions and commentaries.',
       'law-de': 'For a project in Germany, take one of these five. {name} does not have the German laws yet.',
       documents:
-        'Most of them answer questions about files you upload. If your office lives in SharePoint and Teams, Microsoft Copilot is close at hand. {name} files every document under a project and answers from the current revision.',
-      dwg: 'BauKI reads DWG in its Windows app. Solibri imports the 3D geometry from it. {name} reads PDF, IFC and DXF, but not DWG.',
+        '{name} reads the whole project, not just the file you happen to upload: folders, plans, models, Office files and emails. It answers from the latest revision and shows the passage behind every answer. Most of the others answer questions about files you upload, too. If your office lives in SharePoint and Teams, Microsoft Copilot is close at hand.',
+      measuring:
+        '{name} finds the rooms on a plan and measures distances and areas once you have confirmed the scale. In an IFC model it measures elements and room heights, in a DXF site plan the distances to the boundary. BauKI works out areas and quantities from a plan or a model. Solibri measures in the model.',
+      dwg: 'BauKI reads DWG in its Windows app. Solibri imports the 3D geometry from it. {name} reads PDF, IFC and DXF today. DWG is coming.',
       'model-check':
-        'Solibri is built for this: predefined and custom rules, clashes, IDS. {name} checks models against the project’s requirements and building law.',
+        '{name} checks models against the project’s requirements and building law. Solibri is the specialist program for this: predefined and custom rules, clashes, IDS.',
       'plan-comparison':
         '{name} lays two plan revisions over each other and says in words what has changed. The plan checker of reiner.ai compares plans by criteria you set.',
       rendering:
-        'Veras turns a sketch, an image or a model into a rendering, also inside Archicad and Revit. BauKI turns a photo or a sketch into an image and places an IFC model at the real address. ChatGPT and Microsoft Copilot create images of any kind. {name} does not make renderings.',
+        '{name} shows your model in 3D and draws sketches and diagrams, but does not make renderings. Veras makes them from a sketch, an image or a model, also inside Archicad and Revit. BauKI turns a photo or a sketch into an image and places an IFC model at the real address. ChatGPT and Microsoft Copilot create images of any kind. Claude and Gemini Notebook draw diagrams, Solibri shows models in 3D.',
       tendering:
         'reiner.ai checks bills of quantities, bids and final invoices. BauKI edits bills of quantities in the German GAEB format. {name} does not do this.',
       writing:
-        'ChatGPT, Claude and Microsoft Copilot are made for text of any kind and for searching the web. {name} writes what comes out of the project, such as minutes and file notes.',
+        '{name} writes minutes, file notes and reports from the project’s documents, as a Word, Excel, PowerPoint or PDF file if you like. For text that belongs to no project, there are ChatGPT, Claude and Microsoft Copilot.',
     },
   },
-  border: {
-    title: 'Building law ends at the border.\nSo do these programs.',
-    lead: 'If you build in Salzburg and, just across the border, in Freilassing, you ask two today.',
-    counts: { 'law-at': 'cover Austrian building law, says the vendor', 'law-de': 'cover German building law, says the vendor', both: 'both' },
+  together: {
+    title: 'One program.\nOr three.',
+    lead: 'Without {name}, the same six tasks take three programs from this comparison: Genjus KI, Solibri and reiner.ai. Measuring then works in the model only.',
+    counts: {
+      own: 'of the six tasks are covered by {name}',
+      next: 'by the next two, plus German instead of Austrian building law',
+      others: 'at most by any other',
+    },
+    outlook: 'Next, {name} works in the model itself, starting with Archicad.',
+    outlookLink: 'What we are building',
   },
   data: {
     title: 'Whether your input is used for training\noften depends on the plan you pay for.',
@@ -232,7 +272,7 @@ const en: typeof de = {
       },
       {
         key: 'A gap',
-        text: 'It only means that the pages we read say nothing about it. The program may still be able to do it.',
+        text: 'It only means that the pages we read say nothing about it. The program may still be able to do it. “Coming” at {name} means promised, not there yet, and not counted.',
       },
       {
         key: 'Left out',
@@ -249,11 +289,11 @@ const en: typeof de = {
   faq: [
     {
       q: 'What is the best AI for architects?',
-      a: 'It depends on the task. Of 13 programs compared, none covers all nine tasks, going by what the vendors say. {name} and Genjus KI cover Austrian building law, five others German building law. {name} and reiner.ai compare plans, {name} and Solibri check models, and Veras and BauKI, for example, make renderings. ChatGPT, Claude and Microsoft Copilot write text of any kind (as of 25\u00a0December 2026).',
+      a: 'It depends on the task. Of 13 programs compared, only {name} covers Austrian building law, your own documents, rooms and dimensions, model checking, plan comparison and writing together. {name} and BauKI cover the most of the ten tasks, seven each, one of them in part at {name}. DWG is coming to {name}. Five other programs cover German building law, and Veras and BauKI, for example, make renderings. ChatGPT, Claude and Microsoft Copilot write text of any kind (as of 25\u00a0December 2026).',
     },
     {
       q: 'What are the alternatives to Veras?',
-      a: 'Veras by Chaos turns a sketch, an image or a model into renderings, animations and 3D scenes. In this comparison, BauKI visualises too, from a photo, a sketch or an IFC model. It can also place an IFC model at the real address. ChatGPT and Microsoft Copilot create images of a general kind. {name} is not an alternative for this, as it does not make renderings.',
+      a: 'Veras by Chaos turns a sketch, an image or a model into renderings, animations and 3D scenes. In this comparison, BauKI visualises too, from a photo, a sketch or an IFC model. It can also place an IFC model at the real address. ChatGPT and Microsoft Copilot create images of a general kind. {name} shows models in 3D and draws sketches and diagrams, but does not make renderings.',
     },
     {
       q: 'Which AI knows Austrian building law?',
@@ -273,8 +313,8 @@ const en: typeof de = {
     },
   ],
   cta: {
-    title: 'Five out of nine.\nWe will show you those.',
-    text: 'On a project from your office.',
+    title: 'Bring your most difficult project.',
+    text: 'We will look at building law, model and plan on it together.',
   },
 };
 

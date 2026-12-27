@@ -25,13 +25,21 @@ export type ModelPicture = { state: 'drawn'; fileId: string } | { state: 'to_dra
 export async function pictureOfDocument(organizationId: string, documentId: string): Promise<ModelPicture> {
   const [model] = await withTenant({ organizationId }, () =>
     getDb()
-      .select({ id: bimModels.id, status: bimModels.status, runId: bimModels.runId, fileId: bimModels.pictureFileId, drawn: bimModels.pictureDrawn })
+      .select({
+        id: bimModels.id,
+        status: bimModels.status,
+        newerVersion: bimModels.newerVersion,
+        runId: bimModels.runId,
+        fileId: bimModels.pictureFileId,
+        drawn: bimModels.pictureDrawn,
+      })
       .from(bimModels)
       .where(and(eq(bimModels.documentId, documentId), eq(bimModels.organizationId, organizationId)))
       .limit(1),
   )
   if (model?.fileId) return { state: 'drawn', fileId: model.fileId }
-  return model?.status === 'ready' && !model.drawn ? { state: 'to_draw', modelId: model.id, runId: model.runId } : { state: 'none' }
+  const isSettled = model?.status === 'ready' && model.newerVersion !== 'reading'
+  return isSettled && !model.drawn ? { state: 'to_draw', modelId: model.id, runId: model.runId } : { state: 'none' }
 }
 
 export async function queueModelPicture(organizationId: string, documentId: string, model: { modelId: string; runId: string | null }): Promise<void> {

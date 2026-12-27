@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from agent.common.answer_read_in import AnswerReadIn
 from agent.common.estate_paths import estate_path
 from agent.common.page_region_words import percent
 from agent.common.page_region_words import where_on_the_page_en
@@ -203,6 +205,18 @@ def trigger_block(state: Any, tool_names: Sequence[str]) -> str | None:
             "wait for an answer in this turn."
         )
     return "\n".join(lines)
+
+
+ANSWER_READ_IN_LINES: Mapping[AnswerReadIn, str | None] = {
+    "cad_window": "The asker reads this answer in a narrow window inside Archicad, beside the model.",
+    "phone": "The asker reads this answer on a phone-width screen.",
+    "wide_screen": None,
+}
+
+
+def answer_read_in_line(state: Any) -> str | None:
+    read_in = getattr(state, "answer_read_in", None)
+    return ANSWER_READ_IN_LINES.get(read_in) if read_in else None
 
 
 EXCERPT_OPEN = "<answer_excerpt>"

@@ -70,11 +70,15 @@ describe('task filters', () => {
     ...overrides,
   })
 
-  test('unreviewed is finished work nobody has judged — reviewing it clears it', () => {
-    expect(matchesFilter(at({ status: 'succeeded', review: null }), 'unreviewed')).toBe(true)
-    expect(matchesFilter(at({ status: 'succeeded', review: 'accepted' }), 'unreviewed')).toBe(false)
-    expect(matchesFilter(at({ status: 'succeeded', review: 'rejected' }), 'unreviewed')).toBe(false)
-    expect(matchesFilter(at({ status: 'running' }), 'unreviewed')).toBe(false)
+  const approval = { state: 'open', format: 'excel', approverUserId: 'u', approverName: null, folder: null } as const
+
+  test('waiting is a run with an open question or a result to approve, and it is not also active', () => {
+    expect(matchesFilter(at({ status: 'waiting' }), 'waiting')).toBe(true)
+    expect(matchesFilter(at({ status: 'waiting' }), 'active')).toBe(false)
+    expect(matchesFilter(at({ approval }), 'waiting')).toBe(true)
+    expect(matchesFilter(at({ approval: { ...approval, state: 'filed' } }), 'waiting')).toBe(false)
+    expect(matchesFilter(at({ status: 'succeeded' }), 'waiting')).toBe(false)
+    expect(matchesFilter(at({ status: 'running' }), 'waiting')).toBe(false)
   })
 
   test('failed covers a broken run AND a submission that never reached the agent', () => {
@@ -86,7 +90,7 @@ describe('task filters', () => {
     for (const status of ['interrupted', 'skipped'] as const) {
       expect(matchesFilter(at({ status }), 'failed')).toBe(false)
       expect(matchesFilter(at({ status }), 'active')).toBe(false)
-      expect(matchesFilter(at({ status }), 'unreviewed')).toBe(false)
+      expect(matchesFilter(at({ status }), 'waiting')).toBe(false)
       expect(matchesFilter(at({ status }), 'all')).toBe(true)
     }
   })
@@ -95,9 +99,9 @@ describe('task filters', () => {
     const counts = filterCounts([
       at({ id: '1', status: 'running' }),
       at({ id: '2', status: 'succeeded', review: null }),
-      at({ id: '3', status: 'succeeded', review: 'accepted' }),
+      at({ id: '3', approval }),
     ])
-    expect(counts).toEqual({ all: 3, active: 1, unreviewed: 1, failed: 0 })
+    expect(counts).toEqual({ all: 3, active: 1, waiting: 1, failed: 0 })
   })
 })
 

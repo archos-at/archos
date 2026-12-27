@@ -209,7 +209,7 @@ class ChatSocket:
             await self.registry.release_claim(conversation_id, message.message_id)
             await self._reject(message.model_dump(), "user_message", "busy", BUSY_REFUSAL)
             return
-        self.registry.set_socket(conversation_id, self.socket)
+        self.registry.set_socket(conversation_id, self.socket, self.subject)
         wire = TurnWire(conversation_id, message.message_id, self.registry.publish, fence.guard)
         headless = bool(self.caller.get("headless"))
         turn = RunningTurn(
@@ -285,7 +285,7 @@ class ChatSocket:
         if turn is None or turn.wire.finished:
             await self.on_user_message(*reply_turn(message))
             return
-        self.registry.set_socket(message.conversation_id, self.socket)
+        self.registry.set_socket(message.conversation_id, self.socket, self.subject)
         await self._reject(message.model_dump(), "interaction_response", "no_pending_interaction")
 
     async def on_cancel(self, message: CancelTurn) -> None:
@@ -313,10 +313,12 @@ class ChatSocket:
         if refusal is not None:
             await self._reject(message.model_dump(), "steer", refusal)
             return
-        self.registry.set_socket(message.conversation_id, self.socket)
+        self.registry.set_socket(message.conversation_id, self.socket, self.subject)
 
     async def on_attach(self, message: Attach) -> None:
-        known = await self.registry.attach(message.conversation_id, self.socket, message.turn_id, message.after_seq)
+        known = await self.registry.attach(
+            message.conversation_id, self.socket, self.subject, message.turn_id, message.after_seq
+        )
         if not known:
             await self._reject(message.model_dump(), "attach", "turn_not_found")
 

@@ -22,10 +22,15 @@ export const scrubSensitiveQuery = (text: string): string => {
   return removed.replace(NOTHING_LEFT, '$1').replace(DANGLING, '')
 }
 
+const WORDS_IN_THE_PATH = /((?:\/|%2F)files(?:\/|%2F)decisions)(?:\/|%2F)[^?#&\s"\\]+/gi
+
+/** A folder is named by the office, and its name stands in the address. */
+export const scrubNamedPlace = (text: string): string => text.replace(WORDS_IN_THE_PATH, '$1')
+
 const MAX_DEPTH = 8
 
 export const scrubDeep = <T>(value: T, depth = 0): T => {
-  if (typeof value === 'string') return scrubSensitiveQuery(value) as T
+  if (typeof value === 'string') return scrubNamedPlace(scrubSensitiveQuery(value)) as T
   if (value === null || typeof value !== 'object' || depth >= MAX_DEPTH) return value
   if (Array.isArray(value)) {
     let changed = false

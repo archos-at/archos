@@ -2,20 +2,21 @@
 
 import type { JSX, ReactNode } from 'react'
 import { Fragment, createContext, useContext } from 'react'
-import { Building2, FileText, Folder, MessageSquare, MessageSquareWarning, NotebookText } from 'lucide-react'
+import { Building2, CircleCheck, CircleDashed, FileText, Folder, MessageSquare, MessageSquareWarning, NotebookText } from 'lucide-react'
 
 import { LoadMore } from '@/components/ui/load-more'
 import { useLocale, useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { ANNOTATION_KINDS, ANNOTATION_STATUSES } from '@/lib/annotations/types'
 import { passageForReader } from '@/lib/documents/passage-in-words'
-import { formatRelativeTime } from '@/lib/format'
+import { formatCalendarDay, formatRelativeTime } from '@/lib/format'
 import { keepUnitsTogether } from '@/lib/text/keep-units'
 import { termSegments } from '@/lib/text/term-segments'
 import {
   SEARCH_KINDS,
   type AnnotationHit,
   type ConversationHit,
+  type DecisionHit,
   type DocumentHit,
   type FolderHit,
   type ProjectHit,
@@ -26,7 +27,7 @@ import {
 } from '@/lib/search/search-wire'
 import { useSearchLabels } from '../hooks/use-search-labels'
 import { DocumentHitMenu, useHitMenus } from './hit-actions-menu'
-import { annotationHitHref, conversationHitHref, documentHitHref, folderHitHref, projectHitHref } from '../lib/search-hrefs'
+import { annotationHitHref, conversationHitHref, documentHitHref, folderHitHref, hitHref, projectHitHref } from '../lib/search-hrefs'
 import { useSearchReturn } from '../hooks/use-search-return'
 import type { SectionView } from '../lib/sections'
 import {
@@ -87,6 +88,8 @@ export function HitRow({ hit, text, active = false, id }: { hit: SearchHit; text
   switch (hit.kind) {
     case 'document':
       return <DocumentRow hit={hit} text={text} active={active} id={id} />
+    case 'decision':
+      return <DecisionRow hit={hit} active={active} id={id} />
     case 'annotation':
       return <AnnotationRow hit={hit} active={active} id={id} />
     case 'folder':
@@ -250,6 +253,36 @@ function DocumentRow({ hit, text, active, id }: { hit: DocumentHit; text: string
           })}
         />
       ) : null}
+    </ResultRow>
+  )
+}
+
+function DecisionRow({ hit, active, id }: { hit: DecisionHit; active: boolean; id?: string }): JSX.Element {
+  const t = useTranslations(searchCopy)
+  const { locale } = useLocale()
+  const where = useWhere()
+  const holds = hit.standing === 'confirmed'
+  return (
+    <ResultRow
+      href={hitHref(hit)}
+      icon={holds ? CircleCheck : CircleDashed}
+      title={holds ? hit.statement : <span className="text-muted-foreground">{hit.statement}</span>}
+      active={active}
+      id={id}
+      meta={
+        <MetaLine
+          lead={where('project', hit.projectId, hit.projectName)}
+          parts={[
+            holds ? null : <MetaPart key="standing">{t(`decision.standings.${hit.standing}`)}</MetaPart>,
+            hit.appliesTo ? <MetaPart key="part">{t('decision.appliesTo', { part: hit.appliesTo })}</MetaPart> : null,
+            hit.folder ? <MetaPart key="folder">{hit.folder}</MetaPart> : null,
+            <MetaPart key="day">{formatCalendarDay(hit.day, locale)}</MetaPart>,
+          ]}
+        />
+      }
+      testId={`search-hit-decision-${hit.id}`}
+    >
+      {hit.excerpt ? <Excerpt>{hit.excerpt}</Excerpt> : null}
     </ResultRow>
   )
 }

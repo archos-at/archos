@@ -69,6 +69,7 @@ export const common = {
   copyableValue: {
     copy: 'Copy: {value}',
     copied: 'Copied',
+    failed: 'Please copy it by hand',
   },
   richText: {
     toolbar: 'Formatting',

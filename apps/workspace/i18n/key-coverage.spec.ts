@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { withProductName } from '@/lib/brand'
 import { en } from './dictionaries/en'
 import { de } from './dictionaries/de'
+import { controlsOf, type HelpText } from '@/lib/features/help-text'
 import type { Namespace } from './namespace'
 import { getByPath } from './translate'
 import { fileNames, nodesOf, parseSource, ts } from '@/test-utils/source-ast'
@@ -110,6 +111,44 @@ describe('translation keys resolve against the dictionary', () => {
   it('is actually looking at the call sites', () => {
     expect(keyRefs.length).toBeGreaterThan(1500)
     expect(prefixRefs.length).toBeGreaterThan(50)
+  })
+})
+
+const controlsIn = (help: typeof en.helpPages): Record<string, string[]> =>
+  Object.fromEntries(
+    Object.entries(help.features).flatMap(([area, pages]) =>
+      Object.entries(pages as Record<string, HelpText>).map(([name, page]) => [`${area}.${name}`, controlsOf(page)]),
+    ),
+  )
+
+describe('the controls a help page names', () => {
+  const named = Object.entries(controlsIn(en.helpPages)).flatMap(([page, controls]) => controls.map((control) => ({ page, control })))
+  const asked = new Set(keyRefs.map(({ key }) => key))
+  const uiFiles = srcEntries(ROOT).filter((key) => /\.tsx?$/.test(key) && !/\.spec\.|^app\/dev\/|^i18n\/|^bff\/|^lib\//.test(key))
+  const writtenOut = (control: string): boolean => {
+    const key = control.slice(control.indexOf('.') + 1)
+    return uiFiles.some((file) => fileNames(srcPath(file, ROOT), [`'${key}'`]))
+  }
+
+  it('have words to show in every language, without a gap to fill in', () => {
+    const wordless = named.filter(({ control }) =>
+      [en, de].some((dictionary) => {
+        const words = getByPath(dictionary, control)
+        return typeof words !== 'string' || words.includes('{')
+      }),
+    )
+    expect(wordless).toEqual([])
+  })
+
+  it('are shown by a component, so no page tells a reader to press what is not there', () => {
+    const unseen = named.filter(
+      ({ control }) => !asked.has(control) && !prefixRefs.some(({ prefix }) => control.startsWith(`${prefix}.`)) && !writtenOut(control),
+    )
+    expect(unseen).toEqual([])
+  })
+
+  it('are the same in every language', () => {
+    expect(controlsIn(de.helpPages)).toEqual(controlsIn(en.helpPages))
   })
 })
 

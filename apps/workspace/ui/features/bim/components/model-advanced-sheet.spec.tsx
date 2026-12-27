@@ -1,22 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { BimRuleResult } from '@/lib/bim/rules'
+import type { BimSubjectReadings } from '@/lib/bim/reading-types'
 import type { BimRoomSchedule } from '@/lib/bim/schedule'
 import { ModelAdvancedSheet, type ModelAdvancedSheetProps } from './model-advanced-sheet'
 import { model } from './model-view.fixtures'
 
-const RULE: BimRuleResult = {
+const RULE: BimSubjectReadings = {
   ruleId: 'oib2-fire-resistance-load-bearing',
-  richtlinie: 'OIB 2',
-  clause: '3',
-  titleDe: 'Tragende Bauteile — Feuerwiderstand',
-  thresholdDe: 'Feuerwiderstand nach Gebäudeklasse',
-  applicable: true,
-  passed: 0,
-  failed: 0,
-  undecidable: 1,
-  failures: [],
+  titleDe: 'Tragende Bauteile: Feuerwiderstand',
+  read: 0,
+  unread: 1,
+  readings: [],
   unknowns: [],
   truncated: false,
   missing: [],
@@ -91,8 +86,8 @@ describe('ModelAdvancedSheet — signed rules', () => {
     render(sheet())
 
     expect(await screen.findByText(/confirmations recorded for this project could not be read/)).toBeInTheDocument()
-    expect(await screen.findByText(RULE.titleDe)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Confirm manually' })).not.toBeInTheDocument()
+    expect(await screen.findByText('Tragende Bauteile')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirm as met yourself' })).not.toBeInTheDocument()
 
     served.signOffs = () => answer({ confirmations: [SIGNED] })
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))

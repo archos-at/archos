@@ -231,6 +231,14 @@ describe.skipIf(!url)('a project’s Offene Punkte against live Postgres', () =>
     ])
   })
 
+  it('narrows to the marks set on a view of a model', async () => {
+    const [onView] = await insert(ids.b, [mark({ body: 'Sturz fehlt', anchor: 'view' })])
+    expect(label((await read({ anchor: 'view' })).records)).toEqual(['B-Schnitt.pdf#3'])
+    expect(label((await read({ anchor: 'view', reader: memberReader(`${READER}_third`), hiddenFolderIds: [] })).records)).toEqual(['B-Schnitt.pdf#3'])
+    expect((await read({ anchor: 'view' }, OTHER_ORG)).records).toEqual([])
+    await inOrg(() => db.execute(sql`delete from document_annotations where id = ${onView.id}::uuid`))
+  })
+
   it('counts exactly what the list shows, for each reader', async () => {
     const count = (overrides: Partial<Parameters<typeof projects.countProjectAnnotations>[2]> = {}, organizationId = ORG) =>
       projects.countProjectAnnotations(organizationId, [projectShelf(ids.project)], {

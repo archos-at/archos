@@ -13,6 +13,7 @@ vi.mock('@/lib/projects/memory-service', () => ({
   resolveProjectOrganization: vi.fn(),
 }))
 
+vi.mock('@/lib/project-decisions/prompt-block', () => ({ buildDecisionLogBlock: vi.fn(async () => null) }))
 vi.mock('@/lib/documents/review-decisions', () => ({ buildReviewDecisionsBlock: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', () => ({
   ANY_MEMBER: { levels: {}, seesEverything: false },
@@ -31,8 +32,7 @@ vi.mock('@/lib/conversations/restricted-use', () => ({
 }))
 vi.mock('@/lib/projects/proposal-decisions', () => ({
   buildProposalDecisionsBlock: vi.fn(async () => null),
-  composeMemoryContext: (digest: string | null, decisions: string | null, reviewDecisions: string | null = null) =>
-    [digest, decisions, reviewDecisions].filter(Boolean).join('\n\n') || null,
+  composeMemoryContext: (...blocks: readonly (string | null)[]) => blocks.filter(Boolean).join('\n\n') || null,
 }))
 
 import { buildMemoryDigests, resolveProjectOrganization } from '@/lib/projects/memory-service'

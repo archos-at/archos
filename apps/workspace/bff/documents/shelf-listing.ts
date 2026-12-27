@@ -4,6 +4,8 @@ import { listAssignmentsWithoutAccessCheck, type AssignedPerson } from '@/lib/as
 import { tallyLiveMarks } from '@/lib/annotations/repository'
 import type { MarkTally } from '@/lib/annotations/types'
 import { encodeDocumentLevelCursor } from './list-cursor'
+import type { ModelCopy } from './model-copy'
+import { withModelFacts } from './model-facts'
 import { reconcileDocumentStatuses, type DocumentMetadata } from './reconcile-status'
 import type { RevisionLinks } from './revision-links'
 import { loadRevisionLinks } from './revision-links-loader'
@@ -32,6 +34,7 @@ export type ListedDocument = Omit<
     sourceDeletedAt?: string | null
     arrivedNameIndex?: ArrivedNameIndex | null
     marks?: MarkTally | null
+    modelCopy?: ModelCopy | null
     quarantine: QuarantineVerdict | null
   }
 
@@ -47,7 +50,8 @@ export async function toListedDocuments(
   rows: DocumentListRow[],
   reader: ListingReader,
 ): Promise<ListedDocument[]> {
-  const reconciled = keepReadable(await reconcileDocumentStatuses(rows, session.organizationId, 'read'), reader)
+  const readable = keepReadable(await reconcileDocumentStatuses(rows, session.organizationId, 'read'), reader)
+  const reconciled = await withModelFacts(session.organizationId, readable)
 
   const [revision, marks] = await Promise.all([
     loadRevisionLinks(session, reconciled, reader),

@@ -223,14 +223,12 @@ export const projects: typeof en.projects = {
         edit: 'Im Briefing ergänzen',
         suggested: 'Vorschlag aus den Unterlagen',
         accept: 'Übernehmen',
-        oibEdition: 'OIB-Richtlinien {edition}',
         labels: {
           federal_state: 'Bundesland',
           building_class: 'Gebäudeklasse',
           construction_method: 'Bauweise',
           uses: 'Nutzungen',
           work_type: 'Art des Vorhabens',
-          oibEdition: 'OIB-Ausgabe',
         },
       },
       extract: {
@@ -341,6 +339,8 @@ export const projects: typeof en.projects = {
     address: {
       searching: 'Suche läuft…',
       suggestions: 'Adressvorschläge',
+      nothing: 'Keine passende Adresse gefunden.',
+      unreachable: 'Das Adressregister ist gerade nicht erreichbar.',
       keepTyped: 'Oder einfach so lassen: {productName} übernimmt die Adresse, wie Sie sie tippen.',
       attribution: '© OpenStreetMap-Mitwirkende',
       checked: 'Im Adressregister geprüft',

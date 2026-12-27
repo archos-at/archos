@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
+from knowledge_layer.searched_text import searched_text
 from knowledge_layer.vector_store import Physical
 from knowledge_layer.vector_store import coerce_field
 from knowledge_layer.vector_store import folder_ancestors
@@ -65,7 +66,7 @@ def build_payload(scope: str, record: ChunkRecord, document: Mapping[str, Any] |
         "folder_ancestors": folder_ancestors(folder),
         schema.SCOPE_FIELD: scope,
         schema.TEXT_FIELD: record.text,
-        schema.TEXT_STEM_FIELD: record.text,
+        schema.TEXT_STEM_FIELD: searched_text(record.text),
         schema.CHUNK_ID_FIELD: record.chunk_id,
         schema.READING_ORDER_FIELD: reading_order(payload.get("page_label")),
         schema.PARAGRAPH_FIELD: _paragraph_refs(record.text),
@@ -94,7 +95,7 @@ def _point(
 ) -> models.PointStruct:
     vector: dict[str, Any] = {schema.DENSE: record.embedding}
     if record.text.strip():
-        vector[schema.LEXICAL] = store_module.bm25(record.text, length)
+        vector[schema.LEXICAL] = store_module.bm25(searched_text(record.text), length)
     return models.PointStruct(
         id=_point_id(record.chunk_id), vector=vector, payload=build_payload(scope, record, document)
     )

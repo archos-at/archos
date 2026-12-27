@@ -8,11 +8,12 @@ import { documentFileUrl, documentViewUrl } from '@/lib/documents/urls'
 import { isOptimizerEligible } from '@/lib/images/optimizable'
 import { cn } from '@/lib/utils'
 import { LazyHtmlView as HtmlView } from '@/features/html-views/lazy'
-import { PdfDocumentView } from '@/features/knowledge'
+import { PageAhead, PdfDocumentView } from '@/features/knowledge'
 import { BcfFileActions } from '@/features/bim'
 import { PageDocument, type PageDiscussion } from '../../pages'
 import { EVIDENCE_INK } from '@/shared/cards/look'
 import { isBcfFilename } from '@/lib/bim/types'
+import { isDrawingOriginal, isFiledUnread } from '@/shared/config/project-formats'
 import type { RoomView } from '@/lib/document-rooms/wire'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
@@ -23,6 +24,8 @@ import { PlanRail } from './plan-rail'
 import { useSheetMenuHost } from './use-sheet-menu-host'
 import { DeskMenu, type DeskSpot } from './desk-menu'
 import { ChangeMarks, markPins } from './change-marks'
+import { PlanComparisonLayer, PlanComparisonLine, PlanComparisonSteps } from './plan-comparison'
+import { receiveSheet, useIsSheetInTheAir, useIsSheetOnItsWay } from '../../sheet-flight'
 import { IndexChip } from './index-chip'
 import { FileNameIndexNote } from '@/features/documents/file-name-index-note'
 import { indexCodeOf } from '../file-list-columns'
@@ -53,6 +56,8 @@ export function ViewPlan({ state, meeting, fileMenu }: { state: DocumentViewStat
   const isModel = surface.kind === 'model'
   const fillsWell = isModel || pagesInWell
   const [well, setWell] = useState<HTMLDivElement | null>(null)
+  const awaitsSheet = useIsSheetOnItsWay(state.file.id)
+  const hasLifted = useIsSheetInTheAir(state.file.id)
   const holdWell = useCallback(
     (node: HTMLDivElement | null) => {
       wellRef(node)
@@ -64,15 +69,19 @@ export function ViewPlan({ state, meeting, fileMenu }: { state: DocumentViewStat
     <div
       ref={holdWell}
       data-testid="file-preview-well"
+      data-sheet-stage={state.file.id}
       tabIndex={0}
       className={cn(
+        hasLifted && '[&_[data-page-keys]]:opacity-0',
+        (awaitsSheet || hasLifted) && '[&_[data-page-ahead]]:invisible',
+        hasLifted && !awaitsSheet && '[&_[data-page-keys]]:duration-quick [&_[data-page-keys]]:transition-opacity [&_[data-page-keys]]:ease-out',
         'bg-desk focus-visible:ring-ring/60 relative flex min-h-0 min-w-0 flex-1 justify-center focus-visible:ring-2 focus-visible:ring-inset',
         fillsWell
           ? 'overflow-hidden'
           : 'overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] [&>*]:my-auto',
       )}
     >
-      {isModel ? (
+      {awaitsSheet && isLoading ? null : isModel ? (
         <ModelView model={state.model} narrow={state.layout.width === 'narrow'} />
       ) : (
         <PlanContent
@@ -132,8 +141,8 @@ function PlanContent({
   }
   if (state.opensAsPage) return <PlanPage state={state} well={well} />
   if (loading) {
-    const converting = surface.kind === 'pages' && surface.converted
-    return <PageMock skeleton caption={converting ? t('preview.renditionPending') : undefined} />
+    if (surface.kind === 'pages' && !surface.converted) return <PageAhead bleed={state.layout.device === 'phone'} />
+    return <PageMock skeleton caption={surface.kind === 'pages' ? t('preview.renditionPending') : undefined} />
   }
   if (previewText) return <PlanText state={state} fileMenu={fileMenu} />
   if (shown) return state.pagesInWell ? <PlanPages state={state} meeting={meeting} well={well} fileMenu={fileMenu} /> : <PlanPicture state={state} />
@@ -196,9 +205,10 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
     meetingBlock: meeting.cardBlock,
     frame: state.frame,
     answer: state.answer,
-    quiet: state.answer !== null || changes.selected !== null,
+    quiet: state.answer !== null || state.comparison !== null || changes.selected !== null,
     menu: useSheetMenuHost(state, fileMenu),
   }
+  const compared = useMemo(() => ({ id: file.id, filename: file.filename }), [file.id, file.filename])
   const [desk, setDesk] = useState<DeskSpot | null>(null)
   const interactive = state.reviewEnabled && review.load === 'ready'
   const measuring = holds(fileView.state, 'measure')
@@ -214,6 +224,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
   const wide = state.layout.width === 'wide'
   const narrow = state.layout.width === 'narrow'
   const wordsShown = !meeting.bar && offersWords(state.planTools)
+  const stepsThroughChanges = state.comparison !== null && state.layout.device === 'phone'
   const scaleTool = state.planTools.has('measure') ? fileView : null
   const checkScale = scaleCheck(calibration, scaleTool)
   const cardSheet = interactive && !wide && Boolean(review.draft || review.selectedId) && !marks.covered
@@ -235,7 +246,8 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
     idle: sentTo === null && !viewerTarget && !plan.focus && !rooms.focus,
     look: plan.look,
   })
-  if (!state.wellSeen) return <PageMock skeleton />
+  const awaitsSheet = useIsSheetOnItsWay(file.id)
+  if (!state.wellSeen) return awaitsSheet ? <></> : <PageAhead bleed={state.layout.device === 'phone'} />
   return (
     <ReviewStageContext.Provider value={stage}>
       <PdfDocumentView
@@ -251,7 +263,8 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         highlightColor={viewerTarget?.regions?.length ? CITED_PLACE_TINT : undefined}
         focus={rooms.focus ?? plan.focus}
         onViewport={(viewport) => state.reportPage(viewport.page)}
-        onPainted={(paint) =>
+        onPainted={(paint) => {
+          receiveSheet(file.id)
           capturePosthog('document_page_painted', {
             ...paint,
             document_id: file.id,
@@ -259,7 +272,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
             placement: state.layout.placement,
             device: state.layout.device,
           })
-        }
+        }}
         onFindSimilar={state.findSimilar}
         onLoadError={state.handlePdfFailed}
         bleed={state.layout.device === 'phone'}
@@ -267,14 +280,18 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
           interactive
             ? (page) => (
                 <>
-                  <ChangeMarks
-                    page={page}
-                    changes={changes}
-                    revision={revisionFacts}
-                    pins={pins}
-                    touch={state.layout.device !== 'pointer'}
-                    inert={!looking(fileView.state)}
-                  />
+                  {state.comparison?.page === page ? (
+                    <PlanComparisonLayer page={page} comparison={state.comparison} newer={compared} isNamedElsewhere={stepsThroughChanges} inert={!looking(fileView.state)} />
+                  ) : (
+                    <ChangeMarks
+                      page={page}
+                      changes={changes}
+                      revision={revisionFacts}
+                      pins={pins}
+                      touch={state.layout.device !== 'pointer'}
+                      inert={!looking(fileView.state)}
+                    />
+                  )}
                   <PlanPageLayer page={page} calibration={calibration} {...marks} />
                   <PlanRoomsLayer page={page} rooms={rooms} tape={review.tape} active={looking(fileView.state)} cardBeside={wide} checkScale={checkScale} />
                 </>
@@ -297,8 +314,9 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         }
         stageOverlay={
           <>
+            {stepsThroughChanges && state.comparison && !awaitsSheet && <PlanComparisonSteps comparison={state.comparison} />}
             {state.answer && interactive && <PlaceOffView answer={state.answer} />}
-            {wordsShown && <PlanRail state={state} footPx={wide ? 0 : coveredFoot} />}
+            {wordsShown && !stepsThroughChanges && <PlanRail state={state} footPx={wide ? 0 : coveredFoot} />}
             {desk && marks.menu && <DeskMenu at={desk} state={state} host={marks.menu} onClose={() => setDesk(null)} />}
           </>
         }
@@ -312,6 +330,8 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
             <PlanMeasure review={review} page={viewPage} calibration={calibration} lead={<ScaleSuggestion doubt={rooms.doubtOn(viewPage)} />} />
           ) : asking ? (
             <LinkQuestionLine state={state.linkQuestion} file={file} onOpenDocument={state.onOpenDocument} />
+          ) : state.comparison && !awaitsSheet ? (
+            <PlanComparisonLine comparison={state.comparison} narrow={narrow} />
           ) : (
             <RoomsScaleLine
               rooms={rooms}
@@ -323,7 +343,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         }
         coveredFootPx={wide ? 0 : coveredFoot}
         sheetIsAboutFocus={!cardSheet}
-        className="evidence-plan size-full"
+        className={cn('evidence-plan size-full', stepsThroughChanges && '[&_[data-controls-dock]]:invisible')}
       />
       {interactive && <PlanCardSheet {...marks} />}
       {interactive && !wide && <PlanRoomSheet rooms={rooms} checkScale={checkScale} />}
@@ -358,7 +378,9 @@ function PlanUnavailable({ state }: { state: DocumentViewState }): JSX.Element {
         ? isHeld
           ? t('preview.heldNoPreview')
           : t('preview.loadFailed')
-        : t('preview.noInlinePreview')
+        : isFiledUnread(state.file.filename)
+          ? t(isDrawingOriginal(state.file.filename) ? 'preview.filedUnreadDrawing' : 'preview.filedUnread')
+          : t('preview.noInlinePreview')
   let action: ReactNode = null
   if (previewGone) {
     action = (

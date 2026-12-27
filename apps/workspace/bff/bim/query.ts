@@ -13,10 +13,10 @@ import {
   listBimPropertyCatalog,
   type BimModelHeader,
 } from './repository'
-import { complianceRun, contextOfModel } from './compliance-run'
+import { complianceRun } from './compliance-run'
 import { compareModels } from './compare'
+import { notCarriedBy, notCarriedCaveat } from './not-carried'
 import { deriveProfileSuggestions } from './profile'
-import { diffBimCompliance } from './rules'
 import { buildQuantityTakeoff, buildRoomSchedule } from './schedule'
 import { healthCaveat } from './validate'
 import { buildBimElementPlan, buildBimPredicate } from './element-filter-sql'
@@ -76,7 +76,6 @@ export async function runBimQuery(
     'takeoff',
     'compare',
     'compliance',
-    'compliance-diff',
     'health',
     'profile',
     'properties',
@@ -88,7 +87,7 @@ export async function runBimQuery(
         `Jede Zahl aus dieser Abfrage bezieht sich auf den gespeicherten Teil, nicht auf das ganze Gebäude.`
       : null
 
-  const caveat = [capNote, healthNote].filter(Boolean).join(' ') || null
+  const caveat = [capNote, healthNote, notCarriedCaveat(notCarriedBy(model.summary?.header))].filter(Boolean).join(' ') || null
 
   const finish = (partial: Omit<BimQueryResult, 'summary'>): BimQueryResult => ({
     ...partial,
@@ -163,10 +162,7 @@ export async function runBimQuery(
     case 'compliance': {
       return finish({
         ...modelBase,
-        ...(await complianceRun(model, context.organizationId, {
-          buildingClass: request.buildingClass ?? null,
-          mainUse: request.mainUse ?? null,
-        })),
+        ...(await complianceRun(model, context.organizationId)),
       })
     }
 
@@ -183,34 +179,6 @@ export async function runBimQuery(
           quantity: request.quantity,
           byMaterial: request.byMaterial,
         }),
-      })
-    }
-
-    case 'compliance-diff': {
-      if (!request.baseModelId) {
-        throw new BimModelNotReadyError('failed', 'compliance-diff requires a base model')
-      }
-      const base = await findBimModelById(request.baseModelId, context.organizationId, internalRead('reloaded'))
-      if (!base || base.status !== 'ready') {
-        throw new BimModelNotReadyError(base?.status ?? 'failed', 'Base model is not ready')
-      }
-      const facts = {
-        buildingClass: request.buildingClass ?? null,
-        mainUse: request.mainUse ?? null,
-      }
-      const siteContext = await contextOfModel(model, context.organizationId)
-      const [before, after] = await Promise.all([
-        complianceRun(base, context.organizationId, facts, siteContext),
-        complianceRun(model, context.organizationId, facts, siteContext),
-      ])
-      return finish({
-        ...modelBase,
-        compliance: after.compliance,
-        complianceSummary: after.complianceSummary,
-        complianceShoppingList: after.complianceShoppingList,
-        complianceChanges: diffBimCompliance(before.compliance, after.compliance),
-        comparedWith: base.filename,
-        truncated: before.truncated || after.truncated,
       })
     }
 
@@ -271,11 +239,7 @@ export async function runBimQuery(
 }
 
 export {
-  BIM_MAIN_USE,
   bimQuerySchema,
-  canonicalBimMainUse,
-  renameLegacyBimFactNames,
-  type BimMainUse,
   type BimQuery,
 } from './query-schema'
 export type { BimQueryResult } from './query-result'

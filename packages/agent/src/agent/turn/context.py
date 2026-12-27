@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import functools
 import logging
 import uuid
 from dataclasses import dataclass
@@ -48,8 +49,10 @@ class TurnContext:
     project_memory: str | None = None
     office_memory: str | None = None
     recalled_memory: str | None = None
+    decision_log: str | None = None
     proposal_decisions: str | None = None
     review_decisions: str | None = None
+    conversation_run: str | None = None
     folder_descriptions: str | None = None
     office_folder_descriptions: str | None = None
     office_standards: str | None = None
@@ -136,11 +139,12 @@ async def _live_memory_digest(request: RequestContext, query_text: str) -> LiveM
         return None
 
 
-async def _bff_context_blocks(request: RequestContext, query_text: str) -> ContextBlocks:
+async def _bff_context_blocks(request: RequestContext, query_text: str, asked_on_computer: str | None) -> ContextBlocks:
+    fetch = functools.partial(fetch_turn_context, request, query=query_text, asked_on_computer=asked_on_computer)
     if not signed_restricted_collections(request):
-        return await asyncio.to_thread(fetch_turn_context, request, query=query_text)
+        return await asyncio.to_thread(fetch)
     blocks, live_digest = await asyncio.gather(
-        asyncio.to_thread(fetch_turn_context, request, query=query_text),
+        asyncio.to_thread(fetch),
         _live_memory_digest(request, query_text),
     )
     if live_digest is None:
@@ -151,10 +155,10 @@ async def _bff_context_blocks(request: RequestContext, query_text: str) -> Conte
     return replace(blocks, project_memory=notes, recalled_memory=recalled)
 
 
-async def _context_blocks(request: RequestContext, query_text: str) -> ContextBlocks:
+async def _context_blocks(request: RequestContext, query_text: str, asked_on_computer: str | None) -> ContextBlocks:
     if request.context_transport != "bff":
         return ContextBlocks(None, None, None)
-    return await _bff_context_blocks(request, query_text)
+    return await _bff_context_blocks(request, query_text, asked_on_computer)
 
 
 async def _turn_flags(request: RequestContext, resolve_stages: bool) -> TurnFlags:
@@ -180,8 +184,10 @@ async def _platform_lessons(conversation_id: str | None) -> LessonsResolution:
 
 _UNAVAILABLE_VALUES: dict[str, tuple[str, ...]] = {
     "personalMemory": ("personal_memory",),
+    "decisionLog": ("decision_log",),
     "proposalDecisions": ("proposal_decisions",),
     "reviewDecisions": ("review_decisions",),
+    "conversationRun": ("conversation_run",),
     "folderDescriptions": ("folder_descriptions", "office_folder_descriptions"),
     "baseKnowledge": ("office_standards",),
 }
@@ -218,36 +224,43 @@ def _record_context_facts(blocks: ContextBlocks) -> None:
     )
 
 
+def _context_parts(blocks: ContextBlocks) -> ContextParts:
+    return ContextParts(
+        notes=blocks.project_memory,
+        decision_log=blocks.decision_log,
+        proposal_decisions=blocks.proposal_decisions,
+        review_decisions=blocks.review_decisions,
+        folder_descriptions=blocks.folder_descriptions,
+        office_folder_descriptions=blocks.office_folder_descriptions,
+    )
+
+
 async def _load_turn_context(
     request: RequestContext,
     *,
     conversation_id: str | None,
     query_text: str,
     resolve_stages: bool,
+    asked_on_computer: str | None = None,
 ) -> TurnContext:
     lessons, blocks, turn_flags = await asyncio.gather(
         _platform_lessons(conversation_id),
-        _context_blocks(request, query_text),
+        _context_blocks(request, query_text, asked_on_computer),
         _turn_flags(request, resolve_stages),
     )
     record_lessons(lessons.arm, lessons.lesson_ids)
     _record_context_facts(blocks)
     if blocks.drew_on_other_projects and (cross := current_cross_project_turn()) is not None:
         cross.drew_on_others = True
-    memory = ContextParts(
-        notes=blocks.project_memory,
-        proposal_decisions=blocks.proposal_decisions,
-        review_decisions=blocks.review_decisions,
-        folder_descriptions=blocks.folder_descriptions,
-        office_folder_descriptions=blocks.office_folder_descriptions,
-    )
     return TurnContext(
         project_context=blocks.project_context,
         project_memory=blocks.standing_memory,
         office_memory=blocks.office_memory,
         recalled_memory=blocks.recalled_memory,
+        decision_log=blocks.decision_log,
         proposal_decisions=blocks.proposal_decisions,
         review_decisions=blocks.review_decisions,
+        conversation_run=blocks.conversation_run,
         folder_descriptions=blocks.folder_descriptions,
         office_folder_descriptions=blocks.office_folder_descriptions,
         office_standards=blocks.base_knowledge,
@@ -268,7 +281,7 @@ async def _load_turn_context(
             organization_id=request.organization_id,
             project_id=request.project_id,
             user_id=request.user_id,
-            memory_digest=memory.memory(),
+            memory_digest=_context_parts(blocks).memory(),
             federal_state=request.federal_state,
             enabled_stages=turn_flags.enabled_stages,
             personal_memory=blocks.personal_memory,
@@ -284,10 +297,15 @@ async def load_turn_context(
     conversation_id: str | None,
     query_text: str,
     resolve_stages: bool,
+    asked_on_computer: str | None = None,
 ) -> TurnContext:
     try:
         return await _load_turn_context(
-            request, conversation_id=conversation_id, query_text=query_text, resolve_stages=resolve_stages
+            request,
+            conversation_id=conversation_id,
+            query_text=query_text,
+            resolve_stages=resolve_stages,
+            asked_on_computer=asked_on_computer,
         )
     except Exception:  # noqa: BLE001 - only legacy requests can answer without context
         if request.context_transport == "bff":

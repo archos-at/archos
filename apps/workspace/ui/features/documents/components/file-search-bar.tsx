@@ -49,7 +49,7 @@ export function FileSearchField({
         clearLabel={resetLabel}
         size={size}
         onKeyDown={(event) => {
-          if (event.key !== 'Escape' || value === '') return
+          if (event.key !== 'Escape' || event.defaultPrevented || value === '') return
           event.preventDefault()
           event.stopPropagation()
           onClear()

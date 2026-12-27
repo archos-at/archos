@@ -220,14 +220,12 @@ export const projects = {
         edit: 'Add in the brief',
         suggested: 'Suggestion from the documents',
         accept: 'Accept',
-        oibEdition: 'OIB guidelines {edition}',
         labels: {
           federal_state: 'Federal state',
           building_class: 'Building class',
           construction_method: 'Construction',
           uses: 'Uses',
           work_type: 'Kind of work',
-          oibEdition: 'OIB edition',
         },
       },
       extract: {
@@ -335,6 +333,8 @@ export const projects = {
     address: {
       searching: 'Searching…',
       suggestions: 'Address suggestions',
+      nothing: 'No matching address found.',
+      unreachable: 'The address register cannot be reached right now.',
       keepTyped: 'Or leave it as it is: {productName} takes the address as you type it.',
       attribution: '© OpenStreetMap contributors',
       checked: 'Checked in the address register',

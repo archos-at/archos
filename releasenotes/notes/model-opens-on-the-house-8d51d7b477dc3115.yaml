@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-23
+improvements:
+  - >
+    A model with a large plot now opens on the house instead of the land around it. The first press on "3D" shows the
+    whole building, and "All storeys" lifts the cut.

@@ -84,6 +84,7 @@ class _Store:
         fake = SimpleNamespace(
             scroll=lambda scope, flt, *extra: self.scanned.append({"extra": extra}) or iter(records),
             text_index_sound=lambda scope: self.indexed,
+            has_index=lambda scope, field: self.indexed,
         )
         original = retrieval.get_store
         retrieval.get_store = lambda *a, **k: fake
@@ -332,7 +333,7 @@ class TestCostlyPatterns:
                 read.append(n)
                 yield SimpleNamespace(id=str(n), payload={"text": "Brandschutz", "chunk_id": str(n)})
 
-        fake = SimpleNamespace(scroll=scroll, text_index_sound=lambda scope: True)
+        fake = SimpleNamespace(scroll=scroll, text_index_sound=lambda scope: True, has_index=lambda scope, field: True)
         monkeypatch.setattr(retrieval, "get_store", lambda *a, **k: fake)
 
         with pytest.raises(PatternTooCostly) as stopped:
@@ -371,7 +372,9 @@ class TestCostlyPatterns:
     def test_the_scan_is_narrowed_by_the_words_when_the_index_is_sound(self, monkeypatch):
         seen = []
         fake = SimpleNamespace(
-            scroll=lambda scope, flt, *extra: seen.extend(extra) or iter([]), text_index_sound=lambda scope: True
+            scroll=lambda scope, flt, *extra: seen.extend(extra) or iter([]),
+            text_index_sound=lambda scope: True,
+            has_index=lambda scope, field: True,
         )
         monkeypatch.setattr(retrieval, "get_store", lambda *a, **k: fake)
         retrieval.find_text("proj_1", r"\bFluchtweg \d+", None, 5, user_regex=True, office_id="org_test")

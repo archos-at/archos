@@ -16,7 +16,7 @@ const RULES: [RegExp, string][] = [
 
 export const bindWords = (text: string): string => RULES.reduce((out, [pattern, to]) => out.replace(pattern, to), text)
 
-const BOUND = new Set(['p', 'td'])
+const BOUND = new Set(['p', 'td', 'th', 'h1', 'h2', 'h3', 'h4'])
 const KEEP = new Set(['code', 'pre', 'ul', 'ol', 'a', 'button', 'svg', 'math'])
 
 const bindIn = (node: Element | Root, inProse: boolean): void => {

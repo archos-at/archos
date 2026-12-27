@@ -19,7 +19,6 @@ export const runs = {
     waiting: 'answer below in the thread',
     doneFiled: 'report filed in Project › Reports',
     doneInline: 'the report is here in the thread',
-    doneAbove: 'the report is above',
     failed: 'Failed: {reason}',
     cancelled: 'stopped at your request',
     interrupted: 'report written from what was there',
@@ -67,6 +66,10 @@ export const runs = {
     acceptedAnon: 'Accepted',
     rejected: 'Sent back: {reason}',
     rejectedAnon: 'Sent back',
+  },
+  chat: {
+    runOf: 'Run of {when}',
+    allRuns: 'All runs',
   },
   block: {
     aria: 'Task {title}: {status}',

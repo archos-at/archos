@@ -24,8 +24,7 @@ export const references: typeof en.references = {
   fields: {
     period: 'Zeitraum',
     bundesland: 'Bundesland',
-    oibEdition: 'OIB-Ausgabe',
-    oibEditionValue: 'OIB-Richtlinien {edition}',
+    filedOn: 'Eingereicht',
     sharedTraits: 'Gemeinsam',
     unconfirmed: 'aus den Unterlagen, unbestätigt',
   },

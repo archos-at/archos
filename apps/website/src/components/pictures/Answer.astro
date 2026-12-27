@@ -1,0 +1,15 @@
+---
+import type { PictureSource } from '../../lib/pictures';
+
+interface Props {
+  parts: readonly { text: string; sources: readonly number[] }[];
+  sources: readonly PictureSource[];
+}
+
+const { parts, sources } = Astro.props;
+const lastWord = (text: string) => text.lastIndexOf(' ') + 1;
+---
+
+{parts.map(({ text, sources: cited }) => (
+  <span class="word" data-part>{text.slice(0, lastWord(text))}<span class="app-end">{text.slice(lastWord(text))}{cited.map((index) => <button type="button" class="app-number" data-cites={index} data-shelf={sources[index].shelf} aria-label={`${index + 1}, ${sources[index].title}`}>{index + 1}</button>)}</span></span>
+))}

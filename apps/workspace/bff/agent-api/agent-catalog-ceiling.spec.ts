@@ -8,9 +8,9 @@ import { DOOR_OPERATIONS, MERGED_OPERATIONS } from './catalog'
 import { isOnDoor } from './exposure'
 import { AGENT_NOUNS, nounOf } from './agent-nouns'
 
-const AGENT_OPERATION_CEILING = 86
+const AGENT_OPERATION_CEILING = 88
 
-const PLATFORM_OPERATION_CEILING = 78
+const PLATFORM_OPERATION_CEILING = 79
 
 const VARIANTS_PER_OPERATION_CEILING = 13
 
