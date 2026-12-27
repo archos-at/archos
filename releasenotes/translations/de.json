@@ -1076,6 +1076,10 @@
     "de": "Eine Datei, die während einer Unterbrechung noch auf das Lesen wartete, wird jetzt danach gelesen, statt als fehlgeschlagen zu erscheinen."
   },
   {
+    "en": "A file the agent fetches for you, such as a plan as a PDF with its drawings or a room list as Excel, now arrives in the chat, where before the agent could say it was attached when it was not.",
+    "de": "Eine Datei, die der Agent für Sie abruft, etwa einen Plan als PDF mit Zeichnungen oder eine Raumliste als Excel-Datei, kommt jetzt im Chat an, statt dass der Agent wie bisher nur behauptet, sie sei angehängt, obwohl sie fehlt."
+  },
+  {
     "en": "A file the content check held back is now called „Zurückgehalten“ on its badge and in the upload summary, the same word the upload panel, the folder overview and the chat use.",
     "de": "Eine Datei, die bei der Inhaltsprüfung zurückgehalten wurde, heißt nun auf ihrem Badge und in der Upload-Zusammenfassung „Zurückgehalten“ – genau wie im Upload-Bereich, in der Ordnerübersicht und im Chat."
   },
