@@ -21,7 +21,8 @@ const OCTET_STREAM = 'application/octet-stream'
 
 export const RUN_FILES_IN_A_SCRIPT =
   'In a script-run script a call that answers a file or a picture writes it under /workspace and resolves with ' +
-  '`files: [{ path, name, mimeType, size }]` (read one with node:fs), a document’s file as stored.'
+  '`files: [{ path, name, mimeType, size }]` (read one with `readFile` of node:fs/promises), a document’s file as stored; a ' +
+  'picture is seen only when the script returns its `path`.'
 
 export interface RunFile {
   name: string
