@@ -7584,6 +7584,10 @@
     "de": "Öffnen Sie ARCHOS ohne Verbindung, weist ARCHOS Sie in Ihrer Sprache darauf hin und lädt die Seite automatisch, sobald die Verbindung wieder besteht, statt die Fehlerseite des Browsers anzuzeigen."
   },
   {
+    "en": "Opening ARCHOS after your session has ended now leads to the sign-in. In some browsers the page showed only the words \"Failed to fetch\".",
+    "de": "Wenn Sie ARCHOS nach Ablauf Ihrer Sitzung öffnen, gelangen Sie jetzt zum Login. In manchen Browsern wird auf der Seite lediglich „Failed to fetch“ angezeigt."
+  },
+  {
     "en": "Opening Eigenschaften from the selected component's pill now moves the keyboard into the panel, so Esc closes it straight away. Before, the focus fell to the page and Esc did nothing until the model was clicked again.",
     "de": "Beim Öffnen von Eigenschaften über die Pill der ausgewählten Komponente liegt der Tastaturfokus nun im Panel, sodass Esc es sofort schließt. Zuvor fiel der Fokus auf die Seite, und Esc bewirkte nichts, bis die Komponente erneut angeklickt wurde."
   },

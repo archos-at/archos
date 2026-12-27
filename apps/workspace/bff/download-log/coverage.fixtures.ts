@@ -26,6 +26,8 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   },
   'lib/documents/version-content.ts::readVersionContent': { logged: ['version'] },
   'lib/documents/version-content.ts::streamVersionFile': { logged: ['version'] },
+  'lib/plan-drawings/export.ts::exportPlanDrawings': { logged: ['download'] },
+  'lib/plan-drawings/export.ts::pagesOf': { exempt: 'a private helper of exportPlanDrawings, which records the download before the PDF leaves.' },
   'lib/pages/service.ts::readWikiPage': { logged: ['version'] },
   'lib/bim/model-service.ts::getModelSource': { logged: ['model'] },
   'lib/bim/model-service.ts::getModelShapePart': { logged: ['model'] },

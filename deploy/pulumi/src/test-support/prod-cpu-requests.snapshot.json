@@ -470,6 +470,16 @@
         "memory": "1Gi"
       }
     },
+    "a8ec29f049389bab": {
+      "limits": {
+        "cpu": "1",
+        "memory": "3Gi"
+      },
+      "requests": {
+        "cpu": "25m",
+        "memory": "512Mi"
+      }
+    },
     "43d8b3d91a2dcd6a": {
       "limits": {
         "cpu": "250m",

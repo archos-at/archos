@@ -1,7 +1,7 @@
 import 'server-only'
-import { and, eq, inArray, isNotNull, sql, type SQL } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { withTenant } from '@/lib/db/tenant-context'
+import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
 import { knowledgeRecords, knowledgeRulesetRevisions } from '@/lib/db/schema/knowledge-records'
 import { rulesetValuesSchema } from '../wire/ruleset'
 import type { RulesetPayloadSchema, RulesetPurpose } from '../wire/vocab'
@@ -58,26 +58,17 @@ export interface RulesetRead {
   unreadable: string[]
 }
 
-async function rulesetsInForce(organizationId: string, which: SQL | undefined): Promise<RulesetRead> {
-  const rows = await withTenant({ organizationId }, () =>
-    getDb()
-      .select({ body: knowledgeRulesetRevisions })
-      .from(knowledgeRecords)
-      .innerJoin(
-        knowledgeRulesetRevisions,
-        eq(knowledgeRulesetRevisions.revisionId, knowledgeRecords.headRevisionId)
-      )
-      .where(
-        and(
-          eq(knowledgeRecords.type, 'ruleset'),
-          isNotNull(knowledgeRecords.headRevisionId),
-          recordReadable('knowledge_records', organizationId),
-          which
-        )
-      )
-      .orderBy(knowledgeRecords.id)
-      .limit(MAX_RULESETS + 1)
-  )
+function selectInForce(readable: SQL | undefined, which: SQL | undefined) {
+  return getDb()
+    .select({ body: knowledgeRulesetRevisions })
+    .from(knowledgeRecords)
+    .innerJoin(knowledgeRulesetRevisions, eq(knowledgeRulesetRevisions.revisionId, knowledgeRecords.headRevisionId))
+    .where(and(eq(knowledgeRecords.type, 'ruleset'), isNotNull(knowledgeRecords.headRevisionId), readable, which))
+    .orderBy(knowledgeRecords.id)
+    .limit(MAX_RULESETS + 1)
+}
+
+function rulesetRead(rows: readonly { body: RulesetRow }[]): RulesetRead {
   const rulesets: StoredRuleset[] = []
   const unreadable: string[] = []
   for (const { body } of rows.slice(0, MAX_RULESETS)) {
@@ -86,6 +77,12 @@ async function rulesetsInForce(organizationId: string, which: SQL | undefined): 
     else unreadable.push(body.recordId)
   }
   return { rulesets, unreadable, truncated: rows.length > MAX_RULESETS }
+}
+
+async function rulesetsInForce(organizationId: string, which: SQL | undefined): Promise<RulesetRead> {
+  return rulesetRead(
+    await withTenant({ organizationId }, () => selectInForce(recordReadable('knowledge_records', organizationId), which))
+  )
 }
 
 export async function readRulesetsInForce(
@@ -104,4 +101,12 @@ export async function readRulesetsInForce(
 
 export async function readSetupRulesetsInForce(organizationId: string): Promise<RulesetRead> {
   return rulesetsInForce(organizationId, inArray(knowledgeRulesetRevisions.purpose, [...SETUP_PURPOSES]))
+}
+
+export async function readPlatformSetupRulesetsInForce(reason: string): Promise<RulesetRead> {
+  return rulesetRead(
+    await withPlatformAccess(reason, () =>
+      selectInForce(isNull(knowledgeRecords.organizationId), inArray(knowledgeRulesetRevisions.purpose, [...SETUP_PURPOSES]))
+    )
+  )
 }

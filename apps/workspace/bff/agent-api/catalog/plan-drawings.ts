@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { copyDrawingsRequestSchema, drawRequestSchema, listDrawingsQuerySchema } from '@/lib/plan-drawings/wire'
+import { copyDrawingsRequestSchema, drawingsPdfQuerySchema, drawRequestSchema, listDrawingsQuerySchema } from '@/lib/plan-drawings/wire'
 import type { AgentOperation } from '../operation'
 
 const documentParams = z.object({ id: z.string().describe('The document id.') })
@@ -18,6 +18,20 @@ export const planDrawingOperations = [
     params: documentParams,
     query: listDrawingsQuerySchema,
     load: () => import('@/app/api/documents/[id]/drawings/route'),
+  },
+  {
+    name: 'plan-drawing-pdf',
+    domain: 'review',
+    summary: 'Get a plan as a PDF with the drawings in it',
+    description:
+      'One version of a plan as a PDF with everything drawn on it written into its pages, `older` versions’ drawings faded and named. ' +
+      'The stored file stays as it is. An attached resource (base64 `blob`) up to 5 MiB. 422 `no-drawings` where nobody drew.',
+    method: 'GET',
+    path: '/api/documents/[id]/drawings/pdf',
+    params: documentParams,
+    query: drawingsPdfQuerySchema,
+    binaryResponse: ['application/pdf'],
+    load: () => import('@/app/api/documents/[id]/drawings/pdf/route'),
   },
   {
     name: 'plan-drawing-draw',
