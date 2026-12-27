@@ -114,7 +114,7 @@ impl World {
     }
 
     async fn outdated(&self, most: i64) -> Fallible<Vec<Document>> {
-        Ok(self.db.lease_outdated_cuts(most, LEASE).await?)
+        Ok(self.db.lease_outdated_cuts(most, LEASE, &[]).await?)
     }
 
     async fn lapse(&self, id: DocumentId) -> Fallible<()> {

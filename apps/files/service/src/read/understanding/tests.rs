@@ -4,7 +4,7 @@ use super::model::Models;
 use super::{Limits, Pictures, Understander, Versions, calls, describe, document, look, transcribe};
 use crate::domain::{DocumentId, FileId, Org};
 use crate::observe::{self, FileRead, MOST_EVENTS, SCORES_PATH, SPANS_PATH, Sink, Tracer};
-use crate::outside::provider::{AskError, AtOnce, Call, Endpoint, Failed, Observation, Placement, Provider, Routing, Secret, Step, Unusable};
+use crate::outside::provider::{AskError, AtOnce, Call, Endpoint, Failed, KeyOwner, Observation, Placement, Provider, Routing, Secret, Step, Unusable};
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::header::{AUTHORIZATION, RETRY_AFTER};
@@ -151,7 +151,7 @@ fn endpoint(base: &str, path: &str, model: &str) -> Endpoint {
         model: model.to_owned(),
         key: Secret::from(STAND_IN_KEY),
         routing: Routing::ZeroRetention,
-        own_key: false,
+        key_owner: KeyOwner::Deployment,
         preferred_providers: Vec::new(),
         timeout: Duration::from_secs(5),
     }

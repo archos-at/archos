@@ -13,7 +13,8 @@ use crate::outside::guard::allowance::{self, Allowances};
 use crate::outside::guard::breaker::{Breakers, Dependency};
 use crate::outside::guard::spend;
 use crate::outside::index::{Collection, Index};
-use crate::outside::office_key::OfficeKeys;
+use crate::outside::office_key::{ModelKeys, OfficeKeys};
+use crate::outside::provider::KeyOwner;
 use crate::read::form::Forms;
 use crate::read::understanding::{Learned, Understander, Understanding, calls};
 use crate::storage::db::Db;
@@ -49,15 +50,29 @@ pub(crate) struct Office {
 const NEEDED_TO_READ: [Waiting; 5] =
     [Waiting::StoreUnreachable, Waiting::DatabaseUnreachable, Waiting::IndexUnreachable, Waiting::ProviderBusy, Waiting::ProviderRefusedPayment];
 
-pub(super) fn dependency(waiting: Waiting, own_key: Option<&Org>) -> Dependency {
-    let paid_by_the_office = matches!(waiting, Waiting::ProviderBusy | Waiting::ProviderRefusedPayment);
-    Dependency { waiting, own_key: own_key.filter(|_| paid_by_the_office).cloned() }
+impl Hands {
+    fn office_of(&self, document: &Document) -> Option<&Office> {
+        self.office.as_ref().filter(|_| Collection::of(document.scope.as_str()) == Collection::Office)
+    }
+
+    async fn keys_for(&self, document: &Document) -> Result<ModelKeys, Outcome> {
+        let Some(office) = self.office_of(document) else { return Ok(ModelKeys::default()) };
+        Box::pin(office.keys.of(&document.org)).await.map_err(|error| {
+            warn!(document = %document.id.0, %error, "the file waits, because it must not be read with another key than its office's");
+            Outcome::Later(Waiting::KeyUnreachable)
+        })
+    }
+
+    fn keyed(&self, keys: &ModelKeys) -> Self {
+        let understander = Understander { models: keys.reading(&self.understander.models), ..self.understander.clone() };
+        Self { embedder: self.embedder.keyed(keys), understander, ..self.clone() }
+    }
 }
 
 pub(crate) async fn run(document: &Document, hands: &Hands) -> Outcome {
-    let office = hands.office.as_ref().filter(|_| Collection::of(document.scope.as_str()) == Collection::Office);
+    let office = hands.office_of(document);
     let working = spend::booked(&hands.db, hands.books_usage, document, async {
-        match attempted(document, hands, office).await {
+        match attempted(document, hands).await {
             outcome @ (Outcome::Failed(_) | Outcome::Held(_)) => withdrawn(document, hands, outcome).await,
             Outcome::Later(waiting) if document.waited_too_long() => {
                 warn!(document = %document.id.0, waiting = ?waiting, "the document waited longer than any read may, and is given up");
@@ -89,7 +104,7 @@ async fn withdrawn(document: &Document, hands: &Hands, outcome: Outcome) -> Outc
     outcome
 }
 
-async fn attempted(document: &Document, hands: &Hands, office: Option<&Office>) -> Outcome {
+async fn attempted(document: &Document, hands: &Hands) -> Outcome {
     let stays = document.searchable() && document.shown.as_ref() == Some(&document.scope);
     if let Some(shown) = document.shown.as_ref().filter(|_| !stays)
         && let Err(error) = hands.index.remove(shown, document.id).await
@@ -102,11 +117,11 @@ async fn attempted(document: &Document, hands: &Hands, office: Option<&Office>) 
     if !document.searchable() {
         return Outcome::Kept;
     }
-    let index = dependency(Waiting::IndexUnreachable, None);
+    let index = Dependency::shared(Waiting::IndexUnreachable);
     let screened_alike = document.screened_with.as_ref().is_some_and(|with| with.0 == document.reading.0.screening);
     if screened_alike
         && !(document.fully_read() && document.shows_this_cut())
-        && let Some(outcome) = relabelled(document, hands).await
+        && let Some(outcome) = Box::pin(relabelled(document, hands)).await
     {
         return outcome;
     }
@@ -119,33 +134,30 @@ async fn attempted(document: &Document, hands: &Hands, office: Option<&Office>) 
                 recovered(hands, [&index]).await;
                 Outcome::Placed
             }
-            Err(error) => watched(hands, None, index_trouble(document, &error)),
+            Err(error) => watched(hands, KeyOwner::Deployment, &document.org, index_trouble(document, &error)),
         };
     }
     if allowance::spent().await {
         return Outcome::Later(Waiting::AllowanceSpent);
     }
-    let own = match office {
-        Some(office) => match office.keys.understander(&document.org, &hands.understander).await {
-            Ok(own) => own,
-            Err(error) => {
-                warn!(document = %document.id.0, %error, "the file waits, because it must not be read with another key than its office's");
-                return Outcome::Later(Waiting::KeyUnreachable);
-            }
-        },
-        None => None,
+    let keys = match hands.keys_for(document).await {
+        Ok(keys) => keys,
+        Err(outcome) => return outcome,
     };
-    let own_key = own.is_some().then_some(&document.org);
-    let keyed = own.map(|understander| Hands { understander, ..hands.clone() });
-    let hands = keyed.as_ref().unwrap_or(hands);
-    let needed = NEEDED_TO_READ.map(|waiting| dependency(waiting, own_key));
+    if let Some(error) = keys.own_refused {
+        warn!(document = %document.id.0, %error, "the file waits, because it must not be read with another key than its office's");
+        return Outcome::Later(Waiting::KeyUnreachable);
+    }
+    let owner = keys.reads_on();
+    let hands = &hands.keyed(&keys);
+    let needed = NEEDED_TO_READ.map(|waiting| Dependency::of_a_call(waiting, owner, &document.org));
     if let Some(waiting) = hands.breakers.first_open(&needed) {
         return Outcome::Later(waiting);
     }
     let trace = traced_read(document, hands);
     let mut observed = Vec::new();
-    let outcome = observe::traced(trace.clone(), Box::pin(read(document, hands, own_key, &mut observed))).await.unwrap_or_else(|stopped| stopped);
-    let outcome = watched(hands, own_key, outcome);
+    let outcome = observe::traced(trace.clone(), Box::pin(read(document, hands, &mut observed))).await.unwrap_or_else(|stopped| stopped);
+    let outcome = watched(hands, owner, &document.org, outcome);
     if matches!(outcome, Outcome::Searchable { .. }) {
         recovered(hands, &needed).await;
     }
@@ -167,12 +179,18 @@ async fn relabelled(document: &Document, hands: &Hands) -> Option<Outcome> {
     let same_collection = document.shown.as_ref().is_some_and(|shown| Collection::of(shown.as_str()) == Collection::of(document.scope.as_str()));
     let learned = document.learned.as_ref().filter(|_| document.read_before() && same_collection)?;
     let screened = document.screened.unwrap_or(Screened::Unchecked);
-    let needed = [Waiting::StoreUnreachable, Waiting::DatabaseUnreachable, Waiting::IndexUnreachable].map(|waiting| dependency(waiting, None));
+    let needed = [Waiting::StoreUnreachable, Waiting::DatabaseUnreachable, Waiting::IndexUnreachable].map(Dependency::shared);
     if let Some(waiting) = hands.breakers.first_open(&needed) {
         return Some(Outcome::Later(waiting));
     }
+    let keys = match hands.keys_for(document).await {
+        Ok(keys) => keys,
+        Err(outcome) => return Some(outcome),
+    };
+    let owner = keys.embeds_on();
+    let hands = &hands.keyed(&keys);
     let relabel = async {
-        let Opened { pages: read, count, capture, .. } = opened(document, hands, None).await?;
+        let Opened { pages: read, count, capture, .. } = opened(document, hands).await?;
         let kept = hands.db.pages_read(document.file).await.map_err(|error| database_trouble(document, &error))?;
         let Some(seen) = read.iter().map(|page| kept.iter().find(|known| known.page == page.number).cloned()).collect::<Option<Vec<_>>>() else {
             return Ok(None);
@@ -191,8 +209,8 @@ async fn relabelled(document: &Document, hands: &Hands) -> Option<Outcome> {
     };
     let trace = traced_read(document, hands);
     let outcome = match observe::traced(trace.clone(), relabel).await {
-        Ok(outcome) => outcome.map(|outcome| watched(hands, None, outcome)),
-        Err(stopped) => Some(watched(hands, None, stopped)),
+        Ok(outcome) => outcome.map(|outcome| watched(hands, owner, &document.org, outcome)),
+        Err(stopped) => Some(watched(hands, owner, &document.org, stopped)),
     };
     if matches!(outcome, Some(Outcome::Searchable { .. })) {
         recovered(hands, &needed).await;
@@ -209,8 +227,8 @@ fn traced_read(document: &Document, hands: &Hands) -> Option<observe::Trace> {
 
 pub(crate) async fn probe(hands: &Hands) {
     for dependency in hands.breakers.probes_due() {
-        let except = hands.breakers.waiting_on_their_own_key(&dependency);
-        match hands.db.probe(dependency.waiting, dependency.own_key.as_ref(), &except).await {
+        let except = hands.breakers.offices_waiting_alone(&dependency);
+        match hands.db.probe(dependency.waiting, dependency.office.as_ref(), &except).await {
             Ok(true) => info!(waiting = ?dependency.waiting, "one waiting document tries whether what it waits for answers again"),
             Ok(false) => {}
             Err(error) => warn!(%error, waiting = ?dependency.waiting, "no waiting document could be sent to try again"),
@@ -223,17 +241,17 @@ pub(super) async fn recovered<'a>(hands: &Hands, dependencies: impl IntoIterator
         if !hands.breakers.answered(dependency) {
             continue;
         }
-        let except = hands.breakers.waiting_on_their_own_key(dependency);
-        match hands.db.woken(dependency.waiting, dependency.own_key.as_ref(), &except).await {
+        let except = hands.breakers.offices_waiting_alone(dependency);
+        match hands.db.woken(dependency.waiting, dependency.office.as_ref(), &except).await {
             Ok(woken) => info!(waiting = ?dependency.waiting, woken, "what the documents waited for answers again, and they are read now"),
             Err(error) => warn!(%error, waiting = ?dependency.waiting, "the documents that waited are read when their own wait ends"),
         }
     }
 }
 
-fn watched(hands: &Hands, own_key: Option<&Org>, outcome: Outcome) -> Outcome {
+fn watched(hands: &Hands, owner: KeyOwner, org: &Org, outcome: Outcome) -> Outcome {
     if let Outcome::Later(waiting) = outcome {
-        hands.breakers.tripped(dependency(waiting, own_key));
+        hands.breakers.tripped(Dependency::of_a_call(waiting, owner, org));
     }
     outcome
 }
