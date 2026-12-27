@@ -1,0 +1,14 @@
+---
+# area: search
+# date: 2026-12-27
+improvements:
+  - >
+    The addresses ARCHOS checks a site against now renew themselves when the
+    official register publishes a new edition, so newly assigned addresses are
+    found without anyone importing them.
+operators:
+  - >
+    The CronJob address-register-refresh imports the newest published release
+    of every address register the released records name, each night at 03:30
+    UTC, and makes the first import on a new installation. The stack key
+    addressRegisterRefreshEnabled switches it off.

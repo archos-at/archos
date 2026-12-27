@@ -24,6 +24,14 @@ export const BASE_CORPUS_SYNC = "housekeeping-base-corpus";
 
 export const VECTOR_RECONCILE = "vector-reconcile";
 
+export const ADDRESS_REGISTER_REFRESH = "address-register-refresh";
+
+// The import of 2.5 million addresses peaked at 1.3 GB (measured 2026-12).
+const ADDRESS_REGISTER_REFRESH_RESOURCES = {
+  requests: { cpu: "100m", memory: "512Mi" },
+  limits: { cpu: "1", memory: "3Gi" },
+} as const;
+
 type HousekeepingSweep = {
   name: string;
   schedule: string;
@@ -120,6 +128,55 @@ function internalSweepJobSpec(
   };
 }
 
+function addressRegisterRefreshCronJob(
+  w: AppWiring,
+  cfg: DeployConfig,
+  secrets: AppSecrets,
+  dependsOn: pulumi.Resource[],
+): k8s.batch.v1.CronJob {
+  const name = ADDRESS_REGISTER_REFRESH;
+  return new k8s.batch.v1.CronJob(
+    name,
+    {
+      metadata: { name, namespace: w.namespace, labels: commonLabels(name) },
+      spec: {
+        schedule: cfg.addressRegisterRefresh.schedule,
+        concurrencyPolicy: "Forbid",
+        successfulJobsHistoryLimit: 3,
+        failedJobsHistoryLimit: 3,
+        jobTemplate: {
+          spec: {
+            backoffLimit: 1,
+            activeDeadlineSeconds: 7_200,
+            template: {
+              metadata: { labels: commonLabels(name) },
+              spec: {
+                enableServiceLinks: false,
+                imagePullSecrets: w.imagePullSecrets,
+                restartPolicy: "Never",
+                securityContext: { runAsNonRoot: true, runAsUser: UID.frontend, runAsGroup: UID.frontend },
+                ...onNodeGroup(cfg.nodeGroups.batch ?? cfg.nodeGroups.app),
+                containers: [
+                  {
+                    name,
+                    image: frontendImage(cfg),
+                    imagePullPolicy: appPullPolicy(cfg, frontendImage(cfg)),
+                    securityContext: hardenedContainerSecurityContext(),
+                    command: ["node", "dist-jobs/address-register-refresh.mjs"],
+                    env: [sref("APP_DATABASE_URL")],
+                    resources: scaledCpuRequest(ADDRESS_REGISTER_REFRESH_RESOURCES),
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    { provider: w.provider, dependsOn: [secrets.secret, ...dependsOn] },
+  );
+}
+
 const BASE_CORPUS_SWEEP = {
   name: BASE_CORPUS_SYNC,
   url: housekeepingUrl("base-corpus"),
@@ -158,6 +215,7 @@ export function installWorkers(
   vectorReconcile?: k8s.batch.v1.CronJob;
   housekeeping: k8s.batch.v1.CronJob[];
   baseCorpusSync: k8s.batch.v1.CronJob;
+  addressRegisterRefresh?: k8s.batch.v1.CronJob;
 } {
   const workerResources = LIGHT_WORKER_RESOURCES;
   const shutdown = gracefulShutdown(ROLLOUT.lightWorker);
@@ -244,5 +302,9 @@ export function installWorkers(
     baseCorpusSync,
   ];
 
-  return { purger, storageAlerts, vectorReconcile, housekeeping, baseCorpusSync };
+  const addressRegisterRefresh = cfg.addressRegisterRefresh.enabled
+    ? addressRegisterRefreshCronJob(w, cfg, secrets, dependsOn)
+    : undefined;
+
+  return { purger, storageAlerts, vectorReconcile, housekeeping, baseCorpusSync, addressRegisterRefresh };
 }

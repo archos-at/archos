@@ -25,6 +25,7 @@ const BRAND_FONTS = join(repoRoot, "packages", "document-design", "default", "fo
 
 let web: Container;
 let carry: Container;
+let refresh: Container;
 let knowledgeReleasesDir = "";
 
 pulumi.runtime.setMocks(
@@ -33,6 +34,9 @@ pulumi.runtime.setMocks(
       if (args.type === "kubernetes:apps/v1:Deployment" && args.name === "web") web = args.inputs.spec.template.spec.containers[0];
       if (args.type === "kubernetes:batch/v1:Job" && args.name.startsWith("knowledge-carry-")) {
         carry = args.inputs.spec.template.spec.containers[0];
+      }
+      if (args.type === "kubernetes:batch/v1:CronJob" && args.name === "address-register-refresh") {
+        refresh = args.inputs.spec.jobTemplate.spec.template.spec.containers[0];
       }
       return { id: `${args.name}-id`, state: { ...args.inputs, metadata: args.inputs.metadata ?? { name: args.name } } };
     },
@@ -109,6 +113,7 @@ describe("the images the deploy runs", () => {
     const { loadConfig } = await import("../config");
     const { buildSecrets } = await import("./config");
     const { installWeb } = await import("./web");
+    const { installWorkers } = await import("./workers");
     const { runKnowledgeCarry, KNOWLEDGE_RELEASES_DIR } = await import("./knowledge-carry-job");
     knowledgeReleasesDir = KNOWLEDGE_RELEASES_DIR;
     const cfg = loadConfig();
@@ -125,8 +130,10 @@ describe("the images the deploy runs", () => {
       imagePullSecrets: [],
     };
     const installed = installWeb(cfg, provider, "grid", [], []);
-    const job = runKnowledgeCarry(wiring, cfg, buildSecrets(wiring), []);
-    await Promise.all([installed.deployment.id, job.id].map((id) => new Promise((done) => id.apply(done))));
+    const secrets = buildSecrets(wiring);
+    const job = runKnowledgeCarry(wiring, cfg, secrets, []);
+    const refreshJob = installWorkers(wiring, cfg, secrets, []).addressRegisterRefresh!;
+    await Promise.all([installed.deployment.id, job.id, refreshJob.id].map((id) => new Promise((done) => id.apply(done))));
   });
 
   describe("the website image, which the web Deployment starts as it is", () => {
@@ -156,14 +163,16 @@ describe("the images the deploy runs", () => {
     });
   });
 
-  describe("the workspace image, which the knowledge carry Job runs", () => {
+  describe("the workspace image, which the knowledge carry and address register Jobs run", () => {
     const runner = finalStage(join(WORKSPACE, "deploy", "Dockerfile"));
 
-    it("builds and copies the bundle the Job starts", () => {
-      const [node, entry] = carry.command ?? [];
-      expect(node).toBe("node");
-      expect(bundledNames(join(WORKSPACE, "scripts", "build-jobs-bundle.ts"))).toContain(basename(entry));
-      expect(copiesFromBuilder(runner)).toContain(`/app/${dirname(entry)} ./${dirname(entry)}`);
+    it("builds and copies the bundle each Job starts", () => {
+      for (const { command } of [carry, refresh]) {
+        const [node, entry] = command ?? [];
+        expect(node).toBe("node");
+        expect(bundledNames(join(WORKSPACE, "scripts", "build-jobs-bundle.ts"))).toContain(basename(entry));
+        expect(copiesFromBuilder(runner)).toContain(`/app/${dirname(entry)} ./${dirname(entry)}`);
+      }
     });
 
     it("copies the knowledge releases the Job carries to where the Job reads them", () => {

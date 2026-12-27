@@ -4,7 +4,7 @@ import { baseStackConfig } from "./src/test-support/stack-config";
 
 type Container = { env?: Array<{ name: string; value?: string }> };
 type PodSpec = { spec: { containers: Container[] } };
-type Manifest = { spec?: { concurrencyPolicy?: string; template?: PodSpec; jobTemplate?: { spec: { template: PodSpec } } } };
+type Manifest = { spec?: { schedule?: string; concurrencyPolicy?: string; template?: PodSpec; jobTemplate?: { spec: { template: PodSpec } } } };
 
 const RESOURCES: Array<{ type: string; name: string; inputs: Manifest }> = [];
 let STACK: Record<string, unknown> = {};
@@ -82,6 +82,13 @@ describe("the program constructs in the split topology", () => {
       expect(url).toBe(`http://api:8000/v1/maintenance/housekeeping/${job.name.replace("housekeeping-", "")}`);
       expect(job.inputs.spec?.concurrencyPolicy).toBe("Forbid");
     }
+  });
+
+  it("refreshes the address registers nightly, one run at a time", () => {
+    const refresh = RESOURCES.find((r) => r.type === "kubernetes:batch/v1:CronJob" && r.name === "address-register-refresh");
+    expect(refresh?.inputs.spec).toMatchObject({ schedule: "30 3 * * *", concurrencyPolicy: "Forbid" });
+    const [container] = refresh?.inputs.spec?.jobTemplate?.spec.template.spec.containers ?? [];
+    expect(container?.env?.map((e) => e.name)).toEqual(["APP_DATABASE_URL"]);
   });
 
   it("keeps no files on the web role: no volume claim, nothing mounted at /app/data", () => {
