@@ -1,4 +1,4 @@
--- 0413: the OpenRouter key we hold for each office. A model call made for an office runs on its own key,
+-- 0414: the OpenRouter key we hold for each office. A model call made for an office runs on its own key,
 -- so a leak, a runaway or a block at OpenRouter reaches that office alone, and it can be capped or shut there alone.
 --
 -- The key itself is in the secret store the office's own keys use; `openrouter_hash` is OpenRouter's handle for it.

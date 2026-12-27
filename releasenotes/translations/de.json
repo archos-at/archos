@@ -2992,6 +2992,10 @@
     "de": "ARCHOS findet mit weniger Rechenaufwand die passende Funktion für Ihre Anfrage und kann sie dadurch etwas früher bearbeiten."
   },
   {
+    "en": "ARCHOS hands you a checked construction detail as a DXF at the first try, and door numbers from ten onwards no longer get an extra zero.",
+    "de": "ARCHOS liefert Ihnen gleich beim ersten Versuch ein geprüftes Baudetail als DXF, und Türnummern ab zehn erhalten keine zusätzliche Null mehr."
+  },
+  {
     "en": "ARCHOS in Archicad now keeps itself up to date on each computer: a newer version installs while Archicad is closed, and everyone's settings and sign-in stay as they were. Your IT can hold updates back for some days, only be told of them, or turn them off, on Windows and on the Mac alike.",
     "de": "ARCHOS in Archicad hält sich jetzt auf jedem Computer selbst aktuell: Eine neuere Version wird installiert, während Archicad geschlossen ist, und die Einstellungen sowie der Login aller bleiben unverändert. Ihre IT kann Updates auf Windows und Mac um einige Tage zurückhalten, sich nur darüber informieren lassen oder sie deaktivieren."
   },
@@ -8744,6 +8748,10 @@
     "de": "Skills, die Piloti früher für jede Organisation ausgeführt hat, sind jetzt im Skills-Tab angeboten, ausgeschaltet, bis jemand sie einschaltet. Was für jede Antwort in Ihrem Büro gelten soll, gehört jetzt unter Organisation → Anweisungen."
   },
   {
+    "en": "Small buttons now have the same text size on every page, and the bin and menu buttons in the files are as high as the buttons beside them.",
+    "de": "Kleine Buttons haben jetzt auf jeder Seite dieselbe Schriftgröße, und die Papierkorb- und Menü-Buttons in den Dateien sind genauso hoch wie die danebenliegenden Buttons."
+  },
+  {
     "en": "Some PDFs, exported by certain drawing programs or scanners, contain text that comes out as gibberish. Piloti now reads such a PDF as page images, and the gibberish no longer ends up in search.",
     "de": "Manche PDFs, die bestimmte Zeichnungsprogramme oder Scanner exportieren, enthalten Text, der als Kauderwelsch herauskommt. Piloti liest ein solches PDF jetzt als Seitenbilder, und das Kauderwelsch landet nicht mehr in der Suche."
   },
@@ -13398,6 +13406,10 @@
   {
     "en": "You can now sign in to more connectors without entering a client ID first.",
     "de": "Sie können sich jetzt bei weiteren Konnektoren anmelden, ohne vorher eine Client-ID einzugeben."
+  },
+  {
+    "en": "You can now sketch directly on a page: type /Skizze, draw freehand in place, and the sketch stays there as a picture that also prints with the page. \"Skizze bearbeiten\" opens it again, and does the same for sketches the agent drew into the page.",
+    "de": "Sie können jetzt direkt auf einer Seite skizzieren: Geben Sie /Skizze ein, zeichnen Sie freihändig direkt auf der Seite, und die Skizze bleibt dort als Bild erhalten und wird auch mit der Seite gedruckt. „Skizze bearbeiten“ öffnet sie erneut und funktioniert auch für Skizzen, die der Agent auf die Seite gezeichnet hat."
   },
   {
     "en": "You can now tell a project which file is its Bebauungsplan, by uploading it right where the project wizard asks for it or by picking a document already in the project. Piloti then cites the Bebauungsplan by name.",
