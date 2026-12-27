@@ -94,6 +94,16 @@ function isSessionCookie(name) {
   return name.startsWith(prefix) && /^\d+$/.test(name.slice(prefix.length))
 }
 
+/**
+ * AuthKit's middleware copies the sealed session into `x-workos-session` on the
+ * request itself, where the cookie rule below does not see it.
+ *
+ * @param {string} name
+ */
+function isSessionHeader(name) {
+  return name.toLowerCase().startsWith('x-workos-')
+}
+
 function cookieName(pair) {
   const separator = pair.indexOf('=')
   return (separator < 0 ? pair : pair.slice(0, separator)).trim()
@@ -125,6 +135,7 @@ module.exports = {
   SERVICE_HEADERS,
   stripClientContextHeaders,
   findOversizedWsHeader,
+  isSessionHeader,
   withoutSessionCookies,
   WS_HEADER_LINE_MAX_BYTES,
   CLIENT_CONTEXT_HEADER_PREFIX,

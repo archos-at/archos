@@ -150,3 +150,41 @@ def test_the_llamaindex_backend_registers_the_retriever():
     import knowledge_layer.search.retriever  # noqa: F401  (registers)
 
     assert factory._RETRIEVER_REGISTRY["llamaindex"].__name__ == "LlamaIndexRetriever"
+
+
+def test_one_offices_refused_key_is_not_handed_to_another_offices_search(monkeypatch):
+    from knowledge_layer.search import query_embeddings
+
+    office = threading.local()
+    monkeypatch.setattr(query_embeddings, "ambient_organization_id", lambda: office.id)
+    retriever, embedder = _retriever()
+    first_is_asking = threading.Event()
+    second_is_done = threading.Event()
+    results: dict[str, object] = {}
+
+    def by_office(query: str) -> list[float]:
+        if office.id == "org_spent":
+            first_is_asking.set()
+            assert second_is_done.wait(5)
+            raise RuntimeError("key limit")
+        return [1.0]
+
+    embedder.get_query_embedding = by_office  # type: ignore[method-assign]
+
+    def search(organization: str) -> None:
+        office.id = organization
+        try:
+            results[organization] = retriever._embed_query_cached("q")
+        except RuntimeError as exc:
+            results[organization] = exc
+
+    spent = threading.Thread(target=search, args=("org_spent",))
+    spent.start()
+    assert first_is_asking.wait(5)
+    other = threading.Thread(target=search, args=("org_other",))
+    other.start()
+    other.join(timeout=5)
+    second_is_done.set()
+    spent.join(timeout=5)
+
+    assert results["org_other"] == [1.0]

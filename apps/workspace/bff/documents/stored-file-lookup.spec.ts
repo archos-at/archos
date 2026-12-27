@@ -26,7 +26,7 @@ vi.mock('@/lib/db/tenant-context', () => ({
   withTenant: (_scope: unknown, fn: () => unknown) => fn(),
 }))
 
-import { findReadableStoredFileById, findStoredFilesByCollectionAndFilename, listDocumentIdsInCollection } from './repository'
+import { findReadableStoredFileById, findStoredFilesByCollectionAndFilename, findUncheckedDocumentOf, listDocumentIdsInCollection } from './repository'
 import { documentVisibleTo, screenedFor, SCREENED_ONLY } from './visibility'
 
 const render = (condition: unknown) => new PgDialect().sqlToQuery(condition as SQL)
@@ -97,6 +97,24 @@ describe('findReadableStoredFileById', () => {
     expect(query.sql).toContain('bin_folder.deleted_at IS NOT NULL')
     expect(query.sql).not.toContain('"documents"."filename" = ')
     expect(query.params).toEqual(expect.arrayContaining(['4f9c1d2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f', 'proj_abc', 'org-1', 'active', 'quarantined']))
+  })
+})
+
+describe('findUncheckedDocumentOf', () => {
+  beforeEach(() => {
+    whereArg.mockReset()
+  })
+
+  it("asks only for the person's own live upload in the collection and the organization", async () => {
+    await findUncheckedDocumentOf('user-1', { filename: 'Plan.dxf' }, 's_conv', 'org-1')
+
+    const query = render(whereArg.mock.calls[0][0])
+    expect(query.sql).toMatch(/"documents"\."filename" = \$\d+ and "documents"\."created_by" = /)
+    expect(query.sql).toContain('"documents"."collection_name" = ')
+    expect(query.sql).toContain('"documents"."organization_id" = ')
+    expect(query.sql).toContain('"documents"."lifecycle" = ')
+    expect(query.sql).toContain('bin_folder.deleted_at IS NOT NULL')
+    expect(query.params).toEqual(expect.arrayContaining(['Plan.dxf', 'user-1', 's_conv', 'org-1', 'active']))
   })
 })
 

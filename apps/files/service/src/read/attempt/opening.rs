@@ -1,6 +1,7 @@
 use super::trouble::{admitted, database_trouble, form_trouble, joined};
-use super::{Hands, dependency, recovered};
-use crate::domain::{Document, Failure, File, Org, Outcome, Waiting};
+use super::{Hands, recovered};
+use crate::domain::{Document, Failure, File, Outcome, Waiting};
+use crate::outside::guard::breaker::Dependency;
 use crate::read::capture::{Capture, capture};
 use crate::read::form::Original;
 use crate::read::kind::{self, Kind};
@@ -19,7 +20,7 @@ pub(super) struct Opened {
     pub(super) capture: Option<Capture>,
 }
 
-pub(super) async fn opened(document: &Document, hands: &Hands, own_key: Option<&Org>) -> Result<Opened, Outcome> {
+pub(super) async fn opened(document: &Document, hands: &Hands) -> Result<Opened, Outcome> {
     let bytes = hands.store.held(&document.key).await.map_err(|error| match error {
         StoreError::Objects(object_store::Error::NotFound { .. }) => Outcome::Failed(Failure::BytesMissing),
         error => {
@@ -34,7 +35,7 @@ pub(super) async fn opened(document: &Document, hands: &Hands, own_key: Option<&
             let noting = tokio::task::spawn_blocking(move || if notes { kind::notes(&bytes) } else { Vec::new() });
             let notes = joined(document, noting.await)?;
             let file = hands.db.file(&document.org, document.file).await.map_err(|error| database_trouble(document, &error))?;
-            let form = pdf_form(hands, own_key, &file.ok_or(Outcome::Failed(Failure::BytesMissing))?).await?;
+            let form = pdf_form(hands, &file.ok_or(Outcome::Failed(Failure::BytesMissing))?).await?;
             opened_pdf(document, hands, form, notes).await
         }
         Kind::Image => opened_picture(bytes).map_err(Outcome::Failed),
@@ -78,8 +79,8 @@ async fn opened_pdf(document: &Document, hands: &Hands, bytes: Held, notes: Vec<
     Ok(Opened { pages, count, pictures: Pictures::Pdf(pdf), bytes: None, capture: None })
 }
 
-async fn pdf_form(hands: &Hands, own_key: Option<&Org>, file: &File) -> Result<Held, Outcome> {
-    let converter = dependency(Waiting::ConverterUnreachable, own_key);
+async fn pdf_form(hands: &Hands, file: &File) -> Result<Held, Outcome> {
+    let converter = Dependency::shared(Waiting::ConverterUnreachable);
     if let Some(waiting) = hands.breakers.first_open([&converter]) {
         return Err(Outcome::Later(waiting));
     }

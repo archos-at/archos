@@ -18,7 +18,7 @@ export interface ToolCallRecord {
   domain: string | null
   door: 'mcp' | 'piloti' | 'a2a' | 'platform'
   decision: 'run' | 'propose' | 'refused' | 'confirm' | 'declined' | 'person_required'
-  decisionSource?: 'elicitation' | 'app' | 'app-unverified' | null
+  decisionSource?: 'elicitation' | 'app' | 'app-unverified' | 'handed_over' | null
   status: number
   startedAt: number
   endedAt: number

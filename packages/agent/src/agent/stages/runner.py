@@ -68,11 +68,16 @@ def resolve_group_llm(base: Any, agent_group: AgentGroup, *, label: str) -> Any:
     from agent.common import get_org_llm_credential_from_context
 
     try:
-        return apply_model_override(apply_org_credential(base, get_org_llm_credential_from_context()), agent_group)
+        keyed = apply_org_credential(base, get_org_llm_credential_from_context())
     except Exception:
-        logger.warning("%s: model override/credential swap failed; using the configured model", label)
+        logger.warning("%s: the office's model credential is unavailable; not running", label, exc_info=True)
+        return None
     try:
-        return apply_zdr_routing(base)
+        return apply_model_override(keyed, agent_group)
+    except Exception:
+        logger.warning("%s: model override failed; using the configured model", label)
+    try:
+        return apply_zdr_routing(keyed)
     except Exception:
         logger.error("%s: could not pin the configured model to ZDR; not running", label)
         return None

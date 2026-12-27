@@ -1222,6 +1222,7 @@ async def test_a_failing_stage_never_changes_the_answer_frames(harness, one_fram
         sock.client(type="user_message", message_id="t1", text="?")
         await until(lambda: "RUN_FINISHED" in _types(sock.events()))
         await asyncio.gather(*stage_tasks)
+        await until(lambda: CONV not in h.registry._turns)  # a stage held until the terminal is out by now
     finally:
         delivery.register_stage_frame_sink(None)
 
@@ -1859,21 +1860,25 @@ async def test_a_turn_that_read_licensed_text_marks_its_row_from_the_workflow_s_
 
     from agent.common.licensed_text import LICENSED_TRACE_TAG
     from agent.observability import turn_outcome
-    from agent_host.chat_turn import _persist_in_background
 
     async def publish(_conversation_id: str, _frame: dict) -> bool:
         return True
 
-    wire = chat_wire.TurnWire(CONV, "t1", publish)
+    async def finish(turn_id: str, message_id: str) -> None:
+        turn = chat_turn.RunningTurn(
+            wire=chat_wire.TurnWire(CONV, turn_id, publish), asker_subject=None, organization_id="org-1"
+        )
+        await turn.finish(
+            RunFinishedBody(outcome="answered", result=_result().model_copy(update={"message_id": message_id}))
+        )
+        assert turn.persisting is not None
+        await turn.persisting
+
     box = turn_outcome.begin_turn_outcome()
     try:
         contextvars.copy_context().run(turn_outcome.record_turn_tag, LICENSED_TRACE_TAG)
-        await _persist_in_background(wire, "org-1", RunFinishedBody(outcome="answered", result=_result()))
-        await _persist_in_background(
-            wire,
-            "org-1",
-            RunFinishedBody(outcome="answered", result=_result().model_copy(update={"message_id": "m-2"})),
-        )
+        await finish("t1", "m-1")
+        await finish("t2", "m-2")
     finally:
         turn_outcome.end_turn_outcome(box)
     await persist_turn_result(
@@ -1884,6 +1889,46 @@ async def test_a_turn_that_read_licensed_text_marks_its_row_from_the_workflow_s_
 
     marks = {row["message_id"]: row["metadata"].get("licensed_text") for row in persisted}
     assert marks == {"m-1": True, "m-2": True, "m-3": None}, "a turn without the tag carries no mark"
+
+
+def _turn_behind_a_slow_window() -> tuple[chat_turn.RunningTurn, asyncio.Event]:
+    window_takes_it = asyncio.Event()
+
+    async def slow_window(_conversation_id: str, _frame: dict) -> bool:
+        await window_takes_it.wait()
+        return True
+
+    wire = chat_wire.TurnWire(CONV, "t1", slow_window)
+    return chat_turn.RunningTurn(wire=wire, asker_subject=None, organization_id="org-1"), window_takes_it
+
+
+async def test_a_drain_while_the_answer_is_still_on_its_way_to_the_window_waits_for_its_row(persisted):
+    turn, window_takes_it = _turn_behind_a_slow_window()
+    finished = RunFinishedBody(outcome="answered", result=_result())
+
+    finishing = asyncio.create_task(turn.finish(finished))
+    await until(lambda: turn.wire.seq == 1)  # the terminal is stamped; the window has not taken it yet
+    draining = asyncio.create_task(after_terminal_writes.drain_after_terminal(timeout=5))
+    await asyncio.sleep(0.01)
+
+    assert not draining.done(), "the drain must not end before the answer's row is written"
+    window_takes_it.set()
+    await asyncio.gather(finishing, draining)
+    assert [row["message_id"] for row in persisted] == ["m-1"]
+
+
+async def test_a_second_terminal_the_wire_dropped_writes_no_row(persisted):
+    turn, window_takes_it = _turn_behind_a_slow_window()
+
+    answered = asyncio.create_task(turn.finish(RunFinishedBody(outcome="answered", result=_result())))
+    await until(lambda: turn.wire.seq == 1)  # the first terminal is on its way; the turn has not ended yet
+    cancelled = asyncio.create_task(turn.finish(RunFinishedBody(outcome="cancelled", result=_result(text="Stopp"))))
+    await asyncio.sleep(0.01)
+    window_takes_it.set()
+    await asyncio.gather(answered, cancelled)
+    await _settle_background()
+
+    assert [(row["message_id"], row["text"]) for row in persisted] == [("m-1", "Antwort")]
 
 
 @pytest.mark.parametrize(

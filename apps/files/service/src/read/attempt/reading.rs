@@ -4,7 +4,7 @@ use super::screening::{Check, check, held, produced};
 use super::trouble::{database_trouble, joined, later};
 use super::{Hands, counted};
 use crate::api::wire::Screened;
-use crate::domain::{Document, Org, Outcome, PageText};
+use crate::domain::{Document, Outcome, PageText};
 use crate::outside::index::Collection;
 use crate::outside::provider::Observation;
 use crate::read::understanding::document::{PageWords, PermitRecord, Understood};
@@ -21,9 +21,9 @@ use tracing::{info, warn};
 
 const KNOWN_TOPICS: i64 = 200;
 
-pub(super) async fn read(document: &Document, hands: &Hands, own_key: Option<&Org>, observed: &mut Vec<Observation>) -> Result<Outcome, Outcome> {
+pub(super) async fn read(document: &Document, hands: &Hands, observed: &mut Vec<Observation>) -> Result<Outcome, Outcome> {
     let check = check(document)?;
-    let Opened { pages: read, count, pictures, bytes: _held, capture } = opened(document, hands, own_key).await?;
+    let Opened { pages: read, count, pictures, bytes: _held, capture } = opened(document, hands).await?;
     let unreadable = u32::try_from(count.saturating_sub(read.len())).unwrap_or(u32::MAX);
     let settled = read.iter().all(|page| look::settled_by_rule(page).is_some());
     if let Check::Rules(rules) = &check {

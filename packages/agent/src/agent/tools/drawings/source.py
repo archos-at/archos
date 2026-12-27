@@ -7,11 +7,13 @@ from dataclasses import dataclass
 
 from agent import project_context
 from agent.common.stored_file import MISSING_FILE_MESSAGE
+from agent.common.stored_file import UNCHECKED_REASONS
 from agent.common.stored_file import StoredFile
 from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
 from agent.common.stored_file import locate_stored_file
 from agent.common.stored_file import read_stored_file
+from agent.common.stored_file import unchecked_message
 from agent.common.version_ref import VersionSelector
 from agent.drawings.dxf_source import UnreadableDrawingError
 from agent.drawings.dxf_source import read_dxf
@@ -20,6 +22,7 @@ from agent.drawings.site import build_site
 from agent.knowledge.restricted_use import note_collections_read
 
 from ..canvas.calls import Refused
+from ..look.resolve import NOT_FOUND
 from ..look.resolve import resolve_document
 
 MAX_DXF_BYTES = 150 * 1024 * 1024
@@ -56,8 +59,10 @@ async def load_site(document: str, building_layers: tuple[str, ...] = ()) -> Loa
         return str(refused)
     if isinstance(resolved, str):
         return resolved
-    if not resolved.collection:
+    if resolved.base_corpus:
         return f"'{resolved.file_name}' is a base-corpus document, not a drawing the office has filed."
+    if not resolved.collection:
+        return NOT_FOUND.format(name=resolved.file_name)
     if not resolved.file_name.lower().endswith(".dxf"):
         return (
             f"'{resolved.file_name}' is no DXF. dxf_measure reads .dxf files; for an IFC model use ifc_measure, "
@@ -144,6 +149,7 @@ _REASONS = {
     "ambiguous": ambiguous_name_message("{name}"),
     "no_such_version": "That version of '{name}' does not exist. `document-version-get` with `view: list` lists them.",
     "version_held": "That version of '{name}' has not passed screening, so no model may read it; tell the person.",
+    **{reason: unchecked_message("{name}", reason) for reason in UNCHECKED_REASONS},
 }
 
 

@@ -21,6 +21,9 @@ from agent.common import rate_limit_errors
 from agent.common import residency
 from agent.common.licensed_text import licensed_scope_active
 from agent.common.licensed_text import refuse_unattested_model_read
+from agent.common.llm_credentials import OrgCredentialUnavailable
+from agent.common.llm_credentials import aoffice_key_instead_of
+from agent.common.llm_credentials import office_key_instead_of
 
 logger = logging.getLogger(__name__)
 
@@ -207,6 +210,26 @@ def _takes_slot(request: httpx.Request) -> bool:
     return targets_openrouter(str(request.url))
 
 
+def _bearer_of(request: httpx.Request) -> str | None:
+    scheme, _, key = request.headers.get("authorization", "").partition(" ")
+    return key if scheme.lower() == "bearer" and key else None
+
+
+def _set_bearer(request: httpx.Request, key: str | None) -> None:
+    if key:
+        request.headers["Authorization"] = f"Bearer {key}"
+
+
+def _refused(request: httpx.Request, error: OrgCredentialUnavailable) -> httpx.Response:
+    logger.warning("Model call refused: %s", error)
+    return httpx.Response(
+        403,
+        request=request,
+        headers={"x-should-retry": "false"},
+        json={"error": {"code": 403, "message": f"{type(error).__name__}: {error}"}},
+    )
+
+
 def _scope_of_body(body: bytes) -> str:
     try:
         return rate_limit_errors.scope_of_error(json.loads(body))
@@ -276,6 +299,11 @@ class _PinningTransport(httpx.BaseTransport):
         request = _pinned_request(request, self._policy)
         if not _takes_slot(request):
             return self._inner.handle_request(request)
+        if sent := _bearer_of(request):
+            try:
+                _set_bearer(request, office_key_instead_of(sent))
+            except OrgCredentialUnavailable as error:
+                return _refused(request, error)
         model = _request_model(request)
         for attempt in range(credit_retry.MAX_RETRIES + 1):
             try:
@@ -322,6 +350,11 @@ class _AsyncPinningTransport(httpx.AsyncBaseTransport):
         request = _pinned_request(request, self._policy)
         if not _takes_slot(request):
             return await self._inner.handle_async_request(request)
+        if sent := _bearer_of(request):
+            try:
+                _set_bearer(request, await aoffice_key_instead_of(sent))
+            except OrgCredentialUnavailable as error:
+                return _refused(request, error)
         model = _request_model(request)
         for attempt in range(credit_retry.MAX_RETRIES + 1):
             try:

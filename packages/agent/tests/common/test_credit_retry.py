@@ -17,6 +17,10 @@ OK = b'{"ok":true}'
 
 def test_only_the_in_flight_402_is_transient():
     assert credit_retry.is_transient_credit_402(402, IN_FLIGHT)
+    assert credit_retry.is_transient_credit_402(402, b'{"error":{"metadata":{"reason":"in_flight_budget_exhausted"}}}')
+    assert not credit_retry.is_transient_credit_402(
+        402, b'{"error":{"metadata":{"limit_source":"openrouter_key_limit"}}}'
+    )
     assert not credit_retry.is_transient_credit_402(402, EMPTY)
     assert not credit_retry.is_transient_credit_402(500, IN_FLIGHT)
 

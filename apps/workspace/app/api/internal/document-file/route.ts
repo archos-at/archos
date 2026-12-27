@@ -12,9 +12,12 @@ import { AmbiguousDocumentNameError } from '@/lib/documents/ambiguous-name'
 import {
   findReadableStoredFileById,
   findStoredFilesByCollectionAndFilename,
+  findUncheckedDocumentOf,
   type StoredDocumentFile,
+  type StoredFileName,
   type StoredFileReader,
 } from '@/lib/documents/repository'
+import { UncheckedDocumentError } from '@/lib/documents/unchecked-document'
 import { listVersionsToServe } from '@/lib/documents/version-repository'
 import { selectServedVersion, VersionNotServedError, versionHistory, versionSelectorSchema } from '@/lib/documents/served-version'
 import { activeCalibrationsOfPage } from '@/lib/drawing-calibrations/page-read'
@@ -23,7 +26,6 @@ import { type VerifiedRequestContext } from '@/lib/request-context'
 import { isPersonalShelfCollectionName, personalShelfCollectionName } from '@/lib/personal-shelf/collection'
 import { admitPersonalShelf } from '@/lib/conversations/personal-shelf-use'
 
-type DocumentFileTarget = { readonly documentId: string } | { readonly filename: string }
 
 const querySchema = z
   .object({
@@ -37,7 +39,7 @@ const querySchema = z
     forScript: z.literal('1').optional(),
   })
   .transform(({ documentId, filename, ...rest }, ctx) => {
-    const target: DocumentFileTarget | null = documentId ? { documentId } : filename ? { filename } : null
+    const target: StoredFileName | null = documentId ? { documentId } : filename ? { filename } : null
     if (target) return { ...rest, target }
     ctx.addIssue({ code: 'custom', message: 'name the document by documentId, or by filename' })
     return z.NEVER
@@ -111,6 +113,16 @@ async function onlyDocumentNamed(
   return rows[0] ?? null
 }
 
+async function whyNotRead(
+  collection: string,
+  target: StoredFileName,
+  organizationId: string | undefined,
+  { userId }: StoredFileReader
+): Promise<NotFoundError | UncheckedDocumentError> {
+  const unchecked = organizationId && userId ? await findUncheckedDocumentOf(userId, target, collection, organizationId) : null
+  return unchecked ? new UncheckedDocumentError(unchecked) : new NotFoundError('Document not found')
+}
+
 async function lookUp(
   { collection, target, version, history }: DocumentFileQuery,
   organizationId: string | undefined,
@@ -120,7 +132,7 @@ async function lookUp(
     'documentId' in target
       ? await findReadableStoredFileById(target.documentId, collection, organizationId, reader)
       : await onlyDocumentNamed(collection, target.filename, organizationId, reader)
-  if (!document) throw new NotFoundError('Document not found')
+  if (!document) throw await whyNotRead(collection, target, organizationId, reader)
   const picks = [...(document.versionId ? [{ id: document.versionId }] : []), ...(version ? [version] : [])]
   const versions = await listVersionsToServe(document.id, document.organizationId, picks)
   const answer = selectServedVersion(document, versions, version)

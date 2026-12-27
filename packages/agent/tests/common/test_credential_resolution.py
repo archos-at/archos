@@ -7,7 +7,10 @@ from agent.common import credential_resolution
 from agent.common.credential_resolution import ResolvedCredential
 from agent.common.credential_resolution import read_api_key_env
 from agent.common.credential_resolution import resolve_llm_credential
+from agent.common.llm_credentials import OrgCredentialUnavailable
+from agent.common.llm_credentials import OrgKeys
 from agent.common.llm_credentials import OrgLLMCredential
+from agent.common.llm_credentials import PlatformKey
 
 _OTHER_HOST = "https://llm.example.test/v1"
 _OPENROUTER = "https://openrouter.ai/api/v1"
@@ -180,7 +183,7 @@ _BYOK = OrgLLMCredential(
 
 def test_byok_hit_swaps_key_and_base_url_not_model(monkeypatch):
     monkeypatch.setenv("PRIMARY_KEY", "env-key")
-    with patch("agent.common.llm_credentials.resolve_org_llm_credential", return_value=_BYOK):
+    with patch("agent.common.llm_credentials.resolve_org_keys", return_value=OrgKeys(byok=_BYOK)):
         result = resolve_llm_credential(
             primary_env="PRIMARY_KEY",
             default_base_url=_OTHER_HOST,
@@ -195,7 +198,7 @@ def test_byok_hit_swaps_key_and_base_url_not_model(monkeypatch):
 
 def test_byok_miss_falls_through_to_env(monkeypatch):
     monkeypatch.setenv("PRIMARY_KEY", "env-key")
-    with patch("agent.common.llm_credentials.resolve_org_llm_credential", return_value=None):
+    with patch("agent.common.llm_credentials.resolve_org_keys", return_value=OrgKeys()):
         result = resolve_llm_credential(
             primary_env="PRIMARY_KEY",
             default_base_url=_OTHER_HOST,
@@ -208,7 +211,7 @@ def test_byok_miss_falls_through_to_env(monkeypatch):
 
 def test_byok_fail_open_falls_through_to_env(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "or-key")
-    with patch("agent.common.llm_credentials.resolve_org_llm_credential", return_value=None):
+    with patch("agent.common.llm_credentials.resolve_org_keys", return_value=OrgKeys()):
         result = resolve_llm_credential(
             primary_env="PRIMARY_KEY",
             default_base_url=_OPENROUTER,
@@ -219,9 +222,51 @@ def test_byok_fail_open_falls_through_to_env(monkeypatch):
     assert result.source == "provider-default"
 
 
+def _keys(**kwargs):
+    return patch("agent.common.llm_credentials.resolve_org_keys", **kwargs)
+
+
+_OFFICE = OrgKeys(platform=PlatformKey(api_key="sk-office"))
+
+
+def test_an_office_key_replaces_the_shared_one_and_keeps_the_env_route(monkeypatch):
+    monkeypatch.setenv("PRIMARY_KEY", "shared")
+    monkeypatch.setenv("SOME_BASE_URL", "https://eu.openrouter.ai/api/v1")
+    with _keys(return_value=_OFFICE):
+        result = resolve_llm_credential(
+            primary_env="PRIMARY_KEY",
+            default_base_url=_OPENROUTER,
+            default_model="m",
+            base_url_env="SOME_BASE_URL",
+            organization_id="org-1",
+        )
+    assert (result.api_key, result.base_url, result.source) == (
+        "sk-office",
+        "https://eu.openrouter.ai/api/v1",
+        "office",
+    )
+
+
+def test_an_office_key_is_never_sent_to_another_host(monkeypatch):
+    monkeypatch.setenv("PRIMARY_KEY", "shared")
+    with _keys(return_value=_OFFICE):
+        result = resolve_llm_credential(
+            primary_env="PRIMARY_KEY", default_base_url=_OTHER_HOST, default_model="m", organization_id="org-1"
+        )
+    assert (result.api_key, result.source) == ("shared", "env")
+
+
+def test_a_failed_lookup_never_answers_with_the_shared_key(monkeypatch):
+    monkeypatch.setenv("PRIMARY_KEY", "shared")
+    with _keys(side_effect=OrgCredentialUnavailable("down")), pytest.raises(OrgCredentialUnavailable):
+        resolve_llm_credential(
+            primary_env="PRIMARY_KEY", default_base_url=_OPENROUTER, default_model="m", organization_id="org-1"
+        )
+
+
 def test_no_org_id_skips_byok(monkeypatch):
     monkeypatch.setenv("PRIMARY_KEY", "env-key")
-    with patch("agent.common.llm_credentials.resolve_org_llm_credential") as mock_resolve:
+    with _keys() as mock_resolve:
         result = resolve_llm_credential(
             primary_env="PRIMARY_KEY",
             default_base_url=_OTHER_HOST,

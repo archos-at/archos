@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-27
+security:
+  - >
+    The internal diagnostic log of a chat answer no longer stores the technical
+    details of the request, such as its headers and cookies.

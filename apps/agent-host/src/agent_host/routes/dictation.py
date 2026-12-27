@@ -26,6 +26,7 @@ from agent.common.cost_tracking import cost_tracker_var
 from agent.common.credential_resolution import ResolvedCredential
 from agent.common.credential_resolution import read_api_key_env
 from agent.common.credential_resolution import resolve_llm_credential
+from agent.common.llm_credentials import OrgCredentialUnavailable
 from agent.common.openrouter import PLATFORM_FIXED
 from agent.common.openrouter import limited_async_http_client
 from agent.common.openrouter import targets_openrouter
@@ -293,7 +294,11 @@ def add_dictation_routes(router: APIRouter) -> None:
         if isinstance(audio, str):
             return DictationResponse(error=audio)
 
-        cred = await asyncio.to_thread(_credential, organization_id)
+        try:
+            cred = await asyncio.to_thread(_credential, organization_id)
+        except OrgCredentialUnavailable as exc:
+            logger.warning("Dictation refused: %s", exc)
+            return DictationResponse(error="transcription_failed")
         if not cred.api_key:
             return DictationResponse(error="transcription_not_configured")
 

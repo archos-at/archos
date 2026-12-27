@@ -21,6 +21,10 @@ NIM_API_HOST = "integrate.api.nvidia.com"
 NIM_UNSUPPORTED_MESSAGE = "nim configs no longer supported; use an OpenRouter model"
 
 
+BYOK_SOURCE = "byok"
+OFFICE_SOURCE = "office"
+
+
 def read_api_key_env(name: str) -> str:
     value = os.environ.get(name, "")
     if value.startswith("${") and value.endswith("}"):
@@ -42,6 +46,10 @@ class ResolvedCredential:
     model: str
     source: str
     data_policy: DataPolicy = NO_RETENTION_LIMITS
+
+    @property
+    def on_office_key(self) -> bool:
+        return self.source in (BYOK_SOURCE, OFFICE_SOURCE)
 
     def request_body(self, body: Mapping[str, Any]) -> dict[str, Any]:
         if not targets_openrouter(self.base_url):
@@ -102,15 +110,19 @@ def _resolve(
         raise ValueError(f"{NIM_UNSUPPORTED_MESSAGE} (base_url {base_url} points at the removed endpoint)")
 
     if organization_id:
-        from agent.common.llm_credentials import resolve_org_llm_credential
+        from agent.common.llm_credentials import resolve_org_keys
 
-        credential = resolve_org_llm_credential(organization_id)
-        if credential is not None:
+        keys = resolve_org_keys(organization_id)
+        if keys.byok is not None:
             return ResolvedCredential(
-                api_key=credential.api_key,
-                base_url=credential.base_url.rstrip("/"),
+                api_key=keys.byok.api_key,
+                base_url=keys.byok.base_url.rstrip("/"),
                 model=model,
-                source="byok",
+                source=BYOK_SOURCE,
+            )
+        if keys.platform is not None and targets_openrouter(base_url):
+            return ResolvedCredential(
+                api_key=keys.platform.api_key, base_url=base_url, model=model, source=OFFICE_SOURCE
             )
 
     key = read_api_key_env(primary_env) if primary_env else ""

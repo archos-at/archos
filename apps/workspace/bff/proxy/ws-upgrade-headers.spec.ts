@@ -255,6 +255,13 @@ describe('the gateway strips client headers before it writes its own', () => {
 
     expect(received.cookie).toBe('idToken=t; ph_x=1')
   })
+
+  it("sends the backend no copy of the AuthKit session in AuthKit's own headers", async () => {
+    const received = await openSocket(gatewayPort, { 'X-WorkOS-Session': 'sealed', 'x-workos-middleware': 'true' })
+
+    expect(received['x-request-context']).toBeDefined()
+    expect(Object.keys(received).filter((name) => name.startsWith('x-workos-'))).toEqual([])
+  })
 })
 
 describe('withoutSessionCookies', () => {

@@ -993,7 +993,7 @@ export const platform: typeof en.platform = {
       stays: {
         title: 'Was gleich bleibt',
         permissions: 'Ihre Rolle entscheidet: Mit Plattform-Support liest Ihr Agent nur.',
-        confirm: 'Eine Änderung, die alle Organisationen trifft, lässt der Client Sie vorher einzeln bestätigen.',
+        confirm: 'Eine Änderung, die alle Organisationen trifft, lässt {productName} Sie vorher einzeln bestätigen, außer Sie haben sie unten übergeben. Ihr Client kann weiterhin fragen.',
         organization: 'Der Zugang ist nur für die Plattform-Organisation eingeschaltet und gilt für keine Büro-Organisation.',
       },
     },
@@ -1007,6 +1007,41 @@ export const platform: typeof en.platform = {
       notDeployedTitle: 'In dieser Umgebung nicht ausgerollt',
       notDeployedBody:
         'Das Gateway läuft hier nicht (mcpGatewayEnabled ist aus). Bis es eingeschaltet ist, erreicht man diese Server nur per Port-Forward.',
+    },
+    handover: {
+      title: 'Bestätigungen übergeben',
+      description:
+        'Normalerweise fragt {productName} Sie vor jeder Änderung, die alle Büros trifft. Was Sie hier einschalten, darf Ihr eigener Agent ohne Rückfrage tun. Es gilt nur für Agenten, die mit Ihrem Konto verbunden sind, und jede Änderung steht im Audit-Log als übergeben.',
+      loadError: 'Die Übergaben konnten nicht geladen werden.',
+      saveError: 'Das Speichern ließ sich nicht bestätigen. Die Schalter zeigen, was jetzt gilt.',
+      readOnly: 'Nur Plattform-Eigentümer können Bestätigungen übergeben.',
+      asks: '{productName} fragt Sie jedes Mal.',
+      since: 'Übergeben seit {date}',
+      given: 'Übergeben. {productName} fragt dafür nicht mehr nach. Die App Ihres Agenten kann weiterhin fragen.',
+      taken: 'Zurückgenommen. {productName} fragt Sie wieder.',
+      confirmTitle: 'Diese Bestätigung übergeben?',
+      confirmCta: 'Übergeben',
+      acts: {
+        fleet_settings: {
+          title: 'Modelle, Denkaufwand und Abruf einstellen',
+          hint: 'Gilt sofort für alle Büros und lässt sich jederzeit zurückstellen. Preise gehören nicht dazu.',
+          confirm:
+            'Ihr Agent kann dann Standardmodelle, Denkaufwand und Abruf-Einstellungen für alle Büros ändern, ohne dass {productName} Sie vorher fragt. Seine eigene App kann weiterhin fragen. Sie können das jederzeit zurücknehmen.',
+        },
+        knowledge_publish: {
+          title: 'Freigegebenes Basiswissen veröffentlichen',
+          hint: 'Nur Änderungsanträge, die ein Mensch freigegeben hat, zuerst in die Vorschau, dann für alle Büros.',
+          confirm:
+            'Ihr Agent kann dann freigegebene Änderungsanträge für alle Büros veröffentlichen, ohne dass {productName} Sie vorher fragt. Seine eigene App kann weiterhin fragen. Die Freigabe selbst bleibt bei Ihnen. Sie können das jederzeit zurücknehmen.',
+        },
+      },
+      always: {
+        title: 'Das fragt {productName} Sie immer',
+        approve: 'Quellen prüfen und Basiswissen freigeben: Ein Mensch muss gesehen haben, was als Recht gilt.',
+        undo: 'Löschen, zurückrollen und alles, was sich nicht rückgängig machen lässt',
+        reach: 'Preise, Skills, Quellen-Schlüssel und welches Büro welches Land bekommt',
+        handover: 'Diese Übergaben selbst: Sie ändern sich nur hier, nie durch einen Agenten.',
+      },
     },
     runbook: 'Einrichtung und Prüfung',
     runbookHint: 'Für den Betrieb: WorkOS-Einstellungen, Stack-Schlüssel und die Prüfungen nach dem ersten Deploy.',

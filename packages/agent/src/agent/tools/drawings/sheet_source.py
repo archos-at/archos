@@ -10,11 +10,13 @@ from typing import Any
 
 from agent import project_context
 from agent.common.stored_file import MISSING_FILE_MESSAGE
+from agent.common.stored_file import UNCHECKED_REASONS
 from agent.common.stored_file import StoredFile
 from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
 from agent.common.stored_file import locate_stored_file
 from agent.common.stored_file import read_stored_file
+from agent.common.stored_file import unchecked_message
 from agent.common.version_ref import VersionSelector
 from agent.drawings import kept_sorting
 from agent.drawings import sheet_kinds
@@ -27,6 +29,7 @@ from agent.knowledge.restricted_use import note_collections_read
 
 from ..canvas.calls import Refused
 from ..look.register import licence_of
+from ..look.resolve import NOT_FOUND
 from ..look.resolve import Resolved
 from ..look.resolve import resolve_document
 
@@ -80,8 +83,10 @@ async def load_sheet(document: str, page: int) -> LoadedSheet | str:
 
 
 async def load_resolved_sheet(resolved: Resolved, page: int) -> LoadedSheet | str:
-    if not resolved.collection:
+    if resolved.base_corpus:
         return f"'{resolved.file_name}' is a base-corpus document, not a drawing the office has filed."
+    if not resolved.collection:
+        return NOT_FOUND.format(name=resolved.file_name)
     licence = await licence_of(resolved)
     if licence is not None and licence.licensed:
         return f"'{resolved.file_name}' is a licensed copy: {TOOL} does not read it. Look at the page instead."
@@ -225,6 +230,7 @@ _REASONS = {
     "ambiguous": ambiguous_name_message("{name}"),
     "no_such_version": "That version of '{name}' does not exist. `document-version-get` with `view: list` lists them.",
     "version_held": "That version of '{name}' has not passed screening, so no model may read it; tell the person.",
+    **{reason: unchecked_message("{name}", reason) for reason in UNCHECKED_REASONS},
     "no_pdf_form": (
         f"'{{name}}' has no pages to read: {TOOL} reads a PDF, a picture, an Office file or a DXF drawing as the "
         "pages it shows, and this file is none of them or could not be drawn as pages. For an IFC model use "
