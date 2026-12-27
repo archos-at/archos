@@ -19,3 +19,11 @@ describe('Alert variant="destructive"', () => {
     expect(classes).not.toContain('*:data-[slot=alert-description]:text-error')
   })
 })
+
+describe('AlertTitle', () => {
+  it('wraps a long title instead of cutting it, so a narrow window still shows all of it', () => {
+    render(<AlertTitle data-testid="title">In dieser Installation nicht verfügbar</AlertTitle>)
+    const classes = screen.getByTestId('title').className.split(/\s+/)
+    expect(classes.some((name) => name.startsWith('line-clamp') || name === 'truncate')).toBe(false)
+  })
+})

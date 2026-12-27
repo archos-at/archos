@@ -125,7 +125,7 @@ describe('ProjectChatClient ?session= hydration', () => {
     unmount()
 
     window.history.replaceState(null, '', '/app/projects/p1/chat?new=1')
-    noteNavigationStart('/app/projects/p1/files/open-points', 'push')
+    noteNavigationStart('/app/projects/p1/open-points', 'push')
     render(<ProjectChatClient {...clientProps} />)
     expect(chatState.startNewSessionDraft).toHaveBeenCalledTimes(2)
     expect(window.location.search).toBe('?new=1')
@@ -198,7 +198,7 @@ describe('ProjectChatClient ?session= hydration', () => {
   test('leaves a genuinely unknown id alone for stale handling', () => {
     chatState.conversations = [conversation({ id: 'conv-1' })]
     chatState.serverSides = { 'project:p1': { ids: ['conv-1'], since: 2_000 } }
-    chatState.linkAsks = { 'conv-gone': { at: 1_000 } }
+    chatState.linkAsks = { 'conv-gone': { at: 1_000, unanswered: true } }
     mockSearchParams = new URLSearchParams('session=conv-gone')
 
     render(<ProjectChatClient {...clientProps} />)

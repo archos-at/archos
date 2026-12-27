@@ -26,8 +26,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { LoadError } from '@/components/ui/load-error'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { BentoTile } from '@/components/ui/bento'
 import { EmailAddress } from '@/components/ui/email-address'
+import { SettingsRow } from '@/components/settings/settings-rows'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useLocale, useTranslations } from '@/i18n'
 import { useTransientFlag } from '@/hooks/use-transient-flag'
@@ -50,7 +50,7 @@ import { inboundMailPaths } from '@/lib/inbound-mail/paths'
 import { contactCard, contactCardFileName } from '../lib/vcard'
 import { useInboundMailAddress, type AddressState } from '../hooks/use-inbound-mail-address'
 import { FactLine } from './inbound-mail-atoms'
-import { AddressValue, type AddressSurface } from '../address-value'
+import { type AddressSurface } from '../address-value'
 import { OwnDomainDkimLine } from './own-domain-dkim-line'
 import { AddressSetup, ForwardingAddresses } from './address-setup'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
@@ -287,30 +287,20 @@ export function InboundMailAddressBlock({
   )
 }
 
-export interface InboundMailAddressTileProps {
+export interface InboundMailAddressRowProps {
   projectId: string
   projectName: string
   address: string
 }
 
-export function InboundMailAddressTile({ projectId, projectName, address }: InboundMailAddressTileProps): JSX.Element {
+export function InboundMailAddressRow({ projectId, projectName, address }: InboundMailAddressRowProps): JSX.Element {
   const t = useTranslations(inboundMailCopy)
+  const [open, setOpen] = useState(false)
   return (
-    <BentoTile
-      label={t('address.label')}
-      icon={AtSign}
-      span="wide"
-      href={inboundMailPaths(projectId).list({ status: 'waiting', outcome: null })}
-      linkLabel={t('address.openInbox')}
-      data-testid="inbound-mail-address-tile"
-    >
-      <p className="text-sm">{t('address.tileLead')}</p>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <AddressValue value={address} surface="overview" className="max-w-full" />
-        <SaveContactButton value={address} projectName={projectName} surface="overview" />
-      </div>
-      <AddressSizeLimit projectId={projectId} />
-    </BentoTile>
+    <>
+      <SettingsRow label={t('address.row')} value={address} onClick={() => setOpen(true)} data-testid="inbound-mail-address-row" />
+      <InboundMailAddressDialog projectId={projectId} projectName={projectName} open={open} onOpenChange={setOpen} />
+    </>
   )
 }
 

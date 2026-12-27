@@ -1,9 +1,13 @@
+import { useState, type ReactNode } from 'react'
 import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { useChatStore } from '../store'
 import type { CitedDocument } from '../lib/citations'
+import { AnswerCitations } from './AnswerCitations'
 import { AnswerSourcesRow } from './AnswerSourcesRow'
+import { AnswerFooterContext } from './agent-response/footer-context'
+import { CitationMarker } from './CitationMarker'
 import { CurrentProjectProvider } from '@/features/projects/lib/current-project'
 
 const oibDoc: CitedDocument = {
@@ -16,6 +20,60 @@ const oibDoc: CitedDocument = {
   authority: 'OIB',
   loci: [{ key: 'l1', page: 12, number: 1, isCited: true }],
 }
+
+describe('AnswerSourcesRow beside the answer it backs', () => {
+  const permit: CitedDocument = { ...oibDoc, id: 'doc-permit', title: 'Baubewilligung', fileName: 'bewilligung.pdf', loci: [{ key: 'l2', page: 1, number: 2, isCited: true }] }
+  const send = vi.fn()
+
+  function Footer({ children }: { children: ReactNode }) {
+    const [standingSources, setStandingSources] = useState(Number.POSITIVE_INFINITY)
+    return (
+      <AnswerFooterContext.Provider value={{ panel: null, send, drawerId: 'drawer', standingSources, setStandingSources }}>
+        {children}
+        <div data-testid="rest">{standingSources < 2 && <AnswerSourcesRow documents={[oibDoc, permit]} layout="list" from={standingSources} />}</div>
+      </AnswerFooterContext.Provider>
+    )
+  }
+
+  const renderAnswer = () =>
+    render(
+      <Footer>
+        <AnswerCitations documents={[oibDoc, permit]} anchorPrefix="answer-source-a-">
+          <CitationMarker href="#answer-source-a-2" fallback="2" />
+          <AnswerSourcesRow documents={[oibDoc, permit]} anchorPrefix="answer-source-a-" />
+        </AnswerCitations>
+      </Footer>
+    )
+
+  afterEach(() => vi.restoreAllMocks())
+
+  test('a number and its source answer each other, and no other source does', async () => {
+    const user = userEvent.setup()
+    renderAnswer()
+    const marker = document.querySelector('[data-citation-marker="2"]')!
+    const [first, second] = screen.getAllByRole('listitem')
+    await user.hover(marker)
+    expect(second!.querySelector('[data-lit]')).not.toBeNull()
+    expect(first!.querySelector('[data-lit]')).toBeNull()
+    await user.unhover(marker)
+    expect(document.querySelector('[data-lit]')).toBeNull()
+    await user.hover(second!)
+    expect(marker).toHaveAttribute('data-lit')
+  })
+
+  test('names how many sources the line has no room for and opens those, each source once', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200)
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(140)
+    const user = userEvent.setup()
+    renderAnswer()
+    const more = screen.getByTestId('answer-sources-count')
+    expect(more).toHaveTextContent('+1')
+    expect(screen.getByTestId('rest')).toHaveTextContent('Baubewilligung')
+    expect(screen.getByTestId('rest')).not.toHaveTextContent('OIB-Richtlinie 2')
+    await user.click(more)
+    expect(send).toHaveBeenCalledWith({ type: 'toggle', panel: 'sources' })
+  })
+})
 
 describe('AnswerSourcesRow in a closed project (ADR-0090)', () => {
   const projectDoc: CitedDocument = {
@@ -113,5 +171,19 @@ describe('AnswerSourcesRow precedents from another project (ADR-0094)', () => {
     expect(await screen.findByText('Project knowledge')).toBeInTheDocument()
     expect(screen.queryByText('Precedent')).toBeNull()
     expect(screen.queryByText(/Seestadt D12 · active/)).toBeNull()
+  })
+})
+
+describe('AnswerSourcesRow beside a card that names its documents', () => {
+  const compared: CitedDocument = { ...oibDoc, id: 'plan-d', title: 'Grundriss D', fileName: 'Grundriss_D.pdf', isNamedByCard: true, loci: [] }
+
+  test('neither repeats them nor calls the answer unsourced', () => {
+    const { container } = render(<AnswerSourcesRow documents={[compared]} anchorPrefix="test-" />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  test('still names what else the answer cites', () => {
+    render(<AnswerSourcesRow documents={[oibDoc, compared]} anchorPrefix="test-" />)
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
   })
 })

@@ -72,6 +72,7 @@ export function useReturnLabel(target: TrailEntry | null, fallbackLabel: string)
   if (target.label) return tNav('backTo', { label: target.label })
   const described = describeAppPath(target.path)
   if (!described) return tCommon('actions.back')
+  if (described.back) return tNav(described.back)
   return tNav('backTo', {
     label: described.namespace === 'collaboration' ? tCollaboration(described.key) : tNav(described.key),
   })

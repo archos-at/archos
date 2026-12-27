@@ -14,6 +14,7 @@ import {
   type ConfidenceCheck,
   type ConfidenceFinding,
 } from '@/lib/conversations/confidence-check'
+import { namesAPlace } from '../lib/finding-source'
 import type { AnswerConfidenceCappedReason } from '@/lib/conversations/message-provenance'
 
 export type AnswerConfidence = 'low' | 'medium' | 'high'
@@ -163,10 +164,6 @@ const GaugeChip: FC<{
     <TooltipContent className="max-w-xs text-pretty">{children}</TooltipContent>
   </Tooltip>
 )
-
-const RECORD_NAMES = /^[a-z]+(?:[-_][a-z]+)*(?: \([^)]*\))?(?:, [a-z]+(?:[-_][a-z]+)*(?: \([^)]*\))?)*$/
-
-const namesAPlace = (source: string): boolean => !RECORD_NAMES.test(source)
 
 const FindingList: FC<{ label: string; findings: ConfidenceFinding[]; testId: string }> = ({
   label,

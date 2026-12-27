@@ -7,9 +7,9 @@ import { discardSessionDocumentsResources } from '@/features/documents/discard-s
 import { isAwaitingServerMessages, markAwaitingServerMessages } from './chat-storage'
 import { isEmptyChat } from '../lib/session-activity'
 import { conversationMatchesProject, conversationsOnSide, isHiddenJobConversation } from '../lib/project-scope'
+import { questionOfTurn, replyTurnId } from '@/lib/turns/reply-turn'
 import { turnStateFor } from './messages-store'
-import { runningTurnIn, SAID_MESSAGE_TYPES, withoutUnseenAnswer } from '../lib/turn-selectors'
-import { turnStartedBy } from '../lib/turn-row'
+import { questionIdOfTurn, runningTurnIn, SAID_MESSAGE_TYPES, withoutUnseenAnswer } from '../lib/turn-selectors'
 import { createNewConversation } from './new-conversation'
 import { subjectOnSide } from '../lib/composer-subject-side'
 import { sourcesOfConversation } from '../lib/conversation-sources'
@@ -22,6 +22,22 @@ const answeredSince = (conversation: Conversation, resumable: SessionsSlice['res
   if (resumable?.conversationId !== conversation.id) return false
   const asked = conversation.messages.findIndex((m) => m.id === resumable.turnId)
   return asked === -1 || conversation.messages.slice(asked + 1).some((m) => ANSWERS.has(m.messageType ?? ''))
+}
+
+const isAskedOf = ({ promptFor }: ChatMessage, userId: string | null): boolean => !promptFor || promptFor === userId
+
+const turnOfPrompt = (conversationId: string, prompt: ChatMessage, userId: string | null): string | undefined =>
+  prompt.promptParentId ??
+  (prompt.isPromptResponded && prompt.promptId && isAskedOf(prompt, userId)
+    ? replyTurnId(conversationId, { turnId: prompt.id, interactionId: prompt.promptId })
+    : undefined)
+
+const unansweredTurnIn = ({ id, messages }: Conversation, userId: string | null): string | undefined => {
+  const last = messages.findLast((m) => SAID_MESSAGE_TYPES.has(m.messageType ?? ''))
+  if (last?.unsent) return undefined
+  const turnId = last?.messageType === 'user' ? last.id : last?.messageType === 'prompt' ? turnOfPrompt(id, last, userId) : undefined
+  const asker = turnId && questionOfTurn(messages, id, turnId)?.authorUserId
+  return asker && asker !== userId ? undefined : turnId
 }
 
 const restoreConversationDataSources = (conversation?: Conversation): void => {
@@ -228,23 +244,16 @@ export const createSessionNavigationSlice: StateCreator<
   restoreSessionState: (conversation: Conversation) => {
     const turnState = turnStateFor(get().turns, conversation.id)
     const running = runningTurnIn(get().turns, conversation.id)
-    const resumed = running && running.turnId !== get().currentUserMessageId
+    const questionId = running && questionIdOfTurn(conversation, running.turnId)
+    const resumed = questionId && questionId !== get().currentUserMessageId
     set(
-      { ...turnState, ...(resumed && { currentUserMessageId: running.turnId, currentTurnStartedAt: null }) },
+      { ...turnState, ...(resumed && { currentUserMessageId: questionId, currentTurnStartedAt: null }) },
       false,
       'restoreSessionState'
     )
     if (turnState.isStreaming || turnState.pendingInteraction) return
 
-    const last = conversation.messages.findLast((m) => SAID_MESSAGE_TYPES.has(m.messageType ?? ''))
-    const mine = !last?.authorUserId || last.authorUserId === get().currentUserId
-    const isAskedOf = ({ promptFor }: ChatMessage): boolean => !promptFor || promptFor === get().currentUserId
-    const turnId =
-      last?.messageType === 'user' && mine && !last.unsent
-        ? last.id
-        : last?.messageType === 'prompt'
-          ? (last.promptParentId ?? (last.isPromptResponded && isAskedOf(last) ? turnStartedBy(conversation.id, last) : undefined))
-          : undefined
+    const turnId = unansweredTurnIn(conversation, get().currentUserId)
     if (turnId) set({ resumableTurn: { conversationId: conversation.id, turnId } }, false, 'restoreSessionState:resumable')
     else if (answeredSince(conversation, get().resumableTurn)) set({ resumableTurn: null }, false, 'restoreSessionState:answered')
   },

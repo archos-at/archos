@@ -28,4 +28,10 @@ describe('UserMessage', () => {
       expect(screen.queryByTestId('mention-chip')).not.toBeInTheDocument()
     })
   })
+
+  test('a message nobody typed says it was sent automatically, and names no person', () => {
+    render(<UserMessage content="Was ist neu?" timestamp="2026-12-21T07:00:00.000Z" sentAutomatically />)
+    expect(screen.getByText(/^Sent automatically · /)).toBeInTheDocument()
+    expect(screen.queryByTestId('message-author-initials')).not.toBeInTheDocument()
+  })
 })

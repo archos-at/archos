@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-26
+fixes:
+  - >
+    A plan no longer stays grey and red in Archicad when you open another
+    project or restart ARCHOS while elements are highlighted.

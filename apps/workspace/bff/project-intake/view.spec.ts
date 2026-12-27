@@ -178,7 +178,7 @@ describe('buildIntakeView', () => {
     const result = view()
     expect(result.contradictions.map((item) => item.key)).toEqual(['federal_state'])
     expect(result.questions.map((question) => question.key)).toEqual(['escape_level_m@bldg1'])
-    expect(result.counts).toEqual({ documentsRead: 1, unreadDocuments: 3, suggested: 2, contradictions: 1, decisiveOpen: 1 })
+    expect(result.counts).toEqual({ documentsRead: 1, unreadDocuments: 3, suggested: 2, contradictions: 1, decisiveOpen: 1, filedUnread: 0 })
     expect(result).toMatchObject({ status: 'ready', summary: 'Gelesen.', readingFinishedAt: NOW, canDecide: true, canComplete: false })
   })
 

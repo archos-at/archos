@@ -93,6 +93,11 @@ def _card(index: int) -> CardBody:
     return CardBody(value=CardValue(index=index, key=f"k{index}", card={"type": "fact", "n": index}))
 
 
+def _proposal(index: int) -> CardBody:
+    card = {"type": "operation_proposal", "proposal_id": f"proposal-{index}"}
+    return CardBody(value=CardValue(index=index, key=f"p{index}", card=card))
+
+
 def _stamped(*bodies) -> TurnTextFold:
     fold = TurnTextFold()
     for seq, body in enumerate(bodies, start=1):
@@ -185,6 +190,11 @@ class TestStoppedWhereTheReaderWas:
         kept = fold.stopped(ShownAnswer(seq=4, chars=0))
 
         assert (kept.answer_meta, kept.cards) == (None, [])
+
+    def test_a_retraction_leaves_the_proposal_the_person_already_sees(self):
+        fold = _stamped(_proposal(0), _delta("Runde"), RETRACTED)
+
+        assert [card.key for card in fold.stopped(ShownAnswer(seq=3, chars=0)).cards] == ["p0"]
 
     def test_without_a_shown_position_the_settled_text_keeps_its_sources_past_a_card_place(self):
         sources = [WireSource(content="c", number=1)]

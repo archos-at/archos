@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@/test-utils'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
+import { SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
 import type { GroundingSnapshot, TaskGroundingView } from '@/lib/tasks/grounding'
 
 const listJobRuns = vi.fn()
@@ -13,7 +14,6 @@ vi.mock('@/adapters/api/jobs-client', async (importOriginal) => ({
 
 const { TaskPage } = await import('./task-page')
 
-const pickRun = vi.fn()
 const back = vi.fn()
 
 const DOC_A = '00000000-0000-4000-8000-00000000000a'
@@ -89,7 +89,7 @@ const task: TaskView = {
   updatedAt: '2026-11-20T09:00:00.000Z',
 }
 
-async function renderPage(runs: TaskRunView[], pickedRunId: string | null = null, shown: TaskView = task) {
+async function renderPage(runs: TaskRunView[], shown: TaskView = task) {
   listJobRuns.mockResolvedValue(runs)
   render(
     <TaskPage
@@ -97,14 +97,13 @@ async function renderPage(runs: TaskRunView[], pickedRunId: string | null = null
       task={shown}
       lastRun={runs[0] ?? null}
       lastGroundedRun={null}
-      pickedRunId={pickedRunId}
-      pickedRun={null}
       canManage
+      canPin
       onChanged={() => {}}
-      onDeleted={() => {}}
+      onDelete={() => {}}
+      onChangeInChat={() => {}}
       onEdit={() => {}}
       onRan={() => {}}
-      onPickRun={pickRun}
       onBack={back}
     />,
   )
@@ -116,7 +115,6 @@ async function renderPage(runs: TaskRunView[], pickedRunId: string | null = null
 beforeEach(() => {
   listJobRuns.mockReset()
   runJob.mockReset()
-  pickRun.mockReset()
   back.mockReset()
 })
 
@@ -142,14 +140,9 @@ describe('a file with a newer version since the last run', () => {
     expect(screen.queryByTestId('run-ledger-files')).not.toBeInTheDocument()
   })
 
-  test('repeating on the earlier versions stays possible, and says how many files stay older', async () => {
+  test('a run can be repeated on the versions it read', async () => {
     await renderPage([run()])
-    fireEvent.pointerDown(screen.getByTestId('task-page-rerun-options'), { button: 0, ctrlKey: false, pointerType: 'mouse' })
-    const exact = await screen.findByTestId('rerun-exact')
-    expect(exact).not.toHaveAttribute('data-disabled')
-    expect(exact).toHaveTextContent('1 file deliberately stays on its older version')
-    expect(screen.getByTestId('rerun-latest')).toHaveTextContent('Default')
-    fireEvent.click(exact)
+    fireEvent.click(screen.getByTestId('run-ledger-repeat'))
     expect(runJob).toHaveBeenCalledWith('p1', 't1', { mode: 'exact', fromRunId: 'r1' })
   })
 })
@@ -161,89 +154,57 @@ test('a run on earlier versions names one date, the one of the versions it read,
   const row = screen.getByTestId('run-ledger-row')
   expect(within(row).getByTestId('run-ledger-basis')).toHaveTextContent(/versions of 28 Nov/)
   expect(within(row).getByTestId('run-ledger-basis')).not.toHaveTextContent(/08 Dec|8 Dec/)
+  fireEvent.click(within(row).getByTestId('run-ledger-files-toggle'))
   const change = within(row).getByTestId('run-ledger-change')
-  expect(change).toHaveTextContent('on earlier versions')
   expect(change.className).not.toMatch(/error|destructive|warning/)
 })
 
-describe('the result of a run', () => {
-  const older = run({ id: 'r0', createdAt: '2026-11-20T09:00:00.000Z' })
+describe('a click on a run', () => {
+  const inChat = run({ conversationId: 's_run_1', runMessageId: 'm-1' })
 
-  test('the latest one stands on the page without a click', async () => {
-    await renderPage([run(), older])
-    const result = screen.getByTestId('run-result')
-    expect(result).toHaveAttribute('data-run-id', 'r1')
-    expect(result).toHaveTextContent('Latest result')
-    expect(screen.queryByTestId('run-result-latest')).toBeNull()
-    expect(screen.getAllByTestId('run-ledger-row')[0]).toHaveAttribute('aria-current', 'true')
+  test('opens the chat of the run', async () => {
+    await renderPage([inChat])
+    expect(screen.getByRole('link', { name: /Open the chat of the run/ })).toHaveAttribute(
+      'href',
+      '/app/projects/p1/chat?session=s_run_1&run=r1#message-m-1',
+    )
+    expect(screen.queryByTestId('run-ledger-problem')).toBeNull()
   })
 
-  test('clicking an earlier run asks for its result, and its files toggle does not', async () => {
-    await renderPage([run(), older])
-    const [, earlier] = screen.getAllByTestId('run-ledger-row')
-    fireEvent.click(earlier)
-    expect(pickRun).toHaveBeenCalledWith(expect.objectContaining({ id: 'r0' }))
-    fireEvent.click(within(earlier).getByTestId('run-ledger-files-toggle'))
-    expect(pickRun).toHaveBeenCalledTimes(1)
+  test('leaves the files of the run a control of their own', async () => {
+    await renderPage([inChat])
+    const toggle = screen.getByTestId('run-ledger-files-toggle')
+    expect(toggle.closest('a')).toBeNull()
+    fireEvent.click(toggle)
+    expect(screen.getByTestId('run-ledger-files')).toBeInTheDocument()
   })
 
-  test('an earlier run that was picked is shown in the same place, with the way back to the latest', async () => {
-    await renderPage([run(), older], 'r0')
-    expect(screen.getByTestId('run-result')).toHaveAttribute('data-run-id', 'r0')
-    expect(screen.getAllByTestId('run-ledger-row')[1]).toHaveAttribute('aria-current', 'true')
-    fireEvent.click(screen.getByTestId('run-result-latest'))
-    expect(pickRun).toHaveBeenCalledWith(null)
-  })
-
-  test('clicking the latest run clears the pick', async () => {
-    await renderPage([run(), older], 'r0')
-    fireEvent.click(screen.getAllByTestId('run-ledger-row')[0])
-    expect(pickRun).toHaveBeenCalledWith(null)
-  })
-
-  test('while a new run works, the previous result stays and the new run is one click away', async () => {
-    const working = run({ id: 'r2', status: 'running', finishedAt: null, createdAt: '2026-12-02T09:00:00.000Z' })
-    await renderPage([working, run()])
-    expect(screen.getByTestId('run-result')).toHaveAttribute('data-run-id', 'r1')
-    expect(screen.getByTestId('run-result')).toHaveTextContent('Latest result')
-    fireEvent.click(screen.getByTestId('task-page-running-follow'))
-    expect(pickRun).toHaveBeenCalledWith(expect.objectContaining({ id: 'r2' }))
-  })
-
-  test('a task that has not run says so where the result will stand', async () => {
-    await renderPage([])
-    expect(screen.getByTestId('run-result-none')).toHaveTextContent('the task has not run')
+  test('is not offered on a run that never got a chat, which says why in its row', async () => {
+    await renderPage([run({ status: 'skipped', error: SCHEDULE_SKIPPED_BECAUSE.paused, grounding: null })])
+    const row = screen.getByTestId('run-ledger-row')
+    expect(within(row).queryByRole('link')).toBeNull()
+    expect(within(row).getByTestId('run-ledger-problem')).toHaveTextContent('The project was paused, so the automation did not run.')
   })
 })
 
-describe('the run action', () => {
-  test('a task that never ran is run now, and the runs say nothing about running again', async () => {
-    await renderPage([])
-    expect(screen.getByTestId('task-page-rerun-latest')).toHaveTextContent(/^Run now$/)
-    expect(screen.queryByTestId('task-page-rerun-options')).toBeNull()
-    expect(screen.getByTestId('task-page')).not.toHaveTextContent(/again|repeat/i)
-  })
-
-  test('a task that ran is run again, and the runs hint names the action each run offers', async () => {
-    await renderPage([run()])
-    expect(screen.getByTestId('task-page-rerun-latest')).toHaveTextContent(/^Run again$/)
-    const action = screen.getByTestId('run-ledger-repeat').getAttribute('title')
-    expect(action).toBeTruthy()
-    expect(screen.getByTestId('task-page-runs-hint')).toHaveTextContent(`“${action}”`)
-  })
+test('a paused automation is not run by hand', async () => {
+  await renderPage([], { ...task, scheduleCron: '0 8 * * 2', enabled: false })
+  expect(screen.getByTestId('task-page-run')).toBeDisabled()
+  expect(screen.getByTestId('task-page-toggle-enabled')).toHaveTextContent('Resume')
 })
 
 describe('a file of the basis the reader may not open', () => {
   test('the task and the run say it is part of the basis, without naming it', async () => {
     const onlyHidden = { documents: [], guidelines: [], pinnedFrom: null, hiddenDocuments: 1 }
-    await renderPage([run({ grounding: onlyHidden })], 'r1')
+    await renderPage([run({ grounding: onlyHidden })])
+    fireEvent.click(screen.getByTestId('run-ledger-files-toggle'))
     const lines = screen.getAllByTestId('basis-hidden')
     expect(lines.length).toBeGreaterThan(0)
     for (const line of lines) expect(line).toHaveTextContent('The basis includes a file you may not open.')
   })
 
   test('the task counts it beside the files the reader can open', async () => {
-    await renderPage([], null, { ...task, grounding: { ...now, hiddenDocuments: 2 } })
+    await renderPage([], { ...task, grounding: { ...now, hiddenDocuments: 2 } })
     expect(screen.getAllByTestId('task-basis-file')).toHaveLength(2)
     expect(screen.getByTestId('basis-hidden')).toHaveTextContent('The basis includes 2 files you may not open.')
   })
@@ -253,19 +214,15 @@ describe('a run the schedule recorded without reading anything', () => {
   const skipped = run({ id: 'r3', status: 'skipped', createdAt: '2026-12-08T09:00:00.000Z', grounding: null })
   const before = run({ id: 'r0', createdAt: '2026-11-20T09:00:00.000Z' })
 
-  test('hides no newer version and keeps the rerun on the earlier ones', async () => {
+  test('hides no newer version', async () => {
     await renderPage([skipped, run(), before])
     expect(screen.getByTestId('task-basis-newer')).toHaveTextContent('1 file has a newer version')
-    fireEvent.pointerDown(screen.getByTestId('task-page-rerun-options'), { button: 0, ctrlKey: false, pointerType: 'mouse' })
-    const exact = await screen.findByTestId('rerun-exact')
-    expect(exact).not.toHaveAttribute('data-disabled')
-    fireEvent.click(exact)
-    expect(runJob).toHaveBeenCalledWith('p1', 't1', { mode: 'exact', fromRunId: 'r1' })
   })
 
   test('does not make the run after it a first run', async () => {
     const after = run({ id: 'r4', createdAt: '2026-12-09T09:00:00.000Z' })
     await renderPage([after, skipped, before])
+    fireEvent.click(screen.getAllByTestId('run-ledger-files-toggle')[0])
     expect(screen.getAllByTestId('run-ledger-change')[0]).not.toHaveTextContent('first run')
   })
 
@@ -274,9 +231,10 @@ describe('a run the schedule recorded without reading anything', () => {
       run({ id: `m${index}`, grounding: index === 20 ? null : read() }),
     )
     await renderPage(many)
-    const rows = screen.getAllByTestId('run-ledger-change')
-    expect(rows).toHaveLength(20)
-    expect(rows[19]).not.toHaveTextContent('first run')
+    const toggles = screen.getAllByTestId('run-ledger-files-toggle')
+    expect(toggles).toHaveLength(20)
+    fireEvent.click(toggles[19])
+    expect(screen.getByTestId('run-ledger-change')).not.toHaveTextContent('first run')
   })
 })
 
@@ -306,14 +264,13 @@ test('a run started elsewhere reaches the open page', async () => {
       task={task}
       lastRun={lastRun}
       lastGroundedRun={null}
-      pickedRunId={null}
-      pickedRun={null}
       canManage
+      canPin
       onChanged={() => {}}
-      onDeleted={() => {}}
+      onDelete={() => {}}
+      onChangeInChat={() => {}}
       onEdit={() => {}}
       onRan={() => {}}
-      onPickRun={pickRun}
       onBack={back}
     />
   )
@@ -327,5 +284,5 @@ test('a run started elsewhere reaches the open page', async () => {
   await act(async () => {
     await Promise.resolve()
   })
-  expect(screen.getByTestId('run-result')).toHaveAttribute('data-run-id', 'r9')
+  expect(screen.getAllByTestId('run-ledger-row')).toHaveLength(2)
 })

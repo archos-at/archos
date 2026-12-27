@@ -17,7 +17,7 @@ import { connectorAnswersOf, withFailuresWorded } from '../lib/connector-call'
 import { DECISION_BUTTON } from './card-chrome'
 import { ClampedText } from './ClampedText'
 import { ConnectorCallArguments } from './ConnectorCallArguments'
-import { FailureReasons } from './ProposalReceipts'
+import { FailureReasons } from './FailureReasons'
 
 function WhereItGoes({ read }: { read: ConnectorToolRead }): JSX.Element {
   const t = useTranslations(connectorChatCopy)

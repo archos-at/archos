@@ -1,0 +1,52 @@
+---
+import { HEIGHT, hatching, WIDTH } from '../lib/answer-hatching';
+
+interface Props {
+  label: string;
+  fields: { name: string; straying: number; seed: number }[];
+  wrong: string;
+  locale: 'de' | 'en';
+}
+
+const { label, fields, wrong, locale } = Astro.props;
+const count = new Intl.NumberFormat(locale === 'de' ? 'de-AT' : 'en-GB');
+const drawn = fields.map((field) => ({ ...field, ...hatching(field.straying, field.seed) }));
+---
+
+<div class="hatching" role="img" aria-label={label} data-reveal="draw">
+  {drawn.map(({ name, straying, inLine, outOfLine }, i) => (
+    <figure style={`--field:${i}`}>
+      <svg viewBox={`-1 -1 ${WIDTH + 2} ${HEIGHT + 2}`}>
+        <path class="hatching-in" d={inLine} />
+        <path class="hatching-out" d={outOfLine} />
+      </svg>
+      <figcaption>
+        <span class="heading-3">{name}</span>
+        <span class="small hatching-count">{count.format(straying)} {wrong}</span>
+      </figcaption>
+    </figure>
+  ))}
+</div>
+
+<style>
+  .hatching { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12) var(--space-16); }
+  .hatching figure { margin: 0; }
+  .hatching svg { display: block; width: 100%; height: auto; }
+  .hatching path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .hatching-in { stroke: var(--ink); stroke-width: 1; }
+  .hatching-out { stroke: var(--markup); stroke-width: 1.25; }
+  .hatching figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-2) var(--space-6); margin-top: var(--space-4); padding-top: var(--space-4); border-top: var(--stroke-hairline) solid var(--line-strong); }
+  .hatching-count { color: var(--markup); font-variant-numeric: tabular-nums; }
+
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .hatching-out { animation: hatching-stray var(--duration-reveal) var(--ease-settle) calc(400ms + var(--field) * 300ms) backwards; }
+    .hatching.is-pending *, .hatching.is-instant * { animation: none; }
+  }
+  @keyframes hatching-stray { from { opacity: 0; } }
+
+  @media (max-width: 767px) {
+    .hatching { grid-template-columns: minmax(0, 1fr); }
+    .hatching-in { stroke-width: 0.8; }
+    .hatching-out { stroke-width: 1; }
+  }
+</style>

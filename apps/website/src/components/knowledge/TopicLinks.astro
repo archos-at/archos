@@ -1,0 +1,43 @@
+---
+import copy from '../../i18n/pages/knowledge';
+import type { Topic } from '../../i18n/knowledge-paths';
+import { topicPath } from '../../i18n/knowledge-paths';
+import type { Locale } from '../../i18n/paths';
+import { topicCopy } from '../../lib/topics';
+
+interface Props {
+  locale: Locale;
+  topics: Topic[];
+}
+
+const { locale, topics } = Astro.props;
+const c = copy[locale];
+---
+
+<nav class="topic-links" aria-label={c.related}>
+  <h2 class="heading-1">{c.related}</h2>
+  <ul role="list">
+    {topics.map((topic) => {
+      const { name, description } = topicCopy(topic, locale);
+      return (
+        <li>
+          <a href={topicPath(topic, locale)}>
+            <span class="heading-3">{name}</span>
+            <span class="body">{description}</span>
+          </a>
+        </li>
+      );
+    })}
+  </ul>
+</nav>
+
+<style>
+  .topic-links h2 { margin: 0; }
+  .topic-links ul { list-style: none; margin: var(--space-12) 0 0; padding: 0; }
+  .topic-links a { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-2) var(--space-8); padding: var(--space-6) 0; border-top: var(--stroke-hairline) solid var(--line); color: var(--ink); text-decoration: none; }
+  .topic-links li:last-child a { border-bottom: var(--stroke-hairline) solid var(--line); }
+  .topic-links .body { color: var(--ink-muted); }
+  .topic-links a:hover .heading-3 { text-decoration: underline; text-decoration-thickness: var(--stroke-hairline); text-underline-offset: 0.25em; }
+  .topic-links a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+  @media (max-width: 767px) { .topic-links a { grid-template-columns: minmax(0, 1fr); } }
+</style>

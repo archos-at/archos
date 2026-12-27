@@ -2,17 +2,16 @@
 /**
  * @vitest-environment node
  *
- * The one-time derivation after a release (`rederive.ts`): the office's assumed territory comes from the
- * home country's record, the site the knowledge context places a project by is recorded, a class is derived
- * from the released records, and nothing is written where nothing moves or law is withheld.
+ * The one-time derivation after a release (`rederive.ts`): the site the knowledge context places a project by
+ * is recorded, a class is derived from the released records, and nothing is written where nothing moves or law
+ * is withheld.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyProjectProfile } from '@/lib/project-profile/patch-engine'
 import { isOfficeDefault } from '@/lib/project-profile/site'
-import { factDefinitionsSchema } from '@/lib/base-knowledge/wire/setup-facts'
 import type { ProjectPrimitiveValue, ProjectProfile } from '@/lib/project-profile/types'
-import { AT_FACT_DEFINITIONS_VALUES, AT_SETUP_RECORDS } from './at-setup.fixtures'
+import { AT_SETUP_RECORDS } from './at-setup.fixtures'
 import type { DismissedValue } from './types'
 
 const state = { profile: emptyProjectProfile() as ProjectProfile, version: 1 }
@@ -49,15 +48,11 @@ vi.mock('@/lib/project-profile/profile-service', () => ({
 vi.mock('./classification', () => ({ lawWithheldAt: async () => withheld }))
 vi.mock('./repository', () => ({ findProjectIntake: async () => ({ dismissed }) }))
 vi.mock('./setup-records', () => ({ readSetupRecords: async () => AT_SETUP_RECORDS }))
-vi.mock('@/lib/base-knowledge/platform/entitlements', () => ({
-  readOrganizationCountries: async () => ({ homeCountry: 'AT', entitled: [{ countryId: 'AT' }] }),
-}))
 
 const { rederiveBuildingClasses, withPlacementRecorded } = await import('./rederive')
-const { assumedSubdivisionOf } = await import('./setup-scope')
 
 const NOW = new Date('2026-11-14T09:00:00.000Z')
-const office = { records: AT_SETUP_RECORDS, assumed: assumedSubdivisionOf(AT_SETUP_RECORDS, 'AT', '2026-11-14') }
+const office = { records: AT_SETUP_RECORDS }
 
 function unplacedBlock(): ProjectProfile {
   const profile = emptyProjectProfile()
@@ -77,35 +72,8 @@ function unplacedBlock(): ProjectProfile {
   return profile
 }
 
-describe('the territory an office assumes', () => {
-  it('is the home country record’s assumedWhenUnstated option, and none for another country or none', () => {
-    expect(office.assumed).toEqual({ factKey: 'federal_state', token: 'vienna', territoryId: 'AT-9' })
-    expect(assumedSubdivisionOf(AT_SETUP_RECORDS, 'DE')).toBeNull()
-    expect(assumedSubdivisionOf(AT_SETUP_RECORDS, null)).toBeNull()
-    expect(assumedSubdivisionOf([], 'AT')).toBeNull()
-  })
-
-  it('falls back to the compiled seed’s answer for a released record from before the field', () => {
-    const released = AT_SETUP_RECORDS.map((record) => {
-      if (record.values.body.kind !== 'fact_definitions') return record
-      const copy = structuredClone(record) as typeof record & { values: { body: { payload: { subdivisions?: { assumedWhenUnstated?: string } } } } }
-      delete copy.values.body.payload.subdivisions?.assumedWhenUnstated
-      return copy
-    })
-    expect(assumedSubdivisionOf(released, 'AT', '2026-11-14')?.territoryId).toBe('AT-9')
-    expect(assumedSubdivisionOf(released, 'AT', '2026-11-14', [])).toBeNull()
-  })
-
-  it('must be one of the record’s options', () => {
-    const body = AT_FACT_DEFINITIONS_VALUES.body as { payload: unknown }
-    const payload = structuredClone(body.payload) as { subdivisions: { assumedWhenUnstated?: string } }
-    payload.subdivisions.assumedWhenUnstated = 'atlantis'
-    expect(factDefinitionsSchema.safeParse(payload).success).toBe(false)
-  })
-})
-
 describe('the site a re-derivation records', () => {
-  it('writes no office default into a profile with no place recorded: the default places it only in the gate', () => {
+  it('writes no place into a profile with no place recorded', () => {
     const empty = emptyProjectProfile()
     expect(withPlacementRecorded(empty, office, NOW)).toBe(empty)
   })

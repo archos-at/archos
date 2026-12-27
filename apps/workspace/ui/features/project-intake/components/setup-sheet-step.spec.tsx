@@ -5,7 +5,7 @@ import { INTAKE_READY } from '@/app/dev/_fixtures/project-intake'
 import type { ProjectIntakeClient } from '@/lib/project-intake/client'
 import { useSetupProgressStore } from '@/components/shell/setup-progress'
 import type { IntakeSetupSessionProps } from './intake-setup'
-import { ProjectSetupSheet } from './setup-sheet'
+import { ProjectSetupWindow } from './setup-sheet'
 import type { SetupStepId, SetupStepProps } from './steps/types'
 
 const address = vi.hoisted(() => {
@@ -101,7 +101,7 @@ const client = {
 }
 
 const sheet = () => (
-  <ProjectSetupSheet
+  <ProjectSetupWindow
     projectId="p1"
     projectName="Haus am See"
     collectionName="proj_1"

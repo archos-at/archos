@@ -7,8 +7,9 @@ import { projectShelf, type DocumentShelf } from '../shelf'
 import { documentNameKey, documentNameMatchKey, documentNameVariants } from '../name-match'
 import { FILENAME_LOOKUP_MAX_NAMES } from '../filename-lookup'
 import { DOCUMENT_ID_LOOKUP_MAX_IDS } from '../id-lookup'
-import { declaredStatusesIn, type DocumentReadFamily } from '../document-status'
+import { IN_FLIGHT_DOCUMENT_STATUSES, declaredStatusesIn, type DocumentReadFamily } from '../document-status'
 import { SHELF_SUMMARY_FAILED_LIMIT, SHELF_SUMMARY_FOLDER_LIMIT, type ShelfFolderTally, type ShelfSummary } from '../shelf-summary-types'
+import { bimModels } from '@/lib/db/schema/bim'
 import { documents } from '@/lib/db/schema/documents'
 import { DOCUMENT_LIST_LIMIT, documentListColumns, type DocumentListRow, listingWhere, type ListProjectDocumentsOptions } from './list'
 import { type ShelfReadFilters } from './levels'
@@ -59,6 +60,12 @@ export async function listDocumentPlacements(
 
 const leavingOut = (ids: readonly string[]): SQL | undefined => (ids.length > 0 ? notInArray(documents.id, [...ids]) : undefined)
 
+const modelRead = (): SQL => sql`EXISTS (
+  SELECT 1 FROM ${bimModels} WHERE ${bimModels.documentId} = ${documents.id} AND ${bimModels.organizationId} = ${documents.organizationId}
+    AND ${bimModels.status} = 'ready' AND ${bimModels.newerVersion} IS NULL
+)`
+const inFlight = inArray(sql`lower(${documents.status})`, [...IN_FLIGHT_DOCUMENT_STATUSES])
+
 function familyCount(family: Exclude<DocumentReadFamily, 'reading'>): SQL<number> {
   return sql<number>`count(*) FILTER (WHERE ${inArray(sql`lower(${documents.status})`, declaredStatusesIn(family))})`
 }
@@ -77,7 +84,7 @@ export async function summarizeShelfFolders(
       .select({
         folderId: documents.folderId,
         total: sql<number>`count(*)`,
-        readable: familyCount('readable'),
+        readable: sql<number>`${familyCount('readable')} + count(*) FILTER (WHERE ${inFlight} AND ${modelRead()})`,
         failed: familyCount('failed'),
         held: familyCount('held'),
         unindexed: familyCount('unindexed'),

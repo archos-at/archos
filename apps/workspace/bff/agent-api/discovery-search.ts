@@ -461,11 +461,16 @@ export const NO_DRAWING_EDIT_NOTE =
   '(when listed), annotation-create marks the place for the person, and document-upload files the revised drawing as the next ' +
   'revision. Call report-missing-operation if the work needs editing the drawing itself.'
 
+export const LIVE_MODEL_NOTE =
+  'When the person has the model open in Archicad, cad-change changes it there: read the elements with cad-read, preview, and the person ' +
+  'accepts. A filed drawing is not edited: document-look shows it, drawing-measure measures it (when listed), and annotation-create marks the place.'
+
 function drawingEditMiss(ctx: McpCallContext, startedAt: number, domain: string | undefined): CallToolResult {
-  const found = ranked(ctx, 'look measure drawing annotation', domain)
-  const pointed = ON_A_DRAWING.flatMap((name) => found.filter((ranking) => ranking.name === name)).map(shownOf)
+  const found = ranked(ctx, 'look measure drawing annotation change open Archicad model', domain)
+  const live = found.some((ranking) => ranking.name === 'cad-change')
+  const pointed = [...(live ? ['cad-change'] : []), ...ON_A_DRAWING].flatMap((name) => found.filter((ranking) => ranking.name === name)).map(shownOf)
   recordOperationCalled(ctx, { operation: 'search-operations', domain: domain ?? null, decision: 'run', status: 200, startedAt })
-  const answer = { total: pointed.length, operations: pointed.map((hit) => ({ ...hit })), next: NO_DRAWING_EDIT_NOTE }
+  const answer = { total: pointed.length, operations: pointed.map((hit) => ({ ...hit })), next: live ? LIVE_MODEL_NOTE : NO_DRAWING_EDIT_NOTE }
   return said(foundText(answer), answer)
 }
 

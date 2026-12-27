@@ -22,6 +22,7 @@ class ActionOutcome:
     items: int | None = None
     failed: bool = False
     failure: ActionFailure | None = None
+    open_model: dict[str, str] | None = None
     proposed: bool = False
     completed: bool = False
     target: str | None = None
@@ -70,6 +71,8 @@ class ActionOutcome:
             fields = {**fields, "proposed": True}
         if self.failed and self.failure is not None:
             fields = {**fields, "failure": self.failure}
+        if self.failed and self.open_model is not None:
+            fields = {**fields, "open_model": self.open_model}
         row.finish(self.status(default=default), counts=counts, **fields)
 
 

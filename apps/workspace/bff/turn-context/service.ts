@@ -13,6 +13,7 @@ import { buildMemoryDigests } from '@/lib/projects/memory-service'
 import { buildPersonalMemoryDigest } from '@/lib/personal-memory/service'
 import { isTemporaryConversation } from '@/lib/conversations/temporary'
 import type { DigestTiming } from '@/lib/projects/memory-recall'
+import { buildDecisionLogBlock } from '@/lib/project-decisions/prompt-block'
 import { buildProposalDecisionsBlock } from '@/lib/projects/proposal-decisions'
 import { buildReviewDecisionsBlock } from '@/lib/documents/review-decisions'
 import { buildFolderDescriptionBlocks } from '@/lib/filing/folder-descriptions-block'
@@ -27,6 +28,7 @@ import { countInboxBadge, EVERY_INBOX_TYPE } from '@/lib/inbox/repository'
 import { listConversationProposals } from '@/lib/proposals/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { countActiveRunsInProject } from '@/lib/tasks/repository'
+import { buildConversationRunBlock } from '@/lib/tasks/run-chat'
 import { isConnectorsEnabled } from '@/lib/authz/feature-flags'
 import { connectorsForTurn } from '@/lib/connectors/turn-facts'
 import { officeConventionsForTurn } from '@/lib/office-conventions/service'
@@ -34,6 +36,9 @@ import { baseKnowledgeForTurn, type TurnKnowledge } from '@/lib/base-knowledge/o
 import { officeStandardsEnabled } from '@/lib/base-knowledge/office/access'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import { goldenTurnFor } from '@/lib/base-knowledge/golden/turn'
+import { changesForTurn, openModelsForTurn } from '@/lib/cad/connection-service'
+import { cadStandingForTurn } from '@/lib/cad/turn-standing'
+import { filedModelsForTurn } from '@/lib/cad/filed-models'
 import { projectModelKinds } from '@/lib/bim/model-kinds-repository'
 import { turnProjectModels } from './project-models'
 import type { ProjectAccess } from '@/lib/authz/projects'
@@ -44,6 +49,7 @@ import { calendarDayIn } from '@/lib/format'
 import {
   MAX_WORKSPACE_PROPOSALS,
   type WorkspaceFacts,
+  appliedModelChangeOf,
   proposalOutcomeOf,
   proposalSummaryOf,
   renderWorkspaceBlock,
@@ -70,17 +76,23 @@ function advisoryPart(missed: Set<TurnContextPart>) {
   }
 }
 
+async function modelsForTurn(session: AuthorizedSession, projectId: string): Promise<Pick<WorkspaceFacts, 'openModels' | 'filedModels'>> {
+  const openModels = await openModelsForTurn(session, projectId)
+  if (openModels.some(({ linked }) => linked)) return { openModels }
+  return { openModels, filedModels: await advisory('list the filed models', () => filedModelsForTurn(session, projectId)) }
+}
+
 async function loadWorkspaceBlock(
   session: AuthorizedSession,
   context: VerifiedRequestContext,
   projectAccess: ProjectAccess | null,
-  query: string | undefined,
+  { query, askedOnComputer }: TurnContextRequest,
   decided: PromptFacts,
   kind: ContextKind | null,
 ): Promise<string> {
   const { organizationId, projectId, conversationId, userId } = context
   const ownChat = conversationId && decided.solo && kind === 'chat' && isConnectorsEnabled(session) ? conversationId : null
-  const [project, inboxWaiting, activeRuns, proposals, officeConventions, connectors] = await Promise.all([
+  const [project, inboxWaiting, activeRuns, proposals, officeConventions, models, modelChanges, cadStanding, connectors] = await Promise.all([
     projectId ? advisory('load the project', () => findProjectInOrg(projectId, organizationId)) : Promise.resolve(null),
     advisory('count the inbox', async () => (await countInboxBadge(organizationId, userId, EVERY_INBOX_TYPE)).pending),
     projectId
@@ -92,8 +104,18 @@ async function loadWorkspaceBlock(
         )
       : Promise.resolve(null),
     advisory('load the office conventions', () => officeConventionsForTurn(organizationId, query)),
+    projectId && decided.workspaceRead === 'all'
+      ? advisory('list the open CAD models', () => modelsForTurn(session, projectId))
+      : Promise.resolve(null),
+    projectId && conversationId
+      ? advisory('list the changes to the CAD model', () => changesForTurn(session, conversationId))
+      : Promise.resolve(null),
+    advisory('see how the asker stands with the CAD program', () =>
+      cadStandingForTurn(session, decided.workspaceRead === 'all', askedOnComputer ?? null),
+    ),
     ownChat ? advisory('list the connectors', () => connectorsForTurn(session, ownChat)) : Promise.resolve(null),
   ])
+  const toldAsChange = new Set(modelChanges?.map(({ changeId }) => changeId))
   const facts: WorkspaceFacts = {
     organizationRole: session.role || null,
     projectRole: projectAccess?.role ?? null,
@@ -102,7 +124,10 @@ async function loadWorkspaceBlock(
     inboxWaiting,
     activeRuns,
     connectors,
-    proposals: (proposals ?? []).slice(0, MAX_WORKSPACE_PROPOSALS).map((row) => ({
+    proposals: (proposals ?? [])
+      .slice(0, MAX_WORKSPACE_PROPOSALS)
+      .filter((row) => !toldAsChange.has(appliedModelChangeOf(row.kind, row.payload) ?? ''))
+      .map((row) => ({
       id: row.id,
       kind: row.kind,
       status: row.status,
@@ -111,6 +136,9 @@ async function loadWorkspaceBlock(
     })),
     proposalsTruncated: (proposals?.length ?? 0) > MAX_WORKSPACE_PROPOSALS,
     officeConventions,
+    ...models,
+    modelChanges: modelChanges?.map(({ fact }) => fact),
+    cadStanding,
   }
   return renderWorkspaceBlock(facts)
 }
@@ -192,21 +220,31 @@ export async function loadTurnContext(
       knowledgeContextForTurn(organizationId, projectId ?? null, timed, conversationId ?? null, 'turn', today),
   )
 
-  const [projectContext, orgInstructions, memory, personalMemory, temporary, decisions, reviewDecisions, drewOnOthers, folders, workspace, baseKnowledge, knowledgeContext, projectModels] = await Promise.all([
+  const [projectContext, orgInstructions, memory, personalMemory, temporary, decisionLog, decisions, reviewDecisions, conversationRun, drewOnOthers, folders, workspace, baseKnowledge, knowledgeContext, projectModels] = await Promise.all([
     projectId ? timed('profile', () => loadProjectPromptView(projectId, organizationId)) : Promise.resolve(null),
     timed('instructions', () => resolveOrgInstructions(organizationId)),
     timed('memory', () => buildMemoryDigests(projectId ?? undefined, organizationId, { query, timing: digestTiming })),
     timed('personal-memory', () => loadPersonalMemory(context, decided, part)),
     timed('temporary', () => isTemporaryConversation(conversationId, organizationId)),
     projectId
+      ? timed('decision-log', () => part('decisionLog', 'load the decision log', () => buildDecisionLogBlock(projectId, organizationId)))
+      : Promise.resolve(null),
+    projectId
       ? timed('decisions', () => part('proposalDecisions', 'load proposal decisions', () => buildProposalDecisionsBlock(projectId, organizationId)))
       : Promise.resolve(null),
     conversationId && !decided.closed
       ? timed('reviews', () => part('reviewDecisions', 'load review decisions', () => buildReviewDecisionsBlock(conversationId, organizationId)))
       : Promise.resolve(null),
+    conversationId && !decided.closed
+      ? timed('conversation-run', () => part('conversationRun', 'load the run of this chat', () => buildConversationRunBlock(conversationId, organizationId)))
+      : Promise.resolve(null),
     conversationId ? timed('cross-project', () => drewOnOtherProjects(conversationId, organizationId)) : Promise.resolve(false),
     timed('folders', () => part('folderDescriptions', 'load folder descriptions', () => buildFolderDescriptionBlocks(organizationId, projectId ?? null))),
-    timed('workspace', () => advisory('load the workspace block', () => loadWorkspaceBlock(session, { ...context, projectId }, projectAccess, query, decided, decision?.kind ?? null))),
+    timed('workspace', () =>
+      advisory('load the workspace block', () =>
+        loadWorkspaceBlock(session, { ...context, projectId }, projectAccess, { query, askedOnComputer: input.askedOnComputer }, decided, decision?.kind ?? null),
+      ),
+    ),
     timed('base-knowledge', () => part('baseKnowledge', 'load the base knowledge', () => loadOfficeStandards(organizationId, projectId ?? null, knowledge, today))),
     knowledge,
     projectId
@@ -220,8 +258,10 @@ export async function loadTurnContext(
     standingProjectMemory: memory.standingProject,
     officeMemory: memory.standingOffice,
     recalledMemory: memory.recalled,
+    decisionLog,
     proposalDecisions: decisions,
     reviewDecisions,
+    conversationRun,
     folderDescriptions: folders?.project ?? null,
     officeFolderDescriptions: folders?.office ?? null,
     orgInstructions,

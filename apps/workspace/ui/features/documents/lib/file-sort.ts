@@ -1,7 +1,7 @@
 import type { FileItem } from '../components/project-file-workspace'
 import type { FolderItem } from '../file-types'
 import { documentTitle } from '@/lib/documents/display-name'
-import { lastEditOf } from './file-item'
+import { contentSince, lastEditOf } from './file-item'
 import { statusGroupOf, type FileStatusGroup } from './file-filters'
 
 export type FileSortKey = 'name' | 'status' | 'size' | 'added' | 'edited' | 'type' | 'relevance'
@@ -66,7 +66,7 @@ export function sortFiles<T extends RankedFile>(files: readonly T[], sort: FileS
       case 'size':
         return (a.fileSize ?? 0) - (b.fileSize ?? 0)
       case 'added':
-        return timeOf(a.createdAt) - timeOf(b.createdAt)
+        return timeOf(contentSince(a)) - timeOf(contentSince(b))
       case 'edited':
         return timeOf(lastEditOf(a)) - timeOf(lastEditOf(b))
       case 'type':

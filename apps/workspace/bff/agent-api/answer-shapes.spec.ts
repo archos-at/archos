@@ -1,5 +1,5 @@
 // @vitest-environment node
-// @disk-inputs: app/**, bff/**, ui/**, shared/**, i18n*, i18n/**, workers/**, purger/**, tests/**, tsconfig.json, package.json, package.d.json.ts
+// @disk-inputs: app/**, bff/**, i18n*, i18n.d.ts, i18n.js, i18n.jsx, i18n.ts, i18n.tsx, i18n/**, package.d.json.ts, package.json, purger/**, shared/**, tests/**, tsconfig.json, ui/**, workers/**
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'

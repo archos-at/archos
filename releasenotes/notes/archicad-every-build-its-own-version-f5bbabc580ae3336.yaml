@@ -1,0 +1,16 @@
+---
+# area: bim
+# date: 2026-12-24
+fixes:
+  - >
+    A newer installer of ARCHOS in Archicad now brings your computer up to date, also when it is a later build of the
+    same version; it used to say ARCHOS was installed and keep the older one. An older installer says a newer version
+    is already installed and changes nothing, on Windows and on a Mac.
+  - >
+    Your office is now told when one of its computers runs an older build than the one on offer, and the notice
+    is settled by itself once that computer is up to date.
+operators:
+  - >
+    Every build of the Archicad installer carries its own version, the release followed by the number of its CI run,
+    as in 0.1.0.145. The workspace reads the version on offer from the name of the file in CAD_INSTALLER_WINDOWS_URL
+    and CAD_INSTALLER_MACOS_URL, so keep the name the build gives the file.

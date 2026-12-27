@@ -1,0 +1,38 @@
+---
+# area: bim
+# date: 2026-12-23
+features:
+  - >
+    ARCHOS now opens inside Archicad and knows the model you have open. Ask what is in it, or have rooms and elements
+    shown in colour in the floor plan or in 3D, and click one in the picture under the answer to see it alone.
+  - >
+    Ask for a change, such as a new build-up for all exterior walls of a story. A card shows it in 3D with the values
+    before and after, also those Archicad works out along with it, such as a head height, and nothing happens until
+    you press the button.
+  - >
+    Every change is read back from the model, and one click takes it back as long as nobody has worked on since. What
+    would stay behind stands on the card before you decide.
+  - >
+    When ARCHOS finds that a change runs into something, such as a passage that gets too narrow or a label that keeps
+    the old thickness, the card warns you above its button.
+  - >
+    You can ask for anything Archicad offers to other programs, such as views, layouts, door parameters or stairs. What
+    Archicad cannot try out beforehand stands on the card in plain words.
+  - >
+    Inside Archicad, your own menu leads to a page that says which computers are connected, what was installed with
+    ARCHOS and how to remove it again.
+operators:
+  - >
+    An installer built without Graphisoft's developer ID runs only in Archicad's demo mode. It says so, and it puts an
+    entry into the start menu that opens Archicad like that.
+  - >
+    Nobody sees this until the WorkOS flag cad-connector is created and switched on for an organization. The package for
+    macOS is built, but nobody has opened it in Archicad on a Mac yet, so do not offer it to offices.
+  - >
+    The page /app/cad offers the installer once CAD_INSTALLER_WINDOWS_URL or CAD_INSTALLER_MACOS_URL holds an https
+    address; keep the folder "unsigned" in it, so the page shows the warning Windows gives, and end it with
+    #sha256= and the checksum, so an office's IT can compare the file. An administrator finds what the office has to
+    know under Organization, Archicad & computers, with a text for its IT.
+  - >
+    The platform skill open-model says how the agent works in an open Archicad model. It is on for every organization
+    and can be edited in Platform, Skills.

@@ -13,7 +13,7 @@ import {
   INBOUND_MAIL_MAX_MESSAGE_BYTES,
 } from '@/lib/inbound-mail/inbound-mail-vocabulary'
 import type { AddressState } from '../hooks/use-inbound-mail-address'
-import { InboundMailAddressCard, InboundMailAddressDialog, InboundMailAddressTile } from './inbound-mail-address'
+import { InboundMailAddressCard, InboundMailAddressDialog, InboundMailAddressRow } from './inbound-mail-address'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 
@@ -224,9 +224,9 @@ describe('InboundMailAddressDialog', () => {
   })
 })
 
-describe('InboundMailAddressTile', () => {
+describe('InboundMailAddressRow', () => {
   it('stands with the page and asks nothing', () => {
-    render(<InboundMailAddressTile projectId={PROJECT_ID} projectName={PROJECT_NAME} address={ADDRESS} />)
-    expect(screen.getByTestId('inbound-mail-address-tile')).toHaveTextContent(ADDRESS)
+    render(<InboundMailAddressRow projectId={PROJECT_ID} projectName={PROJECT_NAME} address={ADDRESS} />)
+    expect(screen.getByTestId('inbound-mail-address-row')).toHaveTextContent(ADDRESS)
   })
 })

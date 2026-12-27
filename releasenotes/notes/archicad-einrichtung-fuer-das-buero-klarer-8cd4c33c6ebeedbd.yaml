@@ -1,0 +1,47 @@
+---
+# area: administration
+# date: 2026-12-24
+features:
+  - >
+    When a computer in the office connects with an older version of the Archicad add-on, the administrators get a
+    message in their inbox, once per computer and version, with the version it runs and the newer one to send to IT.
+improvements:
+  - >
+    Whether the AI providers keep the office's questions now reads as one line, the same on the AI settings and on the
+    Archicad setup: met, not met, or not checkable right now, and what happens to colleagues' questions in each case.
+  - >
+    The organization overview now leads to the Archicad setup and the office's computers, and its section list opens
+    the same page the rest of the workspace does.
+  - >
+    The Archicad setup states one rule for when a model is copied into a project, word for word the same on the card,
+    in the text for IT and in the table, and says that a 3D copy goes as IFC while the Archicad file itself never
+    leaves the computer.
+  - >
+    The office's copy switch shows who set it and when, or that nobody has changed the default, and step 2 no longer
+    asks for a decision already made.
+  - >
+    The version of each computer is compared with the file for IT, and step 5 explains the inbox message for an older
+    one as well as the update messages from Tapir and from Graphisoft.
+  - >
+    The text for IT includes the command that stops Tapir checking for new versions in every user account, and is
+    shown wider with addresses and commands kept whole on one line.
+  - >
+    The setup names every company a question passes through on its way to the AI provider, from the same list as the
+    subprocessors page.
+  - >
+    When a model open in Archicad is already copied into its project, the palette says so once, with the project,
+    since when and the newest version, and offers the switch to stop it.
+  - >
+    Where another computer copies the open model already, the palette's question says so, and the connect dialog in
+    Archicad no longer promises a question that may not come.
+fixes:
+  - >
+    The list of copied models now says plainly that only the linked project gets new versions and that older copies
+    elsewhere stay, and no longer promises new versions to a project whose copying is switched off.
+  - >
+    The members page now says what to press in the list, which is in English only, to remove a person, change a role
+    or withdraw an invitation.
+  - >
+    The bell and the inbox now agree: where one person waits with several requests, the inbox names both numbers.
+  - >
+    The back link now reads correctly in German, for example "Zurück zur Organisation".

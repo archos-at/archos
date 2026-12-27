@@ -57,6 +57,7 @@ const contextAt = (territoryId: string, entitled = 'AT', at = graph) =>
     resolveKnowledgeContext({
       homeCountry: 'AT',
       entitled: new Set(['AT', entitled]),
+      released: new Set(['AT', entitled]),
       sites: [{ territoryId, certainty: 'verified', basis: 'project' }],
       graph: at,
       truncated: false,

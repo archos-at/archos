@@ -36,7 +36,7 @@ estimated to make the card look finished. This rule outranks every trigger above
 
 _CARD_RESTRAINT = """\
 WHEN NOT TO. One card is usually the right number, two the ceiling, none the normal case. A
-one-line factual answer earns none: the card would only repeat the sentence above it. A card that
+one-line factual answer earns none: the card would only repeat the sentence it goes with. A card that
 shows what a table or a sentence in the prose already shows is a restatement: keep the prose, cut
 the card."""
 

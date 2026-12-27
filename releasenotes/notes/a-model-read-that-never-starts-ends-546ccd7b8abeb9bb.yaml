@@ -1,0 +1,9 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    A model whose reading never started no longer shows "Being read" for ever: after 15 minutes it says that reading
+    could not be started, so you can try again.
+  - >
+    While every document of a folder is being read, its headline says so instead of "not read yet".

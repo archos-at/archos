@@ -138,9 +138,11 @@ a.ui-wordmark:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .ui-gallery-btn { width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-md); background: var(--surface-sunken); color: var(--ink); font-family: var(--font-sans); font-size: 18px; line-height: 1; cursor: pointer; transition: background-color var(--duration-quick) ease-out; }
 .ui-gallery-btn:hover { background: var(--line); }
 .ui-gallery-dots { display: flex; align-items: center; height: 44px; padding: 0 10px; border-radius: var(--radius-md); background: var(--surface-sunken); }
-/* Each dot is a target at least 24px wide (WCAG 2.5.8): the handover's 5px padding left 16px. */
-.ui-gallery-dot { display: flex; align-items: center; justify-content: center; min-width: var(--space-6); height: 44px; padding: 0 var(--space-1); border: 0; background: none; cursor: pointer; }
+/* Each dot is a target at least 24px wide (WCAG 2.5.8). Padding makes that width, never a min-width:
+ * padding and bar ease together, so the pill keeps its width while the current dot moves. */
+.ui-gallery-dot { display: flex; align-items: center; justify-content: center; height: 44px; padding: 0 9px; border: 0; background: none; cursor: pointer; transition: padding var(--duration-base) var(--ease-settle); }
 .ui-gallery-dot span { display: block; width: 6px; height: 6px; background: var(--ink-muted); transition: width var(--duration-base) var(--ease-settle), background-color var(--duration-base) ease-out; }
+.ui-gallery-dot[aria-current="true"] { padding: 0 var(--space-1); }
 .ui-gallery-dot[aria-current="true"] span { width: 28px; background: var(--ink); }
 .ui-gallery-btn:focus-visible, .ui-gallery-dot:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 @media (max-width: 767px) {
@@ -375,7 +377,7 @@ textarea.ui-input { resize: vertical; min-height: 144px; }
 .ui-split-logos { margin-top: var(--space-18); }
 
 @media (prefers-reduced-motion: reduce) {
-  .ui-btn, .ui-btn-arrow, .ui-input, .ui-gallery-dot span, .ui-gallery-btn, .ui-duo, .ui-duo-card::after, .ui-video-play { transition: none; }
+  .ui-btn, .ui-btn-arrow, .ui-input, .ui-gallery-dot, .ui-gallery-dot span, .ui-gallery-btn, .ui-duo, .ui-duo-card::after, .ui-video-play { transition: none; }
 }
 
 /* Menü im Header (unter 1152px): Login wandert ins Menü */

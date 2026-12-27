@@ -1,4 +1,4 @@
-import type { BimRuleFacts } from './rule-types'
+import type { BimReadingFacts } from './reading-types'
 
 export type BimStoreyPosition = 'top' | 'above' | 'below'
 
@@ -10,7 +10,7 @@ export const STOREY_LABEL: Record<BimStoreyPosition, string> = {
 
 export function classifyStorey(
   storeyName: string | null,
-  storeys: BimRuleFacts['storeys']
+  storeys: BimReadingFacts['storeys']
 ): BimStoreyPosition | null {
   if (!storeyName || !storeys || storeys.length === 0) return null
   const known = storeys.filter((entry) => typeof entry.elevation === 'number')

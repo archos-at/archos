@@ -49,6 +49,7 @@ const BACKEND_CHAT_URL = getBackendChatUrl()
 const BACKEND_WS_URL = BACKEND_CHAT_URL.replace(/^http/, 'ws')
 const NEXT_INTERNAL_URL = process.env.NEXT_INTERNAL_URL || 'http://localhost:3001'
 
+const { ownOrigin } = require('./bff/proxy/own-origin.js')
 const { affinityEnabled, createBackendTargetPicker } = require('./bff/proxy/backend-target.js')
 const BACKEND_REPLICAS = Math.max(1, parseInt(process.env.BACKEND_REPLICAS || '1', 10) || 1)
 // nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket
@@ -192,7 +193,8 @@ let nextHandle = null
 
 if (!dev) {
   const next = require('next')
-  nextApp = next({ dev: false, hostname, port: 3001 })
+  process.env.__NEXT_PRIVATE_ORIGIN = ownOrigin(hostname, port)
+  nextApp = next({ dev: false, hostname, port })
   nextHandle = nextApp.getRequestHandler()
 }
 

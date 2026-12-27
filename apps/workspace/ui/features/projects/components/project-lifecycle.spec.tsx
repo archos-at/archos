@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { ProjectLifecycleView } from '@/lib/projects/project-status'
 import { CurrentProjectProvider, type CurrentProject } from '../lib/current-project'
 import { ProjectStatusBanner } from './project-status-banner'
-import { ProjectLifecycleCard } from './project-lifecycle-card'
+import { ProjectLifecycleGroup } from './project-lifecycle-group'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const refresh = vi.fn()
@@ -112,33 +112,39 @@ describe('ProjectStatusBanner', () => {
   })
 })
 
-describe('ProjectLifecycleCard', () => {
+describe('ProjectLifecycleGroup', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     refresh.mockClear()
   })
 
-  test('draws the three states with the current one marked', () => {
-    render(<ProjectLifecycleCard projectId="p1" lifecycle={PAUSED} />)
-    const track = screen.getByRole('list', { name: 'Project lifecycle' })
-    expect(within(track).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Active', '⇄Paused', '→Closed'])
-    expect(within(track).getByText('Paused')).toHaveAttribute('aria-current', 'step')
+  test('says where the project stands in one word', () => {
+    render(<ProjectLifecycleGroup projectId="p1" projectName="Alpine Tower" lifecycle={ACTIVE} />)
+    expect(screen.getByTestId('project-lifecycle-status')).toHaveTextContent('Project statusActive')
+  })
+
+  test('deleting asks for the name first', async () => {
+    const fetchMock = vi.fn(async () => Response.json({}))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<ProjectLifecycleGroup projectId="p1" projectName="Alpine Tower" lifecycle={ACTIVE} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete project' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Alpine Tower')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   test('pauses an active project without asking, and offers no pause once paused', async () => {
     const fetchMock = vi.fn(async () => Response.json({}))
     vi.stubGlobal('fetch', fetchMock)
-    const { rerender } = render(<ProjectLifecycleCard projectId="p1" lifecycle={ACTIVE} />)
+    const { rerender } = render(<ProjectLifecycleGroup projectId="p1" projectName="Alpine Tower" lifecycle={ACTIVE} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Pause/ }))
     expect(statusPuts(fetchMock)).toEqual([{ status: 'paused' }])
     expect(refresh).toHaveBeenCalled()
 
-    rerender(<ProjectLifecycleCard projectId="p1" lifecycle={PAUSED} />)
-    expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument()
-    expect(screen.getByText('Paused since August 14, 2026')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Resume' }))
-    expect(statusPuts(fetchMock)).toEqual([{ status: 'paused' }, { status: 'active' }])
+    rerender(<ProjectLifecycleGroup projectId="p1" projectName="Alpine Tower" lifecycle={PAUSED} />)
+    expect(screen.getByTestId('project-lifecycle-status')).toHaveTextContent('Paused')
+    expect(screen.queryByRole('button', { name: /^Pause/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Close project/ })).toBeInTheDocument()
   })
 
   test('closing asks how it ended and when, then what stays, then the clear-out, and only then closes', async () => {
@@ -148,9 +154,9 @@ describe('ProjectLifecycleCard', () => {
       return Response.json({ status: 'closed' })
     })
     vi.stubGlobal('fetch', fetchMock)
-    render(<ProjectLifecycleCard projectId="p1" lifecycle={{ ...ACTIVE, suggestedEndedOn: '2025-06' }} />)
+    render(<ProjectLifecycleGroup projectId="p1" projectName="Alpine Tower" lifecycle={{ ...ACTIVE, suggestedEndedOn: '2025-06' }} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Close project' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Close project/ }))
     expect(await screen.findByTestId('close-step-ending')).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Completion' })).toHaveTextContent('June')
     expect(screen.getByRole('combobox', { name: 'Year' })).toHaveTextContent('2025')
@@ -171,9 +177,9 @@ describe('ProjectLifecycleCard', () => {
 
   test('a project whose start lies ahead closes in the start\'s month, and offers nothing earlier', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ items: [], considered: 0, aiUsed: false, aiError: null })))
-    render(<ProjectLifecycleCard projectId="p1" lifecycle={{ ...ACTIVE, startedOn: '2099-01' }} />)
+    render(<ProjectLifecycleGroup projectId="p1" projectName="Alpine Tower" lifecycle={{ ...ACTIVE, startedOn: '2099-01' }} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Close project' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Close project/ }))
     expect(await screen.findByRole('combobox', { name: 'Completion' })).toHaveTextContent('January')
     await userEvent.click(screen.getByRole('combobox', { name: 'Year' }))
     expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['2099'])
@@ -183,17 +189,10 @@ describe('ProjectLifecycleCard', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled()
   })
 
-  test('a closed project says how and when it ended, and offers to reopen it', async () => {
-    const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
-    render(<ProjectLifecycleCard projectId="p1" lifecycle={CLOSED} />)
+  test('a closed project says how it ended, and leaves the date and the way back to the banner over the page', () => {
+    render(<ProjectLifecycleGroup projectId="p1" projectName="Alpine Tower" lifecycle={CLOSED} />)
 
-    expect(screen.getByTestId('lifecycle-closed-facts')).toHaveTextContent('Completed · completion September 2026')
-    expect(screen.getByText(`Closed in ${PRODUCT_NAME} on October 6, 2026`)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Reopen project' }))
-    expect(screen.queryByTestId('closing-debrief')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Reopen' }))
-    expect(statusPuts(fetchMock)).toEqual([{ status: 'active' }])
+    expect(screen.getByTestId('project-lifecycle-status')).toHaveTextContent('ClosedCompleted')
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Delete project'])
   })
 })

@@ -10,7 +10,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { intakeQuestionsStepCopy } from '@/i18n/namespaces/intake-questions-step'
 import { isIntakeAnswerProvided } from '@/lib/project-profile/intake-conditions'
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
-import type { DocumentRequest, IntakeDecision, Need, Suggestion } from '@/lib/project-intake/types'
+import type { IntakeDecision, Need, Suggestion } from '@/lib/project-intake/types'
 import { cn } from '@/lib/utils'
 import { usePressed } from '../../hooks/use-pressed'
 import { displayValue, questionOfNeed } from '../../lib/display'
@@ -36,12 +36,10 @@ function NeedControl({
   need,
   value,
   onChange,
-  labelled,
 }: {
   need: Need
   value: ProjectPrimitiveValue
   onChange: (value: ProjectPrimitiveValue) => void
-  labelled: boolean
 }): JSX.Element {
   const question = useMemo(() => {
     const { why: _why, ...rest } = questionOfNeed(need)
@@ -53,7 +51,7 @@ function NeedControl({
       className={cn(
         '[&_[aria-pressed]]:min-h-12 [&_[aria-pressed]]:min-w-[120px] [&_[aria-pressed]]:text-[15px]',
         'max-md:[&_[aria-pressed]]:flex-1 max-md:[&_[role=group]]:w-full',
-        !labelled && '[&>div>div:first-child]:sr-only'
+        '[&>div>div:first-child]:sr-only'
       )}
     >
       <QuestionControl
@@ -153,84 +151,7 @@ export function NeedQuestion({ need, ...props }: RoundQuestionProps & { need: Ne
         ) : undefined
       }
     >
-      <NeedControl need={need} value={draft} onChange={setDraft} labelled={false} />
-    </QuestionShell>
-  )
-}
-
-export function RequestQuestion({
-  request,
-  ...props
-}: RoundQuestionProps & { request: DocumentRequest }): JSX.Element {
-  const t = useTranslations(intakeQuestionsStepCopy)
-  const { locale } = useLocale()
-  const [drafts, setDrafts] = useState<Readonly<Record<string, ProjectPrimitiveValue>>>({})
-  const [submitting, submit] = usePressed()
-  const [skipping, skip] = usePressed()
-  const { onDecide, onDone, onFiles, onPutOff } = props
-  const needs = request.needs
-  const draftOf = (need: Need): ProjectPrimitiveValue => drafts[need.key] ?? emptyDraft(need)
-  const given = needs.filter((need) => isIntakeAnswerProvided(draftOf(need)))
-  const sources = request.sources.map((source) => source.title).join(' · ')
-  return (
-    <QuestionShell
-      testId={`document-request-${request.determinant}`}
-      position={props.position}
-      title={request.document}
-      description={request.reason}
-      meta={sources ? t('request.sources', { sources }) : undefined}
-      footer={props.footer}
-      after={props.after}
-      actions={{
-        canDecide: props.canDecide,
-        busy: props.busy,
-        canSubmit: given.length > 0,
-        submitting,
-        onSubmit: () =>
-          submit(async () => {
-            const ok = await onDecide(given.map((need) => ({ key: need.key, action: 'answer', value: draftOf(need) })))
-            if (ok && given.length === needs.length) {
-              onDone(given.map((need) => displayValue(need.key, draftOf(need), locale)).join(' · '))
-            }
-          }),
-        skipLabel: t('card.unknown'),
-        skipBusyLabel: t('card.unknownBusy'),
-        skipAria: t('request.unknownAria', { label: request.label }),
-        skipping,
-        onSkip: () => {
-          if (needs.length === 0) return onPutOff()
-          skip(async () => {
-            if (await onDecide(needs.map((need) => ({ key: need.key, action: 'unknown' })))) onDone(t('value.unknown'))
-          })
-        },
-      }}
-      handIn={
-        onFiles && (
-          <HandInRow
-            where={request.document}
-            label={request.label}
-            onFiles={onFiles}
-            onHandedIn={() => onDone(t('value.handedIn'))}
-            disabled={!props.canDecide}
-          />
-        )
-      }
-    >
-      {needs.length > 0 ? (
-        <div className="space-y-5">
-          {needs.map((need) => (
-            <NeedControl
-              key={need.key}
-              need={need}
-              value={draftOf(need)}
-              onChange={(value) => setDrafts((previous) => ({ ...previous, [need.key]: value }))}
-              labelled
-            />
-          ))}
-        </div>
-      ) : (
-        <p className="text-muted-foreground text-sm">{t('request.documentOnly')}</p>
-      )}
+      <NeedControl need={need} value={draft} onChange={setDraft} />
     </QuestionShell>
   )
 }

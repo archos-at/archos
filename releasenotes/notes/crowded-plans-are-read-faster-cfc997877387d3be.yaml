@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-25
+improvements:
+  - >
+    Measuring rooms and walls on a plan with very dense hatching or thousands of dimensions is now several times faster.

@@ -14,6 +14,9 @@ KEY_DOCUMENTS_PREFIX = "status.documents."
 KEY_DOCUMENTS_WAITING = "status.documents.waiting"
 
 
+KEY_DOCUMENTS_AND_OPEN_WORK = "status.documents.openWork"
+
+
 KEY_RETRIEVAL_WITH_QUERY = "status.retrieval.withQuery"
 
 
@@ -67,6 +70,7 @@ _TURN_STATUS_KEYS: tuple[str, ...] = (
     "status.documents.project",
     "status.documents.session",
     "status.documents.several",
+    "status.documents.openWork",
     "status.documents.waiting",
     "status.retrieval.withQuery",
     "status.retrieval.plain",
@@ -104,6 +108,10 @@ OPERATION_STATUS_KEYS: dict[str, str] = {
     "annotation-delete": "status.action.annotationsDelete",
     "annotation-reply-create": "status.action.annotationsReply",
     "bim-model-query": "status.action.modelQuery",
+    "cad-read": "status.action.openModelRead",
+    "cad-show": "status.action.openModelShow",
+    "cad-check": "status.action.openModelCheck",
+    "cad-change-preview": "status.action.openModelPreview",
     "conversation-draft-file": "status.action.draftFiled",
     "cross-project-search": _OTHER_PROJECTS,
     "cross-project-brief": _OTHER_PROJECTS,

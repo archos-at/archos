@@ -438,7 +438,7 @@ export const foldersOperations = [
     description:
       'Issues (open points, defects, annotations) on every document the person may see, each with its project, a page at a time. ' +
       'Without `projectId` it covers every project the person may open and the office’s shared documents: what is open for the person is ' +
-      '`assignee: me`. Narrow with `status`, `due` and `since`; follow `nextCursor` (pass it as `cursor`). The first page also carries ' +
+      '`assignee: me`. Narrow with `status`, `due`, `since` and `anchor` (view: only the marks on building models); follow `nextCursor` (pass it as `cursor`). The first page also carries ' +
       '`issues`, those handed over from an answer, on no document, and the `total`. It lists issues only: with `assignee: me`, ' +
       '`alsoWaiting` counts the reviews, task runs and other requests that wait for the person: read them with inbox-get `filter: requests`.',
     method: 'GET',

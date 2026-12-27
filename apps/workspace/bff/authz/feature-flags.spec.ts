@@ -162,3 +162,20 @@ describe('the agent switches renamed in WorkOS (ADR-0149): only the new key turn
     expect(requireFeature({ featureFlags: ['agent-direct-edits'] }, FEATURE_FLAGS.agentActs)).toBeNull()
   })
 })
+
+describe('a rollout the deployment shows', () => {
+  beforeEach(() => vi.stubEnv('REQUIRE_AUTH', 'true'))
+
+  it('is on for every office there, and off where the deployment names nothing', () => {
+    expect(isFeatureEnabled({ featureFlags: [] }, FEATURE_FLAGS.projectSetupWindow)).toBe(false)
+    vi.stubEnv('ROLLOUTS_SHOWN', 'ifc-models, project-setup-window')
+    expect(isFeatureEnabled({ featureFlags: [] }, FEATURE_FLAGS.projectSetupWindow)).toBe(true)
+    expect(isFeatureEnabled({ featureFlags: null }, FEATURE_FLAGS.projectSetupWindow)).toBe(true)
+    expect(isFeatureEnabled({ featureFlags: [] }, FEATURE_FLAGS.decisionLog)).toBe(false)
+  })
+
+  it('never opens what an office has to hold', () => {
+    vi.stubEnv('ROLLOUTS_SHOWN', 'byok-llm')
+    expect(isFeatureEnabled({ featureFlags: [] }, FEATURE_FLAGS.byokLlm)).toBe(false)
+  })
+})

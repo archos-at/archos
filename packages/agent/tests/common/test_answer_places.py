@@ -69,3 +69,8 @@ class TestTheDialectKeepsOnlyNamedPlaces:
         result = validate_dialect("Siehe :place[C] und :place[D]{page=1 x=3 y=0.1}.", "direct")
         assert result.text == "Siehe C und D."
         assert [repair["repair"] for repair in result.repairs] == ["place_unread", "place_unread"]
+
+
+def test_a_place_that_carries_its_name_reads_like_one_without():
+    named = answer_places('the door to flat 2 :place[A]{name="door to flat 2" page=2 x=0.43 y=0.24}')
+    assert named == answer_places("the door to flat 2 :place[A]{page=2 x=0.43 y=0.24}")

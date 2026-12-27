@@ -28,6 +28,8 @@ def turn_row_metadata(finished: RunFinishedBody) -> dict[str, Any] | None:
         metadata["cards"] = [keyed.card for keyed in result.cards]
     if finished.outcome == "cancelled":
         metadata["stopped"] = True
+    if finished.outcome == "refused":
+        metadata["refused"] = True
     trace_id = trace_id_hex(trace_id_for_message(result.message_id))
     if trace_id:
         metadata[TRACE_ID_METADATA_KEY] = trace_id

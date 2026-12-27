@@ -1,6 +1,7 @@
 import type { AgentOperation, MergedOperation, ShelfRoutes } from '../operation'
 import { variantsOfRoutes } from '../variants'
 import { bimMergedOperations } from './bim-operations'
+import { cadMergedOperations } from './cad'
 import { collaborationMergedOperations } from './collaboration-operations'
 import { connectorMergedOperations } from './connector-operations'
 import { conversationMergedOperations } from './conversation-operations'
@@ -10,6 +11,7 @@ import { folderMergedOperations } from './folder-operations'
 import { knowledgeMergedOperations } from './knowledge-operations'
 import { mailMergedOperations } from './mail-operations'
 import { organizationMergedOperations } from './organization-operations'
+import { platformCadReleaseMergedOperations } from './platform-cad-releases'
 import { projectMergedOperations } from './project-operations'
 import { reviewMergedOperations } from './review-operations'
 import { sensitiveMergedOperations } from './sensitive-operations'
@@ -25,11 +27,13 @@ export const MERGED_OPERATIONS = [
   ...collaborationMergedOperations,
   ...taskMergedOperations,
   ...bimMergedOperations,
+  ...cadMergedOperations,
   ...mailMergedOperations,
   ...knowledgeMergedOperations,
   ...organizationMergedOperations,
   ...connectorMergedOperations,
   ...sensitiveMergedOperations,
+  ...platformCadReleaseMergedOperations,
 ] as const
 
 type Merged = (typeof MERGED_OPERATIONS)[number]

@@ -236,6 +236,29 @@ describe('a chat that takes no text or does not come', () => {
     expect(screen.queryByTestId('kept-text')).not.toBeInTheDocument()
   })
 
+  test.each(['comes after all', 'is asked for again'])('a new chat that took too long gets the text when it %s', async (how) => {
+    go('/app/projects/p1/chat', 'session=c1')
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const view = render(page(<Composer conversationId="c1" />))
+      await user.click(screen.getByRole('link', { name: 'New chat' }))
+      await user.keyboard('Meine Frage')
+      act(() => void vi.advanceTimersByTime(GIVES_UP_AFTER_MS))
+      expect(screen.getByTestId('kept-text')).toHaveTextContent('Meine Frage')
+      expect(screen.getByTestId('composer')).toHaveValue('')
+
+      if (how === 'is asked for again') await user.click(screen.getByRole('link', { name: 'New chat' }))
+      go('/app/projects/p1/chat')
+      act(() => useChatStore.setState({ draftsStarted: 1 }))
+      view.rerender(page(<Composer />))
+      expect(screen.getByTestId('composer')).toHaveValue('Meine Frage')
+      expect(screen.queryByTestId('kept-text')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   test('text written for one chat does not move to the next one clicked', async () => {
     const view = await typeFor('Second chat', 'Für c2')
     fireEvent.click(screen.getByRole('link', { name: 'New chat' }))

@@ -8,12 +8,13 @@ import { useIfcViewerMarquee } from './use-ifc-viewer-marquee'
 import { continuesWheelGesture, dragSlopFor, isDoubleTap, keyboardCameraStep, pointerDragged, wheelZoomDelta, wheelZooms } from '../lib/viewer-camera'
 import { HOVER_BUDGET_MS, KEY_ORBIT_PX, KEY_PAN_PX } from '../components/ifc-viewer-canvas-helpers'
 import type { IfcViewerState } from './use-ifc-viewer-state'
+import type { StageGlide } from './use-stage-glide'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
 import type { IfcViewerCamera } from './use-ifc-viewer-camera'
 import type { IfcViewerMeasure } from './use-ifc-viewer-measure'
 import type { IfcViewerWalk } from './use-ifc-viewer-walk'
 
-export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcViewerCamera & IfcViewerMeasure & IfcViewerWalk) {
+export function useIfcViewerInput(viewer: IfcViewerState & StageGlide & IfcViewerFrame & IfcViewerCamera & IfcViewerMeasure & IfcViewerWalk) {
   const {
     anchorRef,
     cameraLoopRef,
@@ -40,6 +41,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     endMeasureChain,
     raycastAt,
     ready,
+    letThePersonTakeOver,
     rendererRef,
     requestFrame,
     runCameraLoop,
@@ -484,6 +486,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
       if (step.kind === 'zoom') stepBy(step.amount)
       return
     }
+    letThePersonTakeOver()
     const camera = renderer.getCamera()
     if (step.kind === 'zoom') {
       const rect = event.currentTarget.getBoundingClientRect()

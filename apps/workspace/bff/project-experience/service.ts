@@ -1,4 +1,6 @@
 import 'server-only'
+import { inItsWords } from '@/lib/project-decisions/in-its-words'
+import { sharedDecisions } from '@/lib/project-decisions/shared-log'
 import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { NotFoundError } from '@/lib/api/errors'
 import { getBackendUrl } from '@/lib/backend-proxy'
@@ -27,6 +29,7 @@ import {
   type ProjectExperienceResult,
 } from './types'
 import { extractableFileNames } from './readable-files'
+import { debriefFactKey } from './fact-place'
 import { experienceVocabulary } from './vocabulary'
 
 const EXTRACTION_TIMEOUT_MS = 90_000
@@ -77,6 +80,7 @@ async function evidenceOf(organizationId: string, evidence: ExperienceEvidence) 
 
 async function fingerprintOperations(
   organizationId: string,
+  profile: ProjectProfile,
   fingerprint: ExperienceFingerprintItem[],
   vocabulary: ExperienceVocabulary,
   knownKeys: ReadonlySet<string>,
@@ -86,6 +90,8 @@ async function fingerprintOperations(
   for (const item of fingerprint) {
     const entry = entryOf(vocabulary, item.key)
     if (!entry || item.evidence.length === 0 || knownKeys.has(item.key) || operations.has(item.key)) continue
+    const key = debriefFactKey(profile, item.key)
+    if (key === null || profile.assumptions[key]) continue
     const value = storedValue(item.key, entry, item.value)
     if (value === null) continue
     const evidence = await Promise.all(
@@ -93,7 +99,7 @@ async function fingerprintOperations(
     )
     operations.set(item.key, {
       op: 'add',
-      path: `/assumptions/${item.key}`,
+      path: `/assumptions/${key}`,
       value: {
         value,
         status: 'unconfirmed',
@@ -108,11 +114,14 @@ async function fingerprintOperations(
 }
 
 async function knownDecisionsOf(projectId: string, organizationId: string): Promise<string[]> {
-  const items = await listProjectMemory(projectId, { organizationId })
-  return items
-    .filter((item) => item.kind === 'decision' || item.kind === 'constraint')
+  const [logged, items] = await Promise.all([
+    sharedDecisions(organizationId, [projectId], { standing: 'confirmed', limit: EXPERIENCE_KNOWN_DECISIONS_MAX }),
+    listProjectMemory(projectId, { organizationId }),
+  ])
+  const noted = items.filter((item) => item.kind === 'decision' || item.kind === 'constraint').map((item) => item.content)
+  return [...logged.map(inItsWords), ...noted]
     .slice(0, EXPERIENCE_KNOWN_DECISIONS_MAX)
-    .map((item) => item.content.slice(0, EXPERIENCE_KNOWN_DECISION_MAX_CHARS))
+    .map((content) => content.slice(0, EXPERIENCE_KNOWN_DECISION_MAX_CHARS))
 }
 
 async function writeDecisions(projectId: string, decisions: ExperienceDecision[]): Promise<number> {
@@ -194,6 +203,7 @@ export async function extractProjectExperience(
 
   const operations = await fingerprintOperations(
     session.organizationId,
+    profile,
     readFrom(response.fingerprint, readable),
     vocabulary,
     knownKeys,

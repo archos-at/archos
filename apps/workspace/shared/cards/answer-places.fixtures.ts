@@ -24,7 +24,7 @@ export const lookItem = (over: Partial<LookItem> = {}): LookItem => ({
 export const lookCard = (
   documentId: string,
   items: LookItem[],
-  counts?: ReadonlyArray<Pick<LookCountData, 'page' | 'rings' | 'revision_id'>>
+  counts?: ReadonlyArray<Pick<LookCountData, 'page' | 'rings' | 'revision_id'> & Partial<LookCountData>>
 ): LookCard => ({ type: 'look', document: { id: documentId, name: 'plan.pdf', shelf: 'stored' }, items, ...(counts ? { counts } : {}) }) as LookCard
 
 export const answerMessage = (

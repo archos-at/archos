@@ -114,6 +114,19 @@ describe('captureServer', () => {
     })
   })
 
+  test('an id that stands for something, not someone, makes no person', () => {
+    enable()
+
+    captureServer({ event: 'cad_installer_finished', distinctId: '0b5c3f0e-8d1a-4f6e-9c2b-7a4d1e6f3b20', personless: true })
+
+    expect(capture).toHaveBeenCalledWith({
+      event: 'cad_installer_finished',
+      distinctId: '0b5c3f0e-8d1a-4f6e-9c2b-7a4d1e6f3b20',
+      properties: {},
+      options: { process_person_profile: false },
+    })
+  })
+
   test('every event carries the deployed commit and the service as super properties', () => {
     enable()
     vi.stubEnv('GIT_SHA', 'abc1234')

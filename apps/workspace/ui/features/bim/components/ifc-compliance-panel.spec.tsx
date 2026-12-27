@@ -1,24 +1,19 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { IfcCompliancePanel } from './ifc-compliance-panel'
-import type { BimRuleResult, BimRuleResultWithConfirmation } from '@/lib/bim/rules'
+import { NO_STAGE } from '../hooks/use-model-check'
+import type { BimViewerElement } from '../lib/model-index'
+import type { BimConfirmedReadings } from '@/lib/bim/rule-confirmations'
 
-function rule(
-  overrides: Partial<BimRuleResultWithConfirmation> & Pick<BimRuleResult, 'ruleId'>
-): BimRuleResultWithConfirmation {
+function subject(overrides: Partial<BimConfirmedReadings> & Pick<BimConfirmedReadings, 'ruleId'>): BimConfirmedReadings {
   return {
     confirmation: null,
     confirmationStale: false,
-    richtlinie: 'OIB 2',
-    clause: '3',
-    titleDe: 'Tragende Bauteile — Feuerwiderstand',
-    thresholdDe: 'Feuerwiderstand nach Gebäudeklasse (GK1 R 30 … GK5 REI 90)',
-    applicable: true,
-    passed: 0,
-    failed: 0,
-    undecidable: 0,
-    failures: [],
+    titleDe: 'Tragende Bauteile: Feuerwiderstand',
+    read: 0,
+    unread: 0,
+    readings: [],
     unknowns: [],
     truncated: false,
     missing: [],
@@ -26,131 +21,135 @@ function rule(
   }
 }
 
-const FAILING = rule({
+const DOORS = subject({
   ruleId: 'oib4-door-clear-width',
-  richtlinie: 'OIB 4',
-  clause: '3',
-  titleDe: 'Türen — lichte Durchgangsbreite',
-  thresholdDe: 'lichte Durchgangsbreite ≥ 0,80 m',
-  passed: 12,
-  failed: 2,
-  failures: [
+  titleDe: 'Türen: lichte Durchgangsbreite',
+  read: 3,
+  readings: [
+    { reading: 'Lichte Durchgangsbreite 0,70 m', value: '0,70 m', total: 1, elements: [{ globalId: 'g-door-1', name: 'T-14', storeyName: 'Erdgeschoss' }] },
     {
-      globalId: 'g-door-1',
-      name: 'T-14',
-      storeyName: 'Erdgeschoss',
-      status: 'fail',
-      reading: 'Breite 0,7 m — Schwellwert ≥ 0,80 m',
-    },
-    {
-      globalId: 'g-door-2',
-      name: 'T-15',
-      storeyName: 'Erdgeschoss',
-      status: 'fail',
-      reading: 'Breite 0,75 m — Schwellwert ≥ 0,80 m',
+      reading: 'Lichte Durchgangsbreite 0,90 m', value: '0,90 m',
+      total: 2,
+      elements: [
+        { globalId: 'g-door-2', name: 'T-15', storeyName: 'Erdgeschoss' },
+        { globalId: 'g-door-3', name: 'T-16', storeyName: 'Obergeschoss' },
+      ],
     },
   ],
 })
 
-const UNDECIDABLE = rule({
+const UNRATED = subject({
   ruleId: 'oib2-fire-resistance-load-bearing',
-  undecidable: 34,
-  unknowns: [
-    {
-      globalId: 'g-wall-1',
-      name: 'AW 38',
-      storeyName: 'Erdgeschoss',
-      status: 'undecidable',
-      reading: 'Kein Feuerwiderstand am Bauteil hinterlegt — erforderlich REI 60',
-    },
-  ],
+  unread: 34,
+  unknowns: [{ globalId: 'g-wall-1', name: 'AW 38', storeyName: 'Erdgeschoss', reading: 'Kein Feuerwiderstand am Bauteil hinterlegt' }],
   missing: [{ path: 'Pset_WallCommon.FireRating', elements: 34 }],
 })
 
-const STOOD_DOWN = rule({
-  ruleId: 'oib6-u-value-window',
-  richtlinie: 'OIB 6',
-  titleDe: 'Fenster — Wärmedurchgangskoeffizient',
-  applicable: false,
-  notApplicableReason: 'Gebäudeklasse in den Projektangaben nicht gesetzt',
-})
+const EMPTY = subject({ ruleId: 'oib6-u-value-window', titleDe: 'Fenster: Wärmedurchgangskoeffizient' })
 
-const SUMMARY = {
-  rulesApplicable: 2,
-  rulesNotApplicable: 1,
-  rulesFailing: 1,
-  rulesUndecidable: 1,
-  rulesPassing: 0,
-  rulesEmpty: 0,
-  elementsFailed: 2,
-  elementsUndecidable: 34,
-}
-
-function panel(overrides: Partial<React.ComponentProps<typeof IfcCompliancePanel>> = {}) {
-  return render(
+const compliance = (overrides: Partial<React.ComponentProps<typeof IfcCompliancePanel>> = {}) => (
     <IfcCompliancePanel
-      rules={[FAILING, UNDECIDABLE, STOOD_DOWN]}
-      summary={SUMMARY}
-      shoppingList={[
-        { path: 'Pset_WallCommon.FireRating', elements: 34, rules: ['oib2-fire-resistance-load-bearing'] },
-      ]}
+      rules={[DOORS, UNRATED, EMPTY]}
       isLoading={false}
       error={null}
-      onShowElements={vi.fn()}
       confirmationsFailed={false}
       onRetryConfirmations={vi.fn()}
-      missingFacts={[]}
       askHref="/app/projects/p1/chat?ask=x"
       bcfHref="/api/projects/p1/bim/checks/export?modelId=m1"
       {...overrides}
     />
-  )
-}
+)
+
+const panel = (overrides?: Parameters<typeof compliance>[0]) => render(compliance(overrides))
 
 describe('IfcCompliancePanel', () => {
-  it('offers the open items as a BCF download, counting only the rules with work left', () => {
+  const JUDGED = [
+    { id: 'judged-0', label: 'Türen unter 0,80 m', status: 'fail' as const, globalIds: ['g-door-1'], total: 1, ruleId: DOORS.ruleId },
+    { id: 'judged-1', label: 'Feuerwiderstand fehlt', status: 'warning' as const, globalIds: ['g-wall-1'], total: 1, ruleId: UNRATED.ruleId },
+    { id: 'judged-2', label: 'Türen ab 0,80 m', status: 'pass' as const, globalIds: ['g-door-2', 'g-door-3'], total: 2, ruleId: DOORS.ruleId },
+  ]
+  const ELEMENTS = [
+    ...DOORS.readings.flatMap(({ elements }) => elements),
+    ...UNRATED.unknowns,
+  ].map((element, expressId) => ({ ...element, expressId, ifcType: 'IfcDoor' }) as unknown as BimViewerElement)
+
+  it('opens at the first subject with its values, leaves the judging to the agent and names what the model does not hold', () => {
+    panel()
+    expect(screen.getByRole('button', { name: /T-14/ })).toHaveTextContent('0,70 m')
+    expect(screen.getByRole('button', { name: /2 elements/ })).toHaveTextContent('Erdgeschoss, Obergeschoss0,90 m')
+    expect(screen.getByRole('button', { name: /34 without a value/ })).toBeInTheDocument()
+    expect(screen.getByText('Not in the model: Fenster.')).toBeInTheDocument()
+    expect(screen.queryByText(/not met/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^Let .* judge it$/ })).toHaveAttribute('href', '/app/projects/p1/chat?ask=x')
+  })
+
+  it('leads with what was judged, and walks through every place that is not met or open', async () => {
+    const check = { ...NO_STAGE, show: vi.fn() }
+    const at = () => check.show.mock.lastCall?.map((told) => (Array.isArray(told) ? told.map(({ globalId }) => globalId) : told))
+    const { rerender } = panel({ judged: JUDGED, elements: ELEMENTS, check })
+    expect(at()).toEqual([['g-door-1'], null])
+    expect(screen.getByText('Not met · 1 element')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /T-14/ })).toHaveTextContent('0,70 m')
+    expect(screen.getByTestId('model-check-walk')).toHaveTextContent('2 places')
+
+    await userEvent.click(screen.getByRole('button', { name: /T-14/ }))
+    expect(at()).toEqual([['g-door-1'], 'g-door-1'])
+    rerender(compliance({ judged: JUDGED, elements: ELEMENTS, check: { ...check, active: check.show.mock.lastCall?.[0][0] } }))
+    expect(screen.getByTestId('model-check-walk')).toHaveTextContent('1 of 2')
+    await userEvent.click(screen.getByRole('button', { name: 'Next place' }))
+    expect(at()).toEqual([['g-wall-1'], 'g-wall-1'])
+    expect(screen.queryByText('T-14')).not.toBeInTheDocument()
+  })
+
+  it('turns to a judgement that arrives while it is open', () => {
+    const check = { ...NO_STAGE, show: vi.fn() }
+    const { rerender } = panel({ elements: ELEMENTS, check })
+    rerender(compliance({ judged: JUDGED, elements: ELEMENTS, check }))
+    expect(check.show.mock.lastCall?.[0][0]).toMatchObject({ topic: 'judged-0', globalId: 'g-door-1' })
+    expect(screen.getByText('Not met · 1 element').closest('button')).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('hands the element in view on as an annotation, judged or not', async () => {
+    const check = { ...NO_STAGE, show: vi.fn(), annotate: vi.fn() }
+    const { rerender } = panel({ check })
+    await userEvent.click(screen.getByRole('button', { name: /T-14/ }))
+    rerender(compliance({ check: { ...check, active: check.show.mock.lastCall?.[0][0] } }))
+    await userEvent.click(screen.getByRole('button', { name: 'Annotation' }))
+    expect(check.annotate.mock.lastCall?.[0].note).toBe('T-14, Erdgeschoss: Lichte Durchgangsbreite 0,70 m.')
+  })
+
+  it('offers the missing values as a BCF download, counting only the subjects with gaps', () => {
     panel()
 
-    const link = screen.getByRole('link', { name: /2 open items as BCF/ })
+    const link = screen.getByRole('link', { name: 'Missing value as BCF' })
     expect(link).toHaveAttribute('href', '/api/projects/p1/bim/checks/export?modelId=m1')
     expect(link).toHaveAttribute('download')
   })
 
-  it('hides the download when the ledger has nothing to export', () => {
-    panel({ rules: [STOOD_DOWN] })
+  it('hides the download when nothing is missing', () => {
+    panel({ rules: [DOORS, EMPTY] })
 
     expect(screen.queryByRole('link', { name: /as BCF/ })).not.toBeInTheDocument()
   })
 
-  it('shows a failing element in the model, or every element the rule failed on', async () => {
-    const onShowElements = vi.fn()
-    panel({ onShowElements })
-    await userEvent.click(screen.getByRole('button', { name: 'T-14' }))
-    expect(onShowElements).toHaveBeenLastCalledWith(['g-door-1'], 'fail')
-
-    const group = screen.getByText('Not met:').closest('p')
-    await userEvent.click(within(group!).getByRole('button'))
-    expect(onShowElements).toHaveBeenLastCalledWith(['g-door-1', 'g-door-2'], 'fail')
-  })
-
-  it('says a hint as the records word it, offers no signature and keeps it out of the export count', () => {
-    const hint = 'Hinweis: Schwellwerte aus Ausgabe Mai 2023; am Standort gilt Ausgabe April 2019 über StBTV'
-    panel({ rules: [FAILING, { ...UNDECIDABLE, hint }], onConfirm: vi.fn() })
-    expect(screen.getByText(hint)).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'Confirm manually' })).toHaveLength(1)
-    expect(screen.getByRole('link', { name: /One open item as BCF/ })).toBeInTheDocument()
+  it('shows every element of a value in the model', async () => {
+    const check = { ...NO_STAGE, show: vi.fn() }
+    panel({ check })
+    await userEvent.click(screen.getByRole('button', { name: /2 elements/ }))
+    expect(check.show.mock.lastCall?.[0].map(({ globalId }: { globalId: string }) => globalId)).toEqual(['g-door-2', 'g-door-3'])
+    expect(screen.getByRole('button', { name: /T-16/ })).toBeInTheDocument()
   })
 
   it('reports a failed run instead of an empty check', () => {
-    panel({ rules: null, summary: null, shoppingList: null, error: 'load-failed' })
-    expect(screen.getByText('The requirement check could not be run.')).toBeInTheDocument()
-    expect(screen.queryByText(/no legal advice/)).not.toBeInTheDocument()
+    panel({ rules: null, error: 'load-failed' })
+    expect(screen.getByText('The values could not be read.')).toBeInTheDocument()
+    expect(screen.queryByText(/No proof of compliance/)).not.toBeInTheDocument()
   })
 
   describe('human confirmations', () => {
-    const CONFIRMED = rule({
+    const CONFIRMED = subject({
       ruleId: 'oib2-fire-resistance-load-bearing',
-      undecidable: 34,
+      unread: 34,
       confirmation: {
         ruleId: 'oib2-fire-resistance-load-bearing',
         modelId: 'rev-3',
@@ -162,16 +161,16 @@ describe('IfcCompliancePanel', () => {
     })
 
     it('lands the reader in the note field they just asked for', async () => {
-      panel({ rules: [rule({ ruleId: 'oib2-fire-resistance-load-bearing', undecidable: 34 })], onConfirm: vi.fn() })
-      await userEvent.click(screen.getByRole('button', { name: 'Confirm manually' }))
-      expect(document.activeElement).toBe(screen.getByLabelText('Why this is settled'))
+      panel({ rules: [subject({ ruleId: 'oib2-fire-resistance-load-bearing', unread: 34 })], onConfirm: vi.fn() })
+      await userEvent.click(screen.getByRole('button', { name: 'Confirm as met yourself' }))
+      expect(document.activeElement).toBe(screen.getByLabelText('Why this is settled (optional)'))
     })
 
     it('gives focus back to the button that opened the form when it is cancelled', async () => {
-      panel({ rules: [rule({ ruleId: 'oib2-fire-resistance-load-bearing', undecidable: 34 })], onConfirm: vi.fn() })
-      await userEvent.click(screen.getByRole('button', { name: 'Confirm manually' }))
+      panel({ rules: [subject({ ruleId: 'oib2-fire-resistance-load-bearing', unread: 34 })], onConfirm: vi.fn() })
+      await userEvent.click(screen.getByRole('button', { name: 'Confirm as met yourself' }))
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Confirm manually' }))
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Confirm as met yourself' }))
     })
 
     it('asks before deleting a signed record', async () => {
@@ -198,30 +197,20 @@ describe('IfcCompliancePanel', () => {
 
     it('tells a read-only reader why, rather than telling them to try again', async () => {
       const onConfirm = vi.fn().mockRejectedValue(new Error('403'))
-      panel({ rules: [rule({ ruleId: 'oib2-fire-resistance-load-bearing', undecidable: 34 })], onConfirm })
+      panel({ rules: [subject({ ruleId: 'oib2-fire-resistance-load-bearing', unread: 34 })], onConfirm })
 
-      await userEvent.click(screen.getByRole('button', { name: 'Confirm manually' }))
-      await userEvent.type(screen.getByLabelText('Why this is settled'), 'Geprüft')
+      await userEvent.click(screen.getByRole('button', { name: 'Confirm as met yourself' }))
+      await userEvent.type(screen.getByLabelText('Why this is settled (optional)'), 'Geprüft')
       await userEvent.click(screen.getByRole('button', { name: 'Save confirmation' }))
 
       expect(await screen.findByText(/cannot be added or withdrawn/)).toBeInTheDocument()
       expect(screen.queryByTestId('bim-confirmation-failed')).not.toBeInTheDocument()
-      expect(screen.getByLabelText('Why this is settled')).toHaveValue('Geprüft')
+      expect(screen.getByLabelText('Why this is settled (optional)')).toHaveValue('Geprüft')
     })
 
-    it('says a brief it could not READ was not read, rather than naming gaps in it', () => {
-      panel({
-        rules: [rule({ ruleId: 'oib3-room-height', passed: 9 })],
-        factsFailed: true,
-        missingFacts: [],
-      })
-      expect(screen.getByText(/project brief could not be read/)).toBeInTheDocument()
-      expect(screen.queryByText(/Some rules depend on project data/)).not.toBeInTheDocument()
-    })
-
-    it('offers nothing to confirm on a rule the model settled cleanly', () => {
-      panel({ rules: [rule({ ruleId: 'oib3-room-height', passed: 9 })], onConfirm: vi.fn() })
-      expect(screen.queryByRole('button', { name: 'Confirm manually' })).not.toBeInTheDocument()
+    it('offers nothing to confirm where the model holds no such element', () => {
+      panel({ rules: [EMPTY], onConfirm: vi.fn() })
+      expect(screen.queryByRole('button', { name: 'Confirm as met yourself' })).not.toBeInTheDocument()
     })
 
     it('shows a confirmation to a viewer who cannot add one', () => {
@@ -239,12 +228,11 @@ describe('IfcCompliancePanel', () => {
 })
 
 describe('a confirmation that could not be saved', () => {
-  const unsettled = rule({
+  const unsettled = subject({
     ruleId: 'oib2-fire-resistance-load-bearing',
-    undecidable: 34,
+    unread: 34,
     unknowns: [
       {
-        status: 'undecidable',
         globalId: '0Fixture000000Wall0001',
         name: 'AW 38 Nord',
         storeyName: 'Erdgeschoss',
@@ -257,14 +245,10 @@ describe('a confirmation that could not be saved', () => {
     render(
       <IfcCompliancePanel
         rules={[unsettled]}
-        summary={null}
-        shoppingList={[]}
         isLoading={false}
         error={null}
-        onShowElements={vi.fn()}
         confirmationsFailed={false}
         onRetryConfirmations={vi.fn()}
-        missingFacts={[]}
         askHref="/app/projects/p1/chat?ask=x"
         bcfHref={null}
         onConfirm={onConfirm}

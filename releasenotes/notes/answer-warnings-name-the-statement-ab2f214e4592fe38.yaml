@@ -1,0 +1,12 @@
+---
+# area: answers
+# date: 2026-12-24
+fixes:
+  - >
+    When an answer warns that a statement contradicts its source, opening its derivation now shows which statement,
+    what the source says and where. A warning that could name no source no longer appears.
+  - >
+    When ARCHOS proposes to add a fact to the project, the card now appears below the answer. Before, the answer could
+    say so while no card came.
+  - >
+    Short questions get shorter answers: ARCHOS no longer adds a table or a block where a few words answer.

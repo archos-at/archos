@@ -5,6 +5,7 @@ import { foldersOperations } from './folders'
 import { MERGED_ROUTES } from './merged-routes'
 import { organizationOperations } from './organization'
 import { organizationInvitationOperations } from './organization-invitations'
+import { projectDecisionOperations } from './project-decisions'
 import { projectsOperations } from './projects'
 import { reviewOperations } from './review'
 import { reviewGuestOperations } from './review-guests'
@@ -15,6 +16,7 @@ const ROUTES = [
   ...collaborationOperations,
   ...conversationsOperations,
   ...projectsOperations,
+  ...projectDecisionOperations,
   ...organizationOperations,
   ...organizationInvitationOperations,
   ...foldersOperations,
@@ -122,6 +124,9 @@ export const memoryGet = mergeOperations({
     'its members read them; `personal` the notes about the person themself (how they want answers, their role), ' +
     'which only they read; `organization` knowledge every project of the office carries. Change them with ' +
     'memory-change, the personal ones with personal-memory-change.',
+  valueText: {
+    'decision-folders': '`decision-folders`: the folders and parts the decisions of a project are sorted by, with the names the office uses elsewhere.',
+  },
   discriminator: 'scope',
   variants: routesNamed(ROUTES, MERGED_ROUTES['memory-get']),
 })
@@ -140,6 +145,17 @@ export const memoryChange = mergeOperations({
     'confirms (a paid model call). Organization memory, a convention for every project (`itemId` from ' +
     'memory-get): `organization-update`, `organization-delete` (for good). Edit or forget the person’s own notes ' +
     'with personal-memory-change.',
+  valueText: {
+    'decision-record':
+      '`decision-record` puts in what was decided or what is still open: what was decided in a project is no note but an entry in its decision log, ' +
+      'with who decided it and when, and it holds once that person stands behind it. Read the log with project-get `view: decisions`. What somebody ' +
+      'has to do about a decision is an issue: issue-change.',
+    'decision-decide': '`decision-decide` settles an open question.',
+    'decision-replaces': '`decision-replaces` says which earlier decisions one takes the place of, or which hold `beside` it.',
+    'decision-correct': '`decision-correct` fixes a slip or the topic.',
+    'decision-answer': '`decision-answer` confirms, passes on or denies what waits for the person, or says that one which holds is over.',
+    'decision-attach': '`decision-attach` lays files or pages of the project with it or takes them off.',
+  },
   discriminator: 'act',
   variants: routesNamed(ROUTES, MERGED_ROUTES['memory-change']),
 })

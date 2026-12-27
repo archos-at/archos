@@ -17,6 +17,7 @@ import { baseKnowledgeOperations } from './base-knowledge'
 import { baseKnowledgeTimeOperations } from './base-knowledge-time'
 import { knowledgeContextOperations } from './knowledge-context'
 import { bimOperations } from './bim'
+import { cadOperations } from './cad'
 import { binOperations } from './bins'
 import { collaborationOperations } from './collaboration'
 import { consultOperations } from './consult'
@@ -39,6 +40,7 @@ import { platformSkillOperations } from './platform-skills'
 import { platformSourceOperations } from './platform-sources'
 import { projectIntakeReadingOperations } from './project-intake-reading'
 import { projectsOperations } from './projects'
+import { helpOperations } from './help'
 import { releaseNotesOperations } from './release-notes'
 import { reviewOperations } from './review'
 import { pageOperations } from './pages'
@@ -51,6 +53,7 @@ import { drawingReviewOperations } from './drawing-reviews'
 import { reviewMeetingOperations } from './review-meetings'
 import { sitePhotoOperations } from './site-photos'
 import { savedSearchOperations } from './saved-searches'
+import { projectDecisionOperations } from './project-decisions'
 import { projectIssueOperations } from './project-issues'
 import { skillsOperations } from './skills'
 import { tasksOperations } from './tasks'
@@ -60,6 +63,7 @@ const unordered = [
   ...projectIntakeReadingOperations,
   ...documentsOperations,
   ...savedSearchOperations,
+  ...projectDecisionOperations,
   ...projectIssueOperations,
   ...foldersOperations,
   ...binOperations,
@@ -88,10 +92,12 @@ const unordered = [
   ...baseKnowledgeTimeOperations,
   ...knowledgeContextOperations,
   ...bimOperations,
+  ...cadOperations,
   ...modelMarkOperations,
   ...organizationOperations,
   ...organizationInvitationOperations,
   ...designSystemOperations,
+  ...helpOperations,
   ...releaseNotesOperations,
   ...platformOperations,
   ...platformKnowledgeOperations,

@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-23
+improvements:
+  - >
+    The installer for Windows now says on its first screen what it puts into which Archicad, including Tapir, the free
+    add-on for the connection, and where in the Windows settings you remove it again.

@@ -1,5 +1,7 @@
 import type { Project } from '@/lib/db/schema/projects'
-import { factValues, valuesOf } from '@/lib/project-profile/fact-values'
+import { intakeFact, valuesByBuilding, type ProfileFacts } from '@/lib/project-intake/fact-keys'
+import { buildingNumber } from '@/lib/project-profile/intake-building-keys'
+import { valuesOf } from '@/lib/project-profile/fact-values'
 import { normalizeProfileToken } from '@/lib/project-profile/legacy-names'
 
 export interface SimilarityFacts {
@@ -12,11 +14,22 @@ export interface SimilarityFacts {
 
 type Profile = Pick<Project, 'profile'>['profile']
 
+function storedValues(entries: ProfileFacts, key: string): unknown[] {
+  if (intakeFact(key).scope !== 'building') return valuesOf(entries[key]?.value)
+  return [...valuesByBuilding(entries, key)]
+    .sort(([a], [b]) => buildingNumber(a) - buildingNumber(b))
+    .flatMap(([, value]) => valuesOf(value))
+}
+
+function factValues(profile: Profile | null, key: string): unknown[] {
+  return storedValues(profile?.facts ?? {}, key)
+}
+
 function readKey(profile: Profile | null, key: string): unknown[] {
   const confirmed = factValues(profile, key)
   if (confirmed.length > 0) return confirmed
-  const suggestion = profile?.assumptions?.[key]
-  return suggestion?.source === 'agent_suggested' ? valuesOf(suggestion.value) : []
+  const suggested = Object.entries(profile?.assumptions ?? {}).filter(([, entry]) => entry?.source === 'agent_suggested')
+  return storedValues(Object.fromEntries(suggested), key)
 }
 
 function token(value: unknown): string | null {

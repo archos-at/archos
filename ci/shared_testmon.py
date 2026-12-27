@@ -68,5 +68,7 @@ def tests_tied_to_database(path: Path, files: set[str]) -> set[str]:
     return {name.partition("::")[0] for (name,) in rows}
 
 
-def tests_tied_to(directory: Path, files: set[str]) -> set[str]:
-    return {test for suite in SUITES for test in tests_tied_to_database(database(directory, suite), files)}
+def tests_tied_to(directory: Path, files: set[str], root: Path = ROOT) -> set[str]:
+    """Every checkout of the clone records here, so a test only another branch has is left out."""
+    tied = {test for suite in SUITES for test in tests_tied_to_database(database(directory, suite), files)}
+    return {test for test in tied if (root / test).is_file()}

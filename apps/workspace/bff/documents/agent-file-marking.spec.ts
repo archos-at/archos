@@ -14,7 +14,7 @@ import { readPdf } from '@/test-utils/read-pdf'
 import { checkAgentFile } from './agent-file-check'
 import { stampAgentFile } from './agent-file-marking'
 import { readPngChunks, PNG_XMP_KEYWORD } from './png-xmp'
-import { classicPdf, DOCX, objectStreamPdf, ooxml, png, PPTX, svg, XLSX } from './agent-file.fixtures'
+import { classicPdf, DOCX, dxf, objectStreamPdf, ooxml, png, PPTX, svg, XLSX } from './agent-file.fixtures'
 import { mergeCustomPropertiesXml } from './ooxml-provenance'
 
 const marking = aiProvenanceMarking({})
@@ -37,6 +37,7 @@ describe('every allowed type carries the marking in its bytes and passes the che
     ['application/pdf', objectStreamPdf()],
     ['image/png', png()],
     ['image/svg+xml', svg()],
+    ['application/dxf', dxf()],
   ])('%s', (contentType, bytes) => {
     expect(markingIsInBytes(bytes, marking)).toBe(false)
     const stamped = stamp(bytes, contentType)
@@ -125,6 +126,14 @@ describe('PNG iTXt', () => {
     const text = decoder.decode(chunks[1].data)
     expect(text.startsWith(`${PNG_XMP_KEYWORD}\0`)).toBe(true)
     expect(text).toContain(`<pdf:Keywords>${marking}</pdf:Keywords>`)
+  })
+})
+
+describe('DXF comment', () => {
+  it('stands once at the head as group 999, and the drawing behind it is untouched', () => {
+    const text = decoder.decode(stamp(stamp(dxf(), 'application/dxf'), 'application/dxf'))
+    expect(text).toBe(`999\nAIProvenance: ${marking}\n${decoder.decode(dxf())}`)
+    expect(marking).toMatch(/^[\x20-\x7e]+$/)
   })
 })
 
