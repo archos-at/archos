@@ -12468,6 +12468,10 @@
     "de": "Wenn die Namensprüfung Ihres Büros den Namen eines neuen Mail-Threads blockiert, führt Sie die Meldung jetzt zurück zur Mail. Dort sehen Sie das beanstandete Wort und können den Namen freigeben."
   },
   {
+    "en": "When the office's limit for AI requests is reached, the chat now says so and names who can change it, instead of reporting a general error. When the usage budget runs out during an answer, the notice is now in the language of your question.",
+    "de": "Wenn das Limit des Büros für AI-Anfragen erreicht ist, weist der Chat jetzt darauf hin und nennt, wer es ändern kann, statt einen allgemeinen Fehler zu melden. Wenn das Nutzungskontingent während einer Antwort aufgebraucht ist, erscheint der Hinweis jetzt in der Sprache Ihrer Frage."
+  },
+  {
     "en": "When the office's past projects hold nothing comparable, Piloti now says so. It used to answer that the search was unavailable and ask you to try again.",
     "de": "Wenn die bisherigen Projekte des Büros nichts Vergleichbares enthalten, sagt Piloti das jetzt. Bisher meldet es, dass die Suche nicht verfügbar ist, und bittet Sie, es erneut zu versuchen."
   },
