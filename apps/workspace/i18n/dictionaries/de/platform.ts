@@ -993,7 +993,7 @@ export const platform: typeof en.platform = {
       stays: {
         title: 'Was gleich bleibt',
         permissions: 'Ihre Rolle entscheidet: Mit Plattform-Support liest Ihr Agent nur.',
-        confirm: 'Eine Änderung, die alle Organisationen trifft, lässt der Client Sie vorher einzeln bestätigen, außer Sie haben sie unten übergeben.',
+        confirm: 'Eine Änderung, die alle Organisationen trifft, lässt {productName} Sie vorher einzeln bestätigen, außer Sie haben sie unten übergeben. Ihr Client kann weiterhin fragen.',
         organization: 'Der Zugang ist nur für die Plattform-Organisation eingeschaltet und gilt für keine Büro-Organisation.',
       },
     },

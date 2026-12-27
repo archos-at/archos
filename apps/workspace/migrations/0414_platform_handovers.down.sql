@@ -1,4 +1,4 @@
--- Reverse 0413. ORDER: roll the frontend back first; the newer build writes `handed_over`.
+-- Reverse 0414. ORDER: roll the frontend back first; the newer build writes `handed_over`.
 --
 -- LOSSY: who handed over what goes, so everybody is asked again. Release moves written
 -- as `handed_over` stay; the restored CHECK is NOT VALID and holds only new rows.

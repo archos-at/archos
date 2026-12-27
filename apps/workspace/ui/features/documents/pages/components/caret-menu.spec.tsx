@@ -25,7 +25,7 @@ function open(markdown: string, insertAs: InsertAs = 'link', at: Partial<PageVie
   const made = new Editor({ element, extensions: PAGE_SCHEMA, content: pageContent(readPageSource(markdown)) })
   editor = made
   const onCreate = vi.fn()
-  const host = { projectId: 'p1', template: () => '', blocksFrom: () => [], addSubpage: vi.fn(), pickImage: vi.fn(), pickFromList: vi.fn(), cite: vi.fn() } satisfies BlockHost
+  const host = { projectId: 'p1', template: () => '', blocksFrom: () => [], addSubpage: vi.fn(), pickImage: vi.fn(), drawSketch: vi.fn(), pickFromList: vi.fn(), cite: vi.fn() } satisfies BlockHost
   render(
     <I18nProvider initialLocale="de">
       <CaretMenu editor={made} controller={createTriggerMenuController()} host={host} page={{ ...page, ...at }} insertAs={insertAs} onCreate={onCreate} onClosed={vi.fn()} />

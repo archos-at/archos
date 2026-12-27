@@ -403,7 +403,7 @@ export function DocumentReviewControls({
               {t('lifecycle.approveConfirm.checkbox')}
             </label>
           </div>
-          <div className="flex items-center justify-end gap-1.5">
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
             <Button
               type="button"
               size="sm"
@@ -458,7 +458,7 @@ export function DocumentReviewControls({
             onChange={(event) => setComment(event.target.value)}
             placeholder={t('lifecycle.comment.placeholder')}
           />
-          <div className="flex items-center justify-end gap-1.5">
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
             <Button
               type="button"
               size="sm"

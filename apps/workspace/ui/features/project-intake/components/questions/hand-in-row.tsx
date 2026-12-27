@@ -101,7 +101,7 @@ export function HandInRow({
         type="button"
         variant="secondary"
         size="sm"
-        className="hidden h-8 shrink-0 text-[13px] font-normal md:inline-flex"
+        className="hidden h-8 shrink-0 font-normal md:inline-flex"
         disabled={disabled}
         aria-label={t('handIn.pickAria', { label })}
         onClick={pick}

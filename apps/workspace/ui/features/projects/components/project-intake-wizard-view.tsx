@@ -237,7 +237,7 @@ export function ProjectIntakeWizardView({ controller }: { controller: ProjectInt
                       type="button"
                       variant="link"
                       size="sm"
-                      className="h-auto p-0"
+                      className="h-auto p-0 text-xs"
                       onClick={() =>
                         setExpandedStages((previous) => new Set(previous).add(stage.id))
                       }

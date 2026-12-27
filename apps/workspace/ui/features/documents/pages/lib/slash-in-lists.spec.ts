@@ -4,7 +4,7 @@ import { closeEditedPages, contentOf, writePage, type WrittenPage } from './typi
 
 afterEach(closeEditedPages)
 
-const host: BlockHost = { projectId: 'p1', template: () => 'Text', blocksFrom: (markdown) => contentOf(markdown).content ?? [], addSubpage: vi.fn(), pickImage: vi.fn(), pickFromList: vi.fn(), cite: vi.fn() }
+const host: BlockHost = { projectId: 'p1', template: () => 'Text', blocksFrom: (markdown) => contentOf(markdown).content ?? [], addSubpage: vi.fn(), pickImage: vi.fn(), drawSketch: vi.fn(), pickFromList: vi.fn(), cite: vi.fn() }
 
 function chosenAt(page: WrittenPage, id: BlockId, typed: string): WrittenPage {
   page.type(typed)

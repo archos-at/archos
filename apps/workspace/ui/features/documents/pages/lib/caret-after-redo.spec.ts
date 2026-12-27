@@ -5,7 +5,7 @@ import { closeEditedPages, contentOf, writePage, type WrittenPage } from './typi
 afterEach(closeEditedPages)
 
 const none = (): void => undefined
-const host: BlockHost = { projectId: 'p1', template: () => 'Text', blocksFrom: (markdown) => contentOf(markdown).content ?? [], addSubpage: none, pickImage: none, pickFromList: none, cite: none }
+const host: BlockHost = { projectId: 'p1', template: () => 'Text', blocksFrom: (markdown) => contentOf(markdown).content ?? [], addSubpage: none, pickImage: none, drawSketch: none, pickFromList: none, cite: none }
 
 function chosen(page: WrittenPage, id: BlockId): void {
   page.type('/x')

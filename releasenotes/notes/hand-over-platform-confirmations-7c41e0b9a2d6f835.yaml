@@ -6,4 +6,4 @@ operators:
     Platform owners can hand two confirmations over to their own agent under
     Platform → Agents: setting models, reasoning effort and retrieval, and
     publishing base knowledge a person approved. Both are off until you switch
-    them on. The migration 0413 runs with the deployment.
+    them on. The migration 0414 runs with the deployment.

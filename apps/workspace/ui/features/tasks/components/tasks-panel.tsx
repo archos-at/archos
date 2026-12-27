@@ -512,7 +512,7 @@ export function TasksPanel({
                 {!loading && canEdit && <Suggestions onPick={askInChat} />}
                 {!loading && (
                   <div className="listing-container px-4 pb-8 pt-6 md:px-8">
-                    <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => go({ taskId: null, runId: null, allRuns: true })} data-testid="task-board-runs">
+                    <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => go({ taskId: null, runId: null, allRuns: true })} data-testid="task-board-runs">
                       {t('board.allRuns')}
                     </Button>
                   </div>

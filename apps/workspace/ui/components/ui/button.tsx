@@ -27,9 +27,10 @@ const buttonVariants = cva(
       },
       size: {
         default: `${CONTROL_HEIGHT.default} px-5 py-2`,
-        sm: `${CONTROL_HEIGHT.sm} px-3.5 text-xs`,
+        sm: `${CONTROL_HEIGHT.sm} px-3.5 text-name`,
         lg: 'h-11 px-6 text-base',
         icon: 'size-9 pointer-coarse:size-11',
+        'icon-sm': 'size-8 pointer-coarse:size-11',
       },
     },
     compoundVariants: [

@@ -468,7 +468,7 @@ export const PlatformModelDefaults: FC = () => {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="ml-auto h-6 px-2"
+                      className="ml-auto h-6 px-2 text-xs"
                       aria-label={`${t('models.clear')}: ${group.label}`}
                       title={t('models.clear')}
                       onClick={() =>

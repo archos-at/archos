@@ -179,7 +179,7 @@ export function MessageRow({ projectId, view, draft, folders, copy, threadNameSt
                         {target.folder.path === '' ? t('suggestion.root') : target.folder.path}
                         {target.folder.kind === 'new' && <NewMark className="ml-1.5 align-[1px]">{t('suggestion.newFolder')}</NewMark>}
                       </PlaceFact>
-                      <Button type="button" size="sm" variant="secondary" className="px-2.5 text-xs" onClick={() => setPickerOpen(true)} data-testid="detail-new-thread-folder-change">
+                      <Button type="button" size="sm" variant="secondary" className="px-2.5" onClick={() => setPickerOpen(true)} data-testid="detail-new-thread-folder-change">
                         {t('message.folderChange')}
                       </Button>
                     </div>

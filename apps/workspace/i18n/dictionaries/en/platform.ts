@@ -980,7 +980,7 @@ export const platform = {
       stays: {
         title: 'What stays the same',
         permissions: 'Your role decides: with Platform Support your agent only reads.',
-        confirm: 'A change that reaches every organization is one the client asks you to confirm first, each time, unless you handed it over below.',
+        confirm: 'A change that reaches every organization is one {productName} asks you to confirm first, each time, unless you handed it over below. Your client may still ask.',
         organization: 'Access is switched on for the platform organization only and works for no office organization.',
       },
     },

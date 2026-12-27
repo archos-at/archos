@@ -34,6 +34,7 @@ import type { TitleRestMoves } from '../lib/title-rest'
 import { toggleMemoryOf } from '../lib/toggle-memory'
 import { PAGE_GUTTER, PAGE_SURFACE } from '../lib/page-surface'
 import { isPicture, pictureLoaded, pictureSource, uploadBesidePage } from '../lib/page-upload'
+import { openSketch } from '../lib/open-sketch'
 import { bringFiles, placeAtCaret, type FileHost } from '../lib/page-uploads'
 import { BlockActions } from './block-actions'
 import { BlockSurface, type OpenMenuAt } from './block-surface'
@@ -43,6 +44,7 @@ import { CitedPassage } from './cited-passage'
 import { PageCitations } from './page-citations'
 import { PageThreads } from './page-threads'
 import { LinkBar } from './link-bar'
+import { PageSketch } from './page-sketch'
 import { PageStarters } from './page-starters'
 import { SelectionToolbar } from './selection-toolbar'
 import { TableControls } from './table-controls'
@@ -236,6 +238,12 @@ export function PageEditor({
         editor?.chain().focus().deleteRange(range).setTextSelection(range.from).run()
         pictures.current?.click()
       },
+      drawSketch: (range) => {
+        if (!editor) return
+        editor.commands.deleteRange(range)
+        const { at } = placeAtCaret(editor.state)
+        openSketch(editor, { from: at, to: at })
+      },
       pickFromList: (range, as) => {
         editor?.chain().focus().deleteRange(range).run()
         setInsertAs(as)
@@ -258,6 +266,7 @@ export function PageEditor({
           <EditorContent editor={editor} />
         </PageCitations>
       </BringFilesContext.Provider>
+      <PageSketch editor={editor} upload={upload} />
       {marks && <PageThreads editor={editor} marks={marks} linkBase={markLinkBase} />}
       {!marks?.review.draft && <SelectionToolbar editor={editor} page={writing.view} onMark={marks?.mark ?? null} onAsk={onAsk} />}
       <LinkBar editor={editor} page={writing.view} isWriting={writing.mayEdit} openDocument={openDocument} />
