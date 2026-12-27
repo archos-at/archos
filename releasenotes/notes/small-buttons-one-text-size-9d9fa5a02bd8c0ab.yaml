@@ -2,5 +2,5 @@
 # date: 2026-12-27
 improvements:
   - >
-    Small buttons now have the same text size on every page. Before, the same button could be larger in the files than in
-    the e-mail inbox.
+    Small buttons now have the same text size on every page, and the bin and menu buttons in the files are as high as the
+    buttons beside them.
