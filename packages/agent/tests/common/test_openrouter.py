@@ -155,6 +155,7 @@ def office(monkeypatch):
         "org_keyless": OrgKeys(),
     }
     current = {"id": "org_1"}
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-shared")
 
     def fetch(organization_id):
         if organization_id not in keys:

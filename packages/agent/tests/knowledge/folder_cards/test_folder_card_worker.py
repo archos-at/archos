@@ -4,6 +4,7 @@ import pytest
 from agent_testing.folder_cards import FakeModel
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
+from agent.common.llm_credentials import ambient_organization_id
 from agent.knowledge import factory
 from agent.knowledge.folder_cards import build
 from agent.knowledge.folder_cards import queue
@@ -114,6 +115,18 @@ class TestBuildCollection:
         assert "- Behörde/: Ordner Gutachten/Behörde." in model.calls[1]
         assert set(project.cards) == {("proj", "Gutachten/Behörde"), ("proj", "Gutachten")}
         assert _paths() == []
+
+    async def test_every_model_call_of_a_card_is_the_offices(self, project, monkeypatch):
+        payers = []
+        monkeypatch.setattr(worker, "_publish_point", lambda *_: payers.append(ambient_organization_id()))
+
+        def answer(prompt):
+            payers.append(ambient_organization_id())
+            return _abstracts(prompt)
+
+        await _run(FakeModel(answer))
+
+        assert len(payers) == 4 and set(payers) == {ORG}
 
     async def test_flag_off_builds_nothing_and_drops_the_collections_folders(self, project, folder_cards_flag):
         folder_cards_flag.off(ORG)

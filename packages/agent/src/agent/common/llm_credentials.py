@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 import threading
 import time
 from dataclasses import dataclass
@@ -12,7 +13,7 @@ logger = logging.getLogger(__name__)
 FRESH_SECONDS = 60.0
 FAILURE_MEMORY_SECONDS = 5.0
 STALE_LIMIT_SECONDS = 900.0
-_REQUEST_TIMEOUT_SECONDS = 10.0
+_REQUEST_TIMEOUT_SECONDS = 3.0
 
 _API_KEY_FIELDS = ("openai_api_key", "api_key")
 _BASE_URL_FIELDS = ("openai_api_base", "base_url")
@@ -38,6 +39,10 @@ class PlatformKey:
     key_fingerprint: str = ""
 
 
+def _of_this_deployment(key: object) -> bool:
+    return any(key == value.strip() for value in os.environ.values())
+
+
 @dataclass(frozen=True)
 class OrgKeys:
     byok: OrgLLMCredential | None = None
@@ -47,11 +52,16 @@ class OrgKeys:
     def replacement_for(self, sent_key: object) -> str | None:
         if self.byok is not None and sent_key == self.byok.api_key:
             return None
+        if self.byok is not None and sent_key != self._ours() and not _of_this_deployment(sent_key):
+            raise OrgCredentialUnavailable("the organization replaced its own key while this work was running")
         if self.platform_unavailable:
             raise OrgCredentialUnavailable("the key held for the organization could not be had")
         if self.platform is None or sent_key == self.platform.api_key:
             return None
         return self.platform.api_key
+
+    def _ours(self) -> str | None:
+        return self.platform.api_key if self.platform is not None else None
 
 
 @dataclass
@@ -132,9 +142,11 @@ def _remember(organization_id: str, keys: OrgKeys) -> None:
                 del _cache[org]
 
 
-def _remember_failure(organization_id: str) -> _CacheEntry:
+def _remember_failure(organization_id: str, failure: Exception) -> _CacheEntry:
     with _cache_lock:
         entry = _cache.setdefault(organization_id, _CacheEntry())
+        if getattr(failure, "status", None) == 503 and (entry.keys is None or entry.keys.platform is None):
+            entry.fetched_at = None
         retry_at = time.monotonic() + FAILURE_MEMORY_SECONDS
         entry.retry_at = retry_at if entry.retry_at is None else max(entry.retry_at, retry_at)
         return entry
@@ -151,16 +163,20 @@ def resolve_org_keys(organization_id: str | None) -> OrgKeys:
     if not organization_id:
         return OrgKeys()
 
+    now = time.monotonic()
     with _cache_lock:
         entry = _cache.get(organization_id)
-    if entry is not None and not entry.due(time.monotonic()):
+        due = entry is None or entry.due(now)
+        if due and entry is not None and entry.usable(now) is not None:
+            entry.retry_at = now + FAILURE_MEMORY_SECONDS
+    if entry is not None and not due:
         return _served(entry)
 
     try:
         keys = _fetch_keys(organization_id)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Model-key lookup failed for org %s: %s", organization_id, type(exc).__name__)
-        return _served(_remember_failure(organization_id), exc)
+        return _served(_remember_failure(organization_id, exc), exc)
 
     _remember(organization_id, keys)
     if keys.byok is not None:
