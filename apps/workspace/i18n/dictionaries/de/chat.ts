@@ -2378,7 +2378,7 @@ export const chat: typeof en.chat = {
     officeKeyLimit: {
       title: 'Limit des Büros erreicht',
       message:
-        'Ihr Büro hat sein Limit für KI-Anfragen erreicht, deshalb gibt es keine Antwort. Eine Administratorin oder ein Administrator kann es unter Organisation → Verbrauch & Budgets erhöhen. Nutzt das Büro einen eigenen OpenRouter-Schlüssel, gilt das Limit, das dort eingestellt ist.',
+        'Ihr Büro hat sein Limit für KI-Anfragen erreicht, deshalb gibt es keine Antwort. Eine Administratorin oder ein Administrator kann es unter Organisation → Nutzung & Budgets anpassen. Nutzt das Büro einen eigenen OpenRouter-Schlüssel, gilt das Limit, das dort eingestellt ist.',
     },
     officeKeyUnavailable: {
       title: 'KI-Zugang nicht verfügbar',
@@ -2459,9 +2459,9 @@ export const chat: typeof en.chat = {
   budgetExhausted: {
     title: 'Budget aufgebraucht',
     memberMessage:
-      'Ihr Nutzungsbudget ist aufgebraucht, daher können derzeit keine neuen Nachrichten gesendet werden. Ihren eigenen Verbrauch finden Sie unter Organisation → Verbrauch & Budgets. Bitten Sie eine Organisations-Administratorin oder einen -Administrator, Ihr Limit zu erhöhen.',
+      'Ihr Nutzungsbudget ist aufgebraucht, daher können derzeit keine neuen Nachrichten gesendet werden. Ihren eigenen Verbrauch finden Sie unter Organisation → Nutzung & Budgets. Bitten Sie eine Organisations-Administratorin oder einen -Administrator, Ihr Limit zu erhöhen.',
     adminMessage:
-      'Das Nutzungsbudget ist aufgebraucht, daher können derzeit keine neuen Nachrichten gesendet werden. Erhöhen Sie die Limits unter Organisation → Verbrauch & Budgets.',
+      'Das Nutzungsbudget ist aufgebraucht, daher können derzeit keine neuen Nachrichten gesendet werden. Erhöhen Sie die Limits unter Organisation → Nutzung & Budgets.',
   },
   usageNotice: {
     budget: {

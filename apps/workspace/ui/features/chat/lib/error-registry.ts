@@ -90,7 +90,7 @@ export const ERROR_REGISTRY: Record<ErrorCode, ErrorMeta> = {
     status: 'error',
     titleKey: 'errorRegistry.officeKeyLimit.title',
     defaultMessage:
-      'Your office has reached its limit for AI requests, so there is no answer. An administrator can raise it under Organization → Usage & budgets. If the office uses its own OpenRouter key, the limit set there applies.',
+      'Your office has reached its limit for AI requests, so there is no answer. An administrator can change it under Organization → Usage & budgets. If the office uses its own OpenRouter key, the limit set there applies.',
     messageKey: 'errorRegistry.officeKeyLimit.message',
     retryable: false,
   },

@@ -17,11 +17,11 @@ ZDR_MODEL_REFUSED_MESSAGE_EN = (
 
 OFFICE_KEY_LIMIT_MESSAGE = (
     "Ihr Büro hat sein Limit für KI-Anfragen erreicht, deshalb gibt es keine Antwort. Eine Administratorin oder "
-    "ein Administrator kann es unter Organisation → Verbrauch & Budgets erhöhen. Nutzt das Büro einen eigenen "
+    "ein Administrator kann es unter Organisation → Nutzung & Budgets anpassen. Nutzt das Büro einen eigenen "
     "OpenRouter-Schlüssel, gilt das Limit, das dort eingestellt ist."
 )
 OFFICE_KEY_LIMIT_MESSAGE_EN = (
-    "Your office has reached its limit for AI requests, so there is no answer. An administrator can raise it under "
+    "Your office has reached its limit for AI requests, so there is no answer. An administrator can change it under "
     "Organization → Usage & budgets. If the office uses its own OpenRouter key, the limit set there applies."
 )
 OFFICE_KEY_UNAVAILABLE_MESSAGE = (
@@ -36,7 +36,7 @@ OFFICE_KEY_UNAVAILABLE_MESSAGE_EN = (
 )
 BUDGET_SPENT_MESSAGE = (
     "Das Nutzungsbudget ist aufgebraucht, deshalb endet die Antwort hier. Eine Administratorin oder ein Administrator "
-    "kann es unter Organisation → Verbrauch & Budgets erhöhen."
+    "kann es unter Organisation → Nutzung & Budgets erhöhen."
 )
 BUDGET_SPENT_MESSAGE_EN = (
     "The usage budget is used up, so the answer stops here. An administrator can raise it under Organization → "
