@@ -1,6 +1,5 @@
 import type { en } from '../en'
 
-/** Die Wörter der Planliste, die eine Suche exportiert (`lib/search/plan-list-export.ts`). */
 export const searchExport: typeof en.searchExport = {
   fileName: 'Planliste {date}',
   sheet: 'Planliste',
@@ -24,5 +23,8 @@ export const searchExport: typeof en.searchExport = {
   },
   yes: 'ja',
   no: 'nein',
-  officeShelf: 'Büroablage',
+  unconfirmed: 'neuere liegt vor, nicht bestätigt',
+  unclear: 'unklar',
+  officeShelf: 'Bürobibliothek',
+  personalShelf: 'Meine Ablage',
 }

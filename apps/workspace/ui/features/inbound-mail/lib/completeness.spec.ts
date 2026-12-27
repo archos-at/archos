@@ -1,15 +1,10 @@
-/**
- * The confirmation of „Wie vorgeschlagen ablegen“ for several mails: where
- * everything goes. Whether a mail may be filed so is the server's
- * (`lib/inbound-mail/review-defaults.spec.ts`).
- */
-
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { DETAIL_VARIANTS, FOLDERS } from '@/app/dev/inbound-mail/fixtures'
 import { asSuggested, bulkPlan, fileableReason, isReady } from './completeness'
 import { initialDraft, type DraftCopy } from './draft'
 
-const copy: DraftCopy = { unnamedAttachment: (position) => `Attachment ${position}`, untitledThread: '(no subject)' }
+const copy: DraftCopy = { unnamedAttachment: (part) => `Attachment ${part.position}`, untitledThread: '(no subject)' }
 
 describe('bulkPlan', () => {
   it('groups where things go, threads first', () => {

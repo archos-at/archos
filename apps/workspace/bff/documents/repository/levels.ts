@@ -1,62 +1,74 @@
-/** Folder-level listing: one folder's children, sorted and paged by cursor. */
-
 import 'server-only'
-import { and, asc, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, notInArray, or, sql, type AnyColumn, type SQL } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
+import { fromDayOn } from '@/lib/db/predicates'
 import { withTenant } from '@/lib/db/tenant-context'
-import { type DocumentShelf } from '../shelf'
-import { type DocumentLevelCursor, type DocumentLevelSort } from '../list-cursor'
+import { documentVersions } from '@/lib/db/schema/document-versions'
+import { pages } from '@/lib/db/schema/pages'
+import { projectFolders } from '@/lib/db/schema/project-folders'
+import { isPageRow } from '@/lib/pages/page-rows'
+import { projectShelf, shelfFolderWhere, type DocumentShelf } from '../shelf'
+import { CURSOR_TIMESTAMP_FORMAT, type DocumentLevelCursor, type DocumentLevelSort, type DocumentListCursor } from '../list-cursor'
 import type { DocumentLevelQuery } from '../list-query'
 import { DOCUMENT_READ_FAMILIES, declaredStatusesIn, type DocumentReadFamily } from '../document-status'
 import { documents } from '@/lib/db/schema/documents'
-import { boundListLimit, cursorCreatedAtColumn, documentListColumns, type DocumentListRow, listingWhere, type ListProjectDocumentsOptions } from './list'
+import { nameKey } from '@/lib/search/query-syntax'
+import { boundListLimit, cursorCreatedAtColumn, DOCUMENT_LIST_LIMIT, documentListColumns, type DocumentListRow, listingWhere, type ListProjectDocumentsOptions } from './list'
 
-/** The filters every read of a shelf shares: what the listing's own WHERE takes. */
 export type ShelfReadFilters = Pick<ListProjectDocumentsOptions, 'authoredBy' | 'includeArchived' | 'hiddenFolderIds' | 'reader'>
 
-/** One page of a level read, and where the next one starts. */
 export interface DocumentLevelPage {
   rows: DocumentListRow[]
-  /** The position after the last row, or `null` when this page is the last. */
   nextCursor: DocumentLevelCursor | null
+  suggestion?: string
 }
 
-/**
- * The sort key of a level order, as SQL. The cursor's value is read off the
- * row by the same expression ({@link levelCursorValueColumn}) and compared
- * against it ({@link afterDocumentLevelCursor}), so the three cannot disagree
- * about where a row sits: a name case-folded by JavaScript and one case-folded
- * by Postgres need not be the same string.
- */
+export type CompleteLevelPage = (
+  page: DocumentLevelPage,
+  shelf: DocumentShelf,
+  organizationId: string,
+  options: ShelfReadFilters & { level: DocumentLevelQuery },
+) => Promise<DocumentLevelPage>
+
+export const asRead: CompleteLevelPage = async (page) => page
+
+function lastEditOfPageOrNewestVersion(): SQL {
+  const page = sql`(SELECT ${pages.editedAt} FROM ${pages} WHERE ${pages.documentId} = ${documents.id} AND ${pages.organizationId} = ${documents.organizationId})`
+  const version = sql`(SELECT ${documentVersions.createdAt} FROM ${documentVersions} WHERE ${documentVersions.documentId} = ${documents.id} AND ${documentVersions.organizationId} = ${documents.organizationId} ORDER BY ${documentVersions.versionNumber} DESC LIMIT 1)`
+  return sql`coalesce(CASE WHEN ${isPageRow()} THEN ${page} END, ${version}, ${documents.createdAt})`
+}
+
 function levelSortKey(sort: DocumentLevelSort): SQL {
   switch (sort) {
     case 'added':
       return sql`${documents.createdAt}`
+    case 'edited':
+      return lastEditOfPageOrNewestVersion()
     case 'name':
-      return sql`lower(coalesce(${documents.displayName}, ${documents.filename}))`
+      return sql`coalesce(${documents.displayName}, ${documents.filename}) COLLATE "natural_name"`
     case 'size':
-      // An unknown size sorts as the smallest, never as NULL: a NULL key would
-      // need its own arm in every cursor comparison.
       return sql`coalesce(${documents.fileSize}, -1)`
   }
 }
 
-/** The sort key as text, for the cursor; `added` at microsecond precision in UTC, like the listing cursor. */
 function levelCursorValueColumn(sort: DocumentLevelSort): SQL<string> {
   switch (sort) {
     case 'added':
       return cursorCreatedAtColumn
+    case 'edited':
+      return sql<string>`to_char(${lastEditOfPageOrNewestVersion()} AT TIME ZONE 'UTC', ${CURSOR_TIMESTAMP_FORMAT})`
     case 'name':
-      return sql<string>`lower(coalesce(${documents.displayName}, ${documents.filename}))`
+      return sql<string>`coalesce(${documents.displayName}, ${documents.filename})`
     case 'size':
       return sql<string>`coalesce(${documents.fileSize}, -1)::text`
   }
 }
 
-/** The cursor's text back as a value of the key's own type. */
 function levelCursorBound(cursor: DocumentLevelCursor): SQL {
   switch (cursor.sort) {
     case 'added':
+    case 'edited':
       return sql`(${cursor.value}::timestamp AT TIME ZONE 'UTC')`
     case 'name':
       return sql`${cursor.value}::text`
@@ -65,12 +77,6 @@ function levelCursorBound(cursor: DocumentLevelCursor): SQL {
   }
 }
 
-/**
- * Rows strictly after `cursor` in its order: past the key in the cursor's
- * direction, or on the same key with a greater id. The id breaks ties
- * ascending in both directions, so `added DESC` is the drain's own
- * `created_at DESC, id ASC` and the listing index serves it as it stands.
- */
 export function afterDocumentLevelCursor(cursor: DocumentLevelCursor): SQL {
   const key = levelSortKey(cursor.sort)
   const bound = levelCursorBound(cursor)
@@ -78,30 +84,19 @@ export function afterDocumentLevelCursor(cursor: DocumentLevelCursor): SQL {
   return sql`(${past} OR (${key} = ${bound} AND ${documents.id} > ${cursor.id}::uuid))`
 }
 
-/**
- * Documents whose file name or rename contains `q`, both sides folded by
- * `fold_german` (migration 0188): case, either Unicode form (a name off a
- * Mac is decomposed), and ä ö ü ß as ae oe ue ss, so „Abgabepläne“ and
- * „Abgabeplaene“ find the same files, as the agent's file listing does
- * (`knowledge_layer/browse/tool.py`, `fold`). `strpos` and not `LIKE`, so a `%` or
- * `_` in what the reader typed is a character, not a wildcard. Nothing for an
- * empty query.
- */
+export const nameWordsOf = (name: SQL | AnyColumn): SQL =>
+  sql`regexp_replace(fold_german(${name}), '[[:space:]_.-]+', ' ', 'g')`
+
 export function nameContains(q: string | undefined): SQL | undefined {
-  const needle = q?.trim() ?? ''
-  if (needle === '') return undefined
+  if ((q?.trim() ?? '') === '') return undefined
+  const needle = nameKey(q ?? '')
+  if (needle === '') return sql`false`
   return or(
-    sql`strpos(fold_german(${documents.filename}), fold_german(${needle})) > 0`,
-    sql`strpos(fold_german(coalesce(${documents.displayName}, '')), fold_german(${needle})) > 0`,
+    sql`strpos(${nameWordsOf(documents.filename)}, ${needle}) > 0`,
+    sql`strpos(${nameWordsOf(sql`coalesce(${documents.displayName}, '')`)}, ${needle}) > 0`,
   )
 }
 
-/**
- * Documents in one of `states`, by the family their status belongs to
- * (`documentReadFamily`). `reading` is every status no other family declares,
- * the unknown ones included, exactly as the browser reads them. Nothing when
- * every family, or none, is asked for.
- */
 export function readFamilyWhere(states: readonly DocumentReadFamily[] | undefined): SQL | undefined {
   const wanted = [...new Set(states ?? [])]
   if (wanted.length === 0 || wanted.length === DOCUMENT_READ_FAMILIES.length) return undefined
@@ -114,22 +109,48 @@ export function readFamilyWhere(states: readonly DocumentReadFamily[] | undefine
   )
 }
 
-/** The level's own predicates: its folder, the name search, the families, the cursor. */
-function levelWhere({ folderId, q, states, cursor }: DocumentLevelQuery): SQL[] {
+export function folderSubtreeWhere(shelf: DocumentShelf, organizationId: string, folderId: string): SQL {
+  const root = alias(projectFolders, 'subtree_root')
+  const subtree = getDb()
+    .select({ id: projectFolders.id })
+    .from(projectFolders)
+    .innerJoin(
+      root,
+      and(
+        eq(root.id, folderId),
+        eq(root.organizationId, projectFolders.organizationId),
+        eq(root.scope, projectFolders.scope),
+        sql`${root.projectId} IS NOT DISTINCT FROM ${projectFolders.projectId}`,
+        sql`${root.ownerUserId} IS NOT DISTINCT FROM ${projectFolders.ownerUserId}`,
+        isNull(root.deletedAt),
+      ),
+    )
+    .where(
+      and(
+        shelfFolderWhere(shelf, organizationId),
+        or(eq(projectFolders.id, root.id), sql`left(${projectFolders.path}, length(${root.path}) + 1) = ${root.path} || '/'`),
+      ),
+    )
+  return inArray(documents.folderId, subtree)
+}
+
+function folderPlaceWhere(shelf: DocumentShelf, organizationId: string, folderId: string | null, subtree: boolean): SQL {
+  if (folderId === null) return isNull(documents.folderId)
+  return subtree ? folderSubtreeWhere(shelf, organizationId, folderId) : eq(documents.folderId, folderId)
+}
+
+function levelWhere(shelf: DocumentShelf, organizationId: string, { folderId, subtree, q, states, since, cursor }: DocumentLevelQuery): SQL[] {
   const where: SQL[] = []
-  if (folderId !== undefined) where.push(folderId === null ? isNull(documents.folderId) : eq(documents.folderId, folderId))
+  if (folderId !== undefined) where.push(folderPlaceWhere(shelf, organizationId, folderId, subtree === true))
   const named = nameContains(q)
   if (named) where.push(named)
   const family = readFamilyWhere(states)
   if (family) where.push(family)
+  if (since) where.push(fromDayOn(documents.createdAt, since))
   if (cursor) where.push(afterDocumentLevelCursor(cursor))
   return where
 }
 
-/**
- * Split `limit + 1` fetched rows into the page and its next cursor (the probe
- * row answers "is there more" without a COUNT), coercing at the boundary.
- */
 export function readDocumentLevelPage(
   fetched: Array<DocumentListRow & { cursorValue: string }>,
   level: Pick<DocumentLevelQuery, 'sort' | 'dir'>,
@@ -151,18 +172,31 @@ export function readDocumentLevelPage(
   }
 }
 
-/**
- * One page of a folder LEVEL of a shelf, in the order the reader chose — what
- * the Files workspace reads instead of draining the shelf (ADR-0102). The
- * shelf, lifecycle, author, hidden-folder and hold predicates are the
- * listing's own (`listingWhere`); the level adds its folder, the name search,
- * the read-state families and the cursor.
- *
- * Bounded like every listing: `limit` is clamped to {@link DOCUMENT_LIST_LIMIT}
- * and one probe row says whether there is more. The composite indexes of
- * migration 0132 serve `added`; `name` and `size` sort the level's rows, which
- * the same indexes narrow to the folder first.
- */
+const NAME_WORDS_MAX = 5_000
+
+export async function listLevelNameWords(
+  shelf: DocumentShelf,
+  organizationId: string,
+  { level, ...filters }: ShelfReadFilters & { level: DocumentLevelQuery },
+  initials: readonly string[],
+): Promise<string[]> {
+  const rows = await withTenant({ organizationId }, () => {
+    const names = getDb()
+      .select({
+        word: sql<string>`regexp_split_to_table(concat_ws(' ', ${documents.filename}, ${documents.displayName}), '[[:space:]_.,;:()/-]+')`.as('word'),
+      })
+      .from(documents)
+      .where(and(listingWhere(shelf, organizationId, filters), ...levelWhere(shelf, organizationId, { ...level, q: undefined })))
+      .as('names')
+    return getDb()
+      .selectDistinct({ word: names.word })
+      .from(names)
+      .where(inArray(sql`lower(left(${names.word}, 1))`, [...initials]))
+      .limit(NAME_WORDS_MAX)
+  })
+  return rows.map((row) => String(row.word))
+}
+
 export async function listDocumentLevelPage(
   shelf: DocumentShelf,
   organizationId: string,
@@ -175,9 +209,27 @@ export async function listDocumentLevelPage(
     db
       .select({ ...documentListColumns, cursorValue: levelCursorValueColumn(level.sort) })
       .from(documents)
-      .where(and(listingWhere(shelf, organizationId, filters), ...levelWhere(level)))
+      .where(and(listingWhere(shelf, organizationId, filters), ...levelWhere(shelf, organizationId, level)))
       .orderBy(level.dir === 'asc' ? asc(key) : desc(key), asc(documents.id))
       .limit(bounded + 1),
   )
   return readDocumentLevelPage(fetched, level, bounded)
+}
+
+export interface DocumentListPage {
+  rows: DocumentListRow[]
+  nextCursor: DocumentListCursor | null
+}
+
+export async function listProjectDocumentPage(
+  projectId: string,
+  organizationId: string,
+  { limit = DOCUMENT_LIST_LIMIT, cursor, ...filters }: ShelfReadFilters & { limit?: number; cursor?: DocumentListCursor },
+): Promise<DocumentListPage> {
+  const newestFirst = { sort: 'added', dir: 'desc' } as const
+  const { rows, nextCursor } = await listDocumentLevelPage(projectShelf(projectId), organizationId, {
+    ...filters,
+    level: { ...newestFirst, limit, cursor: cursor && { ...newestFirst, value: cursor.createdAt, id: cursor.id } },
+  })
+  return { rows, nextCursor: nextCursor && { createdAt: nextCursor.value, id: nextCursor.id } }
 }

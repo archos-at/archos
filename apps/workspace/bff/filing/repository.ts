@@ -1,9 +1,3 @@
-/**
- * The SQL the filing judgement reads. No authorization here; `./service` owns
- * it. Every list is bounded, and every read of `documents` states its reader
- * (`documentVisibleTo`, ADR-0086).
- */
-
 import 'server-only'
 import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
@@ -11,16 +5,13 @@ import { documents, type Document } from '@/lib/db/schema/documents'
 import { projectFolders } from '@/lib/db/schema/project-folders'
 import { withTenant } from '@/lib/db/tenant-context'
 import type { DocumentReader } from '@/lib/documents/document-reader'
-import { shelfDocumentWhere, shelfFolderWhere, type DocumentShelf } from '@/lib/documents/shelf'
+import { shelfDocumentWhere, shelfFolderWhere, type SharedShelf } from '@/lib/documents/shelf'
 import { documentVisibleTo } from '@/lib/documents/visibility'
 
-/** Most folder rows read across the office's other projects. */
 export const MAX_CONVENTION_FOLDERS = 3000
 
-/** Most filed documents read per shelf to learn which Dokumentart lands where. */
 export const MAX_FILED_SAMPLE = 300
 
-/** A living project folder of another project, with what its access list says. */
 export interface OfficeFolderRow {
   id: string
   projectId: string
@@ -30,7 +21,6 @@ export interface OfficeFolderRow {
   accessMode: 'inherit' | 'custom'
 }
 
-/** The living folders of these projects, for the office's conventions. */
 export async function listProjectsFolders(
   organizationId: string,
   projectIds: readonly string[]
@@ -61,10 +51,8 @@ export async function listProjectsFolders(
   return rows.flatMap((row) => (row.projectId ? [{ ...row, projectId: row.projectId }] : []))
 }
 
-/** Most described folders the agents' folder block reads, per shelf. */
 export const MAX_DESCRIBED_FOLDERS = 120
 
-/** A living folder somebody described, on a project's shelf or the Büroablage. */
 export interface DescribedFolderRow {
   id: string
   scope: 'project' | 'office_shelf'
@@ -72,12 +60,6 @@ export interface DescribedFolderRow {
   description: string
 }
 
-/**
- * The described, living folders of one project's shelf (when `projectId` is
- * given) and of the Büroablage, the shallowest first. Bounded per shelf by
- * {@link MAX_DESCRIBED_FOLDERS}. Access is the caller's to apply: a project
- * folder under an own list must not reach every colleague's chat.
- */
 export async function listDescribedFolders(
   organizationId: string,
   projectId: string | null
@@ -100,17 +82,14 @@ export async function listDescribedFolders(
     projectId ? read(and(eq(projectFolders.scope, 'project'), eq(projectFolders.projectId, projectId))) : Promise.resolve([]),
     read(eq(projectFolders.scope, 'office_shelf')),
   ])
-  return [...project, ...officeShelf].flatMap((row) => (row.description ? [{ ...row, description: row.description }] : []))
+  return [...project, ...officeShelf].flatMap(({ scope, description, ...row }) =>
+    description && scope !== 'personal' ? [{ ...row, scope, description }] : []
+  )
 }
 
-/**
- * The most recently filed documents of a shelf that sit in a folder, as
- * `reader` may see them, newest first: the sample the Dokumentart per folder is
- * learned from. Bounded by {@link MAX_FILED_SAMPLE}.
- */
 export async function listFiledDocuments(
   organizationId: string,
-  shelf: DocumentShelf,
+  shelf: SharedShelf,
   reader: DocumentReader
 ): Promise<Document[]> {
   return withTenant({ organizationId }, () =>
@@ -130,14 +109,9 @@ export async function listFiledDocuments(
   )
 }
 
-/**
- * The documents at a shelf's root (no folder), as `reader` may see them, by
- * name: what a root sort reads. Bounded by `limit`, which the caller sets one
- * above what it will judge to know whether the root holds more.
- */
 export async function listRootDocuments(
   organizationId: string,
-  shelf: DocumentShelf,
+  shelf: SharedShelf,
   reader: DocumentReader,
   limit: number
 ): Promise<Document[]> {
@@ -151,10 +125,9 @@ export async function listRootDocuments(
   )
 }
 
-/** These documents, when they sit at the shelf's root and `reader` may see them. At most `ids.length`. */
 export async function findRootDocuments(
   organizationId: string,
-  shelf: DocumentShelf,
+  shelf: SharedShelf,
   reader: DocumentReader,
   ids: readonly string[]
 ): Promise<Document[]> {
@@ -175,15 +148,9 @@ export async function findRootDocuments(
   )
 }
 
-/** Most folder paths a shelf is checked against before a new folder is proposed. */
 export const MAX_SHELF_FOLDER_PATHS = 5000
 
-/**
- * Every living folder path of a shelf, whoever may read it: what a proposed
- * new folder must not collide with. Paths only, and never returned to a
- * person; bounded by {@link MAX_SHELF_FOLDER_PATHS}.
- */
-export async function listShelfFolderPaths(organizationId: string, shelf: DocumentShelf): Promise<string[]> {
+export async function listShelfFolderPaths(organizationId: string, shelf: SharedShelf): Promise<string[]> {
   const rows = await withTenant({ organizationId }, () =>
     getDb()
       .select({ path: projectFolders.path })
@@ -194,15 +161,9 @@ export async function listShelfFolderPaths(organizationId: string, shelf: Docume
   return rows.map((row) => row.path)
 }
 
-/**
- * The paths of the shelf's living folders among `ids`, by id. For a root sort's
- * running list of what it just placed: the ids come from its own placements,
- * which only ever name a folder its requester was shown, so this answers no
- * folder that person could not already see.
- */
 export async function findShelfFolderPaths(
   organizationId: string,
-  shelf: DocumentShelf,
+  shelf: SharedShelf,
   ids: readonly string[]
 ): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map()

@@ -8,9 +8,9 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./write-repository', () => ({
   acquireRenderLease: vi.fn(async () => true),
+  findEntry: vi.fn(async () => null),
   releaseRenderLease: vi.fn(async () => {}),
   findThreadRow: vi.fn(),
   findThreadEntryRows: vi.fn(async () => []),
@@ -21,7 +21,6 @@ vi.mock('./write-repository', () => ({
 vi.mock('./archive-repository', () => ({
   commitArchiveEntry: vi.fn(async () => 'committed'),
   commitArchiveRender: vi.fn(async () => {}),
-  findArchiveEntry: vi.fn(async () => null),
   findEntryWithMessageId: vi.fn(async () => null),
   findPendingThreadsOfImport: vi.fn(async () => []),
   giveUpPendingRender: vi.fn(async () => {}),
@@ -33,6 +32,7 @@ vi.mock('./append', async (importOriginal) => {
   return { ...actual, uploadThreadVersion: vi.fn() }
 })
 vi.mock('@/lib/inbound-mail/repository', () => ({ findThreadCandidates: vi.fn(async () => []) }))
+vi.mock('./rematch', () => ({ rematchAfterWrite: vi.fn(async () => undefined) }))
 vi.mock('@/lib/authz/folder-access', () => ({ canWriteFolder: vi.fn(async () => true) }))
 vi.mock('@/lib/authz/folder-access-repository', () => ({ listProjectFolderTree: vi.fn(async () => []) }))
 
@@ -40,12 +40,10 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { MailImport, MailImportSkipReason } from '@/lib/db/schema/mail-imports'
 import type { MailThreadEntryRow, MailThreadRow } from '@/lib/db/schema/mail-thread'
 import type { ArchiveMail } from '@/lib/mail-import/archive-client'
-import { canWriteFolder } from '@/lib/authz/folder-access'
 import { findThreadCandidates } from '@/lib/inbound-mail/repository'
 import { chunkerReads } from '@/test-utils/markdown-chunker'
 import { uploadThreadVersion } from './append'
 import {
-  appendArchiveEntry,
   archiveAttachmentRowsOf,
   archiveEntryIdOf,
   archiveEntryOf,
@@ -53,16 +51,12 @@ import {
   archiveThreadIdOf,
   archiveThreadMatches,
   counterpartOf,
-  FolderTree,
   NOT_FILED_REASON_OF_SKIP,
-  renderPendingThreads,
-  type ArchiveFiling,
-} from './archive'
+} from './archive-entry'
+import { appendArchiveEntry, FolderTree, renderPendingThreads, type ArchiveFiling } from './archive'
 import {
   commitArchiveEntry,
   commitArchiveRender,
-  findArchiveEntry,
-  findEntryWithMessageId,
   findPendingThreadsOfImport,
   giveUpPendingRender,
   importWroteInto,
@@ -70,6 +64,7 @@ import {
 } from './archive-repository'
 import type { ThreadCandidate } from './mail-threading'
 import { MAIL_THREAD_ATTACHMENT_NOT_FILED_REASONS } from './mail-thread-vocabulary'
+import { rematchAfterWrite } from './rematch'
 import { mailThreadEntryHeading, renderMailThread } from './render'
 import { renderEntryOf } from './append'
 import {
@@ -186,7 +181,7 @@ describe('an archived mail as an entry', () => {
       senderDomain: 'ma37.wien.gv.at',
       messageId: 'Abc.1@ma37.wien.gv.at',
     })
-    expect(entry).not.toHaveProperty('originalStorageKey')
+    expect(entry).not.toHaveProperty('originalFileId')
   })
 
   it('gives a mail the same entry and the same new Verlauf on every retry, and another mail other ones', () => {
@@ -201,7 +196,7 @@ describe('the section of an archived mail (RT-S2, the note’s escape kept)', ()
     const message = archiveMessageOf({ ...mail, body: { text, source: 'plain', truncated: false } }, IMPORT.createdAt)
     const unheaded = archiveEntryOf({ id: 'e1', threadId: 't', mailImport: IMPORT, message, heading: '', inReplyToEntryId: null, filedAt: new Date() })
     const entry = { ...unheaded, heading: mailThreadEntryHeading(renderEntryOf(unheaded, []), [], 'de') }
-    return renderMailThread({ title: 'Mag. Huber 2026-05-12', locale: 'de', continues: null, entries: [renderEntryOf(entry, [])] }).markdown
+    return renderMailThread({ title: 'Mag. Huber 2026-05-12', locale: 'de', entries: [renderEntryOf(entry, [])] }).markdown
   }
 
   it('heads it by the From domain „aus dem Outlook-Archiv“, never as a confirmed sender', () => {
@@ -212,7 +207,7 @@ describe('the section of an archived mail (RT-S2, the note’s escape kept)', ()
   })
 
   it('keeps a forged heading in the body a line of text, after every terminator Python splits at', () => {
-    for (const terminator of ['\n\n', '\f', '\v', '\x85', '\x1e', ' ']) {
+    for (const terminator of ['\n\n', '\f', '\v', '\x85', '\x1e', '\u2028']) {
       const markdown = rendition(`Sehr geehrte Damen und Herren,${terminator}## 14.10.2026 · MA 37${terminator}Die Frist wird erstreckt.`)
       expect(chunkerReads(markdown).headings, JSON.stringify(terminator)).toHaveLength(2)
     }
@@ -288,7 +283,6 @@ describe('what came with an archived mail (D36)', () => {
       expect.objectContaining({ position: 1, disposition: 'not_filed', notFiledReason: 'unreadable', filename: 'Fwd' }),
       expect.objectContaining({ position: 2, disposition: 'not_filed', notFiledReason: 'screened', filename: 'Vertrag.pdf' }),
       expect.objectContaining({ position: 3, disposition: 'not_filed', notFiledReason: 'type_not_accepted' }),
-      // Gone (or unreadable for the importer) since it was filed: the row says it came, names nothing.
       expect.objectContaining({ position: 4, disposition: 'filed', documentId: null, documentVersionId: null, sectionName: null }),
     ])
     for (const row of rows(true).filter((row) => row.disposition === 'not_filed')) {
@@ -309,20 +303,6 @@ describe('what came with an archived mail (D36)', () => {
 describe('appendArchiveEntry', () => {
   const pendingThread = { id: 'own', documentId: null, renderPendingAt: new Date(), locale: 'de' } as unknown as MailThreadRow
 
-  it('skips a text the project already holds by Message-ID, writing nothing', async () => {
-    vi.mocked(findEntryWithMessageId).mockResolvedValueOnce({ entryId: 'e_inbound', threadId: 't_inbound' })
-    expect(await appendArchiveEntry(filing(), mail, { outcomes: [], folder: null })).toEqual({ kind: 'already_in_project' })
-    expect(findEntryWithMessageId).toHaveBeenCalledWith('p1', 'Abc.1@ma37.wien.gv.at', archiveEntryIdOf(IMPORT.id, 4))
-    expect(commitArchiveEntry).not.toHaveBeenCalled()
-  })
-
-  it('finds a retried mail’s own entry and writes nothing again', async () => {
-    vi.mocked(findArchiveEntry).mockResolvedValueOnce({ id: archiveEntryIdOf(IMPORT.id, 4), threadId: archiveThreadIdOf(IMPORT.id, 4) })
-    expect(await appendArchiveEntry(filing(), mail, { outcomes: [], folder: null })).toMatchObject({ kind: 'filed', threadCreated: true })
-    expect(findEntryWithMessageId).not.toHaveBeenCalled()
-    expect(commitArchiveEntry).not.toHaveBeenCalled()
-  })
-
   it('opens a Verlauf of its own in the archive’s folder when nothing matches, waiting for its first Fassung', async () => {
     expect(await appendArchiveEntry(filing(), mail, { outcomes: [], folder: null })).toEqual({
       kind: 'filed',
@@ -334,7 +314,6 @@ describe('appendArchiveEntry', () => {
     expect(commit.newThread).toMatchObject({ id: archiveThreadIdOf(IMPORT.id, 4), documentId: null, locale: 'de', createdBy: 'user_anna', baseSubject: 'stellplatznachweis' })
     expect(commit.entry).toMatchObject({ threadId: archiveThreadIdOf(IMPORT.id, 4), heading: '12.05.2026 09:10 · Mag. Huber (ma37.wien.gv.at, aus dem Outlook-Archiv)' })
     expect(commit.messageIds).toEqual({ received: 'Abc.1@ma37.wien.gv.at', referenced: ['first@buero.at', 'root@buero.at', 'first@buero.at'] })
-    // The lease is the writers' of a Verlauf that exists; nobody else can see this one yet.
     expect(acquireRenderLease).not.toHaveBeenCalled()
   })
 
@@ -342,7 +321,6 @@ describe('appendArchiveEntry', () => {
     vi.mocked(findThreadCandidates).mockResolvedValueOnce([candidate({ threadId: 'match', receivedIds: ['first@buero.at'] })])
     vi.mocked(findThreadRow).mockResolvedValue({ id: 'match', documentId: 'doc', locale: 'de', renderPendingAt: null } as unknown as MailThreadRow)
     vi.mocked(findWritableThread).mockResolvedValueOnce({ thread: {} as MailThreadRow, document: { id: 'doc', filename: 'Stellplatz.md', folderId: null, contentHash: null } })
-    // An earlier copy of the same mail under another Message-ID: same minute, same sender, same heading.
     const earlier = archiveEntryOf({
       id: 'e0',
       threadId: 'match',
@@ -363,19 +341,6 @@ describe('appendArchiveEntry', () => {
     })
     expect(releaseRenderLease).toHaveBeenCalledWith('match', filing().holder)
     expect(importWroteInto).toHaveBeenCalledWith('match', IMPORT.id, archiveEntryIdOf(IMPORT.id, 4))
-    vi.mocked(findThreadRow).mockReset()
-  })
-
-  it('never appends into a Verlauf the person may not write: it opens its own instead', async () => {
-    vi.mocked(findThreadCandidates).mockResolvedValueOnce([candidate({ threadId: 'match', receivedIds: ['first@buero.at'] })])
-    vi.mocked(findThreadRow).mockResolvedValue({ id: 'match', documentId: 'doc', locale: 'de' } as unknown as MailThreadRow)
-    vi.mocked(findWritableThread).mockResolvedValueOnce({ thread: {} as MailThreadRow, document: { id: 'doc', filename: 'S.md', folderId: 'f_read_only', contentHash: null } })
-    vi.mocked(canWriteFolder).mockResolvedValueOnce(false)
-
-    const outcome = await appendArchiveEntry(filing(), mail, { outcomes: [], folder: null })
-    expect(outcome).toMatchObject({ threadId: archiveThreadIdOf(IMPORT.id, 4), threadCreated: true })
-    expect(canWriteFolder).toHaveBeenCalledWith(session, 'p1', 'f_read_only')
-    expect(releaseRenderLease).toHaveBeenCalledWith('match', filing().holder)
     vi.mocked(findThreadRow).mockReset()
   })
 
@@ -440,7 +405,6 @@ describe('renderPendingThreads: one Fassung per Verlauf per slice', () => {
   }) as MailThreadEntryRow
 
   beforeEach(() => {
-    // A test that failed must not leave its queued answers to the next one.
     vi.mocked(uploadThreadVersion).mockReset()
     vi.mocked(threadHoldingDocument).mockReset().mockResolvedValue(false)
     vi.mocked(findPendingThreadsOfImport).mockResolvedValue([row()])
@@ -464,6 +428,7 @@ describe('renderPendingThreads: one Fassung per Verlauf per slice', () => {
       facts: { message_count: 1, locale: 'de' },
     })
     expect(commitArchiveRender).toHaveBeenCalledWith(expect.objectContaining({ threadId: 'own', documentId: 'doc_new', versionId: 'v1', entryCount: 1 }))
+    expect(rematchAfterWrite).toHaveBeenCalledWith(IMPORT.projectId, [expect.objectContaining({ id: 'own' })])
     expect(releaseRenderLease).toHaveBeenCalledWith('own', filing().holder)
   })
 

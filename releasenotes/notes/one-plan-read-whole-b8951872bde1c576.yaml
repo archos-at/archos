@@ -1,0 +1,15 @@
+---
+# area: documents
+# date: 2026-12-03
+fixes:
+  - |
+    Rooms on a plan are found whole: a room closes across a window of any
+    width, keeps the floor under its door swing, and its area is measured at
+    the scale a dimension chain confirms, each figure read between its own
+    ticks.
+  - |
+    On the sheet a room's printed stamp stays readable: the measured area sits
+    just under it, with a tick where it agrees with the printed figure.
+  - |
+    A count never offers the ticks at the ends of a dimension line as places to
+    check.

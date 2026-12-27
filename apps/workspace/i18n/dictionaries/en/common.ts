@@ -1,8 +1,30 @@
-/** Shared strings used across many surfaces. */
 export const common = {
-  /** The product's name, from `PRODUCT_NAME` (`lib/brand.ts`): every other string says `{productName}`. */
   productName: '{productName}',
   tagline: 'Workspace for planning offices',
+  htmlView: {
+    frameTitle: 'View: {title}',
+    fullscreen: 'Full screen',
+    fullscreenName: 'Open “{title}” full screen',
+    showAll: 'Show the whole view',
+    loading: 'Loading the view …',
+    loadFailed: 'The view could not be loaded.',
+    scriptError: 'Error in the view',
+    display: 'Display',
+    view: 'View',
+    source: 'Source',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    zoomReset: 'Reset zoom, now {percent} %',
+    download: 'Download',
+    sourceLoading: 'Loading the source …',
+    sourceFailed: 'The source could not be loaded.',
+    linkTitle: 'Open an outside link?',
+    linkDescription: 'The view wants to open a page on {host}. Only continue if you expected this.',
+    linkOpen: 'Open link',
+    showSource: 'Show source',
+    showView: 'Show view',
+    writing: 'Writing the view …',
+  },
   actions: {
     save: 'Save',
     cancel: 'Cancel',
@@ -19,30 +41,54 @@ export const common = {
     done: 'Done',
     skipToContent: 'Skip to content',
   },
+  dateInput: {
+    day: 'DD',
+    month: 'MM',
+    year: 'YYYY',
+    noSuchDay: 'There is no {typed}. Please check the day and month.',
+    noYear: 'The year is missing. Write the date like this: {shape}.',
+    notADate: '“{typed}” is not a date. Write it like this: {shape}.',
+    tooEarly: 'The earliest possible day is {day}.',
+    tooLate: 'The latest possible day is {day}.',
+  },
   states: {
     loading: 'Loading…',
+    loadingName: 'Loading',
     saving: 'Saving…',
     saved: 'Saved',
     error: 'Something went wrong',
     empty: 'Nothing here yet',
     copyFailed: 'Could not copy',
   },
-  /**
-   * Leaving an editor with unsaved changes (`components/ui/unsaved-edit-confirm.tsx`): Escape, the X and a
-   * scrim click ask first.
-   */
   unsavedEdit: {
     title: 'Leave without your changes?',
     text: 'What you changed here has not been applied yet.',
     confirm: 'Leave without changes',
     keep: 'Keep editing',
   },
-  /** A value a press copies (`components/ui/copyable-value.tsx`): an IFC GlobalId, a project's mail address. */
   copyableValue: {
     copy: 'Copy: {value}',
     copied: 'Copied',
+    failed: 'Please copy it by hand',
   },
-  /** The shared „failed to load, retry" block (`components/ui/load-error.tsx`). */
+  richText: {
+    toolbar: 'Formatting',
+    bold: 'Bold',
+    italic: 'Italic',
+    strike: 'Strikethrough',
+    code: 'Inline code',
+    link: 'Link',
+    linkPlaceholder: 'https://…',
+    linkApply: 'Apply',
+    linkRemove: 'Remove link',
+    linkRefused: 'Only web and email addresses can be linked.',
+    bulletList: 'Bulleted list',
+    orderedList: 'Numbered list',
+    quote: 'Quote',
+    codeBlock: 'Code block',
+    image: 'Insert image',
+    uploading: 'Uploading image…',
+  },
   loadError: {
     retry: 'Try again',
     title: 'Could not be loaded',
@@ -67,8 +113,6 @@ export const common = {
     english: 'English',
     german: 'Deutsch',
   },
-  // GFM footnotes: the heading and the back-reference link are written by the
-  // markdown converter, so they are named here rather than left to its defaults.
   markdown: {
     footnotes: 'Footnotes',
     backToReference: 'Back to reference {n}',
@@ -93,10 +137,17 @@ export const common = {
     recommended: 'recommended',
     excerptSource: 'Source',
     energyClass: 'Energy efficiency class {rating}',
+    placeLetter: 'Place {letter}, drawn on the page',
+    countedPlace: '{what} · {position} of {of}',
+    countedPlaceUnnamed: '{position} of {of}',
+    uncertainOne: 'Unsure if {what}',
+    uncertainOneUnnamed: 'Unsure',
+    uncertainPlace: 'Unsure · {position} of {of}',
+    placeLetterOpen: 'Show place {letter} in the document',
     details: 'Details',
     figureLimit: 'Limit',
     caseNotApplies: 'does not apply',
-    caseOverruled: 'The answer wrote „{word}"; by the project profile this case does not apply.',
+    caseOverruled: 'The answer wrote “{word}”; by the project profile this case does not apply.',
     project: {
       missing: 'missing · add',
       assumed: 'Assumption',
@@ -154,10 +205,12 @@ export const common = {
       open: 'Open passage',
     },
   },
-  /** Content drawn from a folder that has since been deleted (ADR-0088). */
   derivedSource: {
     deletedOn: 'Source deleted on {date}',
     deletedOnTitle: 'The folder this came from was permanently deleted on {date}.',
     erased: 'Content removed: source deleted',
+  },
+  indexInName: {
+    says: 'File name says index {inName}, title block index {titleBlock}',
   },
 }

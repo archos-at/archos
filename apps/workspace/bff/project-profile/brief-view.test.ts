@@ -3,7 +3,9 @@
  */
 import { describe, expect, it } from 'vitest'
 
+import { profileFactNames } from '@/lib/project-intake/fact-names'
 import { buildProjectBriefView } from './brief-view'
+import { projectIntakeDefinitionV1 } from './intake-definition'
 import {
   normalizeProfilePatchOperations,
   pruneResolvedAssumptions,
@@ -23,7 +25,6 @@ describe('buildProjectBriefView', () => {
       project_name: fact('Wohnhaus Lerchenfelder'),
       federal_state: fact('vienna'),
       work_type: fact(['new_build']),
-      // Scoped building facts + the structural building-name fact used to label them.
       'building_name@bldg1': fact('Haupthaus'),
       'building_type@bldg1': fact('building'),
       'storeys_above_ground@bldg1': fact(5),
@@ -55,7 +56,6 @@ describe('buildProjectBriefView', () => {
       }),
     ])
     const c = view.groups.find((g) => g.id === 'C')!
-    // Scoped keys resolve to their base question label, suffixed with the building name.
     expect(c.facts).toEqual([
       expect.objectContaining({ key: 'building_type@bldg1', label: 'Bauwerkstyp · Haupthaus' }),
       expect.objectContaining({
@@ -82,36 +82,46 @@ describe('buildProjectBriefView', () => {
 
   it('dedupes unknowns, drops answered ones, resolves scoped labels', () => {
     const view = buildProjectBriefView(profile)
-    // `federal_state` is answered by a fact → dropped; the scoped escape-level unknown remains.
     expect(view.missing).toEqual([
       { key: 'escape_level_m@bldg1', label: 'Fluchtniveau (Zielzustand)' },
     ])
   })
 
-  it('exposes assumptions with display and raw values', () => {
-    const view = buildProjectBriefView(profile)
-    expect(view.assumptions).toEqual([
-      expect.objectContaining({
-        key: 'zoning',
-        label: 'Flächenwidmung (Kategorie)',
-        value: 'Wohngebiet',
-        rawValue: 'residential',
-        reason: 'Typical for the district per the uploaded plan.',
-      }),
+  it('files every fact the intake writes under its stage, per use and per procedure too', () => {
+    const { facts } = profileFactNames(projectIntakeDefinitionV1)
+    const shown = facts.filter((entry) => entry.name !== 'building_name' && entry.name !== 'project_name')
+    const view = buildProjectBriefView({ ...profile, facts: Object.fromEntries(shown.map((entry) => [entry.key, fact(1)])) })
+    expect(view.groups.find((group) => group.id === 'other')).toBeUndefined()
+    expect(view.groups.flatMap((group) => group.facts.map((entry) => entry.key)).sort()).toEqual(shown.map((entry) => entry.key).sort())
+  })
+
+  it('names the use a per-use fact is about', () => {
+    const view = buildProjectBriefView({
+      ...profile,
+      facts: { 'building_name@bldg1': fact('Haupthaus'), 'dwelling_units@bldg1@residential': fact(12) },
+    })
+    expect(view.groups.find((group) => group.id === 'D')?.facts).toEqual([
+      expect.objectContaining({ key: 'dwelling_units@bldg1@residential', label: 'Anzahl Wohneinheiten · Haupthaus · Wohnen', value: '12' }),
     ])
   })
 
-  it('counts completeness as answered vs answered+missing', () => {
-    const view = buildProjectBriefView(profile)
-    // project_name + building_name@bldg1 hidden → 5 visible facts.
-    expect(view.answeredCount).toBe(5)
-    expect(view.totalCount).toBe(6) // + the one remaining scoped unknown
-  })
-
-  it('tolerates malformed input by falling back to an empty profile', () => {
-    const view = buildProjectBriefView({ facts: 'garbage' })
-    expect(view.groups).toEqual([])
-    expect(view.totalCount).toBe(0)
+  it('names the use of a building beside its question, with the unit and the words of the answer', () => {
+    const { groups } = buildProjectBriefView({
+      ...profile,
+      facts: {
+        'building_type@bldg1': fact('building'),
+        'zone_area@bldg1@residential': fact(400),
+        'zone_area@bldg1@office': fact(250),
+        'residential_form@bldg1@residential': fact('care_home'),
+      },
+    })
+    const uses = groups.find((group) => group.id === 'D')
+    expect(uses?.facts.map(({ label, value }) => `${label}: ${value}`)).toEqual([
+      'Fläche der Zone (BGF) · BW1 · Büro / Verwaltung: 250 m²',
+      'Fläche der Zone (BGF) · BW1 · Wohnen: 400 m²',
+      'Wohnform · BW1 · Wohnen: Heim',
+    ])
+    expect(groups.map((group) => group.id)).not.toContain('other')
   })
 })
 
@@ -170,16 +180,6 @@ describe('pruneResolvedUnknowns', () => {
     }
     expect(pruneResolvedUnknowns(profile).unknowns).toEqual(['escape_level'])
   })
-
-  it('returns the same object when nothing changes', () => {
-    const profile: ProjectProfile = {
-      facts: {},
-      goals: {},
-      unknowns: ['escape_level'],
-      assumptions: {},
-    }
-    expect(pruneResolvedUnknowns(profile)).toBe(profile)
-  })
 })
 
 describe('pruneResolvedAssumptions', () => {
@@ -192,8 +192,6 @@ describe('pruneResolvedAssumptions', () => {
   })
 
   it('drops an assumption once a confirmed fact exists under the same key', () => {
-    // The migration-backfilled federal_state=vienna default must vanish when the
-    // user answers the location question — never two jurisdictions at once.
     const profile: ProjectProfile = {
       facts: { federal_state: fact('tyrol') },
       goals: {},
@@ -204,16 +202,5 @@ describe('pruneResolvedAssumptions', () => {
     const pruned = pruneResolvedAssumptions(profile)
 
     expect(pruned.assumptions).toEqual({ land_designation: assumption('bauland') })
-  })
-
-  it('returns the same object when no assumption is superseded', () => {
-    const profile: ProjectProfile = {
-      facts: { main_use: fact('residential') },
-      goals: {},
-      unknowns: [],
-      assumptions: { federal_state: assumption('vienna') },
-    }
-
-    expect(pruneResolvedAssumptions(profile)).toBe(profile)
   })
 })

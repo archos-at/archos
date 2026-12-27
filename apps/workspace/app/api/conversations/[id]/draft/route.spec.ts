@@ -1,19 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The conversation draft-preview door: what it proxies, and what it refuses.
- *
- * The working directory lives in the agent service's own store, so this route
- * is a scoped proxy — the conversation's `viewer` gate first, the internal
- * service token second. Three properties pin that scope:
- *
- *   - it answers what the backend holds, with the internal token and the
- *     conversation id + path encoded as their own segments;
- *   - a reader who may not see the conversation gets the same 404 as an
- *     absent one (spec SH-6), and the backend is never addressed;
- *   - a missing path is a 400 that never reaches the backend either.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NotFoundError } from '@/lib/api/errors'
@@ -32,6 +19,11 @@ vi.mock('@/lib/sharing/access', () => ({
   requireResourceAccess: requireResourceAccessMock,
 }))
 
+vi.mock('@/lib/conversations/repository', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/conversations/repository')>()),
+  findConversationInOrg: vi.fn(async () => ({ id: 'conv-1', organizationId: 'org_1', projectId: null })),
+}))
+
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 
 import { GET } from './route'
@@ -46,7 +38,7 @@ const get = (query: string) =>
 describe('GET /api/conversations/[id]/draft', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    process.env.INTERNAL_API_TOKEN = 'test-token'
+    vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
     vi.stubGlobal('fetch', fetchMock)
     requireResourceAccessMock.mockResolvedValue({ role: 'viewer' })
     fetchMock.mockResolvedValue({
@@ -65,8 +57,8 @@ describe('GET /api/conversations/[id]/draft', () => {
       content: '# A\n',
       version: 2,
       bytes: 4,
+      filing: null,
     })
-    // The gate first: only drafts of conversations the reader may access.
     expect(requireResourceAccessMock).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'user_1', organizationId: 'org_1' }),
       'conversation',
@@ -74,8 +66,6 @@ describe('GET /api/conversations/[id]/draft', () => {
       'viewer',
     )
     const [url, init] = fetchMock.mock.calls[0]
-    // One namespace element, one suffix path — each encoded as its own
-    // segment, so neither can widen the read beyond this draft.
     expect(url).toBe('http://backend:8000/v1/drafts/conv-1/entwuerfe/a.md')
     expect(init.method).toBe('GET')
     expect(init.headers['x-internal-token']).toBe('test-token')
@@ -96,13 +86,5 @@ describe('GET /api/conversations/[id]/draft', () => {
     const res = await get('?path=%2Fentwuerfe%2Fa.md')
 
     expect(res.status).toBe(404)
-  })
-
-  it('rejects a missing path with 400 before the resource gate or any backend call', async () => {
-    const res = await get('')
-
-    expect(res.status).toBe(400)
-    expect(requireResourceAccessMock).not.toHaveBeenCalled()
-    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

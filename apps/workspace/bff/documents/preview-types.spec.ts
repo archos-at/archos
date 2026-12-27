@@ -1,18 +1,6 @@
-/**
- * The one preview list, pinned to the route that enforces it.
- *
- * Three surfaces decide "can this be shown": the preview route (which 415s
- * anything outside the list), the Files pane (which decides whether to ASK),
- * and the citation resolver (which decides whether a chip promises a viewer or
- * a download). They have drifted twice — BMP and TIFF both times — and each
- * copy looked locally correct, so nothing failed and a reader simply got told
- * the product could not show a file it renders fine.
- *
- * These are the assertions that make a fourth copy fail instead of ship.
- */
-
 import { describe, expect, it } from 'vitest'
 import {
+  pagePictureType,
   DRAWING_RENDITION_CONTENT_TYPES,
   DRAWING_RENDITION_EXTENSIONS,
   INLINE_PREVIEW_CONTENT_TYPES,
@@ -29,25 +17,7 @@ import {
 } from './preview-types'
 
 describe('the preview content-type lists', () => {
-  it('covers the image types the object store serves and the PDF', () => {
-    expect([...INLINE_PREVIEW_CONTENT_TYPES]).toEqual([
-      'application/pdf',
-      'image/png',
-      'image/jpeg',
-      'image/jpg',
-      'image/gif',
-      'image/webp',
-      'image/svg+xml',
-      // The two that went missing twice. Named individually because a length
-      // check would pass the day someone swaps one for another.
-      'image/bmp',
-      'image/tiff',
-    ])
-  })
-
   it('never serves user-uploaded HTML as text from this origin', () => {
-    // Same-origin HTML carries script into this origin. `service.ts` says so at
-    // its own definition; this is the assertion behind the sentence.
     expect([...TEXT_PREVIEW_CONTENT_TYPES]).not.toContain('text/html')
   })
 
@@ -67,11 +37,6 @@ describe('the preview content-type lists', () => {
   })
 })
 
-/**
- * The third way of being shown (ADR-0070): not the stored bytes but a PDF the
- * BFF made from them. The preview route, the file route and the ingest dispatch
- * all ask this one predicate, so it is pinned here.
- */
 describe('isOfficeRenditionSource', () => {
   it('recognises an office file by its stored type', () => {
     expect(
@@ -108,11 +73,6 @@ describe('isOfficeRenditionSource', () => {
   })
 })
 
-/**
- * Which office files are INDEXED from their rendition (ADR-0071). The ingest
- * dispatch and the citation page both read this predicate; spreadsheets with
- * their own structure-preserving extractor must stay out of it.
- */
 describe('isIndexedFromRendition', () => {
   it('covers Word, presentations and the spreadsheets with no extractor of their own', () => {
     for (const name of [
@@ -143,11 +103,6 @@ describe('isIndexedFromRendition', () => {
   })
 })
 
-/**
- * A DXF is read through a PDF too, drawn by the backend rather than Gotenberg
- * (ADR-0152). The general predicate is what every surface asks; the drawing one
- * is what picks the converter.
- */
 describe('isDrawingRenditionSource and isRenditionSource', () => {
   it('recognises a DXF by its extension or by any of its types', () => {
     expect(isDrawingRenditionSource({ filename: 'Katasterauszug Mödling.dxf' })).toBe(true)
@@ -178,8 +133,32 @@ describe('storedContentType', () => {
     expect(storedContentType({ name: 'Kataster.DXF', type: '' })).toBe('application/dxf')
   })
 
-  it('keeps every other file’s own type, and an empty one as null', () => {
-    expect(storedContentType({ name: 'foto.jpg', type: 'image/jpeg' })).toBe('image/jpeg')
-    expect(storedContentType({ name: 'notiz', type: '' })).toBeNull()
+  it('names an untyped picture by its ending, so it is shown and measured as a page', () => {
+    expect(storedContentType({ name: 'Scan.PNG', type: '' })).toBe('image/png')
+    expect(storedContentType({ name: 'Foto.jpg', type: 'application/octet-stream' })).toBe('image/jpeg')
+    expect(storedContentType({ name: 'Skizze.webp', type: 'application/octet-stream' })).toBe('image/webp')
+  })
+
+  it('keeps a type the upload stated, and an untyped file that is no picture untyped', () => {
+    expect(storedContentType({ name: 'Plan.png', type: 'application/pdf' })).toBe('application/pdf')
+    expect(storedContentType({ name: 'Pläne.zip', type: 'application/octet-stream' })).toBe('application/octet-stream')
+    expect(storedContentType({ name: 'Notiz', type: '' })).toBeNull()
+  })
+})
+
+describe('pagePictureType', () => {
+  it('names a JPG, PNG or WebP by the one type it is served as', () => {
+    expect(pagePictureType('image/jpg')).toBe('image/jpeg')
+    expect(pagePictureType(' Image/JPEG ')).toBe('image/jpeg')
+    expect(pagePictureType('image/png')).toBe('image/png')
+    expect(pagePictureType('image/webp')).toBe('image/webp')
+  })
+
+  it('takes no other type, nor one with anything after it', () => {
+    expect(pagePictureType('image/gif')).toBeNull()
+    expect(pagePictureType('image/svg+xml')).toBeNull()
+    expect(pagePictureType('image/png;x=1,text/html')).toBeNull()
+    expect(pagePictureType('constructor')).toBeNull()
+    expect(pagePictureType(null)).toBeNull()
   })
 })

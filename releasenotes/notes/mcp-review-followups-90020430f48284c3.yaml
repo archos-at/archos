@@ -1,0 +1,11 @@
+---
+# area: answers
+# date: 2026-12-20
+fixes:
+  - >
+    Answers now point out when a cited rule leaves out a condition, exception, footnote or limit, and project
+    classification shows contested profile and document values with both outcomes.
+improvements:
+  - >
+    Searches and passage reads take explicit state, edition, document and place arguments, return only
+    publisher-marked changes, and compare two documents verbatim.

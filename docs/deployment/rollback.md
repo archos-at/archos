@@ -1,7 +1,7 @@
 # Rolling back a deploy
 
 The one procedure for putting staging or production back on the build it ran
-before. Why it works this way: [cd.md, "Rolling back"](cd.md#rolling-back).
+before.
 
 ## When
 
@@ -16,7 +16,9 @@ passed, through the same gates, and it takes about as long as a deploy.
 ## The command
 
 Every deploy's job summary has a **Rolling back** section with the tag the stack
-ran before that run, as a ready command. Copy it. Without it, the tag is
+ran before that run, as a ready command. Copy it. On staging, which pins images
+by digest, that is the tag the last deploy pinned (stack output `deployedTag`):
+every image carries it, the ones that did not change included. Without it, the tag is
 `sha-` and the full sha of any `develop` commit whose CI push run passed.
 
 Staging:
@@ -35,7 +37,7 @@ gh workflow run deploy.yml --ref develop -f target=prod -f imageTag=sha-<40-hex>
 Or in the browser: Actions, **Deploy (staging)**, *Run workflow*, branch
 `develop`, with `target` and `imageTag` filled in.
 
-What happens: GHCR is checked for all three images at that tag, the vector-store
+What happens: GHCR is checked for every image the stack runs at that tag, the vector-store
 floor is checked, the plan is validated (CRD schemas, policy pack), the rollout
 runs with the usual surge and readiness soak, and the smoke check runs again.
 
@@ -45,6 +47,11 @@ A production rollback holds until the next push to `prod`, which applies the tag
 `Pulumi.prod.yaml` pins, so that push would roll the broken build out again.
 Open a PR to `prod` that pins either the rollback tag or a fixed build, the same
 way a promotion does. Until it merges, do not push anything else to `prod`.
+
+A push to `prod` whose pin is older than what prod runs is refused by the prod
+downgrade guard (`deploy/pulumi/scripts/prod-downgrade-guard.sh`), so pinning
+the rollback tag works only after the rollback itself has run: prod then runs
+that tag, and the pin equals it. A dispatch with `imageTag` is never guarded.
 
 Staging needs no follow-up: the next green `develop` commit deploys over it. The
 downgrade guard lets only an operator's tag move a service to an older commit,
@@ -69,9 +76,12 @@ A rollback changes the **images**. It keeps the current **program** (what
   drops the views.
 - **The program is not rolled back.** For a fault in `deploy/pulumi` itself,
   revert the change on `develop` (staging) or in a PR to `prod`.
-- **The vector-store floor refuses some tags.** A backend from before the Chroma
-  removal (ADR-0115) cannot run under today's program, and the deploy says so.
-  The way back across it: [qdrant-runbook.md, "Rollback"](qdrant-runbook.md#rollback).
+- **Not across the Chroma removal.** A backend from before it (ADR-0115) cannot
+  run under today's program, and nothing checks for it any more: never pin a tag
+  built before 2026-10-18 ([qdrant-runbook.md, "Chroma, retired"](qdrant-runbook.md#chroma-retired)).
+- **Not across the move to Hatchet.** An image rollback from a release on
+  Hatchet to one before it leaves no scheduler and workers scaled on a backlog
+  the old code never writes.
 - **The data tier is never replaced.** `protectDataResources` (on in prod) makes
   Pulumi refuse to delete or replace Postgres and the storage StatefulSets.
 

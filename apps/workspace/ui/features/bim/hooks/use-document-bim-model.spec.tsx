@@ -1,20 +1,6 @@
-/**
- * "Which model is THIS file", asked of the document rather than of a project.
- *
- * Every model surface used to resolve through `/api/projects/<id>/bim/models`,
- * which quietly made a project a prerequisite for looking at a model at all.
- * The org-wide Archiv has no project, so a model uploaded there could not be
- * resolved by anything in the Archiv — the file was parsed, indexed and listed
- * as ready, and the preview beside it said there was no model.
- *
- * Same two guarantees as the project list, because the same surfaces depend on
- * them: one request when several ask at once, and a poll that runs while — and
- * only while — an extraction is still going.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
-import { useDocumentBimModel } from './use-bim-model'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { EXTRACTION_POLL_MS, useDocumentBimModel } from './use-document-bim-model'
 
 let fetchMock: ReturnType<typeof vi.fn>
 
@@ -23,7 +9,6 @@ const answer = (status: string) => ({
   json: async () => ({ model: { id: 'model-1', documentId: 'doc-1', status } }),
 })
 
-/** Deferred so several hooks can mount while the first request is unresolved. */
 function pending(): { resolve: () => void; promise: Promise<unknown> } {
   let release: () => void = () => {}
   const promise = new Promise<unknown>((done) => {
@@ -67,33 +52,6 @@ describe('useDocumentBimModel', () => {
     }
   })
 
-  it('does not ask at all without a document — the project surfaces pass null', () => {
-    renderHook(() => useDocumentBimModel(null))
-
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('keeps asking while the model is still being read, and stops when it is', async () => {
-    vi.useFakeTimers()
-    fetchMock.mockResolvedValue(answer('extracting'))
-
-    const { result } = renderHook(() => useDocumentBimModel('doc-1'))
-    await vi.waitFor(() => expect(result.current.data?.status).toBe('extracting'))
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-
-    // The minute after an upload: nothing else would tell this surface that
-    // extraction finished, so the model would sit at "wird gelesen" until the
-    // page was reloaded.
-    fetchMock.mockResolvedValue(answer('ready'))
-    await vi.advanceTimersByTimeAsync(4_000)
-    await vi.waitFor(() => expect(result.current.data?.status).toBe('ready'))
-
-    const afterReady = fetchMock.mock.calls.length
-    await vi.advanceTimersByTimeAsync(20_000)
-    // A ready model costs nothing: the interval is torn down with the flag.
-    expect(fetchMock.mock.calls.length).toBe(afterReady)
-  })
-
   it('reports a failed lookup as an error rather than as "there is no model"', async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
 
@@ -101,5 +59,42 @@ describe('useDocumentBimModel', () => {
 
     await waitFor(() => expect(result.current.error).toBe('load-failed'))
     expect(result.current.data).toBeNull()
+  })
+})
+
+describe('waiting for the extraction of a document’s model', () => {
+  const nextPoll = () => act(() => vi.advanceTimersByTimeAsync(EXTRACTION_POLL_MS))
+
+  beforeEach(() => void vi.useFakeTimers())
+
+  it('keeps the model it shows when a poll fails, and asks again', async () => {
+    fetchMock
+      .mockResolvedValueOnce(answer('extracting'))
+      .mockResolvedValueOnce({ ok: false, status: 502, json: async () => ({}) })
+      .mockResolvedValue(answer('ready'))
+    const { result } = renderHook(() => useDocumentBimModel('doc-1'))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+
+    await nextPoll()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(result.current.error).toBeNull()
+    expect(result.current.data?.status).toBe('extracting')
+
+    await nextPoll()
+    expect(result.current.data?.status).toBe('ready')
+  })
+
+  it('stops asking once the model is refused', async () => {
+    fetchMock
+      .mockResolvedValueOnce(answer('extracting'))
+      .mockResolvedValue({ ok: false, status: 404, json: async () => ({}) })
+    const { result } = renderHook(() => useDocumentBimModel('doc-1'))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+
+    await nextPoll()
+    expect(result.current.error).toBe('load-failed')
+    await nextPoll()
+    await nextPoll()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })

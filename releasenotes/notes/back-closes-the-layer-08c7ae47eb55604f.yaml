@@ -1,0 +1,8 @@
+---
+# area: general
+# date: 2026-12-22
+fixes:
+  - >
+    On a phone, Back now closes the source, plan or menu you opened over a chat
+    and shows the answer where you were reading, instead of leaving the chat.
+    A text you have not handed over yet is no longer dropped without asking.

@@ -1,38 +1,8 @@
-"""The intake API's Python client: ``POST /api/internal/project-intake`` (ADR-0111, ADR-0055).
-
-The Erfassungs-Agent writes nothing itself. It asks the BFF what the project
-still needs (``needs``), hands it values with their evidence (``record``),
-takes back a suggestion of its own (``withdraw``), names the files it has
-opened so far (``progress``, for the setup page's live count), and says when
-it is done (``finish``); the BFF decides what a value becomes
-(suggestion, corroboration, contradiction, refusal) and is the single writer of
-the profile (ADR-0003). The body is ``internalIntakeRequestSchema`` in
-``apps/workspace/bff/project-intake/types.ts``, exported as
-``apps/workspace/tests/fixtures/project-intake.schema.json``;
-``packages/agent/tests/agents/intake/test_client.py`` validates the bodies built here
-against that file. There is no Pydantic twin.
-
-## Echo, never sign
-
-The run carries the envelope the BFF signed for the person whose upload or
-click started it (ADR-0108), injected by the worker at claim. It goes out
-byte-for-byte beside the service token; the project is the envelope's, so no
-body names one. A run without an envelope acts as nobody and gets a refusal,
-never a fallback to the unsigned headers (``packages/agent/src/agent/tools/AGENTS.md``).
-
-## Never raises
-
-Every failure, a refusal included, comes back as an :class:`IntakeReply` with
-``ok=False`` and a sentence the model can act on, and is one
-``project_intake.<op>`` observation in Langfuse.
-
-The transport is :mod:`agent.common.bff_http`, the one BFF client.
-"""
-
 from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
@@ -42,30 +12,35 @@ from agent import project_context
 from agent.common import bff_http
 from agent.common.bff_http import SignedEnvelope
 from agent.observability.retrieval_trace import emit_step_span
+from agent.tools.workspace.client import WorkspaceError
+from agent.tools.workspace.client import ask_as_program
 
 logger = logging.getLogger(__name__)
 
 INTAKE_PATH = "/api/internal/project-intake"
 
-#: One call. ``record`` runs the derivation after writing, so it is given longer than a proposal insert.
+NEEDS_OPERATION = "project-intake-reading-needs"
+RECORD_OPERATION = "project-intake-reading-record"
+WITHDRAW_OPERATION = "project-intake-reading-withdraw"
+PROPOSE_OPERATION = "project-intake-reading-propose"
+
 REQUEST_TIMEOUT_SECONDS = 30
 
-#: Bounds of the contract (``types.ts``), restated where the body is built.
 MAX_RECORD_VALUES = 20
 MAX_SUMMARY_CHARS = 2000
 MAX_DOCUMENTS_READ = 500
 MAX_FILE_NAME_CHARS = 512
 MAX_QUOTE_CHARS = 400
+MAX_BUILDING_NAME_CHARS = 80
 
-#: The 409 reason the BFF answers when the run is no longer the intake's current reading.
 STALE_READING = "stale-reading"
+NO_PROJECT = "no-project"
+NOT_CONFIGURED = "not-configured"
 
-IntakeOp = Literal["needs", "record", "withdraw", "progress", "finish"]
+IntakeOp = Literal["progress", "finish"]
 
 
 class IntakeRequestError(bff_http.BffError):
-    """The route refused, or could not be reached. ``status`` and ``reason`` when the BFF said."""
-
     def __init__(self, message: str, *, status: int | None = None, reason: str | None = None) -> None:
         super().__init__(message, status=status)
         self.reason = reason
@@ -73,8 +48,6 @@ class IntakeRequestError(bff_http.BffError):
 
 @dataclass(frozen=True)
 class IntakeReply:
-    """What one call came back with. ``refusal`` is model-facing text whenever ``ok`` is False."""
-
     ok: bool
     body: dict[str, Any] = field(default_factory=dict)
     refusal: str = ""
@@ -83,26 +56,16 @@ class IntakeReply:
 
     @property
     def stale(self) -> bool:
-        """This run is no longer the intake's reading: nothing it sends will be taken."""
         return self.status == 409 or self.reason == STALE_READING
 
-
-def needs_request(job_id: str) -> dict[str, Any]:
-    return {"op": "needs", "jobId": job_id}
-
-
-def record_request(job_id: str, values: list[dict[str, Any]]) -> dict[str, Any]:
-    """``values`` are ``{key, value, evidence: {fileName, page, quote}}``; at most :data:`MAX_RECORD_VALUES`."""
-    return {"op": "record", "jobId": job_id, "values": values[:MAX_RECORD_VALUES]}
-
-
-def withdraw_request(job_id: str, keys: list[str]) -> dict[str, Any]:
-    """The keys of suggestions this reading takes back; at most :data:`MAX_RECORD_VALUES`."""
-    return {"op": "withdraw", "jobId": job_id, "keys": keys[:MAX_RECORD_VALUES]}
+    @property
+    def transient(self) -> bool:
+        if self.ok or self.reason in ("no_envelope", NOT_CONFIGURED):
+            return False
+        return self.status is None or self.status >= 500 or self.status in (408, 429)
 
 
 def progress_request(job_id: str, files_opened: list[str]) -> dict[str, Any]:
-    """Every file the run has opened so far, whole each time: the setup page's live „x von y gelesen"."""
     names = [name[:MAX_FILE_NAME_CHARS] for name in files_opened if name][:MAX_DOCUMENTS_READ]
     return {"op": "progress", "jobId": job_id, "filesOpened": names}
 
@@ -119,7 +82,6 @@ def finish_request(job_id: str, summary: str, documents_read: list[str], trace_i
 
 
 def _error_reason(exc: bff_http.BffRefusedError) -> str | None:
-    """The BFF's reason token from an error body (``{"error": "stale-reading"}``), when it sent one."""
     for name in ("reason", "error", "code"):
         value = exc.body.get(name)
         if isinstance(value, str) and value:
@@ -128,11 +90,10 @@ def _error_reason(exc: bff_http.BffRefusedError) -> str | None:
 
 
 def post_intake(payload: dict[str, Any], envelope: SignedEnvelope) -> dict[str, Any]:
-    """POST one intake op; the parsed body. Blocking: call off the loop. Raises :class:`IntakeRequestError`."""
     try:
         body = bff_http.post_json(INTAKE_PATH, payload, timeout=REQUEST_TIMEOUT_SECONDS, headers=envelope.headers())
     except bff_http.BffNotConfiguredError as exc:
-        raise IntakeRequestError(str(exc)) from exc
+        raise IntakeRequestError(str(exc), reason=NOT_CONFIGURED) from exc
     except bff_http.BffRefusedError as exc:
         raise IntakeRequestError(
             f"the intake route refused ({exc.status})", status=exc.status, reason=_error_reason(exc)
@@ -144,7 +105,29 @@ def post_intake(payload: dict[str, Any], envelope: SignedEnvelope) -> dict[str, 
     return body
 
 
+def operation_body(operation: str, input: dict[str, Any], envelope: SignedEnvelope) -> dict[str, Any]:
+    try:
+        result = ask_as_program(operation, input, envelope)
+    except WorkspaceError as exc:
+        raise IntakeRequestError("the intake route could not be reached", status=exc.status) from exc
+    if result.is_error:
+        problem = result.problem or {}
+        details = problem.get("details") if isinstance(problem.get("details"), dict) else {}
+        reason = details.get("reason") or problem.get("code")
+        status = problem.get("status") if isinstance(problem.get("status"), int) else None
+        raise IntakeRequestError(f"the intake route refused ({status})", status=status, reason=_problem_reason(reason))
+    if not isinstance(result.structured, dict):
+        raise IntakeRequestError("the intake route answered with something that is not an object")
+    return result.structured
+
+
+def _problem_reason(value: Any) -> str | None:
+    return value[:100] if isinstance(value, str) and value else None
+
+
 def _refusal_text(exc: IntakeRequestError) -> str:
+    if exc.reason == NO_PROJECT:
+        return "This reading is not in a project, so nothing can be read or recorded. Call finish_intake and stop."
     if exc.status == 409 or exc.reason == STALE_READING:
         return (
             "The intake refused: this reading is no longer the project's current one (stale-reading). "
@@ -157,17 +140,9 @@ def _refusal_text(exc: IntakeRequestError) -> str:
     return f"The intake API is not reachable right now ({exc}). Try once more later in the run, then finish."
 
 
-async def call_intake(op: IntakeOp, payload: dict[str, Any]) -> IntakeReply:
-    """Send one op as the run's requester. Never raises."""
-    observed = {"op": op, "job_id": payload.get("jobId")}
-    if op == "record":
-        observed["values"] = len(payload.get("values") or [])
-    if op == "withdraw":
-        observed["keys"] = len(payload.get("keys") or [])
-    if op == "progress":
-        observed["files_opened"] = len(payload.get("filesOpened") or [])
-    header, signature = project_context.get_request_envelope_from_context()
-    if not header or not signature:
+async def _send(op: str, observed: dict[str, Any], send: Callable[[SignedEnvelope], dict[str, Any]]) -> IntakeReply:
+    signed = project_context.get_signed_envelope_from_context()
+    if signed is None:
         emit_step_span(f"project_intake.{op}", observed, {"outcome": "refused", "reason": "no_envelope"})
         return IntakeReply(
             ok=False,
@@ -178,7 +153,7 @@ async def call_intake(op: IntakeOp, payload: dict[str, Any]) -> IntakeReply:
             reason="no_envelope",
         )
     try:
-        body = await asyncio.to_thread(post_intake, payload, SignedEnvelope(header=header, signature=signature))
+        body = await asyncio.to_thread(send, signed)
     except IntakeRequestError as exc:
         logger.warning("Project intake %s refused: %s (%s)", op, exc, exc.reason)
         emit_step_span(
@@ -187,3 +162,49 @@ async def call_intake(op: IntakeOp, payload: dict[str, Any]) -> IntakeReply:
         return IntakeReply(ok=False, refusal=_refusal_text(exc), status=exc.status, reason=exc.reason)
     emit_step_span(f"project_intake.{op}", observed, {"outcome": "ok"})
     return IntakeReply(ok=True, body=body, status=200)
+
+
+async def call_intake(op: IntakeOp, payload: dict[str, Any]) -> IntakeReply:
+    observed = {"op": op, "job_id": payload.get("jobId")}
+    if op == "progress":
+        observed["files_opened"] = len(payload.get("filesOpened") or [])
+    return await _send(op, observed, lambda envelope: post_intake(payload, envelope))
+
+
+def _reading_send(operation: str, fields: dict[str, Any]) -> Callable[[SignedEnvelope], dict[str, Any]]:
+    def send(envelope: SignedEnvelope) -> dict[str, Any]:
+        project_id = project_context.get_project_id_from_context()
+        if not project_id:
+            raise IntakeRequestError("this reading is not in a project", status=422, reason=NO_PROJECT)
+        return operation_body(operation, {"projectId": project_id, **fields}, envelope)
+
+    return send
+
+
+async def call_needs(job_id: str) -> IntakeReply:
+    observed = {"op": "needs", "job_id": job_id}
+    send = _reading_send(NEEDS_OPERATION, {"jobId": job_id})
+    return await _send("needs", observed, send)
+
+
+async def call_record(job_id: str, values: list[dict[str, Any]]) -> IntakeReply:
+    body = {"jobId": job_id, "values": values[:MAX_RECORD_VALUES]}
+    observed = {"op": "record", "job_id": job_id, "values": len(body["values"])}
+    return await _send("record", observed, _reading_send(RECORD_OPERATION, body))
+
+
+async def call_withdraw(job_id: str, keys: list[str]) -> IntakeReply:
+    body = {"jobId": job_id, "keys": keys[:MAX_RECORD_VALUES]}
+    observed = {"op": "withdraw", "job_id": job_id, "keys": len(body["keys"])}
+    return await _send("withdraw", observed, _reading_send(WITHDRAW_OPERATION, body))
+
+
+async def call_propose(job_id: str, name: str, evidence: dict[str, Any], values: list[dict[str, Any]]) -> IntakeReply:
+    body = {
+        "jobId": job_id,
+        "name": name.strip()[:MAX_BUILDING_NAME_CHARS],
+        "evidence": evidence,
+        "values": values[:MAX_RECORD_VALUES],
+    }
+    observed = {"op": "propose", "job_id": job_id, "values": len(body["values"])}
+    return await _send("propose", observed, _reading_send(PROPOSE_OPERATION, body))

@@ -1,0 +1,9 @@
+---
+# area: building-law
+# date: 2026-12-01
+fixes:
+  - >
+    When an answer names the ordinance that makes an OIB guideline binding,
+    such as the Styrian or Salzburg technical ordinance, it now quotes that
+    ordinance's section from the official legal database instead of reporting
+    that nothing was found.

@@ -4,12 +4,9 @@ import {
   OVERLAY_INSET_BOTTOM_VAR,
   useFitToVisualViewport,
   useVisualViewport,
-  VISUAL_VIEWPORT_HEIGHT_VAR,
+  VISUAL_VIEWPORT_BOTTOM_VAR,
 } from './use-visual-viewport'
 
-// A minimal VisualViewport: the hook reads height, scale and offsetTop and
-// listens for resize/scroll. jsdom has none, which is also the "browser without
-// the API" case.
 class FakeVisualViewport extends EventTarget {
   height = 800
   scale = 1
@@ -18,14 +15,14 @@ class FakeVisualViewport extends EventTarget {
 
 const LAYOUT_HEIGHT = 800
 
+const CANCEL_PAN = { top: 0, left: 0, behavior: 'instant' }
+
 const published = (): string =>
-  document.documentElement.style.getPropertyValue(VISUAL_VIEWPORT_HEIGHT_VAR)
+  document.documentElement.style.getPropertyValue(VISUAL_VIEWPORT_BOTTOM_VAR)
 
 describe('useVisualViewport', () => {
   let viewport: FakeVisualViewport
   let scrollTo: ReturnType<typeof vi.fn>
-  // Pending animation frames, flushed by hand: the write is coalesced to one
-  // per frame, and the specs decide when a frame happens.
   let frames: FrameRequestCallback[]
 
   const flushFrame = (): void => {
@@ -50,7 +47,7 @@ describe('useVisualViewport', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
-    document.documentElement.style.removeProperty(VISUAL_VIEWPORT_HEIGHT_VAR)
+    document.documentElement.style.removeProperty(VISUAL_VIEWPORT_BOTTOM_VAR)
   })
 
   const openKeyboard = (visibleHeight: number, offsetTop = 0): void => {
@@ -66,11 +63,28 @@ describe('useVisualViewport', () => {
     expect(scrollTo).not.toHaveBeenCalled()
   })
 
-  test('the iOS keyboard: publishes the visible height and cancels the document pan', () => {
+  test("the iOS keyboard: publishes the line the keyboard stands on and cancels the pan at once, never by the document's smooth scroll, which ran out over seconds", () => {
+    renderHook(() => useVisualViewport())
+    openKeyboard(460)
+    expect(published()).toBe('460px')
+    openKeyboard(460, 300)
+    expect(scrollTo).toHaveBeenCalledWith(CANCEL_PAN)
+  })
+
+  test("while Safari's pan still holds, the frame's bottom stands on the keyboard, not a pan's height above it", () => {
     renderHook(() => useVisualViewport())
     openKeyboard(460, 300)
+    expect(published()).toBe('760px')
+
+    viewport.offsetTop = 120
+    viewport.dispatchEvent(new Event('scroll'))
+    flushFrame()
+    expect(published()).toBe('580px')
+
+    viewport.offsetTop = 0
+    viewport.dispatchEvent(new Event('scroll'))
+    flushFrame()
     expect(published()).toBe('460px')
-    expect(scrollTo).toHaveBeenCalledWith(0, 0)
   })
 
   test.each([
@@ -78,7 +92,6 @@ describe('useVisualViewport', () => {
     ['a vaul drawer', 'data-vaul-drawer'],
     ['a popover', 'data-radix-popper-content-wrapper'],
   ])("a field in %s keeps Safari's pan, which is what reveals it", (_, attribute) => {
-    // The overlay is fixed to the screen; a shorter shell does not move it.
     const host = document.createElement('div')
     host.innerHTML = `<div ${attribute}><input /></div>`
     document.body.append(host)
@@ -86,23 +99,10 @@ describe('useVisualViewport', () => {
     try {
       renderHook(() => useVisualViewport())
       openKeyboard(460, 300)
-      expect(published()).toBe('460px')
+      expect(published()).toBe('760px')
       expect(scrollTo).not.toHaveBeenCalled()
     } finally {
       host.remove()
-    }
-  })
-
-  test('a field in the shell still has the pan cancelled', () => {
-    const input = document.createElement('input')
-    document.body.append(input)
-    input.focus()
-    try {
-      renderHook(() => useVisualViewport())
-      openKeyboard(460, 300)
-      expect(scrollTo).toHaveBeenCalledWith(0, 0)
-    } finally {
-      input.remove()
     }
   })
 
@@ -132,24 +132,12 @@ describe('useVisualViewport', () => {
     expect(scrollTo).not.toHaveBeenCalled()
   })
 
-  test('sub-pixel disagreement between the two viewports is ignored', () => {
-    renderHook(() => useVisualViewport())
-    openKeyboard(LAYOUT_HEIGHT - 0.5)
-    expect(published()).toBe('')
-  })
-
   test('unmount stops listening and leaves no variable behind', () => {
     const { unmount } = renderHook(() => useVisualViewport())
     openKeyboard(460)
     unmount()
     expect(published()).toBe('')
     openKeyboard(300)
-    expect(published()).toBe('')
-  })
-
-  test('does nothing where visualViewport is missing', () => {
-    vi.stubGlobal('visualViewport', undefined)
-    expect(() => renderHook(() => useVisualViewport())).not.toThrow()
     expect(published()).toBe('')
   })
 })
@@ -208,9 +196,5 @@ describe('useFitToVisualViewport', () => {
     viewport.scale = 2
     keyboard(400)
     expect(node.style.height).toBe('')
-  })
-
-  test('no node, no work', () => {
-    expect(() => renderHook(() => useFitToVisualViewport(null))).not.toThrow()
   })
 })

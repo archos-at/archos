@@ -1,33 +1,31 @@
-/**
- * Which folder a document is filed in — a project document's or an Archiv
- * document's (ADR-0078).
- *
- * Its own route rather than a field on `PATCH /api/documents/{id}`: that one
- * renames and tags, and a filing move needs the destination check (a folder of
- * the document's OWN shelf and tenant) and the backend path mirror. The logic and
- * the authz live in `@/lib/documents/move-to-folder`: the document's row says
- * which shelf it is on, and that shelf says who may move it.
- */
-
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
-import { BadRequestError } from '@/lib/api/errors'
+import { BadRequestError, ConflictError } from '@/lib/api/errors'
 import { moveDocumentSchema } from '@/lib/documents/document-wire'
 import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
+import { NameConflictError } from '@/lib/documents/name-conflict'
+import { MOVED_SINCE_REASON } from '@/lib/projects/folder-bin-codes'
+import { assertMoveKeepsOutOfStandards } from '@/lib/office-shelf/service'
 
 type Params = { id: string }
 
 export const PATCH = apiRoute<Params>(
   async ({ session, params, request }) => {
-    const { folderId } = await parseJsonBody(request, moveDocumentSchema)
-    const result = await moveDocumentToFolder({ documentId: params.id, folderId }, session)
-    if (!result.ok) throw new BadRequestError(result.error)
-    // `pending`: moved across a restriction and not yet placed in its new collection; searchable nowhere until the sweep places it.
-    return { ...result.document, pending: result.pending ?? false }
+    const { folderId, onConflict, expectedFolderId } = await parseJsonBody(request, moveDocumentSchema)
+    await assertMoveKeepsOutOfStandards(session, params.id, folderId)
+    const result = await moveDocumentToFolder({ documentId: params.id, folderId, onConflict, expectedFolderId }, session, { request })
+    if (!result.ok && result.movedSince) throw new ConflictError(result.error, { reason: MOVED_SINCE_REASON })
+    if (!result.ok) throw result.conflict ? new NameConflictError(result.conflict) : new BadRequestError(result.error)
+    return {
+      ...result.document,
+      pending: result.pending ?? false,
+      ...(result.skipped ? { skipped: true } : {}),
+      ...(result.replacedInto ? { replacedInto: result.replacedInto } : {}),
+    }
   },
   {
     authz: {
       enforcedBy:
-        'moveDocumentToFolder (org scope; requireProjectAccess project:documents:write for a project document, canManageOfficeShelf for an Archiv document)',
+        'moveDocumentToFolder (org scope; requireProjectAccess project:documents:write for a project document, canManageOfficeShelf for an office shelf file, any member for its pages)',
     },
   }
 )

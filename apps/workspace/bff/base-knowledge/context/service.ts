@@ -1,110 +1,85 @@
-/**
- * The knowledge context a turn carries (design §5.5, ADR-0173), on every turn
- * since the cut-over (ADR-0175): which country an office reads is decided by
- * its entitlement rows (`knowledge_country_entitled`), never by a switch.
- *
- * The inputs that decide the context are cheap (the office row, its
- * entitlements, the project's site facts, the packs' newest stable sequence,
- * the day); the graph and its resolution are not. So the cheap ones make a
- * digest, and the resolved context is cached under
- * `knowledge-context-v6:<org>:<project>:<digest>`: the organization and the
- * project are in the key, never only in the digest, so two offices whose
- * inputs hash alike never share an entry (the tenant cache-key rule).
- *
- * Fails closed: a read that throws gives `knowledge_unavailable`, which
- * withholds retrieval, law lookup and classification while documents still
- * answer. A turn's failed read logs the `knowledge_context_available` alert
- * line; a page's logs its own marker, so a page polling an outage does not
- * fire the turn alert.
- */
-
 import 'server-only'
 import { createHash } from 'node:crypto'
 import { metrics } from '@opentelemetry/api'
 import { sql } from 'drizzle-orm'
+import { z } from 'zod'
 import { getCached } from '@/lib/cache'
 import { getDb } from '@/lib/db'
 import { sqlTextArray } from '@/lib/db/sql-list'
 import { withPlatformAccess } from '@/lib/db/tenant-context'
-import { calendarDayIn } from '@/lib/format'
+import { calendarDayIn, officeDay } from '@/lib/format'
 import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { findProjectProfileInOrg } from '@/lib/projects/repository'
 import { readSetupRecords } from '@/lib/project-intake/setup-records'
 import { subdivisionTerritories } from '@/lib/project-intake/setup-scope'
 import { projectBuildings } from '../chain/building'
 import type { BuildingScope } from '../rulesets/applicability'
-import { loadGraph } from '../chain/load'
+import { loadEditionBindings, loadGraph } from '../chain/load'
 import { readOrganizationCountries } from '../platform/entitlements'
-import { procedureFromProfile, profileHasProcedure } from '../time/profile-procedure'
-import { countryOf, resolveKnowledgeContext, type SiteLeaf } from './resolve'
+import { PROFILE_PROCEDURE_IDS, procedureFromProfile, profileHasProcedure } from '../time/profile-procedure'
+import { releasedJurisdictions } from './released-jurisdictions'
+import { countryOf, releasedCountries, resolveKnowledgeContext, type SiteLeaf } from './resolve'
 import { lastAnswerPackSeqs, packsUpdatedSince } from './last-answer'
 import { rememberTurnContext } from './turn-snapshot'
 import { siteLeaves } from './site'
 import { lookupSourcesFor } from './sources'
-import type { KnowledgeContext, ProcedureContext } from './wire'
+import { knowledgeContextSchema, type KnowledgeContext, type ProcedureContext } from './wire'
 
 type ReferenceDate = ProcedureContext['referenceDates'][string]
 
-/** How long a resolved context is reused: the digest changes with every input that decides it, so this only bounds the cache's size. */
 export const CONTEXT_TTL_MS = 10 * 60 * 1000
 
-/** The procedures a turn carries: the profile's first, as `procedure-*` facts scope them (ADR-0171). */
-const PROCEDURE_IDS = ['p1'] as const
+export function shapeOf(schema: z.ZodType): string {
+  return createHash('sha256').update(JSON.stringify(z.toJSONSchema(schema, { unrepresentable: 'any' }))).digest('hex').slice(0, 12)
+}
 
-/**
- * Turns whose knowledge context could not be read (`knowledge_context_available`
- * in design §5.5): the alert's row in the merged health insight reads it
- * (docs/observability/metrics.md). A no-op meter where nothing exports.
- */
+const CONTEXT_SHAPE = shapeOf(knowledgeContextSchema)
+
+const PROCEDURE_IDS = PROFILE_PROCEDURE_IDS
+
 const unavailableTurns = metrics
   .getMeter('base-knowledge')
   .createCounter('knowledge_context.unavailable', { description: 'Turns whose knowledge context could not be read' })
 
-/** Times one phase of the turn context's load (`TurnContextTiming.time`); the identity when nobody measures. */
 export type PhaseTimer = <T>(name: string, load: () => Promise<T>) => Promise<T>
 
 const untimed: PhaseTimer = (_name, load) => load()
 
-/** What decides a context, before the graph is read. */
 export interface ContextDigestInputs {
   homeCountry: string | null
   entitled: readonly string[]
+  released: readonly string[]
   sites: readonly SiteLeaf[]
   date: string
+  timeZone?: string
   packSeqs: Readonly<Record<string, number>>
   procedures: readonly ProcedureContext[]
-  /** When the office's own records and the platform's checks last changed (`recordsStamp`); neither moves a pack sequence. */
   recordsStamp?: string
-  /** The project's buildings, read by each edition's scope (ADR-0178): in the digest, so a changed answer re-resolves. */
   buildings?: BuildingScope
+  asOf?: string
 }
 
-/** A stable hash of the inputs: same inputs, same digest, in any key order. */
 export function contextDigest(inputs: ContextDigestInputs): string {
   const canonical = JSON.stringify({
     homeCountry: inputs.homeCountry,
     entitled: [...inputs.entitled].sort(),
+    released: [...inputs.released].sort(),
     sites: inputs.sites,
     date: inputs.date,
+    timeZone: inputs.timeZone ?? null,
     packSeqs: Object.fromEntries(Object.entries(inputs.packSeqs).sort(([a], [b]) => a.localeCompare(b))),
     procedures: inputs.procedures,
     recordsStamp: inputs.recordsStamp ?? null,
     buildings: inputs.buildings?.buildings ?? [],
+    ...(inputs.asOf ? { asOf: inputs.asOf } : {}),
   })
   return createHash('sha256').update(canonical).digest('hex').slice(0, 32)
 }
 
-/** The cache key of a resolved context: the organization and the project before the digest, always. */
 export function contextCacheKey(organizationId: string, projectId: string | null, digest: string): string {
-  return `knowledge-context-v6:${organizationId}:${projectId ?? '-'}:${digest}`
+  return `knowledge-context-${CONTEXT_SHAPE}:${organizationId}:${projectId ?? '-'}:${digest}`
 }
 
-/**
- * The newest stable release sequence of each country's pack: what a running
- * research turn pins (E42) and what a confirmed Steckbrief records. The moves
- * are platform-private; only the numbers of countries the office is entitled
- * to leave this read.
- */
 export async function packSequences(countries: readonly string[]): Promise<Record<string, number>> {
   if (countries.length === 0) return {}
   const rows = await withPlatformAccess('knowledge context: the newest stable release of each entitled pack', () =>
@@ -117,12 +92,6 @@ export async function packSequences(countries: readonly string[]): Promise<Recor
   return Object.fromEntries(rows.map((row) => [row.country_id, Number(row.seq)]))
 }
 
-/**
- * When the office's own records last gained a revision and the platform last
- * checked an edition: an office relation or a freshness check changes the
- * context without moving a pack sequence, so the digest reads them and the
- * next turn resolves again, rather than after the TTL.
- */
 export async function recordsStamp(organizationId: string): Promise<string> {
   const rows = await withPlatformAccess('knowledge context: when the office records and the platform checks last changed', () =>
     getDb().execute<{ office: string | Date | null; checks: string | Date | null }>(sql`
@@ -133,11 +102,6 @@ export async function recordsStamp(organizationId: string): Promise<string> {
   return [row?.office, row?.checks].map((value) => (value ? new Date(value).toISOString() : '-')).join('/')
 }
 
-/**
- * A procedure's reference day until a reviewed reference-date rule names one (design §5.4, country-as-data §3.6): its
- * filing day once that has come, an assumption the chain text says; otherwise undetermined, and the turn resolves on
- * today. Pure.
- */
 export function referenceDateOf(filedOn: string | null, today: string): ReferenceDate {
   return filedOn && filedOn <= today ? { date: filedOn, basis: 'filed_on' } : { date: null, basis: 'undetermined' }
 }
@@ -155,7 +119,6 @@ function proceduresOf(facts: Readonly<Record<string, { value?: unknown } | undef
   })
 }
 
-/** Resolve the context from what was read; the graph is read only for a site the office is entitled to. */
 async function resolveFor(organizationId: string, inputs: ContextDigestInputs, time: PhaseTimer): Promise<KnowledgeContext> {
   const first = inputs.sites[0]
   const country = first ? countryOf(first.territoryId) : null
@@ -163,100 +126,100 @@ async function resolveFor(organizationId: string, inputs: ContextDigestInputs, t
   const loaded = readsGraph && first ? await time('knowledge-graph', () => loadGraph(organizationId, first.territoryId)) : null
   const graph = loaded?.graph ?? (readsGraph ? null : { territories: new Map(), works: new Map(), editions: new Map(), relations: [] })
   const reference = first ? inputs.procedures[0]?.referenceDates[first.territoryId] : undefined
+  const bindingCountries = !inputs.homeCountry ? [] : !country ? inputs.entitled : readsGraph ? [country] : []
+  const editionBindings =
+    bindingCountries.length > 0 ? await time('knowledge-edition-bindings', () => loadEditionBindings(organizationId, bindingCountries)) : null
   const context = resolveKnowledgeContext({
     homeCountry: inputs.homeCountry,
     entitled: new Set(inputs.entitled),
+    released: new Set(inputs.released),
     sites: inputs.sites,
     graph,
     truncated: loaded?.truncated ?? false,
-    date: reference?.date ?? inputs.date,
-    dateBasis: reference?.basis,
+    date: inputs.asOf ?? reference?.date ?? inputs.date,
+    dateBasis: inputs.asOf ? undefined : reference?.basis,
     now: new Date(),
     procedures: inputs.procedures,
     packSeqs: inputs.packSeqs,
     building: inputs.buildings ?? null,
+    editionBindings,
   })
-  // The sources a lookup may read follow what the turn may read: none where it reads no country's law.
   const { sources, dropped } = await time('knowledge-sources', () => lookupSourcesFor(context.retrieval.countries))
   return {
     ...context,
+    ...(inputs.timeZone ? { timeZone: inputs.timeZone } : {}),
     ...(sources.length > 0 ? { sources } : {}),
     ...(dropped.length > 0 ? { sourcesDropped: dropped } : {}),
   }
 }
 
-/** The cached resolution for an office and project; throws what a read throws. */
-async function resolution(organizationId: string, projectId: string | null, time: PhaseTimer): Promise<KnowledgeContext> {
-  const inputs = await readContextInputs(organizationId, projectId)
+async function resolution(
+  organizationId: string,
+  projectId: string | null,
+  time: PhaseTimer,
+  asOf?: string,
+  today: string | null = null,
+): Promise<KnowledgeContext> {
+  const read = await readContextInputs(organizationId, projectId, today)
+  const inputs = asOf ? { ...read, asOf } : read
   const key = contextCacheKey(organizationId, projectId, contextDigest(inputs))
   return getCached(key, CONTEXT_TTL_MS, () => resolveFor(organizationId, inputs, time))
 }
 
-/**
- * The context of a project as a person's page reads it (`projectLawFor`,
- * `project-base-get`): the same resolution the turn reads, from the same
- * cache. Fails closed like the turn: a read that throws is
- * `knowledge_unavailable`. Logged under its own marker, never the turn
- * alert's (ADR-0173): an intake polls every few seconds.
- */
-export async function contextForPage(organizationId: string, projectId: string): Promise<KnowledgeContext> {
+export async function contextForPage(organizationId: string, projectId: string, asOf?: string): Promise<KnowledgeContext> {
   try {
-    return await resolution(organizationId, projectId, untimed)
+    return await resolution(organizationId, projectId, untimed, asOf)
   } catch (error) {
     console.error('[knowledge_context_page_read=false] the knowledge context could not be read for a page', { organizationId, projectId, error })
-    return unavailableContext(calendarDayIn('UTC'))
+    return unavailableContext(officeDay())
   }
 }
 
-/** The context with nothing readable: retrieval, law lookup and classification withheld. */
 export function unavailableContext(date: string): KnowledgeContext {
   return { gate: { state: 'knowledge_unavailable', reason: null, leaves: [] }, packs: [], chains: {}, date, procedures: [], uses: [], text: null, retrieval: { countries: [] } }
 }
 
-/** The inputs that decide a turn's context, read as the office. */
-export async function readContextInputs(organizationId: string, projectId: string | null): Promise<ContextDigestInputs> {
-  const [countries, profile, zone, stamp, setupRecords] = await Promise.all([
+export async function readContextInputs(
+  organizationId: string,
+  projectId: string | null,
+  today: string | null = null,
+): Promise<ContextDigestInputs> {
+  const [countries, profile, zone, stamp, setupRecords, jurisdictions] = await Promise.all([
     readOrganizationCountries(organizationId),
     projectId ? findProjectProfileInOrg(projectId, organizationId) : Promise.resolve(null),
     officeTimeZone(organizationId),
     recordsStamp(organizationId),
     readSetupRecords(organizationId),
+    releasedJurisdictions(organizationId),
   ])
   const entitled = countries.entitled.map((entry) => entry.countryId)
   const sites = siteLeaves(profile?.profile, subdivisionTerritories(setupRecords))
   const facts = profile?.profile?.facts ?? {}
-  const date = calendarDayIn(zone)
+  const dayInOffice = calendarDayIn(zone)
+  const date = today ?? dayInOffice
   return {
     homeCountry: countries.homeCountry,
     entitled,
+    released: releasedCountries(jurisdictions, entitled),
     sites,
     date,
-    // `EU` follows any entitled member (ADR-0168), so its sequence is read too.
+    timeZone: zone,
     packSeqs: await packSequences([...entitled, 'EU']),
-    procedures: proceduresOf(facts, sites, date),
+    procedures: proceduresOf(facts, sites, dayInOffice),
     recordsStamp: stamp,
     buildings: projectBuildings(profile?.profile, date, setupRecords),
   }
 }
 
-/** A site a caller states instead of a project's: a golden case's territory and the day its question is about. */
 export interface StatedSite {
   territoryId: string | null
-  /** A filing day the question is about: the context resolves on it once it has come, as a project's would. */
   filedOn: string | null
 }
 
-/**
- * The context an office's turn carries at a stated site with no project (a
- * golden run, ADR-0165 amendment): the office's own entitlements and the
- * released records, as {@link knowledgeContextForTurn} resolves them, with the
- * site and the filing day stated by the caller. Never cached: a run asks each
- * case once. Fails closed like the turn's.
- */
 export async function knowledgeContextForStatedSite(organizationId: string, stated: StatedSite): Promise<KnowledgeContext> {
   try {
     const inputs = await readContextInputs(organizationId, null)
-    const sites: SiteLeaf[] = stated.territoryId ? [{ territoryId: stated.territoryId, certainty: 'verified' }] : []
+    const sites: SiteLeaf[] = stated.territoryId ? [{ territoryId: stated.territoryId, certainty: 'verified', basis: 'stated' }] : []
     const procedures: ProcedureContext[] = stated.filedOn
       ? [
           {
@@ -271,48 +234,45 @@ export async function knowledgeContextForStatedSite(organizationId: string, stat
     return await resolveFor(organizationId, { ...inputs, sites, procedures }, untimed)
   } catch (error) {
     console.error('[knowledge_context_page_read=false] the knowledge context could not be read for a stated site', { organizationId, error })
-    return unavailableContext(calendarDayIn('UTC'))
+    return unavailableContext(officeDay())
   }
 }
 
-/**
- * Who reads a context: a chat turn; an operation (`project-base-get`, `-confirm`)
- * a person or an agent called; or a background run, which carries its own.
- */
 export type ContextReader = 'turn' | 'operation' | 'run'
 
-/**
- * The turn's knowledge context, always present: a read that fails gives
- * `knowledge_unavailable`, never no context, so the agent fails closed
- * (ADR-0175). Timed as the `knowledge` phase.
- * Only a turn's failed read counts toward the `knowledge_context_available`
- * alert: an operation's failure is its caller's error, already in its response.
- */
 export async function knowledgeContextForTurn(
   organizationId: string,
   projectId: string | null,
   time: PhaseTimer = untimed,
   conversationId: string | null = null,
   reader: ContextReader = 'turn',
+  today: string | null = null,
 ): Promise<KnowledgeContext> {
   return time('knowledge', async () => {
     try {
-      const context = await resolution(organizationId, projectId, time)
+      const context = await resolution(organizationId, projectId, time, undefined, today)
       if (!conversationId) return context
-      // What this turn is answered on: its answer records from it, not from a later resolution (E42).
       await rememberTurnContext(organizationId, conversationId, context)
-      // After the cache: whether the base moved since this conversation's last answer is per conversation (E42).
       const previous = await lastAnswerPackSeqs(organizationId, conversationId)
       return { ...context, updatedSinceLastAnswer: packsUpdatedSince(context.packs, previous) }
     } catch (error) {
-      // Only a chat turn's failure is the alert's: an operation's is in its own response, and logs its own marker.
       if (reader === 'turn') {
         unavailableTurns.add(1)
         console.error('[knowledge_context_available=false] the knowledge context could not be read', { organizationId, error })
       } else {
         console.error(`[knowledge_context_page_read=false] the knowledge context could not be read for ${reader === 'run' ? 'a background run' : 'an operation'}`, { organizationId, error })
       }
-      return unavailableContext(calendarDayIn('UTC'))
+      return unavailableContext(officeDay())
     }
   })
+}
+
+export async function knowledgeContextForJurisdiction(
+  organizationId: string,
+  projectId: string | null,
+  territoryId: string,
+): Promise<KnowledgeContext> {
+  const read = await readContextInputs(organizationId, projectId)
+  const inputs = { ...read, sites: [{ territoryId, certainty: 'verified' as const, basis: 'jurisdiction' as const }], procedures: [] }
+  return getCached(contextCacheKey(organizationId, projectId, contextDigest(inputs)), CONTEXT_TTL_MS, () => resolveFor(organizationId, inputs, untimed))
 }

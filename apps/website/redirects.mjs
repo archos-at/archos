@@ -1,8 +1,7 @@
 /**
  * Route fates: where every public address of the old site lives now.
  *
- * Each old address gets one fate (owner decision D7, plan in
- * docs/product/website-conversion-and-seo.md, "Route fates"):
+ * Each old address gets one fate (owner decision D7):
  *   - 301 to the closest page that exists now, in one hop to its final target;
  *   - 410 Gone when nothing here answers what the old page did;
  *   - served: the same address lives on (no row here).
@@ -19,8 +18,8 @@
  *
  * An old address keeps the spelling it was published under, product names
  * included, because links and search results out in the world still use it.
- * That is why the brand-name checks skip this file (scripts/check_brand_names.py
- * EXCLUDED, scripts/check_brand_prose.py HISTORY_PATHS); new routes never carry
+ * That is why the brand-name checks skip this file (ci/checks/check_brand_names.py
+ * EXCLUDED, ci/checks/check_brand_prose.py HISTORY_PATHS); new routes never carry
  * a brand. `redirects.test.mjs` holds every row to a page that exists, and
  * `scripts/check-route-fates.mjs` asks the built server for each one.
  */
@@ -28,8 +27,9 @@
 /** Pages of this site that old addresses land on, per locale. */
 const FIRMS = { de: '/ki-fuer-architekturbueros/', en: '/en/ai-for-architecture-firms/' }
 const BUILDING_LAW = { de: '/baurecht/', en: '/en/building-law/' }
+const COMPARISON = { de: '/vergleich/', en: '/en/comparisons/' }
 const HOME = { de: '/', en: '/en/' }
-// The changelog: product data rendered by src/views/ChangelogView.astro.
+const term = (slug) => ({ de: `/glossar/${slug}/`, en: `/en/glossary/${slug}/` })
 const CHANGELOG = { de: '/changelog/', en: '/en/changelog/' }
 /** Fate: nothing relevant here any more. */
 const GONE = 'gone'
@@ -41,9 +41,7 @@ const GONE = 'gone'
 const PAGES = [
   { de: '/neu', en: '/en/whats-new', to: CHANGELOG },
   { de: '/warum-piloti', en: '/en/why-piloti', to: FIRMS },
-  // A value calculator built on assumed, unmeasured numbers (Belegpflicht): no successor.
   { de: '/rechenweg', en: '/en/calculation', to: GONE },
-  { de: '/llms-full.txt', en: null, to: { de: '/llms.txt', en: '/llms.txt' } },
 ]
 
 /**
@@ -54,19 +52,18 @@ const SECTIONS = [
   {
     de: 'vergleich',
     en: 'comparisons',
-    hub: FIRMS,
-    // Comparisons named other products; the brand names none (P3). The distinction lives on the firms page.
+    hub: null,
     slugs: {
-      chatgpt: FIRMS,
-      'microsoft-copilot': FIRMS,
-      notebooklm: FIRMS,
-      perplexity: FIRMS,
-      'ris-und-google': BUILDING_LAW,
-      'reiner-ai': FIRMS,
-      'weka-bau-ai': FIRMS,
-      bauki: FIRMS,
-      k24ai: FIRMS,
-      baurechtgpt: FIRMS,
+      chatgpt: COMPARISON,
+      'microsoft-copilot': COMPARISON,
+      notebooklm: COMPARISON,
+      perplexity: COMPARISON,
+      'ris-und-google': term('ris'),
+      'reiner-ai': COMPARISON,
+      'weka-bau-ai': COMPARISON,
+      bauki: COMPARISON,
+      k24ai: COMPARISON,
+      baurechtgpt: COMPARISON,
     },
   },
   {
@@ -74,15 +71,14 @@ const SECTIONS = [
     en: 'use-cases',
     hub: HOME,
     slugs: {
-      gebaeudeklasse: BUILDING_LAW,
-      brandschutz: BUILDING_LAW,
-      einreichcheck: BUILDING_LAW,
+      gebaeudeklasse: term('gebaeudeklasse'),
+      brandschutz: term('brandabschnitt'),
+      einreichcheck: term('einreichplan'),
       bestand: BUILDING_LAW,
-      bebauung: BUILDING_LAW,
-      waermeschutz: BUILDING_LAW,
-      barrierefreiheit: BUILDING_LAW,
-      aufenthaltsraum: BUILDING_LAW,
-      // Project knowledge has no page of its own yet (wave 2); home carries "Das Wissen Ihres Büros".
+      bebauung: term('bebauungsplan'),
+      waermeschutz: term('waermeschutz'),
+      barrierefreiheit: term('barrierefreiheit'),
+      aufenthaltsraum: term('aufenthaltsraum'),
       'pruefbericht-aktenvermerk': HOME,
       bueroarchiv: HOME,
     },
@@ -94,40 +90,11 @@ const SECTIONS = [
     slugs: {
       architekturbueros: FIRMS,
       'ziviltechniker-ingenieurbueros': FIRMS,
-      // Not an audience of the product (Markenbasis antonym: no platform for the whole construction trade).
       'baumeister-bautraeger': GONE,
     },
   },
-  {
-    de: 'baurecht',
-    en: 'building-law',
-    hub: null,
-    // One page per Austrian state went stale with every edition; the building law page states the scope.
-    slugs: Object.fromEntries(
-      ['wien', 'niederoesterreich', 'oberoesterreich', 'steiermark', 'kaernten', 'salzburg', 'tirol', 'vorarlberg', 'burgenland'].map(
-        (slug) => [slug, BUILDING_LAW],
-      ),
-    ),
-  },
-  {
-    de: 'glossar',
-    en: 'glossary',
-    hub: BUILDING_LAW,
-    slugs: Object.fromEntries(
-      [
-        'gebaeudeklasse',
-        'fluchtniveau',
-        'oberirdisches-geschoss',
-        'oib-richtlinien',
-        'ris',
-        'bebauungsplan',
-        'einreichplan',
-        'aufenthaltsraum',
-        'brandabschnitt',
-        'reihenhaus',
-      ].map((slug) => [slug, BUILDING_LAW]),
-    ),
-  },
+  { de: 'baurecht', en: 'building-law', hub: null, slugs: {} },
+  { de: 'glossar', en: 'glossary', hub: null, slugs: {} },
 ]
 
 /** Blog posts whose slug carried the old product name (owner decision D13). */
@@ -210,12 +177,12 @@ function aliasRows() {
       rows.set(`/de${path}`, to)
     }
   }
-  // Served pages under their old aliases: the page itself, one hop.
   const served = [
     ['/de', '/'],
     ['/de/impressum', '/impressum/'],
     ['/de/datenschutz', '/datenschutz/'],
     ['/de/blog', '/blog/'],
+    ['/de/llms-full.txt', '/llms-full.txt'],
     ['/de/baurecht', '/baurecht/'],
     ['/de/changelog', CHANGELOG.de],
     ['/en/impressum', '/en/imprint/'],
@@ -234,7 +201,6 @@ export const PENDING_TARGETS = new Set()
 
 /** Astro's `redirects`: every 301 row, plus the login pages. Status 301 (Astro's default is 308). */
 export const redirects = {
-  // The old login pages forward to AuthKit's sign-in, which lists the enabled methods itself.
   '/login': { status: 301, destination: '/sign-in' },
   '/en/login': { status: 301, destination: '/sign-in' },
   ...Object.fromEntries(

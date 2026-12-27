@@ -1,0 +1,298 @@
+[
+  {
+    "Bericht.pdf": [
+      {
+        "changes": null,
+        "embedded": "file_name: Bericht.pdf\nclause_id: 1\nclause_title: Allgemeines\nclause_path: 1 Allgemeines\npage_label: 1\ncontent_type: text\ndoc_class: None\n\n1 Allgemeines\n\nDas Haus hat vier Geschosse und Tür- und\nFensterbänder.",
+        "page": 1,
+        "place": {
+          "chunking": "section",
+          "clause_depth": 1,
+          "clause_id": "1",
+          "clause_path": "1 Allgemeines",
+          "clause_title": "Allgemeines",
+          "content_type": "text",
+          "page_end": "1",
+          "page_label": "1",
+          "section_order": 0,
+          "section_part": 1
+        }
+      },
+      {
+        "changes": null,
+        "embedded": "file_name: Bericht.pdf\nclause_id: 1.1\nclause_title: Brandschutz und Fluchtwege\nclause_path: 1 Allgemeines › 1.1 Brandschutz und Fluchtwege\npage_label: 2\ncontent_type: text\ndoc_class: None\n\n1 Allgemeines › 1.1 Brandschutz und Fluchtwege\n\nDie Decken sind feuerbeständig.\nTabelle 1: Türen",
+        "page": 2,
+        "place": {
+          "chunking": "section",
+          "clause_depth": 2,
+          "clause_id": "1.1",
+          "clause_path": "1 Allgemeines › 1.1 Brandschutz und Fluchtwege",
+          "clause_title": "Brandschutz und Fluchtwege",
+          "content_type": "text",
+          "page_end": "2",
+          "page_label": "2",
+          "section_order": 1,
+          "section_part": 1
+        }
+      },
+      {
+        "changes": null,
+        "embedded": "file_name: Bericht.pdf\nclause_id: 2\nclause_title: Haustechnik\nclause_path: 2 Haustechnik\npage_label: 3\ncontent_type: text\ndoc_class: None\n\n2 Haustechnik\n\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2.",
+        "page": 3,
+        "place": {
+          "chunking": "section",
+          "clause_depth": 1,
+          "clause_id": "2",
+          "clause_path": "2 Haustechnik",
+          "clause_title": "Haustechnik",
+          "content_type": "text",
+          "page_end": "4",
+          "page_label": "3",
+          "section_order": 2,
+          "section_part": 1
+        }
+      },
+      {
+        "changes": null,
+        "embedded": "file_name: Bericht.pdf\nclause_id: 2\nclause_title: Haustechnik\nclause_path: 2 Haustechnik\npage_label: 4\ncontent_type: text\ndoc_class: None\n\n2 Haustechnik\n\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.\nDie Türe T30 im 2. OG schließt, bzw. sie hält z. B. gem. Punkt 3.1 dicht.",
+        "page": 4,
+        "place": {
+          "chunking": "section",
+          "clause_depth": 1,
+          "clause_id": "2",
+          "clause_path": "2 Haustechnik",
+          "clause_title": "Haustechnik",
+          "content_type": "text",
+          "page_end": "4",
+          "page_label": "4",
+          "section_order": 2,
+          "section_part": 2
+        }
+      },
+      {
+        "changes": null,
+        "embedded": "file_name: Bericht.pdf\npage_label: 2\ncontent_type: table\nclause_id: Tabelle 1\nclause_title: Türen\nclause_path: Tabelle 1: Türen\ndoc_class: None\n\nTabelle 1: Türen (Teil 1 von 3)\n\n| Tür | Breite |\n|---|---|\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |",
+        "page": 2,
+        "place": {
+          "chunking": "table",
+          "clause_id": "Tabelle 1",
+          "clause_path": "Tabelle 1: Türen",
+          "clause_title": "Türen",
+          "content_type": "table",
+          "page_end": "2",
+          "page_label": "2",
+          "table_part": 1
+        }
+      },
+      {
+        "changes": null,
+        "embedded": "file_name: Bericht.pdf\npage_label: 2\ncontent_type: table\nclause_id: Tabelle 1\nclause_title: Türen\nclause_path: Tabelle 1: Türen\ndoc_class: None\n\nTabelle 1: Türen (Teil 2 von 3)\n\n| Tür | Breite |\n|---|---|\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |",
+        "page": 2,
+        "place": {
+          "chunking": "table",
+          "clause_id": "Tabelle 1",
+          "clause_path": "Tabelle 1: Türen",
+          "clause_title": "Türen",
+          "content_type": "table",
+          "page_end": "2",
+          "page_label": "2",
+          "table_part": 2
+        }
+      },
+      {
+        "changes": null,
+        "embedded": "file_name: Bericht.pdf\npage_label: 2\ncontent_type: table\nclause_id: Tabelle 1\nclause_title: Türen\nclause_path: Tabelle 1: Türen\ndoc_class: None\n\nTabelle 1: Türen (Teil 3 von 3)\n\n| Tür | Breite |\n|---|---|\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| T 1.01, Stiegenhaus, zweiflügelig | 90 cm |\n| Raum | Fläche |\n| Wohnzimmer | 20 m² |",
+        "page": 2,
+        "place": {
+          "chunking": "table",
+          "clause_id": "Tabelle 1",
+          "clause_path": "Tabelle 1: Türen",
+          "clause_title": "Türen",
+          "content_type": "table",
+          "page_end": "3",
+          "page_label": "2",
+          "table_part": 3
+        }
+      }
+    ]
+  },
+  {
+    "Richtlinie.pdf": [
+      {
+        "changes": null,
+        "embedded": "file_name: Richtlinie.pdf\npage_label: 1\ncontent_type: text\ndoc_class: None\n\nRICHTLINIE",
+        "page": 1,
+        "place": {
+          "chunking": "page",
+          "content_type": "text",
+          "page_label": "1"
+        }
+      },
+      {
+        "changes": null,
+        "embedded": "file_name: Richtlinie.pdf\npage_label: 2\ncontent_type: text\ndoc_class: None\n\nZu Punkt 2.1 und 2.2\nDie Klassen sind erläutert.\nZu Punkt 3\nDie Abschnitte sind erläutert.",
+        "page": 2,
+        "place": {
+          "chunking": "page",
+          "content_type": "text",
+          "page_label": "2"
+        }
+      },
+      {
+        "changes": null,
+        "embedded": "file_name: Richtlinie.pdf\npage_label: 1\ncontent_type: text\nclause_id: 1\nclause_path: 1 Anwendungsbereich\nclause_title: Anwendungsbereich\ndoc_class: None\n\nblau = inhaltliche Änderung gegenüber\n\n1 Anwendungsbereich\nHier steht der Wortlaut der Bestimmung in einem ganzen Satz.\n2 bis 4 gelten entsprechend.",
+        "page": 1,
+        "place": {
+          "chunking": "clause",
+          "clause_depth": 1,
+          "clause_id": "1",
+          "clause_path": "1 Anwendungsbereich",
+          "clause_title": "Anwendungsbereich",
+          "content_type": "text",
+          "page_end": "1",
+          "page_label": "1"
+        }
+      },
+      {
+        "changes": null,
+        "embedded": "file_name: Richtlinie.pdf\npage_label: 1\ncontent_type: text\nclause_id: 2\nclause_path: 2 Begriffe\nclause_title: Begriffe\ndoc_class: None\n\nblau = inhaltliche Änderung gegenüber\n\n2 Begriffe\nHier steht der Wortlaut der Bestimmung in einem ganzen Satz.\n2 bis 4 gelten entsprechend.",
+        "page": 1,
+        "place": {
+          "chunking": "clause",
+          "clause_depth": 1,
+          "clause_id": "2",
+          "clause_path": "2 Begriffe",
+          "clause_title": "Begriffe",
+          "content_type": "text",
+          "page_end": "1",
+          "page_label": "1"
+        }
+      },
+      {
+        "changes": null,
+        "embedded": "file_name: Richtlinie.pdf\npage_label: 1\ncontent_type: text\nclause_id: 2.1\nclause_path: 2 Begriffe › 2.1 Gebäudeklassen\nclause_title: Gebäudeklassen\ndoc_class: None\n\nblau = inhaltliche Änderung gegenüber\n2 Begriffe\n\n2.1 Gebäudeklassen\nHier steht der Wortlaut der Bestimmung in einem ganzen Satz.\n2 bis 4 gelten entsprechend.",
+        "page": 1,
+        "place": {
+          "chunking": "clause",
+          "clause_depth": 2,
+          "clause_id": "2.1",
+          "clause_path": "2 Begriffe › 2.1 Gebäudeklassen",
+          "clause_title": "Gebäudeklassen",
+          "content_type": "text",
+          "page_end": "1",
+          "page_label": "1"
+        }
+      },
+      {
+        "changes": null,
+        "embedded": "file_name: Richtlinie.pdf\npage_label: 1\ncontent_type: text\nclause_id: 3\nclause_path: 3 Brandabschnitte\nclause_title: Brandabschnitte\ndoc_class: None\n\nblau = inhaltliche Änderung gegenüber\n\n3 Brandabschnitte\nHier steht der Wortlaut der Bestimmung in einem ganzen Satz.\n2 bis 4 gelten entsprechend.",
+        "page": 1,
+        "place": {
+          "chunking": "clause",
+          "clause_depth": 1,
+          "clause_id": "3",
+          "clause_path": "3 Brandabschnitte",
+          "clause_title": "Brandabschnitte",
+          "content_type": "text",
+          "page_end": "1",
+          "page_label": "1"
+        }
+      },
+      {
+        "changes": null,
+        "embedded": "file_name: Richtlinie.pdf\npage_label: 1\ncontent_type: text\nclause_id: 4\nclause_path: 4 Fluchtwege\nclause_title: Fluchtwege\ndoc_class: None\n\nblau = inhaltliche Änderung gegenüber\n\n4 Fluchtwege\nHier steht der Wortlaut der Bestimmung in einem ganzen Satz.\n2 bis 4 gelten entsprechend.",
+        "page": 1,
+        "place": {
+          "chunking": "clause",
+          "clause_depth": 1,
+          "clause_id": "4",
+          "clause_path": "4 Fluchtwege",
+          "clause_title": "Fluchtwege",
+          "content_type": "text",
+          "page_end": "1",
+          "page_label": "1"
+        }
+      },
+      {
+        "changes": null,
+        "embedded": "file_name: Richtlinie.pdf\npage_label: 1\ncontent_type: text\nclause_id: 5\nclause_path: 5 Löschwasser\nclause_title: Löschwasser\ndoc_class: None\n\nblau = inhaltliche Änderung gegenüber\n\n5 Löschwasser\nHier steht der Wortlaut der Bestimmung in einem ganzen Satz.\n2 bis 4 gelten entsprechend.",
+        "page": 1,
+        "place": {
+          "chunking": "clause",
+          "clause_depth": 1,
+          "clause_id": "5",
+          "clause_path": "5 Löschwasser",
+          "clause_title": "Löschwasser",
+          "content_type": "text",
+          "page_end": "1",
+          "page_label": "1"
+        }
+      }
+    ]
+  },
+  {
+    "Printed.pdf": [
+      {
+        "changes": null,
+        "embedded": "file_name: Printed.pdf\npage_label: 1\ncontent_type: text\ndoc_class: None\n\n1 Rooms\n\n2\n\nThe flat has 82 m and one ter-\nrace to the south.\n\nThe right column stands beside\nthe left one.",
+        "page": 1,
+        "place": {
+          "content_type": "text",
+          "page_label": "1"
+        }
+      },
+      {
+        "changes": null,
+        "embedded": "file_name: Printed.pdf\npage_label: 2\ncontent_type: text\ndoc_class: None\n\n2 Structure\n\nThe slab is 20 cm thick.",
+        "page": 2,
+        "place": {
+          "content_type": "text",
+          "page_label": "2"
+        }
+      },
+      {
+        "changes": null,
+        "embedded": "file_name: Printed.pdf\npage_label: 1\ncontent_type: table\ndoc_class: None\n\n[TABLE from page 1]\n\n| Room | Area | Floor |\n|---|---|---|\n| Kitchen | 12 | Oak |\n| Bath | 6 | Tiles |",
+        "page": 1,
+        "place": {
+          "content_type": "table",
+          "page_label": "1",
+          "table_index": 0,
+          "table_part": 1
+        }
+      }
+    ]
+  },
+  {
+    "Plan.pdf": [
+      {
+        "changes": null,
+        "embedded": "file_name: Plan.pdf\npage_label: 1\ncontent_type: drawing\ndoc_class: None\n\n[DRAWING from page 1]\n\nGrundriss EG.",
+        "page": 1,
+        "place": {
+          "content_type": "drawing",
+          "drawing_data": "{}",
+          "drawing_scale": "1:100",
+          "drawing_type": "floor_plan",
+          "page_label": "1",
+          "segment_count": 2,
+          "segment_index": 0
+        }
+      },
+      {
+        "changes": null,
+        "embedded": "file_name: Plan.pdf\npage_label: 1\ncontent_type: drawing\ndoc_class: None\n\n[DRAWING from page 1]\n\nGrundriss OG.",
+        "page": 1,
+        "place": {
+          "content_type": "drawing",
+          "drawing_data": "{}",
+          "drawing_scale": "1:100",
+          "drawing_type": "floor_plan",
+          "page_label": "1",
+          "segment_count": 2,
+          "segment_index": 1
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,11 @@
+---
+# area: agents
+# date: 2026-12-16
+features:
+  - >
+    An assistant you connect to {productName}, such as Claude Code or Cursor, can now
+    upload a large file from your computer, a plan or a model of many
+    megabytes, straight into a project. It asks for a short-lived upload
+    link, sends the file to it, and files it with the same checks as your
+    own upload: your rights on the folder, the office's screening and its
+    storage limit.

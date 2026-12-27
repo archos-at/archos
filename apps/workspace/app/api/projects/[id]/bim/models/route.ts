@@ -1,17 +1,19 @@
-/**
- * Project BIM models API — the models in scope for a project: its own uploads
- * plus the org-wide Archiv's, the same scope rule retrieval uses. Each model
- * says which shelf it is on (`shelf`), because the Archiv's are not the project's.
- */
-
-import { apiRoute } from '@/lib/api/handler'
+import { apiRoute, parseQuery } from '@/lib/api/handler'
+import { nextOffsetCursor, offsetPageOf } from '@/lib/api/offset-page'
+import { withFiledState } from '@/lib/bim/with-filed-state'
+import { bimModelListQuerySchema, listedModels } from '@/lib/bim/model-list'
 import { listAccessibleModels } from '@/lib/bim/model-service'
-import { withShelf } from '@/lib/bim/model-shelf'
 
 type Params = { id: string }
 
 export const GET = apiRoute<Params>(
-  async ({ session, params }) => ({ models: (await listAccessibleModels(session, params.id)).map(withShelf) }),
+  async ({ session, params, request }) => {
+    const query = parseQuery(request, bimModelListQuerySchema)
+    const page = offsetPageOf(query)
+    const fetched = await listAccessibleModels(session, params.id, { limit: page.limit + 1, offset: page.offset })
+    const models = listedModels(fetched.slice(0, page.limit), query.detail)
+    return { models: await withFiledState(session, params.id, models), nextCursor: nextOffsetCursor(page, fetched.length) }
+  },
   {
     authz: {
       enforcedBy: 'listAccessibleModels (ifc-models flag + requireProjectAccess project:view)',

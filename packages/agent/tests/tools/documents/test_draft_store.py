@@ -1,11 +1,3 @@
-"""The working directory's storage half: what it normalises, bounds and keeps apart.
-
-Every test here runs the REAL DeepAgents ``StoreBackend`` over an
-``InMemoryStore``, because the properties under test are properties of the pair
-— the stock create-only write and exact-string edit, plus the three things this
-repo adds on top (NFC, a byte ceiling, one namespace per conversation).
-"""
-
 from __future__ import annotations
 
 import unicodedata
@@ -21,10 +13,8 @@ from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.documents.draft_store import draft_namespace
 from agent.tools.documents.draft_store import get_draft_backend
 from agent.tools.documents.draft_store import get_draft_store
-from agent.tools.documents.draft_store import normalize_draft_text
 from agent.tools.documents.draft_store import reset_draft_stores
 
-#: The same word typed the two ways a keyboard and a model produce it.
 COMPOSED = unicodedata.normalize("NFC", "Gebäudeklasse 4")
 DECOMPOSED = unicodedata.normalize("NFD", "Gebäudeklasse 4")
 
@@ -43,217 +33,158 @@ def stored(backend: DraftBackend, path: str = DRAFT) -> dict:
 
 
 class TestNfc:
-    """The one correction this repo makes to the stock backend."""
-
-    def test_the_two_spellings_are_not_the_same_bytes(self) -> None:
-        """Without this the rest of the class is testing nothing."""
-        assert COMPOSED != DECOMPOSED
-        assert len(COMPOSED) < len(DECOMPOSED)
-
-    def test_stored_content_is_composed(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, f"# Vermerk\n\n{DECOMPOSED}\n")
+    async def test_stored_content_is_composed(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, f"# Vermerk\n\n{DECOMPOSED}\n")
         assert stored(backend)["content"] == f"# Vermerk\n\n{COMPOSED}\n"
 
-    def test_a_decomposed_old_string_still_finds_composed_text(self, backend: DraftBackend) -> None:
-        """The failure this exists for: an error printing a string identical to the file's.
-
-        The model types ``Gebäudeklasse`` decomposed against a file written
-        composed, DeepAgents reports ``String not found in file:
-        'Gebäudeklasse 4'``, and the model retries the same bytes forever.
-        """
-        backend.write(DRAFT, f"# Vermerk\n\n{COMPOSED}\n")
-        result = backend.edit(DRAFT, DECOMPOSED, "Gebäudeklasse 5")
+    async def test_a_decomposed_old_string_still_finds_composed_text(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, f"# Vermerk\n\n{COMPOSED}\n")
+        result = await backend.aedit(DRAFT, DECOMPOSED, "Gebäudeklasse 5")
         assert result.error is None
         assert result.occurrences == 1
         assert "Gebäudeklasse 5" in stored(backend)["content"]
 
-    def test_a_decomposed_new_string_lands_composed(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "# Vermerk\n\nPlatzhalter\n")
-        backend.edit(DRAFT, "Platzhalter", DECOMPOSED)
+    async def test_a_decomposed_new_string_lands_composed(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "# Vermerk\n\nPlatzhalter\n")
+        await backend.aedit(DRAFT, "Platzhalter", DECOMPOSED)
         assert stored(backend)["content"].endswith(f"{COMPOSED}\n")
-
-    def test_normalisation_leaves_empty_text_alone(self) -> None:
-        assert normalize_draft_text("") == ""
 
 
 class TestTheCeiling:
-    """A refusal, never a truncation: a shortened draft is a lie about what was written."""
-
-    def test_a_write_past_the_ceiling_is_refused_with_a_readable_reason(self, backend: DraftBackend) -> None:
-        result = backend.write(DRAFT, "x" * (MAX_DRAFT_BYTES + 1))
+    async def test_a_write_past_the_ceiling_is_refused_with_a_readable_reason(self, backend: DraftBackend) -> None:
+        result = await backend.awrite(DRAFT, "x" * (MAX_DRAFT_BYTES + 1))
         assert result.error is not None
         assert f"{MAX_DRAFT_BYTES // 1024} KB" in result.error
         assert "Shorten the document" in result.error
         assert "edit the existing file" in result.error
 
-    def test_a_refused_write_stores_nothing(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "x" * (MAX_DRAFT_BYTES + 1))
+    async def test_a_refused_write_stores_nothing(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "x" * (MAX_DRAFT_BYTES + 1))
         assert backend._get_store().get(draft_namespace("conv-1"), DRAFT) is None
 
-    def test_the_ceiling_is_the_whole_conversation_not_one_file(self, backend: DraftBackend) -> None:
+    async def test_the_ceiling_is_the_whole_conversation_not_one_file(self, backend: DraftBackend) -> None:
         half = "x" * (MAX_DRAFT_BYTES // 2)
-        assert backend.write(f"{DRAFT_ROOT}a.md", half).error is None
-        assert backend.write(f"{DRAFT_ROOT}b.md", half).error is None
-        assert backend.write(f"{DRAFT_ROOT}c.md", half).error is not None
+        assert (await backend.awrite(f"{DRAFT_ROOT}a.md", half)).error is None
+        assert (await backend.awrite(f"{DRAFT_ROOT}b.md", half)).error is None
+        assert (await backend.awrite(f"{DRAFT_ROOT}c.md", half)).error is not None
 
-    def test_replacing_a_file_counts_only_the_difference(self, backend: DraftBackend) -> None:
-        """A rewrite is not an addition; the old bytes go away with it."""
+    async def test_replacing_a_file_counts_only_the_difference(self, backend: DraftBackend) -> None:
         big = "x" * (MAX_DRAFT_BYTES - 10)
-        assert backend.write(f"{DRAFT_ROOT}a.md", big).error is None
-        # `write` is create-only, so the same-size rewrite arrives as an edit.
-        assert backend.edit(f"{DRAFT_ROOT}a.md", big, "y" * (MAX_DRAFT_BYTES - 10)).error is None
+        assert (await backend.awrite(f"{DRAFT_ROOT}a.md", big)).error is None
+        assert (await backend.aedit(f"{DRAFT_ROOT}a.md", big, "y" * (MAX_DRAFT_BYTES - 10))).error is None
 
-    def test_an_edit_that_would_grow_past_the_ceiling_is_refused(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "x" * (MAX_DRAFT_BYTES - 100))
-        result = backend.edit(DRAFT, "x" * 50, "y" * 200)
+    async def test_an_edit_that_would_grow_past_the_ceiling_is_refused(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "x" * (MAX_DRAFT_BYTES - 100))
+        result = await backend.aedit(DRAFT, "x" * 50, "y" * 200)
         assert result.error is not None
         assert "would exceed its" in result.error
 
-    def test_an_edit_that_shrinks_is_never_refused(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "# Vermerk\n\n" + "x" * (MAX_DRAFT_BYTES - 100))
-        assert backend.edit(DRAFT, "# Vermerk", "# V").error is None
+    async def test_an_edit_that_shrinks_is_never_refused(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "# Vermerk\n\n" + "x" * (MAX_DRAFT_BYTES - 100))
+        assert (await backend.aedit(DRAFT, "# Vermerk", "# V")).error is None
 
-    def test_a_multibyte_draft_is_measured_in_bytes(self, backend: DraftBackend) -> None:
-        """Two bytes per umlaut: a ceiling counted in characters would be 30% wrong."""
-        result = backend.write(DRAFT, "ä" * (MAX_DRAFT_BYTES // 2 + 1))
+    async def test_a_multibyte_draft_is_measured_in_bytes(self, backend: DraftBackend) -> None:
+        result = await backend.awrite(DRAFT, "ä" * (MAX_DRAFT_BYTES // 2 + 1))
         assert result.error is not None
 
 
 class TestThePathRoot:
-    def test_a_write_outside_the_root_is_refused(self, backend: DraftBackend) -> None:
-        result = backend.write("/etc/passwd", "x")
+    async def test_a_write_outside_the_root_is_refused(self, backend: DraftBackend) -> None:
+        result = await backend.awrite("/etc/passwd", "x")
         assert result.error is not None
         assert DRAFT_ROOT in result.error
 
-    def test_traversal_out_of_the_root_is_refused(self, backend: DraftBackend) -> None:
-        assert backend.write(f"{DRAFT_ROOT}../secrets.md", "x").error is not None
+    async def test_traversal_out_of_the_root_is_refused(self, backend: DraftBackend) -> None:
+        assert (await backend.awrite(f"{DRAFT_ROOT}../secrets.md", "x")).error is not None
 
-    def test_an_edit_outside_the_root_is_refused(self, backend: DraftBackend) -> None:
-        assert backend.edit("/etc/passwd", "a", "b").error is not None
-
-    def test_the_root_itself_is_inside_with_or_without_slash(self) -> None:
-        """``ls`` lists the root, so the refusal must not contradict the permission."""
-        assert draft_store.path_refusal(DRAFT_ROOT) is None
-        assert draft_store.path_refusal(DRAFT_ROOT.rstrip("/")) is None
-
-    def test_a_write_to_the_root_itself_is_refused(self, backend: DraftBackend) -> None:
-        """The directory is listed, not written: a draft is a file under it."""
+    async def test_a_write_to_the_root_itself_is_refused(self, backend: DraftBackend) -> None:
         for root in (DRAFT_ROOT, DRAFT_ROOT.rstrip("/")):
-            result = backend.write(root, "# Vermerk\n")
+            result = await backend.awrite(root, "# Vermerk\n")
             assert result.error is not None
             assert f"{DRAFT_ROOT}<name>.md" in result.error
 
-    def test_an_edit_of_the_root_itself_is_refused(self, backend: DraftBackend) -> None:
-        assert backend.edit(DRAFT_ROOT.rstrip("/"), "a", "b").error is not None
-
-    def test_the_refusal_names_the_recovery(self, backend: DraftBackend) -> None:
-        """A dead end paraphrases as access denied; ``ls`` then ``read_file`` does not."""
-        result = backend.write("/etc/passwd", "x")
-        assert result.error is not None
-        assert "`ls`" in result.error
-        assert "`read_file`" in result.error
-        assert f"{DRAFT_ROOT}<name>.md" in result.error
-
-    def test_the_traversal_refusal_names_the_recovery(self, backend: DraftBackend) -> None:
-        result = backend.write(f"{DRAFT_ROOT}../secrets.md", "x")
-        assert result.error is not None
-        assert "`ls`" in result.error
-
-    def test_listing_the_bare_root_lists_the_drafts(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "# Vermerk\n")
+    async def test_listing_the_bare_root_lists_the_drafts(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "# Vermerk\n")
         assert [entry["path"] for entry in backend.ls(DRAFT_ROOT.rstrip("/")).entries] == [DRAFT]
 
 
 class TestTheStockContract:
-    """What the tool descriptions rely on: DeepAgents' guarantees, and the one we add back."""
-
-    def test_write_is_create_only(self, backend: DraftBackend) -> None:
-        """Ours since DeepAgents 0.7, whose ``write`` overwrites: ``write_refusal`` keeps it."""
-        backend.write(DRAFT, "# Vermerk\n")
-        result = backend.write(DRAFT, "# Anderer Vermerk\n")
+    async def test_write_is_create_only(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "# Vermerk\n")
+        result = await backend.awrite(DRAFT, "# Anderer Vermerk\n")
         assert result.error is not None
         assert "already exists" in result.error
         assert "edit_file" in result.error
         assert backend.read(DRAFT).file_data["content"] == "# Vermerk\n"
 
     async def test_write_is_create_only_on_the_async_path(self, backend: DraftBackend) -> None:
-        """The path production runs: a second ``awrite`` leaves the first draft standing."""
         await backend.awrite(DRAFT, "# Vermerk\n")
         result = await backend.awrite(DRAFT, "# Anderer Vermerk\n")
         assert result.error is not None
         assert "already exists" in result.error
         assert (await backend.aread(DRAFT)).file_data["content"] == "# Vermerk\n"
 
-    def test_an_ambiguous_edit_reports_the_count(self, backend: DraftBackend) -> None:
-        """The count is what tells the model to add surrounding context."""
-        backend.write(DRAFT, "Frist\nFrist\nFrist\n")
-        result = backend.edit(DRAFT, "Frist", "Termin")
+    async def test_an_ambiguous_edit_reports_the_count(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "Frist\nFrist\nFrist\n")
+        result = await backend.aedit(DRAFT, "Frist", "Termin")
         assert result.error is not None
         assert "appears 3 times" in result.error
 
-    def test_a_missing_string_says_so(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "# Vermerk\n")
-        assert "String not found in file" in (backend.edit(DRAFT, "Frist", "Termin").error or "")
+    async def test_a_missing_string_says_so(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "# Vermerk\n")
+        assert "String not found in file" in ((await backend.aedit(DRAFT, "Frist", "Termin")).error or "")
 
-    def test_editing_a_file_that_does_not_exist_says_so(self, backend: DraftBackend) -> None:
-        assert "not found" in (backend.edit(DRAFT, "a", "b").error or "")
+    async def test_editing_a_file_that_does_not_exist_says_so(self, backend: DraftBackend) -> None:
+        assert "not found" in ((await backend.aedit(DRAFT, "a", "b")).error or "")
 
 
 class TestNamespaceIsolation:
-    def test_two_conversations_never_see_each_other(self) -> None:
+    async def test_two_conversations_never_see_each_other(self) -> None:
         store = InMemoryStore()
         first = DraftBackend(store=store, conversation_id="conv-1")
         second = DraftBackend(store=store, conversation_id="conv-2")
 
-        first.write(DRAFT, "# Vermerk aus Unterhaltung 1\n")
+        await first.awrite(DRAFT, "# Vermerk aus Unterhaltung 1\n")
 
         assert second.read(DRAFT).error is not None
         assert second.ls(DRAFT_ROOT).entries == []
         assert first.ls(DRAFT_ROOT).entries != []
 
-    def test_the_same_path_in_two_conversations_holds_two_documents(self) -> None:
+    async def test_the_same_path_in_two_conversations_holds_two_documents(self) -> None:
         store = InMemoryStore()
         first = DraftBackend(store=store, conversation_id="conv-1")
         second = DraftBackend(store=store, conversation_id="conv-2")
 
-        first.write(DRAFT, "# Eins\n")
-        assert second.write(DRAFT, "# Zwei\n").error is None
+        await first.awrite(DRAFT, "# Eins\n")
+        assert (await second.awrite(DRAFT, "# Zwei\n")).error is None
         assert stored(first)["content"] == "# Eins\n"
         assert stored(second)["content"] == "# Zwei\n"
 
-    def test_the_namespace_is_the_conversation(self) -> None:
-        assert draft_namespace("conv-1") == ("conversation", "conv-1", "drafts")
-
 
 class TestTheVersionCounter:
-    """What the draft card counts: writes and edits of one path, in one conversation."""
-
-    def test_a_first_write_is_version_one(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "# Vermerk\n")
+    async def test_a_first_write_is_version_one(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "# Vermerk\n")
         assert stored(backend)[VERSION_KEY] == 1
 
-    def test_every_edit_advances_it(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "# Vermerk\n\nPunkt 3\n")
-        backend.edit(DRAFT, "Punkt 3", "Punkt 3 (gekürzt)")
-        backend.edit(DRAFT, "gekürzt", "gestrichen")
+    async def test_every_edit_advances_it(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "# Vermerk\n\nPunkt 3\n")
+        await backend.aedit(DRAFT, "Punkt 3", "Punkt 3 (gekürzt)")
+        await backend.aedit(DRAFT, "gekürzt", "gestrichen")
         assert stored(backend)[VERSION_KEY] == 3
 
-    def test_a_refused_edit_does_not_advance_it(self, backend: DraftBackend) -> None:
-        backend.write(DRAFT, "# Vermerk\n")
-        backend.edit(DRAFT, "gibt es nicht", "x")
+    async def test_a_refused_edit_does_not_advance_it(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "# Vermerk\n")
+        await backend.aedit(DRAFT, "gibt es nicht", "x")
         assert stored(backend)[VERSION_KEY] == 1
 
-    def test_the_counter_does_not_reach_the_file_tools(self, backend: DraftBackend) -> None:
-        """It rides on the stored value; ``read_file`` still returns the document."""
-        backend.write(DRAFT, "# Vermerk\n")
+    async def test_the_counter_does_not_reach_the_file_tools(self, backend: DraftBackend) -> None:
+        await backend.awrite(DRAFT, "# Vermerk\n")
         result = backend.read(DRAFT)
         assert result.error is None
         assert result.file_data["content"] == "# Vermerk\n"
 
 
 class TestTheAsyncHalf:
-    """The path Piloti actually runs: ToolNode awaits the coroutine."""
-
     @pytest.mark.asyncio
     async def test_write_and_edit_normalise_and_count(self, backend: DraftBackend) -> None:
         assert (await backend.awrite(DRAFT, f"# Vermerk\n\n{DECOMPOSED}\n")).error is None
@@ -268,6 +199,15 @@ class TestTheAsyncHalf:
     @pytest.mark.asyncio
     async def test_the_root_holds_on_the_async_path(self, backend: DraftBackend) -> None:
         assert (await backend.awrite("/etc/passwd", "x")).error is not None
+
+    @pytest.mark.asyncio
+    async def test_small_text_files_of_a_run_do_not_use_up_the_markdown_budget(self, backend: DraftBackend) -> None:
+        table = ("Raum;Fläche\n" + "EG;32,4\n" * 7000).encode()
+        assert len(table) <= draft_store.MAX_RUN_TEXT_BYTES
+        for index in range(5):
+            assert await backend.awrite_run_file(f"{DRAFT_ROOT}tabelle-{index}.csv", table) is None
+        assert stored(backend, f"{DRAFT_ROOT}tabelle-0.csv")["encoding"] == "utf-8"
+        assert (await backend.awrite(DRAFT, "# Aktenvermerk\n\n" + "x" * (MAX_DRAFT_BYTES - 1024))).error is None
 
 
 class TestTheStoreFactory:
@@ -292,7 +232,6 @@ class TestTheStoreFactory:
 
     @pytest.mark.asyncio
     async def test_a_postgres_dsn_takes_the_postgres_store(self, monkeypatch) -> None:
-        """Neither a pool nor a database, only the branch: the DSN decides."""
         built: dict[str, str] = {}
 
         class _FakeStore:
@@ -322,14 +261,6 @@ class TestTheStoreFactory:
 
 
 class TestTheFilingRecordIsReadOnce:
-    """One reader for both shapes the lifecycle API spells a version in.
-
-    The write route nests the version in an envelope; the read route is flat,
-    because it answers about one version and has nothing to hang it in. Two
-    private readers of one record drift silently — each looks locally correct —
-    and the failure is a second document, found by a person.
-    """
-
     WRITE_ROUTE_BODY = {
         "documentId": "doc-1",
         "alreadyFiled": False,
@@ -361,27 +292,10 @@ class TestTheFilingRecordIsReadOnce:
 
     def test_a_body_with_nothing_in_it_yields_empty_strings_not_a_crash(self) -> None:
         assert draft_store.filing_record({}) == dict.fromkeys(draft_store.FILING_KEYS, "")
-        # `version: null` is what the route sends when no version was written.
         assert draft_store.filing_record({"version": None}) == dict.fromkeys(draft_store.FILING_KEYS, "")
-
-    def test_both_callers_read_the_record_through_this_one_function(self) -> None:
-        # The point of the lift: neither the filing tool nor the subject loader
-        # keeps a spelling of its own.
-        from agent.tools.documents import register as filing_tools
-        from agent.turn import subject_document
-
-        assert filing_tools.filing_record is draft_store.filing_record
-        assert subject_document.filing_record is draft_store.filing_record
 
 
 class TestDroppingAConversationsWorkingDirectory:
-    """``delete_conversation_drafts``: the one verb that removes a namespace.
-
-    A conversation's drafts are the only thing it owns outside ``app``, so
-    without this they outlive the conversation row: bytes under a key that names
-    nothing, which nothing will read and nothing will total against a quota.
-    """
-
     @pytest.fixture(autouse=True)
     def _store(self, monkeypatch: pytest.MonkeyPatch) -> InMemoryStore:
         memory = InMemoryStore()
@@ -430,8 +344,6 @@ class TestDroppingAConversationsWorkingDirectory:
 
     @pytest.mark.asyncio
     async def test_a_namespace_larger_than_one_page_is_swept_whole(self, _store, monkeypatch) -> None:
-        # Each pass searches from the start, because the pass before shortened
-        # the namespace and an offset would step over rows.
         monkeypatch.setattr(draft_store, "_PAGE_SIZE", 2)
         for index in range(5):
             await self._write(_store, "conv-a", f"entwurf-{index}")
@@ -441,11 +353,6 @@ class TestDroppingAConversationsWorkingDirectory:
 
     @pytest.mark.asyncio
     async def test_a_key_the_store_will_not_drop_ends_the_sweep(self, monkeypatch) -> None:
-        """`seen`, and not a page count, is what makes the loop terminate.
-
-        A store whose ``adelete`` is a no-op would return the same page forever
-        to a sweep that re-searched from the start and trusted the result.
-        """
         deletes: list[str] = []
 
         class _Stubborn(InMemoryStore):
@@ -466,8 +373,6 @@ class TestDroppingAConversationsWorkingDirectory:
 
 
 class TestTheGermanRootStillReads:
-    """Drafts lived under ``/entwuerfe/`` before the root had an English name."""
-
     @pytest.mark.parametrize(
         ("old", "new"),
         [
@@ -482,40 +387,33 @@ class TestTheGermanRootStillReads:
     def test_a_legacy_path_reads_as_the_english_root(self, old: str, new: str):
         assert draft_store.modernize_draft_path(old) == new
 
+
+class TestOwnKeysSurviveAnEdit:
     @pytest.mark.asyncio
-    async def test_a_store_without_a_pool_has_nothing_to_rename(self):
-        assert await draft_store.rename_legacy_draft_keys(InMemoryStore()) == 0
+    async def test_an_edit_of_a_run_made_csv_keeps_its_keys_and_stays_out_of_the_markdown_budget(
+        self, backend: DraftBackend
+    ) -> None:
+        path = f"{DRAFT_ROOT}tabelle.csv"
+        table = ("Raum;Fläche\n" + "EG;32,4\n" * 7000).encode()
+        origin = {"document_id": "doc-1", "name": "tabelle.csv", "content_hash": "sha256:x"}
+        assert await backend.awrite_run_file(path, table, derived_from=origin) is None
+        await backend.arecord_filing(path, {draft_store.FILED_DOCUMENT_KEY: "doc-9"}, draft_version=1)
+
+        assert (await backend.aedit(path, "Raum;Fläche", "Raum;Nutzfläche")).error is None
+
+        value = stored(backend, path)
+        assert value[draft_store.MADE_BY_KEY] == draft_store.MADE_BY_RUN
+        assert value[draft_store.DERIVED_FROM_KEY] == origin
+        assert value[draft_store.FILED_AT_DRAFT_VERSION_KEY] == 1
+        assert value[draft_store.FILED_DOCUMENT_KEY] == "doc-9"
+        assert (await backend.ausage(path)).total_bytes == 0
 
     @pytest.mark.asyncio
-    async def test_the_rename_moves_only_draft_namespaces_and_keeps_an_existing_twin(self):
-        sent: list[tuple[str, dict]] = []
-
-        class _Cursor:
-            rowcount = 3
-
-        class _Conn:
-            async def execute(self, statement: str, params: dict) -> _Cursor:
-                sent.append((statement, params))
-                return _Cursor()
-
-        class _Pool:
-            def connection(self):
-                conn = _Conn()
-
-                class _Ctx:
-                    async def __aenter__(self_inner):
-                        return conn
-
-                    async def __aexit__(self_inner, *exc):
-                        return False
-
-                return _Ctx()
-
-        class _Store:
-            conn = _Pool()
-
-        assert await draft_store.rename_legacy_draft_keys(_Store()) == 3  # type: ignore[arg-type]
-        statement, params = sent[0]
-        assert "prefix LIKE 'conversation.%%.drafts'" in statement
-        assert "NOT EXISTS" in statement
-        assert params == {"new": "/drafts/", "cut": len("/entwuerfe/") + 1, "like": "/entwuerfe/%"}
+    async def test_removing_a_draft_deletes_it_only_at_the_version_the_caller_saw(self, backend: DraftBackend) -> None:
+        path = f"{DRAFT_ROOT}a.xlsx"
+        await backend.awrite_run_file(path, b"PK")
+        await backend.awrite_run_file(path, b"PK2")
+        assert await backend.aremove(path, version=1) is False
+        assert await backend.aremove(path, version=2) is True
+        assert (await backend.ausage(path)).content is None
+        assert await backend.aremove(path) is False

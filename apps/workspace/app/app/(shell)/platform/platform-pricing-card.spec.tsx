@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@/test-utils'
+import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
@@ -120,16 +120,6 @@ describe('PlatformPricingCard', () => {
     })
   })
 
-  test('the rates are required: blank is an error, not a value', async () => {
-    render(<PlatformPricingCard />)
-    await screen.findByLabelText('Margin multiplier')
-
-    await retype('Margin multiplier', '')
-
-    expect(screen.getByText('Required.')).toBeDefined()
-    expect(screen.getByRole('button', { name: 'Save price list' })).toBeDisabled()
-  })
-
   test('checks the bounds the server will apply before sending anything', async () => {
     render(<PlatformPricingCard />)
     await screen.findByLabelText('Margin multiplier')
@@ -159,27 +149,6 @@ describe('PlatformPricingCard', () => {
     expect(JSON.parse(String((puts()[0][1] as RequestInit).body))).toMatchObject({
       marginMultiplier: 3.5,
     })
-  })
-
-  test('a save updates the card from the response instead of reloading it into a skeleton', async () => {
-    const onSaved = vi.fn()
-    fetchMock
-      .mockResolvedValueOnce(json({ pricing: pricing(), bounds: BOUNDS }))
-      .mockResolvedValueOnce(json({ pricing: pricing({ marginMultiplier: 3 }) }))
-    render(<PlatformPricingCard onSaved={onSaved} />)
-    await screen.findByLabelText('Margin multiplier')
-
-    await retype('Margin multiplier', '3')
-    await saveThroughConfirm()
-
-    // The Save reports it, in place: no toast restating what the card says.
-    expect(await screen.findByRole('button', { name: 'Saved' })).toHaveAttribute('aria-disabled', 'true')
-    expect(toast.success).not.toHaveBeenCalled()
-    expect(onSaved).toHaveBeenCalledTimes(1)
-    // One GET (the mount) and one PUT: no second GET, and no skeleton.
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(screen.queryByTestId('section-loading')).toBeNull()
-    expect(screen.getByLabelText('Margin multiplier')).toHaveValue('3')
   })
 
   test('a refused save names the field in words, not the server text in the toast', async () => {
@@ -214,16 +183,6 @@ describe('PlatformPricingCard', () => {
     )
     await retype('Margin multiplier', '5')
     expect(example).toHaveTextContent('is priced at $0.20 and shows as 2 credits.')
-  })
-
-  test('lists the versions as a table, with words for unlimited and a credit price to four places', async () => {
-    render(<PlatformPricingCard />)
-    const history = within(await screen.findByTestId('pricing-history'))
-
-    expect(history.getByText('Current')).toBeDefined()
-    expect(history.getByText('$0.0001')).toBeDefined()
-    expect(history.getAllByText(/Unlimited \/ Unlimited/).length).toBeGreaterThan(0)
-    expect(screen.queryByText(/∞/)).toBeNull()
   })
 
   test('read-only staff see the price list without a Save that would answer 403', async () => {

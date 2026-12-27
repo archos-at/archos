@@ -1,14 +1,11 @@
-/**
- * intakeQuestionsStep namespace: step 4, Rückfragen: one question at a time, only what changes the classification
- * (`/app/projects/[id]/setup`, ticket 26, `docs/design/project-setup-five-steps.md`).
- */
 export const intakeQuestionsStep = {
   heading: 'Questions',
-  subtitle: 'Only what changes the classification',
+  subtitle: 'Only what changes the classification. {productName} asks everything else later in the chat, when it is needed.',
   groups: {
     missing: 'Missing from the documents',
-    location: 'Documents for the location',
     contradiction: 'Contradiction',
+    voluntary: 'Optional',
+    location: 'Documents for the location',
   },
   list: {
     done: 'done',
@@ -32,9 +29,9 @@ export const intakeQuestionsStep = {
   why: {
     decisive: 'decides the building class',
     register: 'sets what the location calls for',
+    contradiction: 'the documents state different values',
     location: 'called for by the location in {place}',
     locationUnknown: 'called for by the location',
-    contradiction: 'the documents state different values',
   },
   or: 'or',
   handIn: {
@@ -43,11 +40,49 @@ export const intakeQuestionsStep = {
     drop: 'Drop it here, {productName} reads the answer out of it.',
     pick: 'Choose file',
     pickAria: 'Choose file for: {label}',
+    ask: 'Please upload {documents}. {productName} reads this value from it, and the value {purpose}.',
+  },
+  unreadable: {
+    failed: 'Could not be read: {files}. Upload a readable copy or enter the value.',
+    partial: 'Read only in part: {files}. Upload a readable copy or enter the value.',
+  },
+  documents: {
+    titleBlock: 'the title block of the submission drawings',
+    siteLayout: 'the site plan',
+    submissionSiteLayout: 'the site plan of the submission drawings',
+    floorLayout: 'the floor plans of the submission drawings',
+    section: 'the section drawings',
+    elevation: 'the elevations',
+    buildingDescription: 'the building description',
+    permit: 'the permit',
+    landRegister: 'the land register extract',
+    zoning: 'the zoning plan',
+    developmentPlan: 'the development plan',
+    energyCertificate: 'the energy certificate',
+    fireSafety: 'the fire safety concept',
+    structural: 'the structural analysis',
+    hazardZonePlan: 'the hazard zone map',
+    contaminatedSites: 'the contaminated sites extract',
+    noise: 'the noise report',
+    heritageList: 'the heritage list',
   },
   request: {
     sources: 'Basis: {sources}',
     unknownAria: "{label}: I don't know",
     documentOnly: 'Hand in the document below, {productName} reads the values from it.',
+  },
+  help: {
+    row: 'Documents that would help',
+    title: '{count, plural, one {This document would help} other {These # documents would help}}',
+    lead: 'Chosen for this project in {place}. None of it is required.',
+    leadUnplaced: 'Chosen for this project. None of it is required.',
+    notHave: "I don't have it",
+    notHaveAria: "{label}: I don't have it",
+    notThere: 'not available',
+    together: 'Or drag them all here together.',
+    recognised: '{productName} recognises which document it is.',
+    later: 'If something is missing for an answer later, {productName} asks for it in the chat.',
+    back: 'Back to the questions',
   },
   contradiction: {
     title: '{label}: {values}?',

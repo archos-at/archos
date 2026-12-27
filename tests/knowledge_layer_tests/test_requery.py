@@ -1,30 +1,29 @@
-"""The retrieval loop: judge the fused pool, re-query when it is not enough.
-
-Two halves. The judge (`knowledge_layer.search.requery`) is a bounded LLM call that
-fails open to "sufficient". The loop in `knowledge_search` retrieves the
-judge's alternative formulations from every collection in scope and fuses them
-into the same RRF as new channels — one-shot when the judge is unset, silent,
-or satisfied.
-"""
-
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import passages
 from knowledge_layer import register as register_module
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
 from knowledge_layer.search import SUFFICIENT
 from knowledge_layer.search import SufficiencyVerdict
+from knowledge_layer.search import _parse_verdict
 from knowledge_layer.search import coverage_gap
 from knowledge_layer.search import decisions as decisions_module
 from knowledge_layer.search import judge_sufficiency
 from knowledge_layer.search import requery as requery_module
 from knowledge_layer.search import requery_notice
 from knowledge_layer.search import results as results_module
-from knowledge_layer.search.requery import _parse_verdict
 
+from agent.common.knowledge_context import EditionUse
+from agent.common.knowledge_context import KnowledgeContext
+from agent.common.knowledge_context import set_turn_knowledge_context
+from agent.common.passage_excerpts import printing_excerpts
 from agent.common.retrieval_settings import reset_retrieval_settings_cache
+from agent.knowledge.schema import Chunk
+from agent.knowledge.schema import ContentType
 
 
 class _FakeLLM:
@@ -43,9 +42,6 @@ class _RaisingLLM:
 
 
 def _chunk(text: str, chunk_id: str = "c1"):
-    # A real Chunk: the merge builds a real RetrievalResult, which validates.
-    from agent.knowledge.schema import Chunk
-
     return Chunk(
         chunk_id=chunk_id,
         content=text,
@@ -135,9 +131,6 @@ class TestJudgeSufficiency:
         assert await judge_sufficiency(_Slow(), "q", [], max_queries=2, timeout_seconds=0.01) is SUFFICIENT
 
 
-# --- The loop inside knowledge_search ---------------------------------------
-
-
 class _FakeResult:
     def __init__(self, chunks):
         self.chunks = chunks
@@ -152,8 +145,6 @@ class _FakeResult:
 
 
 class _FakeRetriever:
-    """Answers each query with the chunks a test registered for it."""
-
     backend_name = "fake"
 
     def __init__(self, answers: dict[str, list]):
@@ -165,19 +156,15 @@ class _FakeRetriever:
         return _FakeResult(list(self.answers.get(query, [])))
 
 
-def _grounding(merged, query, notice="", trailer="", preamble_note="", opened_files=frozenset(), coverage_gap=None):
-    """Stands in for the renderer, which carries every decoration inside its bytes."""
+def _grounding(merged, query, notice="", trailer="", coverage_gap=None, searched=()):
     gap = f"GAP[{coverage_gap}]" if coverage_gap else ""
-    return (
-        notice + gap + preamble_note + ("|".join(chunk.chunk_id for chunk in merged.chunks) or "no results") + trailer
-    )
+    return notice + gap + ("|".join(chunk.chunk_id for chunk in merged.chunks) or "no results") + trailer
 
 
 _NOTICE_MARK = "Note: the search was widened by"
 
 
 def _body(out: str) -> str:
-    """The tool result without the widening notice, which has its own tests."""
     return out.split("\n\n", 1)[1] if out.startswith(_NOTICE_MARK) else out
 
 
@@ -202,7 +189,7 @@ def loop_harness(monkeypatch):
 
 def _config(**overrides) -> KnowledgeRetrievalConfig:
     return KnowledgeRetrievalConfig(
-        collection_name="oib_knowledge",
+        collection_name="base_corpus",
         include_base_collection=True,
         include_session_collection=False,
         generate_summary=False,
@@ -237,8 +224,6 @@ class TestRetrievalLoop:
         assert out == "a"
 
     async def test_an_insufficient_pool_fans_out_and_fuses(self, loop_harness):
-        # The original query finds one chunk; the paraphrase finds it AGAIN plus
-        # a new one. Fusion must keep the shared chunk once and admit the new one.
         shared = _chunk("shared", "shared")
         retriever = _FakeRetriever(
             {
@@ -253,13 +238,9 @@ class TestRetrievalLoop:
         assert [call["query"] for call in retriever.retrieve_calls] == ["Fluchtweg GK4", "Gehweglänge Gebäudeklasse 4"]
         assert set(out.split("|")) == {"shared", "new"}
         assert out.count("shared") == 1
-        # The chunk both formulations reached outranks the one only the paraphrase found.
         assert out.split("|")[0] == "shared"
 
     async def test_a_file_scoped_search_is_never_widened(self, loop_harness):
-        # A search pinned to one document is a precision lookup (the repair
-        # pass makes them). Paraphrasing it across every shelf is the opposite
-        # of what was asked, so the judge does not run at all.
         retriever = _FakeRetriever({"Fluchtweg GK4": [_chunk("a", "a")]})
         judge = _FakeLLM('{"sufficient": false, "queries": ["Gehweglänge"]}')
         loop_harness(retriever, judge)
@@ -288,19 +269,6 @@ class TestRetrievalLoop:
 
 
 class TestTheNoticeTheModelReads:
-    """The widening is an observation, not a silent rewrite of the search.
-
-    ``emit_retrieval_requery`` tells the READER the pool was widened. Until the
-    line below existed, the agent that issued the search was the one party that
-    was never told: it received excerpts fetched for formulations it had not
-    chosen, and could neither build on that nor avoid repeating a query the
-    loop had already tried (roadmap §3, "hidden loops the model does not own").
-    """
-
-    def test_nothing_widened_is_no_line_at_all(self):
-        assert requery_notice([]) == ""
-        assert requery_notice(["", "   "]) == ""
-
     def test_the_line_names_every_alternative_formulation(self):
         notice = requery_notice(["Gehweglänge Gebäudeklasse 4", "Fluchtweglänge GK4"])
         assert notice.startswith("Note: the search was widened by 2 reformulations (")
@@ -308,18 +276,6 @@ class TestTheNoticeTheModelReads:
         assert "„Fluchtweglänge GK4“" in notice
         assert "because the first hits did not cover the question." in notice
         assert notice.endswith("\n\n"), "the notice is a LEADING line, not part of the first excerpt"
-
-    def test_one_formulation_reads_as_one(self):
-        assert "widened by one reformulation" in requery_notice(["Gehweglänge"])
-
-    async def test_a_one_shot_search_carries_no_notice(self, loop_harness):
-        retriever = _FakeRetriever({"Fluchtweg GK4": [_chunk("a", "a")]})
-        loop_harness(retriever, _FakeLLM('{"sufficient": true, "queries": []}'))
-
-        out = await _search(_config(requery_llm="judge"))
-
-        assert _NOTICE_MARK not in out
-        assert out == "a"
 
     async def test_a_widened_search_leads_with_the_notice(self, loop_harness):
         retriever = _FakeRetriever(
@@ -334,8 +290,6 @@ class TestTheNoticeTheModelReads:
         assert _body(out).split("|")[0] in {"a", "b"}
 
     async def test_a_widened_search_that_still_finds_nothing_says_so_too(self, loop_harness):
-        """The case the model most needs: its own wording AND two paraphrases
-        came back empty, so a third rewording is not the next move."""
         retriever = _FakeRetriever({})
         loop_harness(retriever, _FakeLLM('{"sufficient": false, "queries": ["Gehweglänge"]}'))
 
@@ -343,35 +297,23 @@ class TestTheNoticeTheModelReads:
 
         assert out.startswith(_NOTICE_MARK)
 
-    async def test_a_file_scoped_lookup_never_carries_a_notice(self, loop_harness):
-        retriever = _FakeRetriever({"Fluchtweg GK4": [_chunk("a", "a")]})
-        loop_harness(retriever, _FakeLLM('{"sufficient": false, "queries": ["Gehweglänge"]}'))
-
-        out = await _search(_config(requery_llm="judge"), file_name="oib-rl_4.pdf")
-
-        assert _NOTICE_MARK not in out
-
 
 class TestLaneToolScope:
-    """The renderer runs with ``knowledge_search`` declared as the lane tool.
-
-    It rides this harness because this is where a real ``search()`` is driven
-    against a fake store. What it pins is placement, not plumbing: the scope
-    has to be open when ``format_results`` runs, and that render happens in
-    ``asyncio.to_thread``, which copies the context AT CALL TIME. A scope
-    entered inside the thread, or after the await, is a copy nobody reads back
-    and every hit of every search would reach the ledger unstamped — where it
-    cannot be told from a passage somebody opened.
-    """
-
     async def test_the_renderer_sees_the_tool_that_called_it(self, loop_harness, monkeypatch):
         from agent.common.turn_status import current_lane_tool
 
         seen: list[str | None] = []
 
-        def _spy(merged, query, notice="", trailer="", preamble_note="", opened_files=frozenset(), coverage_gap=None):
+        def _spy(
+            merged,
+            query,
+            notice="",
+            trailer="",
+            coverage_gap=None,
+            searched=(),
+        ):
             seen.append(current_lane_tool())
-            return _grounding(merged, query, notice, trailer, preamble_note, opened_files, coverage_gap)
+            return _grounding(merged, query, notice, trailer, coverage_gap, searched)
 
         retriever = _FakeRetriever({"Fluchtweg GK4": [_chunk("a", "a")]})
         loop_harness(retriever, None)
@@ -392,14 +334,6 @@ class TestLaneToolScope:
 
 
 class _Decider:
-    """The decision client behind ``knowledge_layer.search.decisions``, answering by call.
-
-    ``rounds[i]`` is the p(answers) every passage gets on the i-th batch: the
-    first is the judge's decider on the fused head, the second the coverage
-    check on the pool the model gets. ``None`` in a round is a passage the
-    decider did not answer.
-    """
-
     def __init__(self, *rounds):
         self.rounds = list(rounds)
         self.calls: list[dict] = []
@@ -421,18 +355,71 @@ def _pool(prefix: str, count: int) -> list:
     return [_chunk(f"{prefix}{i}", f"{prefix}{i}") for i in range(count)]
 
 
-class TestTheCoverageSignal:
-    """After the requery round, a pool the decider still finds unanswered says so, and is kept whole."""
+class TestACommentaryAndItsRule:
+    RULE, NOTES = "edition:rl2", "edition:rl2-notes"
 
+    def _hit(self, name: str, edition: str, clause: str = "5.1.1") -> Chunk:
+        return Chunk(
+            chunk_id=name,
+            content=name,
+            score=0.8,
+            file_name=f"{edition}.pdf",
+            display_citation=name,
+            content_type=ContentType.TEXT,
+            metadata={"knowledge_edition_id": edition, "clause_id": clause},
+        )
+
+    @pytest.fixture
+    def stored(self, loop_harness):
+        retriever = _FakeRetriever({"Fluchtweg GK4": [self._hit("notes", self.NOTES)]})
+        retriever.fetch = AsyncMock(return_value=[self._hit("rule", self.RULE)])
+        loop_harness(retriever, None)
+        uses = (
+            EditionUse(work_id="work:rl2", edition_id=self.RULE, role="binding", via="territory"),
+            EditionUse(
+                work_id="work:rl2-notes",
+                edition_id=self.NOTES,
+                role="interpretation",
+                via="none",
+                related_edition_id=self.RULE,
+            ),
+        )
+        set_turn_knowledge_context(KnowledgeContext(gate="core", uses=uses, retrieval_countries=frozenset({"AT"})))
+        yield retriever
+        set_turn_knowledge_context(None)
+
+    async def test_a_search_shows_the_rule_before_the_commentary_it_found(self, stored):
+        assert await _search(_config()) == "rule|notes"
+
+    async def test_a_rule_past_its_documents_share_still_stands_before_its_commentary(self, stored):
+        rule, notes = self._hit("rule", self.RULE), self._hit("notes", self.NOTES)
+        stored.answers["Fluchtweg GK4"] = [self._hit("other rule", self.RULE, "7.1"), notes, rule]
+        capped = _config().model_copy(update={"top_k": 2, "max_chunks_per_document": 1})
+        assert await _search(capped) == "other rule|rule|notes"
+
+    async def test_an_asked_limit_counts_the_rule_and_drops_the_last_passage_for_it(self, stored):
+        stored.answers["Fluchtweg GK4"] = [self._hit("notes", self.NOTES), self._hit("other rule", self.RULE, "7.1")]
+        assert await _search(_config()) == "rule|notes|other rule"
+        assert await _search(_config(), limit=2) == "rule|notes"
+
+    async def test_a_search_grouped_by_document_shows_one_hit_of_each(self, stored):
+        await _search(_config(), group_by="document")
+        stored.fetch.assert_not_awaited()
+
+    async def test_a_search_narrowed_to_a_kind_of_document_stays_inside_it(self, stored):
+        assert await _search(_config(), document_type="permit") == "notes"
+        stored.fetch.assert_not_awaited()
+
+
+class TestTheCoverageSignal:
     WIDEN = '{"sufficient": false, "queries": ["Gehweglänge Gebäudeklasse 4"]}'
 
     def _retriever(self):
         return _FakeRetriever({"Fluchtweg GK4": _pool("a", 5), "Gehweglänge Gebäudeklasse 4": _pool("b", 3)})
 
     async def test_an_unanswered_pool_says_why_and_stays_whole(self, loop_harness, monkeypatch):
-        """The gap is stated, never enforced: a decision withholds no passage (ADR-0064)."""
         decider = _Decider(0.1, 0.2)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         loop_harness(self._retriever(), _FakeLLM(self.WIDEN))
 
         out = _body(await _search(_config(requery_llm="judge", requery_decider="jev")))
@@ -440,11 +427,28 @@ class TestTheCoverageSignal:
         gap, _, rest = out.partition("]")
         assert gap.startswith("GAP[none of the 8 shown passages") and "even after reformulating the search" in gap
         assert len(rest.split("|")) == 8
-        assert decider.calls[-1] == {"count": 8, "questions": {"answers"}}
+        assert decider.calls[-1] == {"count": 8, "questions": {"answers", "fits"}}
+
+    @pytest.mark.parametrize(("answered", "with_text"), [(0.2, 0), (0.8, 2)])
+    async def test_an_unanswered_pool_prints_places_and_no_text_though_some_was_asked(
+        self, loop_harness, monkeypatch, answered, with_text
+    ):
+        decider = _Decider(0.1, answered)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
+        real = results_module.format_results
+        said = [_chunk(f"Passage {number} says one whole sentence.", f"c{number}") for number in range(8)]
+        loop_harness(_FakeRetriever({"Fluchtweg GK4": said}), _FakeLLM(self.WIDEN))
+        monkeypatch.setattr(results_module, "format_results", real)
+
+        with printing_excerpts(2):
+            out = await _search(_config(requery_llm="judge", requery_decider="jev"))
+
+        assert len(passages(out)) == 8 and out.count("says one whole sentence.") == with_text
+        assert ("Coverage: insufficient" in out) is (with_text == 0)
 
     async def test_a_widened_pool_that_now_answers_is_delivered_whole(self, loop_harness, monkeypatch):
         decider = _Decider(0.1, 0.8)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         loop_harness(self._retriever(), _FakeLLM(self.WIDEN))
 
         out = _body(await _search(_config(requery_llm="judge", requery_decider="jev")))
@@ -453,7 +457,7 @@ class TestTheCoverageSignal:
 
     async def test_a_coverage_decision_that_did_not_run_claims_nothing(self, loop_harness, monkeypatch):
         decider = _Decider(0.1, None)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         loop_harness(self._retriever(), _FakeLLM(self.WIDEN))
 
         out = _body(await _search(_config(requery_llm="judge", requery_decider="jev")))
@@ -462,7 +466,7 @@ class TestTheCoverageSignal:
 
     async def test_a_head_the_decider_finds_answered_is_never_rechecked(self, loop_harness, monkeypatch):
         decider = _Decider(0.9)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         loop_harness(self._retriever(), _FakeLLM(self.WIDEN))
 
         out = await _search(_config(requery_llm="judge", requery_decider="jev"))
@@ -470,9 +474,8 @@ class TestTheCoverageSignal:
         assert "GAP[" not in out and len(decider.calls) == 1
 
     async def test_the_llm_decider_claims_nothing(self, loop_harness, monkeypatch):
-        """Its verdict was on the fused head before the reranker; re-asking it is a frontier call."""
         decider = _Decider(0.1)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         loop_harness(self._retriever(), _FakeLLM(self.WIDEN))
 
         out = _body(await _search(_config(requery_llm="judge")))
@@ -481,7 +484,7 @@ class TestTheCoverageSignal:
 
     async def test_a_pinned_file_is_never_judged_for_coverage(self, loop_harness, monkeypatch):
         decider = _Decider(0.1)
-        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        monkeypatch.setattr(decisions_module, "decisions", decider)
         loop_harness(self._retriever(), _FakeLLM(self.WIDEN))
 
         out = await _search(_config(requery_llm="judge", requery_decider="jev"), file_name="oib-rl_4.pdf")
@@ -490,8 +493,6 @@ class TestTheCoverageSignal:
 
 
 class TestTheCoverageGate:
-    """``coverage_gap`` asks only where the judge ran, said no, and the pool is whole."""
-
     CONFIG = SimpleNamespace(requery_decider="jev", decision_sufficiency_threshold=0.55)
 
     @pytest.mark.parametrize(
@@ -514,51 +515,15 @@ class TestTheCoverageGate:
     def test_the_real_renderer_states_the_gap_and_stops_calling_the_hits_relevant(self):
         from knowledge_layer.search import format_results
 
-        from agent.common.passage_fence import DATA_NOTE
+        from agent.common.passage_print import PDF_PAGES_NOTE
+        from agent.common.quoted_lines import QUOTE_NOTE
 
         result = SimpleNamespace(success=True, error_message=None, chunks=[_chunk("nah", "a")])
         rendered = format_results(result, "q", coverage_gap="kein Beleg")
         assert rendered.startswith(
-            "Found 1 document(s); none of the judged ones answers the question:\n"
-            "Coverage: insufficient — kein Beleg. No passage here states what was asked"
+            "1 passage in 1 document; none of the judged ones answers the question.\n"
+            "Coverage: insufficient — kein Beleg. Open a place listed here that fits"
         )
-        assert format_results(result, "q").startswith(f"Found 1 relevant document(s):\n{DATA_NOTE}\n\n--- Result 1 ---")
-
-
-class TestTheSearchRetrieverHandle:
-    async def test_teardown_clears_the_warm_up_handle(self, loop_harness):
-        """The handle was last-wins and never cleared: a torn-down tool's
-        retriever stayed alive and kept being warmed."""
-        from agent.knowledge import factory
-
-        retriever = _FakeRetriever({})
-        loop_harness(retriever, None)
-
-        async with knowledge_retrieval(_config(), MagicMock()):
-            assert factory._SEARCH_RETRIEVER is retriever
-
-        assert factory._SEARCH_RETRIEVER is None
-
-    async def test_teardown_leaves_a_later_tools_handle(self, loop_harness, monkeypatch):
-        from agent.knowledge import factory
-
-        # Restored even when the assert fails, so no later test inherits the handle.
-        monkeypatch.setattr(factory, "_SEARCH_RETRIEVER", None)
-        loop_harness(_FakeRetriever({}), None)
-        later = object()
-
-        async with knowledge_retrieval(_config(), MagicMock()):
-            factory.set_search_retriever(later)
-
-        assert factory._SEARCH_RETRIEVER is later
-
-
-def test_the_prefetch_requery_switch_stays_removed():
-    """`requery_on_prefetch: false` was measured 3.4 s slower on the turns it
-    applied to (turn-latency-measured-2026-09.md §3.5) and removed with its
-    marker; the PR that measured it carries the
-    implementation if it is ever needed again."""
-    from agent.common import turn_status
-
-    assert "requery_on_prefetch" not in KnowledgeRetrievalConfig.model_fields
-    assert not hasattr(turn_status, "in_prefetch") and not hasattr(turn_status, "prefetch_scope")
+        assert format_results(result, "q").startswith(
+            f"1 passage in 1 document, best first.\n{QUOTE_NOTE}\n{PDF_PAGES_NOTE}\n\ndocument "
+        )

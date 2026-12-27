@@ -1,11 +1,3 @@
-"""The one decision about which restricted folders a memory depends on (ADR-0087).
-
-``restriction_decisions`` (``decide_restrictions`` plus the judge's verdict) is
-called by the ``remember`` tool and by the reflection stage. These tests drive
-it directly with a fake judge model, and pin the strict reading of the judge's
-reply, because an unusable reply must fail CLOSED.
-"""
-
 import asyncio
 import json
 
@@ -15,15 +7,14 @@ from agent.memory import restriction as R
 from agent.memory.restriction import JudgeVerdict
 from agent.memory.restriction import RestrictionDecision
 from agent.memory.restriction import RestrictionEvidence
-from agent.memory.restriction import decide_restriction
-from agent.memory.restriction import decide_restrictions
 from agent.memory.restriction import parse_judge_reply
+from agent.memory.restriction import restriction_decisions
 from agent.memory.restriction import restriction_evidence
 
 PROJECT = "proj_abc"
 CONTRACTS = f"{PROJECT}_r0123456789ab"
 PERSONNEL = f"{PROJECT}_rba9876543210"
-SCOPE = ["oib_knowledge", PROJECT, CONTRACTS, PERSONNEL, "s_c1"]
+SCOPE = ["base_corpus", PROJECT, CONTRACTS, PERSONNEL, "s_c1"]
 
 CONTRACT_ROW = {"collection": CONTRACTS, "file_name": "Honorarvertrag.pdf", "summary": "Honorar LP 5-8: 184.000 EUR"}
 PERSONNEL_ROW = {"collection": PERSONNEL, "file_name": "Gehaltsliste.xlsx", "summary": "Gehälter 2026"}
@@ -36,8 +27,6 @@ class _Response:
 
 
 class _Judge:
-    """A chat model stand-in that answers with canned text and records the prompt."""
-
     def __init__(self, content: str | Exception, *, delay: float = 0.0) -> None:
         self._content = content
         self._delay = delay
@@ -63,9 +52,18 @@ def _evidence(*, sources=(), rows=(CONTRACT_ROW, OPEN_ROW), scope=SCOPE) -> Rest
     return restriction_evidence(scope, source_collections=sources, listed_documents=rows)
 
 
+async def decide_restrictions(contents, evidence, *, llm):
+    return [decision.restriction for decision in await restriction_decisions(contents, evidence, llm=llm)]
+
+
+async def decide_restriction(content, evidence, *, llm):
+    [restriction] = await decide_restrictions([content], evidence, llm=llm)
+    return restriction
+
+
 class TestEvidence:
     def test_an_open_scope_is_no_restriction(self):
-        evidence = restriction_evidence([PROJECT, "oib_knowledge"], source_collections=[PROJECT])
+        evidence = restriction_evidence([PROJECT, "base_corpus"], source_collections=[PROJECT])
         assert not evidence.restricted
 
     def test_only_restricted_collections_of_the_scope_count_as_read(self):
@@ -141,7 +139,6 @@ class TestDecision:
 
     @pytest.mark.asyncio
     async def test_an_unknown_inventory_fails_closed(self):
-        """The inventory read failed open: what the turn could list is unknown."""
         judge = _Judge(_reply([]))
         evidence = _evidence(sources=[CONTRACTS], rows=())
         assert await decide_restriction("x", evidence, llm=judge) == (CONTRACTS, PERSONNEL)
@@ -155,8 +152,6 @@ class TestDecision:
 
     @pytest.mark.asyncio
     async def test_read_plus_an_unread_folder_the_note_draws_on(self):
-        """Read A, and B's summary was listable: a note restricted to A alone
-        would carry B's content to people cleared only for A."""
         judge = _Judge(_reply([1]))
         evidence = _evidence(sources=[CONTRACTS], rows=(CONTRACT_ROW, PERSONNEL_ROW))
         assert await decide_restriction("Gehälter steigen", evidence, llm=judge) == (CONTRACTS, PERSONNEL)
@@ -181,9 +176,6 @@ class TestDecision:
 
 
 class TestVerdicts:
-    """AI Act: every judge verdict reaches the audit trail, so each decision says
-    what the judge answered, about which folders, and nothing of the text."""
-
     @pytest.mark.asyncio
     async def test_a_batch_carries_one_verdict_per_note(self):
         judge = _Judge(_reply([], [2]))
@@ -207,14 +199,6 @@ class TestVerdicts:
         evidence = _evidence(sources=[CONTRACTS], rows=(CONTRACT_ROW, OPEN_ROW))
         [decision] = await R.restriction_decisions(["x"], evidence, llm=judge)
         assert decision == RestrictionDecision((CONTRACTS,))
-
-    def test_the_payload_names_collections_only(self):
-        verdict = JudgeVerdict("drawn", (CONTRACTS, PERSONNEL), (CONTRACTS,))
-        assert verdict.as_payload() == {
-            "verdict": "drawn",
-            "judgedCollections": [CONTRACTS, PERSONNEL],
-            "drawnCollections": [CONTRACTS],
-        }
 
 
 class TestParse:
@@ -240,8 +224,6 @@ class TestParse:
 
 
 class TestRestrictedMemoryInThePrompt:
-    """A paraphrase of a restricted NOTE must not be filed as open memory."""
-
     _DIGEST = (
         "PROJECT_MEMORY v1\n"
         '- [decision | high | unverified] "Flachdach extensiv begrünt."\n'
@@ -281,22 +263,15 @@ class TestRestrictedMemoryInThePrompt:
 
 
 class TestACopyOfARestrictedNoteIsRestrictedWithoutAsking:
-    """ADR-0087: a verbatim copy of a restricted digest line is that line, whatever the judge says."""
-
     _NOTE = "Honorar für die Tragwerksplanung: 48.000 € netto, mit Büro Müller vereinbart."
 
     @pytest.mark.parametrize(
         "memory",
         [
-            # Verbatim.
             _NOTE,
-            # Verbatim, with words around it.
             f"Merke: {_NOTE} Gilt ab Juli.",
-            # Case, spacing, punctuation and Unicode form folded away (NFD „ü").
             "honorar FÜR die  tragwerksplanung 48.000 €, netto; mit büro müller vereinbart",
-            # Reordered and reformatted: every significant token of the note kept.
             "Mit Büro Müller vereinbart: Tragwerksplanung-Honorar 48.000 € netto.",
-            # A verbatim fragment of the note.
             "Tragwerksplanung: 48.000 € netto",
         ],
     )
@@ -306,11 +281,8 @@ class TestACopyOfARestrictedNoteIsRestrictedWithoutAsking:
     @pytest.mark.parametrize(
         "memory",
         [
-            # A different fact about the same people: 3 of 7 tokens, left to the judge.
             "Die Statik prüft Büro Müller.",
-            # The same grammatical shape, different content: the function words do not count.
             "Die Kosten der Fenster und des Kellers.",
-            # One shared number is a coincidence, not a copy.
             "Die Stellplatzanzahl beträgt 48.",
             "",
         ],
@@ -323,7 +295,6 @@ class TestACopyOfARestrictedNoteIsRestrictedWithoutAsking:
         evidence = restriction_evidence(SCOPE, listed_documents=(OPEN_ROW,), restricted_notes=(self._NOTE,))
 
         assert await decide_restriction(self._NOTE, evidence, llm=judge) == (CONTRACTS, PERSONNEL)
-        # The judge was still asked: it may name more than the copy.
         assert len(judge.calls) == 1
 
     async def test_an_unrelated_memory_beside_it_stays_open(self):
@@ -337,12 +308,9 @@ class TestACopyOfARestrictedNoteIsRestrictedWithoutAsking:
 
 
 class TestRestrictedNotesEarlierTurnsWereShown:
-    """ADR-0087: a restricted note that left the digest is still evidence in a later turn."""
-
     _EARLIER = R.RestrictedNote("Gehalt Bauleitung: 5.200 € brutto.", (PERSONNEL,))
 
     async def test_with_nothing_restricted_listable_the_judge_is_still_asked(self):
-        """The case that wrote open memory: no restricted row listed, the note gone from the digest."""
         judge = _Judge(_reply([1]))
         evidence = restriction_evidence(SCOPE, listed_documents=(OPEN_ROW,), earlier_notes=(self._EARLIER,))
 
@@ -358,7 +326,7 @@ class TestRestrictedNotesEarlierTurnsWereShown:
     async def test_a_copy_of_an_earlier_note_is_restricted_in_a_turn_without_its_folder_in_scope(self):
         judge = _Judge(_reply([]))
         evidence = restriction_evidence(
-            ["oib_knowledge", PROJECT], listed_documents=(OPEN_ROW,), earlier_notes=(self._EARLIER,)
+            ["base_corpus", PROJECT], listed_documents=(OPEN_ROW,), earlier_notes=(self._EARLIER,)
         )
 
         assert evidence.restricted

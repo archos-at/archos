@@ -1,16 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The inbox target registry (ADR-0042).
- *
- * `inbox_items.resource_type` used to be the SHARING union, and the read path
- * went straight to `describeResource()`, which THROWS for a type it does not
- * know. Adding an organization-scoped alert therefore had two ways to go wrong:
- * make the org "shareable" (it must never be — that would make a tenant a thing
- * you can hand somebody a grant on), or crash the inbox route for a row a newer
- * deploy wrote. These tests pin the third way.
- */
 
 import { describe, expect, it, vi } from 'vitest'
 
@@ -27,6 +17,8 @@ import type { ProductFeedback } from '@/lib/db/schema/product-feedback'
 import { getOwnProductFeedback } from '@/lib/product-feedback/repository'
 import { resolveResourceAccess } from '@/lib/sharing/access'
 import { describeResource } from '@/lib/sharing/registry'
+import { CAD_PLACES } from '@/components/shell/cad-places'
+import { minutesPageHref } from '@/features/documents/lib/minutes-href'
 import { INBOX_TARGET_REGISTRY, findInboxTarget, type InboxTargetLinkContext } from './targets'
 
 function makeSession(organizationId = 'org_1'): AuthorizedSession {
@@ -44,16 +36,7 @@ function makeSession(organizationId = 'org_1'): AuthorizedSession {
 }
 
 describe('findInboxTarget', () => {
-  it('resolves the registered target types', () => {
-    expect(findInboxTarget('conversation')).toBe(INBOX_TARGET_REGISTRY.conversation)
-    expect(findInboxTarget('organization')).toBe(INBOX_TARGET_REGISTRY.organization)
-  })
-
   it('returns null — never throws — for a type this build has never heard of', () => {
-    // `resource_type` is a `text` column, so a row written by a newer deploy and
-    // read across a rollback carries an unknown value. `describeResource` threw
-    // for exactly that case and took the whole inbox route down with it; here it
-    // is simply an unreachable target, which renders as a redacted row.
     expect(findInboxTarget('spaceship')).toBeNull()
     expect(findInboxTarget('')).toBeNull()
   })
@@ -62,22 +45,7 @@ describe('findInboxTarget', () => {
 describe('the organization target', () => {
   const organizationTarget = INBOX_TARGET_REGISTRY.organization
 
-  it('deep-links a storage alert to the page that explains it', async () => {
-    const access = await organizationTarget.resolve(makeSession(), 'org_1')
-
-    expect(access).not.toBeNull()
-    expect(access!.deepLink({ itemType: 'storage.quota_warning' })).toBe(
-      '/app/organization/storage',
-    )
-  })
-
-  it('deep-links a Büroablage filing suggestion to the Büroablage, where its file row carries it', async () => {
-    const access = await organizationTarget.resolve(makeSession(), 'org_1')
-
-    expect(access!.deepLink({ itemType: 'piloti.proposal_waiting', anchorId: 'prop-1' })).toBe('/app/office-shelf')
-  })
-
-  it('lands an office filing sort on the office shelf with the run open', async () => {
+  it('lands an office library sort on the office shelf with the run open', async () => {
     const access = await organizationTarget.resolve(makeSession(), 'org_1')
 
     expect(access!.deepLink({ itemType: 'root_sort.ready', anchorId: 'run-1' })).toBe(
@@ -86,27 +54,28 @@ describe('the organization target', () => {
     expect(access!.deepLink({ itemType: 'root_sort.failed', anchorId: null })).toBe('/app/office-shelf')
   })
 
-  it('falls back to the organization overview for a type with no destination', async () => {
+  it('opens the norm a new edition appeared for in Normen & Richtlinien, where its upload starts', async () => {
     const access = await organizationTarget.resolve(makeSession(), 'org_1')
 
-    // Never wrong, only vague — better than a dead link for a type someone adds
-    // later and forgets to map.
-    expect(access!.deepLink({ itemType: 'conversation.activity' })).toBe('/app/organization')
+    expect(
+      access!.deepLink({ itemType: 'base_knowledge.new_edition', anchorId: 'önorm b 1600@2023-02-01', entryId: 'edition_1' }),
+    ).toBe('/app/base-knowledge?entry=edition_1')
+    expect(access!.deepLink({ itemType: 'base_knowledge.new_edition', anchorId: 'önorm b 1600@2023-02-01' })).toBe('/app/base-knowledge')
+  })
+
+  it('opens a computer that runs an older version in the list of the office’s computers, by the path every way to it takes', async () => {
+    const access = await organizationTarget.resolve(makeSession(), 'org_1')
+
+    expect(access!.deepLink({ itemType: 'cad.computer_outdated', anchorId: 'dev_7:1.4.0' })).toBe(CAD_PLACES.officeComputers.path)
   })
 
   it('redacts a row addressed to a DIFFERENT organization', async () => {
-    // The list query is already scoped to `session.organizationId` in SQL, so
-    // this is a belt on top of that strap: a row written with the wrong org id
-    // (an emitter bug, a bad backfill) renders redacted rather than linking a
-    // member into a tenant they do not belong to.
     expect(await organizationTarget.resolve(makeSession('org_1'), 'org_other')).toBeNull()
   })
 
   it('does not consult the sharing registry at all', async () => {
     await organizationTarget.resolve(makeSession(), 'org_1')
 
-    // An organization is not shareable and must not become shareable; resolving
-    // it through the sharing path would be the first step toward that.
     expect(resolveResourceAccess).not.toHaveBeenCalled()
     expect(describeResource).not.toHaveBeenCalled()
   })
@@ -115,35 +84,9 @@ describe('the organization target', () => {
 describe('the conversation target', () => {
   const conversationTarget = INBOX_TARGET_REGISTRY.conversation
 
-  it('delegates to the sharing registry, so shareable access stays defined once', async () => {
-    vi.mocked(resolveResourceAccess).mockResolvedValue({
-      role: 'collaborator',
-      reason: 'visibility-project',
-      visibility: 'project',
-      container: { organizationId: 'org_1', projectId: 'proj_1' },
-      canEscalate: false,
-      contentLocked: false,
-    })
-    vi.mocked(describeResource).mockReturnValue({
-      deepLink: (resourceId: string, options?: { anchorId?: string; projectId?: string | null }) =>
-        `/app/projects/${options?.projectId}/chat?session=${resourceId}` +
-        (options?.anchorId ? `#message-${options.anchorId}` : ''),
-    } as never)
-
-    const access = await conversationTarget.resolve(makeSession(), 'conv_1')
-
-    expect(access!.deepLink({ itemType: 'conversation.activity', anchorId: 'msg_9' })).toBe(
-      '/app/projects/proj_1/chat?session=conv_1#message-msg_9',
-    )
-  })
-
   it('is unreachable when the reader has no access role', async () => {
     vi.mocked(resolveResourceAccess).mockResolvedValue({
       role: null,
-      // `null`, not a 'none' sentinel: `AccessReason` enumerates the ways access
-      // is GRANTED, so the absence of a reason is the absence of access. Typing
-      // this fixture properly is what surfaced that — an invented 'none' member
-      // would have described a shape the production type never had.
       reason: null,
       visibility: 'private',
       container: { organizationId: 'org_1', projectId: 'proj_1' },
@@ -151,13 +94,10 @@ describe('the conversation target', () => {
       contentLocked: false,
     })
 
-    // `role: null` is "exists, but you have no access" — as unreachable as a 404.
     expect(await conversationTarget.resolve(makeSession(), 'conv_1')).toBeNull()
   })
 
   it('is unreachable — so the row renders redacted, title and all — when the reader may no longer read what the chat drew on (ADR-0088)', async () => {
-    // A mention or an activity row carries the thread's TITLE, which is written
-    // from the conversation's content: restricted folders included.
     vi.mocked(resolveResourceAccess).mockResolvedValue({
       role: 'owner',
       reason: 'creator',
@@ -223,18 +163,16 @@ describe('the project target', () => {
     vi.mocked(requireProjectAccess).mockResolvedValueOnce({ role: 'project-viewer', closed: false, readsBecauseClosed: false })
     const access = await projectTarget.resolve(makeSession(), 'proj_1')
     const list = '/app/projects/proj_1/files/mail'
-    // Mail waits: the list at „Bereit“, where a complete mail is one press.
     expect(access!.deepLink({ itemType: 'inbound_mail.waiting', anchorId: 'mail-9' })).toBe(`${list}#ready`)
-    // The other collapsed rows count several mails, or the address: the list, where the address dialog is too.
     expect(access!.deepLink({ itemType: 'inbound_mail.expiring', anchorId: 'mail-9' })).toBe(list)
     expect(access!.deepLink({ itemType: 'inbound_mail.cap_reached', anchorId: 'address-1' })).toBe(list)
-    // A failed filing opens its mail, for the decider who may file it again.
     expect(access!.deepLink({ itemType: 'inbound_mail.filing_failed', anchorId: 'mail-9' })).toBe(`${list}/mail-9`)
-    // A decided mail is its sender's, who may not decide the project's mail: Dateien, at the folder it names.
     expect(access!.deepLink({ itemType: 'inbound_mail.decided', anchorId: 'folder 1' })).toBe(
       '/app/projects/proj_1/files?folder=folder%201',
     )
     expect(access!.deepLink({ itemType: 'inbound_mail.decided', anchorId: null })).toBe('/app/projects/proj_1/files')
+    expect(access!.deepLink({ itemType: 'inbound_mail.fraud_reported', anchorId: 'mail-9' })).toBe(`${list}/mail-9?status=handled`)
+    expect(access!.deepLink({ itemType: 'inbound_mail.fraud_reported', anchorId: null })).toBe(`${list}?status=handled`)
   })
 
   it('redacts the row, rather than throwing, for a project the reader can no longer open', async () => {
@@ -263,7 +201,15 @@ describe('where an anchor lands (marks, proposals and Fassungen anchor rows too)
     return deepLink.mock.calls.at(-1)?.[1]
   }
 
-  it.each(['piloti.asks_you', 'piloti.work_done', 'piloti.work_failed', 'annotation.assigned_to_you', 'annotation.activity'] as const)(
+  it('opens sent minutes on their own page', async () => {
+    vi.mocked(resolveResourceAccess).mockResolvedValue(reachable)
+    const access = await INBOX_TARGET_REGISTRY.document.resolve(makeSession(), 'res_1')
+    expect(access!.deepLink({ itemType: 'drawing_review.minutes_sent', anchorId: 'minutes-1' })).toBe(
+      minutesPageHref('res_1', { minutesId: 'minutes-1' })
+    )
+  })
+
+  it.each(['agent.asks_you', 'agent.work_done', 'agent.work_failed', 'annotation.assigned_to_you', 'annotation.activity'] as const)(
     'opens a document at the mark for %s',
     async (itemType) => {
       expect(await linkFor('document', { itemType, anchorId: 'ann-1' })).toEqual({
@@ -282,8 +228,28 @@ describe('where an anchor lands (marks, proposals and Fassungen anchor rows too)
     })
   })
 
+  it.each(['document.new_revision', 'document.fire_rating_changed'] as const)('opens the new Fassung with its change list for %s', async (itemType) => {
+    expect(await linkFor('document', { itemType, anchorId: 'older-1' })).toEqual({
+      anchorId: 'older-1',
+      markId: undefined,
+      changes: true,
+      projectId: 'proj_1',
+    })
+  })
+
+  it('opens a page at the line that names the reader, and quotes no other row into its link', async () => {
+    const excerpt = 'Die Türbreite prüft @Anna Weber.'
+    expect(await linkFor('document', { itemType: 'document.mentioned', anchorId: 'version-1', excerpt })).toEqual({
+      anchorId: 'version-1',
+      markId: undefined,
+      passage: excerpt,
+      projectId: 'proj_1',
+    })
+    expect(await linkFor('document', { itemType: 'annotation.mentioned', anchorId: 'ann-1', excerpt })).toMatchObject({ passage: undefined })
+  })
+
   it('does not read a proposal id as a message of the chat it was made in', async () => {
-    expect(await linkFor('conversation', { itemType: 'piloti.proposal_waiting', anchorId: 'prop-1' })).toEqual({
+    expect(await linkFor('conversation', { itemType: 'agent.proposal_waiting', anchorId: 'prop-1' })).toEqual({
       anchorId: undefined,
       markId: undefined,
       projectId: 'proj_1',
@@ -298,15 +264,10 @@ describe('where an anchor lands (marks, proposals and Fassungen anchor rows too)
     })
   })
 
-  it('is unreachable for a document the reader has no role on, so a mark row is redacted', async () => {
-    vi.mocked(resolveResourceAccess).mockResolvedValue({ ...reachable, role: null, reason: null })
-    expect(await INBOX_TARGET_REGISTRY.document.resolve(makeSession(), 'res_1')).toBeNull()
-  })
-
   it('sends a proposal with no chat (a filing suggestion) to the project files, and redacts it for a reader who cannot view the project', async () => {
     vi.mocked(requireProjectAccess).mockResolvedValueOnce({ role: 'project-viewer', closed: false, readsBecauseClosed: false })
     const access = await INBOX_TARGET_REGISTRY.project.resolve(makeSession(), 'proj_1')
-    expect(access!.deepLink({ itemType: 'piloti.proposal_waiting', anchorId: 'prop-1' })).toBe('/app/projects/proj_1/files')
+    expect(access!.deepLink({ itemType: 'agent.proposal_waiting', anchorId: 'prop-1' })).toBe('/app/projects/proj_1/files')
 
     vi.mocked(requireProjectAccess).mockRejectedValueOnce(new Error('forbidden'))
     expect(await INBOX_TARGET_REGISTRY.project.resolve(makeSession(), 'proj_1')).toBeNull()

@@ -1,0 +1,5 @@
+# area: bim
+# date: 2026-12-16
+features:
+  - |
+    Eigenschaften lists a component's quantities under Mengen with German names and the unit the model declares, such as Breite 470 mm or Bruttofläche 146,20 m². Before, the numbers stood bare under their IFC names.

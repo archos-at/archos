@@ -1,0 +1,1131 @@
+{
+  "sites": {
+    "AT-6": "OIB guidelines of April 2019",
+    "AT-9": "OIB guidelines of May 2023, guideline 6 of 2025"
+  },
+  "change_documents": [
+    "aenderungen_oib-rl_1_ausgabe_mai_2023.pdf",
+    "aenderungen_oib-rl_1_leitfaden_ausgabe_mai_2023.pdf",
+    "aenderungen_oib-rl_2.1_ausgabe_mai_2023.pdf",
+    "aenderungen_oib-rl_2.2_ausgabe_mai_2023.pdf",
+    "aenderungen_oib-rl_2.3_ausgabe_mai_2023.pdf",
+    "aenderungen_oib-rl_2_ausgabe_mai_2023.pdf",
+    "aenderungen_oib-rl_2_leitfaden_ausgabe_mai_2023.pdf",
+    "aenderungen_oib-rl_3_ausgabe_mai_2023.pdf",
+    "aenderungen_oib-rl_4_ausgabe_mai_2023.pdf",
+    "aenderungen_oib-rl_5_ausgabe_mai_2023.pdf",
+    "aenderungen_oib-rl_6-leitfaden_ausgabe_mai_2023.pdf",
+    "aenderungen_oib-rl_6_ausgabe_mai_2023.pdf",
+    "aenderungen_oib-rl_begriffsbestimmungen_ausgabe_mai_2023.pdf",
+    "aenderungen_oib-rl_zitierte_normen_und_sonstige_technische_regelwerke_ausgabe_mai_2023.pdf",
+    "aenderungen_oib-rl_zitierte_normen_und_sonstige_technische_regelwerke_ausgabe_mai_2023_rev.1.pdf"
+  ],
+  "questions": [
+    {
+      "id": "escape-length-gk4",
+      "kind": "rule",
+      "query": "Fluchtweglänge GK 4",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2019#5.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-2023#5.1.1"
+        ]
+      }
+    },
+    {
+      "id": "escape-length-plain",
+      "kind": "rule",
+      "query": "Wie lang darf ein Fluchtweg sein?",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2019#5.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-2023#5.1.1"
+        ]
+      }
+    },
+    {
+      "id": "escape-length-stairs",
+      "kind": "rule",
+      "query": "maximale Entfernung bis zum Treppenhaus in einem Wohnhaus",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2019#5.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-2023#5.1.1"
+        ]
+      }
+    },
+    {
+      "id": "load-bearing-gk4",
+      "kind": "rule",
+      "query": "Feuerwiderstand tragende Wände GK 4",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2019#Tabelle 1b"
+        ],
+        "AT-9": [
+          "oib-rl-2-2023#Tabelle 1b"
+        ]
+      }
+    },
+    {
+      "id": "fire-compartment-size",
+      "kind": "rule",
+      "query": "Wie groß darf ein Brandabschnitt in einem Wohnhaus sein?",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2019#3.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-2023#3.1.1"
+        ]
+      }
+    },
+    {
+      "id": "smoke-alarm-flat",
+      "kind": "rule",
+      "query": "In welchen Räumen einer Wohnung braucht es Rauchwarnmelder?",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2019#3.11"
+        ],
+        "AT-9": [
+          "oib-rl-2-2023#3.11"
+        ]
+      }
+    },
+    {
+      "id": "boundary-distance-fire",
+      "kind": "rule",
+      "query": "Mindestabstand zur Grundstücksgrenze wegen Brandschutz",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2019#4.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-2023#4.1"
+        ]
+      }
+    },
+    {
+      "id": "garage-escape",
+      "kind": "rule",
+      "query": "Fluchtweg Tiefgarage maximale Länge",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2-2019#5.5.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-2-2023#5.5.1"
+        ]
+      }
+    },
+    {
+      "id": "room-height",
+      "kind": "rule",
+      "query": "Mindesthöhe Wohnraum",
+      "answers": {
+        "AT-6": [
+          "oib-rl-3-2019#11.2.2",
+          "oib-rl-3-2019#11.2.3"
+        ],
+        "AT-9": [
+          "oib-rl-3-2023#11.2.2",
+          "oib-rl-3-2023#11.2.3"
+        ]
+      }
+    },
+    {
+      "id": "window-area",
+      "kind": "rule",
+      "query": "Wie groß müssen die Fenster in einem Wohnzimmer sein?",
+      "answers": {
+        "AT-6": [
+          "oib-rl-3-2019#9.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-3-2023#9.1.1"
+        ]
+      }
+    },
+    {
+      "id": "guard-height",
+      "kind": "rule",
+      "query": "Mindesthöhe Geländer Balkon",
+      "answers": {
+        "AT-6": [
+          "oib-rl-4-2019#4.2.1"
+        ],
+        "AT-9": [
+          "oib-rl-4-2023#4.2.1"
+        ]
+      }
+    },
+    {
+      "id": "guard-needed",
+      "kind": "rule",
+      "query": "Ab welcher Höhe braucht eine Terrasse ein Geländer?",
+      "answers": {
+        "AT-6": [
+          "oib-rl-4-2019#4.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-4-2023#4.1.1"
+        ]
+      }
+    },
+    {
+      "id": "guard-openings",
+      "kind": "rule",
+      "query": "Abstand der Stäbe beim Geländer wegen Kindern",
+      "answers": {
+        "AT-6": [
+          "oib-rl-4-2019#4.2.4"
+        ],
+        "AT-9": [
+          "oib-rl-4-2023#4.2.4"
+        ]
+      }
+    },
+    {
+      "id": "stair-riser",
+      "kind": "rule",
+      "query": "Steigungsverhältnis Stiege Wohnhaus maximale Stufenhöhe",
+      "answers": {
+        "AT-6": [
+          "oib-rl-4-2019#3.2.1",
+          "oib-rl-4-2019#Tabelle 3"
+        ],
+        "AT-9": [
+          "oib-rl-4-2023#3.2.1",
+          "oib-rl-4-2023#Tabelle 3"
+        ]
+      }
+    },
+    {
+      "id": "stair-width",
+      "kind": "rule",
+      "query": "Wie breit muss eine Stiege im Mehrfamilienhaus sein?",
+      "answers": {
+        "AT-6": [
+          "oib-rl-4-2019#2.4.2",
+          "oib-rl-4-2019#Tabelle 1"
+        ],
+        "AT-9": [
+          "oib-rl-4-2023#2.4.3",
+          "oib-rl-4-2023#Tabelle 1"
+        ]
+      }
+    },
+    {
+      "id": "corridor-width",
+      "kind": "rule",
+      "query": "Mindestbreite Gang im Wohnhaus",
+      "answers": {
+        "AT-6": [
+          "oib-rl-4-2019#2.4.1"
+        ],
+        "AT-9": [
+          "oib-rl-4-2023#2.4.1"
+        ]
+      }
+    },
+    {
+      "id": "ramp-slope",
+      "kind": "rule",
+      "query": "Wie steil darf eine Rampe für Rollstuhlfahrer sein?",
+      "answers": {
+        "AT-6": [
+          "oib-rl-4-2019#2.2.2"
+        ],
+        "AT-9": [
+          "oib-rl-4-2023#2.2.2"
+        ]
+      }
+    },
+    {
+      "id": "door-width",
+      "kind": "rule",
+      "query": "lichte Breite Wohnungseingangstür",
+      "answers": {
+        "AT-6": [
+          "oib-rl-4-2019#2.7.1"
+        ],
+        "AT-9": [
+          "oib-rl-4-2023#2.7.1"
+        ]
+      }
+    },
+    {
+      "id": "airborne-flats",
+      "kind": "rule",
+      "query": "Schallschutz Trennwand zwischen zwei Wohnungen",
+      "answers": {
+        "AT-6": [
+          "oib-rl-5-2019#2.3"
+        ],
+        "AT-9": [
+          "oib-rl-5-2023#2.3"
+        ]
+      }
+    },
+    {
+      "id": "impact-sound",
+      "kind": "rule",
+      "query": "zulässiger Trittschall Wohnungsdecke",
+      "answers": {
+        "AT-6": [
+          "oib-rl-5-2019#2.5"
+        ],
+        "AT-9": [
+          "oib-rl-5-2023#2.5"
+        ]
+      }
+    },
+    {
+      "id": "services-noise",
+      "kind": "rule",
+      "query": "Wie laut darf die Haustechnik der Nachbarwohnung sein?",
+      "answers": {
+        "AT-6": [
+          "oib-rl-5-2019#2.6.1"
+        ],
+        "AT-9": [
+          "oib-rl-5-2023#2.6.1"
+        ]
+      }
+    },
+    {
+      "id": "u-value-wall",
+      "kind": "rule",
+      "query": "U-Wert Außenwand Neubau",
+      "answers": {
+        "AT-6": [
+          "oib-rl-6-2019#4.4.1"
+        ],
+        "AT-9": [
+          "oib-rl-6-2025#4.5.1"
+        ]
+      }
+    },
+    {
+      "id": "summer-heat",
+      "kind": "rule",
+      "query": "Überhitzung im Sommer Wohnung Nachweis",
+      "answers": {
+        "AT-6": [
+          "oib-rl-6-2019#4.9.1"
+        ],
+        "AT-9": [
+          "oib-rl-6-2025#4.7.1"
+        ]
+      }
+    },
+    {
+      "id": "escape-length-english",
+      "kind": "rule",
+      "query": "maximum escape route length in a residential building",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2019#5.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-2023#5.1.1"
+        ]
+      }
+    },
+    {
+      "id": "notes-escape-length",
+      "kind": "notes",
+      "query": "Was sagen die Erläuterungen zur Fluchtweglänge?",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-erlaeuterungen-2019#5.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-erlaeuterungen-2023#5.1.1"
+        ]
+      }
+    },
+    {
+      "id": "notes-guard",
+      "kind": "notes",
+      "query": "Erläuternde Bemerkungen Absturzsicherung Höhe",
+      "answers": {
+        "AT-6": [
+          "oib-rl-4-erlaeuterungen-2019#4.2.1",
+          "oib-rl-4-erlaeuterungen-2019#4.2"
+        ],
+        "AT-9": [
+          "oib-rl-4-erlaeuterungen-2023#4.2.1",
+          "oib-rl-4-erlaeuterungen-2023#4.2"
+        ]
+      }
+    },
+    {
+      "id": "notes-climbing",
+      "kind": "notes",
+      "query": "Erläuterungen OIB-Richtlinie 4 Hochklettern Absturzsicherung",
+      "answers": {
+        "AT-6": [
+          "oib-rl-4-erlaeuterungen-2019#4.2.3"
+        ],
+        "AT-9": [
+          "oib-rl-4-erlaeuterungen-2023#4.2.3"
+        ]
+      }
+    },
+    {
+      "id": "notes-room-height",
+      "kind": "notes",
+      "query": "Begründung der Raumhöhe in den Erläuterungen zur OIB-Richtlinie 3",
+      "answers": {
+        "AT-6": [
+          "oib-rl-3-erlaeuterungen-2019#11.2.2"
+        ],
+        "AT-9": [
+          "oib-rl-3-erlaeuterungen-2023#11.2.2"
+        ]
+      }
+    },
+    {
+      "id": "notes-impact-sound",
+      "kind": "notes",
+      "query": "Erläuterungen Trittschallschutz",
+      "answers": {
+        "AT-6": [
+          "oib-rl-5-erlaeuterungen-2019#2.5"
+        ],
+        "AT-9": [
+          "oib-rl-5-erlaeuterungen-2023#2.5"
+        ]
+      }
+    },
+    {
+      "id": "what-is-gk4",
+      "kind": "definition",
+      "query": "Was ist die Gebäudeklasse 4?",
+      "answers": {
+        "AT-6": [
+          "oib-begriffsbestimmungen-2019#-Richtlinien › Begriffsbestimmungen",
+          "oib-begriffsbestimmungen-2023#Begriffsbestimmungen › Gebäude der Gebäudeklasse 4 (GK4)",
+          "oib-begriffsbestimmungen-2025#Begriffsbestimmungen › Gebäude der Gebäudeklasse 4 (GK4)"
+        ],
+        "AT-9": [
+          "oib-begriffsbestimmungen-2019#-Richtlinien › Begriffsbestimmungen",
+          "oib-begriffsbestimmungen-2023#Begriffsbestimmungen › Gebäude der Gebäudeklasse 4 (GK4)",
+          "oib-begriffsbestimmungen-2025#Begriffsbestimmungen › Gebäude der Gebäudeklasse 4 (GK4)"
+        ]
+      }
+    },
+    {
+      "id": "what-is-escape-level",
+      "kind": "definition",
+      "query": "Wie ist das Fluchtniveau definiert?",
+      "answers": {
+        "AT-6": [
+          "oib-begriffsbestimmungen-2019#-Richtlinien › Begriffsbestimmungen",
+          "oib-begriffsbestimmungen-2023#Begriffsbestimmungen › Fluchtniveau",
+          "oib-begriffsbestimmungen-2025#Begriffsbestimmungen › Fluchtniveau"
+        ],
+        "AT-9": [
+          "oib-begriffsbestimmungen-2019#-Richtlinien › Begriffsbestimmungen",
+          "oib-begriffsbestimmungen-2023#Begriffsbestimmungen › Fluchtniveau",
+          "oib-begriffsbestimmungen-2025#Begriffsbestimmungen › Fluchtniveau"
+        ]
+      }
+    },
+    {
+      "id": "what-is-habitable-room",
+      "kind": "definition",
+      "query": "Was gilt als Aufenthaltsraum?",
+      "answers": {
+        "AT-6": [
+          "oib-begriffsbestimmungen-2019#-Richtlinien › Begriffsbestimmungen",
+          "oib-begriffsbestimmungen-2023#Begriffsbestimmungen › Aufenthaltsraum",
+          "oib-begriffsbestimmungen-2025#Begriffsbestimmungen › Aufenthaltsraum"
+        ],
+        "AT-9": [
+          "oib-begriffsbestimmungen-2019#-Richtlinien › Begriffsbestimmungen",
+          "oib-begriffsbestimmungen-2023#Begriffsbestimmungen › Aufenthaltsraum",
+          "oib-begriffsbestimmungen-2025#Begriffsbestimmungen › Aufenthaltsraum"
+        ]
+      }
+    },
+    {
+      "id": "what-is-secondary-stair",
+      "kind": "definition",
+      "query": "Was zählt als Nebentreppe?",
+      "answers": {
+        "AT-6": [
+          "oib-begriffsbestimmungen-2019#-Richtlinien › Begriffsbestimmungen",
+          "oib-begriffsbestimmungen-2023#Begriffsbestimmungen › Nebengang bzw. Nebentreppe",
+          "oib-begriffsbestimmungen-2025#Begriffsbestimmungen › Nebengang bzw. Nebentreppe"
+        ],
+        "AT-9": [
+          "oib-begriffsbestimmungen-2019#-Richtlinien › Begriffsbestimmungen",
+          "oib-begriffsbestimmungen-2023#Begriffsbestimmungen › Nebengang bzw. Nebentreppe",
+          "oib-begriffsbestimmungen-2025#Begriffsbestimmungen › Nebengang bzw. Nebentreppe"
+        ]
+      }
+    },
+    {
+      "id": "why-40-m",
+      "kind": "reason",
+      "query": "Warum sind beim Fluchtweg gerade 40 m erlaubt?",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-erlaeuterungen-2019#5.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-erlaeuterungen-2023#5.1.1"
+        ]
+      }
+    },
+    {
+      "id": "why-climbing",
+      "kind": "reason",
+      "query": "Beispiele für ein Geländer, das Kinder nicht hochklettern können",
+      "answers": {
+        "AT-6": [
+          "oib-rl-4-erlaeuterungen-2019#4.2.3",
+          "oib-rl-4-erlaeuterungen-2019#9"
+        ],
+        "AT-9": [
+          "oib-rl-4-erlaeuterungen-2023#4.2.3",
+          "oib-rl-4-erlaeuterungen-2023#9"
+        ]
+      }
+    },
+    {
+      "id": "why-room-height",
+      "kind": "reason",
+      "query": "Aus welchem Grund sind 2,50 m Raumhöhe vorgeschrieben?",
+      "answers": {
+        "AT-6": [
+          "oib-rl-3-erlaeuterungen-2019#11.2.2"
+        ],
+        "AT-9": [
+          "oib-rl-3-erlaeuterungen-2023#11.2.2"
+        ]
+      }
+    },
+    {
+      "id": "other-edition-escape",
+      "kind": "other_edition",
+      "query": "Fluchtweglänge OIB-Richtlinie 2 Ausgabe 2023",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2023#5.1.1"
+        ]
+      }
+    },
+    {
+      "id": "other-edition-guard",
+      "kind": "other_edition",
+      "query": "Geländerhöhe OIB-Richtlinie 4 Ausgabe 2019",
+      "answers": {
+        "AT-9": [
+          "oib-rl-4-2019#4.2.1"
+        ]
+      }
+    },
+    {
+      "id": "other-edition-notes",
+      "kind": "other_edition",
+      "query": "OIB-Richtlinie 2 Erläuterungen Ausgabe April 2019 Fluchtweg",
+      "answers": {
+        "AT-9": [
+          "oib-rl-2-erlaeuterungen-2019#5.1.1"
+        ]
+      }
+    },
+    {
+      "id": "project-escape-length",
+      "kind": "project",
+      "query": "Wie lang ist der Fluchtweg im 3. Obergeschoß in unserem Projekt?",
+      "answers": {
+        "AT-6": [
+          "Brandschutzkonzept.pdf#4.2"
+        ],
+        "AT-9": [
+          "Brandschutzkonzept.pdf#4.2"
+        ]
+      }
+    },
+    {
+      "id": "project-guard",
+      "kind": "project",
+      "query": "Welches Geländer ist für die Balkone geplant?",
+      "answers": {
+        "AT-6": [
+          "Baubeschreibung.pdf#6.3"
+        ],
+        "AT-9": [
+          "Baubeschreibung.pdf#6.3"
+        ]
+      }
+    },
+    {
+      "id": "project-wall",
+      "kind": "project",
+      "query": "Aufbau der Wohnungstrennwand",
+      "answers": {
+        "AT-6": [
+          "Bauteilkatalog.pdf#IW02"
+        ],
+        "AT-9": [
+          "Bauteilkatalog.pdf#IW02"
+        ]
+      }
+    },
+    {
+      "id": "project-u-value",
+      "kind": "project",
+      "query": "U-Wert der Außenwand laut Bauteilkatalog",
+      "answers": {
+        "AT-6": [
+          "Bauteilkatalog.pdf#AW01"
+        ],
+        "AT-9": [
+          "Bauteilkatalog.pdf#AW01"
+        ]
+      }
+    },
+    {
+      "id": "project-fire-class",
+      "kind": "project",
+      "query": "Welche Gebäudeklasse hat das Haus?",
+      "answers": {
+        "AT-6": [
+          "Brandschutzkonzept.pdf#2.1"
+        ],
+        "AT-9": [
+          "Brandschutzkonzept.pdf#2.1"
+        ]
+      }
+    },
+    {
+      "id": "project-room-height",
+      "kind": "project",
+      "query": "Raumhöhe der Wohnungen im Entwurf",
+      "answers": {
+        "AT-6": [
+          "Baubeschreibung.pdf#3.1"
+        ],
+        "AT-9": [
+          "Baubeschreibung.pdf#3.1"
+        ]
+      }
+    },
+    {
+      "id": "project-decision",
+      "kind": "project",
+      "query": "Was wurde in der Besprechung zur Tiefgarage beschlossen?",
+      "answers": {
+        "AT-6": [
+          "Besprechungsprotokoll 4.pdf#TOP 3"
+        ],
+        "AT-9": [
+          "Besprechungsprotokoll 4.pdf#TOP 3"
+        ]
+      }
+    },
+    {
+      "id": "project-ramp",
+      "kind": "project",
+      "query": "Rampe beim Haupteingang Neigung geplant",
+      "answers": {
+        "AT-6": [
+          "Baubeschreibung.pdf#5.2"
+        ],
+        "AT-9": [
+          "Baubeschreibung.pdf#5.2"
+        ]
+      }
+    },
+    {
+      "id": "change-rl2-against-2019",
+      "kind": "change",
+      "query": "Was hat sich in der OIB-Richtlinie 2 Ausgabe 2023 gegenüber 2019 geändert?",
+      "answers": {
+        "AT-6": [
+          "aenderungen_oib-rl_2_ausgabe_mai_2023.pdf#"
+        ],
+        "AT-9": [
+          "aenderungen_oib-rl_2_ausgabe_mai_2023.pdf#"
+        ]
+      }
+    },
+    {
+      "id": "change-rl2-may-april",
+      "kind": "change",
+      "query": "Änderungen OIB-Richtlinie 2 Ausgabe Mai 2023 gegenüber April 2019",
+      "answers": {
+        "AT-6": [
+          "aenderungen_oib-rl_2_ausgabe_mai_2023.pdf#"
+        ],
+        "AT-9": [
+          "aenderungen_oib-rl_2_ausgabe_mai_2023.pdf#"
+        ]
+      }
+    },
+    {
+      "id": "change-rl2-green-facades",
+      "kind": "change",
+      "query": "Was hat sich bei Fassadenbegrünungen in der OIB-RL 2 Ausgabe 2023 geändert?",
+      "answers": {
+        "AT-6": [
+          "aenderungen_oib-rl_2_ausgabe_mai_2023.pdf#"
+        ],
+        "AT-9": [
+          "aenderungen_oib-rl_2_ausgabe_mai_2023.pdf#"
+        ]
+      }
+    },
+    {
+      "id": "change-rl1-new",
+      "kind": "change",
+      "query": "Was ist neu in der OIB-Richtlinie 1 Ausgabe 2023?",
+      "answers": {
+        "AT-6": [
+          "aenderungen_oib-rl_1_ausgabe_mai_2023.pdf#"
+        ],
+        "AT-9": [
+          "aenderungen_oib-rl_1_ausgabe_mai_2023.pdf#"
+        ]
+      }
+    },
+    {
+      "id": "change-rl21-plants",
+      "kind": "change",
+      "query": "OIB-Richtlinie 2.1 Betriebsbauten: Änderungen der Ausgabe 2023",
+      "answers": {
+        "AT-6": [
+          "aenderungen_oib-rl_2.1_ausgabe_mai_2023.pdf#"
+        ],
+        "AT-9": [
+          "aenderungen_oib-rl_2.1_ausgabe_mai_2023.pdf#"
+        ]
+      }
+    },
+    {
+      "id": "change-rl22-garages",
+      "kind": "change",
+      "query": "Was hat sich beim Brandschutz für Garagen in der OIB-RL 2.2 2023 gegenüber 2019 geändert?",
+      "answers": {
+        "AT-6": [
+          "aenderungen_oib-rl_2.2_ausgabe_mai_2023.pdf#"
+        ],
+        "AT-9": [
+          "aenderungen_oib-rl_2.2_ausgabe_mai_2023.pdf#"
+        ]
+      }
+    },
+    {
+      "id": "change-rl23-high-rise",
+      "kind": "change",
+      "query": "Unterschiede der OIB-Richtlinie 2.3 zwischen 2019 und 2023",
+      "answers": {
+        "AT-6": [
+          "aenderungen_oib-rl_2.3_ausgabe_mai_2023.pdf#"
+        ],
+        "AT-9": [
+          "aenderungen_oib-rl_2.3_ausgabe_mai_2023.pdf#"
+        ]
+      }
+    },
+    {
+      "id": "change-rl3-novelties",
+      "kind": "change",
+      "query": "Neuerungen der OIB-Richtlinie 3 Ausgabe Mai 2023",
+      "answers": {
+        "AT-6": [
+          "aenderungen_oib-rl_3_ausgabe_mai_2023.pdf#"
+        ],
+        "AT-9": [
+          "aenderungen_oib-rl_3_ausgabe_mai_2023.pdf#"
+        ]
+      }
+    },
+    {
+      "id": "change-rl4-changed",
+      "kind": "change",
+      "query": "Was wurde in der OIB-Richtlinie 4 mit der Ausgabe 2023 geändert?",
+      "answers": {
+        "AT-6": [
+          "aenderungen_oib-rl_4_ausgabe_mai_2023.pdf#"
+        ],
+        "AT-9": [
+          "aenderungen_oib-rl_4_ausgabe_mai_2023.pdf#"
+        ]
+      }
+    },
+    {
+      "id": "change-rl4-english",
+      "kind": "change",
+      "query": "What changed in OIB guideline 4 between the 2019 and 2023 editions?",
+      "answers": {
+        "AT-6": [
+          "aenderungen_oib-rl_4_ausgabe_mai_2023.pdf#"
+        ],
+        "AT-9": [
+          "aenderungen_oib-rl_4_ausgabe_mai_2023.pdf#"
+        ]
+      }
+    },
+    {
+      "id": "change-rl5-against-previous",
+      "kind": "change",
+      "query": "Änderungen in der OIB-RL 5 gegenüber der vorherigen Ausgabe",
+      "answers": {
+        "AT-6": [
+          "aenderungen_oib-rl_5_ausgabe_mai_2023.pdf#"
+        ],
+        "AT-9": [
+          "aenderungen_oib-rl_5_ausgabe_mai_2023.pdf#"
+        ]
+      }
+    },
+    {
+      "id": "change-rl6-compared",
+      "kind": "change",
+      "query": "Was ist in der OIB-Richtlinie 6 2023 im Vergleich zur Ausgabe 2019 anders?",
+      "answers": {
+        "AT-6": [
+          "aenderungen_oib-rl_6_ausgabe_mai_2023.pdf#"
+        ],
+        "AT-9": [
+          "aenderungen_oib-rl_6_ausgabe_mai_2023.pdf#"
+        ]
+      }
+    },
+    {
+      "id": "change-definitions",
+      "kind": "change",
+      "query": "Welche Begriffsbestimmungen der OIB-Richtlinien wurden 2023 geändert?",
+      "answers": {
+        "AT-6": [
+          "aenderungen_oib-rl_begriffsbestimmungen_ausgabe_mai_2023.pdf#"
+        ],
+        "AT-9": [
+          "aenderungen_oib-rl_begriffsbestimmungen_ausgabe_mai_2023.pdf#"
+        ]
+      }
+    },
+    {
+      "id": "existing-building-fire",
+      "kind": "rule",
+      "query": "Brandschutz bei Änderungen an bestehenden Gebäuden",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2019#12"
+        ],
+        "AT-9": [
+          "oib-rl-2-2023#12"
+        ]
+      }
+    },
+    {
+      "id": "existing-building-access",
+      "kind": "rule",
+      "query": "Barrierefreiheit bei Änderungen an bestehenden Bauwerken",
+      "answers": {
+        "AT-6": [
+          "oib-rl-4-2019#9"
+        ],
+        "AT-9": [
+          "oib-rl-4-2023#9"
+        ]
+      }
+    },
+    {
+      "id": "existing-building-structure",
+      "kind": "rule",
+      "query": "Tragwerk bei Änderungen an bestehenden Bauwerken nach OIB-Richtlinie 1",
+      "answers": {
+        "AT-6": [
+          "oib-rl-1-2019#2.1.3"
+        ],
+        "AT-9": [
+          "oib-rl-1-2023#2.1.3"
+        ]
+      }
+    },
+    {
+      "id": "scope-gk4-words",
+      "kind": "rule",
+      "query": "Fluchtweglänge Gebäudeklasse 4",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2019#5.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-2023#5.1.1"
+        ]
+      }
+    },
+    {
+      "id": "scope-how-long",
+      "kind": "rule",
+      "query": "Wie lang darf ein Fluchtweg sein?",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2019#5.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-2023#5.1.1"
+        ]
+      }
+    },
+    {
+      "id": "scope-in-a-building",
+      "kind": "rule",
+      "query": "Wie lang darf ein Fluchtweg in einem Gebäude sein?",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2019#5.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-2023#5.1.1"
+        ]
+      }
+    },
+    {
+      "id": "scope-low-building",
+      "kind": "rule",
+      "query": "Fluchtweglänge GK 4",
+      "building": {
+        "escape_level_m": 10
+      },
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2019#5.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-2023#5.1.1"
+        ]
+      }
+    },
+    {
+      "id": "part-named-number",
+      "kind": "special_part",
+      "query": "Fluchtweglänge OIB-RL 2.3",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-3-2019#3.1.1",
+          "oib-rl-2-3-2019#4.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-3-2023#3.1.1",
+          "oib-rl-2-3-2023#4.1.1"
+        ]
+      }
+    },
+    {
+      "id": "part-named-height",
+      "kind": "special_part",
+      "query": "Fluchtweglänge bei einem Fluchtniveau über 22 m",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-3-2019#3.1.1",
+          "oib-rl-2-3-2019#4.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-3-2023#3.1.1",
+          "oib-rl-2-3-2023#4.1.1"
+        ]
+      }
+    },
+    {
+      "id": "part-named-highrise",
+      "kind": "special_part",
+      "query": "Fluchtweglänge Hochhaus",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-3-2019#3.1.1",
+          "oib-rl-2-3-2019#4.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-3-2023#3.1.1",
+          "oib-rl-2-3-2023#4.1.1"
+        ]
+      }
+    },
+    {
+      "id": "part-named-betriebsbau",
+      "kind": "special_part",
+      "query": "Gehweglänge Fluchtweg Betriebsbau",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-1-2019#3.6.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-1-2023#3.6.1"
+        ]
+      }
+    },
+    {
+      "id": "part-high-building",
+      "kind": "special_part",
+      "query": "Fluchtweglänge",
+      "building": {
+        "escape_level_m": 30
+      },
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-3-2019#3.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-3-2023#3.1.1"
+        ]
+      }
+    }
+  ],
+  "project_documents": [
+    {
+      "file_name": "Brandschutzkonzept.pdf",
+      "document_type": "fire_safety_concept",
+      "passages": [
+        {
+          "place": "1.1",
+          "title": "Auftrag",
+          "text": "Das Brandschutzkonzept beschreibt den Neubau eines Wohnhauses mit 24 Wohnungen und einer Tiefgarage mit 22 Stellplätzen."
+        },
+        {
+          "place": "2.1",
+          "title": "Einstufung",
+          "text": "Das Gebäude hat vier oberirdische Geschoße, das Fluchtniveau liegt bei 9,40 m. Das Haus wird in die Gebäudeklasse 4 eingestuft."
+        },
+        {
+          "place": "3.1",
+          "title": "Brandabschnitte",
+          "text": "Das Wohnhaus bildet oberirdisch einen Brandabschnitt mit 890 m². Die Tiefgarage ist ein eigener Brandabschnitt mit 640 m²."
+        },
+        {
+          "place": "3.4",
+          "title": "Tragende Bauteile",
+          "text": "Die tragenden Wände und Stützen in den Geschoßen EG bis 2. OG werden in REI 60 aus Stahlbeton ausgeführt, im 3. OG in Brettsperrholz REI 60."
+        },
+        {
+          "place": "4.1",
+          "title": "Fluchtwege Erdgeschoß",
+          "text": "Aus den Wohnungen im Erdgeschoß führt der Fluchtweg direkt über die Terrassen ins Freie."
+        },
+        {
+          "place": "4.2",
+          "title": "Fluchtwege 3. Obergeschoß",
+          "text": "Im 3. Obergeschoß beträgt die längste Gehweglänge von der Wohnung Top 22 bis zum Stiegenhaus 31,5 m."
+        },
+        {
+          "place": "4.5",
+          "title": "Fluchtwege Tiefgarage",
+          "text": "In der Tiefgarage liegt der entfernteste Stellplatz 27 m vom Stiegenhaus mit Schleuse entfernt."
+        },
+        {
+          "place": "5.2",
+          "title": "Rauchwarnmelder",
+          "text": "In allen Schlafzimmern, Wohnküchen und Gängen der Wohnungen werden vernetzte Rauchwarnmelder montiert."
+        }
+      ]
+    },
+    {
+      "file_name": "Baubeschreibung.pdf",
+      "document_type": null,
+      "passages": [
+        {
+          "place": "1.2",
+          "title": "Lage",
+          "text": "Das Grundstück fällt um etwa 1,80 m nach Süden. Die Zufahrt liegt im Norden."
+        },
+        {
+          "place": "3.1",
+          "title": "Wohnungen",
+          "text": "Alle Wohnungen haben eine lichte Raumhöhe von 2,60 m, im Dachgeschoß 2,80 m."
+        },
+        {
+          "place": "4.4",
+          "title": "Stiegenhaus",
+          "text": "Die Hauptstiege ist 1,30 m breit, mit 17 Steigungen je Geschoß zu 17,2 cm und einem Auftritt von 28 cm."
+        },
+        {
+          "place": "5.2",
+          "title": "Haupteingang",
+          "text": "Der Haupteingang ist über eine Rampe mit 5 % Neigung und 1,40 m Breite erreichbar."
+        },
+        {
+          "place": "6.3",
+          "title": "Balkone",
+          "text": "Die Balkone erhalten ein verzinktes Stabgeländer mit 1,10 m Höhe und 11 cm Stababstand, RAL 7016 beschichtet."
+        },
+        {
+          "place": "7.1",
+          "title": "Fenster",
+          "text": "Holz-Alu-Fenster mit Dreifachverglasung, Uw 0,78 W/m²K. Die Wohnzimmer haben Hebeschiebetüren."
+        },
+        {
+          "place": "8.2",
+          "title": "Haustechnik",
+          "text": "Luftwärmepumpe auf dem Dach, Fußbodenheizung in allen Aufenthaltsräumen, Abluft in den Bädern."
+        }
+      ]
+    },
+    {
+      "file_name": "Bauteilkatalog.pdf",
+      "document_type": null,
+      "passages": [
+        {
+          "place": "AW01",
+          "title": "Außenwand",
+          "text": "AW01 Außenwand Stahlbeton 20 cm, Mineralwolle 20 cm, Putz. U-Wert 0,16 W/m²K, REI 90."
+        },
+        {
+          "place": "IW02",
+          "title": "Wohnungstrennwand",
+          "text": "IW02 Wohnungstrennwand: Stahlbeton 20 cm, Vorsatzschale 7,5 cm mit Mineralwolle. DnT,w 58 dB."
+        },
+        {
+          "place": "DE01",
+          "title": "Wohnungsdecke",
+          "text": "DE01 Geschoßdecke: Parkett 1,5 cm, Estrich 7 cm, Trittschalldämmung 3 cm, Stahlbeton 22 cm. LnT,w 41 dB."
+        },
+        {
+          "place": "DA01",
+          "title": "Flachdach",
+          "text": "DA01 Flachdach extensiv begrünt, Gefälledämmung 24 bis 32 cm, U-Wert 0,12 W/m²K."
+        }
+      ]
+    },
+    {
+      "file_name": "Besprechungsprotokoll 4.pdf",
+      "document_type": null,
+      "passages": [
+        {
+          "place": "TOP 1",
+          "title": "Termine",
+          "text": "Die Einreichung ist für Mitte März geplant. Das Vermessungsbüro liefert den Höhenplan bis Ende Jänner."
+        },
+        {
+          "place": "TOP 2",
+          "title": "Fassade",
+          "text": "Die Bauherrschaft wünscht eine hinterlüftete Holzfassade im Dachgeschoß. Der Brandschutzplaner prüft das."
+        },
+        {
+          "place": "TOP 3",
+          "title": "Tiefgarage",
+          "text": "Beschluss: Die Tiefgarage wird um zwei Stellplätze verkleinert, dafür entsteht ein Fahrradraum mit 60 m²."
+        },
+        {
+          "place": "TOP 5",
+          "title": "Balkone",
+          "text": "Die Geländer werden als Stabgeländer ausgeführt, Glas entfällt aus Kostengründen."
+        }
+      ]
+    }
+  ]
+}

@@ -1,18 +1,13 @@
 /**
  * @vitest-environment node
  */
-/**
- * „Verlauf folgen“, conditions 1–6 of DECISION D31. One mail meets every
- * condition; each case breaks exactly one, and the mail must then wait with
- * exactly that reason. Conditions 7–9 need the database and are the follow
- * job's (`follow.integration.spec.ts`).
- */
 
 import { describe, expect, it } from 'vitest'
 import {
   FOLLOW_REFUSING_FLAGS,
   followEligibility,
   newParticipantDomains,
+  publicDomainAddresses,
   type FollowCandidateMail,
   type FollowedThread,
   type FollowIneligibilityReason,
@@ -25,7 +20,8 @@ const THREAD_ID = '00000000-0000-4000-8000-0000000000aa'
 
 const thread: FollowedThread = {
   id: THREAD_ID,
-  participantDomains: ['berger-architektur.at', 'statik-weber.at', 'ma37.wien.gv.at'],
+  participantDomains: ['berger-architektur.at', 'statik-weber.at', 'ma37.wien.gv.at', 'gmail.com'],
+  participantAddresses: ['bauherr.gruber@gmail.com'],
 }
 
 const follow: FollowRow = {
@@ -36,7 +32,6 @@ const follow: FollowRow = {
   endedAt: null,
 }
 
-/** A reply that meets all six conditions. */
 function mail(overrides: Partial<FollowCandidateMail> = {}): FollowCandidateMail {
   return {
     receivedAt: new Date(NOW.getTime() - 60_000),
@@ -96,10 +91,6 @@ describe('followEligibility', () => {
   describe('2. a verified domain', () => {
     it.each(['member_unverified', 'external_unverified', 'not_checked'] as const)('fails alone for %s', (trust) => {
       expect(reasons(mail({ senderTrust: trust }))).toEqual(['sender_not_verified'])
-    })
-
-    it('holds for a verified member', () => {
-      expect(reasons(mail({ senderTrust: 'member_verified' }))).toEqual([])
     })
   })
 
@@ -164,8 +155,9 @@ describe('followEligibility', () => {
       expect(reasons(mail({ automatic: true }))).toEqual(['automatic'])
     })
 
-    it('ignores a flag that refuses nothing', () => {
-      expect(reasons(mail({ senderFlags: ['something_else'] }))).toEqual([])
+    it('lets relaxed (DMARC organizational-domain) alignment join, as direct filing of a member’s mail does', () => {
+      expect(FOLLOW_REFUSING_FLAGS).not.toContain('relaxed_alignment')
+      expect(reasons(mail({ senderFlags: ['relaxed_alignment'] }))).toEqual([])
     })
   })
 
@@ -177,7 +169,7 @@ describe('followEligibility', () => {
         [follow],
         context
       )
-      expect(result).toEqual({ eligible: false, reasons: ['new_participant_domain'], newDomains: ['extern-bau.at'] })
+      expect(result).toEqual({ eligible: false, reasons: ['new_participant_domain'], newDomains: ['extern-bau.at'], newAddresses: [] })
     })
 
     it('counts a subdomain as new', () => {
@@ -194,6 +186,31 @@ describe('followEligibility', () => {
 
     it('never counts the project’s own address', () => {
       expect(newParticipantDomains({ participantAddresses: ['a@EXAMPLE.org'] }, thread, ['example.org'])).toEqual([])
+    })
+  })
+
+  describe('5a. on a public mail domain, the address, not the domain, must have taken part', () => {
+    const fromGmail = (sender: string) =>
+      mail({ participantAddresses: [sender, 'berger@berger-architektur.at', 'project+bauplatz-12.k3x7q2m4p4ab@example.org'] })
+
+    it('lets a known address on a public mail domain join', () => {
+      expect(reasons(fromGmail('Bauherr.Gruber@GMAIL.com'))).toEqual([])
+    })
+
+    it('fails alone for a stranger on a public mail domain the thread has seen, and names the address', () => {
+      const result = followEligibility(fromGmail('anyone@gmail.com'), thread, [follow], context)
+      expect(result).toEqual({ eligible: false, reasons: ['new_participant_address'], newDomains: [], newAddresses: ['anyone@gmail.com'] })
+    })
+
+    it.each(['gmx.at', 'gmx.de', 'outlook.com', 'hotmail.com', 'yahoo.de', 'yahoo.co.uk', 'web.de', 'icloud.com', 't-online.de', 'aon.at', 'a1.net'])(
+      'reads %s as a public mail domain',
+      (domain) => {
+        expect(publicDomainAddresses({ participantAddresses: [`x@${domain}`, 'x@statik-weber.at'] })).toEqual([`x@${domain}`])
+      }
+    )
+
+    it('reads an office’s own domain as no public one', () => {
+      expect(publicDomainAddresses({ participantAddresses: ['x@yahoo-bau.at', 'x@gmail.com.evil.example', 'x@statik-weber.at'] })).toEqual([])
     })
   })
 

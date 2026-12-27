@@ -1,0 +1,14 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    When your connected assistant lists a project's files, each file and folder
+    overview now says whether it lies in the project or in the Bürobibliothek.
+    Moving a single file to the Papierkorb now asks you first, as moving a
+    folder there already did.
+fixes:
+  - >
+    When your connected assistant searches with a place or a kind of search
+    that does not exist, it is now told the allowed choices instead of getting
+    what looked like an empty result.

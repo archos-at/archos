@@ -1,0 +1,107 @@
+{
+ "engine": "e3-notice",
+ "reports": [
+  {
+   "pair": "g01-dimension",
+   "engine": "e3-notice",
+   "pages": [
+    {
+     "page": 1,
+     "state": "not_run",
+     "reason": "outcome not recorded",
+     "seconds": null
+    }
+   ],
+   "places": [],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": 0.0,
+   "notes": []
+  },
+  {
+   "pair": "g02-fire-rating",
+   "engine": "e3-notice",
+   "pages": [
+    {
+     "page": 1,
+     "state": "not_run",
+     "reason": "outcome not recorded",
+     "seconds": null
+    }
+   ],
+   "places": [],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": 0.0,
+   "notes": []
+  },
+  {
+   "pair": "g03-level",
+   "engine": "e3-notice",
+   "pages": [
+    {
+     "page": 1,
+     "state": "not_run",
+     "reason": "outcome not recorded",
+     "seconds": null
+    }
+   ],
+   "places": [],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": 0.0,
+   "notes": []
+  },
+  {
+   "pair": "g04-wall-moved",
+   "engine": "e3-notice",
+   "pages": [
+    {
+     "page": 1,
+     "state": "not_run",
+     "reason": "outcome not recorded",
+     "seconds": null
+    }
+   ],
+   "places": [],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": 0.0,
+   "notes": []
+  },
+  {
+   "pair": "n03-shifted",
+   "engine": "e3-notice",
+   "pages": [
+    {
+     "page": 1,
+     "state": "not_run",
+     "reason": "outcome not recorded",
+     "seconds": null
+    }
+   ],
+   "places": [],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": 0.0,
+   "notes": []
+  },
+  {
+   "pair": "r01-generator-index-b-to-c",
+   "engine": "e3-notice",
+   "pages": [
+    {
+     "page": 1,
+     "state": "not_run",
+     "reason": "outcome not recorded",
+     "seconds": null
+    }
+   ],
+   "places": [],
+   "answers_marks": false,
+   "verdicts": {},
+   "cost_usd": 0.0,
+   "notes": []
+  }
+ ]
+}

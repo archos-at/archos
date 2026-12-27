@@ -1,33 +1,12 @@
-// @disk-inputs: deploy/Dockerfile, next.config.ts, bff/api/legacy-routes.ts, bff/images/avatar-hosts.ts, bff/images/optimizable.ts, shared/config/request-body-limit.ts
+// @vitest-environment node
+// @disk-inputs: bff/html-views/routes.ts, bff/images/avatar-hosts.ts, bff/images/optimizable.ts, deploy/Dockerfile, next.config.ts, shared/config/request-body-limit.ts
 import { describe, expect, it } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
-
-/**
- * `next.config.ts` runs at server start in the PRODUCTION image, where almost
- * none of `src/` exists — only the files `deploy/Dockerfile` copies in
- * explicitly. A relative import the Dockerfile does not copy is a
- * MODULE_NOT_FOUND CrashLoopBackOff in production that no local check sees:
- * update 67 (avatar-hosts.ts) and update 83 (optimizable.ts) both shipped
- * exactly that. This spec is the guard those two incidents did not have: every
- * relative import of `next.config.ts` must appear as a COPY destination in
- * `deploy/Dockerfile`.
- *
- * Only DIRECT imports are checked — the imported modules carry a header
- * obligating them to stay import-free, and this spec fails on `next.config.ts`
- * if that obligation is ever dropped there.
- */
+import { DockerfileParser } from 'dockerfile-ast'
+import { importsOf, parseSource } from '@/test-utils/source-ast'
 
 const UI_ROOT = path.resolve(__dirname, '../..')
-
-function relativeImportsOf(configSource: string): string[] {
-  const imports: string[] = []
-  const pattern = /from\s+['"](\.[^'"]+)['"]/g
-  for (const match of configSource.matchAll(pattern)) {
-    imports.push(match[1])
-  }
-  return imports
-}
 
 function resolveImport(specifier: string): string {
   for (const ext of ['.ts', '.tsx', '.js', '.mjs']) {
@@ -38,22 +17,25 @@ function resolveImport(specifier: string): string {
 }
 
 describe('next.config.ts runtime image copies', () => {
-  const configSource = readFileSync(path.join(UI_ROOT, 'next.config.ts'), 'utf8')
-  const dockerfile = readFileSync(path.join(UI_ROOT, 'deploy', 'Dockerfile'), 'utf8')
-  const imports = relativeImportsOf(configSource)
+  const imports = importsOf(parseSource('next.config.ts', UI_ROOT))
+    .map((edge) => edge.specifier)
+    .filter((specifier) => specifier.startsWith('.'))
+  const destinations = DockerfileParser.parse(readFileSync(path.join(UI_ROOT, 'deploy', 'Dockerfile'), 'utf8'))
+    .getInstructions()
+    .filter((instruction) => instruction.getKeyword() === 'COPY')
+    .map((instruction) => instruction.getArguments().at(-1)?.getValue())
 
-  it('has at least one relative import (guard against a silently empty regex)', () => {
+  it('has at least one relative import (guard against a silently empty parse)', () => {
     expect(imports.length).toBeGreaterThan(0)
   })
 
   it.each(imports.map((specifier) => [specifier, resolveImport(specifier)] as const))(
     'copies %s into the production image',
     (_specifier, file) => {
-      const copyPattern = new RegExp(`^COPY .* ${file.replace(/[/.]/g, (c) => `\\${c}`)}$`, 'm')
       expect(
-        copyPattern.test(dockerfile),
+        destinations,
         `deploy/Dockerfile must COPY ${file} — next.config.ts imports it at server start`,
-      ).toBe(true)
+      ).toContain(file)
     },
   )
 })

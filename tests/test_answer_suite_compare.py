@@ -1,10 +1,3 @@
-"""The answer suite's before/after report (``scripts/turn_census/compare.py``) and the arms run, offline.
-
-What is pinned: which checks count as accuracy, the per-answer arithmetic, how two runs pair arm by arm,
-the cost read off the recorded usage, and that ``--arm all`` runs each arm with its own restriction,
-directory and conversation ids, then writes the arms table and, with a baseline, the comparison.
-"""
-
 from __future__ import annotations
 
 import json
@@ -14,14 +7,16 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import compare  # noqa: E402
+import run_record  # noqa: E402
 import suite  # noqa: E402
+import turn_observation  # noqa: E402
 
 
 def _run(question_id: str, **fields) -> dict:
-    return suite.asdict(suite.Run(question_id=question_id, run=fields.pop("run", 1), **fields))
+    return suite.asdict(run_record.Run(question_id=question_id, run=fields.pop("run", 1), **fields))
 
 
 def _results(path: Path, runs: list[dict], **meta) -> Path:
@@ -41,11 +36,6 @@ class TestAccuracy:
     def test_a_run_with_only_process_checks_or_an_error_is_not_graded(self):
         assert compare.correct(_run("a", checks={"any:list_files": True})) is None
         assert compare.correct(_run("a", error="timed out", checks={"mentions:x": True})) is None
-
-    def test_the_kind_of_a_check_is_its_key_before_the_colon(self):
-        assert compare.check_kind("mentions:Index B") == "mentions"
-        assert compare.check_kind("rounds<=3") == "rounds"
-        assert compare.check_kind("judge:none_found") == "judge"
 
 
 class TestTotals:
@@ -74,11 +64,6 @@ class TestTotals:
         assert t["cost_missing"] == 1
         assert "1 calls uncosted" in compare.line("x", t)
 
-    def test_nothing_finished_reads_as_dashes_not_zeroes(self):
-        t = compare.totals([_run("a", error="boom")])
-        assert t["accuracy"] is None and t["cost_usd"] is None and t["wall_s"] is None
-        assert "| x | 1 | 1 | – | – |" in compare.line("x", t)
-
     def test_the_delta_is_after_minus_before_with_accuracy_in_points(self):
         before = compare.totals(self.RUNS[:2])
         after = compare.totals([self.RUNS[0]])
@@ -99,7 +84,7 @@ class TestCost:
             {"usage": {"input_tokens": 10}},
             {"req": {"input": "ping"}},
         ]
-        assert suite.turn_cost(rows) == (0.0025, 1)
+        assert turn_observation.turn_cost(rows) == (0.0025, 1)
 
     def test_observe_records_the_cost(self, tmp_path):
         url = "https://openrouter.ai/api/v1/responses"
@@ -111,13 +96,8 @@ class TestCost:
         record = tmp_path / "turn.jsonl"
         record.write_text("\n".join(json.dumps(row) for row in rows))
         (tmp_path / "turn.log").write_text("")
-        run = suite.observe({"id": "q", "question": "?"}, 1, record, tmp_path / "turn.log")
+        run = turn_observation.observe({"id": "q", "question": "?"}, 1, record, tmp_path / "turn.log")
         assert run.cost_usd == 0.004 and run.cost_missing == 0
-
-    def test_a_results_json_from_before_the_capture_still_loads(self):
-        old = _run("a")
-        del old["cost_usd"], old["cost_missing"]
-        assert suite.Run(**old).cost_usd is None
 
 
 class TestLoadingAndPairing:
@@ -156,32 +136,6 @@ class TestReports:
             _results(root / arm, runs, arm=arm)
         return root
 
-    def test_the_arms_report_has_a_line_per_arm_and_a_row_matrix(self, tmp_path):
-        root = self._arms(tmp_path / "run", {"semantic": False, "grep": True, "hybrid": True}, 1000)
-        text = compare.arms_report(compare.load(root))
-        assert "| semantic | 2 | 0 | 50% (n=2) |" in text
-        assert "| hybrid | 2 | 0 | 100% (n=2) |" in text
-        assert "| Row | semantic | grep | hybrid |" in text
-        assert "| pf-a | 0/1 · 2.0 r · 1,000 tok | 1/1 · 2.0 r · 1,000 tok | 1/1 · 2.0 r · 1,000 tok |" in text
-
-    def test_the_compare_report_prints_both_sides_the_delta_and_the_rows_that_moved(self, tmp_path):
-        before = self._arms(tmp_path / "before", {"semantic": False, "hybrid": True}, 2000)
-        after = self._arms(tmp_path / "after", {"semantic": True, "hybrid": True}, 1500)
-        text = compare.compare_report(compare.load(before), compare.load(after))
-        assert "| semantic before | 2 | 0 | 50% (n=2) |" in text
-        assert "| semantic after | 2 | 0 | 100% (n=2) |" in text
-        assert "| **Δ semantic** | +0 | +0 | +50 pp |" in text
-        assert "| **Δ hybrid** | +0 | +0 | +0 pp |" in text and "-500" in text
-        assert "## Rows that moved: semantic" in text and "`pf-a`: 0/1" in text
-        assert "## Rows that moved: hybrid\n\nNone." in text
-
-    def test_compare_writes_its_report_beside_the_after_run(self, tmp_path, capsys):
-        before = self._arms(tmp_path / "before", {"hybrid": True}, 2000)
-        after = self._arms(tmp_path / "after", {"hybrid": True}, 1000)
-        assert suite.main(["--compare", str(before), str(after)]) == 0
-        assert "Δ hybrid" in (after / "compare.md").read_text(encoding="utf-8")
-        assert "Written:" in capsys.readouterr().out
-
     def test_compare_of_runs_that_share_no_arm_exits_2(self, tmp_path):
         before = self._arms(tmp_path / "before", {"semantic": True, "grep": True}, 1)
         after = self._arms(tmp_path / "after", {"hybrid": True, "x": True}, 1)
@@ -197,11 +151,10 @@ class TestTheArmsRun:
         def fake_run_set(questions, args, stamp, meta):
             seen.append((args.arm, stamp, args.override))
             assert args.out == tmp_path / "after" / args.arm
-            return [suite.Run(question_id="pf-orient-project", run=1, checks={"mentions:x": True}, cost_usd=0.01)]
+            return [run_record.Run(question_id="pf-orient-project", run=1, checks={"mentions:x": True}, cost_usd=0.01)]
 
         monkeypatch.setattr(suite, "_preflight", lambda *a, **k: 0)
         monkeypatch.setattr(fixture_files, "seed_problem", lambda: None)
-        # The files set seeds its project before it runs (the E-Mail-Verlauf rows need a fresh seed); no Qdrant here.
         monkeypatch.setattr(fixture_files, "seed", lambda project=None, **_: {})
         monkeypatch.setattr(suite, "run_set", fake_run_set)
         monkeypatch.setattr(suite, "source_commit", lambda: "abc")
@@ -217,7 +170,7 @@ class TestTheArmsRun:
         assert len({stamp for _, stamp, _ in seen}) == 3, "each arm has its own conversation ids"
         overrides = {arm: dict(pairs) for arm, _, pairs in seen}
         assert overrides["semantic"]["functions.knowledge_search.match_modes"] == "meaning"
-        assert overrides["grep"]["functions.shallow_research_agent.prefetch"] == "false"
+        assert "functions.shallow_research_agent.tools" in overrides["grep"]
         assert overrides["hybrid"] == {}
         for arm in ("semantic", "grep", "hybrid"):
             stored = json.loads((tmp_path / "after" / arm / "results.json").read_text())

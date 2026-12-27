@@ -1,8 +1,3 @@
-/**
- * What ingestion read a document to be and what the project's documents say
- * about each other (`lib/documents/dossier.ts`, `lib/documents/findings.ts`).
- * The vocabulary labels are keyed by the contract's English keys.
- */
 export const dossier = {
   documentTypes: {
     submission_drawing: 'Submission drawing',
@@ -62,6 +57,7 @@ export const dossier = {
     parking_spaces: 'Parking spaces',
     use: 'Use',
     construction_method: 'Construction method',
+    escape_level: 'Escape level',
     escape_route_length: 'Escape route length',
     room_height: 'Room height',
     energy_class: 'Energy class',
@@ -74,6 +70,7 @@ export const dossier = {
     document: 'Documents',
   },
   coverageReasons: {
+    unreadable: 'page could not be opened',
     render_cap: 'page limit',
     vision_failed: 'image analysis failed',
     transcription_failed: 'text recognition failed',
@@ -111,6 +108,45 @@ export const dossier = {
     profile: 'Project profile',
     federalState: 'Federal state',
     buildingClassValue: 'BC {value}',
+  },
+  sheets: {
+    title: 'Sheet index',
+    hint: 'What {productName} recognised on each sheet. Number, index and scale are read from the title block; empty where nothing was printed there.',
+    count: '{count, plural, one {1 sheet} other {# sheets}}',
+    page: 'p. {page}',
+    index: 'Index {index}',
+    laterIndex: 'Index {index} is in {name}',
+    more: 'More sheets than shown here. Ask {productName} for the full index.',
+    noNumber: 'No drawing number',
+    views: {
+      floor_plan: 'Floor plan',
+      section: 'Section',
+      elevation: 'Elevation',
+      site_plan: 'Site plan',
+      detail: 'Detail',
+    },
+    storeys: {
+      basement: 'Basement',
+      lower_ground: 'Lower ground floor',
+      lower: 'Basement level {n}',
+      ground: 'Ground floor',
+      upper: 'Upper floor',
+      upperNumbered: {
+        one: '{n}st floor',
+        two: '{n}nd floor',
+        few: '{n}rd floor',
+        other: '{n}th floor',
+      },
+      mezzanine: 'Mezzanine',
+      attic: 'Attic',
+    },
+    kinds: {
+      drawing: 'Drawing',
+      text: 'Text',
+      table: 'Table',
+      photo: 'Photo',
+      form: 'Form',
+    },
   },
   documentTypeCounts: {
     submission_drawing: '{count, plural, one {# submission drawing} other {# submission drawings}}',

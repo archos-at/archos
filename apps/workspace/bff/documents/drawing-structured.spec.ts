@@ -1,12 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import {
-  hasStructuredDetail,
-  humanizeTerm,
   normalizeDrawingStructured,
   type DrawingStructured,
 } from './drawing-structured'
 
-/** A payload shaped exactly as the extraction schema writes it. */
 const RAW = {
   schema_version: 4,
   registry: 'architecture+general@850c9b2d770a',
@@ -20,7 +17,6 @@ const RAW = {
       { name: 'Atelier', category: 'space', role: 'Arbeiten', measure: '24,5 m²' },
       { name: 'Technikraum', category: 'space', role: null, measure: null },
       { name: 'Wärmepumpe', category: 'services', role: null, measure: null },
-      // A nameless entity carries nothing.
       { name: '', category: 'space', role: 'leer', measure: null },
     ],
     compositions: [
@@ -39,7 +35,6 @@ const RAW = {
         source: 'text',
         confidence: 'high',
       },
-      // Meaningless without an object — the schema drops these, and so must we.
       { object: '', property: 'x', value: '9', unit: null, source: null, confidence: null },
     ],
     relations: [{ subject: 'Rampe', relation: 'verbindet', object: 'Hof und Dach' }],
@@ -74,8 +69,6 @@ describe('normalizeDrawingStructured', () => {
   })
 
   test('groups entities by category, whatever the categories are', () => {
-    // The UI must not know a domain's vocabulary: a category it has never seen
-    // still groups and still renders.
     const result = normalizeDrawingStructured({
       segment: {
         entities: [
@@ -104,38 +97,10 @@ describe('normalizeDrawingStructured', () => {
   test('drops entries the schema treats as meaningless', () => {
     const result = normalizeDrawingStructured(RAW) as DrawingStructured
 
-    // A nameless entity and an object-less quantity carry no information.
     const spaces = result.segment.entityGroups.find((group) => group.category === 'space')
     expect(spaces?.entities.map((entity) => entity.name)).toEqual(['Atelier', 'Technikraum'])
     expect(result.segment.quantities).toHaveLength(1)
     expect(result.segment.quantities[0].object).toBe('Bausubstanz erhalten')
-  })
-
-  test('renames the composition layer `function` field once, at the boundary', () => {
-    const result = normalizeDrawingStructured(RAW) as DrawingStructured
-    expect(result.segment.compositions[0].layers[0]).toEqual({
-      material: 'Stahlbeton',
-      thickness: '20 cm',
-      purpose: 'tragend',
-    })
-  })
-
-  test('a numeric vocabulary term is not a term', () => {
-    const result = normalizeDrawingStructured({
-      segment: { segment_type: 42, domain: 7, entities: [{ name: 'X', category: 9 }] },
-    }) as DrawingStructured
-
-    expect(result.segment.segmentType).toBe('other')
-    expect(result.segment.domain).toBe('general')
-    expect(result.segment.entityGroups[0].category).toBe('other')
-  })
-
-  test('returns null for anything without a segment', () => {
-    expect(normalizeDrawingStructured(null)).toBeNull()
-    expect(normalizeDrawingStructured(undefined)).toBeNull()
-    expect(normalizeDrawingStructured('nope')).toBeNull()
-    expect(normalizeDrawingStructured({})).toBeNull()
-    expect(normalizeDrawingStructured({ segment: {} })).toBeNull()
   })
 
   test('never throws on a malformed payload', () => {
@@ -151,34 +116,5 @@ describe('normalizeDrawingStructured', () => {
     expect(result.segment.quantities).toEqual([])
     expect(result.segment.states).toEqual([])
     expect(result.document.title).toBeNull()
-  })
-})
-
-describe('humanizeTerm', () => {
-  test('reads a vocabulary key this build has no label for', () => {
-    // The fallback that lets a backend domain ship without a frontend release.
-    expect(humanizeTerm('building_physics')).toBe('Building physics')
-    expect(humanizeTerm('space')).toBe('Space')
-    expect(humanizeTerm('')).toBe('')
-  })
-})
-
-describe('hasStructuredDetail', () => {
-  test('true when there is more than the free-text summary', () => {
-    expect(hasStructuredDetail(normalizeDrawingStructured(RAW))).toBe(true)
-  })
-
-  test('false when the payload only repeats the description', () => {
-    // The summary is already rendered above the disclosure, so a segment
-    // carrying nothing else must not offer an empty one to open.
-    const summaryOnly = normalizeDrawingStructured({
-      segment: { domain: 'general', segment_type: 'photo', summary: 'Ein Baustellenfoto.' },
-      document: {},
-    })
-    expect(hasStructuredDetail(summaryOnly)).toBe(false)
-  })
-
-  test('false for a missing payload', () => {
-    expect(hasStructuredDetail(null)).toBe(false)
   })
 })

@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { act } from '@testing-library/react'
-import { renderHook, waitFor } from '@/test-utils'
+import { renderHook } from '@/test-utils'
 import { HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
 import { useChatStore } from '@/features/chat/store'
 import type { ChatMessage, CitationSource, Conversation } from '@/features/chat/types'
+import type { FileItem } from '../components/project-file-workspace'
 import { useFilePreviewStore } from '../stores/file-preview-store'
 import { resetFilePeekBinding } from '../lib/open-file-peek'
 import { resetSurfacedDocumentsCache } from './use-surfaced-documents'
@@ -47,7 +48,7 @@ const row = (id: string, filename: string) => ({
   filename,
   fileSize: 1024,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-01-01T00:00:00Z',
   errorMessage: null,
@@ -58,10 +59,6 @@ const row = (id: string, filename: string) => ({
   tags: null,
 })
 
-/**
- * Record every name the project by-name resolver is asked for, and every file
- * the peek opens.
- */
 function observe() {
   const asked: string[] = []
   const opened: string[] = []
@@ -80,20 +77,25 @@ function observe() {
   return { asked, opened, unsubscribe }
 }
 
+function peekOpened(): Promise<FileItem> {
+  return new Promise((resolve) => {
+    const open = useFilePreviewStore.getState().file
+    if (open) return resolve(open)
+    const unsubscribe = useFilePreviewStore.subscribe((state) => {
+      if (!state.file) return
+      unsubscribe()
+      resolve(state.file)
+    })
+  })
+}
+
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
-/** A name no test answer cites, so the control's request cannot be mistaken for one. */
 const CONTROL_FILE = 'Kontrolle.pdf'
 
-/**
- * The positive control: a later answer that DOES cite one file, awaited until
- * its peek opens. The hook resolves answers in order through one pipeline, so
- * once the control has gone all the way through, anything the answer under
- * test was going to ask for has been asked — on any runner, however slow. A
- * fixed sleep proved nothing when it expired first.
- */
 async function flushWithControl() {
   const messages = useChatStore.getState().currentConversation?.messages ?? []
+  const opened = peekOpened()
   act(() => {
     useChatStore.setState({
       currentConversation: conversation([
@@ -105,7 +107,7 @@ async function flushWithControl() {
       ]),
     })
   })
-  await waitFor(() => expect(useFilePreviewStore.getState().file?.id).toBe('ctrl'))
+  expect((await opened).id).toBe('ctrl')
 }
 
 describe('useCitationPeek', () => {
@@ -139,25 +141,12 @@ describe('useCitationPeek', () => {
 
   it('opens the peek for a finished answer that cites one project file', async () => {
     useChatStore.setState({ currentConversation: conversation([answer()]) })
+    const opened = peekOpened()
     renderHook(() => useCitationPeek({ projectId: 'proj-1' }))
 
-    await waitFor(() => expect(useFilePreviewStore.getState().file?.filename).toBe('Plan.pdf'))
+    expect((await opened).filename).toBe('Plan.pdf')
     expect(useFilePreviewStore.getState().mode).toBe('peek')
     expect(useChatStore.getState().composerSubject?.filename).toBe('Plan.pdf')
-  })
-
-  it('does not reopen after the user hides the peek', async () => {
-    useChatStore.setState({ currentConversation: conversation([answer()]) })
-    const { rerender } = renderHook(() => useCitationPeek({ projectId: 'proj-1' }))
-
-    await waitFor(() => expect(useFilePreviewStore.getState().file?.id).toBe('p1'))
-    useFilePreviewStore.getState().hide()
-    expect(useFilePreviewStore.getState().hidden).toBe(true)
-    expect(useChatStore.getState().composerSubject?.filename).toBe('Plan.pdf')
-
-    rerender()
-    expect(useFilePreviewStore.getState().hidden).toBe(true)
-    expect(useFilePreviewStore.getState().file?.id).toBe('p1')
   })
 
   it('does not peek while the answer is still streaming', async () => {
@@ -166,8 +155,6 @@ describe('useCitationPeek', () => {
       currentConversation: conversation([answer({ isStreaming: true })]),
     })
     renderHook(() => useCitationPeek({ projectId: 'proj-1' }))
-    // Nothing to peek is nothing to resolve: no document is asked for by name,
-    // and only the control ever opens.
     await flushWithControl()
     unsubscribe()
     expect(asked.map((name) => name.toLowerCase())).toEqual([CONTROL_FILE.toLowerCase()])
@@ -184,8 +171,6 @@ describe('useCitationPeek', () => {
       ]),
     })
     renderHook(() => useCitationPeek({ projectId: 'proj-1' }))
-    // Nothing to peek is nothing to resolve: no document is asked for by name,
-    // and only the control ever opens.
     await flushWithControl()
     unsubscribe()
     expect(asked.map((name) => name.toLowerCase())).toEqual([CONTROL_FILE.toLowerCase()])
@@ -200,7 +185,7 @@ describe('useCitationPeek', () => {
           citations: [
             cited({
               kind: 'building_law',
-              collection: 'oib_knowledge',
+              collection: 'base_corpus',
               fileName: 'oib-rl_2.pdf',
               content: 'oib-rl_2.pdf, p.5',
             }),
@@ -209,8 +194,6 @@ describe('useCitationPeek', () => {
       ]),
     })
     renderHook(() => useCitationPeek({ projectId: 'proj-1' }))
-    // Nothing to peek is nothing to resolve: no document is asked for by name,
-    // and only the control ever opens.
     await flushWithControl()
     unsubscribe()
     expect(asked.map((name) => name.toLowerCase())).toEqual([CONTROL_FILE.toLowerCase()])

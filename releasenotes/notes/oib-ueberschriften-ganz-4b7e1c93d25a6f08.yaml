@@ -1,0 +1,9 @@
+---
+# area: building-law
+# date: 2026-12-17
+fixes:
+  - >
+    A Punkt of an OIB-Richtlinie is now named by its whole heading, also where
+    the heading runs over two lines: Punkt 4 of OIB-Richtlinie 2.1 ends with
+    „in Produktionsräumen“ and no longer with „in Pro-“. Page numbers such as
+    „Seite 8 von 14“ no longer stand in the quoted text.

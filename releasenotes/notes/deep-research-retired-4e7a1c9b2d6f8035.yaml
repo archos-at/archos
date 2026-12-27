@@ -1,0 +1,17 @@
+---
+# area: tasks
+# date: 2026-12-01
+deprecations:
+  - >
+    Deep research is gone: the chat no longer starts research runs, and the
+    Clarify button on a finding and the update of a finished report are gone
+    with it. Ask a long question in the chat, where long work will later run
+    with a larger budget.
+upgrade:
+  - >
+    Reports from earlier deep research runs stay readable in the chats they
+    were asked in, and a report filed in a project is an ordinary document
+    there. Nothing was deleted.
+  - >
+    Scheduled tasks keep running, now as a chat answer that files its result
+    like any task.

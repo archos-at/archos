@@ -1,0 +1,7 @@
+---
+# area: building-law
+# date: 2026-12-16
+fixes:
+  - >
+    A question about a Land's building law now finds the version in force today, or on the day you name, instead of
+    stopping at older versions of the same paragraph that are no longer in force.

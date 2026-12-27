@@ -1,0 +1,10 @@
+---
+# area: building-law
+# date: 2026-12-18
+fixes:
+  - >
+    A building-law search in a project no longer puts a special fire-safety
+    guideline (OIB-RL 2.1, 2.2 or 2.3) first when nothing says your building
+    falls under it; it is listed at the end, after the requirement itself and
+    its Erläuterungen. Ask for it by its number or subject, such as "2.3",
+    "Fluchtniveau", "Garage" or "Betriebsbau", and it comes first.

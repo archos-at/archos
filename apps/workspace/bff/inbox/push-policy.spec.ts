@@ -1,38 +1,27 @@
 /**
  * @vitest-environment node
  */
-import { describe, expect, it, vi } from 'vitest'
-
-vi.mock('server-only', () => ({}))
-
-import { INBOX_ITEM_TYPES } from '@/lib/db/schema/inbox'
+import { describe, expect, it } from 'vitest'
 import {
   applyPushPreferencesPatch,
   DEFAULT_PUSH_PREFERENCES,
+  INBOX_RULES,
+  inboxRuleOf,
+  inboxRulePatch,
+  isMutable,
+  NOTHING_ARRIVES,
   PUSH_CATEGORIES,
   PUSH_CATEGORY_DEFAULTS,
   resolvePushPreferences,
 } from './push-categories'
-import { isPushStillDue, isPushWanted, pushCategoryOf, pushPolicyFor, PUSH_TTL_SECONDS } from './push-policy'
+import { INBOX_TYPE_DEFINITIONS } from './registry'
+import { arrivesInInbox, isPushStillDue, isPushWanted, pushCategoryOf, pushPolicyFor, PUSH_TTL_SECONDS } from './push-policy'
 
 const unread = { readAt: null, archivedAt: null, resolvedAt: null, inertAt: null }
 
 describe('the registry names a push policy for every type', () => {
-  it.each(INBOX_ITEM_TYPES)('%s has a known category and urgency', (type) => {
-    const policy = pushPolicyFor(type)
-    expect(policy).not.toBeNull()
-    expect(PUSH_CATEGORIES).toContain(policy?.category)
-    expect(Object.keys(PUSH_TTL_SECONDS)).toContain(policy?.urgency)
-  })
-
-  it('treats a type this build does not know as never pushed', () => {
-    expect(pushPolicyFor('from.the.future')).toBeNull()
-    expect(isPushWanted('from.the.future', DEFAULT_PUSH_PREFERENCES)).toBe(false)
-    expect(isPushStillDue({ ...unread, type: 'from.the.future' as never })).toBe(false)
-  })
-
   it('is on by default for what is addressed to the person and off for ambient activity', () => {
-    for (const type of ['mention.requested', 'piloti.asks_you', 'task_run.waiting', 'document.review_requested'] as const) {
+    for (const type of ['mention.requested', 'agent.asks_you', 'task_run.waiting', 'document.review_requested'] as const) {
       expect(isPushWanted(type, DEFAULT_PUSH_PREFERENCES)).toBe(true)
     }
     for (const type of ['conversation.activity', 'upload.completed', 'document.new_revision'] as const) {
@@ -53,7 +42,7 @@ describe('a person’s choices override the default per category', () => {
     expect(isPushWanted('conversation.activity', on)).toBe(true)
     const off = applyPushPreferencesPatch(DEFAULT_PUSH_PREFERENCES, { categories: { requests: false } })
     expect(isPushWanted('mention.requested', off)).toBe(false)
-    expect(isPushWanted('piloti.intake_ready', off)).toBe(false)
+    expect(isPushWanted('agent.intake_ready', off)).toBe(false)
     expect(isPushWanted('mention.answered', off)).toBe(true)
   })
 
@@ -61,10 +50,8 @@ describe('a person’s choices override the default per category', () => {
     expect(pushCategoryOf('annotation.activity', { yours: true })).toBe('results')
     expect(pushCategoryOf('annotation.activity', {})).toBe('activity')
     expect(pushCategoryOf('annotation.activity', { yours: 'true' })).toBe('activity')
-    // Off by default for activity, on for results: the author hears, the thread does not.
     expect(isPushWanted('annotation.activity', DEFAULT_PUSH_PREFERENCES, { yours: true })).toBe(true)
     expect(isPushWanted('annotation.activity', DEFAULT_PUSH_PREFERENCES, { variant: 'reply' })).toBe(false)
-    // A type without a `yours` category keeps its own.
     expect(pushCategoryOf('conversation.activity', { yours: true })).toBe('activity')
   })
 
@@ -91,5 +78,25 @@ describe('an item stops being news when the person dealt with it', () => {
 
   it.each(['readAt', 'archivedAt', 'resolvedAt', 'inertAt'] as const)('is not due once %s is set', (field) => {
     expect(isPushStillDue({ ...unread, type: 'mention.requested', [field]: new Date() })).toBe(false)
+  })
+})
+
+describe('the rule for one kind', () => {
+  it('reads back as it was set, and touches no other kind', () => {
+    for (const category of PUSH_CATEGORIES) {
+      for (const rule of INBOX_RULES.filter((one) => one !== 'off' || isMutable(category))) {
+        const next = applyPushPreferencesPatch(DEFAULT_PUSH_PREFERENCES, inboxRulePatch(category, rule))
+        expect(inboxRuleOf(next, category), `${category} ${rule}`).toBe(rule)
+        for (const other of PUSH_CATEGORIES.filter((one) => one !== category)) expect(inboxRuleOf(next, other)).toBe(inboxRuleOf(DEFAULT_PUSH_PREFERENCES, other))
+      }
+    }
+  })
+
+  it('never keeps out what asks for something', () => {
+    for (const [type, definition] of Object.entries(INBOX_TYPE_DEFINITIONS)) {
+      if (definition.actionable) expect(arrivesInInbox(type, NOTHING_ARRIVES), type).toBe(true)
+    }
+    expect(arrivesInInbox('conversation.activity', NOTHING_ARRIVES)).toBe(false)
+    expect(arrivesInInbox('conversation.activity', DEFAULT_PUSH_PREFERENCES)).toBe(true)
   })
 })

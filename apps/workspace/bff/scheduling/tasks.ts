@@ -1,27 +1,3 @@
-/**
- * The scheduling tasks the `bff-jobs` worker registers with Hatchet (ADR-0150).
- *
- *   - `fire-task-definition`: a definition's scheduled run fires it
- *     (`./fire-definition.ts`). Fair across offices: `GROUP_ROUND_ROBIN` on
- *     `input.organization_id`. No retries: a fire is at most once, and a retry
- *     would find the occurrence already taken anyway.
- *   - one cron task per maintenance sweep (`./sweeps.ts`), each with a constant
- *     concurrency key, `maxRuns: 1` and `CANCEL_NEWEST`: a run that comes due
- *     while the previous one is still going is dropped, so two never overlap.
- *
- * Hatchet crons have minute granularity and are UTC unless the expression
- * starts with `CRON_TZ=<IANA zone> `, which the engine honours (tried on
- * v0.114.2, ADR-0150's note of 2026-11-11; `orchestrator.integration.spec.ts`
- * holds it). The daily retention sweeps run at a fixed UTC time; the one sweep
- * tied to the office's clock, the Frist reminder, names the office's zone, so
- * it stays on 06:45 across daylight-saving changes. A cron tick the engine
- * misses is dropped, never caught up, which is why a task definition is a
- * scheduled run and not a cron (`./scheduled-runs.ts`).
- *
- * `startJobWorker` (`bff/jobs-queue/slice-entry.ts`) registers `schedulingTasks()`
- * beside `bff-job` on the one `bff-jobs` worker.
- */
-
 import 'server-only'
 import { ConcurrencyLimitStrategy, type HatchetClient } from '@hatchet-dev/typescript-sdk/v1'
 import { hatchetClient } from '@/lib/jobs-queue/orchestrator'
@@ -32,23 +8,19 @@ import { fireTaskDefinition, repairSchedules } from './fire-definition'
 import { OFFICE_TIME_ZONE } from '@/lib/format'
 import { FIRE_TASK_DEFINITION, type FireTaskDefinitionInput } from './scheduled-runs'
 import * as sweeps from './sweeps'
+import { sweepCadCalls } from '@/lib/cad/sweep'
+import { sweepLeaversDevices } from '@/lib/cad/device-ending'
+import { sweepCadStates } from '@/lib/cad/states/state-sweep'
 
-/** How many definitions of one organization fire at once. */
+// Engine v0.114.2, 2026-11-11: crons honour a `CRON_TZ=<IANA zone> ` prefix (orchestrator.integration.spec.ts).
 const FIRES_PER_ORGANIZATION = 5
 
-/** What declaring a task needs of the client; the wiring spec hands in a fake. */
 export type TaskDeclarer = Pick<HatchetClient, 'task'>
 
-/** Like a job slice: no request, no tenant inherited from the run before (`slice-scope.ts`). */
 function inWorkerScope<T>(fn: () => Promise<T>): Promise<T> {
   return runWithTenantSlot(() => runAsJobSlice(fn))
 }
 
-/**
- * Run a task's work; a failure is logged whole on the pod and reaches Hatchet as
- * `category: ErrorClass` only (`failureText`). A sweep's error can name a
- * document or a URL, and Hatchet keeps what it is told (ADR-0150).
- */
 export async function reportingOnlyTheClass<T>(task: string, category: string, fn: () => Promise<T>): Promise<T> {
   try {
     return await fn()
@@ -60,15 +32,12 @@ export async function reportingOnlyTheClass<T>(task: string, category: string, f
 
 export interface SweepSpec {
   name: string
-  /** A 5-field cron: UTC, or on a zone's clock behind a `CRON_TZ=<IANA zone> ` prefix. */
   cron: string
-  /** Why the sweep reads every organization: its route's `crossTenant` declaration, kept. */
   reason: string
   run: () => Promise<unknown>
   retries?: number
 }
 
-/** A maintenance sweep as a Hatchet cron task that never overlaps itself. */
 export function sweepTask(hatchet: TaskDeclarer, spec: SweepSpec) {
   return hatchet.task({
     name: spec.name,
@@ -113,6 +82,44 @@ const SWEEPS: SweepSpec[] = [
     run: sweeps.sweepUploads,
   },
   {
+    name: 'page-settling',
+    cron: '* * * * *',
+    reason: 'lists the pages of every organization nobody has typed in for a while; each becomes current inside its own organization',
+    run: sweeps.settlePages,
+  },
+  {
+    name: 'upload-link-sweep',
+    cron: '*/10 * * * *',
+    reason:
+      'lists the upload links of every organization past their life plus a margin; each staged copy is forgotten in its ' +
+      'own organization and its row deleted, so an abandoned upload stops counting against the office’s quota',
+    run: sweeps.sweepUploadLinks,
+  },
+  {
+    name: 'cad-call-sweep',
+    cron: '* * * * *',
+    reason:
+      'lists the people of every organization whose call to their CAD program nobody finished; each is released as that ' +
+      'person: the change it carried is settled and the exported model it holds is deleted',
+    run: () => sweepCadCalls(),
+  },
+  {
+    name: 'cad-state-sweep',
+    cron: '29 * * * *',
+    reason:
+      'lists the projects of every organization that hold states of a CAD model; each is thinned inside its own organization: ' +
+      'old versions nobody tied anything to, then the elements no state names any more',
+    run: () => sweepCadStates(),
+  },
+  {
+    name: 'cad-device-sweep',
+    cron: '47 * * * *',
+    reason:
+      'lists the people of every organization with a computer connected; whoever is no member of that organization any more ' +
+      'has their computers ended, as that person',
+    run: () => sweepLeaversDevices(),
+  },
+  {
     name: 'folder-placement-sweep',
     cron: '* * * * *',
     reason: 'lists the projects of every organization that restrict a folder; each is placed inside its own organization',
@@ -131,6 +138,22 @@ const SWEEPS: SweepSpec[] = [
       'reads the platform\'s published public sources whose monitor is due (ADR-0174); a changed source gets a draft ' +
       'change request for a reviewer, never a publish. Off unless the platform has source-monitors on',
     run: sweeps.sweepSourceMonitors,
+  },
+  {
+    name: 'connector-directory',
+    cron: '11 * * * *',
+    reason:
+      'keeps the copy of the public registry of MCP servers that every office searches: the registry asks for one reading an ' +
+      'hour at most, an unfinished pass goes on with the next run, and a server withdrawn there is gone here within the hour',
+    run: sweeps.sweepConnectorDirectory,
+  },
+  {
+    name: 'agent-ask-expiry',
+    cron: '*/5 * * * *',
+    reason:
+      'lists the asks of every organization still open past the longest a chat turn runs (their outcome notice was lost); ' +
+      'each is ended inside its own organization',
+    run: sweeps.sweepLostAsks,
   },
   {
     name: 'schedule-repair',
@@ -181,15 +204,22 @@ const SWEEPS: SweepSpec[] = [
   },
   {
     name: 'frist-reminder',
-    // 06:45 on the office's clock, in winter and in summer.
     cron: `CRON_TZ=${OFFICE_TIME_ZONE} 45 6 * * *`,
     reason: 'one grouped read of the organizations with a mark whose Frist is near or past; each job is enqueued inside its own organization',
     run: sweeps.sweepFristReminder,
     retries: 3,
   },
+  {
+    name: 'base-knowledge-new-editions',
+    cron: `CRON_TZ=${OFFICE_TIME_ZONE} 13 5 * * *`,
+    reason:
+      'lists the organizations holding confirmed standards of their own; each resolves inside its own organization which ' +
+      'edition binds for its active projects and tells whoever manages its office shelf when its copy no longer does',
+    run: sweeps.sweepNewEditions,
+    retries: 2,
+  },
 ]
 
-/** The task a definition's scheduled run fires. */
 export function fireTask(hatchet: TaskDeclarer) {
   return hatchet.task({
     name: FIRE_TASK_DEFINITION,
@@ -207,7 +237,6 @@ export function fireTask(hatchet: TaskDeclarer) {
   })
 }
 
-/** Every scheduling task, for the `bff-jobs` worker's `workflows` (`bff/jobs-queue/slice-entry.ts`). */
 export function schedulingTasks(hatchet: TaskDeclarer = hatchetClient()) {
   return [fireTask(hatchet), ...SWEEPS.map((spec) => sweepTask(hatchet, spec))]
 }

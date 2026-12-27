@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-15
+fixes:
+  - >
+    A run that never finished no longer shows as starting or running forever.
+    After a day it is marked failed, so you can start it again.

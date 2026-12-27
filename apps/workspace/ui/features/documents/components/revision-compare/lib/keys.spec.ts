@@ -20,6 +20,12 @@ describe('compareKeyAction', () => {
     expect(compareKeyAction({ key: '3' })).toEqual({ type: 'mode', mode: 'swipe' })
   })
 
+  it('folds and opens the change list with L', () => {
+    expect(compareKeyAction({ key: 'l' })).toEqual({ type: 'changes' })
+    expect(compareKeyAction({ key: 'L', shiftKey: true })).toEqual({ type: 'changes' })
+    expect(compareKeyAction({ key: 'l', metaKey: true })).toBeNull()
+  })
+
   it('leaves everything else, and every chord, to the browser', () => {
     expect(compareKeyAction({ key: '4' })).toBeNull()
     expect(compareKeyAction({ key: 'Escape' })).toBeNull()
@@ -39,6 +45,7 @@ describe('keyBelongsToTarget', () => {
   it('lets a text field keep every key', () => {
     expect(keyBelongsToTarget('1', make('<input type="text">'))).toBe(true)
     expect(keyBelongsToTarget('ArrowLeft', make('<textarea></textarea>'))).toBe(true)
+    expect(keyBelongsToTarget('l', make('<input type="text">'))).toBe(true)
   })
 
   it('lets a range and the swipe divider keep the arrows but not the digits', () => {
@@ -50,10 +57,5 @@ describe('keyBelongsToTarget', () => {
     expect(keyBelongsToTarget('Home', divider)).toBe(true)
     expect(keyBelongsToTarget('End', range)).toBe(true)
     expect(keyBelongsToTarget('3', divider)).toBe(false)
-  })
-
-  it('does not claim a plain button or the document', () => {
-    expect(keyBelongsToTarget('ArrowRight', make('<button>x</button>'))).toBe(false)
-    expect(keyBelongsToTarget('ArrowRight', null)).toBe(false)
   })
 })

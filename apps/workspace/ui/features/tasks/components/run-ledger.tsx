@@ -1,0 +1,286 @@
+'use client'
+
+import type { JSX } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+import { ChevronDown, ChevronRight, RotateCcw } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { LoadError } from '@/components/ui/load-error'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { useSwapFade } from '@/hooks/use-swap-fade'
+import { useLocale, useTranslations, type Translator } from '@/i18n'
+import { tasksCopy } from '@/i18n/namespaces/tasks'
+import { formatAbsoluteTime, formatShortDay, localCalendarDay } from '@/lib/format'
+import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
+import type { GroundingSnapshot, GroundingSnapshotView, TaskGroundingView } from '@/lib/tasks/grounding'
+import type { TaskRunView } from '@/lib/tasks/task-wire'
+import { listJobRuns } from '@/adapters/api/jobs-client'
+import { HiddenBasis } from './hidden-basis'
+import { chatlessRunProblem } from '../lib/run-problem'
+import { taskThreadHref } from '../lib/task-view'
+import { runOutcome } from '../lib/run-outcome'
+import { RunDot } from './run-state'
+import { groundingChange, latestGrounded, newerSinceRun, versionsAsOf, type GroundingChange, type NewerDocument } from '../lib/grounding-diff'
+
+const RUN_LIMIT = 20
+const ACTIVE_POLL_MS = 10_000
+
+interface RunLedgerProps {
+  projectId: string
+  taskId: string
+  refreshToken: number
+  current: TaskGroundingView | null
+  canRepeat: boolean
+  onRepeat: (run: TaskRunView) => void
+  onLoaded?: (runs: TaskRunView[]) => void
+  latestKnown: TaskRunView | null
+}
+
+export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat, onRepeat, onLoaded, latestKnown }: RunLedgerProps): JSX.Element {
+  const t = useTranslations(tasksCopy)
+  const [runs, setRuns] = useState<TaskRunView[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [missedPolls, setMissedPolls] = useState(0)
+
+  const load = useCallback(
+    (quiet: boolean) => {
+      if (!quiet) {
+        setRuns(null)
+        setFailed(false)
+      }
+      listJobRuns(projectId, taskId, { limit: RUN_LIMIT + 1 })
+        .then((rows) => {
+          setRuns(rows)
+          onLoaded?.(rows)
+        })
+        .catch(() => {
+          if (quiet) setMissedPolls((count) => count + 1)
+          else setFailed(true)
+        })
+    },
+    [projectId, taskId, onLoaded],
+  )
+
+  useEffect(() => load(false), [load, refreshToken])
+
+  const frameRef = useRef<HTMLDivElement>(null)
+  const stateKey = failed ? 'failed' : runs === null ? 'loading' : runs.length === 0 ? 'empty' : 'ready'
+  useSwapFade(frameRef, stateKey)
+  useHeightGlide(frameRef, stateKey)
+
+  const anyActive = runs?.some((run) => isActiveTaskRunStatus(run.status)) ?? false
+  useEffect(() => {
+    if (!anyActive) return
+    const timer = setTimeout(() => load(true), ACTIVE_POLL_MS)
+    return () => clearTimeout(timer)
+  }, [anyActive, runs, missedPolls, load])
+
+  const runsRef = useRef(runs)
+  runsRef.current = runs
+  useEffect(() => {
+    const known = runsRef.current
+    if (latestKnown && known && !known.some((run) => run.id === latestKnown.id)) load(true)
+  }, [latestKnown, load])
+
+  if (failed) return <div ref={frameRef}><LoadError title={t('runs.loadError')} onRetry={() => load(false)} /></div>
+  if (runs === null) {
+    return (
+      <div ref={frameRef}>
+        <div className="bg-sheet rounded-lg shadow-sm" aria-hidden="true">
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="border-hairline flex h-18 items-center gap-4 border-b px-4 last:border-b-0">
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="h-3.5 flex-1" />
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  }
+  if (runs.length === 0) return <div ref={frameRef}><p className="text-meta text-muted-foreground">{t('runs.empty')}</p></div>
+
+  return (
+    <div ref={frameRef}>
+      <ul className="@container/runs bg-sheet overflow-hidden rounded-lg shadow-sm" data-testid="run-ledger">
+        {runs.slice(0, RUN_LIMIT).map((run, index) => (
+          <RunRow
+            key={run.id}
+            projectId={projectId}
+            run={run}
+            change={changeSince(runs, index)}
+            newer={newerSinceRun(current, run.grounding ?? null)}
+            canRepeat={canRepeat && run.grounding != null && !isActiveTaskRunStatus(run.status)}
+            onRepeat={onRepeat}
+          />
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** Null when the run to compare with lies further back than the rows that were loaded. */
+function changeSince(runs: readonly TaskRunView[], index: number): GroundingChange | null {
+  const before = latestGrounded(runs.slice(index + 1))?.grounding ?? null
+  if (!before && runs.length > RUN_LIMIT) return null
+  return groundingChange(before, runs[index].grounding ?? null)
+}
+
+function RunRow({
+  projectId,
+  run,
+  change,
+  newer,
+  canRepeat,
+  onRepeat,
+}: {
+  projectId: string
+  run: TaskRunView
+  change: GroundingChange | null
+  newer: NewerDocument[]
+  canRepeat: boolean
+  onRepeat: (run: TaskRunView) => void
+}): JSX.Element {
+  const t = useTranslations(tasksCopy)
+  const { locale } = useLocale()
+  const when = formatAbsoluteTime(run.createdAt, locale)
+  const [open, setOpen] = useState(false)
+  const chatHref = taskThreadHref(projectId, run)
+  const problem = chatlessRunProblem(run)
+  const outcome = runOutcome(run)
+  const grounding = run.grounding ?? null
+  const hidden = grounding?.hiddenDocuments ?? 0
+  const asOfDay = formatShortDay(localCalendarDay(new Date(versionsAsOf(run))), locale)
+  const pinned = grounding?.pinnedFrom != null
+  const filesRef = useRef<HTMLDivElement>(null)
+  const filesKey = grounding ? (open ? 'open' : 'closed') : 'none'
+  useHeightGlide(filesRef, filesKey)
+  useSwapFade(filesRef, filesKey)
+
+  return (
+    <li
+      className={cn(
+        'border-hairline group relative border-b transition-colors duration-snap ease-out last:border-b-0 motion-reduce:transition-none',
+        chatHref && 'hover:bg-hover',
+        open && 'bg-desk hover:bg-desk',
+      )}
+      data-testid="run-ledger-row"
+      data-status={run.status}
+      data-pinned={pinned || undefined}
+    >
+      <div className="flex min-h-18 items-center gap-4 px-4 py-2.5 text-sm">
+        <RunDot run={run} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          {chatHref ? (
+            <Link
+              href={chatHref}
+              className="text-name tabular-nums after:absolute after:inset-0"
+              title={t('runs.open')}
+              aria-label={t('runs.openLabel', { when })}
+              data-testid="run-ledger-open"
+            >
+              <time dateTime={run.createdAt}>{when}</time>
+            </Link>
+          ) : (
+            <time dateTime={run.createdAt} className="text-name tabular-nums">{when}</time>
+          )}
+          <span className="text-meta text-muted-foreground flex min-w-0 items-center" data-testid="run-ledger-basis">
+            {problem ? (
+              <span data-testid="run-ledger-problem">{t(problem.copyKey)}</span>
+            ) : grounding && grounding.documents.length + hidden > 0 ? (
+              <button
+                type="button"
+                className="hover:text-foreground relative z-10 inline-flex min-w-0 items-center gap-1 text-left"
+                aria-expanded={open}
+                aria-label={t('runs.filesLabel', { when })}
+                onClick={() => setOpen((value) => !value)}
+                data-testid="run-ledger-files-toggle"
+              >
+                <span className="truncate" title={pinned ? t('runs.pinnedTitle', { date: asOfDay }) : undefined}>
+                  {basisLine(t, grounding, asOfDay)}
+                </span>
+                <ChevronDown className={cn('size-3.5 shrink-0 transition-transform duration-snap ease-out motion-reduce:transition-none', open && 'rotate-180')} aria-hidden />
+              </button>
+            ) : (
+              <span className="truncate">{basisLine(t, grounding, asOfDay)}</span>
+            )}
+          </span>
+        </span>
+        {canRepeat && (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className={cn(
+              'text-muted-foreground hover:text-foreground relative z-10 size-8 shrink-0 transition-opacity duration-quick ease-out motion-reduce:transition-none',
+              'group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100',
+              open ? 'opacity-100' : 'opacity-0',
+            )}
+            aria-label={t('runs.againLabel', { when })}
+            title={t('runs.again')}
+            onClick={() => onRepeat(run)}
+            data-testid="run-ledger-repeat"
+          >
+            <RotateCcw className="size-4" aria-hidden />
+          </Button>
+        )}
+        <span className="text-meta shrink-0" data-testid="run-ledger-verdict" data-outcome={outcome}>
+          {t(`status.${outcome}`)}
+        </span>
+        <ChevronRight className={cn('text-muted-foreground size-4 shrink-0', !chatHref && 'invisible')} aria-hidden />
+      </div>
+      <div ref={filesRef}>
+        {open && grounding && (
+          <ul className="text-meta text-muted-foreground flex flex-col gap-1 px-4 pb-3 pl-10" data-testid="run-ledger-files">
+            <li data-testid="run-ledger-change">
+              {pinned ? t('runs.pinnedTitle', { date: asOfDay }) : changeLine(t, change, grounding)}
+            </li>
+            {grounding.documents.map((doc) => {
+              const moved = newer.find((entry) => entry.documentId === doc.documentId)
+              return (
+                <li key={doc.documentId} data-testid="run-ledger-file">
+                  <span className="text-foreground">{doc.name}</span>
+                  {doc.versionLabel ? ` · ${doc.versionLabel}` : ''}
+                  {moved && (
+                    <span data-testid="run-ledger-file-newer">
+                      {' · '}
+                      {moved.versionLabel ? t('runs.newerMark', { label: moved.versionLabel }) : t('runs.newerMarkUnlabelled')}
+                    </span>
+                  )}
+                </li>
+              )
+            })}
+            {hidden > 0 && <li><HiddenBasis count={hidden} /></li>}
+          </ul>
+        )}
+      </div>
+    </li>
+  )
+}
+
+type T = Translator
+
+function basisLine(t: T, grounding: GroundingSnapshotView | null, asOfDay: string): string {
+  if (!grounding) return t('runs.noBasis')
+  const count = grounding.documents.length + (grounding.hiddenDocuments ?? 0)
+  const files = count > 0
+    ? t('runs.basisLine', { count, date: asOfDay })
+    : t('grounding.documentCount', { count: 0 })
+  const guidelines = grounding.guidelines.length > 0
+    ? grounding.guidelines.map((guideline) => guideline.label).join(', ')
+    : t('runs.noGuideline')
+  return `${files} · ${guidelines}`
+}
+
+function changeLine(t: T, change: GroundingChange | null, grounding: GroundingSnapshot | null): string {
+  if (!grounding || !change) return '–'
+  if (change.first) return t('runs.first')
+  if (change.same) return t('runs.same')
+  const parts: string[] = []
+  if (change.newer.length > 0) parts.push(t('runs.newer', { count: change.newer.length }))
+  if (change.added.length > 0) parts.push(t('runs.added', { count: change.added.length }))
+  if (change.removed.length > 0) parts.push(t('runs.removed', { count: change.removed.length }))
+  if (change.guidelinesAdded.length + change.guidelinesRemoved.length > 0) parts.push(t('runs.guidelines'))
+  return parts.join(', ') || t('runs.changed')
+}

@@ -1,5 +1,6 @@
 ---
 # area: agents
+# date: 2026-11-11
 features:
   - >
     When your own agent asks a question in the workspace, each source of the answer now

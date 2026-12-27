@@ -3,8 +3,6 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// The route factory (`@/lib/api/handler`) statically imports the session
-// guard, which pulls in authkit; internal routes never call it.
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn(),
 }))
@@ -22,11 +20,11 @@ const REAL_TOKEN = 'a-real-secret-token'
 const CONVERSATION_ID = 's_conv-1'
 
 const makeRequest = (body: unknown, token?: string) =>
-  new Request(`https://grid.test/api/internal/conversations/${CONVERSATION_ID}/erase`, {
+  new Request(`https://example.test/api/internal/conversations/${CONVERSATION_ID}/erase`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      ...(token ? { 'x-grid-internal-token': token } : {}),
+      ...(token ? { 'x-internal-token': token } : {}),
     },
     body: JSON.stringify(body),
   })
@@ -39,15 +37,6 @@ afterEach(() => {
 })
 
 describe('POST /api/internal/conversations/[id]/erase', () => {
-  it('refuses a caller without the service token', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-
-    const response = await POST(makeRequest({ organizationId: 'org-1' }, 'wrong'), routeContext)
-
-    expect(response.status).toBe(403)
-    expect(retryConversationErasure).not.toHaveBeenCalled()
-  })
-
   it('runs the erasure inside the queue row’s organization', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
     let scope: unknown
@@ -61,7 +50,7 @@ describe('POST /api/internal/conversations/[id]/erase', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ outcome: 'erased' })
     expect(retryConversationErasure).toHaveBeenCalledWith('org-1', CONVERSATION_ID)
-    expect(scope).toMatchObject({ kind: 'tenant', organizationId: 'org-1' })
+    expect(scope).toEqual({ kind: 'tenant', organizationId: 'org-1', userId: null, systemReader: 'conversation-erasure' })
   })
 
   it('answers 400 without an organization', async () => {

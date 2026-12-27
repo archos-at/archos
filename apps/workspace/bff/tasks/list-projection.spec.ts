@@ -1,20 +1,15 @@
 /**
  * @vitest-environment node
  */
-/**
- * The run summary on a task row: derived the way the block derives it, looked
- * up in ONE bounded query, and only for the rows whose card shows it.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/conversations/repository', () => ({ listRunLedgersByMessageIds: vi.fn() }))
 
 import { listRunLedgersByMessageIds } from '@/lib/conversations/repository'
 import type { TaskRun } from '@/lib/db/schema/task-model'
 import type { RunLedger } from '@/lib/runs/run-ledger-types'
-import { loadRunSummaries, runSummaryOf, toTaskRunView } from './list-projection'
+import { loadRunSummaries, runSummaryOf } from './list-projection'
 
 const T0 = '2026-09-16T08:00:00.000Z'
 
@@ -113,9 +108,7 @@ describe('loadRunSummaries', () => {
     expect(listRunLedgersByMessageIds).toHaveBeenCalledTimes(1)
     expect(listRunLedgersByMessageIds).toHaveBeenCalledWith(['msg-1', 'msg-2', 'msg-4'])
     expect(summaries.get('run-1')).toEqual({ status: 'running', rounds: 2, docs: 2 })
-    // A finished row keeps its tallies: that is how much work stands behind it.
     expect(summaries.get('run-2')).toEqual({ status: 'done', rounds: 2, docs: 2 })
-    // A row whose ledger is missing simply has no entry.
     expect(summaries.has('run-4')).toBe(false)
   })
 
@@ -135,13 +128,5 @@ describe('loadRunSummaries', () => {
     const summaries = await loadRunSummaries([run()])
 
     expect(summaries.size).toBe(0)
-  })
-})
-
-describe('toTaskRunView', () => {
-  it('carries the summary, and null when there is none', () => {
-    const summary = { status: 'running' as const, phase: 'researching' as const, rounds: 2, docs: 2 }
-    expect(toTaskRunView(run(), 'Anna', summary).runSummary).toEqual(summary)
-    expect(toTaskRunView(run(), 'Anna').runSummary).toBeNull()
   })
 })

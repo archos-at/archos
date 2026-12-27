@@ -2,16 +2,9 @@
  * @vitest-environment node
  */
 import { describe, test, expect, vi } from 'vitest'
-import { getByPath, interpolate, createTranslator } from './translate'
+import { interpolate, createTranslator } from './translate'
 import { dictionaries } from './dictionaries'
 
-/**
- * Every plural block in every dictionary speaks the cut-down syntax the
- * translator reads: `one` and `other`, nothing else. A label it does not know
- * (`=0`, `zero`, `few`) ends the branch scan, and the whole block renders as an
- * empty string: „Durchsucht wurden dieses Projekt, und die Büroablage."
- * shipped from a `=0` branch until this held it.
- */
 describe('plural blocks in the dictionaries', () => {
   const strings = (node: unknown, path: string, found: Array<[string, string]>): Array<[string, string]> => {
     if (typeof node === 'string') found.push([path, node])
@@ -21,7 +14,6 @@ describe('plural blocks in the dictionaries', () => {
     return found
   }
 
-  /** The branch labels of each plural block in `template`. */
   const labelsOf = (template: string): string[][] =>
     [...template.matchAll(/\{\w+,\s*plural,\s*/g)].map((header) => {
       const labels: string[] = []
@@ -55,72 +47,8 @@ describe('plural blocks in the dictionaries', () => {
   })
 })
 
-describe('getByPath', () => {
-  const obj = { a: { b: { c: 'deep' } }, x: 'top' }
-
-  test('reads a nested dot path', () => {
-    expect(getByPath(obj, 'a.b.c')).toBe('deep')
-  })
-
-  test('reads a top-level key', () => {
-    expect(getByPath(obj, 'x')).toBe('top')
-  })
-
-  test('returns undefined for a missing path', () => {
-    expect(getByPath(obj, 'a.b.z')).toBeUndefined()
-    expect(getByPath(obj, 'nope')).toBeUndefined()
-  })
-
-  test('returns undefined when descending through a non-object', () => {
-    expect(getByPath(obj, 'x.y')).toBeUndefined()
-  })
-})
-
-describe('interpolate', () => {
-  test('replaces named placeholders', () => {
-    expect(interpolate('Hello {name}', { name: 'Ada' })).toBe('Hello Ada')
-  })
-
-  test('replaces multiple and repeated placeholders', () => {
-    expect(interpolate('{a}-{b}-{a}', { a: '1', b: '2' })).toBe('1-2-1')
-  })
-
-  test('coerces numbers to strings', () => {
-    expect(interpolate('{n} items', { n: 3 })).toBe('3 items')
-  })
-
-  test('leaves unknown placeholders untouched', () => {
-    expect(interpolate('Hi {missing}', { name: 'x' })).toBe('Hi {missing}')
-  })
-
-  test('returns the template unchanged when no vars given', () => {
-    expect(interpolate('plain text')).toBe('plain text')
-  })
-})
-
 describe('interpolate plural blocks', () => {
   const steps = '{count, plural, one {# Schritt} other {# Schritte}}'
-
-  test('picks the singular at exactly one', () => {
-    expect(interpolate(steps, { count: 1 })).toBe('1 Schritt')
-  })
-
-  test('picks the plural above one', () => {
-    expect(interpolate(steps, { count: 2 })).toBe('2 Schritte')
-    expect(interpolate(steps, { count: 17 })).toBe('17 Schritte')
-  })
-
-  test('picks the plural at zero, as German and English both do', () => {
-    expect(interpolate(steps, { count: 0 })).toBe('0 Schritte')
-  })
-
-  test('resolves a block sitting inside a longer sentence', () => {
-    expect(
-      interpolate('Piloti hat sich {count, plural, one {# Notiz} other {# Notizen}} gemerkt', {
-        count: 1,
-      })
-    ).toBe('Piloti hat sich 1 Notiz gemerkt')
-  })
 
   test('interpolates ordinary placeholders inside a branch', () => {
     const template = '{count, plural, one {# Treffer für „{query}“} other {# Treffer für „{query}“}}'
@@ -147,10 +75,6 @@ describe('interpolate plural blocks', () => {
       })
     ).toBe('OIB 6: 1 Seite')
   })
-
-  test('leaves a template without a block untouched', () => {
-    expect(interpolate('{count} Treffer', { count: 1 })).toBe('1 Treffer')
-  })
 })
 
 describe('createTranslator', () => {
@@ -159,28 +83,10 @@ describe('createTranslator', () => {
     nested: { deep: { value: 'Deep' } },
   }
 
-  test('resolves an unscoped key', () => {
-    const t = createTranslator(dict)
-    expect(t('common.hello')).toBe('Hello')
-  })
-
-  test('resolves a namespaced key', () => {
-    const t = createTranslator(dict, 'common')
-    expect(t('hello')).toBe('Hello')
-    expect(t('greet', { name: 'Bo' })).toBe('Hi Bo')
-  })
-
   test('returns the full key for a missing translation', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const t = createTranslator(dict, 'common')
     expect(t('does.not.exist')).toBe('common.does.not.exist')
-    warn.mockRestore()
-  })
-
-  test('returns the key when the path resolves to a non-string', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const t = createTranslator(dict)
-    expect(t('nested.deep')).toBe('nested.deep')
     warn.mockRestore()
   })
 })

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { FEDERAL_STATE_TOKENS, COUNTRY_TOKENS } from '@/lib/project-profile/intake-conditions'
 import { SITE_SUBDIVISIONS } from '@/lib/project-profile/intake-stages/project-basis'

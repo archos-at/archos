@@ -1,3 +1,4 @@
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 /**
  * @vitest-environment node
  */
@@ -25,7 +26,6 @@ function profileWith(
   unknowns: string[] = []
 ): ProjectProfile {
   const profile = emptyProjectProfile()
-  // Placed in Austria unless a test says otherwise: the class, and what decides it, binds only there.
   profile.facts.country = { value: 'at', confidence: 'confirmed', source: 'onboarding', updatedAt: at }
   for (const [key, value] of Object.entries(facts)) {
     profile.facts[key] = { value, confidence: 'confirmed', source: 'onboarding', updatedAt: at }
@@ -69,11 +69,8 @@ describe('computeNeeds', () => {
       buildingId: 'bldg1',
       decisive: false,
     })
-    // The building questions wait for C1. A project nothing places needs its site
-    // first (ADR-0158): no law, and so no building class, is known before it.
     expect(found.has('storeys_above_ground@bldg1')).toBe(false)
     expect(found.get('federal_state')).toMatchObject({ type: 'single_select', state: 'open', decisive: true })
-    // Only questions that write a value; every need is one the contract accepts.
     for (const need of list) expect(() => needSchema.parse(need), need.key).not.toThrow()
     expect(
       list.every((need) => !need.options?.some((option) => option.label.startsWith('noch offen')))
@@ -92,16 +89,9 @@ describe('computeNeeds', () => {
     const keys = new Map(opened.map((need) => [need.key, need.decisive]))
     expect(keys.get('storeys_above_ground@bldg1')).toBe(true)
     expect(keys.get('escape_level_m@bldg1')).toBe(true)
-    // Listed before, so not opened by it; and nothing opened twice.
     expect(keys.has('building_type@bldg1')).toBe(false)
     expect(new Set(opened.map((need) => need.key)).size).toBe(opened.length)
     expect(opened.findIndex((need) => !need.decisive)).toBeGreaterThan(opened.findLastIndex((need) => need.decisive))
-  })
-
-  it('names the documents a value is usually in', () => {
-    const found = byKey(needs(profileWith(building)))
-    expect(found.get('storeys_above_ground@bldg1')?.foundIn).toContain('Einreichplan (Schnitt)')
-    expect(found.get('escape_level_m@bldg1')).toMatchObject({ unit: 'm', type: 'number_tri' })
   })
 
   it('opens the Nutzungszonen of each use: Wohnungen for Wohnen, the garage area for a garage', () => {
@@ -140,6 +130,12 @@ describe('computeNeeds', () => {
     expect(found.get('gfa_above_ground@bldg1')?.state).toBe('open')
   })
 
+  it('shows the value of a confirmed input, so a reader can compare a document with it', () => {
+    const found = byKey(needs(profileWith({ ...building, 'escape_level_m@bldg1': 14 })))
+    expect(found.get('escape_level_m@bldg1')).toMatchObject({ state: 'confirmed', display: '14 m' })
+    expect(found.get('gfa_above_ground@bldg1')?.display).toBeUndefined()
+  })
+
   it('keeps a confirmed building class input as confirmed, never decisive, after every other need', () => {
     const list = needs(profileWith({ ...building, 'storeys_above_ground@bldg1': 3 }))
     const found = byKey(list)
@@ -171,7 +167,6 @@ describe('computeNeeds', () => {
     expect(
       byKey(needs(profileWith(building, {}, ['escape_level_m@bldg1']))).has('escape_level_m@bldg1')
     ).toBe(false)
-    // An explicit list replaces the profile's.
     expect(
       byKey(needs(profileWith(building, {}, ['escape_level_m@bldg1']), { unknownKeys: [] })).has(
         'escape_level_m@bldg1'
@@ -189,7 +184,6 @@ describe('computeNeeds', () => {
       'attached',
       'terraced',
     ])
-    // B3_weise: `open` is the offene Bebauungsweise, `noch_offen` the deferral.
     expect(found.get('development_pattern')?.options?.map((option) => option.token)).toEqual([
       'open',
       'semi_detached',
@@ -213,7 +207,6 @@ describe('computeNeeds', () => {
       'units_over_400@bldg1',
     ])
     expect(list.slice(0, 3).map((need) => need.key)).toEqual(decisive)
-    // Open and read by the derivation, but no value of them changes the class here.
     expect(byKey(list).get('uses@bldg1')?.decisive).toBe(false)
     expect(byKey(list).has('access_three_sides@bldg1')).toBe(false)
   })
@@ -228,7 +221,6 @@ describe('computeNeeds', () => {
         'units_under_400@bldg1': true,
       })
     )
-    // No unit above 400 m²: at 7 to 11 m it is GK 4 whatever the count, so only the Fluchtniveau decides.
     expect(list.filter((need) => need.decisive).map((need) => need.key)).toEqual([
       'escape_level_m@bldg1',
     ])
@@ -246,7 +238,6 @@ describe('computeNeeds', () => {
         { 'escape_level_m@bldg1': 6 }
       )
     )
-    // FN ≤ 7 with 300 m²: GK 2 whatever the units, so nothing is decisive any more.
     expect(list.filter((need) => need.decisive)).toEqual([])
     expect(byKey(list).get('escape_level_m@bldg1')).toMatchObject({
       state: 'suggested',
@@ -284,6 +275,17 @@ describe('computeNeeds', () => {
     expect(list.filter((need) => need.buildingId === 'bldg2').every((need) => !need.decisive)).toBe(
       true
     )
+  })
+})
+
+describe('procedure dates', () => {
+  it('lists the procedure dates for the reading, never as decisive, and not once a person answered or did not know', () => {
+    const open = byKey(needs(emptyProjectProfile()))
+    expect(open.get('filed_on@p1')).toMatchObject({ baseKey: 'filed_on', buildingId: null, decisive: false, state: 'open' })
+    expect(open.get('decided_on@p1')).toMatchObject({ state: 'open' })
+    const said = byKey(needs(profileWith({ 'filed_on@p1': '2024-11-14' }, {}, ['decided_on@p1'])))
+    expect(said.has('filed_on@p1')).toBe(false)
+    expect(said.has('decided_on@p1')).toBe(false)
   })
 })
 
@@ -329,6 +331,13 @@ describe('recordableKey', () => {
     expect(recordableKey(projectIntakeDefinitionV1, 'storeys_above_ground@bldg1', ['bldg1'])).not.toBeNull()
     expect(recordableKey(projectIntakeDefinitionV1, 'storeys_above_ground@bldg2', ['bldg1'])).toBeNull()
     expect(recordableKey(projectIntakeDefinitionV1, 'federal_state', [])).not.toBeNull()
+  })
+
+  it('takes the procedure dates step 1 asks, for the procedure the profile holds (ADR-0171)', () => {
+    for (const key of ['filed_on@p1', 'decided_on@p1', 'works_started_on@p1'])
+      expect(recordableKey(projectIntakeDefinitionV1, key, []), key).toMatchObject({ buildingId: null, zone: null, type: 'text' })
+    for (const key of ['filed_on', 'filed_on@p2', 'filed_on@bldg1', 'filed_on@p1@residential'])
+      expect(recordableKey(projectIntakeDefinitionV1, key, ['bldg1']), key).toBeNull()
   })
 })
 

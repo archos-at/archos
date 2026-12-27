@@ -14,6 +14,12 @@ describe('sanitizeQuoteStamps', () => {
     ).toEqual([{ text: 'Wände sind in REI 90 auszuführen.', status: 'verbatim', number: 1, fileName: 'oib.pdf', page: 4, clause: '3.1', title: 'OIB-RL 2' }])
   })
 
+  it('keeps the section of a text file and no page', () => {
+    expect(sanitizeQuoteStamps([{ text: 'Frist am 3. Mai', status: 'verbatim', file_name: 'Baubesprechung.md', page: 2, clause: '3.1' }])).toEqual([
+      { text: 'Frist am 3. Mai', status: 'verbatim', fileName: 'Baubesprechung.md', clause: '3.1' },
+    ])
+  })
+
   it('drops what cannot be a stamp', () => {
     expect(sanitizeQuoteStamps([{ text: '', status: 'verbatim' }, { text: 'x', status: 'maybe' }, null, 'x'])).toBeNull()
     expect(sanitizeQuoteStamps({ text: 'x' })).toBeNull()
@@ -39,9 +45,4 @@ describe('stampForQuote', () => {
     expect(stampForQuote(undefined, 'x')).toBeNull()
   })
 
-  it('reads the Punkt an older pod stored under its old name', () => {
-    expect(
-      sanitizeQuoteStamps([{ text: 'Wände sind in REI 90 auszuführen.', status: 'verbatim', punkt: '3.1' }])
-    ).toEqual([{ text: 'Wände sind in REI 90 auszuführen.', status: 'verbatim', clause: '3.1' }])
-  })
 })

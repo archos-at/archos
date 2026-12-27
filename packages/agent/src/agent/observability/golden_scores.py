@@ -1,23 +1,6 @@
-"""The scores of a country's quality bar (ADR-0165 amendment), declared into ``SCORE_DEFINITIONS``.
-
-Two groups. The golden run's own (``golden-*``), written by the BFF on the trace of each turn that answered a
-golden case (``bff/langfuse/golden-run-score.ts``), under the dataset run of that golden run. And four of
-the six citation scores the country-as-data review names as the bar for "better than before": what an
-answer's citations must hold in any country. The golden run writes two of them today, on golden cases only,
-by reading the case's expectation off the answer and its cited sources. The other two need a citation that
-carries its edition and its role, which the answer pipeline does not write yet; they are declared here so the
-name, the type and the meaning are fixed before the first writer exists. The remaining two,
-``law-cited-from-web`` and ``binding-claim-without-records``, are the agent's on every answered turn and are
-declared once, in ``law_source_scores``: the golden run does not write them, so a golden trace carries one
-value per name.
-"""
-
 from __future__ import annotations
 
 from .score_definition import ScoreDefinition
-
-#: The Langfuse dataset a golden case is an item of; the golden run links each answer's trace to it.
-GOLDEN_CASES_DATASET = "golden-cases"
 
 GOLDEN_SCORE_DEFINITIONS: tuple[ScoreDefinition, ...] = (
     ScoreDefinition(
@@ -26,7 +9,18 @@ GOLDEN_SCORE_DEFINITIONS: tuple[ScoreDefinition, ...] = (
         description=(
             "Per golden case of a golden run: true when every deciding check held (each expected value present, "
             "the edition named, each citation resolving, no must-not violated). Its comment lists the checks that "
-            "failed. An expectation no reviewer confirmed yet is scored and never decides."
+            "failed. An expectation no reviewer confirmed yet is scored and never decides. On a case with follow-ups "
+            "it is the whole conversation's verdict, on the trace of its last turn: every turn's deciding checks held."
+        ),
+        writer="bff",
+    ),
+    ScoreDefinition(
+        name="golden-turn-passed",
+        data_type="BOOLEAN",
+        description=(
+            "Per turn of a golden case with follow-ups, on that turn's trace: true when every deciding check of the "
+            "turn held, the case's must-nots included. Its comment lists the checks that failed. The other golden "
+            "scores on a turn's trace are that turn's; golden-case-passed is the conversation's."
         ),
         writer="bff",
     ),

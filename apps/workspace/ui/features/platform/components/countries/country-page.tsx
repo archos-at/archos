@@ -1,13 +1,5 @@
 'use client'
 
-/**
- * One country's knowledge (Platform → Länder → a country), the only place it is
- * kept. Its sections follow the work: overview with the one next step, works
- * and editions with their texts, sources, rules, review, quality. The open
- * section is in the address (`?section=`), so a link lands on it; a change
- * request opens on the law map, and an older link (`?request=`) is sent there.
- */
-
 import type { JSX } from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -24,7 +16,7 @@ import { lawMapCopy } from '@/i18n/namespaces/law-map'
 import type { ChangeRequestSummary, PlatformKnowledgeOverview } from '@/lib/base-knowledge/platform/wire'
 import type { TextPlacementList } from '@/lib/base-knowledge/platform/text-wire'
 import type { SourceStatusView } from '@/lib/base-knowledge/platform/source-service'
-import { countryName } from '../country-name'
+import { countryName } from '@/lib/format'
 import { lawMapHref } from '../law-map/request-link'
 import { StageBadge } from './country-atoms'
 import { COUNTRY_SECTIONS, countryNextStep, countryStage, isCountrySection, type CountrySection } from './country-state'
@@ -33,7 +25,6 @@ import { usePlatformJson } from './use-platform-json'
 
 const BASE = '/api/platform/knowledge'
 
-/** The open section, kept in the address without a navigation; a change request opens on the law map. */
 function useAddressState(countryId: string): [CountrySection, (section: CountrySection) => void, (id: string) => void] {
   const router = useRouter()
   const [section, setSection] = useState<CountrySection>('overview')
@@ -82,9 +73,8 @@ export function CountryPage({ countryId }: { countryId: string }): JSX.Element {
   if (overview.load.state === 'error' && overview.load.status === 403) {
     return <EmptyState icon={Globe2} title={t('countryKnowledge.disabledTitle')} description={t('countryKnowledge.disabledBody')} />
   }
-  // The map reads the change requests, not the overview: it stays one click away while the overview loads or fails.
   const mapLink = (
-    <Button asChild variant="outline" size="sm">
+    <Button asChild variant="secondary" size="sm">
       <Link href={lawMapHref(countryId)} data-testid="open-law-map">
         {tMap('open')}
       </Link>
@@ -106,6 +96,7 @@ export function CountryPage({ countryId }: { countryId: string }): JSX.Element {
     openRequests: 0,
     entitledOffices: 0,
     overdueEditions: 0,
+    lastGoldenRun: null,
   }
   const step = countryNextStep(coverage, value.queue)
   const drafts = requests.load.state === 'ready' ? requests.load.value.changeRequests.filter((one) => one.status === 'draft') : []
@@ -159,7 +150,7 @@ export function CountryPage({ countryId }: { countryId: string }): JSX.Element {
           <ReviewSection requests={requests.load} onRetry={requests.reload} onOpen={open} />
         </TabsContent>
         <TabsContent value="quality">
-          <QualitySection />
+          <QualitySection coverage={coverage} />
         </TabsContent>
       </Tabs>
     </div>

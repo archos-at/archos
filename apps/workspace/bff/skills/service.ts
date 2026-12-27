@@ -1,108 +1,86 @@
-/**
- * Agent Skills domain service — the ORG TOOLBOX.
- *
- * Responsibilities (ADR-0017): authorization (feature gate, org skill
- * management), the agentskills.io write rules, and skill resolution — which
- * skills apply to an agent, and the deterministic snapshot a job pins when it
- * attaches one. The service NEVER returns raw error statuses; it throws typed
- * errors from `@/lib/api/errors`.
- *
- * Scheduling lives in `@/lib/jobs/service`, not here. A skill knows nothing
- * about time: a JOB is a prompt on a timer that MAY attach a skill, exactly as
- * typing `/name` before a message would.
- */
-
 import 'server-only'
 import { canManageSkills } from '@/lib/authz/organizations'
-import { requireSkillsEnabled } from '@/lib/authz/feature-flags'
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { authorize } from '@/lib/authz/decide'
 import type { Skill, SkillOrigin } from '@/lib/db/schema/jobs'
-import type { SkillCategoryRow } from '@/lib/db/schema/skill-categories'
+import type { PlatformSkillDelivery, PlatformSkillRow } from '@/lib/db/schema/platform-skills'
 import * as repository from './repository'
+import type { SkillReach } from './repository'
+import {
+  SCOPE_RANK,
+  assertMayWrite,
+  holderLabel,
+  holderOf,
+  holderOfInput,
+  mayWrite,
+  narrower,
+  narrowestRow,
+  reachFor,
+  type SkillHolderScope,
+} from './holders'
 import * as categoryRepository from './skill-category-repository'
+import { assertCategoryInScope, assertSkillsFeatureOn, toCategoryListItem } from './categories'
 import * as platformRepository from './platform-repository'
 import {
-  CHAT_SKILL_AGENT,
-  KNOWN_SKILL_AGENTS,
-  METADATA_AGENTS,
-  canonicalSkillAgent,
-  isCuratedPlatformSkill,
-  type CreateCategoryInput,
+  preferredCardsOf,
   type CreateSkillInput,
-  type PatchCategoryInput,
   type PatchSkillInput,
+  type SkillReachQuery,
   type SkillCategoryListItem,
   type SkillSnapshot,
 } from './types'
 import { operationScorer, queryLineMatcher } from '@/lib/text/operation-search'
-import { canonicalSkillName } from './legacy-names'
-import { findPlatformSkill, listPlatformSkills, type PlatformSkill } from './platform-skills'
+import { findSkillNamed, skillNameFamily } from './legacy-names'
+import { SKILL_MD, decodeText, serialiseSkillMd, sha256Hex } from './folder'
 
-// ---------------------------------------------------------------------------
-// Feature gate + authorization helpers
-// ---------------------------------------------------------------------------
+export type { SkillHolderScope }
+export {
+  createSkillCategory,
+  deleteSkillCategory,
+  listSkillCategories,
+  updateSkillCategory,
+} from './categories'
 
-/** Every session-facing call gates on the skills feature (routes do the same). */
-function assertSkillsFeatureOn(session: AuthorizedSession): void {
-  if (requireSkillsEnabled(session)) {
-    throw new ForbiddenError('Agent Skills is disabled.')
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Org toolbox (skills)
-// ---------------------------------------------------------------------------
-
-/**
- * A merged toolbox row. Org rows carry their id; builtin platform entries have
- * no DB row yet (id null) and are always enabled.
- */
 export type SkillListItem = {
   id: string | null
   name: string
   description: string
-  /** Full instruction body — the job builder's WYSIWYG preview needs it. */
   body: string
   metadata: Record<string, string>
   origin: SkillOrigin | 'platform'
+  scope: SkillHolderScope
+  projectId: string | null
+  shadowedBy: SkillHolderScope | null
+  canEdit: boolean
   enabled: boolean
   clonedFrom: string | null
-  /** The category this skill stands on, or null when unsorted. */
   categoryId: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
 
-/** A skill the platform publishes to organizations, whichever tier it came from. */
-type CuratedSkill = Pick<PlatformSkill, 'name' | 'description' | 'body' | 'metadata'> & {
-  /** A dashboard row's stored category; null for rows and as the file default. */
-  categoryId: string | null
-  /** Builtin collection for file offers — resolved to a category by name. */
-  collection?: string
-}
-
-/**
- * The live platform catalogue: everything published TO organizations.
- *
- * One audience since migration 0088 retired the `standard` tier, which was the
- * half nobody decided about. What the platform wants applied to every turn is a
- * standing instruction now — the platform prompt — and a skill is a capability
- * the model may reach for.
- */
-type LivePlatformSkills = {
-  /** Published `delivery: 'offer'` rows, plus `grid-catalog: curated` files. */
-  offers: CuratedSkill[]
-}
-
-function toCurated(row: {
+type CuratedSkill = {
+  id: string
   name: string
   description: string
   body: string
   metadata: Record<string, string>
-  categoryId?: string | null
-}): CuratedSkill {
+  delivery: PlatformSkillDelivery
+  revision: string
+  categoryId: string | null
+}
+
+type LivePlatformSkills = {
+  offers: CuratedSkill[]
+  always: CuratedSkill[]
+}
+
+function fromRow(row: PlatformSkillRow): CuratedSkill {
   return {
+    id: row.id,
+    delivery: row.delivery,
+    revision: row.revision,
     name: row.name,
     description: row.description,
     body: row.body,
@@ -111,76 +89,43 @@ function toCurated(row: {
   }
 }
 
-/**
- * Everything the platform publishes to organizations — a capability an
- * organization may take or leave:
- *
- *   - published `delivery: 'offer'` rows of `platform_skills`, written in
- *     Platform → Skills. We author a skill there, every organization can switch
- *     it on, and the body stays ours.
- *   - builtin FILES that opt in with `grid-catalog: curated`. The architect
- *     job playbooks (`submission-check`, `existing-building`) ship this way: listed on the
- *     Skills tab, on until the org turns them off. A dashboard offer still
- *     starts off.
- *
- * Everything else under `builtin/` is the deep-research pipeline's machinery
- * and is nobody's decision. Machinery is the DEFAULT there, so a builtin
- * becomes org-facing only by saying so (see METADATA_CATALOG).
- *
- * There is no third category. `delivery: 'standard'` — published rows every
- * organization ran, unlisted and unswitchable, FORCED onto each run — was
- * retired by migration 0088 along with the composer's `skills` array, because
- * an instruction that always applies is not a capability and should not be
- * shaped like one. The two homes for those are the platform prompt and
- * `organization_instructions`.
- */
 async function livePlatformSkills(): Promise<LivePlatformSkills> {
-  const offerRows = await platformRepository.listPublishedOfferRows()
-  const offers = new Map<string, CuratedSkill>()
-  for (const file of listPlatformSkills()) {
-    if (isCuratedPlatformSkill(file.metadata))
-      offers.set(file.name, { ...toCurated(file), collection: file.collection })
+  const rows = await platformRepository.listPublishedRows()
+  const skills = rows.map(fromRow)
+  return {
+    offers: skills.filter((skill) => skill.delivery !== 'always'),
+    always: skills.filter((skill) => skill.delivery === 'always'),
   }
-  // A dashboard row never replaces a shipped FILE of the same name. The write
-  // boundary refuses that create, but the other direction is a deploy: a new
-  // SKILL.md matching a row published months ago. The file is product code;
-  // the row is dashboard copy. Product wins, same as an offer vs machinery.
-  for (const row of offerRows) {
-    if (findPlatformSkill(row.name)) continue
-    offers.set(row.name, toCurated(row))
-  }
-  return { offers: [...offers.values()] }
 }
 
-/** Just the half an organization gets to decide about. */
-async function curatedOffers(): Promise<CuratedSkill[]> {
-  return (await livePlatformSkills()).offers
+function alwaysNamesOf(always: readonly CuratedSkill[]): Set<string> {
+  return new Set(always.flatMap((skill) => skillNameFamily(skill.name)))
 }
 
-/**
- * An offer as a toolbox row.
- *
- * `id` stays null even for a `platform_skills` row: that id belongs to the
- * platform catalogue, and handing it to a tenant would invite a PATCH against
- * `/api/skills/{id}` — an org editing the fleet's copy. The switch addresses an
- * offer by NAME instead. `enabled` is the org's own decision. File playbooks
- * a chat turn can run start on; dashboard offers start off.
- */
+async function assertNotAlwaysName(name: string): Promise<void> {
+  const { always } = await livePlatformSkills()
+  if (alwaysNamesOf(always).has(name)) {
+    throw new ConflictError(`"${name}" is a skill every office has from the platform; choose another name.`)
+  }
+}
+
 function platformToListItem(
   platform: CuratedSkill,
   enabled: boolean,
   categoryId: string | null,
+  canEdit = false,
 ): SkillListItem {
   return {
     id: null,
     name: platform.name,
     description: platform.description,
     body: platform.body,
-    // The generated module carries the frontmatter `metadata` verbatim, so the
-    // toolbox reads a skill's real reserved keys (`grid-agents`, `grid-cards`)
-    // rather than deriving badges from defaults.
     metadata: { ...platform.metadata },
     origin: 'platform',
+    scope: 'platform',
+    projectId: null,
+    shadowedBy: null,
+    canEdit,
     enabled,
     clonedFrom: null,
     categoryId,
@@ -189,33 +134,14 @@ function platformToListItem(
   }
 }
 
-/**
- * Whether a curated skill is switched on for an org.
- *
- * A stored row is the decision. No row is the default, and the default
- * depends on what the offer IS:
- *
- *   - a builtin FILE that a chat turn can run starts ON. Those are reviewed
- *     playbooks we ship; leaving them off until someone finds the Skills tab
- *     means they never run.
- *   - a dashboard offer, or a file aimed only at deep research, starts OFF.
- */
-function fileOfferDefaultsOn(name: string): boolean {
-  const file = findPlatformSkill(name)
-  if (!file || !isCuratedPlatformSkill(file.metadata)) return false
-  return skillTargetsAgent(file.metadata, CHAT_SKILL_AGENT)
-}
-
 function isActivated(
   activations: { skillName: string; enabled: boolean }[],
-  name: string,
+  offer: CuratedSkill,
 ): boolean {
-  const row = activations.find((activation) => activation.skillName === name)
-  if (row) return row.enabled
-  return fileOfferDefaultsOn(name)
+  return activations.find((activation) => activation.skillName === offer.name)?.enabled ?? false
 }
 
-function orgToListItem(skill: Skill): SkillListItem {
+function orgToListItem(skill: Skill, canEdit: boolean): SkillListItem {
   return {
     id: skill.id,
     name: skill.name,
@@ -223,6 +149,10 @@ function orgToListItem(skill: Skill): SkillListItem {
     body: skill.body,
     metadata: { ...skill.metadata },
     origin: skill.origin,
+    scope: skill.scope,
+    projectId: skill.projectId,
+    shadowedBy: null,
+    canEdit,
     enabled: skill.enabled,
     clonedFrom: skill.clonedFrom,
     categoryId: skill.categoryId,
@@ -231,106 +161,54 @@ function orgToListItem(skill: Skill): SkillListItem {
   }
 }
 
-function toCategoryListItem(row: SkillCategoryRow): SkillCategoryListItem {
-  return {
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    slug: row.slug,
-    sortOrder: row.sortOrder,
-    scope: row.organizationId === null ? 'platform' : 'org',
+function markShadows(items: SkillListItem[], alwaysNames: ReadonlySet<string>): SkillListItem[] {
+  const winner = new Map<string, SkillHolderScope>()
+  const officeNames = new Set(items.filter((item) => item.scope === 'organization' && item.enabled).map((item) => item.name))
+  for (const item of items) {
+    if (!item.enabled) continue
+    const current = winner.get(item.name)
+    if (!current || narrower(item.scope, current)) winner.set(item.name, item.scope)
   }
+  return items.flatMap((item) => {
+    if (item.scope === 'platform' && officeNames.has(item.name)) return []
+    if (alwaysNames.has(item.name)) return [{ ...item, shadowedBy: 'platform' as const }]
+    const top = winner.get(item.name)
+    if (!top || top === item.scope || !narrower(top, item.scope)) return [item]
+    return [{ ...item, shadowedBy: top }]
+  })
 }
 
-/**
- * The category a builtin file offer stands on.
- *
- * Files have no row to store a category on — their category is derived, by matching
- * the builtin collection against the platform categories' slugs. The match runs
- * on the slug and never the display name, so a name the owner renames can
- * never detach them.
- */
-function fileOfferCategoryId(
-  collection: string | undefined,
-  platformCategories: SkillCategoryListItem[],
-): string | null {
-  if (!collection) return null
-  const folded = collection.trim().toLowerCase()
-  return (
-    platformCategories.find(
-      (category) => category.slug !== null && category.slug.toLowerCase() === folded,
-    )?.id ?? null
-  )
-}
-
-/**
- * What this organization has: its own skills, plus the platform skills offered
- * to it. Any member may read.
- *
- * The pipeline's MACHINERY is deliberately not here, though it used to be —
- * every builtin was merged in as an equal row, each with a "clone" button.
- * Nobody installs one, nobody can edit one, and none of them is an
- * organization's decision. Genre methods (Brandschutz, Gebäudeklasse) still
- * resolve for every chat turn; they are not listed because they load on their
- * own. Listing them in front of an org with two skills of its own made the
- * page look mostly like ours, and the only action they offered produced a
- * frozen copy of an instruction the org never wrote and would never maintain.
- *
- * What IS here is anything the platform OFFERS organizations, carrying the org's
- * own on/off decision. A chat-usable FILE offer starts on; a dashboard offer
- * or a deep-research-only file starts off. That is what replaces clone — no
- * copy, no drift, and an improvement we ship reaches every org that wants it.
- *
- * The platform's STANDARD skills are not here either, and that is the point of
- * them. They resolve for every organization on every run
- * (`resolveSkillsForAgent`), but they are not a tenant's decision, so putting
- * them on a page whose every row carries a switch would be showing somebody a
- * control they do not have. They are the platform's own instruction, and the
- * platform is where they are read, written and withdrawn.
- */
 export async function listSkills(
   session: AuthorizedSession,
+  query: SkillReachQuery = {},
 ): Promise<{ skills: SkillListItem[]; categories: SkillCategoryListItem[] }> {
   assertSkillsFeatureOn(session)
-  const [rows, activations, offers, categoryRows] = await Promise.all([
-    repository.listSkillsInOrg(session.organizationId),
+  const reach = await reachFor(session, query.projectId)
+  const [rows, activations, live, categoryRows, mayWriteProject] = await Promise.all([
+    repository.listSkillsInReach(session.organizationId, reach),
     repository.listCuratedSkillActivations(session.organizationId),
-    curatedOffers(),
+    livePlatformSkills(),
     categoryRepository.listCategoriesForOrg(session.organizationId),
+    reach.projectId ? mayWrite(session, { scope: 'project', projectId: reach.projectId }) : Promise.resolve(false),
   ])
   const categories = categoryRows.map(toCategoryListItem)
-  const platformCategories = categories.filter((category) => category.scope === 'platform')
-  const byName = new Map<string, SkillListItem>()
-  for (const offer of offers) {
-    // A dashboard row carries its stored category; a builtin file resolves its
-    // collection against the live platform categories by slug.
-    const categoryId =
-      offer.categoryId ?? fileOfferCategoryId(offer.collection, platformCategories)
-    byName.set(offer.name, platformToListItem(offer, isActivated(activations, offer.name), categoryId))
-  }
-  // An org row of the same name still shadows the offer, as it always has.
+  const canManageOffice = canManageSkills(session)
+  const items: SkillListItem[] = live.offers.map((offer) =>
+    platformToListItem(
+      offer,
+      isActivated(activations, offer),
+      offer.categoryId,
+      canManageOffice,
+    ),
+  )
   for (const row of rows) {
-    byName.set(row.name, orgToListItem(row))
+    const editable =
+      row.scope === 'organization' ? canManageOffice : row.scope === 'user' ? row.ownerUserId === session.userId : mayWriteProject
+    items.push(orgToListItem(row, editable))
   }
-  return { skills: [...byName.values()], categories }
+  return { skills: markShadows(items, alwaysNamesOf(live.always)), categories }
 }
 
-/**
- * Switch a platform-curated skill on or off for this organization.
- *
- * `org:skills:manage`, same as authoring: deciding what the agent may reach for
- * is the same authority as writing it.
- *
- * Addressed by NAME because a platform skill has no id — it is a file. Only an
- * OFFER is addressable: the pipeline's machinery is not an offer, so asking to
- * switch it off is a 404 rather than a stored row that would quietly break deep
- * research. `curatedOffers()` does not hold it, so it is unreachable here by
- * construction rather than by a second check somebody has to remember.
- *
- * That is what makes "non-targetable" true rather than merely rendered. The org
- * UI never draws a switch for machinery, but the UI is not the boundary: this
- * is, and a hand-crafted PATCH naming one gets a 404.
- */
 export async function setCuratedSkillEnabled(
   session: AuthorizedSession,
   name: string,
@@ -339,8 +217,8 @@ export async function setCuratedSkillEnabled(
   assertSkillsFeatureOn(session)
   if (!canManageSkills(session)) throw new ForbiddenError('You need org skills management rights.')
 
-  // A tab that has not reloaded since the rename (0169) names the builtin the old way.
-  const offer = (await curatedOffers()).find((skill) => skill.name === canonicalSkillName(name))
+  const live = await livePlatformSkills()
+  const offer = alwaysNamesOf(live.always).has(name) ? undefined : findSkillNamed(live.offers, name)
   if (!offer) throw new NotFoundError(`Unknown platform skill "${name}".`)
 
   await repository.upsertCuratedSkillActivation({
@@ -350,79 +228,48 @@ export async function setCuratedSkillEnabled(
     updatedBy: session.userId,
     updatedByEmail: session.email,
   })
-  // The switch answers with the offer as listed — same category the toolbox shows.
-  const platformCategories = (
-    await categoryRepository.listCategoriesForOrg(session.organizationId)
-  )
-    .map(toCategoryListItem)
-    .filter((category) => category.scope === 'platform')
-  const categoryId = offer.categoryId ?? fileOfferCategoryId(offer.collection, platformCategories)
-  return { skill: platformToListItem(offer, enabled, categoryId) }
+  return { skill: platformToListItem(offer, enabled, offer.categoryId, true) }
 }
 
-/** One entry of the composer's `/` menu — progressive disclosure level 1. */
 export type InvocableSkill = {
   name: string
   description: string
   origin: SkillOrigin | 'platform'
+  scope: SkillHolderScope
 }
 
-/**
- * The skills a member may invoke with `/name` in chat.
- *
- * Deliberately level-1 ONLY: name + description, never a body. That is not an
- * optimisation, it is the same contract the agent runs under — at turn start
- * the model sees exactly this much about each skill, and the full instructions
- * enter context only when the agent reads its `SKILL.md`. The menu a user reads
- * and the catalogue the model reads are therefore the same text, so a skill
- * whose description does not explain when to use it looks equally unhelpful to
- * both, which is the feedback a skill author needs.
- *
- * Filtered to what can actually run in a chat turn (`researcher`), so
- * the menu can never offer a deep-research skill the turn cannot execute.
- * Disabled skills are excluded. Any org member may list — invoking a skill is
- * using the product, not administering it; authoring stays `org:skills:manage`.
- *
- * The pipeline MACHINERY is excluded (`resolveSelectableSkills`). It resolves
- * for this org and the model has it in its catalogue, but it is not something a
- * person picks: it loads on its own. Putting it in a `/` menu would hand
- * somebody a name they cannot look up, edit or switch off. Note the
- * consequence: this list is also what `SkillsUsedDisclosure` reads for
- * descriptions, so if a machinery skill is activated the disclosure names it
- * with no description rather than hiding it. That is deliberate — the
- * disclosure reports what shaped the answer, and a product built on traceable
- * sourcing must not have a class of instruction it declines to admit ran.
- *
- * Picking from this menu writes `/name ` into the composer and does nothing
- * else: the name travels as TEXT and the model chooses the skill out of the
- * same catalogue it always reads. Nothing here forces a skill onto a turn any
- * more (migration 0088).
- */
 export async function listInvocableSkills(
   session: AuthorizedSession,
+  query: SkillReachQuery = {},
 ): Promise<{ skills: InvocableSkill[] }> {
   assertSkillsFeatureOn(session)
-  const { skills } = await resolveSelectableSkills(session.organizationId, CHAT_SKILL_AGENT)
+  const reach = await reachFor(session, query.projectId)
+  const { skills } = await resolveSelectableSkills(session.organizationId, reach)
   return {
     skills: skills
-      .map(({ name, description, origin }) => ({ name, description, origin }))
+      .map(({ name, description, origin, scope }) => ({ name, description, origin, scope }))
       .sort((left, right) => left.name.localeCompare(right.name)),
   }
 }
 
-/** Lines of a skill's body one search hit shows, and how much of each. */
 export const SKILL_SEARCH_LINES = 3
 const SKILL_SEARCH_LINE_CHARS = 200
 
-/** A skill a search found: level 1, plus the lines of its body that hold a word of the search. */
+export type SkillFileEntry = { path: string; size: number; sha256: string; isText: boolean }
+
 export type SkillSearchHit = {
   name: string
   description: string
   origin: SkillOrigin | 'platform'
+  scope: SkillHolderScope
+  delivery: PlatformSkillDelivery | null
+  metadata: Record<string, string>
+  files: SkillFileEntry[]
   lines: { line: number; text: string }[]
 }
 
-/** The first {@link SKILL_SEARCH_LINES} lines of `body` that `matches`, numbered from 1 and cut to a readable length. */
+export type BestSkill = SkillSearchHit & { body: string; preferredCards: string[] }
+
 function matchingLines(body: string, matches: (line: string) => boolean): SkillSearchHit['lines'] {
   const hits: SkillSearchHit['lines'] = []
   const lines = body.split('\n')
@@ -435,24 +282,33 @@ function matchingLines(body: string, matches: (line: string) => boolean): SkillS
   return hits
 }
 
-/**
- * The office's skills ranked by the words of `query`: the set a person may
- * pick (`resolveSelectableSkills`, every agent), so an outside agent finds the
- * procedures the office has switched on and never the pipeline's machinery.
- *
- * Ranked as the agent door ranks its operations (`operationScorer`, ADR-0123):
- * the name weighs most, then the description, then the body, and German words
- * find English ones through the office vocabulary. An empty query lists every
- * skill by name. Each hit carries the lines of its body that hold a query
- * word, so a caller sees why it matched before reading the whole body.
- */
+async function readableSkills(session: AuthorizedSession, projectId?: string): Promise<ResolvedSkill[]> {
+  assertSkillsFeatureOn(session)
+  const reach = await reachFor(session, projectId)
+  return (await resolveAll(session.organizationId, reach)).skills
+}
+
+function skillDocumentOf(skill: ResolvedSkill): string {
+  return serialiseSkillMd({ name: skill.name, description: skill.description, metadata: skill.metadata }, skill.body)
+}
+
+function manifestOf(skill: ResolvedSkill): SkillFileEntry[] {
+  const document = skillDocumentOf(skill)
+  return [
+    { path: SKILL_MD, size: Buffer.byteLength(document, 'utf8'), sha256: sha256Hex(document), isText: true },
+    ...skill.files
+      .filter((file) => file.path !== SKILL_MD)
+      .map(({ path, size, sha256, is_text }) => ({ path, size, sha256, isText: is_text })),
+  ]
+}
+
 export async function searchSkills(
   session: AuthorizedSession,
   query: string,
   limit: number,
-): Promise<{ skills: SkillSearchHit[]; total: number }> {
-  assertSkillsFeatureOn(session)
-  const { skills } = await resolveSelectableSkills(session.organizationId)
+  projectId?: string,
+): Promise<{ skills: SkillSearchHit[]; total: number; best?: BestSkill }> {
+  const skills = await readableSkills(session, projectId)
   const searchable = skills.map((skill) => ({ skill, text: { name: skill.name, summary: skill.description, description: skill.body } }))
   const score = operationScorer(query, searchable.map((entry) => entry.text))
   const matchesLine = queryLineMatcher(query)
@@ -460,70 +316,84 @@ export async function searchSkills(
     .map((entry) => ({ skill: entry.skill, score: score(entry.text) }))
     .filter((entry) => entry.score > 0)
     .sort((left, right) => right.score - left.score || left.skill.name.localeCompare(right.skill.name))
+  const hitOf = (skill: ResolvedSkill): SkillSearchHit => ({
+    name: skill.name,
+    description: skill.description,
+    origin: skill.origin,
+    scope: skill.scope,
+    delivery: skill.delivery,
+    metadata: { ...skill.metadata },
+    files: manifestOf(skill),
+    lines: matchingLines(skill.body, matchesLine),
+  })
+  const top = query.trim() ? ranked[0]?.skill : undefined
   return {
     total: ranked.length,
-    skills: ranked.slice(0, limit).map(({ skill }) => ({
-      name: skill.name,
-      description: skill.description,
-      origin: skill.origin,
-      lines: matchingLines(skill.body, matchesLine),
-    })),
+    skills: ranked.slice(0, limit).map(({ skill }) => hitOf(skill)),
+    ...(top ? { best: { ...hitOf(top), body: top.body, preferredCards: preferredCardsOf(top.metadata) } } : {}),
   }
 }
 
-/**
- * One of the office's skills by name, with its body: level 2, what a run reads
- * when it activates the skill. The same set as {@link searchSkills}; the name is
- * matched without regard to case, and a builtin's old name still finds it.
- */
+async function findReadableSkill(session: AuthorizedSession, name: string, projectId?: string): Promise<ResolvedSkill> {
+  const skills = await readableSkills(session, projectId)
+  const wanted = name.trim().toLowerCase()
+  const skill =
+    skills.find((candidate) => candidate.name.toLowerCase() === wanted) ?? findSkillNamed(skills, wanted)
+  if (!skill) throw new NotFoundError(`Unknown skill "${name}".`)
+  return skill
+}
+
 export async function readSkill(
   session: AuthorizedSession,
   name: string,
-): Promise<{ skill: { name: string; description: string; origin: SkillOrigin | 'platform'; body: string } }> {
-  assertSkillsFeatureOn(session)
-  const { skills } = await resolveSelectableSkills(session.organizationId)
-  const wanted = name.trim().toLowerCase()
-  const skill =
-    skills.find((candidate) => candidate.name.toLowerCase() === wanted) ??
-    skills.find((candidate) => candidate.name === canonicalSkillName(wanted))
-  if (!skill) throw new NotFoundError(`Unknown skill "${name}".`)
-  return { skill: { name: skill.name, description: skill.description, origin: skill.origin, body: skill.body } }
+  projectId?: string,
+): Promise<{
+  skill: {
+    name: string
+    description: string
+    origin: SkillOrigin | 'platform'
+    scope: SkillHolderScope
+    metadata: Record<string, string>
+    files: SkillFileEntry[]
+    body: string
+    preferredCards: string[]
+  }
+}> {
+  const skill = await findReadableSkill(session, name, projectId)
+  return {
+    skill: {
+      name: skill.name,
+      description: skill.description,
+      origin: skill.origin,
+      scope: skill.scope,
+      metadata: { ...skill.metadata },
+      files: manifestOf(skill),
+      body: skill.body,
+      preferredCards: preferredCardsOf(skill.metadata),
+    },
+  }
 }
 
-/**
- * Author a skill in the org toolbox. `org:skills:manage` required. Reserved
- * metadata is validated by `createSkillSchema` at the route boundary; a
- * `clonedFrom` hint records a platform clone.
- */
-/*
- * The org write boundary used to refuse a name the platform had STANDARDISED
- * fleet-wide (`assertNameNotStandardised`). That guard existed because a
- * standard skill outranked an org row of the same name, so authoring one
- * produced a green save and an agent that never once followed it.
- *
- * Migration 0088 removed the tier, and with it the collision. Every platform
- * skill is an offer now, and an org row deliberately SHADOWS an offer of the
- * same name — the tenant's version wins, ADR-0022's "explicit org value beats
- * deployment default". So there is nothing left to refuse: a row named
- * `piloti-voice` is the organization's own skill and it is the one that runs.
- */
+export type SkillFileRead = SkillFileEntry & { skill: string } & ({ text: string } | { base64: string })
 
-/**
- * The category a skill write names, resolved or refused.
- *
- * An org skill may stand on the org's own category or a platform one; anything
- * else — another org's category, or nothing at all — is a 404 either way, so a
- * caller cannot probe which categories exist outside its scope. Undefined means
- * "don't touch" and passes through as null only where the column wants it.
- */
-async function assertCategoryInScope(
-  organizationId: string,
-  categoryId: string | null | undefined,
-): Promise<string | null> {
-  if (categoryId === undefined || categoryId === null) return null
-  const category = await categoryRepository.findCategoryInScope(categoryId, organizationId)
-  if (!category) throw new NotFoundError('Skill category not found.')
-  return category.id
+export async function readSkillFile(
+  session: AuthorizedSession,
+  name: string,
+  path: string,
+  projectId?: string,
+): Promise<{ file: SkillFileRead }> {
+  const skill = await findReadableSkill(session, name, projectId)
+  const entry = manifestOf(skill).find((file) => file.path === path)
+  if (!entry) {
+    const held = manifestOf(skill).map((file) => file.path).join(', ')
+    throw new NotFoundError(`The skill ${skill.name} holds no file "${path}"; it holds ${held}.`)
+  }
+  if (path === SKILL_MD) return { file: { skill: skill.name, ...entry, text: skillDocumentOf(skill) } }
+  const stored = skill.id ? await platformRepository.findPlatformSkillFile(skill.id, path) : null
+  if (!stored) throw new NotFoundError(`The file "${path}" of ${skill.name} changed while it was read; read the skill again.`)
+  const text = stored.isText ? decodeText(stored.content) : null
+  const read = { skill: skill.name, path: stored.path, size: stored.size, sha256: stored.sha256, isText: stored.isText }
+  return { file: text !== null ? { ...read, text } : { ...read, base64: Buffer.from(stored.content).toString('base64') } }
 }
 
 export async function createSkill(
@@ -531,16 +401,21 @@ export async function createSkill(
   input: CreateSkillInput,
 ): Promise<{ skill: Skill }> {
   assertSkillsFeatureOn(session)
-  if (!canManageSkills(session)) throw new ForbiddenError('You need org skills management rights.')
+  const holder = holderOfInput(session, input)
+  await assertMayWrite(session, holder)
 
-  const existing = await repository.findSkillByName(input.name, session.organizationId)
+  const existing = await repository.findSkillByNameForHolder(input.name, session.organizationId, holder)
   if (existing) {
-    throw new ConflictError(`A skill named "${input.name}" already exists in this organization.`)
+    throw new ConflictError(`A skill named "${input.name}" already exists in ${holderLabel(holder)}.`)
   }
+  await assertNotAlwaysName(input.name)
   const categoryId = await assertCategoryInScope(session.organizationId, input.categoryId)
 
   const skill = await repository.insertSkill({
     organizationId: session.organizationId,
+    scope: holder.scope,
+    projectId: holder.scope === 'project' ? holder.projectId : null,
+    ownerUserId: holder.scope === 'user' ? holder.userId : null,
     name: input.name,
     description: input.description,
     body: input.body,
@@ -555,25 +430,31 @@ export async function createSkill(
   return { skill }
 }
 
+async function findSkillYouMayRead(session: AuthorizedSession, skillId: string): Promise<Skill> {
+  const existing = await repository.findSkill(skillId, session.organizationId)
+  if (!existing) throw new NotFoundError('Skill not found.')
+  const holder = holderOf(existing)
+  if (holder.scope === 'user' && holder.userId !== session.userId) throw new NotFoundError('Skill not found.')
+  if (holder.scope === 'project') await authorize(session, 'project:view', { type: 'project', id: holder.projectId })
+  return existing
+}
+
 export async function updateSkill(
   session: AuthorizedSession,
   skillId: string,
   patch: PatchSkillInput,
 ): Promise<{ skill: Skill }> {
   assertSkillsFeatureOn(session)
-  if (!canManageSkills(session)) throw new ForbiddenError('You need org skills management rights.')
-
-  const existing = await repository.findSkill(skillId, session.organizationId)
-  if (!existing) throw new NotFoundError('Skill not found.')
+  const existing = await findSkillYouMayRead(session, skillId)
+  const holder = holderOf(existing)
+  await assertMayWrite(session, holder)
 
   if (patch.name !== undefined && patch.name !== existing.name) {
-    const other = await repository.findSkillByName(patch.name, session.organizationId)
-    if (other) throw new ConflictError(`A skill named "${patch.name}" already exists in this organization.`)
+    const other = await repository.findSkillByNameForHolder(patch.name, session.organizationId, holder)
+    if (other) throw new ConflictError(`A skill named "${patch.name}" already exists in ${holderLabel(holder)}.`)
+    await assertNotAlwaysName(patch.name)
   }
 
-  // A named category is resolved or refused; an explicit null removes it; an
-  // omitted key leaves the skill where it stands. Spread directly it would do
-  // the same, but only by accident of what drizzle ignores — said aloud here.
   const { categoryId, ...rest } = patch
   const skill = await repository.updateSkill(skillId, session.organizationId, {
     ...rest,
@@ -591,144 +472,32 @@ export async function deleteSkill(
   skillId: string,
 ): Promise<{ deleted: true }> {
   assertSkillsFeatureOn(session)
-  if (!canManageSkills(session)) throw new ForbiddenError('You need org skills management rights.')
-
-  const existing = await repository.findSkill(skillId, session.organizationId)
-  if (!existing) throw new NotFoundError('Skill not found.')
+  const existing = await findSkillYouMayRead(session, skillId)
+  await assertMayWrite(session, holderOf(existing))
   await repository.deleteSkill(skillId, session.organizationId)
   return { deleted: true }
 }
 
-// ---------------------------------------------------------------------------
-// Skill categories — the org's own arrangement
-// ---------------------------------------------------------------------------
-
-/**
- * Every category this organization sees: the platform's, then its own.
- *
- * Any member may read — arranging is administration, looking at the categories
- * is using the product.
- */
-export async function listSkillCategories(
-  session: AuthorizedSession,
-): Promise<{ categories: SkillCategoryListItem[] }> {
-  assertSkillsFeatureOn(session)
-  const rows = await categoryRepository.listCategoriesForOrg(session.organizationId)
-  return { categories: rows.map(toCategoryListItem) }
-}
-
-/**
- * Add a category to this organization. `org:skills:manage` required.
- *
- * Names are unique within the org (the partial index is the backstop; the
- * pre-check turns it into a 409 with a message rather than a 500). The count
- * is capped at the list limit: past it, categories would silently fall off the
- * toolbox read, so the overflowing create is refused instead.
- */
-export async function createSkillCategory(
-  session: AuthorizedSession,
-  input: CreateCategoryInput,
-): Promise<{ category: SkillCategoryListItem }> {
-  assertSkillsFeatureOn(session)
-  if (!canManageSkills(session)) throw new ForbiddenError('You need org skills management rights.')
-
-  const existing = await categoryRepository.findOrgCategoryByName(input.name, session.organizationId)
-  if (existing) {
-    throw new ConflictError(`A category named "${input.name}" already exists in this organization.`)
+function snapshotOfPlatform(skill: CuratedSkill): SkillSnapshot {
+  return {
+    name: skill.name,
+    description: skill.description,
+    body: skill.body,
+    metadata: { ...skill.metadata },
+    origin: 'platform',
   }
-  // The organization's OWN shelves are what its quota counts. Counting the
-  // platform's against it would let fleet curation spend a tenant's allowance —
-  // and, once the platform reached the cap, refuse every org category forever.
-  // `>=` and not `>`: at exactly the limit the next insert is the one over it.
-  const own = await categoryRepository.listOrgCategories(
-    session.organizationId,
-    categoryRepository.CATEGORIES_LIST_LIMIT + 1,
-  )
-  if (own.length >= categoryRepository.CATEGORIES_LIST_LIMIT) {
-    throw new ConflictError(
-      `Category limit reached (${categoryRepository.CATEGORIES_LIST_LIMIT}). Remove an unused category before adding another.`
-    )
-  }
-  const row = await categoryRepository.insertCategory(
-    categoryRepository.orgCategoryValues(session.organizationId, {
-      name: input.name,
-      description: input.description ?? null,
-      sortOrder: input.sortOrder ?? 0,
-      createdBy: session.userId,
-      createdByEmail: session.email,
-    }),
-  )
-  return { category: toCategoryListItem(row) }
 }
 
-/**
- * Rename, re-describe or re-order an org category. Platform categories are never
- * addressable here — renaming the fleet's category from a tenant is a 404, the
- * same shape as a category that never existed.
- */
-export async function updateSkillCategory(
-  session: AuthorizedSession,
-  categoryId: string,
-  patch: PatchCategoryInput,
-): Promise<{ category: SkillCategoryListItem }> {
-  assertSkillsFeatureOn(session)
-  if (!canManageSkills(session)) throw new ForbiddenError('You need org skills management rights.')
-
-  const existing = await categoryRepository.findOrgCategory(categoryId, session.organizationId)
-  if (!existing) throw new NotFoundError('Skill category not found.')
-
-  if (patch.name !== undefined && patch.name !== existing.name) {
-    const other = await categoryRepository.findOrgCategoryByName(patch.name, session.organizationId)
-    if (other) {
-      throw new ConflictError(`A category named "${patch.name}" already exists in this organization.`)
-    }
-  }
-  const row = await categoryRepository.updateCategory(categoryId, {
-    ...(patch.name !== undefined ? { name: patch.name } : {}),
-    ...(patch.description !== undefined ? { description: patch.description } : {}),
-    ...(patch.sortOrder !== undefined ? { sortOrder: patch.sortOrder } : {}),
-    updatedAt: new Date(),
-  })
-  if (!row) throw new NotFoundError('Skill category not found.')
-  return { category: toCategoryListItem(row) }
-}
-
-/**
- * Remove an org category. Skills standing on it are NOT removed — the FK is
- * ON DELETE SET NULL, so they fall back to unsorted.
- */
-export async function deleteSkillCategory(
-  session: AuthorizedSession,
-  categoryId: string,
-): Promise<{ deleted: true }> {
-  assertSkillsFeatureOn(session)
-  if (!canManageSkills(session)) throw new ForbiddenError('You need org skills management rights.')
-
-  const existing = await categoryRepository.findOrgCategory(categoryId, session.organizationId)
-  if (!existing) throw new NotFoundError('Skill category not found.')
-  await categoryRepository.deleteCategory(categoryId)
-  return { deleted: true }
-}
-
-// ---------------------------------------------------------------------------
-// Snapshot resolution (what a job pins when it attaches a skill)
-// ---------------------------------------------------------------------------
-
-/**
- * Org row first, builtin platform fallback; unknown names 404.
- *
- * There used to be a guard ahead of all of it: a name the platform had
- * STANDARDISED was not resolvable at all, because `resolveAll` merged the
- * standard row last and a job pinned to the org's body would have been pinned
- * to instructions the agent was told to ignore. Migration 0088 removed the
- * tier, so the two resolvers agree again on the ordinary rule — the org's own
- * row wins, and every platform skill is an offer.
- */
 export async function resolveSkillSnapshot(
   name: string,
   organizationId: string,
+  reach: SkillReach = { userId: null, projectId: null },
 ): Promise<SkillSnapshot> {
-  const orgSkill = await repository.findSkillByName(name, organizationId)
+  const live = await livePlatformSkills()
+  const always = findSkillNamed(live.always, name)
+  if (always) return snapshotOfPlatform(always)
+
+  const orgSkill = narrowestRow(await repository.findSkillByNameInReach(name, organizationId, reach))
   if (orgSkill) {
     return {
       name: orgSkill.name,
@@ -738,223 +507,110 @@ export async function resolveSkillSnapshot(
       origin: orgSkill.origin,
     }
   }
-  // Machinery FIRST, and for two reasons.
-  //
-  // Precedence: `resolveSkillsForAgent` merges machinery last, so it wins a
-  // name collision there. Checking offers first here would have made the two
-  // resolvers disagree — a curated row carrying a builtin name would 404 a
-  // machinery skill that must always resolve. `assertNameIsFree` refuses such a
-  // row today, so this is defence in depth; the two paths agreeing is the
-  // point, because only one of them is exercised on the job-fire path.
-  //
-  // Cost: this lookup is in-memory. Reaching it AFTER `curatedOffers()` meant
-  // every machinery snapshot paid a `platform_skills` query to learn nothing.
-  // The org-row lookup above takes the name as given (an org may own a skill by
-  // the old name); the builtin lookups below also accept a renamed builtin's old name.
-  const platformName = canonicalSkillName(name)
-  const platform = findPlatformSkill(platformName)
-  if (platform && !isCuratedPlatformSkill(platform.metadata)) {
-    return {
-      name: platform.name,
-      description: platform.description,
-      body: platform.body,
-      metadata: {},
-      origin: 'platform',
-    }
-  }
-
-  // An OFFER resolves only for an org that switched it on, so a job cannot
-  // newly attach one the org has not taken up. Jobs that attached it BEFORE it
-  // was switched off keep running: they pinned a snapshot at save time and
-  // never come back through here.
-  const offer = (await curatedOffers()).find((skill) => skill.name === platformName)
+  const offer = findSkillNamed(live.offers, name)
   if (offer) {
     const activations = await repository.listCuratedSkillActivations(organizationId)
-    if (!isActivated(activations, offer.name)) {
+    if (!isActivated(activations, offer)) {
       throw new NotFoundError(`Unknown skill "${name}".`)
     }
-    return {
-      name: offer.name,
-      description: offer.description,
-      body: offer.body,
-      metadata: { ...offer.metadata },
-      origin: 'platform',
-    }
+    return snapshotOfPlatform(offer)
   }
   throw new NotFoundError(`Unknown skill "${name}".`)
 }
 
-// ---------------------------------------------------------------------------
-// Agent resolution (internal)
-// ---------------------------------------------------------------------------
+export type ResolvedSkillFile = { path: string; size: number; sha256: string; is_text: boolean }
 
-/** One entry of the resolved set — the shape the internal resolve route serves. */
 export type ResolvedSkill = {
+  id: string | null
   name: string
   description: string
   body: string
   metadata: Record<string, string>
   origin: SkillOrigin | 'platform'
-  // There is deliberately no `standard` flag. It marked a published
-  // `delivery: 'standard'` row so the backend would FORCE the skill for the
-  // run rather than leave it in the catalog for the model to choose; migration
-  // 0088 retired the tier, and the backend no longer reads the key. Every skill
-  // in this set is one the model may reach for.
+  scope: SkillHolderScope
+  delivery: PlatformSkillDelivery | null
+  revision: string
+  files: ResolvedSkillFile[]
 }
 
-/**
- * The full resolution.
- *
- * Private, because the two callers want different subsets of it.
- * `resolveSkillsForAgent` is what a RUN gets — every skill, because that is the
- * set the agent may load. `resolveSelectableSkills` is what a PERSON gets — the
- * same set minus the pipeline machinery, which is not theirs to pick, attach or
- * see.
- */
-async function resolveAll(
-  organizationId: string,
-  agent?: string,
-): Promise<{ skills: ResolvedSkill[] }> {
+const NO_REACH: SkillReach = { userId: null, projectId: null }
+
+type Resolved = { skills: ResolvedSkill[]; always: ReadonlySet<string> }
+
+async function resolveAll(organizationId: string | null, reach: SkillReach = NO_REACH): Promise<Resolved> {
   const [rows, activations, live] = await Promise.all([
-    repository.listSkillsInOrg(organizationId),
-    repository.listCuratedSkillActivations(organizationId),
+    organizationId ? repository.listSkillsInReach(organizationId, reach) : Promise.resolve([]),
+    organizationId ? repository.listCuratedSkillActivations(organizationId) : Promise.resolve([]),
     livePlatformSkills(),
   ])
   const byName = new Map<string, ResolvedSkill>()
-  const put = (skill: CuratedSkill, origin: SkillOrigin | 'platform') => {
-    // Platform metadata rides along VERBATIM. Sending `{}` here dropped the
-    // reserved `grid-*` keys, and because the backend resolver merges this
-    // payload OVER its own filesystem copy, the shipped
-    // `grid-execution: deep-research` targeting was erased on arrival — the
-    // chat agent was then offered writer/sandbox skills it cannot execute.
-    if (agent && !skillTargetsAgent(skill.metadata, agent)) return
+  const put = (skill: CuratedSkill) => {
     byName.set(skill.name, {
+      id: skill.id,
       name: skill.name,
       description: skill.description,
       body: skill.body,
       metadata: { ...skill.metadata },
-      origin,
+      origin: 'platform',
+      scope: 'platform',
+      delivery: skill.delivery,
+      revision: skill.revision,
+      files: [],
     })
   }
 
-  // The offers this org took up, then the machinery. Machinery before the org's
-  // own rows but after the offers, so an offer can never replace how deep
-  // research writes its report. Nothing is merged after the org's rows any
-  // more: the one thing that used to be (a `delivery: 'standard'` row, which
-  // had to outrank them) is gone with the tier.
-  //
-  // Machinery is uncategorized BY CONSTRUCTION: a category is something a
-  // person files a curated offer under, and this is the pipeline's own
-  // instructions — nobody browses it. `toCurated` is what states that, by
-  // defaulting `categoryId` to null, rather than the union being widened to
-  // let a file skill through without one.
-  const machinery = listPlatformSkills()
-    .filter((skill) => !isCuratedPlatformSkill(skill.metadata))
-    .map(toCurated)
-  const taken = live.offers.filter((offer) => isActivated(activations, offer.name))
-  for (const platform of [...taken, ...machinery]) put(platform, 'platform')
+  const taken = organizationId ? live.offers.filter((offer) => isActivated(activations, offer)) : []
+  for (const platform of taken) put(platform)
 
-  // The org's own rows, which still shadow a builtin of the same name — the
-  // tenant's version wins, mirroring BYOK's "explicit org value beats deployment
-  // default" ordering (ADR-0022).
-  for (const row of rows) {
+  const narrowestLast = [...rows].sort((left, right) => SCOPE_RANK[left.scope] - SCOPE_RANK[right.scope])
+  for (const row of narrowestLast) {
     if (!row.enabled) continue
-    if (agent && !skillTargetsAgent(row.metadata, agent)) continue
     byName.set(row.name, {
+      id: row.id,
       name: row.name,
       description: row.description,
       body: row.body,
       metadata: { ...row.metadata },
       origin: row.origin,
+      scope: row.scope,
+      delivery: null,
+      revision: '',
+      files: [],
     })
   }
 
-  return { skills: [...byName.values()] }
+  for (const skill of live.always) {
+    for (const name of skillNameFamily(skill.name)) byName.delete(name)
+    put(skill)
+  }
+
+  const platformIds = [...byName.values()].flatMap((skill) => (skill.delivery !== null && skill.id ? [skill.id] : []))
+  const manifests = await platformRepository.listPlatformSkillManifests(platformIds)
+  const skills = [...byName.values()].map((skill) =>
+    skill.delivery !== null && skill.id
+      ? {
+          ...skill,
+          files: (manifests.get(skill.id) ?? []).map(({ path, size, sha256, isText }) => ({ path, size, sha256, is_text: isText })),
+        }
+      : skill,
+  )
+  return { skills, always: new Set(live.always.map((skill) => skill.name)) }
 }
 
-/**
- * The resolved skill set for a RUN: the platform builtins merged with the org's
- * enabled rows and the offers it took up, filtered by `grid-agents` when an
- * agent is named (absent = all agents). No session — the internal resolve route
- * (GET /api/internal/skills/resolve, called by `packages/agent/src/agent/skills/resolver.py`)
- * serves it.
- *
- * Every entry is a skill the model MAY load, never one it must: nothing in this
- * payload forces a skill onto the run since migration 0088 retired the
- * `standard` tier.
- */
-export async function resolveSkillsForAgent(
-  organizationId: string,
-  agent?: string,
+export async function resolveSkills(
+  organizationId: string | null,
+  reach: SkillReach = NO_REACH,
 ): Promise<{ skills: ResolvedSkill[] }> {
-  const { skills } = await resolveAll(organizationId, agent)
+  const { skills } = await resolveAll(organizationId, reach)
   return { skills }
-}
-
-/**
- * The resolved set a PERSON in this organization may act on.
- *
- * Everything `resolveSkillsForAgent` returns, minus the pipeline machinery.
- * That runs for this org — it is in the agent's catalogue — but it is not the
- * org's to invoke by name or to attach to a job. Listing it in a picker would
- * offer a handle on something the org cannot see, cannot edit and cannot switch
- * off.
- *
- * Offers the org took up stay. An org row that shadows machinery stays too:
- * that copy is theirs. The file itself is not.
- */
-function isBuiltinMachinery(name: string): boolean {
-  const file = findPlatformSkill(name)
-  return Boolean(file && !isCuratedPlatformSkill(file.metadata))
 }
 
 export async function resolveSelectableSkills(
   organizationId: string,
-  agent?: string,
+  reach: SkillReach = NO_REACH,
 ): Promise<{ skills: ResolvedSkill[] }> {
-  const { skills } = await resolveAll(organizationId, agent)
+  const { skills, always } = await resolveAll(organizationId, reach)
   return {
-    skills: skills.filter(
-      // An org row that shadows machinery is still theirs to pick. The file
-      // itself is not: it is always on, and it has no switch.
-      (skill) => skill.origin !== 'platform' || !isBuiltinMachinery(skill.name),
-    ),
+    skills: skills.filter((skill) => skill.origin !== 'platform' || !always.has(skill.name)),
   }
-}
-
-/**
- * Whether a skill applies to `agent` — the mirror of the backend resolver's
- * `_skill_applies_to_agent` (`packages/agent/src/agent/skills/resolver.py`).
- *
- * ONE gate: `grid-agents`, a comma-separated allowlist, absent = every agent.
- * Names that match no known agent are ignored rather than obeyed, so a typo
- * cannot silently delete a skill from every agent at once.
- *
- * `grid-execution` is deliberately NOT a gate here, though it once was. It says
- * what a SCHEDULED run of the skill produces — a chat turn or a deep-research
- * report — and reading that as an availability rule let a skill's output format
- * decide where the skill existed. A skill whose scheduled runs write a report
- * is still an ordinary skill to invoke in chat.
- *
- * The builtins that truly cannot run in a chat turn declare
- * `grid-agents: deep_researcher`, which is the mechanism for precisely that.
- * `platform-skills.spec.ts` pins that they all still do. Machinery is kept out
- * of the `/` menu separately; `grid-agents` is what keeps a deep-only *offer*
- * out of chat.
- *
- * Kept deliberately close to the Python in shape as well as behaviour: the two
- * are a contract pair, and `service.spec.ts` pins them against the same cases.
- */
-function skillTargetsAgent(metadata: Record<string, string>, agent: string): boolean {
-  const raw = metadata[METADATA_AGENTS]
-  if (!raw) return true
-  const listed = raw
-    .split(',')
-    .map((part) => canonicalSkillAgent(part.trim()))
-    .filter((part) => part.length > 0)
-  const known = listed.filter((name) => (KNOWN_SKILL_AGENTS as readonly string[]).includes(name))
-  // The caller's name is canonicalised too: a backend still on the pre-rename
-  // build asks for `shallow_researcher`, and normalising only the stored side
-  // would drop every skill from that caller for the length of a rolling deploy.
-  return known.length === 0 || known.includes(canonicalSkillAgent(agent))
 }

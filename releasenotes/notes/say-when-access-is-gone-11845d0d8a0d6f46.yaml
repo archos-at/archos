@@ -1,0 +1,10 @@
+---
+# area: answers
+# date: 2026-12-22
+fixes:
+  - >
+    If you lose access to an office or a project while a chat is open, your
+    next question now says so instead of reporting an unexpected error.
+  - >
+    If an open chat was deleted on another device, the page now says so and
+    puts your question back into the field.

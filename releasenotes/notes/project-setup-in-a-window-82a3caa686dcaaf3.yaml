@@ -1,0 +1,9 @@
+---
+# area: projects
+# date: 2026-12-26
+operators:
+  - >
+    The new project setup (a window, the whole project folder in one go, CAD drawings, e-mails and
+    older Office files filed in a project) is off until the feature flag project-setup-window is on
+    for an office in WorkOS. A deployment that sets grid-oib:rolloutsShown shows it to every office,
+    which only dev does.

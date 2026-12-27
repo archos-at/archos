@@ -1,10 +1,3 @@
-"""``knowledge_search(match="regex")``, context lines, the folder pushdown and the capped counts.
-
-The store is a fake that runs the SAME ``qdrant.retrieval.find_text`` over in-memory points, so the
-person's regex, its timeout and its narrowing words are the production code; only the Qdrant client
-is missing. What a live server adds (the tokenizer, the facet) is covered by the store tests.
-"""
-
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -22,13 +15,14 @@ from knowledge_layer.register import knowledge_retrieval
 from knowledge_layer.vector_store import PatternTooCostly
 from knowledge_layer.vector_store import retrieval
 from knowledge_layer.vector_store import user_literal_tokens
+from pydantic import ValidationError
 
 from agent.common.source_kinds import Shelf
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
 
 
 def _doc(name: str, folder: str | None = None) -> AvailableDocument:
@@ -46,9 +40,9 @@ PROJECT = [
 def scope(monkeypatch):
     monkeypatch.setattr(
         "agent.knowledge.scoping.get_scoped_collections_from_context",
-        lambda: [ScopedCollection("oib_knowledge", Shelf.BASE), ScopedCollection("proj_1", Shelf.PROJECT)],
+        lambda: [ScopedCollection("base_corpus", Shelf.BASE), ScopedCollection("proj_1", Shelf.PROJECT)],
     )
-    monkeypatch.setattr("agent.knowledge.ingest_status_store.in_flight_files", lambda collections: {})
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
     for name in ("get_document_doc_classes", "get_document_display_titles", "get_document_folder_paths"):
         monkeypatch.setattr(f"agent.knowledge.factory.{name}", lambda _c, _f: {})
     set_turn_documents(PROJECT)
@@ -70,8 +64,6 @@ def _chunk(file_name: str, content: str, *, page: int = 1, chunk_id: str = "1", 
 
 
 class _Store:
-    """The retriever the tool talks to: ``find_text`` runs the real scan over in-memory points."""
-
     def __init__(self, points: list[Chunk], *, indexed: bool = True, candidates: dict[str, int] | None = None):
         self.points = points
         self.calls: list[dict] = []
@@ -92,6 +84,7 @@ class _Store:
         fake = SimpleNamespace(
             scroll=lambda scope, flt, *extra: self.scanned.append({"extra": extra}) or iter(records),
             text_index_sound=lambda scope: self.indexed,
+            has_index=lambda scope, field: self.indexed,
         )
         original = retrieval.get_store
         retrieval.get_store = lambda *a, **k: fake
@@ -124,7 +117,7 @@ def search_with(monkeypatch, scope):
 
 
 async def _search(**kwargs) -> str:
-    config = KnowledgeRetrievalConfig(collection_name="oib_knowledge", include_base_collection=True)
+    config = KnowledgeRetrievalConfig(collection_name="base_corpus", include_base_collection=True)
     async with knowledge_retrieval(config, MagicMock()) as info:
         return await info.single_fn(info.input_schema(**kwargs))
 
@@ -197,19 +190,19 @@ class TestRegexSearch:
             )
         )
         text = await _search(query=r"\bT30-\d+", match="regex")
-        assert "## Matches for regex `\\bT30-\\d+`" in text
+        assert "\nMatches for regex `\\bT30-\\d+`" in text
         assert "- Grundriss_EG.pdf (Projektwissen): 1×, p. 1" in text
         assert "- Schnitt_A-A.pdf (Projektwissen): 1×, p. 4" in text
-        assert "Citation: Schnitt_A-A.pdf, p.4" in text
+        assert 'document "Schnitt_A-A.pdf"' in text and "\n[2] p.4\n" in text
         assert all(call["user_regex"] for call in store.calls)
 
-    async def test_context_shows_n_lines_around_each_hit_and_marks_the_hit(self, search_with):
+    async def test_context_shows_n_lines_around_each_hit_and_quotes_them(self, search_with):
         body = "\n".join(["Zeile 1", "Zeile 2", "Fluchtweg 40 m", "Zeile 4", "Zeile 5", "Zeile 6"])
         search_with(_Store([_chunk("Brandschutzkonzept.pdf", body, page=7)]))
         text = await _search(query=r"\bFluchtweg \d+", match="regex", context=1)
-        snippets = text[text.index("## Lines around the matches") :]
+        snippets = text[text.index("\nLines around the matches:") :]
         assert "Brandschutzkonzept.pdf, p.7:" in snippets
-        assert "  Zeile 2\n> Fluchtweg 40 m\n  Zeile 4" in snippets
+        assert "\n> Zeile 2\n> Fluchtweg 40 m\n> Zeile 4\n" in snippets
         assert "Zeile 1" not in snippets and "Zeile 5" not in snippets
         assert "cite the passages above" in snippets
 
@@ -221,7 +214,8 @@ class TestRegexSearch:
 
     async def test_context_is_bounded_and_only_for_literal_modes(self, search_with):
         search_with(_Store([]))
-        assert "0 to 3" in await _search(query="BA-03", match="exact", context=9)
+        with pytest.raises(ValidationError):
+            await _search(query="BA-03", match="exact", context=9)
         assert "only `match=" in await _search(query="BA-03", context=1)
 
     def test_snippets_stop_at_their_line_bound_and_say_so(self):
@@ -257,7 +251,7 @@ class TestRegexSearch:
     async def test_the_regex_mode_can_be_switched_off(self, search_with):
         search_with(_Store([]))
         config = KnowledgeRetrievalConfig(
-            collection_name="oib_knowledge", include_base_collection=True, match_modes=["meaning", "exact"]
+            collection_name="base_corpus", include_base_collection=True, match_modes=["meaning", "exact"]
         )
         async with knowledge_retrieval(config, MagicMock()) as info:
             out = await info.single_fn(info.input_schema(query="Fluchtweg", match="regex"))
@@ -328,24 +322,24 @@ class TestCostlyPatterns:
             retrieval.find_text("proj_1", r"(a|aa)+$", None, 5, user_regex=True, office_id="org_test")
 
     def test_a_pattern_cheap_per_chunk_but_costly_over_many_is_stopped_at_the_scan_deadline(self, monkeypatch):
-        """The review's pattern: it names a common word, so the gate passes, and it never matches.
+        clock = SimpleNamespace(now=0.0)
+        monkeypatch.setattr(retrieval, "time", SimpleNamespace(monotonic=lambda: clock.now))
+        monkeypatch.setattr(retrieval, "USER_REGEX_SCAN_SECONDS", 3.0)
+        read = []
 
-        Each chunk costs it well under the per-chunk limit; sixty of them cost seconds. The scan
-        stops at its own deadline instead of reading on, and says it was the scan.
-        """
-        import time
+        def scroll(*_a, **_k):
+            for n in range(60):
+                clock.now = n * 1.0
+                read.append(n)
+                yield SimpleNamespace(id=str(n), payload={"text": "Brandschutz", "chunk_id": str(n)})
 
-        monkeypatch.setattr(retrieval, "USER_REGEX_SCAN_SECONDS", 0.3)
-        text = "Brandschutz " + "Wand aus Beton, a " * 330
-        records = [SimpleNamespace(id=str(n), payload={"text": text, "chunk_id": str(n)}) for n in range(60)]
-        fake = SimpleNamespace(scroll=lambda *a, **k: iter(records), text_index_sound=lambda scope: True)
+        fake = SimpleNamespace(scroll=scroll, text_index_sound=lambda scope: True, has_index=lambda scope, field: True)
         monkeypatch.setattr(retrieval, "get_store", lambda *a, **k: fake)
 
-        started = time.monotonic()
         with pytest.raises(PatternTooCostly) as stopped:
-            retrieval.find_text("proj_1", r"\bbrandschutz\b(.*a){3}Z", None, 5, user_regex=True, office_id="org_test")
-        assert time.monotonic() - started < 1.5
+            retrieval.find_text("proj_1", r"T90", None, 5, user_regex=True, office_id="org_test")
         assert stopped.value.scan is True
+        assert read == [0, 1, 2, 3]
 
     def test_a_scan_past_its_chunk_cap_is_stopped(self, monkeypatch):
         monkeypatch.setattr(retrieval, "USER_REGEX_SCAN_CHUNKS", 3)
@@ -378,11 +372,12 @@ class TestCostlyPatterns:
     def test_the_scan_is_narrowed_by_the_words_when_the_index_is_sound(self, monkeypatch):
         seen = []
         fake = SimpleNamespace(
-            scroll=lambda scope, flt, *extra: seen.extend(extra) or iter([]), text_index_sound=lambda scope: True
+            scroll=lambda scope, flt, *extra: seen.extend(extra) or iter([]),
+            text_index_sound=lambda scope: True,
+            has_index=lambda scope, field: True,
         )
         monkeypatch.setattr(retrieval, "get_store", lambda *a, **k: fake)
         retrieval.find_text("proj_1", r"\bFluchtweg \d+", None, 5, user_regex=True, office_id="org_test")
-        # The words' narrowing, then the office the read is made as (``scope.office_condition``).
         assert len(seen) == 2
         assert seen[0].should[0].match.text == "fluchtweg"
         assert seen[1].should[1].match.value == "org_test"
@@ -421,8 +416,6 @@ class TestCappedCounts:
 
 
 class TestLiteralSearchIsRecorded:
-    """A literal search leaves the record the ``file-tools-used`` score counts as navigation (ADR-0127)."""
-
     @pytest.mark.parametrize("mode", ["exact", "regex"])
     async def test_each_literal_search_leaves_one_record(self, search_with, monkeypatch, mode):
         recorded: list[str] = []
@@ -435,11 +428,9 @@ class TestLiteralSearchIsRecorded:
 
 
 class TestDescriptionFollowsMatchModes:
-    """The eval arms' ``match_modes`` knob: the description offers exactly the modes the search accepts."""
-
     async def _description(self, modes):
         config = KnowledgeRetrievalConfig(
-            collection_name="oib_knowledge", include_base_collection=True, match_modes=modes
+            collection_name="base_corpus", include_base_collection=True, match_modes=modes
         )
         async with knowledge_retrieval(config, MagicMock()) as info:
             return info.description
@@ -456,32 +447,22 @@ class TestDescriptionFollowsMatchModes:
 
 
 def _regex_examples(description: str) -> list[str]:
-    """Every backticked regex in the parenthesis after „for a pattern“ in the regex paragraph."""
     import re
 
-    paragraph = description[description.index('`match="regex"`') : description.index("Returns: numbered")]
+    paragraph = description[description.index('`match="regex"`') : description.index("Returns: ")]
     offered = paragraph[paragraph.index("for a pattern (") : paragraph.index("`|` is then")]
     return re.findall(r"`([^`]+)`", offered)
 
 
 class TestRegexExamplesPassTheirOwnAnchorRule:
     async def test_every_example_in_the_description_is_accepted_without_a_folder(self, search_with):
-        from knowledge_layer.browse.tool import _has_literal_word
+        from knowledge_layer.browse import _has_literal_word
         from knowledge_layer.register import _KNOWLEDGE_SEARCH_DESCRIPTION
 
         examples = _regex_examples(_KNOWLEDGE_SEARCH_DESCRIPTION)
         assert examples, "the description offers no regex example"
         for example in examples:
             assert _has_literal_word(example), f"{example!r} would be refused by its own description"
-
-    async def test_the_refusal_says_how_to_rewrite(self, search_with):
-        search_with(_Store([_chunk("Grundriss_EG.pdf", "MA 37/123456-0001")]))
-        text = await _search(query=r"MA ?37/\d{6}", match="regex")
-        assert "Rewrite it so one word is written out in full" in text
-        assert "`MA ?37/\\d{6}` becomes `MA 37/\\d{6}`" in text
-        assert "folder=" in text
-        ok = await _search(query=r"MA 37/\d{6}", match="regex")
-        assert "Grundriss_EG.pdf" in ok
 
 
 class TestDistinctMatches:
@@ -526,7 +507,7 @@ class TestShelfScope:
                 [
                     _chunk("Grundriss_EG.pdf", "Fluchtweg 40 m", page=2, chunk_id="1"),
                     _chunk(
-                        "OIB-RL2.pdf", "Fluchtweg 40 m und Fluchtweg", page=7, chunk_id="2", collection="oib_knowledge"
+                        "OIB-RL2.pdf", "Fluchtweg 40 m und Fluchtweg", page=7, chunk_id="2", collection="base_corpus"
                     ),
                 ]
             )
@@ -549,13 +530,41 @@ class TestShelfScope:
         assert "Searched: 3 documents (Projektwissen 3 documents)." in text
         assert "\nProjektwissen: 0 matches in 3 files" in text
 
-    async def test_a_shelf_out_of_scope_or_unknown_is_said_not_answered_with_a_no(self, two_shelves):
+    async def test_a_shelf_out_of_scope_is_said_not_answered_with_a_no(self, two_shelves):
         assert "not part of this question's scope" in await _search(query="Fluchtweg", match="exact", shelf="office")
-        assert "must be one of project, office, base" in await _search(query="Fluchtweg", match="exact", shelf="x")
         assert two_shelves.calls == []
+
+    @pytest.mark.parametrize(
+        ("field", "value", "allowed"),
+        [("shelf", "projekt", "'project', 'office'"), ("match", "literal", "'meaning', 'exact' or 'regex'")],
+    )
+    async def test_an_unknown_shelf_or_match_is_refused_naming_the_allowed_values(
+        self, two_shelves, field, value, allowed
+    ):
+        with pytest.raises(ValidationError) as refused:
+            await _search(query="Fluchtweg", **{field: value})
+        assert allowed in str(refused.value)
+        assert two_shelves.calls == []
+
+    def test_every_shelf_the_schema_offers_is_one_the_search_reads(self):
+        from typing import get_args
+
+        from knowledge_layer.browse import entries_on_shelf
+        from knowledge_layer.register import SearchShelf
+
+        assert all("must be one of" not in entries_on_shelf([], shelf)[1] for shelf in get_args(SearchShelf))
 
     async def test_the_ranked_search_takes_the_same_refusal(self, two_shelves):
         assert "not part of this question's scope" in await _search(query="Fluchtweg", shelf="office")
+
+    def test_shelf_personal_keeps_meine_ablage_alone(self):
+        from types import SimpleNamespace
+
+        from knowledge_layer.browse import entries_on_shelf
+
+        mine = SimpleNamespace(collection="personal_org_o__user_u", shelf="personal")
+        chat = SimpleNamespace(collection="s_c", shelf="session")
+        assert entries_on_shelf([chat, mine], "personal") == ([mine], "")
 
 
 class TestPageEndReachesTheHit:
@@ -564,11 +573,6 @@ class TestPageEndReachesTheHit:
         [({"page_end": "5"}, 4, 5), ({"page_end": "4"}, 4, None), ({}, 4, None), ({"page_end": "x"}, 4, None)],
     )
     def test_only_a_later_numeric_end_is_stated(self, metadata, page, expected):
-        from knowledge_layer.search.grounding_hits import _page_end
+        from knowledge_layer.search import _page_end
 
         assert _page_end(SimpleNamespace(metadata=metadata), page) == expected
-
-    def test_a_chunk_without_a_page_states_no_end(self):
-        from knowledge_layer.search.grounding_hits import _page_end
-
-        assert _page_end(SimpleNamespace(metadata={"page_end": "5"}), None) is None

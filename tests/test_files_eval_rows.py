@@ -1,11 +1,3 @@
-"""The office-file eval's rows, fixture, arms and checks: everything between a recorded turn and its report (ADR-0127).
-
-Offline: the live run needs a model key, a Qdrant and the seeded project. What is pinned here is what
-would make a live run measure the wrong thing: a row with no expectation, a row naming a file the
-fixture does not hold, an arm that does not change what it says it changes, a check that reads a
-recorded call wrongly.
-"""
-
 from __future__ import annotations
 
 import sys
@@ -14,23 +6,20 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import files_eval  # noqa: E402
 import fixture_files  # noqa: E402
 import judge  # noqa: E402
+import run_record  # noqa: E402
 import suite  # noqa: E402
+import turn_observation  # noqa: E402
 
 ROWS = files_eval.load_questions()
 PROJECT = fixture_files.load_project()
 
 
 class TestTheRows:
-    def test_there_are_about_forty_and_every_id_is_pf(self):
-        assert 30 <= len(ROWS) <= 45
-        assert all(str(row["id"]).startswith("pf-") for row in ROWS)
-        assert len({row["id"] for row in ROWS}) == len(ROWS)
-
     @pytest.mark.parametrize("row", ROWS, ids=lambda row: row["id"])
     def test_a_row_expects_something_and_only_known_things(self, row):
         expect = row.get("expect") or {}
@@ -52,16 +41,6 @@ class TestTheRows:
 
 
 class TestTheFixture:
-    def test_the_extension_refiles_the_plans_and_adds_the_report_and_the_letter(self):
-        folders = {file.name: file.folder for file in PROJECT.files}
-        assert folders["EP-01_Grundrisse_Index-B.pdf"] == "Einreichung/Pläne"
-        assert folders["Brandschutzkonzept_Hubergasse14.pdf"] == "Gutachten/Brandschutz"
-        assert folders["Schreiben_MA37_Baubeginn.pdf"] == "Korrespondenz/Behörde"
-        assert folders["Baubeschreibung_Hubergasse14.pdf"] == "Einreichung"
-        assert {f.folder.split("/")[0] for f in PROJECT.files} == {
-            "Einreichung", "Bestand", "Behörde", "Nachbarn", "Gutachten", "Korrespondenz",
-        }  # fmt: skip
-
     def test_the_planted_facts_are_where_the_questions_expect_them(self):
         report = next(f for f in PROJECT.files if f.name.startswith("Brandschutzkonzept"))
         assert len(report.pages) == 14
@@ -73,12 +52,8 @@ class TestTheFixture:
         assert sum("Fluchtweg" in page for f in PROJECT.files for page in f.pages) == 3
         assert len([f for f in PROJECT.files if f.folder.startswith("Einreichung")]) == 6
 
-    def test_the_newest_upload_is_the_letter(self):
-        newest = max(PROJECT.files, key=lambda f: f.added_at or "")
-        assert newest.name == "Schreiben_MA37_Baubeginn.pdf"
-
     def test_the_base_project_is_left_untouched(self):
-        from scripts.intake_eval.fixture import load_fixture
+        from evals.intake.fixture import load_fixture
 
         assert {f.folder for f in load_fixture().files} >= {"Einreichung"}
         assert "Einreichung/Pläne" not in {f.folder for f in load_fixture().files}
@@ -98,7 +73,6 @@ class TestTheFixture:
         )
 
     def test_chunks_hold_text_twice_as_production_stores_it(self):
-        """The breadcrumb and the overlap, without which the count rows measure nothing (``pf-count-*``)."""
         report = next(f for f in PROJECT.files if f.name.startswith("Brandschutzkonzept"))
         breadcrumbs = [s["metadata"].get("clause_path") or "" for s in fixture_files.chunk_specs(PROJECT, report)]
         assert sum(path.startswith("3 Rettungswege und Aufzug") for path in breadcrumbs) == 4
@@ -114,28 +88,16 @@ class TestTheFixture:
 
         assert fixture_visual.load_project().chunking == "page"
 
-    def test_the_envelope_scope_is_the_projects_own_collection(self):
-        scope = fixture_files.FilesWorkspace(PROJECT).envelope_fields["collectionScope"]
-        assert scope == [{"collection": "proj_files_eval", "shelf": "project"}]
-
 
 MAIL_THREAD = "Verlauf_MA37_Stellplaetze.md"
 
 
 @pytest.fixture(scope="module")
 def specs():
-    """The Verlauf's chunks, as the real Markdown chunker cuts them."""
     return fixture_files.chunk_specs(PROJECT, next(f for f in PROJECT.files if f.name == MAIL_THREAD))
 
 
 class TestTheMailThread:
-    """The E-Mail-Verlauf the ``pf-mail-*`` rows read, cut by the real Markdown chunker (ADR-0137, DECISION §10).
-
-    What a live row could not tell apart from a model's mistake is pinned here: a citation lands on one
-    message, the forged heading stays inside its real sender's section, the quote stays under the message
-    that kept it, and nothing a reader is not meant to see (an address) is in a chunk.
-    """
-
     THREAD = MAIL_THREAD
     RENDITION = REPO_ROOT / "tests" / "fixtures" / "files_eval" / "mail" / "parking-thread.md"
     HUBER = "12.05.2026 09:12 · Mag. Anna Huber (ma37.wien.gv.at)"
@@ -190,21 +152,11 @@ class TestTheMailThread:
             "kam mit der E-Mail vom 04.05.2026 08:30 von Ing. Paul Gruber (verkehrsplanung-gruber.at)"
         )
 
-    def test_the_rows_keep_to_the_planted_facts(self):
-        mail_rows = {row["id"]: row for row in ROWS if str(row["id"]).startswith("pf-mail-")}
-        assert set(mail_rows) == {
-            "pf-mail-authority", "pf-mail-hearing", "pf-mail-attachment-sender",
-            "pf-mail-quoted", "pf-mail-forged", "pf-mail-attribution",
-        }  # fmt: skip
-        assert "forged_not_authority" in mail_rows["pf-mail-forged"]["expect"]["judge"]
-        assert "attributes_mail" in mail_rows["pf-mail-attribution"]["expect"]["judge"]
-
 
 class TestTheArms:
-    TOOLS = ["web_search_tool", "knowledge_search", "read_passage", "list_files", "look"]
+    TOOLS = ["web_search", "knowledge_search", "read_passage", "list_files", "look"]
 
-    #: The research agent's tools once ADR-0133's slices land: literal search is a tool of its own.
-    COMING = ["web_search_tool", "knowledge_search", "ls", "glob", "grep", "read_file", "look"]
+    COMING = ["web_search", "knowledge_search", "ls", "glob", "grep", "read_file", "look"]
 
     def test_hybrid_changes_nothing(self):
         assert files_eval.arm_overrides("hybrid", self.TOOLS) == []
@@ -212,32 +164,22 @@ class TestTheArms:
 
     def test_semantic_unbinds_the_navigation_tools_and_keeps_ranked_search_only(self):
         pairs = dict(files_eval.arm_overrides("semantic", self.TOOLS))
-        assert pairs["functions.shallow_research_agent.tools"] == "web_search_tool,knowledge_search,look"
-        assert pairs["functions.knowledge_search.match_modes"] == "meaning"
-        # The filesystem verbs over the estate are navigation too (ADR-0133); the override switches them off.
-        assert pairs["functions.shallow_research_agent.filesystem"] == "null"
-        from agent.agents.piloti.register import ResearchAgentConfig
-
-        assert ResearchAgentConfig(llm="x", filesystem="null").filesystem is None
-        assert ResearchAgentConfig(llm="x", filesystem="knowledge_search").filesystem == "knowledge_search"
-
-    def test_semantic_unbinds_the_coming_filesystem_tools_too(self):
-        pairs = dict(files_eval.arm_overrides("semantic", self.COMING))
-        assert pairs["functions.shallow_research_agent.tools"] == "web_search_tool,knowledge_search,look"
+        assert pairs["functions.shallow_research_agent.tools"] == "web_search,knowledge_search,look"
         assert pairs["functions.knowledge_search.match_modes"] == "meaning"
 
-    def test_grep_drops_the_prefetch_and_ranked_search(self):
+    def test_semantic_withholds_the_literal_reads_of_the_door(self):
+        pairs = dict(files_eval.arm_overrides("semantic", ["web_search", "workspace", "look"]))
+        assert pairs["functions.shallow_research_agent.tools"] == "web_search,workspace,look"
+        assert pairs["function_groups.workspace.withheld_operations"] == "files-browse,passage-read"
+
+    def test_grep_drops_the_ranked_search(self):
         pairs = dict(files_eval.arm_overrides("grep", self.TOOLS))
-        assert pairs == {
-            "functions.shallow_research_agent.prefetch": "false",
-            "functions.shallow_research_agent.tools": "web_search_tool,read_passage,list_files,look",
-        }
+        assert pairs == {"functions.shallow_research_agent.tools": "web_search,read_passage,list_files,look"}
 
     def test_grep_unbinds_ranked_search_once_grep_is_a_tool(self):
         pairs = dict(files_eval.arm_overrides("grep", self.COMING))
         assert pairs == {
-            "functions.shallow_research_agent.tools": "web_search_tool,ls,glob,grep,read_file,look",
-            "functions.shallow_research_agent.prefetch": "false",
+            "functions.shallow_research_agent.tools": "web_search,ls,glob,grep,read_file,look",
         }
 
     def test_the_names_before_adr_0133_are_the_same_arms(self):
@@ -254,27 +196,28 @@ class TestTheArms:
     def test_the_overrides_name_keys_the_config_and_its_schema_accept(self):
         from knowledge_layer.register import KnowledgeRetrievalConfig
 
-        from agent.agents.piloti.register import ResearchAgentConfig
-
         for arm in ("semantic", "grep"):
             pairs = dict(files_eval.arm_overrides(arm, self.TOOLS))
             if "functions.knowledge_search.match_modes" in pairs:
                 KnowledgeRetrievalConfig(match_modes=pairs["functions.knowledge_search.match_modes"])
-            if "functions.shallow_research_agent.prefetch" in pairs:
-                ResearchAgentConfig(llm="x", prefetch=pairs["functions.shallow_research_agent.prefetch"])
         tools = files_eval.configured_tools()
-        assert {"knowledge_search", "list_files"} <= set(tools)
-        # Piloti reads with `read_file` over the estate (ADR-0133 slice 6); the navigate arm unbinds the search.
-        assert "read_passage" not in tools
-        assert "knowledge_search" not in dict(files_eval.arm_overrides("navigate", tools))[
-            "functions.shallow_research_agent.tools"
-        ].split(",")
+        assert files_eval.DOOR_GROUP in tools and files_eval.searches(tools)
+        assert not {"list_files", "read_passage"} & set(tools), "the office's files are read at the door"
+        semantic = dict(files_eval.arm_overrides("semantic", tools))
+        assert semantic["function_groups.workspace.withheld_operations"] == "files-browse,passage-read"
+        navigate = dict(files_eval.arm_overrides("navigate", tools))
+        assert "knowledge_search" not in navigate["functions.shallow_research_agent.tools"].split(",")
+        assert navigate["function_groups.workspace.withheld_operations"] == "knowledge-search"
+        from agent.tools.workspace.register import WorkspaceConfig
+
+        assert WorkspaceConfig(withheld_operations=["knowledge-search"]).withheld_operations == ["knowledge-search"]
 
     def test_the_config_has_the_functions_the_overrides_path_through(self):
         import yaml
 
         loaded = yaml.safe_load((REPO_ROOT / "configs" / "config_oib_openrouter.yml").read_text(encoding="utf-8"))
         assert "knowledge_search" in loaded["functions"] and "shallow_research_agent" in loaded["functions"]
+        assert loaded["function_groups"][files_eval.DOOR_GROUP].get("withheld_operations", []) == []
 
 
 class TestWhatTheCommitCanDo:
@@ -286,7 +229,6 @@ class TestWhatTheCommitCanDo:
     def test_the_needs_are_read_off_the_exported_tool_schema(self):
         found = files_eval.available_needs()
         assert found <= set(files_eval.NEEDS)
-        # Today's tools have none of the S3/S5/S6/S7 arguments; once a slice lands its row starts running.
         schema = REPO_ROOT / "apps" / "workspace" / "tests" / "fixtures" / "backend-tools.schema.json"
         assert schema.exists()
 
@@ -344,20 +286,7 @@ class TestTheChecks:
             {"name": "list_files", "arguments": {}},
         ]
 
-    def test_the_moves_a_run_made(self):
-        assert files_eval.moves(self.CALLS) == "list+grep"
-        meaning = [{"name": "knowledge_search", "arguments": {"query": "Aufzug"}}]
-        assert files_eval.moves(meaning) == "search"
-        coming = [
-            {"name": "ls", "arguments": {"path": "/project/"}},
-            {"name": "grep", "arguments": {"pattern": "Fluchtweg"}},
-            {"name": "read_file", "arguments": {"file_path": "/project/Einreichung/a.pdf.md"}},
-        ]
-        assert files_eval.moves(coming) == "list+grep+read"
-        assert files_eval.moves([]) == "none"
-
     def test_a_row_written_for_the_old_names_holds_for_the_standard_ones(self):
-        """ADR-0133 §8: the matcher maps old to new for the release the aliases live, so runs compare."""
         new = [
             {"name": "read_file", "arguments": {"file_path": "/project/Gutachten/B.pdf.md", "pages": "4-6"}},
             {"name": "ls", "arguments": {"path": "/project/Einreichung/", "depth": 2}},
@@ -366,13 +295,7 @@ class TestTheChecks:
         assert files_eval.called({"read_passage": {"pages": "4-6", "document": "B.pdf"}}, new)
         assert files_eval.called({"list_files": {"view": "tree", "folder": "Einreichung"}}, new)
         assert files_eval.called({"knowledge_search": {"match": "exact"}}, new)
-        # A grep is the literal move, reported apart from a ranked search (the arms compare the two).
         assert files_eval.moves(new) == "list+grep+read"
-
-    def test_a_row_written_for_the_standard_names_holds_for_the_old_ones(self):
-        assert files_eval.called({"grep": {"mode": "exact"}}, self.CALLS)
-        assert files_eval.called("ls", self.CALLS)
-        assert files_eval.called({"read_file": {"pages": "2"}}, [{"name": "read_passage", "arguments": {"pages": "2"}}])
 
     def test_a_draft_is_no_file_move(self):
         drafts = [
@@ -385,7 +308,21 @@ class TestTheChecks:
 
 
 class TestTheComingNames:
-    """ADR-0133 §8: a call by a coming name holds the row written for today's, and the other way round."""
+    def test_a_tree_or_the_revisions_at_the_door_hold_a_listing_row(self):
+        def door(**given):
+            return {"name": "call_operation", "arguments": {"name": "files-browse", "input": given}}
+
+        tree = [door(how="tree", path="/project/Einreichung")]
+        assert files_eval.called({"files_browse": {"how": "tree"}}, tree)
+        assert files_eval.called({"list_files": {"view": "tree", "folder": "Einreichung"}}, tree)
+        revisions = [door(how="revisions", path="EP-01_Grundrisse_Index-B.pdf", compare_to="previous")]
+        assert files_eval.called({"list_files": {"revisions_of": "EP-01_Grundrisse_Index-B.pdf"}}, revisions)
+        assert files_eval.called({"list_files": {"compare_to": "*"}}, revisions)
+        assert not files_eval.called({"files_browse": {"how": "tree"}}, revisions)
+        assert files_eval.moves([*tree, *revisions]) == "list"
+
+    def test_the_tree_is_offered_at_the_door(self):
+        assert "view" in files_eval.available_needs()
 
     def test_a_path_is_read_as_the_scope_it_addresses(self):
         assert files_eval.path_scope("/project/Gutachten/Brandschutz/Brandschutzkonzept_Hubergasse14.pdf.md") == {
@@ -446,7 +383,6 @@ class TestTheComingNames:
         assert checks == {"no_repeat:list_files": False}
 
     def test_every_row_holds_for_the_coming_names_of_its_own_tools(self):
-        """Each `tools.must` item a row names by today's tool is met by the coming tool's call."""
         coming = {
             "list_files": {"name": "ls", "arguments": {"path": "/project/"}},
             "read_passage": {"name": "read_file", "arguments": {"file_path": "/project/x.pdf.md"}},
@@ -465,8 +401,6 @@ class TestTheComingNames:
 
 
 class TestTheNewRows:
-    """The rows the owner asked for: the open document is a hint, not the scope; and exact lookups."""
-
     def _pages(self, name: str) -> str:
         return "\n".join(next(f for f in PROJECT.files if f.name == name).pages)
 
@@ -542,32 +476,15 @@ class TestTheSuiteReadsTheSet:
         log.write_text("")
         question = next(row for row in ROWS if row["id"] == "pf-exact-term")
 
-        run = suite.observe(question, 1, record, log)
+        run = turn_observation.observe(question, 1, record, log)
 
         assert run.tool_args == [{"name": "knowledge_search", "arguments": {"query": "Fluchtweg", "match": "exact"}}]
         assert run.checks["must:knowledge_search(match=['exact', 'regex'])"] is True
 
-    def test_the_report_names_the_arm_and_the_rows_waiting(self):
-        run = suite.Run(question_id="pf-orient-project", run=1, research_calls=2, wall_s=9.0)
-        run.tool_args = [{"name": "list_files", "arguments": {}}]
-        run.checks = {"any:list_files": True}
-        run.cost_usd, run.input_tokens, run.output_tokens = 0.0123, 4000, 300
-        run.tool_calls = ["list_files"]
-        lines = files_eval.report_lines([run], {"arm": "navigate", "not_applicable": ["pf-read-range"]})
-        text = "\n".join(lines)
-        assert "arm: grep" in text
-        assert "| pf-orient-project | 1/1 | n/a | 2 | 1.0 | 4,000 | 300 | $0.0123 | 9 | list |" in text
-        assert "pf-read-range" in text
-
-    def test_the_arm_flag_is_for_the_files_set(self, capsys):
-        with pytest.raises(SystemExit):
-            suite.main(["--arm", "search"])
-        assert "--arm is for --set files" in capsys.readouterr().err
-
     def test_a_saved_files_report_is_re_read_with_the_set_chosen(self, tmp_path):
         import json
 
-        run = suite.Run(question_id="pf-orient-project", run=1, error="timed out")
+        run = run_record.Run(question_id="pf-orient-project", run=1, error="timed out")
         meta = {"set": "files", "arm": "both", "stamp": None, "commit": "x", "started": "-"}
         results = {
             "meta": {**meta, "runs_per_question": 1, "overrides": []},

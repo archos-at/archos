@@ -1,16 +1,10 @@
 'use client'
 
-/**
- * How long the download log keeps its entries, in the organization settings
- * (ADR-0088). Whole days from 30 to 365: 365 is the default and the ceiling, so
- * an organization can only shorten it. The server holds the same bounds; this
- * form only spares a round trip for a number it would refuse.
- */
-
 import { type FC, useState } from 'react'
 import { toast } from 'sonner'
 
 import { saveDownloadLogRetention } from '@/adapters/api/download-log-client'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -71,10 +65,12 @@ export const DownloadLogRetentionForm: FC<DownloadLogRetentionFormProps> = ({ in
           onChange={(event) => setText(event.target.value)}
         />
         <FieldDescription>{t('downloadLog.retentionCard.hint')}</FieldDescription>
-        {!valid && <FieldError>{t('downloadLog.retentionCard.invalid')}</FieldError>}
+        <Arrival>
+          {!valid && <FieldError>{t('downloadLog.retentionCard.invalid')}</FieldError>}
+        </Arrival>
       </Field>
       <div>
-        <Button type="submit" disabled={saving || !dirty}>
+        <Button type="submit" disabled={saving || !dirty} data-attr="office-download-log-retention-save">
           {saving ? t('downloadLog.retentionCard.saving') : t('downloadLog.retentionCard.save')}
         </Button>
       </div>

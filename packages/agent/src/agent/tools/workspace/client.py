@@ -1,99 +1,114 @@
-"""Piloti as a client of Piloti's own MCP server (ADR-0122): one stateless ``tools/call`` per call.
-
-The server (``POST /api/mcp`` on the BFF) is the agent surface of the product;
-external agents reach it with OAuth, this tier reaches it by ECHOING the turn's
-signed request-context envelope, exactly as ``tools/tasks/client.py`` does.
-Echo, never sign: the BFF verifies the two strings, builds the acting person's
-pinned session and runs the operation under that person's rights. A run with no
-envelope has no acting person and the tool refuses (``register.py``).
-
-## Why this is not the agent runtime's ``mcp_client`` group
-
-The agent runtime's MCP client connects once, in a lifecycle task created at build time, and
-its streamable-HTTP transport sends every request from tasks spawned inside that
-task (``anyio`` ``tg.start_soon`` copies the CONNECT-time contextvars). An auth
-provider that read the envelope from a contextvar would therefore see no turn at
-all, or the first turn's, and send one person's identity on another's call. This
-module reads nothing itself: the caller passes the envelope it read inside the
-turn's own context, and every call opens, sends and closes its own request, so
-there is no connection a second turn could inherit.
-
-The server is stateless, so there is no ``initialize`` handshake to repeat: a
-call is one JSON-RPC POST that names the protocol version in its header.
-"""
-
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import logging
+from contextvars import ContextVar
 from dataclasses import dataclass
+from dataclasses import field
 from typing import Any
 
 from agent.common import bff_http
 from agent.common.bff_http import SignedEnvelope
+from agent.common.merged_routes import merged_call
 
 logger = logging.getLogger(__name__)
 
 MCP_PATH = "/api/mcp"
 
-#: The version this client speaks. The server also serves 2026-07-28; the older
-#: one is named because it is the one a client that never ran ``initialize`` is
-#: certain to be answered in.
 PROTOCOL_VERSION = "2025-11-25"
 
-#: ``search`` exposes the four meta-tools; the full catalogue would cost every
-#: turn a tool list of hundreds (``docs/architecture/agent-surface.md``). The
-#: server still accepts ``discovery``, the mode's name until October 2026.
-MODE_HEADER = "x-piloti-mcp-mode"
-SEARCH_MODE = "search"
-
-#: The answer the turn is writing (``turn_answer_message_id``), as the other internal tools send it in
-#: their bodies (``answerMessageId``): the BFF marks it in ``message_restricted_use`` when a read runs in
-#: a conversation that drew on a restricted folder (ADR-0093). A header, because the MCP body is JSON-RPC.
 ANSWER_MESSAGE_HEADER = "X-Answer-Message-Id"
 
-#: A routed operation runs a BFF route in-process, some of them a search.
-REQUEST_TIMEOUT_SECONDS = 30
+RUN_PROPOSALS_LEFT_HEADER = "X-Run-Proposals-Left"
+RUN_PROPOSAL_CAP = 20
+RUN_ID_HEADER = "X-Run-Id"
 
-#: How a tool-level error (``isError``) starts, so the model reads it as one. English, like everything
-#: the model reads from the workspace (AGENTS.md, "Industry standard first"); it words it for the reader.
+run_proposals_left: ContextVar[int | None] = ContextVar("run_proposals_left", default=None)
+current_run_id: ContextVar[str | None] = ContextVar("current_run_id", default=None)
+
+BACKEND_READ_TIMEOUT_SECONDS = 120
+
+REQUEST_TIMEOUT_SECONDS = BACKEND_READ_TIMEOUT_SECONDS + 10
+
 ERROR_PREFIX = "Error: "
+
+CALL_OPERATION = "call-operation"
+
+CODE_RUN_META_KEY = "workspace/code-run"
+
+RECORDS_META_KEY = "workspace/records"
+
+ModelContent = list[dict[str, Any]] | str
+
+
+def tools_call_body(name: str, arguments: dict[str, Any], *, program: bool = False) -> dict[str, Any]:
+    params: dict[str, Any] = {"name": name, "arguments": arguments}
+    if program or run_proposals_left.get() is not None:
+        params["_meta"] = {CODE_RUN_META_KEY: True}
+    return {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}
+
+
+@dataclass(frozen=True)
+class Attached:
+    mime_type: str
+    data: bytes
 
 
 @dataclass(frozen=True)
 class ToolResult:
-    """A ``tools/call`` answer: the text the model reads, and the result's ``structuredContent`` when it has one.
-
-    ``structured`` is for the code around the model, never shown to it. It is ``None`` for a tool-level
-    error (``isError``): a refusal is words, not a shape to act on.
-    """
-
     text: str
     structured: dict[str, Any] | None = None
+    is_error: bool = False
+    problem: dict[str, Any] | None = None
+    attached: tuple[Attached, ...] = ()
+    images: tuple[Attached, ...] = ()
+    records: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def reason(self) -> str:
+        return self.text.removeprefix(ERROR_PREFIX)
+
+    @property
+    def failed_on_server(self) -> bool:
+        status = (self.problem or {}).get("status")
+        return self.is_error and isinstance(status, int) and status >= 500
+
+    def model_content(self, text: str) -> ModelContent:
+        if not self.images:
+            return text
+        return [{"type": "text", "text": text}, *(image_block(image) for image in self.images)]
+
+
+def image_block(image: Attached) -> dict[str, Any]:
+    data = base64.b64encode(image.data).decode("ascii")
+    return {"type": "image_url", "image_url": {"url": f"data:{image.mime_type};base64,{data}"}}
 
 
 class WorkspaceError(bff_http.BffError):
-    """The server refused, or could not be reached. Carries what the model may be told."""
-
-    def __init__(self, message: str, *, status: int | None = None) -> None:
+    def __init__(self, message: str, *, status: int | None = None, answer_lost: bool = False) -> None:
         super().__init__(message, status=status)
+        self.outcome_unknown = answer_lost or (status is not None and status >= 500)
 
 
 def request_headers(envelope: SignedEnvelope, answer_message_id: str | None = None) -> dict[str, str]:
-    """The MCP headers beside the token: protocol, mode, the echoed envelope and the answer being written."""
     headers = {
         "Accept": "application/json, text/event-stream",
         "MCP-Protocol-Version": PROTOCOL_VERSION,
-        MODE_HEADER: SEARCH_MODE,
         **envelope.headers(),
     }
     if answer_message_id:
         headers[ANSWER_MESSAGE_HEADER] = answer_message_id
+    left = run_proposals_left.get()
+    if left is not None:
+        headers[RUN_PROPOSALS_LEFT_HEADER] = str(max(left, 0))
+    if run_id := current_run_id.get():
+        headers[RUN_ID_HEADER] = run_id
     return headers
 
 
 def _jsonrpc_from(raw: str, content_type: str) -> dict[str, Any]:
-    """The JSON-RPC message in a JSON body, or in the last ``data:`` event of an SSE one."""
     if "text/event-stream" in content_type:
         events = [line[5:].strip() for line in raw.splitlines() if line.startswith("data:")]
         raw = next((event for event in reversed(events) if event), "")
@@ -104,7 +119,6 @@ def _jsonrpc_from(raw: str, content_type: str) -> dict[str, Any]:
 
 
 def _http_refusal(exc: bff_http.BffRefusedError) -> WorkspaceError:
-    """The server's own sentence when it sent one (a JSON-RPC error or ``{"error"}``), else the status."""
     error = exc.body.get("error")
     detail = error.get("message") if isinstance(error, dict) else error
     base = f"the workspace server refused the call ({exc.status})"
@@ -113,7 +127,6 @@ def _http_refusal(exc: bff_http.BffRefusedError) -> WorkspaceError:
 
 
 def _structured_content(message: dict[str, Any]) -> dict[str, Any] | None:
-    """The result's ``structuredContent`` when it is an object and the result is not a tool-level error."""
     result = message.get("result")
     if not isinstance(result, dict) or result.get("isError"):
         return None
@@ -121,8 +134,57 @@ def _structured_content(message: dict[str, Any]) -> dict[str, Any] | None:
     return structured if isinstance(structured, dict) else None
 
 
+def _records(message: dict[str, Any]) -> dict[str, Any]:
+    result = message.get("result")
+    meta = result.get("_meta") if isinstance(result, dict) else None
+    records = meta.get(RECORDS_META_KEY) if isinstance(meta, dict) else None
+    return records if isinstance(records, dict) else {}
+
+
+def _is_error(message: dict[str, Any]) -> bool:
+    result = message.get("result")
+    return isinstance(result, dict) and bool(result.get("isError"))
+
+
+def _problem(message: dict[str, Any]) -> dict[str, Any] | None:
+    result = message.get("result")
+    structured = result.get("structuredContent") if isinstance(result, dict) else None
+    problem = structured.get("problem") if isinstance(structured, dict) else None
+    return problem if isinstance(problem, dict) else None
+
+
+def _attached(message: dict[str, Any]) -> tuple[Attached, ...]:
+    result = message.get("result")
+    found: list[Attached] = []
+    for item in (result.get("content") or []) if isinstance(result, dict) else []:
+        resource = item.get("resource") if isinstance(item, dict) and item.get("type") == "resource" else None
+        blob = resource.get("blob") if isinstance(resource, dict) else None
+        if not isinstance(blob, str):
+            continue
+        try:
+            data = base64.b64decode(blob, validate=True)
+        except binascii.Error, ValueError:
+            continue
+        found.append(Attached(str(resource.get("mimeType") or "application/octet-stream"), data))
+    return tuple(found)
+
+
+def _images(message: dict[str, Any]) -> tuple[Attached, ...]:
+    result = message.get("result")
+    found: list[Attached] = []
+    for item in (result.get("content") or []) if isinstance(result, dict) else []:
+        data = item.get("data") if isinstance(item, dict) and item.get("type") == "image" else None
+        mime_type = item.get("mimeType") if isinstance(item, dict) else None
+        if not isinstance(data, str) or not isinstance(mime_type, str) or not mime_type.startswith("image/"):
+            continue
+        try:
+            found.append(Attached(mime_type, base64.b64decode(data, validate=True)))
+        except binascii.Error, ValueError:
+            continue
+    return tuple(found)
+
+
 def _result_text(message: dict[str, Any]) -> str:
-    """The text of a ``tools/call`` result; a tool-level error is prefixed so the model reads it as one."""
     error = message.get("error")
     if isinstance(error, dict):
         raise WorkspaceError(str(error.get("message") or "the workspace server answered with an error"))
@@ -133,29 +195,26 @@ def _result_text(message: dict[str, Any]) -> str:
     text = "\n".join(part for part in parts if part).strip()
     if not text and result.get("structuredContent") is not None:
         text = json.dumps(result["structuredContent"], ensure_ascii=False, separators=(",", ":"))
-    # No cap of its own: the server caps every result (``MAX_RESULT_CHARS`` in ``discovery.ts``) and says how to
-    # narrow it; a second, smaller cut here would end mid-JSON and contradict the server's note.
     return f"{ERROR_PREFIX}{text}" if result.get("isError") else text
 
 
-def call_tool(
-    name: str, arguments: dict[str, Any], envelope: SignedEnvelope, *, answer_message_id: str | None = None
-) -> str:
-    """One MCP ``tools/call``; the result text. See :func:`call_tool_result` for the rest of the answer."""
-    return call_tool_result(name, arguments, envelope, answer_message_id=answer_message_id).text
+def ask_as_program(
+    operation: str, given: dict[str, Any], envelope: SignedEnvelope, *, answer_message_id: str | None = None
+) -> ToolResult:
+    name, sent = merged_call(operation, given)
+    arguments = {"name": name, "input": sent}
+    return call_tool_result(CALL_OPERATION, arguments, envelope, answer_message_id=answer_message_id, program=True)
 
 
 def call_tool_result(
-    name: str, arguments: dict[str, Any], envelope: SignedEnvelope, *, answer_message_id: str | None = None
+    name: str,
+    arguments: dict[str, Any],
+    envelope: SignedEnvelope,
+    *,
+    answer_message_id: str | None = None,
+    program: bool = False,
 ) -> ToolResult:
-    """One MCP ``tools/call``; the text and the ``structuredContent``. Blocking: call it through ``asyncio.to_thread``.
-
-    Raises :class:`WorkspaceError` for a refusal or a transport failure, so the
-    tool has one thing to catch. A tool-level error (``isError``) is NOT raised:
-    it is the server teaching the model what to fix, and is returned as text.
-    ``answer_message_id`` names the answer the turn writes (:data:`ANSWER_MESSAGE_HEADER`); None sends none.
-    """
-    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}}
+    body = tools_call_body(name, arguments, program=program)
     try:
         response = bff_http.send(
             "POST",
@@ -165,7 +224,15 @@ def call_tool_result(
             headers=request_headers(envelope, answer_message_id),
         )
         message = _jsonrpc_from(response.body.decode("utf-8"), response.content_type)
-        return ToolResult(text=_result_text(message), structured=_structured_content(message))
+        return ToolResult(
+            text=_result_text(message),
+            structured=_structured_content(message),
+            is_error=_is_error(message),
+            problem=_problem(message),
+            attached=_attached(message),
+            images=_images(message),
+            records=_records(message),
+        )
     except bff_http.BffNotConfiguredError as exc:
         raise WorkspaceError(str(exc)) from exc
     except bff_http.BffRefusedError as exc:
@@ -175,4 +242,4 @@ def call_tool_result(
         raise
     except Exception as exc:  # noqa: BLE001 - transport or parse; the tool words it for the model
         logger.warning("Workspace MCP could not be reached or read", exc_info=True)
-        raise WorkspaceError("the workspace server could not be reached") from exc
+        raise WorkspaceError("the workspace server could not be reached", answer_lost=True) from exc

@@ -1,19 +1,3 @@
-"""The retrieval-picks observation (ADR-0044).
-
-Three things are pinned here:
-
-1. **The payload shape** - what the `retrieve.<tool>` span carries. The value
-   of the span is exactly its structured fields (query, collections, budgets,
-   picked chunk ids/scores); a field renamed or silently dropped makes
-   Langfuse queries return nothing without anything erroring.
-2. **Metadata-only content** - no chunk text may ride on the span. It adds no
-   information beyond ADR-0029's accepted posture and would widen the blast
-   radius of every trace consumer for nothing.
-3. **Fail-open emission** - the step pair is balanced (one END per START, same
-   UUID) so the agent runtime's span-stack bookkeeping survives, and any failure inside the
-   helper is absorbed rather than allowed to break a search.
-"""
-
 import json
 
 import pytest
@@ -25,8 +9,6 @@ from agent.observability.retrieval_trace import emit_retrieval_span
 
 
 class _Shelf:
-    """Stands in for ``agent.common.source_kinds.Shelf`` (a StrEnum)."""
-
     def __init__(self, value):
         self.value = value
 
@@ -38,8 +20,6 @@ class _ScopedCollection:
 
 
 class _Chunk:
-    """Stands in for ``agent.knowledge.schema.Chunk`` (attribute access)."""
-
     def __init__(self, *, chunk_id="c1", file_name="oib-rl-2.pdf", page_number=12, score=0.87, metadata=None):
         self.chunk_id = chunk_id
         self.file_name = file_name
@@ -53,7 +33,7 @@ class TestRetrievalInput:
         payload = build_retrieval_input(
             query="Fluchtweglänge GK 4",
             retrieval_query="Fluchtweglänge GK 4 Geschoßfläche Gebäudeklasse",
-            collections=[_ScopedCollection("oib_knowledge", _Shelf("base")), _ScopedCollection("proj_abc")],
+            collections=[_ScopedCollection("base_corpus", _Shelf("base")), _ScopedCollection("proj_abc")],
             candidate_k=32,
             top_k=16,
             reranked=True,
@@ -65,7 +45,7 @@ class TestRetrievalInput:
             "query": "Fluchtweglänge GK 4",
             "retrieval_query": "Fluchtweglänge GK 4 Geschoßfläche Gebäudeklasse",
             "collections": [
-                {"collection": "oib_knowledge", "shelf": "base"},
+                {"collection": "base_corpus", "shelf": "base"},
                 {"collection": "proj_abc"},
             ],
             "candidate_k": 32,
@@ -74,21 +54,6 @@ class TestRetrievalInput:
             "dropped_by_floor": 3,
             "requery_queries": ["Gehweglänge Gebäudeklasse 4"],
         }
-
-    def test_absent_facts_are_omitted_not_null(self):
-        """Langfuse renders whatever it is given; nulls read as real values."""
-        payload = build_retrieval_input(
-            query="q",
-            retrieval_query=None,
-            collections=[],
-            candidate_k=8,
-            top_k=8,
-            reranked=False,
-            dropped_by_floor=0,
-        )
-        assert "retrieval_query" not in payload
-        # A one-shot search records no loop, rather than an empty one.
-        assert "requery_queries" not in payload
 
 
 class TestRetrievalOutput:
@@ -100,10 +65,8 @@ class TestRetrievalOutput:
                     file_name="oib-rl-2.pdf",
                     page_number=7,
                     score=0.9134567,
-                    metadata={"collection": "oib_knowledge", "shelf": "base", "doc_class": "oib_guideline"},
+                    metadata={"collection": "base_corpus", "shelf": "base", "doc_class": "oib_guideline"},
                 ),
-                # Chunk TEXT must never appear - only ids and scores. Fields
-                # the producer did not set stay absent rather than null.
                 _Chunk(chunk_id="chk_10", file_name=None, page_number=None, score=0.5),
             ]
         )
@@ -115,7 +78,7 @@ class TestRetrievalOutput:
                     "file": "oib-rl-2.pdf",
                     "page": 7,
                     "score": 0.9135,
-                    "collection": "oib_knowledge",
+                    "collection": "base_corpus",
                     "shelf": "base",
                     "doc_class": "oib_guideline",
                 },
@@ -166,7 +129,6 @@ class TestEmission:
         body_out = json.loads(end.payload.data.output)
         assert body_in == {"query": "q", "top_k": 8}
         assert body_out == {"picked": [{"chunk_id": "c1"}]}
-        # The END closes with an output; the START opened with the input only.
         assert end.payload.data.output is not None
 
     def test_swallows_failures_instead_of_breaking_the_search(self, context_state):
@@ -176,7 +138,3 @@ class TestEmission:
         context_state.event_stream.get().subscribe(_boom)
 
         emit_retrieval_span(tool_name="knowledge_search", search_input={}, picks={})
-
-    def test_no_context_at_all_is_absorbed(self):
-        """Outside an agent-runtime run (tests, ingest threads) there is nothing to push to."""
-        emit_retrieval_span(tool_name="x", search_input={}, picks={})

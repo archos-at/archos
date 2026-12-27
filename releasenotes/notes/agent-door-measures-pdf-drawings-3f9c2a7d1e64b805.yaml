@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-02
+improvements:
+  - >
+    An assistant connected to your workspace can now measure on a PDF drawing
+    as you do in the review view: a distance, an area, a room or every room of
+    a page, or how often a symbol recurs, and keep the rooms it found on the
+    sheet. It is offered where your office measures drawings.

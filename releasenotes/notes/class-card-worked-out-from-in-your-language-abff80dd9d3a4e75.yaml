@@ -1,0 +1,9 @@
+---
+# area: projects
+# date: 2026-12-14
+fixes:
+  - >
+    In project setup, "How was it worked out?" on the Gebäudeklasse card now
+    lists the type of structure, the position of the building, the uses and
+    each yes or no in the language you work in, and numbers in its own format.
+    A yes/no answer no longer shows as a bare "no".

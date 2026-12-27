@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-10-08
 features:
   - >
     Deleting a folder in a project now moves it to the project's Papierkorb

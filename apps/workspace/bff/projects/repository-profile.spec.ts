@@ -1,15 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * `findProjectProfile` hands out a profile every reader can use as one.
- *
- * `projects.profile` is `jsonb NOT NULL DEFAULT '{}'`, so a project whose
- * intake was never saved stores `{}`. Returned raw, that reached
- * `answersFromProfile` as a `ProjectProfile` and threw on
- * `Object.keys(profile.facts)`: binding Bestandspläne to a building during a
- * first intake answered 500 „Internal server error“.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -22,7 +13,6 @@ import { answersFromProfile } from '@/lib/project-profile/intake-profile'
 import { asDb } from '@/test-utils/db-fixtures'
 import { findProjectInOrg, findProjectProfile } from './repository'
 
-/** A drizzle stand-in whose every chain resolves to `rows`. */
 function dbReturning(rows: unknown[]) {
   const proxy: unknown = new Proxy(
     {},
@@ -44,7 +34,9 @@ function storedProfile(profile: unknown) {
 }
 
 describe('findProjectProfile', () => {
-  beforeEach(() => vi.mocked(getDb).mockReset())
+  beforeEach(() => {
+    vi.mocked(getDb).mockReset()
+  })
 
   it('turns the never-saved default into an empty profile with the implicit first building', async () => {
     const profile = await storedProfile({})
@@ -75,7 +67,9 @@ describe('findProjectProfile', () => {
 })
 
 describe('findProjectInOrg', () => {
-  beforeEach(() => vi.mocked(getDb).mockReset())
+  beforeEach(() => {
+    vi.mocked(getDb).mockReset()
+  })
 
   it('hands out a never-saved profile as one every reader can use, like findProjectProfile', async () => {
     vi.mocked(getDb).mockReturnValue(asDb(dbReturning([{ id: 'proj-1', profile: {} }]) as Record<string, unknown>))

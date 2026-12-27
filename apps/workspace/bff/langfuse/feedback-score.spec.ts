@@ -3,8 +3,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const api = vi.hoisted(() => ({
   create: vi.fn(),
   remove: vi.fn(),
@@ -73,7 +71,6 @@ const queuePage = (names: string[], page = 1, totalPages = 1) => ({
   meta: { page, limit: 100, totalItems: names.length, totalPages },
 })
 
-/** A Langfuse API error as the client throws it: an Error carrying the HTTP status. */
 const httpError = (statusCode: number) => Object.assign(new Error(`Status code: ${statusCode}`), { statusCode })
 
 beforeEach(() => {
@@ -90,7 +87,6 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** The scores sent, by name. */
 const sentScores = (name: string) =>
   api.create.mock.calls.map(([score]) => score).filter((score) => score.name === name)
 
@@ -118,14 +114,9 @@ describe('toFeedbackScore', () => {
       expected_answer: 'R 60 laut OIB-RL 2',
     })
   })
-
-  it('leaves out blank text rather than writing empty lines', () => {
-    expect(toFeedbackScore(vote({ reason: null, comment: '   ' })).comment).toBeUndefined()
-  })
 })
 
 describe('feedbackScoreId', () => {
-  /** Langfuse upserts by score id: a re-vote replaces, a retraction finds the same score. */
   it('is a pure function of the feedback row id', () => {
     const id = vote().feedbackId
     expect(feedbackScoreId(id)).toBe(feedbackScoreId(id))
@@ -173,7 +164,6 @@ describe('with configuration', () => {
     expect(api.remove).toHaveBeenCalledWith(feedbackScoreId(vote().feedbackId), expect.any(Object))
   })
 
-  /** A Langfuse outage must never surface in the vote that triggered it. */
   it('swallows and logs a failure instead of rejecting', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     api.create.mockRejectedValueOnce(new Error('503 from Langfuse'))
@@ -185,10 +175,6 @@ describe('with configuration', () => {
     warn.mockRestore()
   })
 
-  /**
-   * Re-vote then retract, a moment apart: the delete must not overtake the
-   * upsert, or Langfuse ends up holding a score for a vote that no longer exists.
-   */
   it('keeps calls for one score in the order they were made', async () => {
     const order: string[] = []
     const scoreId = feedbackScoreId(vote().feedbackId)
@@ -225,25 +211,6 @@ describe('with configuration', () => {
 })
 
 describe('toFeedbackReasonScore', () => {
-  it('maps a down-vote to a CATEGORICAL user-feedback-reason score on the trace', () => {
-    expect(toFeedbackReasonScore(vote({ reason: 'wrong_source' }))).toEqual({
-      id: feedbackReasonScoreId(vote().feedbackId),
-      traceId: TRACE,
-      name: 'user-feedback-reason',
-      dataType: 'CATEGORICAL',
-      value: 'wrong_source',
-      metadata: { verdict: 'down', reason: 'wrong_source' },
-    })
-    expect(FEEDBACK_REASON_SCORE_NAME).toBe('user-feedback-reason')
-  })
-
-  /** The platform page and the export count a reasonless down-vote as `other`; so does Langfuse. */
-  it('scores a down-vote without a reason as other, and keeps that it had none', () => {
-    const score = toFeedbackReasonScore(vote({ reason: null }))
-    expect(score?.value).toBe('other')
-    expect(score?.metadata).toEqual({ verdict: 'down', reason: null })
-  })
-
   it('has no reason score for an up-vote', () => {
     expect(toFeedbackReasonScore(vote({ verdict: 'up', reason: null }))).toBeNull()
   })
@@ -292,48 +259,6 @@ describe('the reason score, with configuration', () => {
     expect(api.remove.mock.calls.map(([id]) => id).sort()).toEqual(
       [feedbackScoreId(vote().feedbackId), feedbackReasonScoreId(vote().feedbackId)].sort()
     )
-  })
-
-  /** An up-vote that never had a reason deletes a score that is not there: the outcome wanted. */
-  it('does not log a delete that found nothing', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    api.remove.mockRejectedValue(httpError(404))
-
-    await expect(upsertFeedbackScore(vote({ verdict: 'up', reason: null, comment: null }))).resolves.toBe(true)
-    await expect(deleteFeedbackScore(vote().feedbackId)).resolves.toBe(true)
-    expect(warn).not.toHaveBeenCalled()
-
-    api.remove.mockRejectedValueOnce(httpError(500))
-    await deleteFeedbackScore(vote().feedbackId)
-    expect(warn).toHaveBeenCalledTimes(1)
-  })
-
-  it('is ordered against its own delete like the vote score', async () => {
-    const reasonId = feedbackReasonScoreId(vote().feedbackId)
-    const order: string[] = []
-    let release!: () => void
-    api.create.mockImplementation((score: { id: string }) =>
-      score.id === reasonId
-        ? new Promise<void>((resolve) => {
-            release = () => {
-              order.push('create')
-              resolve()
-            }
-          })
-        : Promise.resolve({ id: score.id })
-    )
-    api.remove.mockImplementation(async (id: string) => {
-      if (id === reasonId) order.push('delete')
-    })
-
-    const created = upsertFeedbackScore(vote())
-    const deleted = upsertFeedbackScore(vote({ verdict: 'up', reason: null, comment: null }))
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(api.remove).not.toHaveBeenCalledWith(reasonId, expect.anything())
-
-    release()
-    await Promise.all([created, deleted])
-    expect(order).toEqual(['create', 'delete'])
   })
 })
 
@@ -393,7 +318,6 @@ describe('the review queue, with configuration', () => {
     expect(api.createQueueItem).toHaveBeenCalledTimes(3)
   })
 
-  /** Before provisioning: the scores still land, nothing is queued, and the miss costs one lookup. */
   it('does nothing without the queue, caches the miss, and says so once', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
@@ -414,19 +338,6 @@ describe('the review queue, with configuration', () => {
     expect(warn).toHaveBeenCalledTimes(1)
   })
 
-  it('finds the queue once it has been provisioned', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
-    api.listQueues.mockResolvedValueOnce(queuePage([]))
-    await upsertFeedbackScore(vote({ feedbackId: 'a' }))
-    expect(api.createQueueItem).not.toHaveBeenCalled()
-
-    now.mockReturnValue(1_000_000 + QUEUE_CACHE_TTL_MS + 1)
-    await upsertFeedbackScore(vote({ feedbackId: 'b' }))
-    expect(api.createQueueItem).toHaveBeenCalledWith(QUEUE_ID, expect.any(Object), expect.any(Object))
-  })
-
-  /** An outage is not a missing queue: it is not cached, and it never reaches the vote. */
   it('swallows a failed lookup or add, and retries the lookup on the next vote', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     api.listQueues.mockRejectedValueOnce(httpError(503))

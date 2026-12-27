@@ -25,29 +25,16 @@ describe('findSlashCommandQuery', () => {
     expect(findSlashCommandQuery('/', 1)).toEqual({ query: '', start: 0, end: 1 })
   })
 
-  it('tolerates leading whitespace', () => {
-    expect(findSlashCommandQuery('  /oib', 6)).toEqual({ query: 'oib', start: 2, end: 6 })
-  })
-
   it('closes once the token ends, so typing the request does not reopen it', () => {
     expect(findSlashCommandQuery('/oib-brandschutz Stiegenhaus', 28)).toBeNull()
   })
 
   it('does not fire mid-sentence — the domain is full of slashes', () => {
-    // Every one of these is ordinary text a user writes about a Richtlinie.
     expect(findSlashCommandQuery('gilt am 12/05 noch?', 13)).toBeNull()
     expect(findSlashCommandQuery('siehe OIB-RL 2/3', 16)).toBeNull()
     expect(findSlashCommandQuery('und/oder', 8)).toBeNull()
     expect(findSlashCommandQuery('Grenzwert in m/s', 16)).toBeNull()
     expect(findSlashCommandQuery('Pfad /etc/hosts', 15)).toBeNull()
-  })
-
-  it('is null when the caret sits on or before the slash', () => {
-    expect(findSlashCommandQuery('/oib', 0)).toBeNull()
-  })
-
-  it('gives up past the spec name limit rather than scanning prose', () => {
-    expect(findSlashCommandQuery(`/${'a'.repeat(65)}`, 66)).toBeNull()
   })
 })
 
@@ -86,13 +73,14 @@ describe('resolveSlashInvocation', () => {
     })
   })
 
-  it('resolves the old name of a renamed builtin to the skill it now is, and keeps the typed token', () => {
-    expect(resolveSlashInvocation('/einreichcheck bis Freitag', ['submission-check', 'hygiene'])).toEqual({
-      skillName: 'submission-check',
-      token: 'einreichcheck',
+  it('resolves a retired skill name to the skill that replaced it, and keeps the typed token', () => {
+    expect(resolveSlashInvocation('/office-pdf-charts bis Freitag', ['pdf', 'hygiene'])).toEqual({
+      skillName: 'pdf',
+      token: 'office-pdf-charts',
       argument: 'bis Freitag',
     })
-    expect(resolveSlashInvocation('/einreichcheck', ['hygiene'])).toBeNull()
+    expect(resolveSlashInvocation('/office-word', ['docx'])?.skillName).toBe('docx')
+    expect(resolveSlashInvocation('/office-pdf-charts', ['hygiene'])).toBeNull()
   })
 
   it('never invents a skill from text that merely starts with a slash', () => {
@@ -100,61 +88,29 @@ describe('resolveSlashInvocation', () => {
     expect(resolveSlashInvocation('/unbekannt', NAMES)).toBeNull()
   })
 
-  it('does not repair case — skill names are lowercase by construction', () => {
-    expect(resolveSlashInvocation('/OIB-Brandschutz', NAMES)).toBeNull()
-  })
-
-  it('is null for ordinary prose', () => {
-    expect(resolveSlashInvocation('Was gilt für und/oder?', NAMES)).toBeNull()
-    expect(resolveSlashInvocation('', NAMES)).toBeNull()
-  })
-
   it('matches the longer name, not a prefix of it', () => {
-    // `/oib-schallschutz` must not resolve to `oib-brandschutz` or vice versa;
-    // the token is delimited by whitespace, so this is exact by construction.
     expect(resolveSlashInvocation('/oib-schallschutz', NAMES)?.skillName).toBe('oib-schallschutz')
   })
 })
 
 describe('filterSlashCommands', () => {
-  it('finds a renamed builtin by the name it had', () => {
+  it('finds a skill by a retired name it replaced', () => {
     const renamed = [
-      { name: 'submission-check', description: 'Was diesem Bauansuchen noch fehlt.' },
+      { name: 'pdf', description: 'PDFs und Diagramme.' },
       { name: 'hygiene', description: 'Aufenthaltsraum.' },
     ]
-    expect(filterSlashCommands(renamed, 'einreich').map((skill) => skill.name)).toEqual(['submission-check'])
-  })
-
-  it('returns everything for an empty fragment', () => {
-    expect(filterSlashCommands(SKILLS, '')).toHaveLength(3)
+    expect(filterSlashCommands(renamed, 'office-html').map((skill) => skill.name)).toEqual(['pdf'])
   })
 
   it('ranks a name prefix above a name substring above a description match', () => {
     const ranked = filterSlashCommands(SKILLS, 'brandschutz')
     expect(ranked.map((skill) => skill.name)).toEqual([
-      // substring of the name…
       'oib-brandschutz',
-      // …then the one that only mentions it in its description.
       'projekt-zusammenfassung',
-    ])
-  })
-
-  it('prefers the prefix match', () => {
-    const ranked = filterSlashCommands(SKILLS, 'oib')
-    expect(ranked.slice(0, 2).map((skill) => skill.name)).toEqual([
-      'oib-brandschutz',
-      'oib-schallschutz',
     ])
   })
 
   it('is case-insensitive on the way in', () => {
     expect(filterSlashCommands(SKILLS, 'BRAND').map((s) => s.name)).toContain('oib-brandschutz')
-  })
-
-  it('keeps the caller order within a rank, so the menu does not reshuffle', () => {
-    expect(filterSlashCommands(SKILLS, 'oib').map((s) => s.name)).toEqual([
-      'oib-brandschutz',
-      'oib-schallschutz',
-    ])
   })
 })

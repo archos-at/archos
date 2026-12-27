@@ -1,27 +1,22 @@
 /**
  * @vitest-environment node
  *
- * The vector store's copy of each project's facts: what is copied (exactly
- * what the similarity reads), where (every collection of the project, each
- * signed for itself), and that a failure or a deployment without Qdrant never
- * reaches the person whose save triggered it.
+ * Search's copy of each project's facts: what is copied (exactly what the
+ * similarity reads), how (every document of the project is declared again,
+ * and the declaration carries the facts), and that a failure never reaches
+ * the person whose save triggered it.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Project } from '@/lib/db/schema/projects'
 import { makeProject } from '@/test-utils/db-fixtures'
 
-vi.mock('server-only', () => ({}))
-vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
-
 const findProjectInOrg = vi.fn()
-const listProjectFactsPage = vi.fn()
 vi.mock('@/lib/projects/repository', () => ({
   findProjectInOrg: (...args: unknown[]) => findProjectInOrg(...args),
-  listProjectFactsPage: (...args: unknown[]) => listProjectFactsPage(...args),
 }))
-const currentRestrictedCollections = vi.fn(async (): Promise<string[]> => [])
-vi.mock('@/lib/authz/folder-access', () => ({
-  currentRestrictedCollections: (...args: unknown[]) => currentRestrictedCollections(...(args as [])),
+const declareShelf = vi.fn(async (..._args: unknown[]) => true)
+vi.mock('@/lib/documents/declare-changed', () => ({
+  declareShelf: (...args: unknown[]) => declareShelf(...args),
 }))
 
 import {
@@ -29,12 +24,9 @@ import {
   projectFactsForIngest,
   projectFactsOf,
   similarityBoostOf,
-  syncAllProjectFacts,
   syncProjectFacts,
 } from './project-facts-mirror'
 import { SIMILARITY_WEIGHTS, similarityFacts } from './similarity'
-
-const fetchMock = vi.fn()
 
 const profile = (facts: Record<string, unknown>, assumptions: Record<string, unknown> = {}) =>
   ({
@@ -48,15 +40,13 @@ const HOLZBAU_WIEN = profile({
   federal_state: 'Wien',
   'building_class@bldg1': 4,
   'construction_method@bldg1': ['timber'],
-  uses: ['residential', 'open'],
+  'uses@bldg1': ['residential', 'open'],
   work_type: 'new_build',
 })
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.stubGlobal('fetch', fetchMock)
-  fetchMock.mockResolvedValue(new Response('{"applied":true}', { status: 200 }))
-  currentRestrictedCollections.mockResolvedValue([])
+  declareShelf.mockResolvedValue(true)
 })
 
 describe('what is copied', () => {
@@ -73,21 +63,19 @@ describe('what is copied', () => {
   })
 
   it('takes the agent’s suggestion where no fact is confirmed, as the similarity does', () => {
-    const suggested = profile({}, { construction_method: { value: ['massivbau'], source: 'agent_suggested' } })
+    const suggested = profile({}, { 'construction_method@bldg1': { value: ['massivbau'], source: 'agent_suggested' } })
     expect(projectFactsOf(suggested).construction_method).toEqual(['massivbau'])
   })
 })
 
 describe('what the Python tier accepts (`ProjectFacts` in `models/requests.py`)', () => {
-  // A value it refuses is a 422 on every upload of the project and on every
-  // boosted search, so the wire carries only what it accepts.
   const MALFORMED = profile({
     federal_state: 'x'.repeat(81),
     'building_class@bldg1': 'Fluchtniveau 8 m → GK4',
     'building_class@bldg2': 0,
     'building_class@bldg3': 6,
-    construction_method: Array.from({ length: 25 }, (_, n) => `bauweise${n}`),
-    uses: [...Array.from({ length: 45 }, (_, n) => `nutzung${n}`), 'y'.repeat(81)],
+    'construction_method@bldg1': Array.from({ length: 25 }, (_, n) => `bauweise${n}`),
+    'uses@bldg1': [...Array.from({ length: 45 }, (_, n) => `nutzung${n}`), 'y'.repeat(81)],
     work_type: ['new_build', 'z'.repeat(81)],
   })
 
@@ -104,7 +92,7 @@ describe('what the Python tier accepts (`ProjectFacts` in `models/requests.py`)'
 
   it('sends the same bounded facts as the boost, and no boost when nothing valid is left', () => {
     expect(similarityBoostOf(MALFORMED)?.facts).toEqual(projectFactsOf(MALFORMED))
-    expect(similarityBoostOf(profile({ building_class: 7, federal_state: 'x'.repeat(90) }))).toBeNull()
+    expect(similarityBoostOf(profile({ 'building_class@bldg1': 7, federal_state: 'x'.repeat(90) }))).toBeNull()
   })
 })
 
@@ -130,44 +118,16 @@ describe('the boost', () => {
 })
 
 describe('syncProjectFacts', () => {
-  it('re-reads the project and PUTs its facts and status onto every collection, each signed for itself', async () => {
-    findProjectInOrg.mockResolvedValue(makeProject({ id: 'p1', collectionName: 'proj_p1', status: 'closed', profile: HOLZBAU_WIEN }))
-    currentRestrictedCollections.mockResolvedValue(['proj_p1_rabcdef012345'])
+  it('declares every document of the project again: the declaration carries its facts and status', async () => {
+    expect(await syncProjectFacts('org_1', 'p1')).toBe(true)
 
-    expect(await syncProjectFacts('org_1', 'p1')).toBe('pushed')
-
-    expect(findProjectInOrg).toHaveBeenCalledWith('p1', 'org_1')
-    const calls = fetchMock.mock.calls.map(([url, init]) => ({
-      url: String(url),
-      method: init.method,
-      body: JSON.parse(init.body),
-      scope: JSON.parse(
-        Buffer.from(
-          String(Object.entries(init.headers as Record<string, string>).find(([name]) => name.toLowerCase() === 'x-request-context')?.[1]),
-          'base64url'
-        ).toString()
-      ).collectionScope,
-    }))
-    expect(calls.map((call) => [call.url, call.method, call.scope])).toEqual([
-      ['http://backend:8000/v1/collections/proj_p1/project-facts', 'PUT', ['proj_p1']],
-      ['http://backend:8000/v1/collections/proj_p1_rabcdef012345/project-facts', 'PUT', ['proj_p1_rabcdef012345']],
-    ])
-    expect(calls[0].body).toEqual({ facts: projectFactsOf(HOLZBAU_WIEN), status: 'closed' })
+    expect(declareShelf).toHaveBeenCalledWith({ kind: 'project', projectId: 'p1' }, 'org_1', 'project facts')
   })
 
-  it('never throws: a refusal, a dead backend or a failed read is an outcome, not an error', async () => {
-    findProjectInOrg.mockResolvedValue(makeProject({ id: 'p1' }))
-    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 409 }))
-    expect(await syncProjectFacts('org_1', 'p1')).toBe('unsupported')
+  it('says the file service was not told, and never throws at the save that triggered it', async () => {
+    declareShelf.mockResolvedValueOnce(false)
 
-    fetchMock.mockRejectedValueOnce(new Error('down'))
-    expect(await syncProjectFacts('org_1', 'p1')).toBe('failed')
-
-    findProjectInOrg.mockRejectedValueOnce(new Error('db down'))
-    expect(await syncProjectFacts('org_1', 'p1')).toBe('failed')
-
-    findProjectInOrg.mockResolvedValueOnce(null)
-    expect(await syncProjectFacts('org_1', 'gone')).toBeNull()
+    expect(await syncProjectFacts('org_1', 'p1')).toBe(false)
   })
 })
 
@@ -178,32 +138,5 @@ describe('projectFactsForIngest', () => {
     expect(await projectFactsForIngest(null, 'org_1')).toBeNull()
     findProjectInOrg.mockRejectedValueOnce(new Error('db down'))
     expect(await projectFactsForIngest('p1', 'org_1')).toBeNull()
-  })
-})
-
-describe('syncAllProjectFacts', () => {
-  const row = (id: string) => ({ id, organizationId: 'org_1', collectionName: `proj_${id}`, profile: profile({}), status: 'active' })
-
-  it('pages through every live project and counts the failures', async () => {
-    listProjectFactsPage
-      .mockResolvedValueOnce(Array.from({ length: 200 }, (_, index) => row(`a${String(index).padStart(3, '0')}`)))
-      .mockResolvedValueOnce([row('b1')])
-    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 500 }))
-
-    const result = await syncAllProjectFacts()
-
-    expect(result).toEqual({ projects: 201, failed: 1, unsupported: false })
-    expect(listProjectFactsPage.mock.calls).toEqual([
-      [null, 200],
-      ['a199', 200],
-    ])
-  })
-
-  it('stops at the first answer that this deployment writes no Qdrant', async () => {
-    listProjectFactsPage.mockResolvedValueOnce([row('a'), row('b'), row('c')])
-    fetchMock.mockResolvedValue(new Response('{}', { status: 409 }))
-
-    expect(await syncAllProjectFacts()).toEqual({ projects: 0, failed: 0, unsupported: true })
-    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

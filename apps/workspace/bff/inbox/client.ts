@@ -1,26 +1,14 @@
-/**
- * The typed client for the inbox API (ADR-0035, ADR-0055): the paths, the verbs
- * and the response shapes, written once. The inbox list and badge, the review
- * (which marks have unread news, and opening a mark reads it) and the
- * notification offer all call this,
- * and the route spec drives the real handlers through it, so no consumer can
- * disagree with another about what `POST /api/inbox/read` expects.
- *
- * The service worker is the one consumer that cannot import it (a classic
- * script with no build step, `public/sw.js`); it names the read path itself and
- * its spec holds it to {@link INBOX_READ_PATH}.
- *
- * No `server-only`: the browser imports this.
- */
-
 import { z } from 'zod'
 import type {
+  InboxArchiveAllResult,
   InboxItemType,
   InboxItemView,
   InboxListFilter,
   InboxListResponse,
   InboxMutationResult,
   InboxSummaryResponse,
+  WaitingOnResponse,
+  WaitingOnView,
 } from './types'
 
 export type InboxFetch = (path: string, init?: RequestInit) => Promise<Response>
@@ -29,10 +17,8 @@ const defaultFetch: InboxFetch = (path, init) => fetch(path, init)
 
 const BASE = '/api/inbox'
 
-/** `POST` here marks read: item ids, everything, or the news about one mark. */
 export const INBOX_READ_PATH = `${BASE}/read`
 
-/** A request the API refused, with its status. */
 export class InboxRequestError extends Error {
   constructor(
     readonly status: number,
@@ -44,13 +30,9 @@ export class InboxRequestError extends Error {
 }
 
 const mutationResultSchema = z.object({ affected: z.number(), pending: z.number() })
+const archiveAllResultSchema = mutationResultSchema.extend({ archivedAt: z.string() })
 const unreadAnchorsSchema = z.object({ anchorIds: z.array(z.string()) })
-const summarySchema = z.object({ pending: z.number() })
-/**
- * The page's envelope is checked; its rows are the server's `InboxItemView`s,
- * which the row renderer already reads defensively (an unknown type falls back,
- * IB-6), so they are not re-validated field by field here.
- */
+const summarySchema = z.object({ pending: z.number(), unread: z.number() })
 const itemSchema = z.custom<InboxItemView>(
   (value) =>
     typeof value === 'object' &&
@@ -61,21 +43,23 @@ const itemSchema = z.custom<InboxItemView>(
 const listSchema: z.ZodType<InboxListResponse> = z.object({
   items: z.array(itemSchema),
   pending: z.number(),
-  counts: z.object({ requests: z.number(), unread: z.number() }),
+  counts: z.object({ requests: z.number(), news: z.number(), unread: z.number(), later: z.number() }),
   hasMore: z.boolean(),
   nextCursor: z.string().nullable(),
 })
 
+const waitingOnSchema: z.ZodType<WaitingOnResponse> = z.object({
+  waiting: z.array(z.custom<WaitingOnView>((value) => typeof (value as { id?: unknown } | null)?.id === 'string')),
+})
+
 export interface ListInboxQuery {
   filter?: InboxListFilter
-  /** The previous page's `nextCursor`. */
   cursor?: string | null
   type?: InboxItemType
   projectId?: string
   limit?: number
 }
 
-/** The mark whose news the reader just opened. */
 export interface MarkRef {
   documentId: string
   annotationId: string
@@ -86,15 +70,21 @@ export interface InboxClient {
   summary(): Promise<InboxSummaryResponse>
   markRead(itemIds: readonly string[]): Promise<InboxMutationResult>
   markAllRead(): Promise<InboxMutationResult>
-  /** The informational items anchored on one mark: what opening it in the review reads. */
+  markNewsRead(upTo: string): Promise<InboxMutationResult>
   markMarkRead(mark: MarkRef): Promise<InboxMutationResult>
-  /** The rows about new marks on a document („15 Anmerkungen gesetzt“): what opening its review reads. */
   markMarksSetRead(documentId: string): Promise<InboxMutationResult>
-  /** The marks of one document whose news the reader has not read: the review's dots. */
+  markRevisionRead(documentId: string): Promise<InboxMutationResult>
   unreadMarks(documentId: string): Promise<string[]>
   markUnread(itemIds: readonly string[]): Promise<InboxMutationResult>
   archive(itemId: string): Promise<InboxMutationResult>
   unarchive(itemId: string): Promise<InboxMutationResult>
+  archiveAll(): Promise<InboxArchiveAllResult>
+  archiveMany(itemIds: readonly string[]): Promise<InboxArchiveAllResult>
+  waitingOn(): Promise<WaitingOnResponse>
+  remind(itemId: string): Promise<{ reminded: number }>
+  snooze(itemId: string, until: string): Promise<InboxMutationResult>
+  unsnooze(itemId: string): Promise<InboxMutationResult>
+  unarchiveAll(archivedAt: string): Promise<InboxMutationResult>
 }
 
 export function createInboxClient(request: InboxFetch = defaultFetch): InboxClient {
@@ -114,9 +104,10 @@ export function createInboxClient(request: InboxFetch = defaultFetch): InboxClie
 
   const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) })
   const itemPath = (itemId: string) => `${BASE}/${encodeURIComponent(itemId)}/archive`
+  const snoozePath = (itemId: string) => `${BASE}/${encodeURIComponent(itemId)}/snooze`
 
   return {
-    list: async ({ filter = 'all', cursor, type, projectId, limit } = {}) => {
+    list: async ({ filter = 'all', cursor, type, projectId, limit }: ListInboxQuery = {}) => {
       const params = new URLSearchParams({ filter })
       if (cursor) params.set('cursor', cursor)
       if (type) params.set('type', type)
@@ -127,6 +118,7 @@ export function createInboxClient(request: InboxFetch = defaultFetch): InboxClie
     summary: () => call(`${BASE}/summary`, undefined, summarySchema),
     markRead: (itemIds) => call(INBOX_READ_PATH, post({ itemIds }), mutationResultSchema),
     markAllRead: () => call(INBOX_READ_PATH, post({ all: true }), mutationResultSchema),
+    markNewsRead: (upTo) => call(INBOX_READ_PATH, post({ news: true, upTo }), mutationResultSchema),
     markMarkRead: ({ documentId, annotationId }) =>
       call(
         INBOX_READ_PATH,
@@ -135,13 +127,23 @@ export function createInboxClient(request: InboxFetch = defaultFetch): InboxClie
       ),
     markMarksSetRead: (documentId) =>
       call(INBOX_READ_PATH, post({ resourceType: 'document', resourceId: documentId, marksSet: true }), mutationResultSchema),
+    markRevisionRead: (documentId) =>
+      call(INBOX_READ_PATH, post({ resourceType: 'document', resourceId: documentId, revisionOpened: true }), mutationResultSchema),
     unreadMarks: async (documentId) => {
       const params = new URLSearchParams({ resourceType: 'document', resourceId: documentId })
       return (await call(`${BASE}/unread-anchors?${params.toString()}`, undefined, unreadAnchorsSchema)).anchorIds
     },
     markUnread: (itemIds) => call(`${BASE}/unread`, post({ itemIds }), mutationResultSchema),
-    archive: (itemId) => call(itemPath(itemId), { method: 'POST' }, mutationResultSchema),
+    archive: (itemId) => call(itemPath(itemId), { method: 'POST', keepalive: true }, mutationResultSchema),
     unarchive: (itemId) => call(itemPath(itemId), { method: 'DELETE' }, mutationResultSchema),
+    archiveAll: () => call(`${BASE}/archive`, post({ all: true }), archiveAllResultSchema),
+    archiveMany: (itemIds) => call(`${BASE}/archive`, post({ itemIds }), archiveAllResultSchema),
+    waitingOn: () => call(`${BASE}/waiting`, undefined, waitingOnSchema),
+    remind: (itemId) => call(`${BASE}/waiting/${encodeURIComponent(itemId)}/remind`, { method: 'POST' }, z.object({ reminded: z.number() })),
+    snooze: (itemId, until) => call(snoozePath(itemId), post({ until }), mutationResultSchema),
+    unsnooze: (itemId) => call(snoozePath(itemId), { method: 'DELETE' }, mutationResultSchema),
+    unarchiveAll: (archivedAt) =>
+      call(`${BASE}/archive`, { method: 'DELETE', body: JSON.stringify({ archivedAt }) }, mutationResultSchema),
   }
 }
 

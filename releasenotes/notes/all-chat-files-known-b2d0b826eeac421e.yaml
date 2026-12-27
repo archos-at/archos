@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-22
+fixes:
+  - >
+    With several files in a chat, ARCHOS now knows all of them on every
+    question. Before, it was told only of the file that was open.

@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-16
+features:
+  - >
+    A connected assistant such as Claude or Claude Code now loads your office's
+    skills as its own skills, including the ones {productName} follows to make
+    PowerPoint, Word, Excel and PDF files, with their scripts. Any other
+    assistant finds and reads the same skills by searching them.

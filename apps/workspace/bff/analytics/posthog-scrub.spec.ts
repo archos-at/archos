@@ -4,10 +4,6 @@
 import { describe, expect, test } from 'vitest'
 import { scrubDeep, scrubSensitiveQuery } from './posthog-scrub'
 
-/**
- * The scrubber is the last lock before a URL leaves the browser, so each case
- * below is a place the app really does put a secret in one.
- */
 describe('scrubSensitiveQuery', () => {
   test('removes the OAuth callback grant and state, keeping the path', () => {
     expect(scrubSensitiveQuery('https://app.example/api/auth/callback?code=abc123&state=xyz')).toBe(
@@ -44,7 +40,6 @@ describe('scrubSensitiveQuery', () => {
   })
 
   test('removes a secret inside prose or a stack line without eating the rest', () => {
-    // The position suffix is ambiguous with the value (`abc:1:2`): losing it is the safe side.
     expect(scrubSensitiveQuery('at load (https://app.example/_next/x.js?token=abc:1:2)')).toBe(
       'at load (https://app.example/_next/x.js)'
     )
@@ -59,6 +54,26 @@ describe('scrubSensitiveQuery', () => {
 })
 
 describe('scrubDeep', () => {
+  test('leaves out the folder and the number of a decision, which an office named itself', () => {
+    expect(
+      scrubDeep({
+        $pathname: '/app/projects/p1/files/decisions/Streit%20mit%20Huber/12',
+        $current_url: 'https://app.example/app/projects/p1/files/decisions/Fenster?waiting=me',
+        $elements_chain: 'a:attr__href="/app/projects/p1/files/decisions/Fenster/3"nth-child="1"',
+        $referrer: "https://app.example/app/projects/p1/files/decisions/Umbau%20(Familie%20Huber)%20O'Brien/12#x",
+        $prev_pageview_pathname: '/app/projects/p1/files?doc=d1&back=%2Fapp%2Fprojects%2Fp1%2Ffiles%2Fdecisions%2FFamilie%2520Huber%2F12&x=1',
+        plain: '/app/projects/p1/files/decisions',
+      })
+    ).toEqual({
+      $pathname: '/app/projects/p1/files/decisions',
+      $current_url: 'https://app.example/app/projects/p1/files/decisions?waiting=me',
+      $elements_chain: 'a:attr__href="/app/projects/p1/files/decisions"nth-child="1"',
+      $referrer: 'https://app.example/app/projects/p1/files/decisions#x',
+      $prev_pageview_pathname: '/app/projects/p1/files?doc=d1&back=%2Fapp%2Fprojects%2Fp1%2Ffiles%2Fdecisions&x=1',
+      plain: '/app/projects/p1/files/decisions',
+    })
+  })
+
   test('reaches URLs nested in element chains, exception frames and person properties', () => {
     const event = {
       $current_url: 'https://app.example/cb?code=x&state=y',
@@ -77,14 +92,5 @@ describe('scrubDeep', () => {
     expect(scrubbed.$exception_list[0]!.stacktrace.frames[0]!.filename).toBe('https://app.example/_next/a.js')
     expect(scrubbed.$set_once.$initial_referrer).toBe('https://idp.example/')
     expect(scrubbed).toMatchObject({ count: 3, flag: true, nothing: null })
-  })
-
-  test('does not mutate its input and returns it untouched when nothing matched', () => {
-    const dirty = { u: '/a?code=1' }
-    expect(scrubDeep(dirty)).toEqual({ u: '/a' })
-    expect(dirty.u).toBe('/a?code=1')
-
-    const clean = { u: '/a?b=1', list: [1, 'x'] }
-    expect(scrubDeep(clean)).toBe(clean)
   })
 })

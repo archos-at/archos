@@ -8,8 +8,9 @@ import { ArrowDownNarrowWide, ArrowUpNarrowWide, SlidersHorizontal } from 'lucid
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { CountPill } from '@/components/ui/count-pill'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { SectionLabel } from '@/components/ui/section-label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
@@ -28,68 +29,19 @@ import {
 } from '../lib/file-filters'
 import { defaultDirectionFor, type FileSort, type FileSortKey } from '../lib/file-sort'
 
-/**
- * Every way of narrowing and ordering the Dateien listing, behind one button.
- *
- * ## Why this replaced the strip
- *
- * The filters used to sit open in the section header: a three-segment assignment
- * group plus a `Von Piloti` toggle, beside a view switch, a `lg:w-72` search
- * field and an upload button. That row wants about 1100px and gets ~900 inside
- * the sidebar, so it took its width out of the page title — the Dateien subtitle
- * rendered as a one-to-two-word column. The header fix in `PageHeader` stops the
- * title paying for it, but the row was still the busiest thing on the page and
- * had no room left for the filters people actually asked for.
- *
- * Folding them into a popover buys that room. It costs one click to reach a
- * filter, and the count badge is what pays it back: the state a strip carried by
- * showing a pressed chip is carried here by a number, so a reader can still see
- * at a glance that the listing is narrowed — which is the one thing a hidden
- * filter must never take away.
- *
- * ## Why sorting is in here too
- *
- * Ordering was a property of the DETAIL view: `FileListView` held its own sort
- * state and the card grid had none, so switching to Kacheln silently discarded
- * the order you had chosen and the answer to "what is the newest" was only
- * available in one of the two views. Sorting is a question about the listing,
- * not about how the listing is drawn, so it lives with the filters and both
- * views read it. The list's column headers still set it — they write to the same
- * state.
- */
 export interface FileFilterMenuProps {
-  /** Assignment is behind the collaboration flag; nothing else here is. */
   canCollaborate: boolean
   filters: FileFilters
   onFiltersChange: (next: FileFilters) => void
   sort: FileSort
   onSortChange: (next: FileSort) => void
-  /**
-   * Ordering is the ranking's own and must not be offered.
-   *
-   * A semantic result set is ranked, and re-sorting it by upload date throws
-   * that ranking away without saying so — the same rule `FileListView` already
-   * keeps. The section is hidden rather than disabled: there is nothing the
-   * reader could do to enable it short of clearing a search they meant.
-   */
   sortDisabled?: boolean
-  /**
-   * The tags the loaded documents carry. Absent or empty hides the section —
-   * a filter over nothing is a control that does nothing.
-   */
   tagOptions?: readonly TagOption[]
-  /**
-   * The trigger as one icon, for a header row that has no width for a word: the
-   * name stays in the accessible label and the count rides on the glyph, so a
-   * narrowed listing still says so at a glance.
-   */
-  compact?: boolean
-  /** Fixture escape hatch: renders the popover open for the visual registry. */
   defaultOpen?: boolean
+  anchored?: { anchor: ReactNode; open: boolean; onOpenChange: (open: boolean) => void }
 }
 
-/** The columns worth offering as an explicit order. `relevance` is not one — it is a search's own. */
-const SORT_KEYS: readonly FileSortKey[] = ['added', 'name', 'status', 'size']
+const SORT_KEYS: readonly FileSortKey[] = ['edited', 'added', 'name', 'type', 'status', 'size']
 
 const ASSIGNMENT_FILTERS: readonly AssignmentFilter[] = ['all', 'mine', 'unassigned']
 
@@ -107,8 +59,8 @@ export function FileFilterMenu({
   onSortChange,
   sortDisabled = false,
   tagOptions = [],
-  compact = false,
   defaultOpen,
+  anchored,
 }: FileFilterMenuProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const count = activeFilterCount(filters, canCollaborate)
@@ -130,70 +82,62 @@ export function FileFilterMenu({
   const DirectionIcon = sort.direction === 'asc' ? ArrowUpNarrowWide : ArrowDownNarrowWide
 
   return (
-    <Popover defaultOpen={defaultOpen}>
+    <Popover defaultOpen={defaultOpen} {...(anchored ? { open: anchored.open, onOpenChange: anchored.onOpenChange } : {})}>
+      {anchored ? (
+        <PopoverAnchor asChild>
+          <span className="inline-flex">{anchored.anchor}</span>
+        </PopoverAnchor>
+      ) : (
       <PopoverTrigger asChild>
         <Button
           type="button"
-          // Tonal: it opens the filters, and as bare words „Filter“ read as a label (2026-11-10). The count says when one is on.
           variant="secondary"
-          size={compact ? 'icon' : 'sm'}
-          className={compact ? 'relative shrink-0' : 'gap-2'}
+          size="icon"
+          className="relative shrink-0"
           data-testid="file-filter-menu-trigger"
-          // The count is IN the accessible name, not only in the pill: a badge a
-          // screen reader does not read is a state change nobody announced.
           aria-label={count > 0 ? t('filters.labelActive', { count }) : t('filters.label')}
         >
           <SlidersHorizontal className="size-4" aria-hidden />
-          {!compact && t('filters.label')}
           {count > 0 && (
             <CountPill
               tone="attention"
               aria-hidden
-              className={compact ? 'absolute -right-1.5 -top-1.5' : undefined}
+              className="absolute -right-1.5 -top-1.5"
               data-testid="file-filter-count"
               count={count}
             />
           )}
         </Button>
       </PopoverTrigger>
-      {/* Five sections is taller than a short laptop's viewport with the
-          header above it, and a popover that runs off the bottom of the screen
-          hides the reset. It scrolls inside itself rather than growing. */}
+      )}
+      {/* Scrolls inside itself: on a short screen a popover of full height would hide the reset. */}
       <PopoverContent
         align="end"
         collisionPadding={16}
         className="max-h-[min(70dvh,34rem)] w-72 max-w-[calc(100vw-2rem)] space-y-4 overflow-y-auto p-4"
+        onFocusOutside={anchored ? (event) => event.preventDefault() : undefined}
         data-testid="file-filter-menu"
       >
         {!sortDisabled && (
           <FilterSection label={t('filters.sortLabel')}>
-            <div className="flex items-center gap-1.5">
-              <ToggleGroup
-                type="single"
-                value={sort.key}
-                onValueChange={(value) => {
-                  // Radix answers '' when the pressed item is pressed again.
-                  // There is no "unordered" listing, so that is ignored rather
-                  // than turned into an arbitrary order.
-                  if (SORT_KEYS.includes(value as FileSortKey)) {
-                    const key = value as FileSortKey
-                    // A new column takes ITS OWN default direction — names read
-                    // forwards, everything else newest/biggest first — instead
-                    // of inheriting the direction of the column before it.
-                    onSortChange({ key, direction: defaultDirectionFor(key) })
-                  }
-                }}
-                segmented
-                size="sm"
-                aria-label={t('filters.sortLabel')}
-              >
+            <Select
+              value={sort.key}
+              onValueChange={(value) => {
+                const key = SORT_KEYS.find((known) => known === value)
+                if (key) onSortChange({ key, direction: defaultDirectionFor(key) })
+              }}
+            >
+              <SelectTrigger aria-label={t('filters.sortLabel')} data-testid="file-filter-sort" data-attr="files-sort-key">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
                 {SORT_KEYS.map((key) => (
-                  <ToggleGroupItem key={key} value={key} className="px-2 text-xs whitespace-nowrap">
+                  <SelectItem key={key} value={key}>
                     {t(`list.columns.${key}`)}
-                  </ToggleGroupItem>
+                  </SelectItem>
                 ))}
-              </ToggleGroup>
-            </div>
+              </SelectContent>
+            </Select>
             <Button
               type="button"
               variant="ghost"
@@ -237,11 +181,7 @@ export function FileFilterMenu({
         )}
 
         <Separator />
-        {/* Provenance, and deliberately its own section rather than an eighth
-            Dateityp. „Von Piloti" answers who WROTE the file, which ANDs with
-            every other filter here — the lead looking for the reports nobody
-            has taken on yet needs `Unvergeben` and `Von Piloti` at once, and a
-            value inside the kind list would have made that unaskable. */}
+        {/* Who wrote the file is its own section, not a file kind, so it combines with every other filter. */}
         <FilterSection label={t('filters.originLabel')}>
           <CheckRow
             id="file-filter-agent-authored"
@@ -251,7 +191,7 @@ export function FileFilterMenu({
             }
             label={t('authorship.filter')}
           />
-          {/* „Freigabe ausstehend" sits with „Von Piloti" rather than under
+          {/* „Freigabe ausstehend" sits with the authorship filter rather than under
               Status, and the two sections are not the same question: Status is
               where a document is in the INGESTION pipeline, this is whether the
               office has asserted its content (ADR-0054). It ANDs with everything
@@ -272,9 +212,7 @@ export function FileFilterMenu({
             „Auch zeigen" so nobody reads either as a narrowing. A retired
             document is not in the listing at all (`lifecycle = 'active'` is in
             the query), so this is the only way back to one. An older Fassung is
-            one entry with its current one (ADR-0099) and comes back beside it.
-            Each used to sit in a different section, one of them a heading and a
-            separator spent on a single checkbox. */}
+            one entry with its current one (ADR-0099) and comes back beside it. */}
         <FilterSection label={t('filters.alsoShowLabel')}>
           <CheckRow
             id="file-filter-include-archived"
@@ -347,8 +285,6 @@ export function FileFilterMenu({
           size="sm"
           className="w-full"
           disabled={count === 0}
-          // The whole set, spelled once: a reset that enumerated the fields by
-          // hand left every filter added afterwards standing.
           onClick={() => onFiltersChange({ ...NO_FILE_FILTERS })}
           data-testid="file-filter-reset"
         >
@@ -371,12 +307,6 @@ function FilterSection({ label, children }: { label: string; children: ReactNode
   )
 }
 
-/**
- * A checkbox and its label as one hit target.
- *
- * `htmlFor` rather than nesting, because Radix's checkbox is a button and a
- * button may not contain the label that activates it.
- */
 function CheckRow({
   id,
   checked,

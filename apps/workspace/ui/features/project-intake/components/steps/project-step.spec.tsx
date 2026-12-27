@@ -1,10 +1,4 @@
-/**
- * Step 1, Projekt: what the dialog took, shown in one card and edited in a
- * sheet through the profile's door, and the Beteiligte in the other card,
- * colleagues with a role and externals with a Funktion, against the preview's
- * in-memory client. „Weiter zur Ablage" is always there, in the frame's footer.
- */
-import { render, screen, waitFor, within } from '@/test-utils'
+import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import {
@@ -13,13 +7,18 @@ import {
   type ProjectStepState,
 } from '@/app/dev/_fixtures/project-setup-project'
 import type { ParticipantsClient } from '@/lib/projects/participants-client'
+import type { SiteResolutionClient } from '@/lib/site-resolution/client'
+import type { RegisterSite } from '@/lib/site-resolution/wire'
 import type { ComponentProps } from 'react'
 import { SetupFooter, StepFooterProvider, useStepFooterChannel } from '../setup-frame'
 import { ProjectStep } from './project-step'
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }))
 
-function renderStep(state: ProjectStepState, overrides: { client?: ParticipantsClient; onDecide?: () => Promise<boolean> } = {}) {
+function renderStep(
+  state: ProjectStepState,
+  overrides: { client?: ParticipantsClient; onDecide?: () => Promise<boolean>; siteClient?: SiteResolutionClient; onRefresh?: () => Promise<void> } = {}
+) {
   const fixture = PROJECT_STEP_FIXTURES[state]
   const onNext = vi.fn()
   const onDecide = vi.fn(overrides.onDecide ?? (async () => true))
@@ -35,15 +34,16 @@ function renderStep(state: ProjectStepState, overrides: { client?: ParticipantsC
       onDecide={onDecide}
       onFiles={vi.fn()}
       onReread={vi.fn()}
+      onRefresh={overrides.onRefresh}
       onNext={onNext}
       onGoTo={vi.fn()}
       client={client}
+      siteClient={overrides.siteClient}
     />
   )
   return { onNext, onDecide, client }
 }
 
-/** The step inside the frame's footer channel, so its one action is where a person finds it. */
 function Framed(props: ComponentProps<typeof ProjectStep>) {
   const { channel, progress, ownsPrimary, slotRef } = useStepFooterChannel()
   return (
@@ -58,24 +58,81 @@ const people = () => screen.getAllByTestId('project-step-person')
 
 describe('ProjectStep', () => {
   beforeEach(() => {
-    // The address search: no geocoder configured.
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ enabled: false, results: [] })))
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  test('shows what the dialog took in one card: name, address with Gemeinde and Bundesland, status with its period, description', async () => {
-    renderStep('fresh')
-    const card = await screen.findByRole('region', { name: 'Project' })
-    expect(await within(card).findByTestId('project-step-name')).toHaveTextContent('Aufstockung Lacknergasse')
-    expect(within(card).getByTestId('project-step-status')).toHaveTextContent(/Ongoing · since Oct 2026/)
-    expect(within(card).getByTestId('project-step-address')).toHaveTextContent('Lacknergasse 12, 1170 Wien')
-    expect(within(card).getByTestId('project-step-place')).toHaveTextContent(/^Wien$/) // Gemeinde and Bundesland are one: said once
-    expect(within(card).getByTestId('project-step-description')).toHaveTextContent(/Aufstockung eines Gründerzeithauses/)
-  })
-
   test('a past project read for reference says it closes after the review, with its period', async () => {
     renderStep('closing')
     await waitFor(() => expect(screen.getByTestId('project-step-status')).toHaveTextContent(/Completed, closes after the review · Mar 2019 – Aug 2022/))
+  })
+
+  test('a project in planning asks its start; closing a project is left to the overview', async () => {
+    renderStep('fresh')
+    const stage = await screen.findByTestId('project-step-stage')
+    expect(stage).toHaveAttribute('data-stage', 'planning')
+    expect(within(stage).getByRole('radio', { name: 'In planning' })).toHaveAttribute('aria-checked', 'true')
+    expect(within(stage).getByRole('radio', { name: 'Closed' })).toBeDisabled()
+    expect(screen.getByTestId('project-step-start')).toBeInTheDocument()
+    expect(screen.queryByTestId('project-step-filed-on')).not.toBeInTheDocument()
+  })
+
+  test('filing records that no decision has come yet and asks the filing day', async () => {
+    const user = userEvent.setup()
+    const { onDecide } = renderStep('fresh')
+    await user.click(await screen.findByRole('radio', { name: 'Filed' }))
+    expect(onDecide).toHaveBeenCalledWith([{ key: 'decided_on@p1', action: 'answer', value: 'pending' }])
+    expect(screen.getByTestId('project-step-filed-on')).toBeInTheDocument()
+    expect(screen.queryByTestId('project-step-decided-on')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('project-step-start')).not.toBeInTheDocument()
+  })
+
+  test('a filed project shows its filing day; approved asks the decision day too, and either may be unknown', async () => {
+    const user = userEvent.setup()
+    const { onDecide } = renderStep('team')
+    expect(await screen.findByTestId('project-step-stage')).toHaveAttribute('data-stage', 'filed')
+    expect(screen.getByLabelText('Filed on')).toHaveValue('11/14/2024')
+    await user.clear(screen.getByLabelText('Filed on'))
+    await user.type(screen.getByLabelText('Filed on'), '02/31/2025{Enter}')
+    expect(screen.getByRole('alert')).toHaveTextContent('There is no 02/31/2025.')
+    expect(onDecide).not.toHaveBeenCalled()
+    await user.clear(screen.getByLabelText('Filed on'))
+    await user.type(screen.getByLabelText('Filed on'), '02/28/2025{Enter}')
+    expect(onDecide).toHaveBeenLastCalledWith([expect.objectContaining({ key: 'filed_on@p1', value: '2025-02-28' })])
+    await user.click(screen.getByRole('radio', { name: 'Approved' }))
+    expect(onDecide).toHaveBeenLastCalledWith([
+      { key: 'decided_on@p1', action: 'clear' },
+      { key: 'decided_on@p1', action: 'unknown' },
+    ])
+    const decided = screen.getByTestId('project-step-decided-on')
+    await user.click(within(decided).getByRole('button', { name: "I don't know" }))
+    expect(onDecide).toHaveBeenLastCalledWith([
+      { key: 'decided_on@p1', action: 'clear' },
+      { key: 'decided_on@p1', action: 'unknown' },
+    ])
+  })
+
+  test('a stage that could not be saved is not shown as chosen', async () => {
+    const user = userEvent.setup()
+    renderStep('fresh', { onDecide: async () => false })
+    await user.click(await screen.findByRole('radio', { name: 'Filed' }))
+    await waitFor(() => expect(screen.getByTestId('project-step-stage')).toHaveAttribute('data-stage', 'planning'))
+    expect(screen.queryByTestId('project-step-filed-on')).not.toBeInTheDocument()
+  })
+
+  test('a reader sees the stage and its days, and changes nothing', async () => {
+    renderStep('viewer')
+    const stage = await screen.findByTestId('project-step-stage')
+    expect(within(stage).getByRole('radio', { name: 'Filed' })).toBeDisabled()
+    expect(screen.getByTestId('project-step-filed-on')).toHaveTextContent('Nov 14, 2024')
+  })
+
+  test('a past project is closed, with its start and end', async () => {
+    renderStep('closing')
+    const stage = await screen.findByTestId('project-step-stage')
+    expect(stage).toHaveAttribute('data-stage', 'closed')
+    expect(screen.getByTestId('project-step-start')).toHaveTextContent('Mar 2019')
+    expect(screen.getByTestId('project-step-end')).toHaveTextContent('Aug 2022')
   })
 
   test('the description is changed in a sheet, through the review’s decisions, as the person’s answer', async () => {
@@ -90,6 +147,88 @@ describe('ProjectStep', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Save' }))
     expect(onDecide).toHaveBeenCalledWith([{ key: 'context_description', action: 'answer', value: 'Zubau eines Stiegenhauses' }])
     await waitFor(() => expect(screen.queryByTestId('project-step-facts-form')).not.toBeInTheDocument())
+  })
+
+  test('an emptied description is not dropped without a word', async () => {
+    const { toast } = await import('sonner')
+    const user = userEvent.setup()
+    const { onDecide } = renderStep('closing')
+    await user.click(await screen.findByRole('button', { name: 'Edit project' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Edit project' })
+    await user.clear(within(sheet).getByLabelText('Short project description'))
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+    expect(onDecide).not.toHaveBeenCalled()
+    expect(toast.info).toHaveBeenCalledWith('An empty field does not delete what is stored. It was kept.')
+  })
+
+  test('the address is picked from the register: the site is set by its id and shown as checked, with its authority and attribution; a failed refresh still closes the sheet', async () => {
+    const user = userEvent.setup()
+    const site: RegisterSite = {
+      addressId: 'at-bev:42',
+      label: 'Herrengasse 16, 8010 Graz',
+      country: 'AT',
+      state: { territoryId: 'AT-6', name: 'Steiermark', federalState: 'styria' },
+      municipality: { territoryId: 'AT:gkz:60101', name: 'Graz', code: '60101' },
+      locality: 'Graz',
+      postcode: '8010',
+      chain: [],
+      register: { id: 'at-bev', referenceDate: '2025-10-01', attribution: 'Register attribution, 2025-10-01' },
+      authority: { status: 'undetermined', reason: 'no_rule' },
+    }
+    const siteClient: SiteResolutionClient = {
+      resolve: vi.fn(),
+      search: vi.fn(async () => ({ register: true, attribution: site.register.attribution, suggestions: [{ kind: 'address' as const, site }] })),
+      setSite: vi.fn(async () => ({ resolution: { status: 'verified' as const, typed: site.label, site }, profileVersion: 2 })),
+    }
+    const onRefresh = vi.fn(async () => {
+      throw new Error('refresh failed')
+    })
+    const { onDecide } = renderStep('fresh', { siteClient, onRefresh })
+    await user.click(await screen.findByRole('button', { name: 'Edit project' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Edit project' })
+    const field = within(sheet).getByRole('combobox', { name: 'Address' })
+    await user.clear(field)
+    await user.type(field, 'Herrengasse 16')
+    const option = await within(sheet).findByRole('option', { name: /Herrengasse 16, 8010 Graz/ })
+    expect(option).toHaveAttribute('data-source', 'register')
+    expect(within(sheet).getByTestId('create-project-address-attribution')).toHaveTextContent('Register attribution, 2025-10-01')
+    await user.click(option)
+    expect(within(sheet).getByTestId('site-check')).toHaveAttribute('data-check', 'register')
+    expect(within(sheet).getByTestId('site-check-authority')).toHaveTextContent('Building authority not determined yet')
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(siteClient.setSite).toHaveBeenCalledWith(PROJECT_STEP_FIXTURES.fresh.view.projectId, { addressId: 'at-bev:42' }))
+    expect(onRefresh).toHaveBeenCalled()
+    expect(onDecide).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByTestId('project-step-facts-form')).not.toBeInTheDocument())
+  })
+
+  test('a unit typed key by key after a picked address keeps it checked and is saved with its id; an edited line is checked again', async () => {
+    const user = userEvent.setup()
+    const site = { addressId: 'at-bev:wald-28', label: 'Waldweg Hollabrunn 28, 2020 Hollabrunn', country: 'AT', state: null, municipality: { territoryId: 'AT:gkz:31022', name: 'Hollabrunn', code: '31022' }, locality: 'Hollabrunn', postcode: '2020', register: { id: 'at-bev', referenceDate: '2026-04-01', attribution: 'BEV' } }
+    const resolved = { ...site, label: 'Waldweg Hollabrunn 28/3, 2020 Hollabrunn', unit: '/3', chain: [], authority: { status: 'undetermined' as const, reason: 'no_rule' as const } }
+    const siteClient: SiteResolutionClient = {
+      resolve: vi.fn(async () => ({ status: 'verified' as const, typed: 'Waldweg 28/3, 2020 Hollabrunn', site: resolved })),
+      search: vi.fn(async () => ({ register: true, attribution: 'BEV', suggestions: [{ kind: 'address' as const, site }] })),
+      setSite: vi.fn(async () => ({ resolution: { status: 'verified' as const, typed: resolved.label, site: resolved }, profileVersion: 2 })),
+    }
+    renderStep('fresh', { siteClient })
+    await user.click(await screen.findByRole('button', { name: 'Edit project' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Edit project' })
+    const field = within(sheet).getByRole('combobox', { name: 'Address' })
+    await user.clear(field)
+    await user.type(field, 'Waldweg 28')
+    await user.click(await within(sheet).findByRole('option', { name: /Waldweg Hollabrunn 28, 2020 Hollabrunn/ }))
+    await user.type(field, '/2', { initialSelectionStart: 21, initialSelectionEnd: 21 })
+    expect(field).toHaveValue('Waldweg Hollabrunn 28/2, 2020 Hollabrunn')
+    expect(within(sheet).getByTestId('site-check')).toHaveAttribute('data-check', 'register')
+    expect(within(sheet).getByRole('img', { name: 'Checked in the address register' })).toBeInTheDocument()
+    expect(field).toHaveAccessibleDescription(/Checked in the address register.*Hollabrunn/)
+
+    fireEvent.change(field, { target: { value: 'Waldweg 28/3, 2020 Hollabrunn' } })
+    await waitFor(() => expect(siteClient.resolve).toHaveBeenCalledWith('Waldweg 28/3, 2020 Hollabrunn', expect.anything()))
+    await waitFor(() => expect(within(sheet).getByTestId('site-check')).toHaveAttribute('data-check', 'register'))
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(siteClient.setSite).toHaveBeenCalledWith(PROJECT_STEP_FIXTURES.fresh.view.projectId, { typed: 'Waldweg 28/3, 2020 Hollabrunn' }))
   })
 
   test('the creator is already in, marked as the reader, with a role they cannot change here', async () => {
@@ -125,7 +264,23 @@ describe('ProjectStep', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  test('adds an external person without a Piloti account, with a Funktion and a company', async () => {
+  test('a colleague added whose function could not be saved is said to be in', async () => {
+    const { toast } = await import('sonner')
+    const user = userEvent.setup()
+    const client = createFixtureParticipantsClient('fresh')
+    vi.spyOn(client, 'savePerson').mockRejectedValue(new Error('down'))
+    renderStep('fresh', { client })
+    await user.click(await screen.findByRole('button', { name: 'Colleague' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Colleague from the office' })
+    await user.click(within(sheet).getByRole('combobox', { name: 'Person from the office' }))
+    await user.click(await screen.findByRole('option', { name: /Sophie Hartl/ }))
+    await user.click(within(sheet).getByRole('button', { name: 'Structural engineering' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('Sophie Hartl was added to the project, but the function was not saved.'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  test('adds an external person without a workspace account, with a Funktion and a company', async () => {
     const user = userEvent.setup()
     renderStep('fresh')
     await user.click(await screen.findByRole('button', { name: 'External person' }))
@@ -165,8 +320,8 @@ describe('ProjectStep', () => {
     const { toast } = await import('sonner')
     const user = userEvent.setup()
     const client = createFixtureParticipantsClient('team')
-    const { ParticipantsRequestError } = await import('@/lib/projects/participants-client')
-    vi.spyOn(client, 'setRole').mockRejectedValue(new ParticipantsRequestError(409, 'keep one', 'last-admin'))
+    const { RequestError } = await import('@/lib/api/json-client')
+    vi.spyOn(client, 'setRole').mockRejectedValue(new RequestError(409, 'CONFLICT', 'keep one', 'last-admin'))
     renderStep('team', { client })
     await user.click(await screen.findByRole('button', { name: "Andreas Berger's role in the project" }))
     await user.click(await screen.findByRole('menuitemradio', { name: 'Viewer' }))

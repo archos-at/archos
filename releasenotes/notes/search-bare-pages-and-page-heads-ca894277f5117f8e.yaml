@@ -1,0 +1,11 @@
+---
+# area: search
+# date: 2026-12-18
+fixes:
+  - >
+    A search no longer gives the place of a real passage to the cover, the
+    title page or the last page of an OIB document, or to a page that holds
+    only its running head. Such pages now come after every passage with text.
+  - >
+    A quoted page no longer carries the document's running head and footer,
+    such as „Seite 2 von 3", in a search or when you read the page.

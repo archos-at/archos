@@ -1,0 +1,135 @@
+{
+ "name": "r01-generator-index-b-to-c",
+ "source": "generator",
+ "labelled": "hand",
+ "pages": 1,
+ "null": false,
+ "what": "Our generator's ground floor, Index B -> C as uploaded on dev: the bathroom door moved 1.10 m east",
+ "changes": [
+  {
+   "id": "c1",
+   "page": 1,
+   "kind": "moved",
+   "guard": null,
+   "what": "bathroom door with its swing, 1.50 m -> 2.60 m",
+   "before": [
+    0.2619,
+    0.5246,
+    0.0191,
+    0.031
+   ],
+   "after": [
+    0.2881,
+    0.5246,
+    0.019,
+    0.031
+   ],
+   "title_block": false
+  },
+  {
+   "id": "c2",
+   "page": 1,
+   "kind": "value_changed",
+   "guard": "dimension",
+   "what": "dimension to the bathroom door 1,20 -> 2,30",
+   "before": [
+    0.2419,
+    0.491,
+    0.0114,
+    0.0083
+   ],
+   "after": [
+    0.255,
+    0.491,
+    0.0114,
+    0.0083
+   ],
+   "title_block": false
+  },
+  {
+   "id": "c3",
+   "page": 1,
+   "kind": "moved",
+   "guard": null,
+   "what": "door width 0,80 moves with the door",
+   "before": [
+    0.2657,
+    0.491,
+    0.0114,
+    0.0083
+   ],
+   "after": [
+    0.2919,
+    0.491,
+    0.0114,
+    0.0083
+   ],
+   "title_block": false
+  },
+  {
+   "id": "c4",
+   "page": 1,
+   "kind": "value_changed",
+   "guard": null,
+   "what": "title block: index B -> C, date, revision line",
+   "before": [
+    0.7571,
+    0.8686,
+    0.0739,
+    0.0936
+   ],
+   "after": [
+    0.7571,
+    0.8686,
+    0.0739,
+    0.0936
+   ],
+   "title_block": true
+  }
+ ],
+ "marks": [
+  {
+   "id": "a1",
+   "page": 1,
+   "box": [
+    0.2614,
+    0.5166,
+    0.02,
+    0.02
+   ],
+   "text": "Tür Bad nach Osten versetzen",
+   "verdict": "done"
+  },
+  {
+   "id": "a2",
+   "page": 1,
+   "box": [
+    0.4412,
+    0.5166,
+    0.02,
+    0.02
+   ],
+   "text": "Bürotür mit Türblatt zeichnen",
+   "verdict": "not_done"
+  },
+  {
+   "id": "a3",
+   "page": 1,
+   "box": [
+    0.534,
+    0.3048,
+    0.02,
+    0.02
+   ],
+   "text": "Fenster Schlafen verbreitern",
+   "verdict": "not_done"
+  }
+ ],
+ "page_mm": [
+  420.0,
+  297.0
+ ],
+ "notes": [
+  "dev documents 7186991c-6da4-449a-96b5-fd486486b5f3 -> 1ff98258-d47c-4636-9d9c-81149342c013"
+ ]
+}

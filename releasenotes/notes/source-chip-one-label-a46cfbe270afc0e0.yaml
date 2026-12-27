@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-11-25
+fixes:
+  - >
+    A source under an answer now says its name once, „OIB-Richtlinie 2.1"
+    rather than „OIB OIB-Richtlinie 2.1", and shows the whole name wherever
+    the row has room for it.

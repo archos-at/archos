@@ -1,0 +1,9 @@
+---
+# area: documents
+# date: 2026-12-15
+fixes:
+  - >
+    Counting a symbol on a dense plan, such as chairs on a furniture plan, now
+    finds them across the whole sheet, where before it could answer zero.
+    A part of a very large sheet that could not be looked at in time is named,
+    with a way to frame it, rather than counted as none.

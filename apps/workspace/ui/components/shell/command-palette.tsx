@@ -1,34 +1,13 @@
 'use client'
 
-/**
- * The command palette (⌘K / Ctrl+K) — keyboard-first navigation over things
- * the UI can already do: jump to a project, jump to a section of the current
- * project, and a handful of global actions (new project, organization,
- * profile, theme, sign out), and the workspace search: what is typed is
- * asked of `POST /api/search` as the reader types, and the hits come back
- * grouped by kind, drawn by the search page's own rows (`features/search`).
- *
- * The project list is fetched lazily from the existing `GET /api/projects`
- * endpoint (the same list the project switcher renders) the first time the
- * palette opens.
- */
-
 import * as React from 'react'
-import { defaultFilter } from 'cmdk'
 import { usePathname, useRouter } from 'next/navigation'
-import { Building2, FolderKanban, LogOut, Moon, Plus, Sun, UserRound } from 'lucide-react'
+import { Building2, Cable, CircleHelp, FolderKanban, LogOut, Moon, NotebookText, Plus, Sun, UserRound } from 'lucide-react'
 
 import { useAuth } from '@/adapters/auth/use-auth'
-import {
-  CommandDialog,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-  CommandShortcut,
-} from '@/components/ui/command'
+import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
 import { DialogClose } from '@/components/ui/dialog'
+import { Spinner } from '@/components/ui/spinner'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { useLayoutStore } from '@/features/layout/store'
 import {
@@ -36,78 +15,62 @@ import {
   PALETTE_LATE_ANSWER_MS,
   PALETTE_LATE_HOLD_MS,
   PALETTE_RETRY_VALUE,
+  PALETTE_SUGGESTION_VALUE,
+  PaletteKinds,
+  PaletteRecentOpened,
+  PaletteSearchResults,
+  PaletteSearchStatus,
   paletteHitHref,
   paletteHits,
-  PaletteSearchResults,
-  PaletteSearchStart,
-  captureSavedSearchRun,
-  paletteFilter,
-  isPaletteHitValue,
   paletteHitValue,
-  savedSearchHref,
+  paletteKindQuery,
+  openedOwner,
+  isPaletteHitValue,
   searchPageHref,
+  withSearchOrigin,
   usePaletteSearch,
-  usePaletteShortcuts,
+  useRecentOpened,
+  useRememberOpenedDocument,
+  UnderstoodChips,
+  type PaletteKind,
 } from '@/features/search'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useMediaQuery } from '@/hooks/use-media-query'
+import { useNewPageOffer } from '@/hooks/use-new-page-offer'
 import { useDelayedFlag } from '@/hooks/use-transient-flag'
 import { useTranslations } from '@/i18n'
+import { OWN_CONNECTORS_PAGE } from '@/lib/connectors/pages'
 import { cn } from '@/lib/utils'
+import { HELP_PATH } from '@/lib/features/help-paths'
+import { cadCopy } from '@/i18n/namespaces/cad'
+import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { navCopy } from '@/i18n/namespaces/nav'
+import { pagesCopy } from '@/i18n/namespaces/pages'
+import { searchCopy } from '@/i18n/namespaces/search'
 import { shortcutsCopy } from '@/i18n/namespaces/shortcuts'
-import { paletteSections } from './project-sections'
+import { CAD_PLACES, MENU_ENTRY_OF, menuCadPlaces } from './cad-places'
+import { useCadWayIn } from './cad-way-in'
 import { ShortcutKeys } from './shortcut-keys'
-import { LEADER_KEY, MOD } from './shortcuts'
+import { LEADER_KEY, MOD, type JumpTarget } from './shortcuts'
+import { NEW_PROJECT_PATH, PROJECT_OVERVIEW_PATH } from './landing'
+import { openOverviewFor } from './project-overview-entry'
 
-interface PaletteProject {
-  id: string
-  name: string
-}
-
-/** Extract the active project id from `/app/projects/{id}[/…]`, if any. */
-export function projectIdFromPathname(pathname: string): string | null {
-  const match = /^\/app\/projects\/([^/]+)/.exec(pathname)
-  return match ? match[1] : null
-}
-
-// 44px rows under a finger: they stack with no gap, so the row grows rather
-// than borrowing a catchment from its neighbour. No colour transition: the
-// highlight follows the arrows in the frame they are pressed, as the hits'
-// does, and an eased one left two rows half lit on every key.
 const PALETTE_ITEM_CLASS = 'pointer-coarse:min-h-11 pointer-coarse:text-[15px]'
 
-/**
- * On a desktop the palette carries search hits as well as commands: a hit is
- * two lines (its name, then where it lives and what it is; the passage only on
- * the row the arrows are on), so the card is wider than a command list needs
- * and stands higher, leaving the list room for every kind's hits and the
- * „Alle Treffer“ row without a scroll.
- */
 const DESKTOP_PALETTE_CLASS = 'md:top-[15%] md:max-w-2xl!'
 
-/**
- * On a phone the palette is the whole screen above the keyboard, the shape of
- * a system search: a 44px field at the top, the results under it, and an
- * explicit "Abbrechen", because a phone has no Escape key to close it with.
- * `--visual-viewport-height` is published while the keyboard is up
- * (`useVisualViewport`), so the last result sits on the keyboard's edge rather
- * than behind it. Every rule is behind `max-md:` and marked important, so the
- * desktop palette is untouched and the dialog atom's own phone defaults do not
- * pull it back into a card.
- */
 const PHONE_PALETTE_CLASS = [
   'max-md:inset-x-0! max-md:top-0! max-md:bottom-auto! max-md:left-0! max-md:translate-x-0! max-md:translate-y-0!',
-  'max-md:h-[var(--visual-viewport-height,100dvh)]! max-md:max-h-none! max-md:w-full! max-md:max-w-none!',
+  'max-md:h-[var(--visual-viewport-bottom,100dvh)]! max-md:max-h-none! max-md:w-full! max-md:max-w-none!',
   'max-md:flex! max-md:flex-col max-md:rounded-none! max-md:border-0! max-md:pt-[env(safe-area-inset-top)]',
   'max-md:data-[state=open]:zoom-in-100 max-md:data-[state=closed]:zoom-out-100',
 ].join(' ')
 
-/** Leader jump keycaps — `g` then the destination's `shortcutKey` / jump target. */
+const OFFICE_AND_OWN = { scope: 'office_and_own' } as const
+
 function JumpShortcut({ jumpKey }: { jumpKey: string }) {
   return (
-    // Keycaps say nothing to a finger; a hardware keyboard still has the keys.
     <CommandShortcut className="pointer-coarse:hidden">
       <ShortcutKeys
         segments={[
@@ -122,76 +85,170 @@ function JumpShortcut({ jumpKey }: { jumpKey: string }) {
 
 export interface CommandPaletteProps {
   open: boolean
+  instant?: boolean
   onOpenChange: (open: boolean) => void
-  /** Whether sign-out is meaningful (WorkOS auth configured). */
   authRequired: boolean
-  /** Whether the organization page is reachable for this user. */
-  canViewOrganization: boolean
-  /** Whether the project knowledge page is enabled (feature-flagged, default off). */
-  showKnowledge?: boolean
-  /** Whether the IFC/BIM model page is enabled (`ifc-models`, ADR-0045). */
-  showModels?: boolean
-  /**
-   * Whether the Agent Skills page is enabled (feature-flagged, default off —
-   * ADR-0046).
-   */
-  showSkills?: boolean
-  /** Whether the org-wide Archiv is reachable (ADR-0024). */
-  canAccessOfficeShelf?: boolean
+  showConnectors?: boolean
+  destinations?: readonly JumpTarget[]
+  projectId?: string | null
 }
 
-export function CommandPalette({
-  open,
-  onOpenChange,
-  authRequired,
-  canViewOrganization,
-  showKnowledge = false,
-  showModels = false,
-  showSkills = false,
-  canAccessOfficeShelf = false,
-}: CommandPaletteProps) {
+const GENERAL_KEYS = ['p', 'o']
+const NEXT_PLACES = ['c', 'f', 'j', 'i', 'a']
+const OFFERED_UNASKED = ['new-page', 'new-project', 'all-projects']
+const DESTINATION_MIN_CHARS = 2
+
+function beginsAWord(label: string, words: string): boolean {
+  return ` ${label.toLowerCase()}`.includes(` ${words.toLowerCase()}`)
+}
+
+function namesWholeWords(label: string, words: string): boolean {
+  return words !== '' && ` ${label.toLowerCase()} `.includes(` ${words.toLowerCase()} `)
+}
+
+interface PaletteEntry {
+  key: string
+  label: string
+  icon: React.ComponentType<{ className?: string }>
+  run: () => void
+  jump?: string
+  changesSomething?: boolean
+  staysOpen?: boolean
+  busyLabel?: string
+  attr?: string
+}
+
+const entryValue = (entry: PaletteEntry): string => `entry-${entry.key}`
+
+export function CommandPalette({ open, instant = true, onOpenChange, authRequired, showConnectors = false, destinations = [], projectId = null }: CommandPaletteProps) {
   const router = useRouter()
-  const pathname = usePathname() ?? ''
-  const { signOut } = useAuth()
+  const tNav = useTranslations(navCopy)
+  const cadWayIn = useCadWayIn()
+  const tCad = useTranslations(cadCopy)
+  const tCollab = useTranslations(collaborationCopy)
   const theme = useLayoutStore((s) => s.theme)
   const setTheme = useLayoutStore((s) => s.setTheme)
   const t = useTranslations(shortcutsCopy, 'palette')
-  const tNav = useTranslations(navCopy)
+  const tSearch = useTranslations(searchCopy)
   const tCommon = useTranslations(commonCopy)
+  const tPages = useTranslations(pagesCopy)
 
-  // What the reader typed is also a workspace search: the hits arrive under
-  // the field as they type, grouped by kind and drawn as the search page draws
-  // them, and the last search row opens all of them (`/app/search?q=…`). In a
-  // project the search is that project's.
   const [query, setQuery] = React.useState('')
+  const [kind, setKind] = React.useState<PaletteKind>('all')
   React.useEffect(() => {
-    if (!open) setQuery('')
+    if (open) return
+    setQuery('')
+    setKind('all')
   }, [open])
   const words = query.trim()
 
-  const projectId = projectIdFromPathname(pathname)
-  const scope = React.useMemo(() => (projectId ? { scope: 'project' as const, projectId } : {}), [projectId])
-  const search = usePaletteSearch(query, scope, open)
-  const shortcuts = usePaletteShortcuts(open)
+  const asked = React.useMemo(() => paletteKindQuery(kind), [kind])
+  const search = usePaletteSearch(query, OFFICE_AND_OWN, open, { ...asked, currentOnly: true, nearProjectId: projectId })
+  const { user, organizationId, signOut } = useAuth()
+  const owner = user?.id ? openedOwner(organizationId, user.id) : null
+  const recent = useRecentOpened(open, owner)
+  useRememberOpenedDocument(owner)
+  const field = React.useRef<HTMLInputElement>(null)
+  const chooseKind = React.useCallback((next: PaletteKind) => {
+    setKind(next)
+    field.current?.focus()
+  }, [])
 
-  // The row the arrows are on. When hits arrive for what is typed, the first
-  // one takes the selection from the „Alle Treffer“ row cmdk put it on, so
-  // Enter opens the best hit. A command row the reader moved to is kept, and
-  // so is a hit they arrowed to since they last typed, while the answer for
-  // those words still holds it. Any other hit is the palette's own earlier
-  // choice and gives way: after a refine it may be second now, and Enter would
-  // open it over the new best.
+  const runCommand = React.useCallback(
+    (action: () => void) => {
+      onOpenChange(false)
+      action()
+    },
+    [onOpenChange],
+  )
+  const toggleTheme = React.useCallback(() => {
+    const prefersDark = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+    const isDark = theme === 'dark' || (theme === 'system' && prefersDark)
+    setTheme(isDark ? 'light' : 'dark')
+  }, [theme, setTheme])
+  const newPage = useNewPageOffer()
+  const [leavesForPage, setLeavesForPage] = React.useState(false)
+  React.useEffect(() => {
+    if (open) setLeavesForPage(false)
+  }, [open])
+  const openNewPage = async (title?: string): Promise<void> => {
+    if (!(await newPage?.create({ title }))) return
+    setLeavesForPage(true)
+    onOpenChange(false)
+  }
+  const general: PaletteEntry[] = [
+    ...(newPage
+      ? [
+          {
+            key: 'new-page',
+            label: tPages('create'),
+            icon: NotebookText,
+            run: () => void openNewPage(),
+            changesSomething: true,
+            staysOpen: true,
+            busyLabel: newPage.creating ? tPages('creating') : undefined,
+            attr: 'palette-new-page',
+          },
+        ]
+      : []),
+    { key: 'new-project', label: tNav('projectSwitcher.newProject'), icon: Plus, run: () => openOverviewFor(NEW_PROJECT_PATH, instant ? 'keyboard' : 'pointer') },
+    { key: 'all-projects', label: tNav('projectSwitcher.allProjects'), icon: FolderKanban, run: () => openOverviewFor(PROJECT_OVERVIEW_PATH, instant ? 'keyboard' : 'pointer'), jump: 'p' },
+    { key: 'organization', label: tNav('userMenu.organization'), icon: Building2, run: () => router.push('/app/organization'), jump: 'o' },
+    ...(cadWayIn ? menuCadPlaces().map((place) => ({ key: `cad-${place}`, label: tCad(CAD_PLACES[place].title), icon: MENU_ENTRY_OF[place].icon, run: () => router.push(CAD_PLACES[place].path) })) : []),
+    { key: 'help', label: tNav('userMenu.help'), icon: CircleHelp, run: () => router.push(HELP_PATH) },
+    { key: 'profile', label: tNav('userMenu.profile'), icon: UserRound, run: () => router.push('/app/profile') },
+    ...(showConnectors ? [{ key: 'connectors', label: tNav('sections.connectors'), icon: Cable, run: () => router.push(OWN_CONNECTORS_PAGE) }] : []),
+    { key: 'toggle-theme', label: t('toggleTheme'), icon: theme === 'dark' ? Sun : Moon, run: toggleTheme, changesSomething: true },
+    ...(authRequired ? [{ key: 'sign-out', label: tCommon('actions.signOut'), icon: LogOut, run: () => void signOut(), changesSomething: true }] : []),
+  ]
+
+  const named: PaletteEntry[] =
+    newPage && words !== ''
+      ? [
+          {
+            key: 'new-page-named',
+            label: tPages('menu.createNamed', { title: words }),
+            icon: NotebookText,
+            run: () => void openNewPage(words),
+            changesSomething: true,
+            staysOpen: true,
+            busyLabel: newPage.creating ? tPages('creating') : undefined,
+            attr: 'palette-new-page-named',
+          },
+        ]
+      : []
+
+  const pathname = usePathname()
+  const reachable = destinations.flatMap((target): (PaletteEntry & { href: string })[] => {
+    const href = target.href(projectId)
+    if (href === null || GENERAL_KEYS.includes(target.key)) return []
+    const label = target.label.namespace === 'collaboration' ? tCollab(target.label.key) : tNav(target.label.key)
+    return [{ key: `goto-${target.key}`, href, label, icon: target.icon, run: () => router.push(href), jump: target.key }]
+  })
+  const asksForNothing = words === ''
+  const byName = [...reachable, ...general].filter((entry) =>
+    entry.changesSomething ? entry.label.toLowerCase() === words.toLowerCase() : namesWholeWords(entry.label, words)
+  )
+  const matches = (entry: PaletteEntry): boolean => beginsAWord(entry.label, words) && !byName.includes(entry)
+  const places = asksForNothing
+    ? NEXT_PLACES.flatMap((key) => reachable.filter((place) => place.jump === key && place.href !== pathname))
+    : reachable.filter((place) => words.length >= DESTINATION_MIN_CHARS && matches(place))
+  const offered = general.filter(asksForNothing ? (item) => OFFERED_UNASKED.includes(item.key) : matches)
+  const fallback = [...places, ...offered].find((entry) => !entry.changesSomething)
+
+  const takeSuggestion = React.useCallback((text: string) => {
+    setQuery(text)
+    field.current?.focus()
+  }, [])
+
   const [selected, setSelected] = React.useState('')
-  // Whether the row the arrows are on is one the reader moved to since they
-  // last typed. A row the palette chose for an earlier answer (its best hit,
-  // „Alle Treffer“) is no choice of theirs, so an Enter on it waits too.
   const movedByReader = React.useRef(false)
   React.useEffect(() => {
     movedByReader.current = false
-  }, [words])
+  }, [words, kind])
   const answerHits = React.useMemo(
-    () => (search.answered === words && search.response ? paletteHits(search.response).map(paletteHitValue) : []),
-    [search.answered, search.response, words],
+    () => (search.answered === words && search.response ? paletteHits(search.response, asked.limit).map(paletteHitValue) : []),
+    [search.answered, search.response, words, asked.limit],
   )
   const firstHit = answerHits[0] ?? null
   React.useEffect(() => {
@@ -204,31 +261,32 @@ export function CommandPalette({
         : current,
     )
   }, [firstHit, answerHits])
-  // A failed answer puts the arrows on „Erneut versuchen“, so Enter asks again.
   React.useEffect(() => {
     if (search.failed) setSelected(PALETTE_RETRY_VALUE)
   }, [search.failed])
-  const filter = React.useMemo(() => paletteFilter(defaultFilter), [])
-  // Nothing to open all of: the footer leaves out its „alle Treffer“.
   const answeredEmpty = words !== '' && (search.failed || (search.answered === words && search.response !== null && firstHit === null))
 
-  const { opening } = search
+  const suggestion = answeredEmpty && !search.failed ? (search.response?.suggestion ?? null) : null
+  const contentFailed = answeredEmpty && search.response?.contentFailed === true
+  const fallbackValue = fallback ? entryValue(fallback) : suggestion ? PALETTE_SUGGESTION_VALUE : contentFailed ? PALETTE_RETRY_VALUE : null
+  React.useEffect(() => {
+    if (!answeredEmpty || search.failed) return
+    setSelected((current) => (current === PALETTE_ALL_RESULTS_VALUE || isPaletteHitValue(current) ? (fallbackValue ?? PALETTE_ALL_RESULTS_VALUE) : current))
+  }, [answeredEmpty, search.failed, fallbackValue])
+
+  const { opening, response } = search
+  const { remember } = recent
   const openSearchHref = React.useCallback(
     (href: string) => {
-      if (words) shortcuts.remember(words)
+      remember(response, href)
       opening(href)
       onOpenChange(false)
-      router.push(href)
+      router.push(withSearchOrigin(href, window.location))
     },
-    [words, shortcuts, opening, onOpenChange, router],
+    [remember, response, opening, onOpenChange, router],
   )
-  // Mod+Enter opens every hit for what is typed from whichever row the arrows
-  // are on, so the search page is one chord away and never a scroll.
-  const allHref = words ? searchPageHref(words, projectId) : null
-  // An Enter pressed before the first answer for what is typed is held for
-  // it: then it opens the best hit, as it would a moment later, or the search
-  // page when there is none. Taken at once it opened whatever row the network
-  // had got to, so the same keys went to two places depending on its speed.
+  const onlyOlder = firstHit === null && Object.values(search.response?.sections ?? {}).some((section) => section.olderHidden)
+  const allHref = searchPageHref(words, null, asked.kinds ?? null, onlyOlder, projectId)
   const awaitingAnswer = words !== '' && !search.failed && (search.loading || search.answered !== words)
   const [heldEnter, setHeldEnter] = React.useState<string | null>(null)
   React.useEffect(() => {
@@ -239,19 +297,19 @@ export function CommandPalette({
     }
     if (awaitingAnswer) return
     setHeldEnter(null)
-    openSearchHref(firstHit ? paletteHitHref(firstHit) : searchPageHref(words, projectId))
-  }, [heldEnter, words, search.failed, awaitingAnswer, firstHit, openSearchHref, projectId])
+    if (!firstHit && fallback) runCommand(fallback.run)
+    else if (!firstHit && suggestion) setQuery(suggestion)
+    else openSearchHref(firstHit ? paletteHitHref(firstHit) : allHref)
+  }, [heldEnter, words, search.failed, awaitingAnswer, firstHit, fallback, suggestion, runCommand, openSearchHref, allHref])
   const onFieldKeyDown = React.useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        // Moving on is a new choice: a held Enter must not open the best hit over it.
         movedByReader.current = true
         setHeldEnter(null)
       }
       if (event.key !== 'Enter') return
       const chord = event.metaKey || event.ctrlKey
-      if (chord && allHref) {
-        // cmdk skips its own Enter (select the active row) once this is handled.
+      if (chord) {
         event.preventDefault()
         openSearchHref(allHref)
         return
@@ -263,39 +321,17 @@ export function CommandPalette({
     },
     [allHref, openSearchHref, awaitingAnswer, selected, words],
   )
-  // The ↑ ↓ ↵ Esc legend is for a keyboard. Read off the primary pointer, so a
-  // touch tablet past `md` drops it as well as a phone does.
   const finePointer = useMediaQuery('(pointer: fine)')
 
-  // The field's progress line, once a search has run long enough to be worth
-  // saying: the debounce and a quick answer stay under it.
-  // Before the first answer the placeholder rows say it already, so the line
-  // is for a newer question over hits that stand.
   const searching = useDelayedFlag(
     words !== '' && !search.failed && search.response !== null && (search.loading || search.answered !== words),
     PALETTE_LATE_ANSWER_MS,
     PALETTE_LATE_HOLD_MS
   )
 
-  // On a desktop the card's height follows its content: the commands give way
-  // to the placeholder, the placeholder rows to the answer, one answer to the next.
-  // Landed in one frame, the card's bottom edge jumped by a hundred pixels on
-  // each; glided (`useHeightGlide`, a swap in the frame the reader is looking
-  // at), the change reads as the list answering. Keyed by the answer, so the
-  // commands the filter drops per key still land at once. On a phone the list
-  // fills the screen above the keyboard and has no height of its own to glide.
   const desktop = !useIsMobile()
-  // The list mounts a render after the dialog (Radix portals in a layout
-  // effect) and again on each open, so the glide gets a ref per element: one
-  // made once and read too early never saw the list, and never glided.
   const [listElement, setListElement] = React.useState<HTMLDivElement | null>(null)
   const listRef = React.useMemo(() => ({ current: listElement }), [listElement])
-  // The bottom edge dissolves only while there is more under it: on a list
-  // that fits, the fade smeared its last row, which was often the selected one.
-  // While the first answer for what is typed is on its way the list does not
-  // shrink: the commands the words stop matching drop out key by key, and each
-  // drop moved the card's bottom edge a moment before the answer moved it
-  // again. Held at its tallest, the answer's glide is the one change.
   const awaitingFirst = desktop && open && words !== '' && !search.failed && search.response === null
   const floor = React.useRef(0)
   React.useLayoutEffect(() => {
@@ -305,15 +341,8 @@ export function CommandPalette({
       if (listElement.firstElementChild instanceof HTMLElement) listElement.firstElementChild.style.minHeight = ''
       return
     }
-    // On the list's sizer, which stacks its rows in a column while it waits,
-    // so the placeholder grows into the held height rather than leaving it
-    // empty under „Alle Treffer“.
     const sizer = listElement.firstElementChild
-    // Mid-glide the list's height is pinned to a frame of the glide, which is
-    // no measure of what it shows; the next render after it settles is.
     if (!(sizer instanceof HTMLElement) || listElement.style.height !== '') return
-    // Never taller than the list shows: a floor measured while the commands
-    // overflowed it pushed „Alle Treffer“ below the fold under the placeholder.
     const { paddingTop, paddingBottom } = getComputedStyle(listElement)
     const visible = listElement.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom)
     floor.current = Math.min(Math.max(floor.current, sizer.offsetHeight), visible)
@@ -329,66 +358,44 @@ export function CommandPalette({
     measure()
     return () => observer.disconnect()
   }, [listElement])
-  // Keyed by the answer and by `loading`, never by the keystroke: cmdk filters
-  // its rows a render after ours, so a glide keyed by the keystroke measured
-  // the unfiltered list, grew toward it and dropped back. `loading` turns on in
-  // the render where the commands are filtered and the placeholder arrives, so
-  // the first key glides too; later keys while it stays on land at once.
   useHeightGlide(listRef, desktop && open ? `${search.answered}|${search.loading}` : null)
 
-  // Lazy project list — fetched once, the first time the palette opens.
-  const [projects, setProjects] = React.useState<PaletteProject[] | null>(null)
-  React.useEffect(() => {
-    if (!open || projects !== null) return
-    let cancelled = false
-    fetch('/api/projects')
-      .then(async (res) => (res.ok ? ((await res.json()) as PaletteProject[]) : []))
-      .then((rows) => {
-        if (!cancelled) setProjects(rows.map((row) => ({ id: row.id, name: row.name })))
-      })
-      .catch(() => {
-        if (!cancelled) setProjects([])
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [open, projects])
-
-  const runCommand = React.useCallback(
-    (action: () => void) => {
-      onOpenChange(false)
-      action()
-    },
-    [onOpenChange],
-  )
-
-  // "Toggle theme" flips between light and dark; from `system` it flips to
-  // the opposite of what the device currently shows. Same store the user
-  // menu's theme picker writes.
-  const toggleTheme = React.useCallback(() => {
-    const prefersDark =
-      typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
-    const isDark = theme === 'dark' || (theme === 'system' && prefersDark)
-    setTheme(isDark ? 'light' : 'dark')
-  }, [theme, setTheme])
+  const group = (heading: string, entries: readonly PaletteEntry[], testId?: string): React.ReactNode =>
+    entries.length > 0 ? (
+      <CommandGroup heading={heading} data-testid={testId}>
+        {entries.map((entry) => (
+          <CommandItem
+            key={entry.key}
+            value={entryValue(entry)}
+            onSelect={() => (entry.staysOpen ? entry.run() : runCommand(entry.run))}
+            aria-busy={entry.busyLabel ? true : undefined}
+            data-attr={entry.attr}
+            data-testid={entry.attr}
+            className={PALETTE_ITEM_CLASS}
+          >
+            {entry.busyLabel ? <Spinner size="sm" aria-hidden /> : <entry.icon className="text-muted-foreground" aria-hidden />}
+            <span className="min-w-0 flex-1 truncate">{entry.busyLabel ?? entry.label}</span>
+            {entry.jump ? <JumpShortcut jumpKey={entry.jump} /> : null}
+          </CommandItem>
+        ))}
+      </CommandGroup>
+    ) : null
 
   return (
     <CommandDialog
       open={open}
+      instant={instant || leavesForPage}
       onOpenChange={onOpenChange}
       title={t('title')}
       description={t('description')}
       showHints={finePointer}
       className={`motion-reduce:animate-none ${DESKTOP_PALETTE_CLASS} ${PHONE_PALETTE_CLASS}`}
-      commandProps={{ filter, value: selected, onValueChange: setSelected }}
+      commandProps={{ shouldFilter: false, value: selected, onValueChange: setSelected }}
       hintLabels={{
         move: t('hints.move'),
         open: t('hints.open'),
         close: t('hints.close'),
       }}
-      // Every hit for what is typed, from whichever row the arrows are on: said
-      // once, in the footer where the other keys are, rather than as a second
-      // footer pinned over the hits.
       hintsTrailing={
         words && !answeredEmpty ? (
           <>
@@ -398,35 +405,67 @@ export function CommandPalette({
         ) : null
       }
     >
-      <div className="flex shrink-0 items-center md:contents max-md:border-b max-md:[&_[data-slot=command-input-wrapper]]:border-b-0 max-md:[&_[data-slot=command-input-wrapper]]:flex-1 max-md:[&_[data-slot=command-input-wrapper]]:h-14 max-md:[&_[data-slot=command-input-wrapper]]:bg-transparent!">
-        <CommandInput
-          value={query}
-          onValueChange={setQuery}
-          onKeyDown={onFieldKeyDown}
-          // A held Enter is said at once: the reader pressed a key and waits on it.
-          busy={searching || heldEnter !== null}
-          placeholder={t('placeholder')}
-          // The wrapper's wash is this field's focus signal (and on a phone,
-          // the keyboard is); the global `:focus-visible` outline is unlayered
-          // and outranks a plain `outline-none`, so it drew a box inside the
-          // band the moment the palette opened.
-          className="pointer-coarse:text-base outline-none!"
-          enterKeyHint="go"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-        />
-        <DialogClose className="text-foreground hover:bg-accent focus-visible:ring-ring/60 mr-1 flex h-11 shrink-0 items-center rounded-control px-3 text-[15px] font-medium outline-none transition-colors duration-quick ease-out focus-visible:ring-2 motion-reduce:transition-none md:hidden">
-          {tCommon('actions.cancel')}
-        </DialogClose>
+      <div className="shrink-0 border-b">
+        <div className="flex items-center [&_[data-slot=command-input-wrapper]]:flex-1 [&_[data-slot=command-input-wrapper]]:border-b-0 [&_[data-slot=command-input-wrapper]]:bg-transparent! md:[&_[data-slot=command-input-wrapper]]:h-12 max-md:[&_[data-slot=command-input-wrapper]]:h-14">
+          <CommandInput
+            ref={field}
+            value={query}
+            onValueChange={setQuery}
+            onKeyDown={onFieldKeyDown}
+            busy={searching || heldEnter !== null}
+            placeholder={t('placeholder')}
+            aria-label={t('placeholder')}
+            className="pointer-coarse:text-base outline-none!"
+            enterKeyHint="search"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+          <DialogClose className="text-foreground hover:bg-hover focus-visible:ring-ring/60 mr-1 flex h-11 shrink-0 items-center rounded-control px-3 text-[15px] font-medium transition-colors duration-quick ease-out focus-visible:ring-2 motion-reduce:transition-none md:hidden">
+            {tCommon('actions.cancel')}
+          </DialogClose>
+        </div>
+        <div className="flex items-center justify-between gap-3 px-2 pt-1 pb-2.5">
+          <PaletteKinds value={kind} onChange={chooseKind} />
+          <span className="text-muted-foreground shrink-0 pr-1 text-xs" data-testid="palette-scope">
+            {projectId ? (
+              <>
+                <span className="max-sm:hidden">{tSearch('palette.scope.project')}</span>
+                <span className="sm:hidden">{tSearch('palette.scope.projectShort')}</span>
+              </>
+            ) : (
+              tSearch('palette.scope.office')
+            )}
+          </span>
+        </div>
+        {words ? (
+          <UnderstoodChips
+            understood={search.response?.understood}
+            text={query}
+            onText={(next) => {
+              setQuery(next)
+              field.current?.focus()
+            }}
+            className="px-3 pb-2.5"
+          />
+        ) : null}
       </div>
+      {words ? (
+        <PaletteSearchStatus
+          text={query}
+          answered={search.answered}
+          response={search.response}
+          loading={search.loading}
+          failed={search.failed}
+          perKind={asked.limit}
+          retryable
+        />
+      ) : null}
       <CommandList
         ref={setListElement}
-        // 44px of fade, not the utility's 24: a group heading cut by the edge sat
-        // above a 24px band, legible with no row under it, and read as a layout bug.
+        aria-busy={searching || undefined}
         className={cn(overflows && 'md:scroll-fade-bottom md:[--scroll-fade-size:44px]', awaitingFirst && '[&_[cmdk-list-sizer]]:flex [&_[cmdk-list-sizer]]:flex-col', 'min-h-0 md:max-h-[min(60dvh,32rem)] max-md:max-h-none max-md:flex-1 max-md:overscroll-contain')}>
-        {/* No „Keine Ergebnisse“: a search row always answers, with the way
-            to every hit for what was typed. */}
+        {group(t('goTo'), byName, 'palette-named')}
         {words ? (
           <PaletteSearchResults
             text={query}
@@ -436,134 +475,17 @@ export function CommandPalette({
             failed={search.failed}
             onOpen={openSearchHref}
             onRetry={search.retry}
-            allHref={allHref ?? searchPageHref(words, projectId)}
-            scope={scope}
+            onSuggestion={takeSuggestion}
+            allHref={allHref}
+            perKind={asked.limit}
             itemClassName={PALETTE_ITEM_CLASS}
           />
         ) : (
-          <PaletteSearchStart
-            inProject={projectId !== null}
-            recent={shortcuts.recent}
-            saved={shortcuts.saved}
-            onRecent={setQuery}
-            onSaved={(item) => {
-              captureSavedSearchRun(item)
-              openSearchHref(savedSearchHref(item))
-            }}
-            onOpenSearch={() => openSearchHref('/app/search')}
-            itemClassName={PALETTE_ITEM_CLASS}
-          />
+          <PaletteRecentOpened entries={recent.entries} onOpen={openSearchHref} itemClassName={PALETTE_ITEM_CLASS} />
         )}
-        <CommandSeparator />
-
-        {projects !== null && projects.length > 0 && (
-          <CommandGroup heading={t('groups.projects')}>
-            {projects.map((project) => (
-              <CommandItem
-                key={project.id}
-                value={`project-${project.id} ${project.name}`}
-                onSelect={() => runCommand(() => router.push(`/app/projects/${project.id}`))}
-                className={PALETTE_ITEM_CLASS}
-              >
-                <FolderKanban className="text-muted-foreground" aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{project.name}</span>
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        )}
-
-        {projectId && (
-          <>
-            <CommandSeparator />
-            <CommandGroup heading={t('groups.currentProject')}>
-              {paletteSections({ showKnowledge, showSkills, showModels, canAccessOfficeShelf }).map((item) => {
-                const Icon = item.icon
-                const label = tNav(`sections.${item.i18nKey}`)
-                const href =
-                  item.href ??
-                  (item.segment
-                    ? `/app/projects/${projectId}/${item.segment}`
-                    : `/app/projects/${projectId}`)
-                return (
-                  <CommandItem
-                    key={item.key}
-                    value={`section-${item.key} ${label}`}
-                    onSelect={() => runCommand(() => router.push(href))}
-                    className={PALETTE_ITEM_CLASS}
-                  >
-                    <Icon className="text-muted-foreground" aria-hidden />
-                    <span className="min-w-0 flex-1 truncate">{label}</span>
-                    {item.shortcutKey ? <JumpShortcut jumpKey={item.shortcutKey} /> : null}
-                  </CommandItem>
-                )
-              })}
-            </CommandGroup>
-          </>
-        )}
-
-        {/* A rule between groups, not above the first one: with no project
-            list yet it doubled the field's own bottom edge. */}
-        {((projects !== null && projects.length > 0) || projectId) && <CommandSeparator />}
-        <CommandGroup heading={t('groups.general')}>
-          <CommandItem
-            value={`new-project ${tNav('projectSwitcher.newProject')}`}
-            onSelect={() => runCommand(() => router.push('/app/projects?new=1'))}
-            className={PALETTE_ITEM_CLASS}
-          >
-            <Plus className="text-muted-foreground" aria-hidden />
-            <span className="min-w-0 flex-1 truncate">{tNav('projectSwitcher.newProject')}</span>
-          </CommandItem>
-          <CommandItem
-            value={`all-projects ${tNav('projectSwitcher.allProjects')}`}
-            onSelect={() => runCommand(() => router.push('/app/projects'))}
-            className={PALETTE_ITEM_CLASS}
-          >
-            <FolderKanban className="text-muted-foreground" aria-hidden />
-            <span className="min-w-0 flex-1 truncate">{tNav('projectSwitcher.allProjects')}</span>
-            <JumpShortcut jumpKey="p" />
-          </CommandItem>
-          {canViewOrganization && (
-            <CommandItem
-              value={`organization ${tNav('userMenu.organization')}`}
-              onSelect={() => runCommand(() => router.push('/app/organization'))}
-              className={PALETTE_ITEM_CLASS}
-            >
-              <Building2 className="text-muted-foreground" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{tNav('userMenu.organization')}</span>
-              <JumpShortcut jumpKey="o" />
-            </CommandItem>
-          )}
-          <CommandItem
-            value={`profile ${tNav('userMenu.profile')}`}
-            onSelect={() => runCommand(() => router.push('/app/profile'))}
-            className={PALETTE_ITEM_CLASS}
-          >
-            <UserRound className="text-muted-foreground" aria-hidden />
-            <span className="min-w-0 flex-1 truncate">{tNav('userMenu.profile')}</span>
-          </CommandItem>
-          <CommandItem
-            value={`toggle-theme ${t('toggleTheme')}`}
-            onSelect={() => runCommand(toggleTheme)}
-            className={PALETTE_ITEM_CLASS}
-          >
-            {theme === 'dark' ? (
-              <Sun className="text-muted-foreground" aria-hidden />
-            ) : (
-              <Moon className="text-muted-foreground" aria-hidden />
-            )}
-            <span className="min-w-0 flex-1 truncate">{t('toggleTheme')}</span>
-          </CommandItem>
-          {authRequired && (
-            <CommandItem
-              value={`sign-out ${tCommon('actions.signOut')}`}
-              onSelect={() => runCommand(() => void signOut())}
-              className={PALETTE_ITEM_CLASS}
-            >
-              <LogOut className="text-muted-foreground" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{tCommon('actions.signOut')}</span>
-            </CommandItem>
-          )}
-        </CommandGroup>
+        {group(t('goTo'), places, 'palette-places')}
+        {words === '' && (recent.entries.length > 0 || places.length > 0) && <div className="bg-border -mx-1 h-px" aria-hidden />}
+        {group(t('general'), [...offered, ...named])}
       </CommandList>
     </CommandDialog>
   )

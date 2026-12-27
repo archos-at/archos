@@ -1,0 +1,60 @@
+{
+  "asOf": "2026-12-25",
+  "overview": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
+  "states": {
+    "wien": {
+      "name": {"de": "Wien", "en": "Vienna"},
+      "ordinance": {"title": "Wiener Bautechnikverordnung 2023", "url": "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrW&Gesetzesnummer=20000702"},
+      "guidelines1to5": {"edition": 2023, "since": "2024-02-23", "provision": "§ 1 und Anlagen 3 bis 12", "gazette": "LGBl. Nr. 14/2024", "gazetteUrl": "https://www.ris.bka.gv.at/eli/lgbl/WI/2024/14/20240222", "pendingRule": "§ 5 Abs. 2"},
+      "guideline6": {"edition": 2025, "since": "2026-07-15", "provision": "§ 1 und Anlage 13", "gazette": "LGBl. Nr. 26/2026", "gazetteUrl": "https://www.ris.bka.gv.at/eli/lgbl/WI/2026/26/20260715", "pendingRule": "Art. II LGBl. Nr. 26/2026"}
+    },
+    "niederoesterreich": {
+      "name": {"de": "Niederösterreich", "en": "Lower Austria"},
+      "ordinance": {"title": "NÖ Bautechnikverordnung 2014", "url": "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrNO&Gesetzesnummer=20001081"},
+      "guidelines1to5": {"edition": 2023, "since": "2025-03-20", "provision": "§ 3 Abs. 1", "gazette": "LGBl. Nr. 41/2025", "gazetteUrl": "https://www.ris.bka.gv.at/eli/lgbl/NI/2025/41/20250319", "pendingRule": "§ 45 Abs. 6"},
+      "guideline6": {"edition": 2025, "since": "2026-12-18", "provision": "§ 3 Abs. 1", "gazette": "LGBl. Nr. 73/2026", "gazetteUrl": "https://www.ris.bka.gv.at/eli/lgbl/NI/2026/73/20261217", "pendingRule": "§ 45 Abs. 7"}
+    },
+    "oberoesterreich": {
+      "name": {"de": "Oberösterreich", "en": "Upper Austria"},
+      "ordinance": {"title": "Oö. Bautechnikverordnung 2013", "url": "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrOO&Gesetzesnummer=20000727"},
+      "guidelines1to5": {"edition": 2023, "since": "2025-10-01", "provision": "§§ 1 bis 5", "gazette": "LGBl. Nr. 70/2025", "gazetteUrl": "https://www.ris.bka.gv.at/eli/lgbl/OB/2025/70/20250902", "pendingRule": null},
+      "guideline6": {"edition": 2019, "since": "2020-09-01", "provision": "§ 6", "gazette": "LGBl. Nr. 66/2020", "gazetteUrl": "https://www.ris.bka.gv.at/eli/lgbl/OB/2020/66/20200730", "pendingRule": "Art. II Abs. 2 LGBl. Nr. 66/2020"}
+    },
+    "steiermark": {
+      "name": {"de": "Steiermark", "en": "Styria"},
+      "ordinance": {"title": "Steiermärkische Bautechnikverordnung 2020", "url": "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrStmk&Gesetzesnummer=20001611"},
+      "guidelines1to5": {"edition": 2019, "since": "2020-09-01", "provision": "§ 1", "gazette": "LGBl. Nr. 73/2020", "gazetteUrl": "https://www.ris.bka.gv.at/eli/lgbl/ST/2020/73/20200813", "pendingRule": "§ 5"},
+      "guideline6": {"edition": 2019, "since": "2020-09-01", "provision": "§ 1", "gazette": "LGBl. Nr. 73/2020", "gazetteUrl": "https://www.ris.bka.gv.at/eli/lgbl/ST/2020/73/20200813", "pendingRule": "§ 5"}
+    },
+    "kaernten": {
+      "name": {"de": "Kärnten", "en": "Carinthia"},
+      "ordinance": {"title": "Kärntner Bautechnikverordnung 2024", "url": "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrK&Gesetzesnummer=20000961"},
+      "guidelines1to5": {"edition": 2023, "since": "2024-12-31", "provision": "§ 1", "gazette": "LGBl. Nr. 105/2024", "gazetteUrl": "https://www.ris.bka.gv.at/eli/lgbl/KA/2024/105/20241230", "pendingRule": "§ 8 Abs. 3"},
+      "guideline6": {"edition": 2023, "since": "2024-12-31", "provision": "§ 1", "gazette": "LGBl. Nr. 105/2024", "gazetteUrl": "https://www.ris.bka.gv.at/eli/lgbl/KA/2024/105/20241230", "pendingRule": "§ 8 Abs. 3"}
+    },
+    "salzburg": {
+      "name": {"de": "Salzburg", "en": "Salzburg"},
+      "ordinance": {"title": "Salzburger Bautechnikverordnung", "url": "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrSbg&Gesetzesnummer=20001612"},
+      "guidelines1to5": {"edition": 2023, "since": "2026-09-01", "provision": "§ 1", "gazette": "LGBl. Nr. 83/2026", "gazetteUrl": "https://www.ris.bka.gv.at/eli/lgbl/SA/2026/83/20260806", "pendingRule": "§ 9 Abs. 2"},
+      "guideline6": {"edition": 2015, "since": "2016-07-01", "provision": "§ 1", "gazette": "LGBl. Nr. 55/2016", "gazetteUrl": "https://www.ris.bka.gv.at/eli/lgbl/SA/2016/55/20160627", "pendingRule": "§ 5 Abs. 2 LGBl. Nr. 55/2016"}
+    },
+    "tirol": {
+      "name": {"de": "Tirol", "en": "Tyrol"},
+      "ordinance": {"title": "Technische Bauvorschriften 2026", "url": "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrT&Gesetzesnummer=20000634"},
+      "guidelines1to5": {"edition": 2023, "since": "2026-07-16", "provision": "§ 43 Abs. 1", "gazette": "LGBl. Nr. 59/2026", "gazetteUrl": "https://www.ris.bka.gv.at/eli/lgbl/TI/2026/59/20260715", "pendingRule": "§ 46 Abs. 4"},
+      "guideline6": {"edition": 2025, "since": "2026-07-16", "provision": "§ 43 Abs. 1", "gazette": "LGBl. Nr. 59/2026", "gazetteUrl": "https://www.ris.bka.gv.at/eli/lgbl/TI/2026/59/20260715", "pendingRule": "§ 46 Abs. 4"}
+    },
+    "vorarlberg": {
+      "name": {"de": "Vorarlberg", "en": "Vorarlberg"},
+      "ordinance": {"title": "Bautechnikverordnung", "url": "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrVbg&Gesetzesnummer=20000735"},
+      "guidelines1to5": {"edition": 2019, "since": "2022-01-01", "provision": "§§ 4 bis 39", "gazette": "LGBl. Nr. 67/2021", "gazetteUrl": "https://www.ris.bka.gv.at/eli/lgbl/VO/2021/67/20211123", "pendingRule": "Übergangsbestimmung Abs. 7"},
+      "guideline6": {"edition": 2019, "since": "2022-01-01", "provision": "§ 41", "gazette": "LGBl. Nr. 67/2021", "gazetteUrl": "https://www.ris.bka.gv.at/eli/lgbl/VO/2021/67/20211123", "pendingRule": "Übergangsbestimmung Abs. 7"}
+    },
+    "burgenland": {
+      "name": {"de": "Burgenland", "en": "Burgenland"},
+      "ordinance": {"title": "Burgenländische Bauverordnung 2008", "url": "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrBgld&Gesetzesnummer=20000684"},
+      "guidelines1to5": {"edition": 2019, "since": "2021-04-10", "provision": "§ 36 Abs. 1", "gazette": "LGBl. Nr. 22/2021", "gazetteUrl": "https://www.ris.bka.gv.at/eli/lgbl/BU/2021/22/20210409", "pendingRule": null},
+      "guideline6": {"edition": 2025, "since": "2026-11-05", "provision": "§ 36 Abs. 1", "gazette": "LGBl. Nr. 75/2026", "gazetteUrl": "https://www.ris.bka.gv.at/eli/lgbl/BU/2026/75/20261104", "pendingRule": null}
+    }
+  }
+}

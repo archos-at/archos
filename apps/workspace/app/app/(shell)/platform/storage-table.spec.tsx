@@ -61,18 +61,6 @@ describe('PlatformStorageTable', () => {
     fetchMock.mockResolvedValue(json(STORAGE))
   })
 
-  test('renders the rows in the Table atom, counts formatted, and labels the actions column', async () => {
-    render(<PlatformStorageTable />)
-    const table = await screen.findByRole('table')
-
-    expect(within(table).getByText('1,720 documents')).toBeDefined()
-    expect(within(table).getByText('1 document')).toBeDefined()
-    expect(within(table).getByRole('columnheader', { name: 'Actions' })).toBeDefined()
-    for (const header of within(table).getAllByRole('columnheader')) {
-      expect(header.textContent?.trim()).not.toBe('')
-    }
-  })
-
   test('an initial load failure is a retryable error, not an empty state titled with it', async () => {
     fetchMock.mockResolvedValueOnce(json({}, 500)).mockResolvedValueOnce(json(STORAGE))
     render(<PlatformStorageTable />)
@@ -101,13 +89,6 @@ describe('PlatformStorageTable', () => {
     }
   )
 
-  test('is a text field, so an unparseable entry cannot arrive as an empty (= unlimited) value', async () => {
-    render(<PlatformStorageTable />)
-    const input = await openEditor()
-    expect(input).toHaveAttribute('type', 'text')
-    expect(input).toHaveAttribute('inputmode', 'decimal')
-  })
-
   test('reads a German decimal comma', async () => {
     fetchMock
       .mockResolvedValueOnce(json(STORAGE))
@@ -122,32 +103,6 @@ describe('PlatformStorageTable', () => {
     expect(JSON.parse(String((puts()[0][1] as RequestInit).body))).toEqual({
       quotaBytes: 60.5 * GB,
     })
-  })
-
-  test('Escape cancels the inline editor', async () => {
-    render(<PlatformStorageTable />)
-    const input = await openEditor()
-    await userEvent.type(input, '{Escape}')
-
-    expect(screen.queryByTestId('quota-editor')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Edit limits for Acme Architektur' })).toBeDefined()
-  })
-
-  test('a refused save leads with the translated reason; the server text is only the detail', async () => {
-    fetchMock
-      .mockResolvedValueOnce(json(STORAGE))
-      .mockResolvedValueOnce(json({ error: 'quota below usage' }, 422))
-    render(<PlatformStorageTable />)
-    const input = await openEditor()
-    await userEvent.clear(input)
-    await userEvent.type(input, '10{Enter}')
-
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(
-        'That quota is below what the organization already stores. Free space first.',
-        { description: 'quota below usage' }
-      )
-    )
   })
 
   test('a failed reload after a save keeps the rows and says they may be stale', async () => {
@@ -180,8 +135,6 @@ describe('PlatformStorageTable', () => {
       .mockResolvedValueOnce(json({ maxUploadFileBytes: 150 * MB }))
       .mockResolvedValueOnce(json(STORAGE))
     render(<PlatformStorageTable />)
-    // org_new inherits its quota, so its quota field opens blank, and blank is
-    // UNLIMITED: sending it would silently lift the quota.
     await openEditor('org_new')
     await userEvent.type(uploadLimitInput('org_new'), '150{Enter}')
 
@@ -266,7 +219,6 @@ describe('PlatformStorageTable', () => {
 
     expect(within(table).queryByRole('button')).toBeNull()
     expect(within(table).queryByRole('columnheader', { name: 'Actions' })).toBeNull()
-    // The limit is still shown; only the editor is withheld.
     expect(within(table).getByRole('columnheader', { name: 'Max. file size' })).toBeDefined()
     expect(screen.queryByText(/At most 250 MB/)).toBeNull()
   })

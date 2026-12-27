@@ -1,0 +1,7 @@
+---
+# area: projects
+# date: 2026-12-14
+fixes:
+  - >
+    In the English app, the setup questions now name the document to upload in
+    English only, such as "the permit", without a German term in brackets.

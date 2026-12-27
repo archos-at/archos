@@ -6,7 +6,7 @@ import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { QuestionControl } from '@/features/projects/components/intake-question-field'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { intakeProfileStepCopy } from '@/i18n/namespaces/intake-profile-step'
 import { projectIntakeCopy } from '@/i18n/namespaces/project-intake'
 import { isIntakeAnswerProvided } from '@/lib/project-profile/intake-conditions'
@@ -15,11 +15,6 @@ import type { IntakeDecision, Suggestion } from '@/lib/project-intake/types'
 import { usePressed } from '../../hooks/use-pressed'
 import { questionForKey } from '../../lib/display'
 
-/**
- * „Ändern": the person's own value for a row, asked with the wizard's own
- * control in a popover beside it, and written as their answer (`answer`, with
- * person evidence). A key no wizard question writes cannot be changed here.
- */
 export function EditValue({
   item,
   label,
@@ -33,12 +28,12 @@ export function EditValue({
 }): JSX.Element | null {
   const t = useTranslations(intakeProfileStepCopy)
   const tIntake = useTranslations(projectIntakeCopy)
+  const { locale } = useLocale()
   const [open, setOpen] = useState(false)
   const [value, setValue] = useState<ProjectPrimitiveValue>(item.value)
   const [saving, save] = usePressed()
-  const asked = questionForKey(item.key)
+  const asked = questionForKey(item.key, locale)
   if (!asked) return null
-  // The control is named like the row it changes.
   const question = { ...asked, label }
   const provided = isIntakeAnswerProvided(value)
   return (

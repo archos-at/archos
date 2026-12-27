@@ -2,90 +2,35 @@
  * @vitest-environment node
  */
 import { describe, expect, test } from 'vitest'
+import { APP_ROUTE_URLS } from './app-routes'
 import { describeAppPath } from './describe-path'
-import { en } from '@/i18n/dictionaries'
+import { de, en } from '@/i18n/dictionaries'
 import { getByPath } from '@/i18n/translate'
 
 describe('describeAppPath', () => {
-  test('names a project section from the same key its nav entry uses', () => {
-    expect(describeAppPath('/app/projects/p1/files')).toEqual({
-      namespace: 'nav',
-      key: 'sections.files',
-    })
-    expect(describeAppPath('/app/projects/p1/chat')).toEqual({
-      namespace: 'nav',
-      key: 'sections.chat',
-    })
+  test.each(APP_ROUTE_URLS)('what it calls %s is a text in the dictionary', (path) => {
+    const label = describeAppPath(path)
+    if (label) expect(typeof getByPath(en, `${label.namespace}.${label.key}`)).toBe('string')
   })
 
-  test('names the projects listing and a project root', () => {
-    expect(describeAppPath('/app/projects')).toEqual({
-      namespace: 'nav',
-      key: 'projectSwitcher.projects',
-    })
-    expect(describeAppPath('/app/projects/p1')).toEqual({
-      namespace: 'nav',
-      key: 'returnTargets.project',
-    })
+  test.each([
+    ['/app/projects', { namespace: 'nav', key: 'projectSwitcher.projects' }],
+    ['/app/projects/p1', { namespace: 'nav', key: 'railModeProject', back: 'returnTargets.project' }],
+    ['/app/projects/p1/files', { namespace: 'nav', key: 'sections.files' }],
+    ['/app/projects/p1/members', { namespace: 'nav', key: 'projectTeam', back: 'returnTargets.members' }],
+    ['/app/organization/connectors', { namespace: 'nav', key: 'userMenu.organization', back: 'returnTargets.organization' }],
+    ['/app/profile', { namespace: 'nav', key: 'userMenu.profile', back: 'returnTargets.profile' }],
+    ['/app/profile/connectors?connector=c1', { namespace: 'nav', key: 'sections.connectors', back: 'returnTargets.connectors' }],
+  ])('names %s', (path, label) => {
+    expect(describeAppPath(path)).toEqual(label)
   })
 
-  test('reads the inbox label from the collaboration dictionary, where its copy lives', () => {
-    expect(describeAppPath('/app/inbox')).toEqual({
-      namespace: 'collaboration',
-      key: 'inbox.navLabel',
-    })
-  })
-
-  test('names the org-level surfaces', () => {
-    expect(describeAppPath('/app/office-shelf')?.key).toBe('sections.officeShelf')
-    expect(describeAppPath('/app/organization/members')?.key).toBe('returnTargets.organization')
-    expect(describeAppPath('/app/platform/storage')?.key).toBe('returnTargets.platform')
-    expect(describeAppPath('/app/profile')?.key).toBe('returnTargets.profile')
-  })
-
-  test('falls back to the project itself for an unlisted project sub-route', () => {
-    expect(describeAppPath('/app/projects/p1/some-future-tab')).toEqual({
-      namespace: 'nav',
-      key: 'returnTargets.project',
-    })
-  })
-
-  test('declines to name anything outside /app', () => {
-    expect(describeAppPath('/auth/sign-in')).toBeNull()
-    expect(describeAppPath('/')).toBeNull()
-    expect(describeAppPath('/app/onboarding/organization')).toBeNull()
-  })
-
-  test('ignores a query string', () => {
-    expect(describeAppPath('/app/projects/p1/files?doc=abc')?.key).toBe('sections.files')
-  })
-
-  test('every label it can return resolves to a real string in the dictionary', () => {
-    const paths = [
-      '/app/projects',
-      '/app/projects/p1',
-      '/app/projects/p1/chat',
-      '/app/projects/p1/files',
-      '/app/projects/p1/knowledge',
-      '/app/projects/p1/history',
-      '/app/projects/p1/skills',
-      '/app/projects/p1/jobs',
-      '/app/projects/p1/intake',
-      '/app/projects/p1/settings',
-      '/app/projects/p1/research',
-      '/app/projects/p1/members',
-      '/app/projects/p1/model',
-      '/app/office-shelf',
-      '/app/inbox',
-      '/app/chat',
-      '/app/organization',
-      '/app/platform',
-      '/app/profile',
-    ]
-    for (const path of paths) {
-      const label = describeAppPath(path)
-      expect(label, path).not.toBeNull()
-      expect(typeof getByPath(en, `${label!.namespace}.${label!.key}`), path).toBe('string')
+  test.each(APP_ROUTE_URLS)('a way back from %s is one whole phrase in every language, its article bent with its preposition', (path) => {
+    const back = describeAppPath(path)?.back
+    if (!back) return
+    for (const words of [en, de].map((dictionary) => getByPath(dictionary, `nav.${back}`))) {
+      expect(words).toMatch(/^(Zurück|Back) /)
+      expect(words).not.toMatch(/\bzu (dem|der)\b/)
     }
   })
 })

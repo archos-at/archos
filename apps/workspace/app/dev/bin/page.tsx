@@ -1,20 +1,5 @@
 'use client'
 
-/**
- * Dev preview for the Papierkorb and everything around a deleted folder
- * (ADR-0088).
- *
- * The REAL `FolderBinPanel` over a fixture listing: one folder restorable,
- * one whose parent is gone (restores to the project root), one the reader may
- * only read (no restore), one being purged. Restore and „Endgültig löschen"
- * go through a module-scope fetch shim that answers as the server would, including the legal-hold refusal on
- * „Honorare". Below it: the organization setting „Inhalte aus gelöschten
- * Ordnern", and the „Quelle gelöscht am …" note as an answer, a memory note
- * and a filed report show it.
- *
- * Not linked from anywhere and 404s outside development.
- */
-
 import { FIXTURE_NOW } from '../inbound-mail/fixture-base'
 import type { JSX } from 'react'
 import { notFound } from 'next/navigation'
@@ -22,20 +7,19 @@ import type { FolderBinListing } from '@/adapters/api/folder-bin-client'
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
 import { primeInboundMailWaiting } from '@/hooks/use-inbound-mail-waiting'
-import { FolderBinPanel } from '@/features/documents/components/folder-bin-panel'
+import { FolderBinDialog } from '@/features/documents/components/folder-bin-dialog'
 import { DeletedFolderContentCard } from '@/features/organization/components/deleted-folder-content-card'
 
 const PROJECT = 'dev-project'
-// Relative to today, as the E-Mail-Eingang's fixture: a „bleibt bis“ already past read as a broken Papierkorb.
 const BIN_DAYS = 14
 const daysAgo = (days: number): string => new Date(FIXTURE_NOW - days * 86_400_000).toISOString()
 
 const LISTING: FolderBinListing = {
   canPurge: true,
+  purgeable: 3,
   nextCursor: null,
   entries: [
     {
-      // One document sent to the bin on its own: restoring it files it back in „Pläne“.
       folderId: 'f-grundriss',
       name: 'Grundriss EG Index C.pdf',
       path: 'Pläne/Grundriss EG Index C.pdf',
@@ -46,7 +30,8 @@ const LISTING: FolderBinListing = {
       documents: 1,
       folders: 1,
       canRestore: true,
-      document: { id: 'd-grundriss', name: 'Grundriss EG Index C.pdf' },
+      document: { id: 'd-grundriss', name: 'Grundriss EG Index C.pdf', isPage: false },
+      subpages: 0,
     },
     {
       folderId: 'f-vertraege',
@@ -60,6 +45,7 @@ const LISTING: FolderBinListing = {
       folders: 2,
       canRestore: true,
       document: null,
+      subpages: 0,
     },
     {
       folderId: 'f-alt',
@@ -73,6 +59,7 @@ const LISTING: FolderBinListing = {
       folders: 1,
       canRestore: true,
       document: null,
+      subpages: 0,
     },
     {
       folderId: 'f-honorare',
@@ -87,6 +74,7 @@ const LISTING: FolderBinListing = {
       canRestore: false,
       restoreBlocked: 'folder_read_only',
       document: null,
+      subpages: 0,
     },
     {
       folderId: 'f-statik',
@@ -100,13 +88,14 @@ const LISTING: FolderBinListing = {
       folders: 4,
       canRestore: false,
       document: null,
+      subpages: 0,
     },
   ],
 }
 
 const COUNTS = { documents: 14, folders: 3, memoryNotes: 0, answers: 0, conversations: 2, reports: 0, tracesErased: 0 }
 
-const state = { entries: LISTING.entries.map((entry) => ({ ...entry })), policy: 'unchanged' }
+const state = { entries: LISTING.entries.map((entry) => ({ ...entry })) }
 
 if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   const w = window as unknown as { __folderBinShim?: boolean }
@@ -116,7 +105,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
     const pause = () => new Promise((resolve) => window.setTimeout(resolve, 350))
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-      if (url === `/api/projects/${PROJECT}/bin`) return Response.json({ ...LISTING, entries: state.entries })
+      if (url.split("?")[0] === `/api/projects/${PROJECT}/bin`) return Response.json({ ...LISTING, entries: state.entries })
       const restore = /\/bin\/([^/]+)\/restore$/.exec(url)
       if (restore) {
         await pause()
@@ -137,36 +126,32 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
         return Response.json({ status: 'purged', counts: COUNTS })
       }
       if (url === '/api/organization/deleted-folder-content') {
-        if (init?.method === 'PUT') {
-          await pause()
-          state.policy = (JSON.parse(String(init.body)) as { policy: string }).policy
-        }
-        return Response.json({ policy: state.policy })
+        await pause()
+        return Response.json(JSON.parse(String(init?.body)))
       }
       return real(input, init)
     }
   }
 }
 
+primeInboundMailWaiting(PROJECT, { count: 3, more: false })
+
 export default function BinDevPage(): JSX.Element {
   if (process.env.NODE_ENV !== 'development') {
     notFound()
   }
-  // The waiting count the rail would have read, for the E-Mail-Eingang tab.
-  primeInboundMailWaiting(PROJECT, { count: 3, more: false })
   return (
     <main className="flex flex-col gap-10 pb-12" data-testid="bin-preview">
-      {/* In the section frame, as the project's Papierkorb tab draws it: its head, its tabs, its container. */}
+      {/* Over the Ablage, as its bin glyph opens it (`?bin=1`): a window, not a tab. */}
       <div className="h-dvh">
-        <ProjectSectionFrame projectId={PROJECT} projectName="Wohnhaus Lend" pathname={`/app/projects/${PROJECT}/files/bin`} inboundMail>
-          <div className="h-full overflow-y-auto">
-            <FolderBinPanel projectId={PROJECT} initial={{ ...LISTING, entries: state.entries }} />
-          </div>
+        <ProjectSectionFrame projectId={PROJECT} projectName="Wohnhaus Lend" pathname={`/app/projects/${PROJECT}/files`} inboundMail>
+          <div className="h-full" />
         </ProjectSectionFrame>
+        <FolderBinDialog shelf={{ kind: 'project', projectId: PROJECT }} open onOpenChange={() => {}} />
       </div>
       <section className="flex flex-col gap-3 px-4 sm:px-6">
         <h2 className="text-sm font-semibold">Organisation → Sensible Daten → „Inhalte aus gelöschten Ordnern“</h2>
-        <DeletedFolderContentCard canEdit />
+        <DeletedFolderContentCard canEdit initial="unchanged" />
       </section>
       <section className="flex flex-col gap-2 px-4 sm:px-6">
         <h2 className="text-sm font-semibold">„Quelle gelöscht am …“ unter abgeleiteten Inhalten</h2>

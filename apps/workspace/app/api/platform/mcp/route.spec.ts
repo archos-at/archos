@@ -1,17 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The platform door (ADR-0126), end to end through the real principal: a signed
- * AuthKit token, verified against a local key set, decides who gets in, and the
- * same MCP server as the office door answers with the platform domain only.
- *
- * Pinned: the audiences do not cross (an office token here, a platform token on
- * `/api/mcp`); only the GRID Platform organization, with the door switched on,
- * for platform staff; never Piloti's credential; a JSON 503 when WorkOS cannot
- * answer; one charge of the agent budget; the listing is exactly the platform
- * domain, and the office door does not list it for the same person.
- */
 
 import { webcrypto } from 'node:crypto'
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose'
@@ -21,18 +10,26 @@ const keys: { current: ReturnType<typeof createLocalJWKSet> | null } = { current
 
 vi.mock('jose', async (original) => ({
   ...(await original<typeof import('jose')>()),
-  // AuthKit's key set, answered locally: the token is really signed and really verified.
   createRemoteJWKSet: () => (...args: Parameters<ReturnType<typeof createLocalJWKSet>>) => {
     if (!keys.current) throw new Error('no key set')
     return keys.current(...args)
   },
 }))
-vi.mock('@/lib/agent-api/catalog', async () => {
-  const { FAKE_OPERATIONS, PLATFORM_FAKE_OPERATIONS } = await import('@/lib/agent-api/test-operations')
-  const all = [...FAKE_OPERATIONS, ...PLATFORM_FAKE_OPERATIONS]
-  return { AGENT_OPERATIONS: all, findOperation: (name: string) => all.find((op) => op.name === name) }
+vi.mock('@/lib/agent-api/catalog/merged-routes', async (importOriginal) => {
+  const fake = await import('@/lib/agent-api/catalog')
+  return {
+    ...(await importOriginal<object>()),
+    variantOfRoute: fake.variantOfRoute,
+    variantKeyOfRoute: fake.variantKeyOfRoute,
+    routeNamesOf: fake.routeNamesOf,
+    isVariantRoute: fake.isVariantRoute,
+  }
 })
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/agent-api/catalog', async () => {
+  const { FAKE_OPERATIONS, PLATFORM_FAKE_OPERATIONS, fakeCatalog } = await import('@/lib/agent-api/test-operations')
+  return fakeCatalog([...FAKE_OPERATIONS, ...PLATFORM_FAKE_OPERATIONS])
+})
+vi.mock('@/lib/auth/pinned-session', () => ({ resolveMemberSession: vi.fn() }))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: vi.fn() }))
 vi.mock('@/lib/authz/platform', () => ({ getPlatformOrganizationId: vi.fn(), isPlatformStaff: vi.fn() }))
 vi.mock('@/lib/agent-api/telemetry', async (original) => ({
@@ -46,7 +43,7 @@ vi.mock('@/lib/limits', async (original) => ({
 }))
 
 import { recordOperationCalled } from '@/lib/agent-api/telemetry'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolveMemberSession } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { getPlatformOrganizationId, isPlatformStaff } from '@/lib/authz/platform'
 import { MCP_REQUEST_LIMIT, enforceLimit, memberSubject } from '@/lib/limits'
@@ -54,12 +51,12 @@ import { buildRequestContextEnvelope, REQUEST_CONTEXT_HEADER_NAMES } from '@/lib
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import { POST as officePOST } from '../../mcp/route'
 import { platformOverviewCalls } from '@/lib/agent-api/test-operations'
-import { DELETE, GET, POST } from './route'
+import { POST } from './route'
 
-const DOMAIN = 'auth.piloti.test'
-const OFFICE = 'https://app.piloti.test/api/mcp'
-const A2A = 'https://app.piloti.test/api/a2a'
-const PLATFORM = 'https://app.piloti.test/api/platform/mcp'
+const DOMAIN = 'auth.example.test'
+const OFFICE = 'https://app.example.test/api/mcp'
+const A2A = 'https://app.example.test/api/a2a'
+const PLATFORM = 'https://app.example.test/api/platform/mcp'
 const PLATFORM_ORG = 'org_platform'
 const SECRET = 'internal-token-for-tests' // pragma: allowlist secret
 const KID = 'test-key'
@@ -79,7 +76,6 @@ const operator: AuthorizedSession = {
 let privateKey: CryptoKey
 
 beforeAll(async () => {
-  // The shared setup file swaps `crypto` for a stub with no randomUUID, which the SDK uses.
   vi.stubGlobal('crypto', webcrypto)
   const pair = await generateKeyPair('RS256')
   privateKey = pair.privateKey as CryptoKey
@@ -107,7 +103,6 @@ function rpc(url: string, method: string, params: unknown, headers: Record<strin
 
 const bearer = async (options?: { aud?: string; org?: string }) => ({ authorization: `Bearer ${await token(options)}` })
 
-/** The JSON-RPC message of a response, an SSE frame or a plain body. */
 async function messageOf<T>(response: Response): Promise<T> {
   const raw = await response.text()
   const data = raw.split('\n').find((line) => line.startsWith('data:'))
@@ -122,14 +117,21 @@ async function toolsOf(post: typeof POST, url: string, headers: Record<string, s
   return (await messageOf<{ result: { tools: Tool[] } }>(response)).result.tools
 }
 
+async function searched(post: typeof POST, url: string, headers: Record<string, string>): Promise<string[]> {
+  const response = await post(rpc(url, 'tools/call', { name: 'search-operations', arguments: { query: '', limit: 50 } }, headers))
+  expect(response.status).toBe(200)
+  const { result } = await messageOf<{ result: { content: { text: string }[] } }>(response)
+  return [...(result.content[0]?.text ?? '').matchAll(/^([a-z-]+) \| /gm)].map(([, name]) => name as string).filter((name) => name !== 'name')
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   platformOverviewCalls.length = 0
-  process.env.WORKOS_AUTHKIT_DOMAIN = DOMAIN
-  process.env.MCP_RESOURCE_URL = OFFICE
-  process.env.INTERNAL_API_TOKEN = SECRET
-  process.env.WORKOS_REDIRECT_URI = 'https://app.piloti.test/api/auth/callback'
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(operator)
+  vi.stubEnv('WORKOS_AUTHKIT_DOMAIN', DOMAIN)
+  vi.stubEnv('MCP_RESOURCE_URL', OFFICE)
+  vi.stubEnv('INTERNAL_API_TOKEN', SECRET)
+  vi.stubEnv('WORKOS_REDIRECT_URI', 'https://app.example.test/api/auth/callback')
+  vi.mocked(resolveMemberSession).mockResolvedValue(operator)
   vi.mocked(isOrgFeatureEnabled).mockResolvedValue(true)
   vi.mocked(getPlatformOrganizationId).mockResolvedValue(PLATFORM_ORG)
   vi.mocked(isPlatformStaff).mockResolvedValue(true)
@@ -148,7 +150,7 @@ describe('who may knock', () => {
     const response = await POST(rpc(PLATFORM, 'tools/list', {}))
     expect(response.status).toBe(401)
     expect(response.headers.get('www-authenticate')).toContain(
-      'resource_metadata="https://app.piloti.test/.well-known/oauth-protected-resource/api/platform/mcp"',
+      'resource_metadata="https://app.example.test/.well-known/oauth-protected-resource/api/platform/mcp"',
     )
     expect(enforceLimit).not.toHaveBeenCalled()
   })
@@ -159,29 +161,27 @@ describe('who may knock', () => {
       expect(response.status, aud).toBe(401)
       expect(response.headers.get('www-authenticate'), aud).toMatch(/invalid_token/)
     }
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
+    expect(resolveMemberSession).not.toHaveBeenCalled()
   })
 
   it('is refused on the office door with a platform-door token, in the reverse direction too', async () => {
     const response = await officePOST(rpc(OFFICE, 'tools/list', {}, await bearer()))
     expect(response.status).toBe(401)
     expect(response.headers.get('www-authenticate')).toContain('oauth-protected-resource/api/mcp"')
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
+    expect(resolveMemberSession).not.toHaveBeenCalled()
   })
 
   it('admits platform staff who picked an office at sign-in, as their platform membership, not the office’s', async () => {
     const response = await POST(rpc(PLATFORM, 'tools/list', {}, await bearer({ org: 'org_office' })))
     expect(response.status).toBe(200)
-    // The session is resolved in the platform organization, live: the office's
-    // membership and its rights are never read.
-    expect(resolvePinnedRequesterSession).toHaveBeenCalledWith({ userId: 'user_ops', email: null, organizationId: PLATFORM_ORG })
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org_office' }))
+    expect(resolveMemberSession).toHaveBeenCalledWith({ userId: 'user_ops', email: null, organizationId: PLATFORM_ORG })
+    expect(resolveMemberSession).not.toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org_office' }))
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('platform-agent-mcp', PLATFORM_ORG)
     expect(isPlatformStaff).toHaveBeenCalledWith(operator)
   })
 
   it('still refuses an office token whose person is not in the platform organization', async () => {
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null)
+    vi.mocked(resolveMemberSession).mockResolvedValue(null)
     const response = await POST(rpc(PLATFORM, 'tools/list', {}, await bearer({ org: 'org_office' })))
     expect(response.status).toBe(403)
     expect(enforceLimit).not.toHaveBeenCalled()
@@ -192,7 +192,6 @@ describe('who may knock', () => {
     const response = await POST(rpc(PLATFORM, 'tools/list', {}, await bearer()))
     expect(response.status).toBe(403)
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('platform-agent-mcp', PLATFORM_ORG)
-    // The office door's flag opens nothing here.
     expect(isOrgFeatureEnabled).not.toHaveBeenCalledWith('agent-mcp', PLATFORM_ORG)
   })
 
@@ -204,28 +203,28 @@ describe('who may knock', () => {
   })
 
   it('refuses a person who is no longer a member', async () => {
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null)
+    vi.mocked(resolveMemberSession).mockResolvedValue(null)
     expect((await POST(rpc(PLATFORM, 'tools/list', {}, await bearer()))).status).toBe(403)
   })
 
-  it('never takes Piloti’s own credential', async () => {
+  it('never takes the agent’s own credential', async () => {
     const { header, signature } = buildRequestContextEnvelope(
       { organizationId: PLATFORM_ORG, userId: 'user_ops', conversationId: 'conv_1', issuedAt: Date.now() },
       SECRET,
     )
     const response = await POST(
       rpc(PLATFORM, 'tools/list', {}, {
-        'x-grid-internal-token': SECRET,
+        'x-internal-token': SECRET,
         [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT]: header,
         [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG]: signature ?? '',
       }),
     )
     expect(response.status).toBe(403)
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
+    expect(resolveMemberSession).not.toHaveBeenCalled()
   })
 
   it('answers a JSON 503 the agent can retry while WorkOS does not answer', async () => {
-    vi.mocked(resolvePinnedRequesterSession).mockRejectedValueOnce(new Error('fetch failed: api.workos.com'))
+    vi.mocked(resolveMemberSession).mockRejectedValueOnce(new Error('fetch failed: api.workos.com'))
     const response = await POST(rpc(PLATFORM, 'tools/list', {}, await bearer()))
     expect(response.status).toBe(503)
     expect(await response.json()).toMatchObject({ code: 'SERVICE_UNAVAILABLE' })
@@ -239,11 +238,7 @@ describe('who may knock', () => {
   it('rejects a browser origin that is not the app, before anything else', async () => {
     const response = await POST(rpc(PLATFORM, 'tools/list', {}, { origin: 'https://evil.example', ...(await bearer()) }))
     expect(response.status).toBe(403)
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
-  })
-
-  it('answers GET and DELETE with 405: stateless', async () => {
-    for (const handler of [GET, DELETE]) expect((await handler()).status).toBe(405)
+    expect(resolveMemberSession).not.toHaveBeenCalled()
   })
 })
 
@@ -254,30 +249,22 @@ describe('what it offers', () => {
     expect(enforceLimit).toHaveBeenCalledWith(MCP_REQUEST_LIMIT, memberSubject(operator))
   })
 
-  it('lists exactly the platform domain in tools mode: no office operation, no agent read tool', async () => {
-    const tools = await toolsOf(POST, `${PLATFORM}?mode=tools`, await bearer())
-    // platform-audit-portal-link is `secret`: hidden until the step-up scope is enforced, as on the office door.
-    expect(tools.map((tool) => tool.name)).toEqual(['platform-overview-get', 'platform-model-defaults-update', 'report-missing-operation'])
+  it('finds exactly the platform domain: no office operation, no agent read tool', async () => {
+    expect((await searched(POST, PLATFORM, await bearer())).sort()).toEqual(['platform-model-defaults-update', 'platform-overview-get'])
   })
 
   it('marks a fleet-wide write destructive, so the client asks the person', async () => {
-    const tools = await toolsOf(POST, `${PLATFORM}?mode=tools`, await bearer())
-    expect(tools.find((tool) => tool.name === 'platform-model-defaults-update')?.annotations).toMatchObject({ destructiveHint: true })
+    const response = await POST(
+      rpc(PLATFORM, 'tools/call', { name: 'describe-operation', arguments: { name: 'platform-model-defaults-update' } }, await bearer()),
+    )
+    const body = await messageOf<{ result: { content: { text: string }[] } }>(response)
+    expect(body.result.content[0]?.text).toContain('It destroys')
   })
 
   it('offers only the platform domain to search', async () => {
     const tools = await toolsOf(POST, PLATFORM, await bearer())
     const search = tools.find((tool) => tool.name === 'search-operations')
     expect(search?.inputSchema?.properties?.domain?.enum).toEqual(['platform'])
-  })
-
-  it('serves the console’s own instructions under its own name', async () => {
-    const response = await POST(
-      rpc(PLATFORM, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'spec', version: '1' } }, await bearer()),
-    )
-    const body = await messageOf<{ result: { instructions: string; serverInfo: { name: string } } }>(response)
-    expect(body.result.serverInfo.name).toBe('workspace-platform')
-    expect(body.result.instructions).toMatch(/platform console/)
   })
 
   it('runs a platform operation through the dispatcher and records it on the platform door', async () => {
@@ -299,15 +286,14 @@ describe('what it offers', () => {
     )
     const body = await messageOf<{ result: { isError?: boolean; content: { text: string }[] } }>(response)
     expect(body.result.isError).toBe(true)
-    expect(body.result.content[0]?.text).toMatch(/Unknown operation "project-list"/)
+    expect(body.result.content[0]?.text).toMatch(/no operation is called "project-list"/)
   })
 })
 
 describe('the office door, for the same operator', () => {
   it('does not list the platform domain', async () => {
-    const tools = await toolsOf(officePOST, `${OFFICE}?mode=tools`, await bearer({ aud: OFFICE }))
-    const names = tools.map((tool) => tool.name)
-    expect(names).toContain('project-list')
+    const names = await searched(officePOST, OFFICE, await bearer({ aud: OFFICE }))
+    expect(names).toContain('workspace-search')
     expect(names.filter((name) => name.startsWith('platform-'))).toEqual([])
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp', PLATFORM_ORG)
   })

@@ -1,0 +1,4 @@
+# area: bim
+# date: 2026-12-16
+fixes:
+  - In 3D, Einpassen with a panel open now fills the free space beside the panel instead of shrinking the model to fit the whole stage.

@@ -1,20 +1,9 @@
 'use client'
 
-/**
- * Platform → overview → one organization's allowance.
- *
- * Read by everyone who reaches the directory; written only with
- * `platform:organizations:manage`. The server reports `canManage` per request,
- * and the shell's permission context says the same thing before the request
- * lands, so the two are combined: either one saying no hides the write path.
- *
- * Each limit is read by `parseDecimalInput`. Blank is unlimited and the hint
- * says so; anything that is not a number is a field error and Save stays off.
- */
-
 import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { Arrival } from '@/components/motion/height-arrival'
 import { LoadError } from '@/components/ui/load-error'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -29,35 +18,54 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useUnsavedEditGuard } from '@/components/ui/unsaved-edit-confirm'
 import { usePlatformCan } from '@/features/platform/platform-access'
 import { useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { formatCredits, formatTokens } from '@/lib/format'
-import { fetchPlatformOrgBudget, PlatformBudgetRequestError } from '@/lib/budgets/platform-client'
-import { platformOrgBudgetPutSchema, type PlatformOrgBudget } from '@/lib/budgets/platform-contract'
+import {
+  fetchPlatformOrgBudget,
+  PlatformBudgetRequestError,
+  putPlatformIngestAllowance,
+} from '@/lib/budgets/platform-client'
+import {
+  defaultIngestAllowance,
+  ingestAllowancePutSchema,
+} from '@/lib/budgets/ingest-allowance-contract'
+import { budgetLimitSchema, platformOrgBudgetPutSchema, type PlatformOrgBudget } from '@/lib/budgets/platform-contract'
 import { formatDecimalInput, parseDecimalInput } from '@/lib/text/parse-decimal'
 
 type LimitDraft =
   { ok: true; value: number | null } | { ok: false; message: 'invalid' | 'ambiguous' }
 
-/** Blank is unlimited; a number must also pass the wire schema's range. */
 const readLimit = (raw: string, locale: string): LimitDraft => {
   const parsed = parseDecimalInput(raw, locale)
   if (parsed.status === 'blank') return { ok: true, value: null }
   if (parsed.status === 'invalid')
     return { ok: false, message: parsed.reason === 'ambiguous' ? 'ambiguous' : 'invalid' }
-  const inRange = platformOrgBudgetPutSchema.shape.dailyLimit.safeParse(parsed.value).success
+  const inRange = budgetLimitSchema.safeParse(parsed.value).success
+  return inRange ? { ok: true, value: parsed.value } : { ok: false, message: 'invalid' }
+}
+
+const readIngestAllowance = (raw: string, locale: string): LimitDraft => {
+  const parsed = parseDecimalInput(raw, locale)
+  if (parsed.status === 'blank') return { ok: true, value: null }
+  if (parsed.status === 'invalid')
+    return { ok: false, message: parsed.reason === 'ambiguous' ? 'ambiguous' : 'invalid' }
+  const inRange = ingestAllowancePutSchema.shape.monthlyAllowance.safeParse(parsed.value).success
   return inRange ? { ok: true, value: parsed.value } : { ok: false, message: 'invalid' }
 }
 
 export function PlatformOrgBudgetDialog({
+  open: stands = true,
   organization,
   onClose,
 }: {
   organization: { id: string; name: string }
   onClose: () => void
+  open?: boolean
 }): JSX.Element {
   const t = useTranslations(platformCopy)
   const tc = useTranslations(commonCopy)
@@ -70,6 +78,7 @@ export function PlatformOrgBudgetDialog({
   const [daily, setDaily] = useState('')
   const [monthly, setMonthly] = useState('')
   const [note, setNote] = useState('')
+  const [ingest, setIngest] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -80,6 +89,9 @@ export function PlatformOrgBudgetDialog({
         setBudget(result)
         setDaily(formatDecimalInput(result.dailyLimit, locale))
         setMonthly(formatDecimalInput(result.monthlyLimit, locale))
+        setIngest(
+          result.ingest.explicit ? formatDecimalInput(result.ingest.monthlyAllowance, locale) : ''
+        )
       })
       .catch(() => {
         if (!cancelled) setError(true)
@@ -101,19 +113,46 @@ export function PlatformOrgBudgetDialog({
           note: note.trim() || null,
         })
       : null
-  const valid = draft?.success === true
-  const dirty =
+  const ingestDraft = readIngestAllowance(ingest, locale)
+  const valid = draft?.success === true && ingestDraft.ok
+  const limitsChanged =
     budget !== null &&
-    (!budget.explicit ||
-      (dailyDraft.ok && dailyDraft.value !== budget.dailyLimit) ||
+    ((dailyDraft.ok && dailyDraft.value !== budget.dailyLimit) ||
       (monthlyDraft.ok && monthlyDraft.value !== budget.monthlyLimit) ||
       note.trim() !== '')
+  const ingestChanged =
+    budget !== null &&
+    ingestDraft.ok &&
+    ingestDraft.value !== (budget.ingest.explicit ? budget.ingest.monthlyAllowance : null)
+  const saveLimits = budget !== null && (limitsChanged || (!budget.explicit && !ingestChanged))
+  const dirty = budget !== null && (limitsChanged || !budget.explicit || ingestChanged)
+  const guard = useUnsavedEditGuard({
+    dirty: canManage && (limitsChanged || ingestChanged),
+    onOpenChange: (open) => {
+      if (!open) onClose()
+    },
+  })
+  const ingestDefault =
+    budget === null
+      ? null
+      : defaultIngestAllowance(
+          budget.unit,
+          monthlyDraft.ok ? monthlyDraft.value : budget.monthlyLimit
+        )
 
   const save = async (): Promise<void> => {
-    if (!draft?.success || !canManage) return
+    if (!budget || !draft?.success || !ingestDraft.ok || !canManage) return
     setSaving(true)
+    let step: 'limits' | 'ingest' = 'limits'
     try {
-      await fetchPlatformOrgBudget(organization.id, draft.data)
+      if (saveLimits) setBudget(await fetchPlatformOrgBudget(organization.id, draft.data))
+      step = 'ingest'
+      if (ingestChanged) {
+        await putPlatformIngestAllowance(organization.id, {
+          unit: budget.unit,
+          monthlyAllowance: ingestDraft.value,
+        })
+      }
       toast.success(t('orgBudgets.saved'))
       onClose()
     } catch (error) {
@@ -121,7 +160,11 @@ export function PlatformOrgBudgetDialog({
         t(
           error instanceof PlatformBudgetRequestError && error.status === 409
             ? 'orgBudgets.unitChanged'
-            : 'orgBudgets.saveError'
+            : step === 'ingest'
+              ? saveLimits
+                ? 'orgBudgets.ingestSaveErrorAfterLimits'
+                : 'orgBudgets.ingestSaveError'
+              : 'orgBudgets.saveError'
         )
       )
     } finally {
@@ -162,8 +205,75 @@ export function PlatformOrgBudgetDialog({
           aria-invalid={message ? true : undefined}
           aria-describedby={message ? `${id}-error org-budget-hint` : 'org-budget-hint'}
         />
-        {message ? <FieldError id={`${id}-error`}>{message}</FieldError> : null}
+        <Arrival>
+          {message ? <FieldError id={`${id}-error`}>{message}</FieldError> : null}
+        </Arrival>
       </Field>
+    )
+  }
+
+  const ingestSection = (): JSX.Element | null => {
+    if (!budget) return null
+    const id = 'org-budget-ingest'
+    const message = ingestDraft.ok
+      ? null
+      : ingestDraft.message === 'ambiguous'
+        ? t('numberField.ambiguous')
+        : t('orgBudgets.ingestInvalid')
+    return (
+      <section className="flex flex-col gap-3 border-t pt-4" aria-labelledby={`${id}-title`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id={`${id}-title`} className="text-sm font-medium">
+            {t('orgBudgets.ingestTitle')}
+          </h3>
+          <Badge variant={budget.ingest.explicit ? 'secondary' : 'outline'}>
+            {t(
+              budget.ingest.explicit
+                ? 'orgBudgets.ingestExplicitBadge'
+                : 'orgBudgets.ingestDefaultBadge'
+            )}
+          </Badge>
+        </div>
+        <dl className="min-w-0">
+          <dt className="text-muted-foreground text-xs">{t('orgBudgets.ingestUsedMonth')}</dt>
+          <dd className="mt-0.5 truncate text-sm font-medium tabular-nums">
+            {formatAmount(budget.ingest.monthUsed)} {unitLabel}
+          </dd>
+        </dl>
+        <Field>
+          <FieldLabel htmlFor={id}>{t('orgBudgets.ingestLabel', { unit: unitLabel })}</FieldLabel>
+          <div className="flex gap-2">
+            <Input
+              id={id}
+              inputMode="decimal"
+              autoComplete="off"
+              className="tabular-nums"
+              value={ingest}
+              placeholder={
+                ingestDefault === null
+                  ? t('orgBudgets.ingestDefaultUnlimited')
+                  : t('orgBudgets.ingestDefaultPlaceholder', {
+                      amount: formatAmount(ingestDefault),
+                    })
+              }
+              onChange={(event) => setIngest(event.target.value)}
+              disabled={saving}
+              readOnly={!canManage}
+              aria-invalid={message ? true : undefined}
+              aria-describedby={message ? `${id}-error ${id}-hint` : `${id}-hint`}
+            />
+            {canManage && ingest.trim() !== '' ? (
+              <Button type="button" variant="ghost" onClick={() => setIngest('')} disabled={saving}>
+                {t('orgBudgets.ingestUseDefault')}
+              </Button>
+            ) : null}
+          </div>
+          <Arrival>
+            {message ? <FieldError id={`${id}-error`}>{message}</FieldError> : null}
+          </Arrival>
+          <FieldDescription id={`${id}-hint`}>{t('orgBudgets.ingestHint')}</FieldDescription>
+        </Field>
+      </section>
     )
   }
 
@@ -216,6 +326,7 @@ export function PlatformOrgBudgetDialog({
           )}
           <FieldDescription id="org-budget-hint">{t('orgBudgets.limitHint')}</FieldDescription>
         </div>
+        {ingestSection()}
         {canManage ? (
           <Field>
             <FieldLabel htmlFor="org-budget-note">{t('orgBudgets.note')}</FieldLabel>
@@ -235,36 +346,39 @@ export function PlatformOrgBudgetDialog({
   }
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !saving) onClose()
-      }}
-    >
-      <DialogContent showCloseButton={!saving}>
-        <DialogHeader>
-          <div className="flex flex-wrap items-center gap-2">
-            <DialogTitle>{t('orgBudgets.title', { name: organization.name })}</DialogTitle>
-            {budget ? (
-              <Badge variant={budget.explicit ? 'secondary' : 'outline'}>
-                {t(budget.explicit ? 'orgBudgets.explicit' : 'orgBudgets.default')}
-              </Badge>
-            ) : null}
-          </div>
-          <DialogDescription>{t('orgBudgets.description')}</DialogDescription>
-        </DialogHeader>
-        {body()}
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={saving}>
-            {canManage ? tc('actions.cancel') : tc('actions.close')}
-          </Button>
-          {canManage && !error ? (
-            <Button onClick={() => void save()} disabled={saving || !valid || !dirty}>
-              {tc(saving ? 'states.saving' : 'actions.save')}
+    <>
+      <Dialog
+        open={stands}
+        onOpenChange={(open) => {
+          if (!saving) guard.onOpenChange(open)
+        }}
+      >
+        <DialogContent showCloseButton={!saving}>
+          <DialogHeader>
+            <div className="flex flex-wrap items-center gap-2">
+              <DialogTitle>{t('orgBudgets.title', { name: organization.name })}</DialogTitle>
+              {budget ? (
+                <Badge variant={budget.explicit ? 'secondary' : 'outline'}>
+                  {t(budget.explicit ? 'orgBudgets.explicit' : 'orgBudgets.default')}
+                </Badge>
+              ) : null}
+            </div>
+            <DialogDescription>{t('orgBudgets.description')}</DialogDescription>
+          </DialogHeader>
+          {body()}
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => guard.onOpenChange(false)} disabled={saving}>
+              {canManage ? tc('actions.cancel') : tc('actions.close')}
             </Button>
-          ) : null}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            {canManage && !error ? (
+              <Button onClick={() => void save()} disabled={saving || !valid || !dirty}>
+                {tc(saving ? 'states.saving' : 'actions.save')}
+              </Button>
+            ) : null}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {guard.question}
+    </>
   )
 }

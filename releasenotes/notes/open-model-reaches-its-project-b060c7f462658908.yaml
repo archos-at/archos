@@ -1,0 +1,27 @@
+---
+# area: bim
+# date: 2026-12-23
+features:
+  - >
+    While a linked Archicad model is open, its current state reaches the project by itself, and everyone who may open
+    the file sees it without Archicad. Whoever linked the model agrees to it once and can pause it at any time.
+  - >
+    Compare a model with any of its earlier states, each named by its time, its author and the change behind it. The
+    state from which you mailed plans or issued a sheet is never tidied away.
+  - >
+    "In Archicad zeigen" in the model viewer shows picked elements, failed checks and annotations in the open model.
+improvements:
+  - >
+    A building model now says from when it is, who filed it and whether it is the current one. It stays on screen while
+    its next version is being read.
+fixes:
+  - >
+    When a model cannot be drawn in 3D, the page now says why and leads you to its rooms and elements.
+  - >
+    Going to another page of the project now closes the open file, and a model that has been read no longer stays at
+    “Being read”.
+operators:
+  - >
+    The state of open models is kept as pieces in Postgres and filed as versions of one IFC document per model.
+    Automatic versions thin out to one a day after two days and one a week after a month; versions somebody marked,
+    linked or restored stay.

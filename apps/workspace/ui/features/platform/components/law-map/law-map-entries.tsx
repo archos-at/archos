@@ -1,23 +1,16 @@
 'use client'
 
-/**
- * What a confirmation covers, shown before it is given: every record of the
- * unit with each field in words, an act's bindings as one line each, and every
- * source once with its quote. A row says its
- * value once; this is where a reviewer reads everything the yes accepts
- * (a licence, a date in force, a region's parents), folded until asked for.
- */
-
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { useTranslations } from '@/i18n'
 import { lawMapCopy } from '@/i18n/namespaces/law-map'
+import { platformCopy } from '@/i18n/namespaces/platform'
 import type { LawMap } from '@/lib/base-knowledge/platform/law-map'
 import type { ReviewUnit } from '@/lib/base-knowledge/platform/law-map-review'
 import type { CaptureView, RevisionView } from '@/lib/base-knowledge/platform/wire'
+import { claimWord } from './claim-words'
 import { SourceQuote } from './law-map-atoms'
 
-/** The fields a reviewer reads, in the order they read best; anything else follows under its own path. */
 const FIELDS = [
   'name',
   'title',
@@ -50,10 +43,8 @@ const rank = (path: string): number => {
   return at < 0 ? FIELDS.length : at
 }
 
-/** The machine's half of a relation: the record says it, the reviewer does not need to read it. */
 const HIDDEN = new Set(['relationType', 'mode', 'fromType', 'toType', 'fromId'])
 
-/** A record id in words: a region, an edition or a work by its name, else the id. */
 function nameOfId(id: string, map: LawMap): string | null {
   const territory = map.territories.get(id)
   if (territory) return `${territory.name} (${id})`
@@ -65,7 +56,6 @@ function nameOfId(id: string, map: LawMap): string | null {
   return [...map.topics, ...map.otherWorks].find((one) => one.workId === id)?.designation ?? null
 }
 
-/** A value in words: an id by its name, a list as a list, a designation or a dated parent as it reads. */
 export function valueText(value: unknown, map: LawMap): string {
   if (value === null || value === undefined || value === '') return '–'
   if (typeof value === 'string') return nameOfId(value, map) ?? value
@@ -73,7 +63,6 @@ export function valueText(value: unknown, map: LawMap): string {
   if (Array.isArray(value)) return value.map((one) => valueText(one, map)).join(', ')
   if (typeof value === 'object') {
     const body = value as Record<string, unknown>
-    // A parent link reads as its region, with its date when it has one.
     if (typeof body.id === 'string') return [valueText(body.id, map), typeof body.validFrom === 'string' ? `(${body.validFrom})` : null].filter(Boolean).join(' ')
     return Object.values(body).map((one) => valueText(one, map)).join(' · ')
   }
@@ -83,7 +72,6 @@ export function valueText(value: unknown, map: LawMap): string {
 const wrongIn = (revision: RevisionView): boolean => revision.claims.some((claim) => claim.decision === 'rejected' || claim.decision === 'edited')
 const claimOf = (revision: RevisionView, path: string): unknown => revision.claims.find((claim) => claim.path === path)?.value
 
-/** A binding as one line: what it makes binding, from when to when, under which provision. */
 function Binding({ revision, map }: { revision: RevisionView; map: LawMap }): JSX.Element {
   const t = useTranslations(lawMapCopy)
   const from = claimOf(revision, 'validFrom')
@@ -99,7 +87,6 @@ function Binding({ revision, map }: { revision: RevisionView; map: LawMap }): JS
   )
 }
 
-/** The unit's sources, each once, however many of its records cite it. */
 export function Sources({ revisions, captures }: { revisions: RevisionView[]; captures: ReadonlyMap<string, CaptureView> }): JSX.Element | null {
   const t = useTranslations(lawMapCopy)
   const seen = new Map<string, { url: string; quote: string | null; note: string | null }>()
@@ -123,6 +110,7 @@ export function Sources({ revisions, captures }: { revisions: RevisionView[]; ca
 
 function Record({ revision, map }: { revision: RevisionView; map: LawMap }): JSX.Element {
   const t = useTranslations(lawMapCopy)
+  const tPlatform = useTranslations(platformCopy)
   const claims = [...revision.claims].filter((claim) => !HIDDEN.has(claim.path)).sort((a, b) => rank(a.path) - rank(b.path))
   return (
     <li className="flex flex-col gap-2" data-testid={`entry-${revision.recordId}`}>
@@ -132,7 +120,7 @@ function Record({ revision, map }: { revision: RevisionView; map: LawMap }): JSX
           <div key={claim.path} className="contents">
             <dt className="text-muted-foreground">{rank(claim.path) < FIELDS.length ? t(`fields.${claim.path}`) : claim.path}</dt>
             <dd className="break-words">
-              {valueText(claim.value, map)}
+              {claimWord(tPlatform, claim.path, claim.value) ?? valueText(claim.value, map)}
               {claim.decision === 'rejected' || claim.decision === 'edited' ? <span className="text-destructive"> · {t('claimRejected')}</span> : null}
             </dd>
           </div>
@@ -146,7 +134,6 @@ function Record({ revision, map }: { revision: RevisionView; map: LawMap }): JSX
 export function Entries({ unit, map, captures }: { unit: ReviewUnit; map: LawMap; captures: ReadonlyMap<string, CaptureView> }): JSX.Element {
   const t = useTranslations(lawMapCopy)
   const [shown, setShown] = useState(false)
-  // An act's bindings read as lines of one table; every other record as its fields.
   const bindings = unit.revisions.filter((revision) => revision.type === 'relation' && claimOf(revision, 'relationType') === 'makes_binding')
   const records = unit.revisions.filter((revision) => !bindings.includes(revision))
   return (

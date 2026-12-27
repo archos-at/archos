@@ -10,8 +10,6 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const repository = vi.hoisted(() => {
   const empty = () => vi.fn(async () => [])
   return {
@@ -36,6 +34,14 @@ const repository = vi.hoisted(() => {
     findExpiringFollows: empty(),
     findOrphanedThreads: empty(),
     findAddressCapStates: empty(),
+    expireMail: vi.fn(async () => 2),
+    takeStaleReceptionFile: vi.fn(async () => true),
+    returnStaleReceptionFile: vi.fn(async () => undefined),
+    deleteStaleReception: vi.fn(async () => true),
+    settleEndedMail: vi.fn(async () => true),
+    returnReleasedErasure: vi.fn(async () => undefined),
+    takeStalledMoveRaw: vi.fn(async () => true),
+    returnStalledMoveRaw: vi.fn(async () => undefined),
   }
 })
 vi.mock('./sweep-repository', () => repository)
@@ -43,11 +49,16 @@ vi.mock('@/lib/db/tenant-context', () => ({
   withPlatformAccess: async <T>(_reason: string, fn: () => T) => fn(),
   withTenant: async <T>(_scope: unknown, fn: () => T) => fn(),
 }))
-vi.mock('./announce', () => ({}))
+vi.mock('./announce', () => ({
+  announceExpired: vi.fn(async () => true),
+  settleHeld: vi.fn(async () => undefined),
+  settleProjectNotices: vi.fn(async () => undefined),
+}))
+vi.mock('./entry-attachments', () => ({ decideEndedAttachments: vi.fn(async () => undefined) }))
 vi.mock('./audit', () => ({ auditDecisions: vi.fn() }))
 vi.mock('./filing-repository', () => ({ projectIsHeld: vi.fn() }))
 vi.mock('./malware-scan', () => ({ scanForStorage: vi.fn() }))
-vi.mock('./repository', () => ({ queueReceiveJob: vi.fn() }))
+vi.mock('./repository', () => ({ findMailForReceive: vi.fn(), queueReceiveJob: vi.fn() }))
 vi.mock('./receive-reread', () => ({ rereadHeldText: vi.fn() }))
 vi.mock('./receive-sender', () => ({ queueSenderFiling: vi.fn(async () => undefined) }))
 vi.mock('./staging', () => ({ eraseStagedObjects: vi.fn(), readStagedObject: vi.fn() }))
@@ -62,10 +73,25 @@ vi.mock('@/lib/realtime/door-events', () => ({ publishProjectChanged: vi.fn() })
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn(), SYSTEM_ACTORS: { inboundMail: 'system:inbound_mail' } }))
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
 
+import { findEntryOfMail } from '@/lib/mail-thread/write-repository'
+import { decideEndedAttachments } from './entry-attachments'
 import { scanForStorage } from './malware-scan'
 import { rereadHeldText } from './receive-reread'
+import { findMailForReceive } from './repository'
 import { queueSenderFiling } from './receive-sender'
-import { capNoticeFor, REREAD_BATCH, REREAD_BUDGET_MS, SWEEP_ORDER, sweepFailedScans, sweepInboundMail, sweepUnreadTexts } from './sweep'
+import { eraseStagedObjects } from './staging'
+import {
+  capNoticeFor,
+  REREAD_BATCH,
+  REREAD_BUDGET_MS,
+  SWEEP_ORDER,
+  sweepEndedParts,
+  sweepExpiredMails,
+  sweepFailedScans,
+  sweepInboundMail,
+  sweepStalledMoves,
+  sweepUnreadTexts,
+} from './sweep'
 
 const GIB = 1024 * 1024 * 1024
 
@@ -99,10 +125,25 @@ describe('one sweep failing', () => {
 
     expect(result.expired).toEqual({ checked: 0, errors: 1, failed: 1 })
     expect(Object.keys(result)).toEqual([...SWEEP_ORDER])
-    // The sweeps after it still ran.
     expect(repository.findKeptMails).toHaveBeenCalledTimes(1)
     expect(repository.findAddressCapStates).toHaveBeenCalledTimes(1)
     expect(result.keptMails).toEqual({ checked: 0, errors: 0, deleted: 0 })
+  })
+
+  it('is named with its fault in the tag, the one part of the line the log collector keeps', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    repository.findKeptMails.mockRejectedValueOnce(new Error('Failed query', { cause: { code: '23514' } }))
+    repository.findExpiringFollows.mockRejectedValueOnce(new TypeError('no such thing'))
+    repository.findReceivedWithoutJob.mockRejectedValueOnce(Object.assign(new Error('gone'), { code: 'CONNECTION_DESTROYED' }))
+
+    await sweepInboundMail(new Date())
+
+    const tags = error.mock.calls.map(([line]) => /^\[[A-Za-z0-9 _.:/-]{1,48}\]/.exec(String(line))?.[0])
+    expect(tags).toEqual([
+      '[inbound-mail CONNECTION_DESTROYED: orphanedRecep]',
+      '[inbound-mail 23514: keptMails]',
+      '[inbound-mail TypeError: follows]',
+    ])
   })
 })
 
@@ -130,8 +171,7 @@ describe('sweep 7 and a verified writer’s mail (S2 of the 2026-11 ship review)
     organizationId: 'org_1',
     projectId: 'proj_1',
     senderClass,
-    stagingBucket: 'b',
-    storageKey: 'k',
+    fileId: 'k',
   })
   const scanned = (status: 'clean' | 'failed' | 'infected') =>
     vi.mocked(scanForStorage).mockResolvedValue({ status, engine: null, signature: null, scannedAt: new Date() })
@@ -168,8 +208,7 @@ describe('sweep 15: a lease, a small batch and a time budget (R3 of the second 2
     organizationId: 'org_1',
     projectId: 'proj_1',
     addressId: 'a1',
-    stagingBucket: 'b',
-    rawStorageKey: 'k',
+    rawFileId: 'k',
     readerFaultAt: new Date('2026-11-03T06:00:00Z'),
     senderClass: null,
   })
@@ -177,7 +216,6 @@ describe('sweep 15: a lease, a small batch and a time budget (R3 of the second 2
   it('asks for five texts at most, leases each before it reads it, and gives each read only what is left', async () => {
     let clock = 0
     repository.findUnreadTexts.mockResolvedValueOnce(['m1', 'm2', 'm3', 'm4', 'm5'].map(unread) as never)
-    // A slow reader: each read takes 15 s of the budget.
     vi.mocked(rereadHeldText).mockImplementation(async () => {
       clock += 15_000
       return 'later'
@@ -188,7 +226,6 @@ describe('sweep 15: a lease, a small batch and a time budget (R3 of the second 2
     expect(repository.findUnreadTexts).toHaveBeenCalledWith(expect.any(Date), REREAD_BATCH)
     expect(REREAD_BATCH).toBeLessThanOrEqual(5)
     expect(REREAD_BUDGET_MS).toBeLessThanOrEqual(60_000)
-    // 45 s: reads at 0, 15 s; at 30 s only 15 s are left, under the 20 s a read may take.
     expect(vi.mocked(rereadHeldText).mock.calls.map(([mail, left]) => [mail.id, left])).toEqual([
       ['m1', REREAD_BUDGET_MS],
       ['m2', REREAD_BUDGET_MS - 15_000],
@@ -205,8 +242,62 @@ describe('sweep 15: a lease, a small batch and a time budget (R3 of the second 2
     const result = await sweepUnreadTexts(new Date())
 
     expect(vi.mocked(rereadHeldText).mock.calls.map(([mail]) => mail.id)).toEqual(['m2'])
-    // The read compares against the lease it took, not the fault the find saw.
     expect(vi.mocked(rereadHeldText).mock.calls[0][0].readerFaultAt.getTime()).toBeGreaterThan(unread('m2').readerFaultAt.getTime())
     expect(result).toMatchObject({ read: 1, gone: 1 })
+  })
+})
+
+describe('what the Verlauf says of an attachment whose end is final (review E, finding 6)', () => {
+  const row = { id: 'm1', organizationId: 'org_1', projectId: 'proj_1', senderTrust: 'external_verified', senderUserId: null, senderFlags: [], automatic: false }
+
+  it('is decided when a mail expires and when an ended mail settles', async () => {
+    const now = new Date()
+    repository.findExpiredMails.mockResolvedValueOnce([row] as never)
+    await sweepExpiredMails(now)
+    expect(decideEndedAttachments).toHaveBeenCalledWith('proj_1', ['m1'], now)
+
+    vi.mocked(decideEndedAttachments).mockClear()
+    repository.findMailsToSettle.mockResolvedValueOnce([{ id: 'm1', organizationId: 'org_1', projectId: 'proj_1', held: true }] as never)
+    vi.mocked(findMailForReceive).mockResolvedValueOnce({ id: 'm1', status: 'waiting' } as never)
+    await sweepEndedParts(now)
+    expect(decideEndedAttachments).toHaveBeenCalledWith('proj_1', ['m1'], now)
+  })
+})
+
+describe('a sweep that erases takes the row first, under its hold, and erases only then', () => {
+  const ORG = 'org_sweep'
+  const RAW = '5f0c1d2e-0000-4000-8000-0000000000f1'
+  const order: string[] = []
+  const track = <T>(name: string, value: T) => async () => {
+    order.push(name)
+    return value
+  }
+
+  const startTracking = (eraseKeeps: readonly string[] = []) => {
+    order.length = 0
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(eraseStagedObjects).mockImplementation(async () => {
+      order.push('erase')
+      return [...eraseKeeps]
+    })
+  }
+
+  it('sweep 13: an original whose entry is gone is taken under the project and custodian hold before its bytes go', async () => {
+    startTracking()
+    const pending = new Date('2026-11-18T10:00:00Z')
+    repository.findStalledMoves.mockResolvedValue([{ id: 'm1', organizationId: ORG, projectId: 'p1' }] as never)
+    vi.mocked(findMailForReceive).mockResolvedValue({ id: 'm1', rawFileId: RAW, originalMovePendingAt: pending } as never)
+    vi.mocked(findEntryOfMail).mockResolvedValue(null)
+    repository.takeStalledMoveRaw.mockImplementationOnce(track('take', false))
+    expect(await sweepStalledMoves(new Date())).toMatchObject({ held: 1, forgotten: 0 })
+    expect(order).toEqual(['take'])
+
+    repository.takeStalledMoveRaw.mockImplementationOnce(track('take', true))
+    expect(await sweepStalledMoves(new Date())).toMatchObject({ forgotten: 1 })
+    expect(order).toEqual(['take', 'take', 'erase'])
+
+    startTracking([RAW])
+    expect(await sweepStalledMoves(new Date())).toMatchObject({ forgotten: 0, errors: 1 })
+    expect(repository.returnStalledMoveRaw).toHaveBeenCalledWith({ id: 'm1', rawFileId: RAW, originalMovePendingAt: pending }, expect.any(Date))
   })
 })

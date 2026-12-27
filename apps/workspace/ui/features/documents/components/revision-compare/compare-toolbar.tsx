@@ -1,11 +1,5 @@
 'use client'
 
-/**
- * The comparison's controls: the view, the page, the zoom, and asking Piloti.
- * Each is its own component so the dialog can lay them out per width (one row
- * on a desktop, two on a phone) without the controls knowing.
- */
-
 import type { JSX, ReactNode } from 'react'
 import { useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, Columns2, Layers, Minus, MoveHorizontal, Plus, Sparkles } from 'lucide-react'
@@ -26,8 +20,7 @@ const MODE_LABEL_KEYS = {
   swipe: 'compare.modeSwipe',
 } as const
 
-/** A control with a tooltip that names it and its key. */
-function Hinted({ hint, keys, children }: { hint: string; keys?: string; children: ReactNode }): JSX.Element {
+export function Hinted({ hint, keys, children }: { hint: string; keys?: string; children: ReactNode }): JSX.Element {
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
@@ -39,11 +32,6 @@ function Hinted({ hint, keys, children }: { hint: string; keys?: string; childre
   )
 }
 
-/**
- * The three views, named at every width: on a phone the words stay and the
- * icons go („Überlagert" says more than a stack of layers), and the key digits
- * show only where there is a keyboard to press them on.
- */
 export function ModeSwitch({ mode, onMode }: { mode: CompareMode; onMode: (mode: CompareMode) => void }): JSX.Element {
   const t = useTranslations(filesCopy)
   return (
@@ -61,30 +49,25 @@ export function ModeSwitch({ mode, onMode }: { mode: CompareMode; onMode: (mode:
       {COMPARE_MODES.map((entry, index) => {
         const Icon = MODE_ICONS[entry]
         return (
-          <ToggleGroupItem key={entry} value={entry} data-testid={`mode-${entry}`} aria-keyshortcuts={String(index + 1)}>
-            {/* Words on a phone, on its side too, where the three icons cost
-                the toolbar its single row. */}
-            <Icon aria-hidden className="max-sm:hidden phone:hidden" />
-            <span className="max-sm:text-xs">{t(MODE_LABEL_KEYS[entry])}</span>
-            <Kbd className="max-xl:hidden pointer-coarse:hidden" aria-hidden>
-              {index + 1}
-            </Kbd>
-          </ToggleGroupItem>
+          <Hinted key={entry} hint={t(MODE_LABEL_KEYS[entry])} keys={String(index + 1)}>
+            <span className="inline-flex">
+              <ToggleGroupItem value={entry} data-testid={`mode-${entry}`} data-attr={`revision-compare-mode-${entry}`} aria-keyshortcuts={String(index + 1)}>
+                {/* Words on a phone, on its side too, where the three icons cost
+                    the toolbar its single row. */}
+                <Icon aria-hidden className="max-sm:hidden phone:hidden" />
+                <span className="max-sm:text-xs">{t(MODE_LABEL_KEYS[entry])}</span>
+              </ToggleGroupItem>
+            </span>
+          </Hinted>
         )
       })}
     </ToggleGroup>
   )
 }
 
-/**
- * Previous, a page field, next. The field takes a number and Enter; the
- * count beside it, and an `aria-live` line for screen readers, say where the
- * reader is.
- */
 export function PageNav({ current, count, onPage }: { current: number; count: number; onPage: (page: number) => void }): JSX.Element {
   const t = useTranslations(filesCopy)
   const [draft, setDraft] = useState(String(current))
-  // A page turned from elsewhere (the arrows, a change in the list) resets the field.
   const [shown, setShown] = useState(current)
   if (shown !== current) {
     setShown(current)
@@ -92,8 +75,8 @@ export function PageNav({ current, count, onPage }: { current: number; count: nu
   }
   const commit = (): void => {
     const next = Number.parseInt(draft, 10)
+    setDraft(String(current))
     if (Number.isFinite(next)) onPage(next)
-    else setDraft(String(current))
   }
   return (
     <nav className="flex items-center gap-1" aria-label={t('compare.pageNavigation')}>
@@ -135,10 +118,6 @@ export function PageNav({ current, count, onPage }: { current: number; count: nu
   )
 }
 
-/**
- * Out, the current zoom, in. The middle says „Einpassen" when the whole sheet
- * fits and a percentage of that fit otherwise, and pressing it fits again.
- */
 export function ZoomControl({
   zoom,
   disabled,
@@ -183,14 +162,17 @@ export type MarkState =
   | { kind: 'done'; page: number }
   | { kind: 'missing'; page: number }
 
-/**
- * Asking Piloti to mark the changes. The label always names the page, because
- * a run reads one page: „Seite 2 mit Piloti vergleichen", „Piloti vergleicht
- * Seite 2…", „Seite 2 ist markiert". When the button cannot run, its label is
- * the reason („Seite 3 gibt es nur in einer Fassung"), never a greyed-out
- * action with no word on why.
- */
-export function MarkButton({ state, onMark, className }: { state: MarkState; onMark: () => void; className?: string }): JSX.Element {
+export function MarkButton({
+  state,
+  onMark,
+  quiet = false,
+  className,
+}: {
+  state: MarkState
+  onMark: () => void
+  quiet?: boolean
+  className?: string
+}): JSX.Element {
   const t = useTranslations(filesCopy)
   const { page } = state
   const label =
@@ -203,7 +185,7 @@ export function MarkButton({ state, onMark, className }: { state: MarkState; onM
           : t('compare.markPage', { page })
   return (
     <Button
-      variant="secondary"
+      variant={quiet ? 'ghost' : 'secondary'}
       size="sm"
       className={className}
       loading={state.kind === 'loading'}

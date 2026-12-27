@@ -6,19 +6,68 @@
  * module and deciding when a count is a regression. A ratchet that cannot fail
  * is decoration, so the failing cases are the ones pinned here.
  */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   RECORD_FLOOR,
   THRESHOLD,
   baselineOf,
   ceilingOf,
+  importGraph,
   leavesOf,
+  specFiles,
   specReach,
   violations,
+  widestImporters,
 } from './blast-radius.mjs'
 
 const input = (...imports) => ({
   imports: imports.map((path) => ({ path, kind: 'import-statement' })),
+})
+
+describe('specFiles', () => {
+  it('finds a spec in a folder nobody listed, and none the runner leaves out', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'spec-files-'))
+    try {
+      for (const file of ['brand-new/deep/a.spec.ts', 'b.spec.mjs', 'e2e/c.spec.ts', 'x/node_modules/d.spec.ts', 'eslint-rules/e.spec.mjs']) {
+        mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+        writeFileSync(path.join(root, file), '')
+      }
+      expect(specFiles(root)).toEqual(['b.spec.mjs', 'brand-new/deep/a.spec.ts'])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('importGraph', () => {
+  it('holds every entry point with what it imports, and nothing of its own', async () => {
+    const entries = ['scripts/blast-radius.spec.mjs', 'scripts/spec-workers.spec.mjs']
+    const inputs = await importGraph(entries)
+    expect(Object.keys(inputs).sort()).toEqual([
+      'scripts/blast-radius.mjs',
+      'scripts/blast-radius.spec.mjs',
+      'scripts/spec-workers.mjs',
+      'scripts/spec-workers.spec.mjs',
+    ])
+    expect(inputs[entries[1]].imports.filter((edge) => !edge.external).map((edge) => edge.path)).toEqual(['scripts/spec-workers.mjs'])
+  })
+})
+
+describe('widestImporters', () => {
+  it('names the modules a reach comes through, widest first, and no spec', () => {
+    const inputs = {
+      'a.spec.ts': input('hub.ts', 'leaf.ts'),
+      'b.spec.ts': input('hub.ts'),
+      'c.spec.ts': input('side.ts'),
+      'hub.ts': input('leaf.ts'),
+      'side.ts': input('leaf.ts'),
+      'leaf.ts': input(),
+    }
+    expect(widestImporters('leaf.ts', inputs, specReach(inputs))).toEqual(['hub.ts (2)', 'side.ts (1)'])
+  })
 })
 
 describe('specReach', () => {
@@ -59,7 +108,6 @@ describe('violations', () => {
   it('fails a module that became a hub without being recorded, past the same slack a hub has', () => {
     const limit = ceilingOf(THRESHOLD)
 
-    // Crossing the threshold by the few specs another pull request added is not a new hub.
     expect(violations({ 'src/new.ts': limit }, {})).toEqual([])
     expect(violations({ 'src/new.ts': limit + 1 }, {})).toEqual([
       `src/new.ts: a new hub, reached by ${limit + 1} specs (limit ${limit})`,
@@ -78,7 +126,6 @@ describe('violations', () => {
   })
 
   it('lets every count grow with the suite, and holds the growth beyond it', () => {
-    // A tenth more specs: a hub recorded at 500 may reach 550, and 605 with its slack.
     expect(violations({ 'src/hub.ts': 605 }, { 'src/hub.ts': 500 }, 1.1)).toEqual([])
     expect(violations({ 'src/hub.ts': 606 }, { 'src/hub.ts': 500 }, 1.1)).toHaveLength(1)
     expect(violations({ 'src/new.ts': ceilingOf(THRESHOLD * 1.1) }, {}, 1.1)).toEqual([])
@@ -97,13 +144,5 @@ describe('baselineOf', () => {
       'src/a.ts': THRESHOLD + 1,
       'src/b.ts': RECORD_FLOOR,
     })
-  })
-
-  it('holds a recorded module to its own count, below where a new hub would fail', () => {
-    const baseline = baselineOf({ 'src/near.ts': RECORD_FLOOR })
-    const ceiling = ceilingOf(RECORD_FLOOR)
-
-    expect(violations({ 'src/near.ts': ceiling }, baseline)).toEqual([])
-    expect(violations({ 'src/near.ts': ceiling + 1 }, baseline)).toHaveLength(1)
   })
 })

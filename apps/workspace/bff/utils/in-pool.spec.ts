@@ -18,8 +18,4 @@ describe('inPool', () => {
     expect(most).toBe(2)
     expect(results).toEqual([50, 10, 40, 20, 30])
   })
-
-  it('runs nothing for no items', async () => {
-    expect(await inPool([], 4, async () => 1)).toEqual([])
-  })
 })

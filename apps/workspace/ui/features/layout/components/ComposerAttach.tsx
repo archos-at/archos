@@ -1,34 +1,7 @@
 'use client'
 
-/**
- * The composer's paperclip, and what it opens.
- *
- * WITH A MOUSE it is one action: the file picker, with every accepted type,
- * photos included where photos are accepted. A menu in front of it would be a
- * second click for nothing.
- *
- * ON A TOUCH SCREEN it opens three entries, the site photo first:
- *
- * - **Foto aufnehmen** opens the camera directly (`capture="environment"`):
- *   the architect on site holds the phone up and shoots, with no sheet in
- *   between.
- * - **Aus Mediathek** offers the photos already on the phone.
- * - **Datei auswählen** offers the documents, and only those: with image types
- *   in its `accept`, iOS answers the tap with its own Mediathek / Kamera /
- *   Dateien sheet, and the reader would make the same choice twice.
- *
- * The menu says where all of it lands (this chat, never the project's files),
- * and when photos are off it says why under the two photo entries rather than
- * leaving them out: an entry that silently is not there reads as "the app
- * cannot take photos", when the truth is a setting the office can change.
- *
- * Photos are named and HEIC is re-encoded on the way through
- * (`features/documents/lib/site-photo.ts`); this component only says which
- * input a selection came from.
- */
-
-import { useRef, type ChangeEvent, type FC } from 'react'
-import { Camera, FileText, Images, Paperclip } from 'lucide-react'
+import { useId, useRef, type ChangeEvent, type FC, type ReactNode } from 'react'
+import { Camera, FileText, Gauge, Images, Paperclip, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -38,32 +11,40 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useCoarsePointer } from '@/features/documents/hooks/use-coarse-pointer'
+import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
 import { useTranslations } from '@/i18n'
 import { captureCopy } from '@/i18n/namespaces/capture'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { documentsOnlyAccept, type PhotoIntake } from '@/features/documents/lib/site-photo'
 
-/** Which input a selection came from: a camera capture is always renamed. */
 export type AttachSource = 'camera' | 'picker'
 
+export interface ComposerEffortEntry {
+  label: string
+  open: (anchor: HTMLElement) => void
+}
+
 export interface ComposerAttachProps {
-  /** The full accept-list (`FileUploadConfig.acceptedTypes`). */
   acceptedTypes: string
-  /** Whether photos are accepted here, and with which `accept`. */
   photos: PhotoIntake
   disabled: boolean
-  /** Why the paperclip is disabled, or what it does; its tooltip. */
-  title: string
+  refusal: string | null
+  personal: boolean
   onFiles: (files: File[], source: AttachSource) => void
+  effort?: ComposerEffortEntry | null
+  /** The menu entry that switches connectors for this chat; with it, a mouse gets the menu too. */
+  connectors?: ReactNode
 }
 
 export const ComposerAttach: FC<ComposerAttachProps> = ({
   acceptedTypes,
   photos,
   disabled,
-  title,
+  refusal,
+  personal,
   onFiles,
+  effort,
+  connectors,
 }) => {
   const t = useTranslations(researchCopy)
   const tCapture = useTranslations(captureCopy)
@@ -71,10 +52,17 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const libraryInputRef = useRef<HTMLInputElement>(null)
   const cameraInputRef = useRef<HTMLInputElement>(null)
+  const paperclipRef = useRef<HTMLButtonElement>(null)
+  const effortChosen = useRef(false)
+  const effortDescriptionId = useId()
+  const refusalId = useId()
+  const effortHere = effort ?? null
+  const refused = refusal !== null
+  const opensMenu = touch || effortHere !== null || Boolean(connectors)
+  const Glyph = connectors ? Plus : Paperclip
 
   const handleChange = (source: AttachSource) => (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? [])
-    // Reset first, so the same photo or file can be picked again.
     event.target.value = ''
     if (files.length > 0) onFiles(files, source)
   }
@@ -82,16 +70,18 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
   const documentsAccept = touch ? documentsOnlyAccept(acceptedTypes) : acceptedTypes
   const paperclip = (
     <Button
+      ref={paperclipRef}
       variant="ghost"
       size="icon"
       className="text-subtle size-[34px] rounded-lg"
-      disabled={disabled}
-      aria-label={t('inputArea.attachFiles')}
-      title={title}
-      onClick={touch ? undefined : () => fileInputRef.current?.click()}
+      disabled={opensMenu ? disabled : disabled || refused}
+      aria-label={connectors ? tCapture('attach.menuLabel') : t('inputArea.attachFiles')}
+      aria-describedby={effortHere ? effortDescriptionId : undefined}
+      title={refusal ?? (connectors ? tCapture('attach.menuLabel') : t('inputArea.selectFiles'))}
+      onClick={opensMenu ? undefined : () => fileInputRef.current?.click()}
       data-testid="composer-attach"
     >
-      <Paperclip className="size-4" aria-hidden="true" />
+      <Glyph className="size-4" aria-hidden="true" />
     </Button>
   )
 
@@ -134,7 +124,13 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
         </>
       )}
 
-      {touch ? (
+      {effortHere && (
+        <span id={effortDescriptionId} hidden>
+          {effortHere.label}
+        </span>
+      )}
+
+      {opensMenu ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild disabled={disabled}>
             {paperclip}
@@ -144,44 +140,56 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
             align="end"
             sideOffset={8}
             aria-label={tCapture('attach.menuLabel')}
+            aria-describedby={refused ? refusalId : undefined}
             className="w-72 max-w-[calc(100vw-2rem)]"
             data-testid="composer-attach-menu"
+            onCloseAutoFocus={(event) => {
+              if (!effortChosen.current) return
+              effortChosen.current = false
+              event.preventDefault()
+              if (paperclipRef.current) effortHere?.open(paperclipRef.current)
+            }}
           >
-            <DropdownMenuItem
-              disabled={!photos.available}
-              onSelect={() => cameraInputRef.current?.click()}
-              data-testid="composer-attach-camera"
-            >
-              <Camera aria-hidden="true" />
-              <DropdownMenuItemText
-                title={tCapture('attach.takePhoto')}
-                hint={tCapture('attach.takePhotoHint')}
-              />
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              disabled={!photos.available}
-              onSelect={() => libraryInputRef.current?.click()}
-              data-testid="composer-attach-library"
-            >
-              <Images aria-hidden="true" />
-              <DropdownMenuItemText
-                title={tCapture('attach.photoLibrary')}
-                hint={tCapture('attach.photoLibraryHint')}
-              />
-            </DropdownMenuItem>
-            {!photos.available && (
-              <p
-                className="text-muted-foreground px-2.5 pb-1.5 pt-0.5 text-xs leading-snug"
-                role="note"
-              >
-                {tCapture(
-                  photos.reason === 'vlm-unavailable'
-                    ? 'photos.unavailableVision'
-                    : 'photos.unavailableNotEnabled'
+            {touch && (
+              <>
+                <DropdownMenuItem
+                  disabled={refused || !photos.available}
+                  onSelect={() => cameraInputRef.current?.click()}
+                  data-testid="composer-attach-camera"
+                >
+                  <Camera aria-hidden="true" />
+                  <DropdownMenuItemText
+                    title={tCapture('attach.takePhoto')}
+                    hint={tCapture('attach.takePhotoHint')}
+                  />
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={refused || !photos.available}
+                  onSelect={() => libraryInputRef.current?.click()}
+                  data-testid="composer-attach-library"
+                >
+                  <Images aria-hidden="true" />
+                  <DropdownMenuItemText
+                    title={tCapture('attach.photoLibrary')}
+                    hint={tCapture('attach.photoLibraryHint')}
+                  />
+                </DropdownMenuItem>
+                {!refused && !photos.available && (
+                  <p
+                    className="text-muted-foreground px-2.5 pb-1.5 pt-0.5 text-xs leading-snug"
+                    role="note"
+                  >
+                    {tCapture(
+                      photos.reason === 'vlm-unavailable'
+                        ? 'photos.unavailableVision'
+                        : 'photos.unavailableNotEnabled'
+                    )}
+                  </p>
                 )}
-              </p>
+              </>
             )}
             <DropdownMenuItem
+              disabled={refused}
               onSelect={() => fileInputRef.current?.click()}
               data-testid="composer-attach-file"
             >
@@ -192,9 +200,41 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
               />
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <p className="text-muted-foreground px-2.5 py-1.5 text-xs leading-snug">
-              {tCapture('attach.destinationChat')}
-            </p>
+            {refused ? (
+              <p
+                id={refusalId}
+                className="text-muted-foreground px-2.5 py-1.5 text-xs leading-snug"
+                role="note"
+                data-testid="composer-attach-refusal"
+              >
+                {refusal}
+              </p>
+            ) : (
+              <p className="text-muted-foreground px-2.5 py-1.5 text-xs leading-snug">
+                {tCapture(personal ? 'attach.destinationPersonalChat' : 'attach.destinationChat')}
+              </p>
+            )}
+            {connectors && (
+              <>
+                <DropdownMenuSeparator />
+                {connectors}
+              </>
+            )}
+            {effortHere && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => {
+                    effortChosen.current = true
+                  }}
+                  aria-haspopup="dialog"
+                  data-testid="composer-attach-effort"
+                >
+                  <Gauge aria-hidden="true" />
+                  <DropdownMenuItemText title={effortHere.label} />
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (

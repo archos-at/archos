@@ -1,24 +1,3 @@
-/**
- * The cases of a `:::cases{by=…}` block, read off their cells, and the one that
- * holds for this project.
- *
- * With `by` naming a project key the RENDERER marks the case that applies, from
- * the profile, and a mark the model wrote that disagrees is overruled
- * (answer-richness guardrail 1). So each case has to be something a value can
- * be held against:
- *
- *  - a **class** („GK 4", „Gebäudeklasse 4") for `by=building_class`;
- *  - a **range** („bis 7 m", „über 7 m bis 11 m", „7–11 m", „ab 22 m") for a
- *    numeric key (`escape_level_m`, `storeys`, `gross_floor_area_m2`); a run of
- *    „bis …" rows reads as consecutive ranges, each starting where the one
- *    before it ended;
- *  - a **text** (the case's words) for `use` and `state`.
- *
- * A column is a case column only when every one of its cells parses; one that
- * does not stays a table, marked as the model wrote it. Pure, so the shaping
- * pass can settle the cases once and a component only matches a value.
- */
-
 import { parseNumber } from './quantities'
 import type { ProjectKey } from '@/lib/text/answer-directives'
 
@@ -26,39 +5,55 @@ export interface CaseRange {
   kind: 'range'
   min: number | null
   max: number | null
-  /** `>` / „über": the bound itself is outside. */
   minStrict: boolean
   maxStrict: boolean
 }
 
-export type CaseDescriptor = { kind: 'class'; value: number } | CaseRange | { kind: 'text'; value: string }
+export type CaseDescriptor = { kind: 'class'; values: number[] } | CaseRange | { kind: 'text'; value: string }
 
 export type CaseKind = CaseDescriptor['kind']
 
-/** The kind of case a key's value is held against. */
 export const caseKindFor = (key: ProjectKey): CaseKind =>
   key === 'building_class' ? 'class' : key === 'use' || key === 'state' ? 'text' : 'range'
 
-const CLASS = /(?:\bgk|geb(?:ä|ae)udeklasse)\s*([1-5])\b/i
+const CLASS_PREFIX = String.raw`(?:\bgk|geb(?:ä|ae)udeklassen?)`
+const CLASS = new RegExp(String.raw`(?:\b(bis|ab)\s+)?${CLASS_PREFIX}\s*([1-5])\b`, 'i')
+const NEXT_CLASS = new RegExp(
+  String.raw`^\s*(–|-|bis\b|to\b|und\b|and\b|oder\b|or\b|,|/|&|\+)\s*(?:${CLASS_PREFIX}\s*([1-5])\b|([1-5])\b(?![.,]?\d|\s*(?!(?:und|oder|bis|and|or|to)\b)\p{L}))`,
+  'iu'
+)
+const SPANS = /^(–|-|bis|to)$/i
 
-export function parseCaseClass(text: string): number | null {
-  const match = CLASS.exec(text)
-  return match ? Number(match[1]) : null
+const classesFrom = (from: number, to: number): number[] => Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index)
+
+export function parseCaseClasses(text: string): number[] | null {
+  const first = CLASS.exec(text)
+  if (!first) return null
+  let last = Number(first[2])
+  const bound = first[1]?.toLowerCase()
+  const values = bound === 'bis' ? classesFrom(1, last) : bound === 'ab' ? classesFrom(last, 5) : [last]
+  let rest = text.slice(first.index + first[0].length)
+  for (let next = NEXT_CLASS.exec(rest); next; next = NEXT_CLASS.exec(rest)) {
+    const value = Number(next[2] ?? next[3])
+    values.push(...(SPANS.test(next[1]) ? classesFrom(last + 1, value) : [value]))
+    last = value
+    rest = rest.slice(next[0].length)
+  }
+  return [...new Set(values)]
 }
 
 const NUMBER = String.raw`\d[\d.,]*`
-const BELOW = String.raw`bis|≤|<=|<|max\.?|maximal|höchstens|up to|under`
-const ABOVE = String.raw`über|mehr als|>=|≥|>|ab|mind\.?|mindestens|over|above|from`
-/** „über 7 m bis 11 m", „> 7 bis ≤ 11 m", „7–11 m", „7 bis 11 m". */
+const BELOW = String.raw`(?:nicht|not|no)\s+(?:mehr als|more than|über|over|above)|bis|≤|<=|<|max\.?|maximal|höchstens|up to|under`
+const ABOVE = String.raw`(?:nicht|not|no)\s+(?:weniger als|less than|unter|under)|über|mehr als|>=|≥|>|ab|mind\.?|mindestens|over|above|from`
 const BETWEEN = new RegExp(
   String.raw`(?:(${ABOVE})\s*)?(${NUMBER})\s*[^\d\s–-]{0,3}\s*(?:–|-|bis|to)\s*(?:(≤|<=|<)\s*)?(${NUMBER})`,
   'i'
 )
-const ONE = new RegExp(String.raw`(${BELOW}|${ABOVE})\s*(${NUMBER})`, 'i')
+const BOUND = new RegExp(String.raw`(${BELOW}|${ABOVE})\s*(${NUMBER})`, 'gi')
+const IS_BELOW = new RegExp(`^(?:${BELOW})$`, 'i')
 
 const isStrictAbove = (word: string | undefined): boolean => /^(über|mehr als|>|over|above)$/i.test(word ?? '')
 
-/** One cell's range, or null for a cell that states none. */
 export function parseCaseRange(text: string): CaseRange | null {
   const between = BETWEEN.exec(text)
   if (between) {
@@ -68,18 +63,25 @@ export function parseCaseRange(text: string): CaseRange | null {
       return { kind: 'range', min, max, minStrict: isStrictAbove(between[1]), maxStrict: between[3] === '<' }
     }
   }
-  const one = ONE.exec(text)
-  if (!one) return null
-  const value = parseNumber(one[2])
-  if (value === null) return null
-  const word = one[1].toLowerCase()
-  if (new RegExp(`^(?:${BELOW})$`, 'i').test(word)) {
-    return { kind: 'range', min: null, max: value, minStrict: false, maxStrict: word === '<' || word === 'under' }
+  const range: CaseRange = { kind: 'range', min: null, max: null, minStrict: false, maxStrict: false }
+  for (const [, written, number] of text.matchAll(BOUND)) {
+    const value = parseNumber(number)
+    if (value === null) return null
+    const word = written.toLowerCase()
+    if (IS_BELOW.test(word)) {
+      if (range.max !== null) continue
+      range.max = value
+      range.maxStrict = word === '<' || word === 'under'
+    } else {
+      if (range.min !== null) continue
+      range.min = value
+      range.minStrict = isStrictAbove(word)
+    }
   }
-  return { kind: 'range', min: value, max: null, minStrict: isStrictAbove(word), maxStrict: false }
+  if (range.min === null && range.max === null) return null
+  return range.min !== null && range.max !== null && range.min >= range.max ? null : range
 }
 
-/** A run of „bis …" rows: each case starts where the one before it ended. */
 function chainRanges(ranges: CaseRange[]): CaseRange[] {
   return ranges.map((range, index) => {
     const before = ranges[index - 1]
@@ -89,12 +91,11 @@ function chainRanges(ranges: CaseRange[]): CaseRange[] {
   })
 }
 
-/** Every cell of one column as a case of `kind`, or null when one of them is not. */
 export function parseCases(kind: CaseKind, texts: readonly string[]): CaseDescriptor[] | null {
   if (texts.length < 2) return null
   if (kind === 'class') {
-    const values = texts.map(parseCaseClass)
-    return values.every((value) => value !== null) ? values.map((value) => ({ kind: 'class', value: value as number })) : null
+    const classes = texts.map(parseCaseClasses)
+    return classes.every((values) => values !== null) ? classes.map((values) => ({ kind: 'class', values: values as number[] })) : null
   }
   if (kind === 'range') {
     const ranges = texts.map(parseCaseRange)
@@ -110,13 +111,9 @@ const inRange = (range: CaseRange, value: number): boolean =>
 
 const fold = (text: string) => text.toLocaleLowerCase('de').replace(/\s+/g, ' ').trim()
 
-/**
- * The first case the project's value falls in, or -1. `number` is the numeric
- * value (a class's number, a figure), `text` what the profile shows.
- */
 export function matchCase(cases: readonly CaseDescriptor[], value: { number: number | null; text: string | null }): number {
   return cases.findIndex((entry) => {
-    if (entry.kind === 'class') return value.number === entry.value
+    if (entry.kind === 'class') return value.number !== null && entry.values.includes(value.number)
     if (entry.kind === 'range') return value.number !== null && inRange(entry, value.number)
     if (!value.text) return false
     const have = fold(value.text)
@@ -125,12 +122,7 @@ export function matchCase(cases: readonly CaseDescriptor[], value: { number: num
   })
 }
 
-// ---------------------------------------------------------------------------
-// The threshold ruler
-// ---------------------------------------------------------------------------
-
 export interface RulerTick {
-  /** Where the tick sits, 0–100 along the scale. */
   at: number
   value: number
 }
@@ -139,24 +131,16 @@ export interface RulerSegment {
   from: number
   to: number
   label: string
-  /** The segment the project's value is in. */
   holds: boolean
 }
 
 export interface Ruler {
   ticks: RulerTick[]
   segments: RulerSegment[]
-  /** The pin, 0–100. */
   pin: number
-  /** The nearest threshold above the value and the case it opens, else the one below. */
   nearest: { delta: number; direction: 'below' | 'above'; label: string } | null
 }
 
-/**
- * The scale a set of consecutive ranges draws: a tick at every threshold, a
- * segment per case, and a pin at the project's value. Null when the ranges
- * are not a scale (fewer than two thresholds).
- */
 export function rulerOf(cases: readonly CaseDescriptor[], labels: readonly string[], value: number): Ruler | null {
   const ranges = cases.filter((entry): entry is CaseRange => entry.kind === 'range')
   if (ranges.length !== cases.length || ranges.length < 2) return null

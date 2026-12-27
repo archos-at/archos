@@ -4,24 +4,12 @@ import { baseStackConfig } from "./src/test-support/stack-config";
 import { readFileSync } from "node:fs";
 import { objectName } from "./src/names";
 
-/** The program's project (Pulumi.yaml), the prefix of every stack key. */
 const PROJECT = /^name:\s*(\S+)/m.exec(readFileSync(new URL("./Pulumi.yaml", import.meta.url), "utf8"))![1];
 const key = (name: string) => `${PROJECT}:${name}`;
-/** The app namespace, the Gateway and the app's S3 identity, by the names this project gives them (src/names.ts). */
 const appNs = () => objectName("namespace", PROJECT);
 const gatewayName = () => objectName("gateway", PROJECT);
 
-/**
- * The website's CMS (ADR-0155), the whole program built once with it on. Each
- * assertion is a string that plans clean and is wrong only on a cluster: a
- * listener whose routes the Gateway refuses from another namespace, a CMS that
- * cannot verify its database's certificate, a bucket outside its S3 identity, a
- * NetworkPolicy that times the website out, a read-only root the server cannot
- * start on. The off side is the last block.
- */
-
 const HOST = "cms.dev.example.test";
-/** The platform Connect application the CMS host is gated by, as on every stack that runs it. */
 const GATE = {
   [key("otelOidcIssuer")]: "https://grid.authkit.app",
   [key("otelOidcClientId")]: "client_otel",
@@ -114,14 +102,12 @@ describe("the CMS, switched on", () => {
     expect(policy.spec.oidc.forwardAccessToken).toBe(true);
     expect(policy.spec.authorization.defaultAction).toBe("Deny");
     expect(policy.spec.authorization.rules.map((r: { principal: { jwt: { scopes: string[] } } }) => r.principal.jwt.scopes)).toEqual([["platform:organizations:view"]]);
-    // The Secret sits beside the policy: a SecurityPolicy reads Secrets of its own namespace only.
     expect(find("kubernetes:core/v1:Secret", "cms-oidc").metadata.namespace).toBe("cms");
 
     const media = find("kubernetes:gateway.networking.k8s.io/v1:HTTPRoute", "cms-media-route");
     expect(media.metadata).toMatchObject({ name: "cms-media", namespace: "cms" });
     expect(media.spec.hostnames).toEqual([HOST]);
     expect(media.spec.rules).toEqual([{ matches: [{ path: { type: "PathPrefix", value: "/api/media/file/" } }], backendRefs: [{ name: "cms", port: 3000 }] }]);
-    // The CMS signs a person in from the gate's token, against the gate's issuer.
     expect(envOf(podOf("kubernetes:apps/v1:Deployment", "cms").containers[0]).CMS_EDGE_OIDC_ISSUER).toBe("https://grid.authkit.app");
   });
 
@@ -132,7 +118,6 @@ describe("the CMS, switched on", () => {
     expect(container.imagePullPolicy).toBe("IfNotPresent");
     expect(pod.securityContext).toMatchObject({ runAsNonRoot: true, runAsUser: 1001 });
     expect(container.securityContext).toMatchObject({ readOnlyRootFilesystem: true, allowPrivilegeEscalation: false });
-    // Next's cache and /tmp are the only writable paths, and the server's probe touches no database.
     expect(container.volumeMounts?.map((m) => m.mountPath).sort()).toEqual(["/app/.next/cache", "/etc/cms-pg-ca", "/tmp"]);
     expect(container.startupProbe?.httpGet).toEqual({ path: "/healthz", port: 3000 });
     const env = envOf(container);
@@ -145,8 +130,8 @@ describe("the CMS, switched on", () => {
       WEBSITE_REVALIDATE_URL: `http://web.${appNs()}.svc.cluster.local:4321/api/cms/revalidate`,
       WEBSITE_PUBLIC_URL: "https://dev.example.test",
     });
+    expect(env).not.toHaveProperty("CMS_WRITE_AT");
     const deployment = find("kubernetes:apps/v1:Deployment", "cms").spec;
-    // The policy pack: a declared singleton may Recreate, but still soaks and states its grace period.
     expect(deployment.strategy).toEqual({ type: "Recreate" });
     expect(deployment.replicas).toBe(1);
     expect(deployment.minReadySeconds).toBeGreaterThan(0);
@@ -170,6 +155,24 @@ describe("the CMS, switched on", () => {
     expect(cluster.spec.bootstrap.initdb).toMatchObject({ database: "cms", owner: "cms" });
   });
 
+  it("lets the metrics agent scrape the CMS database, which its namespace otherwise keeps out", () => {
+    expect(find("kubernetes:networking.k8s.io/v1:NetworkPolicy", "cms-allow-agent-to-postgres-metrics").spec).toEqual({
+      podSelector: { matchLabels: { "cnpg.io/cluster": "cms-pg" } },
+      policyTypes: ["Ingress"],
+      ingress: [
+        {
+          from: [
+            {
+              namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": "grid" } },
+              podSelector: { matchLabels: { "app.kubernetes.io/name": "otel-agent" } },
+            },
+          ],
+          ports: [{ protocol: "TCP", port: 9187 }],
+        },
+      ],
+    });
+  });
+
   it("lets the website, the edge and the CMS reach exactly what each needs", () => {
     const policy = (name: string) => find("kubernetes:networking.k8s.io/v1:NetworkPolicy", name).spec;
     expect(policy("cms-allow-website-to-cms").ingress[0].from[0].podSelector.matchLabels).toEqual({ "app.kubernetes.io/name": "web" });
@@ -189,18 +192,39 @@ describe("the CMS, switched on", () => {
     expect(env.CMS_REVALIDATE_TOKEN).toEqual({ secretKeyRef: { name: "web-cms", key: "CMS_REVALIDATE_TOKEN" } });
   });
 
+  it("restarts the CMS and the website's pods when a key they share is changed", async () => {
+    const checksum = (name: string) =>
+      new Promise<string>((resolve) =>
+        pulumi.output(find("kubernetes:apps/v1:Deployment", name).spec.template.metadata.annotations).apply((a: Record<string, string>) =>
+          resolve(Object.values(a ?? {})[0]),
+        ),
+      );
+    const before = [await checksum("cms"), await checksum("web")];
+    const settings = {
+      [key("cmsEnabled")]: "true",
+      [key("imageRegistry")]: "registry.example.test/owner",
+      [key("imageTag")]: "sha-0123456789abcdef0123456789abcdef01234567",
+      [key("registryUsername")]: "deploy-bot",
+      [key("registryPassword")]: "placeholder-secret-value", // pragma: allowlist secret
+    };
+    await build({ ...settings, [key("cmsWebsiteApiKey")]: "a-rotated-website-key-of-forty-characters" }); // pragma: allowlist secret
+    expect(await checksum("cms")).not.toBe(before[0]);
+    expect(await checksum("web")).not.toBe(before[1]);
+    await build(settings);
+  }, 120_000);
+
   it("pulls its private image with a pull Secret of its own namespace, as the app's pods do", () => {
-    // The 2026-11-05 first deploy: no Secret in `cms`, so GHCR answered 401 and the
-    // pod sat in ImagePullBackOff until the apply timed out.
     const secret = find("kubernetes:core/v1:Secret", "cms-registry-pull");
     expect(secret.metadata.namespace).toBe("cms");
     expect(secret.type).toBe("kubernetes.io/dockerconfigjson");
     const pod = podOf("kubernetes:apps/v1:Deployment", "cms") as PodSpec & { imagePullSecrets?: Array<{ name: string }> };
+    // 2026-11-05 first deploy: no pull Secret in `cms`, GHCR answered 401 and the pod sat in ImagePullBackOff.
     expect(pod.imagePullSecrets).toEqual([{ name: secret.metadata.name }]);
   });
 
   it("runs no config Job: the CMS migrates and provisions itself on start", () => {
-    expect(RESOURCES.some((r) => r.type === "kubernetes:batch/v1:Job" && r.name.startsWith("cms-"))).toBe(false);
+    const configJobs = RESOURCES.filter((r) => r.type === "kubernetes:batch/v1:Job" && r.name.startsWith("cms-"));
+    expect(configJobs.map((r) => r.name), "only its database's volume move").toEqual(["cms-pg-volume-move"]);
   });
 
   it("scopes the cms S3 identity to its bucket and keeps the bucket from the app's identity", () => {
@@ -220,6 +244,16 @@ describe("the CMS, with its image set by hand", () => {
 
   it("runs that image", () => {
     expect(podOf("kubernetes:apps/v1:Deployment", "cms").containers[0].image).toBe("registry.example.test/owner/cms:sha-feedfeedfeedfeedfeedfeedfeedfeedfeedfeed");
+  });
+});
+
+describe("a CMS that only proves changes", () => {
+  beforeAll(async () => {
+    await build({ [key("cmsEnabled")]: "true", [key("cmsWriteAt")]: "https://cms.example.test" });
+  }, 120_000);
+
+  it("names the one the posts are written in", () => {
+    expect(envOf(podOf("kubernetes:apps/v1:Deployment", "cms").containers[0])).toMatchObject({ CMS_WRITE_AT: "https://cms.example.test" });
   });
 });
 

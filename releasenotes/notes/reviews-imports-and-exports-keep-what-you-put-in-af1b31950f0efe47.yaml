@@ -1,0 +1,24 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    Guests of a review now see the photos on the annotations they see, and can add photos themselves. Until now they
+    saw a broken picture, and adding one failed.
+  - >
+    A review no longer offers to remind a guest. The reminder said it was sent, but guests have no inbox and never got
+    it.
+  - >
+    An annotation carried over to a new revision keeps its title and stays marked as done, and whoever it waits on is
+    asked in the inbox. A finding you set aside no longer keeps asking there.
+  - >
+    When you take an annotation back from ARCHOS while its work is just starting, the work now stops.
+  - >
+    A BCF import now tells you everything it shortened or left out, such as comments, views and colours. A topic
+    rejected in a later BCF file closes its annotation instead of failing.
+  - >
+    The parts of a stair, a curtain wall or a roof in an IFC model now count for their storey, in filters, sums and the
+    model check. This holds for models you upload from now on.
+  - >
+    Answers exported to Word or PDF keep points nested under their point and no longer show asterisks or tags in
+    headings and tables. They carry today's date also shortly after midnight, and an English export has no German labels.

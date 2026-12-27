@@ -1,26 +1,17 @@
 import type { en } from '../en'
 
-/**
- * Was ein Upload gebracht hat, und alle Uploads eines Projekts (ADR-0086).
- *
- * Die Statuswörter („Zitierbar", „Wird gelesen", „Zurückgehalten",
- * „Fehlgeschlagen", „Abgelegt") stehen NICHT hier: Die Übersicht liest sie aus
- * `files.status.*`, damit eine Zahl und das Badge daneben einen Zustand nicht
- * zweimal verschieden benennen.
- */
 export const uploadBatches: typeof en.uploadBatches = {
   summary: {
     title: 'Was angekommen ist',
     loading: 'Übersicht wird geladen…',
-    // Wohin der Upload ging, wenn sich der Projektname nicht lesen lässt.
     place: {
       project: 'Projekt',
-      office_shelf: 'Büroablage',
+      office_shelf: 'Bürobibliothek',
       session: 'Chat',
     },
     open: {
       project: 'Dateien öffnen',
-      office_shelf: 'Büroablage öffnen',
+      office_shelf: 'Bürobibliothek öffnen',
       session: 'Chat öffnen',
     },
     state: {
@@ -43,8 +34,6 @@ export const uploadBatches: typeof en.uploadBatches = {
     },
     excluded: {
       title: 'Nicht hochgeladen',
-      // Von der Namensprüfung gestoppt: im Browser (die Datei verließ den
-      // Rechner nie), beim Server oder im E-Mail-Import (gespeichert wurde nichts).
       description:
         'Die Namensprüfung hat diese Dateien nicht hochgeladen, gespeichert wurde nichts davon. Ihr Büro stuft diese Begriffe in Datei- und Ordnernamen als sensibel ein.',
       listLabel: 'Nicht hochgeladene Dateien nach Begriff',
@@ -53,13 +42,13 @@ export const uploadBatches: typeof en.uploadBatches = {
       title: 'Dateien',
       root: {
         project: 'Projektordner',
-        office_shelf: 'Büroablage',
+        office_shelf: 'Bürobibliothek',
         session: 'Chat',
       },
       empty: 'Keine Datei dieses Uploads ist bei {productName} angekommen.',
       pages: '{count, plural, one {# Seite} other {# Seiten}}',
-      openInFiles: 'In Dateien öffnen',
-      openInOfficeShelf: 'In der Büroablage öffnen',
+      openInFiles: 'In der Ablage öffnen',
+      openInOfficeShelf: 'In der Bürobibliothek öffnen',
       changedHint: 'Neue Fassung eines Dokuments, das schon hier lag. Die bisherige bleibt unter „Fassungen und Freigabe“ lesbar.',
       protectedHint: 'Liegt in einem Ordner mit eigenem Zugriff. Wer ihn öffnen und ändern darf, zeigt das Schloss am Ordner.',
       requestRelease: 'Prüfung anfragen',
@@ -67,9 +56,6 @@ export const uploadBatches: typeof en.uploadBatches = {
       releaseRequestedToast: 'Die Personen, die „{name}“ prüfen und zulassen dürfen, sind benachrichtigt.',
       releaseRequestNobody: 'Außer Ihnen darf niemand „{name}“ prüfen. Sie finden die Datei unter Organisation → Quarantäne.',
       releaseRequestError: 'Die Anfrage konnte nicht gesendet werden. Bitte versuchen Sie es erneut.',
-      // Wer über eine zurückgehaltene Datei entscheiden darf, lässt sie dort zu,
-      // wo er von ihr erfährt (ADR-0086): eine Prüfung irrt, eine Auftragsnummer
-      // sieht aus wie eine Kartennummer.
       allowAnyway: 'Trotzdem zulassen',
       viewFinding: 'Fundstelle ansehen',
       allowAnywayTitle: '„{name}“ trotzdem zulassen?',

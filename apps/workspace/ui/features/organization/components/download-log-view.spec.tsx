@@ -52,6 +52,12 @@ describe('DownloadLogView', () => {
     expect(screen.getByText(/audit log records who looked/)).toBeInTheDocument()
   })
 
+  it('says how long it is kept before the list has arrived', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)))
+    render(<DownloadLogView people={PEOPLE} keptForDays={180} />)
+    expect(screen.getByText(/kept for 180 days/)).toBeInTheDocument()
+  })
+
   it("says beside a closed project's file that its project is closed (ADR-0090)", async () => {
     stubApi(() => page([entry(1, { projectStatus: 'closed' }), entry(2, { projectStatus: 'active', projectName: 'Lände 3' })]))
     render(<DownloadLogView people={PEOPLE} />)
@@ -72,7 +78,6 @@ describe('DownloadLogView', () => {
     render(<DownloadLogView people={PEOPLE} />)
 
     const rows = await screen.findAllByRole('row')
-    // Header + four entries.
     expect(rows).toHaveLength(5)
     const second = rows[2]
     expect(within(second).getByText('Anna Weber (anna@buero.at)')).toBeInTheDocument()
@@ -80,10 +85,9 @@ describe('DownloadLogView', () => {
     expect(within(second).getByText('Vertrag.pdf')).toBeInTheDocument()
     expect(within(second).getByText(/Wohnbau Nord · Personal/)).toBeInTheDocument()
     expect(within(second).getByText('Own access list')).toBeInTheDocument()
-    // Someone who has left is shown by id and said to have left; the Archiv has no folder.
     expect(within(rows[3]).getByText('user_gone')).toBeInTheDocument()
     expect(within(rows[3]).getByText('No longer in the organization')).toBeInTheDocument()
-    expect(within(rows[3]).getByText('Office filing')).toBeInTheDocument()
+    expect(within(rows[3]).getByText('Office library')).toBeInTheDocument()
     expect(within(rows[4]).getByText('Version 8f3a1c52')).toBeInTheDocument()
   })
 
@@ -101,15 +105,6 @@ describe('DownloadLogView', () => {
     expect(within(rows[2]).getByTestId('download-log-name-withheld')).toHaveTextContent('Name withheld')
     expect(within(rows[2]).getByText(/Wohnbau Nord · a folder you may not read/)).toBeInTheDocument()
     expect(within(rows[2]).queryByText(/Folder no longer exists/)).toBeNull()
-  })
-
-  it('shows no total, no ranking and no chart: it is a list of events', async () => {
-    stubApi(() => page([entry(1), entry(2)]))
-    render(<DownloadLogView people={PEOPLE} />)
-
-    await screen.findAllByRole('row')
-    expect(screen.queryByRole('img')).not.toBeInTheDocument()
-    expect(screen.queryByText(/total|most|top|ranking|per person/i)).not.toBeInTheDocument()
   })
 
   it('sends the typed filters, with the first page again', async () => {

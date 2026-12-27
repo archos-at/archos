@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    An agent can now replace the file of a draft that is not text, such as a
+    PDF or a drawing, with a new file of the same kind, as you can in the
+    version panel. The ARCHOS agent in your chat asks you first on a card.

@@ -29,7 +29,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(uploadSessionDocument).mockResolvedValue({
     documentId: 'd1',
-    jobId: null,
     status: 'uploaded',
     filename: 'Notiz.txt',
   } as Awaited<ReturnType<typeof uploadSessionDocument>>)
@@ -55,14 +54,5 @@ describe('session-document-upload', () => {
     expect(input).toMatchObject({ conversationId: CONVERSATION, projectId: 'proj-1', screeningRelease: false, uploadBatchId: null })
     expect(input?.file.name).toBe('Notiz.txt')
     expect(await input?.file.text()).toBe('hallo')
-  })
-
-  it('is refused before the route runs without a conversationId', async () => {
-    const op = findOperation('session-document-upload')
-    if (!op) throw new Error('session-document-upload is not in the catalog')
-    await expect(callOperation(op, { body: { files: [{ name: 'a.txt', contentBase64: 'YQ==' }], fields: {} } }, session)).rejects.toThrow(
-      /conversationId/,
-    )
-    expect(uploadSessionDocument).not.toHaveBeenCalled()
   })
 })

@@ -1,5 +1,5 @@
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { NotFoundError } from '@/lib/api/errors'
+import { NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 import { findProjectTenancy } from '@/lib/projects/repository'
 import {
   isProjectClosed,
@@ -7,107 +7,58 @@ import {
   openToOrganizationWhenClosed,
   projectClosedError,
 } from '@/lib/projects/project-status'
-import { hasPermission, ORG_PERMISSIONS } from './permissions'
+import { hasPermission, ORG_PERMISSIONS, PROJECT_PERMISSIONS, type ProjectPermission } from './permissions'
 import { effectiveResourcePermissions } from './resource-check'
 
-export type ProjectPermission =
-  | 'project:view'
-  | 'project:edit'
-  | 'project:manage'
-  | 'project:chat'
-  | 'project:documents:write'
-  | 'project:documents:generate'
-  | 'project:memory:write'
-  | 'project:members:manage'
-  | 'project:skills:manage'
+export type { ProjectPermission }
 
-/**
- * The DERIVED capability ladder — what this caller can do in the project, not
- * which role slug WorkOS assigned them.
- *
- * Deliberately narrower than the catalog's set of assignable project roles
- * (`ProjectMemberRole` in `lib/projects/members-service.ts`). `project-contributor`
- * is a real, assignable role, but it maps onto the same rung as
- * `project-viewer` everywhere the ladder is consumed — both read, neither
- * writes — so the ladder does not tell them apart. Chat access is checked as
- * the `project:chat` permission where it matters, which is the honest place for
- * it; see {@link requireProjectAccess}.
- */
 export type ProjectRole = 'project-viewer' | 'project-editor' | 'project-admin'
 
-/** Holding any one of these makes a project member an editor. */
 const PROJECT_WRITE_PERMISSIONS: readonly ProjectPermission[] = ['project:edit', 'project:documents:write', 'project:memory:write']
 
 
-/** What {@link requireProjectAccess} grants: the derived role, and how the project's status shaped it. */
 export interface ProjectAccess {
   role: ProjectRole
-  /** The project is closed (ADR-0090): read-only, whatever the role. */
   closed: boolean
-  /**
-   * What the caller asked for was granted only because the project is closed
-   * (ADR-0090): they hold none of the requested permissions themselves and are
-   * not an organization admin. Such a caller steers no run but their own and
-   * signs no project on a job request.
-   *
-   * It answers for the permission ASKED, not for membership: a Project Viewer
-   * (`project:view` only) asking to chat in a closed project gets `true`, since
-   * the chat is the closure's, while asking to view gets `false`. Folder
-   * clearance asks the other question, whether the caller holds any grant on
-   * the project at all (`clearanceOf` in `./folder-access`): that viewer keeps
-   * their folder roles, and only someone with no grant clears what a member
-   * with no role clears.
-   */
   readsBecauseClosed: boolean
 }
 
-/**
- * Authorize a session against a project and derive its effective role.
- *
- * What the caller holds on the project is one WorkOS call
- * (`effectiveResourcePermissions` in `./resource-check`, with its short-TTL
- * cache and timing). See that module for the caching tradeoff.
- *
- * Denials throw {@link NotFoundError} (message "Not found") so responses
- * never confirm the existence of projects the caller may not see.
- */
+async function projectPermissions(session: AuthorizedSession, projectId: string, strict: boolean): Promise<ReadonlySet<string>> {
+  const resource = {
+    organizationMembershipId: session.organizationMembershipId,
+    organizationId: session.organizationId,
+    resourceExternalId: projectId,
+    resourceTypeSlug: 'project',
+  } as const
+  try {
+    return await effectiveResourcePermissions(resource, { strict })
+  } catch (error) {
+    console.error(`[authz] the permissions on project ${projectId} could not be read:`, error)
+    throw new ServiceUnavailableError('Your access to this project could not be checked just now. Try again shortly.')
+  }
+}
+
+/** Everything the person may do on an open project of their office; nothing on one that is not theirs. */
+export async function permissionsOnProject(session: AuthorizedSession, projectId: string): Promise<ReadonlySet<string>> {
+  const project = await findProjectTenancy(projectId)
+  if (!project || project.organizationId !== session.organizationId || project.deletedAt || isProjectClosed(project)) return new Set()
+  if (hasPermission(session, ORG_PERMISSIONS.projectsAdminister)) return new Set(Object.values(PROJECT_PERMISSIONS))
+  return projectPermissions(session, projectId, false)
+}
+
 export async function requireProjectAccess(
   session: AuthorizedSession,
   projectId: string,
-  /**
-   * The permission to require, or an ANY-OF list — holding any ONE of them is
-   * enough. Order carries no meaning; the derived role is read from the
-   * permissions the caller actually holds, not from the list's first entry.
-   *
-   * The list form exists for the ADR-0038 split of the old `project:edit`
-   * umbrella into `project:documents:write` / `project:memory:write`. The
-   * built-in editor and admin roles hold both the narrow permission and the
-   * umbrella, but a CUSTOM role provisioned before the split may hold only
-   * `project:edit` — passing `['project:documents:write', 'project:edit']` keeps
-   * that grant working while new roles can be given just the narrow one.
-   */
   permission: ProjectPermission | readonly ProjectPermission[] = 'project:view',
   options: {
     includeDeleted?: boolean
-    /**
-     * Ask the permission as if the project were active. Only with
-     * `project:manage`, and only for what its holder may still do to a closed
-     * project as a whole: reopen it, delete or restore it (the GDPR path),
-     * restore from its Papierkorb or erase from its record before the purge
-     * runs, and see those controls. Never to read, and never for a write into
-     * its files, folders, profile or memory.
-     */
     evenWhenClosed?: boolean
+    unavailableWhenUnread?: boolean
   } = {}
 ): Promise<ProjectAccess> {
   const requested: readonly ProjectPermission[] = Array.isArray(permission)
     ? permission
     : [permission as ProjectPermission]
-  // Verify the project belongs to the current org (and is not soft-deleted,
-  // unless the caller explicitly needs deleted projects, e.g. restore).
-  // This tenancy check runs for EVERYONE — the org-admin bypass below only
-  // skips the per-project FGA checks. Bypassing it for admins let an org-A
-  // admin act on an org-B project by id (routes query by id downstream).
   const project = await findProjectTenancy(projectId)
 
   if (
@@ -118,59 +69,27 @@ export async function requireProjectAccess(
     throw new NotFoundError()
   }
 
-  // A closed project is read-only (ADR-0090). Decided BEFORE the org-admin
-  // bypass below, or an admin would keep writing into it. A request whose every
-  // permission is a write is refused outright, with a reason the UI can name;
-  // an any-of list keeps only what a closed project still allows.
   const closed = isProjectClosed(project)
   const readOnly = closed && !options.evenWhenClosed
   const accepted = readOnly ? keptWhenClosed(requested) : requested
   if (accepted.length === 0) throw projectClosedError()
 
-  // The org-wide project bypass (but never the tenancy check above).
-  //
-  // Gated on the PERMISSION `org:projects:administer`, not on the role slug
-  // `admin`. Keying it on the name was the single place the "permission-driven,
-  // never role-name driven" contract broke: a custom role holding every `org:*`
-  // permission reached no project at all, while any role that merely happened to
-  // be named `admin` administered every project in the tenant while holding
-  // nothing. The token's claim answers it (`hasPermission`).
-  //
-  // Surfaced as the named `org-admin-bypass` rule when routed through
-  // `./decide`, so the bypass is visible in a decision rather than implicit.
   if (hasPermission(session, ORG_PERMISSIONS.projectsAdminister)) {
     return { role: 'project-admin', closed, readsBecauseClosed: false }
   }
 
-  // Everything the caller holds on this project, in one WorkOS call: the
-  // requested permissions gate access, `project:manage` and `project:edit` only
-  // refine the derived role.
-  const effective = await effectiveResourcePermissions({
-    organizationMembershipId: session.organizationMembershipId,
-    organizationId: session.organizationId,
-    resourceExternalId: projectId,
-    resourceTypeSlug: 'project',
-  })
+  const effective = await projectPermissions(session, projectId, options.unavailableWhenUnread ?? false)
 
-  // Any-of: holding the narrow permission OR the legacy umbrella is enough.
   if (!accepted.some((permission) => effective.has(permission))) {
-    // Every member of the organization reads a closed project and may chat
-    // about it (ADR-0090), as a viewer who clears no restricted folder.
     if (readOnly && openToOrganizationWhenClosed(accepted)) {
       return { role: 'project-viewer', closed, readsBecauseClosed: true }
     }
     throw new NotFoundError()
   }
 
-  // The derived role reads what the caller holds, not what they asked for.
   const asMember = (role: ProjectRole): ProjectAccess => ({ role, closed, readsBecauseClosed: false })
   if (effective.has('project:manage')) return asMember('project-admin')
 
-  // The editor rung is "holds a WRITE permission", not "holds `project:edit`".
-  // After the ADR-0038 split the umbrella is one of three ways to write, and a
-  // role built the way the catalog now recommends holds only the narrow ones —
-  // reading such a caller as a viewer would make them a mere reader on every
-  // shared thread in a project whose corpus they can change.
   if (PROJECT_WRITE_PERMISSIONS.some((permission) => effective.has(permission))) {
     return asMember('project-editor')
   }

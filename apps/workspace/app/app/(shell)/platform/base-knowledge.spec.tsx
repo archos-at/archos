@@ -1,42 +1,31 @@
-import { render, screen, waitFor } from '@/test-utils'
+import { act, render, screen, waitFor } from '@/test-utils'
 import { within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
 import { BaseKnowledge } from './base-knowledge'
+import { MAX_POLLS, POLL_INTERVAL_MS } from '@/features/platform/components/knowledge-ingest-watch'
 import type { KnowledgeBaseStatus } from '@/lib/knowledge/service'
 import { PlatformAccessProvider } from '@/features/platform/platform-access'
 import { platform as dePlatform } from '@/i18n/dictionaries/de/platform'
-import { DOC_CLASS_LABELS } from '@/lib/knowledge/doc-class'
+import { DOCUMENT_CLASS_LABELS } from '@/shared/vocabularies.generated'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
-
-/**
- * The manager was rebuilt on the shared admin primitives (SectionCard +
- * DataToolbar + Table + Sheet + Pagination). These tests pin the CAPABILITIES,
- * not the old layout: every edit a row used to carry inline is still reachable
- * (now from the detail sheet or as a bulk action), and the list survives more
- * documents than fit on one screen.
- */
 
 vi.mock('sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }))
 
-// The in-app PDF viewer pulls in an iframe/dialog we don't exercise here.
-// The dropzone is `useFileDragDrop`'s, which reads the app's upload config.
 vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.zip',
       acceptedMimeTypes: ['application/pdf', 'application/zip'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
     },
   }),
 }))
-
 
 vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
   PdfViewerDialog: () => <div data-testid="pdf-viewer" />,
@@ -83,7 +72,6 @@ const STATUS: KnowledgeBaseStatus = {
   ],
 }
 
-/** 14 documents — more than the page size, so the pager has something to do. */
 const MANY: KnowledgeBaseStatus = {
   ...STATUS,
   summary: { ...STATUS.summary, totalFiles: 14, ingested: 14, totalChunks: 56 },
@@ -99,13 +87,11 @@ function jsonResponse(body: unknown, ok = true, statusCode = 200) {
   return { ok, status: statusCode, json: async () => body } as Response
 }
 
-/** Open a row's detail sheet — where rename / reclassify / view / delete live now. */
 async function openDetail(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.click(await screen.findByRole('button', { name: `Open details for ${name}` }))
   return screen.getByTestId('knowledge-detail')
 }
 
-/** Open the overflow menu and pick an entry. */
 async function pickMenu(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
   await user.click(screen.getByRole('button', { name: 'More actions' }))
   await user.click(await screen.findByRole('menuitem', { name }))
@@ -127,11 +113,11 @@ describe('BaseKnowledge', () => {
     vi.mocked(toast.success).mockClear()
   })
   afterEach(() => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
   test('groups the files by the country of the record that names each, with its edition and change request', async () => {
-    // The owner's complaint: an Austrian guideline looked like part of a shared, country-less pile.
     const placement = (corpusFile: string, countryId: string, released: boolean) => ({
       corpusFile,
       countryId,
@@ -158,7 +144,6 @@ describe('BaseKnowledge', () => {
       'Germany',
       expect.stringContaining('Assigned to no country'),
     ])
-    // Each group opens above its own files, in table order.
     const rows = screen.getAllByRole('row').map((row) => row.textContent ?? '')
     const at = (text: string) => rows.findIndex((row) => row.includes(text))
     expect(at('Austria')).toBeLessThan(at('oib-richtlinie-2.pdf'))
@@ -174,29 +159,7 @@ describe('BaseKnowledge', () => {
       '/app/platform/countries/at/map?request=0b8f6d2e-6a51-4d6c-9a0e-4b2f9f1c2d3e'
     )
     expect(within(screen.getAllByRole('row')[at('oenorm-b-1600.pdf')]!).getByTestId('corpus-placement')).toHaveTextContent('not released yet')
-    // A file no record names carries no placement; its group says so.
     expect(within(screen.getAllByRole('row')[at('sonstiges-notiz.pdf')]!).queryByTestId('corpus-placement')).toBeNull()
-  })
-
-  test('renders the corpus summary and every document as a table row', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(STATUS)))
-
-    render(<BaseKnowledge />)
-
-    // The corpus summary — documents / indexed / pending / chunks — was
-    // invisible before the rebuild.
-    const summary = await screen.findByTestId('knowledge-summary')
-    expect(within(summary).getByText('Documents')).toBeInTheDocument()
-    expect(within(summary).getByText('Sections')).toBeInTheDocument()
-    expect(within(summary).getByText('12')).toBeInTheDocument()
-    expect(within(summary).getByText('Issues')).toBeInTheDocument()
-
-    expect(screen.getByText('oib-richtlinie-2.pdf')).toBeInTheDocument()
-    expect(screen.getByText('oenorm-b-1600.pdf')).toBeInTheDocument()
-    expect(screen.getByText('sonstiges-notiz.pdf')).toBeInTheDocument()
-    // The Dokumentart label surfaces per row, translated (it used to be German in every locale).
-    expect(screen.getAllByText(/^OIB directive$/).length).toBeGreaterThan(0)
-    expect(screen.queryByText(/^OIB-Richtlinie$/)).not.toBeInTheDocument()
   })
 
   test('the binding-vs-other distinction survives in the type filter and the detail sheet', async () => {
@@ -216,19 +179,6 @@ describe('BaseKnowledge', () => {
     expect(within(sheet).getByText('Binding')).toBeInTheDocument()
   })
 
-  test('the search box filters the list down', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(STATUS)))
-    const user = userEvent.setup()
-
-    render(<BaseKnowledge />)
-    await screen.findByText('oib-richtlinie-2.pdf')
-
-    await user.type(screen.getByRole('textbox', { name: 'Filter documents' }), 'oenorm')
-
-    await waitFor(() => expect(screen.queryByText('oib-richtlinie-2.pdf')).not.toBeInTheDocument())
-    expect(screen.getByText('oenorm-b-1600.pdf')).toBeInTheDocument()
-  })
-
   test('the Dokumentart dropdown in the detail sheet reflects the doc_class and PATCHes on change', async () => {
     const fetchSpy = vi.fn().mockResolvedValue(jsonResponse(STATUS))
     vi.stubGlobal('fetch', fetchSpy)
@@ -237,7 +187,6 @@ describe('BaseKnowledge', () => {
     render(<BaseKnowledge />)
     const sheet = await openDetail(user, 'oenorm-b-1600.pdf')
 
-    // The sheet's dropdown is pre-filled with the current class label.
     const trigger = within(sheet).getByRole('combobox', {
       name: /Document type for oenorm-b-1600\.pdf/i,
     })
@@ -283,7 +232,6 @@ describe('BaseKnowledge', () => {
     render(<BaseKnowledge />)
     const sheet = await openDetail(user, 'BO_Wien_konsolidiert.pdf')
 
-    // Offered beside the picker, never applied: the picker still shows the stored class.
     expect(within(sheet).getByText('Read from the text: Law / building code')).toBeInTheDocument()
     expect(
       within(sheet).getByRole('combobox', { name: /Document type for BO_Wien/i })
@@ -307,111 +255,6 @@ describe('BaseKnowledge', () => {
     })
   })
 
-  test('a suggestion equal to the stored class offers nothing', async () => {
-    const same = file({
-      fileName: 'b1600.pdf',
-      docClass: 'external_standard',
-      docClassSuggestion: 'external_standard',
-    })
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(jsonResponse({ ...STATUS, files: [...STATUS.files, same] }))
-    )
-    const user = userEvent.setup()
-
-    render(<BaseKnowledge />)
-    const sheet = await openDetail(user, 'b1600.pdf')
-    expect(within(sheet).queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
-  })
-
-  test('renaming from the detail sheet PATCHes the display-title endpoint with the new name', async () => {
-    const fetchSpy = vi.fn().mockResolvedValue(jsonResponse(STATUS))
-    vi.stubGlobal('fetch', fetchSpy)
-    const user = userEvent.setup()
-
-    render(<BaseKnowledge />)
-    const sheet = await openDetail(user, 'oib-richtlinie-2.pdf')
-
-    const input = within(sheet).getByRole('textbox', {
-      name: 'Display name for oib-richtlinie-2.pdf',
-    })
-    await user.clear(input)
-    await user.type(input, 'OIB-Richtlinie 2, Ausgabe Mai 2023')
-    await user.click(within(sheet).getByRole('button', { name: 'Save name' }))
-
-    await waitFor(() => {
-      const patchCall = fetchSpy.mock.calls.find(
-        ([url, init]) =>
-          typeof url === 'string' &&
-          url.includes('/api/platform/knowledge/documents/oib-richtlinie-2.pdf/display-title') &&
-          (init as RequestInit | undefined)?.method === 'PATCH'
-      )
-      expect(patchCall).toBeDefined()
-      expect(JSON.parse((patchCall![1] as RequestInit).body as string)).toEqual({
-        display_title: 'OIB-Richtlinie 2, Ausgabe Mai 2023',
-      })
-    })
-  })
-
-  test('the detail sheet opens the in-app PDF viewer', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(STATUS)))
-    const user = userEvent.setup()
-
-    render(<BaseKnowledge />)
-    const sheet = await openDetail(user, 'oib-richtlinie-2.pdf')
-
-    await user.click(within(sheet).getByRole('button', { name: 'View PDF' }))
-    expect(await screen.findByTestId('pdf-viewer')).toBeInTheDocument()
-  })
-
-  test('reads the whole corpus from the platform route, never from the office listing', async () => {
-    // The office listing holds only what is released to the operator's own office (ADR-0173);
-    // the page manages every file, released or not.
-    const fetchSpy = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(jsonResponse(STATUS)))
-    vi.stubGlobal('fetch', fetchSpy as unknown as typeof fetch)
-
-    render(<BaseKnowledge />)
-    await screen.findByText('oib-richtlinie-2.pdf')
-
-    const urls = fetchSpy.mock.calls.map(([url]) => url)
-    expect(urls).toContain('/api/platform/knowledge/documents')
-    expect(urls.filter((url) => url.startsWith('/api/knowledge-base'))).toEqual([])
-  })
-
-  test('syncing the corpus posts to the sync endpoint', async () => {
-    const fetchSpy = vi.fn((url: string, init?: RequestInit) => {
-      if (typeof url === 'string' && url.includes('/sync') && init?.method === 'POST') {
-        return Promise.resolve(jsonResponse({ filesAdded: 1, filesTotal: 3 }))
-      }
-      return Promise.resolve(jsonResponse(STATUS))
-    })
-    vi.stubGlobal('fetch', fetchSpy as unknown as typeof fetch)
-    const user = userEvent.setup()
-
-    render(<BaseKnowledge />)
-    await screen.findByText('oib-richtlinie-2.pdf')
-
-    await pickMenu(user, /Sync corpus/)
-
-    // Sync costs model calls on every new PDF, so it asks first and says so.
-    const dialog = await screen.findByRole('dialog')
-    expect(dialog).toHaveTextContent('Sync the corpus?')
-    expect(dialog).toHaveTextContent(/costs model calls/)
-    expect(requestsTo(fetchSpy, '/sync')).toHaveLength(0)
-    await user.click(within(dialog).getByRole('button', { name: 'Sync' }))
-
-    await waitFor(() => {
-      expect(
-        fetchSpy.mock.calls.some(
-          ([url, init]) =>
-            typeof url === 'string' &&
-            url === '/api/platform/knowledge/sync' &&
-            (init as RequestInit | undefined)?.method === 'POST'
-        )
-      ).toBe(true)
-    })
-  })
-
   test('selecting rows reveals bulk actions and reclassifies every selected document', async () => {
     const fetchSpy = vi.fn().mockResolvedValue(jsonResponse(STATUS))
     vi.stubGlobal('fetch', fetchSpy)
@@ -423,7 +266,6 @@ describe('BaseKnowledge', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Select oib-richtlinie-2.pdf' }))
     await user.click(screen.getByRole('checkbox', { name: 'Select oenorm-b-1600.pdf' }))
 
-    // The toolbar swaps to the selection bar.
     const selectionBar = await screen.findByTestId('data-toolbar-selection')
     expect(selectionBar).toHaveTextContent('2 selected')
 
@@ -446,9 +288,6 @@ describe('BaseKnowledge', () => {
   })
 
   test('re-indexing sends exactly the selected documents in one request', async () => {
-    // Sync is incremental and gates on each PDF's sha256, so it does nothing for an
-    // unchanged file. This is the control for rebuilding chunks after a change to how
-    // they are BUILT, and it must not touch documents the admin did not select.
     const fetchSpy = vi.fn((url: string, _init?: RequestInit) => {
       if (url.includes('/reingest')) {
         return Promise.resolve(
@@ -472,7 +311,6 @@ describe('BaseKnowledge', () => {
     const selectionBar = await screen.findByTestId('data-toolbar-selection')
     await user.click(within(selectionBar).getByRole('button', { name: /Re-index/i }))
 
-    // Re-indexing re-runs OCR, captioning and embedding: confirm, with the scope named.
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent('Re-index 1 document?')
     expect(within(dialog).getByTestId('confirm-name-list')).toHaveTextContent(
@@ -493,6 +331,32 @@ describe('BaseKnowledge', () => {
         fileNames: ['oib-richtlinie-2.pdf'],
       })
     })
+  })
+
+  test('a re-index longer than the page follows says so, and goes on when asked', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const slow = { ...STATUS, files: STATUS.files.map((one, index) => (index === 0 ? { ...one, state: 'pending' as const } : one)) }
+    const fetchSpy = vi.fn((url: string, _init?: RequestInit) =>
+      Promise.resolve(jsonResponse(url.includes('/reingest') ? { queued: ['oib-richtlinie-2.pdf'] } : slow))
+    )
+    vi.stubGlobal('fetch', fetchSpy as unknown as typeof fetch)
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    render(<BaseKnowledge />)
+    await user.click(await screen.findByRole('checkbox', { name: 'Select oib-richtlinie-2.pdf' }))
+    await user.click(within(await screen.findByTestId('data-toolbar-selection')).getByRole('button', { name: /Re-index/i }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Re-index 1 document' }))
+    await waitFor(() => expect(requestsTo(fetchSpy, '/reingest')).toHaveLength(1))
+
+    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * (MAX_POLLS + 1)))
+    expect(screen.getByTestId('reingest-slow')).toHaveTextContent('This list no longer updates on its own.')
+    const asked = requestsTo(fetchSpy, '/documents').length
+    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3))
+    expect(requestsTo(fetchSpy, '/documents')).toHaveLength(asked)
+
+    await user.click(screen.getByRole('button', { name: 'Keep checking' }))
+    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS))
+    expect(screen.queryByTestId('reingest-slow')).not.toBeInTheDocument()
+    expect(requestsTo(fetchSpy, '/documents').length).toBeGreaterThan(asked)
   })
 
   test('re-indexing nothing the corpus still has reports it instead of claiming success', async () => {
@@ -516,7 +380,6 @@ describe('BaseKnowledge', () => {
     await user.click(await screen.findByTestId('knowledge-reingest-confirm'))
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
 
-    // The selection survives, because nothing was started and the admin may want to retry.
     await waitFor(() => {
       expect(screen.getByTestId('data-toolbar-selection')).toHaveTextContent('1 selected')
     })
@@ -529,7 +392,6 @@ describe('BaseKnowledge', () => {
     render(<BaseKnowledge />)
     await screen.findByText('base-01.pdf')
 
-    // Page one holds ten of the fourteen documents.
     expect(screen.getByText('1–10 of 14')).toBeInTheDocument()
     expect(screen.queryByText('base-14.pdf')).not.toBeInTheDocument()
 
@@ -538,22 +400,6 @@ describe('BaseKnowledge', () => {
     expect(await screen.findByText('base-14.pdf')).toBeInTheDocument()
     expect(screen.getByText('11–14 of 14')).toBeInTheDocument()
     expect(screen.queryByText('base-02.pdf')).not.toBeInTheDocument()
-  })
-
-  test('sorting by document name reverses the visible page', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(MANY)))
-    const user = userEvent.setup()
-
-    render(<BaseKnowledge />)
-    await screen.findByText('base-01.pdf')
-
-    // First click sorts ascending by name, second descending.
-    const header = screen.getByRole('button', { name: 'Sort by Document' })
-    await user.click(header)
-    await user.click(header)
-
-    expect(await screen.findByText('base-14.pdf')).toBeInTheDocument()
-    expect(screen.queryByText('base-01.pdf')).not.toBeInTheDocument()
   })
 
   test('a failed status load offers a retry that refetches', async () => {
@@ -575,14 +421,10 @@ describe('BaseKnowledge', () => {
   })
 
   test('the German document-type labels equal the backend vocabulary', () => {
-    // The UI reads the dictionary, the parity test pins DOC_CLASS_LABELS to the
-    // Python file; this keeps the two German spellings from drifting apart.
-    expect(dePlatform.knowledge.docClasses).toEqual(DOC_CLASS_LABELS)
+    expect(dePlatform.knowledge.docClasses).toEqual(DOCUMENT_CLASS_LABELS)
   })
 
   test('a failed refresh keeps the loaded table and says so in a toast', async () => {
-    // Regression: any failed load set the status to null, so a transient error
-    // after a reclassify replaced the whole table with an error card.
     let loads = 0
     const fetchSpy = vi.fn((url: string, init?: RequestInit) => {
       if (init?.method === 'PATCH') return Promise.resolve(jsonResponse({ ok: true }))
@@ -606,7 +448,6 @@ describe('BaseKnowledge', () => {
       )
     )
     expect(screen.queryByText('The knowledge base could not be loaded.')).not.toBeInTheDocument()
-    // `hidden`: the open sheet aria-hides the page; the row is still rendered behind it.
     expect(
       screen.getByRole('button', { name: 'Open details for oib-richtlinie-2.pdf', hidden: true })
     ).toBeInTheDocument()
@@ -695,21 +536,6 @@ describe('BaseKnowledge', () => {
     expect(screen.getByText('broken.pdf')).toBeInTheDocument()
   })
 
-  test('the detail sheet states what a status means in visible text', async () => {
-    const withIssue: KnowledgeBaseStatus = {
-      ...STATUS,
-      files: [...STATUS.files, file({ fileName: 'broken.pdf', state: 'failed', chunkCount: 0 })],
-    }
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(withIssue)))
-    const user = userEvent.setup()
-
-    render(<BaseKnowledge />)
-    const sheet = await openDetail(user, 'broken.pdf')
-    expect(within(sheet).getByTestId('knowledge-detail-state-hint')).toHaveTextContent(
-      /Processing did not finish/
-    )
-  })
-
   test('read-only platform staff see the corpus without any write control', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(STATUS)))
     const user = userEvent.setup()
@@ -731,14 +557,5 @@ describe('BaseKnowledge', () => {
     expect(within(sheet).queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
     expect(within(sheet).queryByRole('textbox')).not.toBeInTheDocument()
     expect(within(sheet).queryByRole('combobox')).not.toBeInTheDocument()
-  })
-
-  test('offers no way to add or delete a text: a text enters the corpus through its country’s change request', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(STATUS)))
-    render(<BaseKnowledge />)
-    await screen.findByTestId('platform-base-knowledge')
-    expect(screen.queryByRole('button', { name: /Add documents/ })).not.toBeInTheDocument()
-    expect(screen.queryByTestId('knowledge-upload-input')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
   })
 })

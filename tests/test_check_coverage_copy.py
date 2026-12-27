@@ -1,12 +1,10 @@
-"""The website claims a country's law only as far as its pack's coverage goes (ADR-0173, design §1.3)."""
-
 from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("check_coverage_copy", ROOT / "scripts" / "check_coverage_copy.py")
+_spec = importlib.util.spec_from_file_location("check_coverage_copy", ROOT / "ci" / "checks" / "check_coverage_copy.py")
 assert _spec and _spec.loader
 check = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(check)

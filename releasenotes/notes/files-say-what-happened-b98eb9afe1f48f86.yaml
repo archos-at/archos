@@ -1,0 +1,22 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    Cancelling an upload now stops every file that is still being sent, and an attachment you remove from a message
+    while it is uploading is gone. Until now some of these files were stored all the same.
+  - >
+    Files you cut in a folder and paste on the top level now move there. Until now nothing happened, and nothing was
+    said.
+  - >
+    When the connection fails, the file list, the folder windows and the copy window say so and can be tried again.
+    Until now the list could keep loading for good or look empty.
+  - >
+    A file that the content check holds back shows the reason also when you open it from a chat or a link. Until now
+    it said there that the reason was not stored.
+  - >
+    A review step that worked is no longer reported as failed when only the versions could not be loaded again
+    afterwards.
+  - >
+    When you sort files into folders, the files that could not be moved are named also after you closed the window and
+    opened it again.

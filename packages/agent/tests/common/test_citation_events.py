@@ -1,5 +1,3 @@
-"""Tests for the citation-health ledger emitter (``common.citation_events``)."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -12,7 +10,6 @@ from agent.common import citation_events
 from agent.common.citation_events import CitationEvent
 from agent.common.citation_events import build_turn_events
 from agent.common.citation_events import extract_citation_target
-from agent.common.citation_events import normalize_removal_reason
 from agent.common.citation_events import record_empty_registry
 from agent.common.citation_events import record_turn
 from agent.common.citation_events import summarize_removal_reasons
@@ -24,21 +21,6 @@ def _kinds(events: list[CitationEvent]) -> list[str]:
 
 
 class TestRemovalReasons:
-    """Reason keys are bucketed so the dashboard's breakdown stays bounded."""
-
-    def test_known_reasons_pass_through(self) -> None:
-        assert normalize_removal_reason("url_not_in_registry") == "url_not_in_registry"
-        assert normalize_removal_reason("citation_key_not_in_registry") == "citation_key_not_in_registry"
-
-    def test_duplicate_reasons_collapse_to_one_bucket(self) -> None:
-        """Without this, every citation NUMBER would become its own bucket."""
-        assert normalize_removal_reason("duplicate_of_citation_3") == "duplicate"
-        assert normalize_removal_reason("duplicate_of_citation_17") == "duplicate"
-
-    def test_blank_reason_falls_back(self) -> None:
-        assert normalize_removal_reason("") == "unverifiable"
-        assert normalize_removal_reason("   ") == "unverifiable"
-
     def test_summary_counts_occurrences(self) -> None:
         removed = [
             {"number": 1, "reason": "url_not_in_registry"},
@@ -58,8 +40,6 @@ class TestRemovalReasons:
 
 
 class TestCitationTargets:
-    """WHICH source failed — the payload that makes the export diagnosable."""
-
     def test_url_target_is_extracted_and_trimmed(self) -> None:
         assert extract_citation_target("[3] [Web] Some Title: https://example.test/a/b).") == "https://example.test/a/b"
 
@@ -72,7 +52,6 @@ class TestCitationTargets:
         assert target == "https://example.test/guide"
 
     def test_a_line_with_no_identifiable_target_records_nothing(self) -> None:
-        """No target means no record — answer prose must never leak into the ledger."""
         assert extract_citation_target("[1] Bauordnung für Wien, ein Kommentar") is None
         assert extract_citation_target("") is None
         assert extract_citation_target(None) is None  # type: ignore[arg-type]
@@ -106,8 +85,6 @@ class TestCitationTargets:
         assert by_kind["citations_removed"].detail["targets"] == [
             {"target": "OIB-RL6.pdf, p.4", "reason": "citation_key_not_in_registry"}
         ]
-        # The ungrounded row also records what retrieval DID return, so a
-        # diagnosis can tell "nothing relevant found" from "model ignored it".
         assert by_kind["answer_ungrounded"].detail["retrieved_sources"] == ["OIB-RL2.pdf, p.1"]
 
     def test_quote_event_records_cited_documents_but_never_the_quote(self) -> None:
@@ -123,10 +100,7 @@ class TestCitationTargets:
 
 
 class TestBuildTurnEvents:
-    """The per-turn event set, which is the ledger's entire vocabulary."""
-
     def test_clean_turn_emits_only_the_baseline_row(self) -> None:
-        """The baseline row is the clean-rate DENOMINATOR — it must always exist."""
         events = build_turn_events(source_count=4, cited_count=3)
         assert _kinds(events) == ["turn_verified"]
         assert events[0].detail["source_count"] == 4
@@ -146,27 +120,21 @@ class TestBuildTurnEvents:
         assert removed.count == 2
         assert removed.reasons == {"url_not_in_registry": 2}
 
-    def test_unverified_quotes_add_a_row_carrying_the_count(self) -> None:
-        events = build_turn_events(source_count=2, cited_count=2, unverified_quote_count=3)
-        assert "quote_unverified" in _kinds(events)
-        assert next(e for e in events if e.kind == "quote_unverified").count == 3
-
     def test_ungrounded_answer_is_recorded_as_an_error(self) -> None:
         events = build_turn_events(source_count=5, cited_count=0, grounded=False)
         ungrounded = next(e for e in events if e.kind == "answer_ungrounded")
         assert ungrounded.to_payload()["severity"] == "error"
         assert ungrounded.detail["source_count"] == 5
 
-    def test_fallback_and_capped_confidence_are_informational(self) -> None:
+    def test_capped_confidence_is_informational(self) -> None:
         events = build_turn_events(
             source_count=1,
             cited_count=1,
-            fallback_used=True,
             confidence_capped_reason="quote_unverified",
         )
-        by_kind = {event.kind: event for event in events}
-        assert by_kind["citation_fallback"].to_payload()["severity"] == "info"
-        assert by_kind["confidence_capped"].reasons == {"quote_unverified": 1}
+        capped = next(event for event in events if event.kind == "confidence_capped")
+        assert capped.to_payload()["severity"] == "info"
+        assert capped.reasons == {"quote_unverified": 1}
 
     def test_a_bad_turn_emits_every_applicable_row_once(self) -> None:
         events = build_turn_events(
@@ -175,7 +143,6 @@ class TestBuildTurnEvents:
             removed_citations=[{"reason": "unverifiable"}],
             unverified_quote_count=1,
             grounded=False,
-            fallback_used=False,
             confidence_capped_reason="ungrounded",
         )
         assert _kinds(events) == [
@@ -187,54 +154,34 @@ class TestBuildTurnEvents:
         ]
 
     def test_source_mix_is_counted_not_listed(self) -> None:
-        """Coarse labels only — no user prose, no per-source rows."""
         events = build_turn_events(
             source_count=3,
             cited_count=2,
             source_origins=["kb", "kb", "ris"],
             source_lanes=["oib", None],
-            source_tools=["oib_knowledge_search", "ris_search_tool", None],
+            source_tools=["base_corpus_search", "ris_search_tool", None],
         )
         detail = events[0].detail
         assert detail["origins"] == {"kb": 2, "ris": 1}
         assert detail["lanes"] == {"oib": 1}
-        assert detail["tools"] == {"oib_knowledge_search": 1, "ris_search_tool": 1}
+        assert detail["tools"] == {"base_corpus_search": 1, "ris_search_tool": 1}
 
 
-class TestPayload:
-    def test_severity_is_derived_from_the_kind_not_the_caller(self) -> None:
-        assert CitationEvent(kind="turn_verified").to_payload()["severity"] == "ok"
-        assert CitationEvent(kind="citations_removed").to_payload()["severity"] == "warn"
-        assert CitationEvent(kind="registry_empty").to_payload()["severity"] == "error"
-
-    def test_empty_reasons_and_detail_serialize_as_null(self) -> None:
-        payload = CitationEvent(kind="turn_verified").to_payload()
-        assert payload["reasons"] is None
-        assert payload["detail"] is None
-
-    def test_count_never_drops_below_one(self) -> None:
-        assert CitationEvent(kind="citations_removed", count=0).to_payload()["count"] == 1
+def _identity(monkeypatch: pytest.MonkeyPatch, organization_id: str | None, conversation_id: str | None) -> None:
+    identity = {"organization_id": organization_id, "conversation_id": conversation_id}
+    monkeypatch.setattr(citation_events, "_read_identity", lambda: dict(identity))
 
 
 class TestEmission:
-    """Transport: identity resolution, opt-out, and the never-raise contract."""
-
     @pytest.fixture(autouse=True)
     def _no_context(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("INTERNAL_API_TOKEN", "test-token")
         monkeypatch.delenv("CITATION_EVENTS_ENABLED", raising=False)
 
-    def test_record_turn_posts_one_batch_with_every_event(self) -> None:
-        # Dispatch goes through the daemon executor so the answer path is never
-        # blocked on the ledger; patch `submit` to observe it deterministically.
+    def test_record_turn_posts_one_batch_with_every_event(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _identity(monkeypatch, "org_1", "conv_1")
         with patch.object(citation_events._post_executor, "submit") as submit:
-            payload = record_turn(
-                agent="shallow",
-                source_count=2,
-                cited_count=0,
-                grounded=False,
-                identity={"organization_id": "org_1", "conversation_id": "conv_1"},
-            )
+            payload = record_turn(agent="shallow", source_count=2, cited_count=0, grounded=False)
         assert payload is not None
         assert payload["organizationId"] == "org_1"
         assert payload["conversationId"] == "conv_1"
@@ -243,7 +190,6 @@ class TestEmission:
         submit.assert_called_once_with(citation_events._post_batch, payload)
 
     def test_turn_id_is_borrowed_from_the_active_profiler(self) -> None:
-        """A defect must link back to that turn's execution timeline."""
 
         class _FakeProfiler:
             organization_id = "org_from_profiler"
@@ -262,40 +208,31 @@ class TestEmission:
         assert payload["jobId"] == "job-xyz"
         assert payload["organizationId"] == "org_from_profiler"
 
-    def test_explicit_identity_wins_over_the_profiler(self) -> None:
+    def test_the_identity_of_the_request_wins_over_the_profiler(self, monkeypatch: pytest.MonkeyPatch) -> None:
         class _FakeProfiler:
             organization_id = "org_from_profiler"
             conversation_id = None
             turn_id = "turn-abc"
             job_id = None
 
+        _identity(monkeypatch, "org_request", None)
         with patch.object(citation_events, "_active_profiler", return_value=_FakeProfiler()):
-            payload = record_turn(
-                agent="deep",
-                source_count=1,
-                cited_count=1,
-                identity={"organization_id": "org_explicit", "conversation_id": None},
-            )
+            payload = record_turn(agent="deep", source_count=1, cited_count=1)
         assert payload is not None
-        assert payload["organizationId"] == "org_explicit"
+        assert payload["organizationId"] == "org_request"
 
     def test_turn_id_falls_back_to_a_uuid_without_a_profiler(self) -> None:
         with patch.object(citation_events, "_active_profiler", return_value=None):
-            payload = record_turn(agent="shallow", source_count=1, cited_count=1, identity={})
+            payload = record_turn(agent="shallow", source_count=1, cited_count=1)
         assert payload is not None
         assert len(payload["turnId"]) == 36
 
     def test_disabling_the_flag_emits_nothing(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("CITATION_EVENTS_ENABLED", "false")
-        assert record_turn(agent="shallow", source_count=1, cited_count=1, identity={}) is None
+        assert record_turn(agent="shallow", source_count=1, cited_count=1) is None
 
     def test_record_empty_registry_emits_the_error_row(self) -> None:
-        payload = record_empty_registry(
-            agent="deep",
-            unavailable_tools=["ris_search_tool"],
-            available_count=0,
-            identity={},
-        )
+        payload = record_empty_registry(agent="deep", unavailable_tools=["ris_search_tool"], available_count=0)
         assert payload is not None
         assert [event["kind"] for event in payload["events"]] == ["registry_empty"]
         event = payload["events"][0]
@@ -303,13 +240,11 @@ class TestEmission:
         assert event["detail"] == {"available_tools": 0, "unavailable_tools": ["ris_search_tool"]}
 
     def test_a_broken_event_build_never_reaches_the_answer_path(self) -> None:
-        """Telemetry failure must be invisible to the user."""
         with patch.object(citation_events, "build_turn_events", side_effect=RuntimeError("boom")):
-            assert record_turn(agent="shallow", source_count=1, cited_count=1, identity={}) is None
+            assert record_turn(agent="shallow", source_count=1, cited_count=1) is None
 
     def test_a_failing_post_never_raises(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("INTERNAL_API_TOKEN", raising=False)
-        # No token configured: the batch is dropped with a warning, not an error.
         citation_events._post_batch({"events": [{"kind": "turn_verified"}]})
 
     def test_post_batch_targets_the_internal_endpoint(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -338,8 +273,6 @@ class TestEmission:
 
 
 class TestTransportHardening:
-    """The emitter must never be the thing that breaks — or leaks — a turn."""
-
     @pytest.fixture(autouse=True)
     def _token(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("INTERNAL_API_TOKEN", "test-token")
@@ -348,30 +281,19 @@ class TestTransportHardening:
     def test_a_non_http_frontend_url_is_dropped_not_raised(
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
     ) -> None:
-        """A misconfigured base URL reaches no file:// handler (the seam has none) and costs the turn nothing."""
         monkeypatch.setenv("FRONTEND_INTERNAL_URL", "file:///etc")
         with caplog.at_level("WARNING"):
             citation_events._post_batch({"events": [], "turnId": "t"})
         assert "Failed to post citation event(s)" in caplog.text
 
-    def test_https_is_allowed(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("FRONTEND_INTERNAL_URL", "https://frontend.internal")
-        with patch.object(bff_http._opener, "open") as urlopen:
-            urlopen.return_value.__enter__.return_value.status = 202
-            citation_events._post_batch({"events": [], "turnId": "t"})
-        assert urlopen.call_count == 1
-
     def test_an_unserializable_payload_is_logged_not_raised(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Serialization sits inside the guard, so a bad payload cannot escape."""
         monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://frontend:3000")
         citation_events._post_batch({"events": [], "turnId": object()})  # type: ignore[dict-item]
 
     def test_the_dispatch_backlog_is_bounded(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """A hung BFF must not let queued batches grow without limit."""
         monkeypatch.setattr(citation_events, "_MAX_PENDING_BATCHES", 2)
         monkeypatch.setattr(citation_events, "_pending_batches", 0)
         monkeypatch.setattr(citation_events, "_dropped_batches", 0)
-        # submit() never completes, so nothing frees a slot — the stuck-BFF case.
         with patch.object(citation_events._post_executor, "submit"):
             assert citation_events._submit_batch({"events": []}) is True
             assert citation_events._submit_batch({"events": []}) is True
@@ -383,21 +305,9 @@ class TestTransportHardening:
         monkeypatch.setattr(citation_events, "_pending_batches", 0)
         with patch.object(citation_events._post_executor, "submit") as submit:
             citation_events._submit_batch({"events": []})
-            # Run the done-callback the executor would have run.
             submit.return_value.add_done_callback.call_args[0][0](None)
             assert citation_events._submit_batch({"events": []}) is True
 
-    def test_record_empty_registry_survives_a_non_sliceable_tool_list(self) -> None:
-        """`unavailable_tools` is caller-supplied; a set is not sliceable."""
-        payload = record_empty_registry(
-            agent="shallow",
-            unavailable_tools={"ris_search_tool"},  # type: ignore[arg-type]
-            available_count=0,
-            identity={},
-        )
-        assert payload is not None
-        assert payload["events"][0]["detail"]["unavailable_tools"] == ["ris_search_tool"]
-
     def test_record_empty_registry_never_raises_on_a_build_failure(self) -> None:
         with patch.object(citation_events, "CitationEvent", side_effect=RuntimeError("boom")):
-            assert record_empty_registry(agent="deep", available_count=0, identity={}) is None
+            assert record_empty_registry(agent="deep", available_count=0) is None

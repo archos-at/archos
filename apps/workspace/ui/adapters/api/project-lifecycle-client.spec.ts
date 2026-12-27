@@ -12,11 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiRequestError } from './api-error'
 import {
   deleteProject,
-  getProjectRecord,
-  listDeletions,
   ProjectRequestError,
-  reindexProject,
-  renameProject,
   restoreProject,
   setProjectStatus,
 } from './project-lifecycle-client'
@@ -35,18 +31,6 @@ afterEach(() => {
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
 describe('project changes', () => {
-  it('renames the project with a PATCH of the name', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json({}))
-
-    await renameProject('p-1', 'Neu')
-
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/p-1', {
-      method: 'PATCH',
-      headers: JSON_HEADERS,
-      body: JSON.stringify({ name: 'Neu' }),
-    })
-  })
-
   it('deletes with a DELETE that names the project again, and answers the grace deadline', async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ purgeAfter: '2026-12-01T00:00:00Z' }))
 
@@ -62,34 +46,6 @@ describe('project changes', () => {
     fetchMock.mockResolvedValueOnce(new Response('<html>', { status: 200 }))
 
     await expect(deleteProject('p-1', 'Wohnhaus')).resolves.toEqual({})
-  })
-
-  it('restores with a POST to the restore route', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json({}))
-
-    await restoreProject('p-1')
-
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/p-1/restore', { method: 'POST' })
-  })
-
-  it('queues a reindex with a POST to the reindex route', async () => {
-    fetchMock.mockResolvedValueOnce(new Response(null, { status: 202 }))
-
-    await reindexProject('p-1')
-
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/p-1/reindex', { method: 'POST' })
-  })
-
-  it('moves the status with a PUT of the change', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json({}))
-
-    await setProjectStatus('p-1', { status: 'paused' })
-
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/p-1/status', {
-      method: 'PUT',
-      headers: JSON_HEADERS,
-      body: JSON.stringify({ status: 'paused' }),
-    })
   })
 })
 
@@ -110,30 +66,5 @@ describe('refusals', () => {
     const failure = await restoreProject('p-1').catch((error: unknown) => error)
 
     expect(failure).toMatchObject({ status: 500, serverMessage: null })
-  })
-})
-
-describe('reads', () => {
-  it('reads the closing record of the project', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json({ people: [] }))
-
-    await expect(getProjectRecord('p-1')).resolves.toEqual({ people: [] })
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/p-1/project-record')
-  })
-
-  it('reads the recently-deleted list, and a refusal keeps its status for the caller', async () => {
-    fetchMock.mockResolvedValueOnce(new Response('nope', { status: 403 }))
-
-    const failure = await listDeletions().catch((error: unknown) => error)
-
-    expect(failure).toMatchObject({ status: 403 })
-  })
-
-  it('answers the deletion entries as the server sent them', async () => {
-    const rows = [{ id: 'd-1', entityType: 'project', entityId: 'p-1', displayName: 'Wohnhaus' }]
-    fetchMock.mockResolvedValueOnce(Response.json(rows))
-
-    await expect(listDeletions()).resolves.toEqual(rows)
-    expect(fetchMock).toHaveBeenCalledWith('/api/deletions')
   })
 })

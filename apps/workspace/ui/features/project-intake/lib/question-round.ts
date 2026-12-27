@@ -1,67 +1,51 @@
-/**
- * What step 4, Rückfragen, asks, read from the review: the location register's
- * questions and the decisive ones (each once), the location documents still
- * missing a value, the contradictions (a person picks the value that holds),
- * and the rest of the open needs for the folded interview. Pure and shared:
- * the step draws it, the setup frame counts it for the stepper's note and for
- * the step it opens on.
- */
-
 import type { DocumentRequest, IntakeView, Need, Suggestion } from '@/lib/project-intake/types'
+import { classifyingContradictions } from './contradictions'
 
-/** The three groups step 4 lists, in this order. */
-export const ROUND_GROUPS = ['missing', 'location', 'contradiction'] as const
+export const ROUND_GROUPS = ['contradiction', 'missing', 'voluntary'] as const
 export type RoundGroup = (typeof ROUND_GROUPS)[number]
+export const MAX_DOCUMENTS_ASKED = 3
 
-/** One thing the round asks, by its id (`question:<key>`, `request:<determinant>`, `contradiction:<key>`). */
 export type RoundEntry =
   | { id: string; group: 'missing'; kind: 'need'; need: Need }
-  | { id: string; group: 'location'; kind: 'request'; request: DocumentRequest }
   | { id: string; group: 'contradiction'; kind: 'contradiction'; contradiction: Suggestion }
+  | { id: string; group: 'voluntary'; kind: 'documents'; requests: DocumentRequest[] }
 
-/** What step 4 asks, from the review: one list, one question at a time, and the rest folded away. */
 export interface QuestionRound {
-  /** The register's inputs (Bundesland, Vorhaben), then the decisive needs. */
   questions: Need[]
-  /** The location's documents still missing a value. */
   requests: DocumentRequest[]
-  /** Keys whose documents disagree: the person picks the value that holds. */
   contradictions: Suggestion[]
-  /** Everything open, in the order the step asks it: missing, location, contradiction. */
   entries: RoundEntry[]
-  /** The location's documents the server already reports settled: done before the person starts. */
-  settled: RoundEntry[]
-  /** Item ids for the progress: open now, and settled by the server. */
+  /** What still changes the classification; the voluntary documents are never counted as open. */
   openIds: string[]
-  settledIds: string[]
-  /** Every other open need, not shown above: the optional interview. */
   more: Need[]
 }
 
-const requestEntry = (request: DocumentRequest): RoundEntry => ({
-  id: `request:${request.determinant}`,
-  group: 'location',
-  kind: 'request',
-  request,
-})
+/** Everything not known yet, each once, those that decide something first. */
+export function openGaps(view: IntakeView): Need[] {
+  const round = questionRound(view)
+  return [...round.questions, ...round.more]
+}
 
-/** The round as step 4 shows it. */
 export function questionRound(view: IntakeView): QuestionRound {
   const register = view.locationRegister
-  const asked = new Map<string, Need>()
-  for (const need of [...(register?.questions ?? []), ...view.questions]) if (!asked.has(need.key)) asked.set(need.key, need)
-  const questions = [...asked.values()]
-  const all = register?.documentRequests ?? []
-  const requests = all.filter((request) => !request.satisfied)
-  const contradictions = view.contradictions
-  const shown = new Set([
-    ...asked.keys(),
-    ...requests.flatMap((request) => request.keys),
-    ...contradictions.map((item) => item.key),
-  ])
-  const entries: RoundEntry[] = [
-    ...questions.map((need): RoundEntry => ({ id: `question:${need.key}`, group: 'missing', kind: 'need', need })),
-    ...requests.map(requestEntry),
+  const known = new Map<string, Need>()
+  const unsettled = (register?.documentRequests ?? []).filter((request) => !request.satisfied)
+  const named = [
+    ...(register?.questions ?? []),
+    ...view.questions,
+    ...unsettled.flatMap((request) => request.needs),
+    ...view.openQuestions,
+  ]
+  for (const need of named) if (need.state === 'open' && !known.has(need.key)) known.set(need.key, need)
+  const contradictions = classifyingContradictions(view)
+  const contested = new Set(view.contradictions.map((item) => item.key))
+  const gaps = [...known.values()].filter((need) => !contested.has(need.key))
+  // Without the place no law applies, so what places the project is asked like what decides its class.
+  const placing = new Set((register?.questions ?? []).map((need) => need.key))
+  const asked = (need: Need): boolean => need.decisive || placing.has(need.key)
+  const questions = gaps.filter(asked)
+  const requests = unsettled.slice(0, MAX_DOCUMENTS_ASKED)
+  const deciding: RoundEntry[] = [
     ...contradictions.map(
       (contradiction): RoundEntry => ({
         id: `contradiction:${contradiction.key}`,
@@ -70,16 +54,14 @@ export function questionRound(view: IntakeView): QuestionRound {
         contradiction,
       })
     ),
+    ...questions.map((need): RoundEntry => ({ id: `question:${need.key}`, group: 'missing', kind: 'need', need })),
   ]
-  const settled = all.filter((request) => request.satisfied).map(requestEntry)
   return {
     questions,
     requests,
     contradictions,
-    entries,
-    settled,
-    openIds: entries.map((entry) => entry.id),
-    settledIds: settled.map((entry) => entry.id),
-    more: view.openQuestions.filter((need) => !shown.has(need.key)),
+    entries: requests.length > 0 ? [...deciding, { id: 'documents', group: 'voluntary', kind: 'documents', requests }] : deciding,
+    openIds: deciding.map((entry) => entry.id),
+    more: gaps.filter((need) => !asked(need)),
   }
 }

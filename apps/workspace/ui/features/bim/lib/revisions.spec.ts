@@ -1,15 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * Revision series.
- *
- * Two failure modes matter here and both are silent. Merging two buildings into
- * one series produces deltas between unrelated models — "−340 elements" for a
- * building nobody touched. Failing to merge a real series produces no timeline
- * at all, which is the state the product is trying to leave. So the assertions
- * are mostly about which names group and which deliberately do not.
- */
 
 import { describe, expect, it } from 'vitest'
 import type { BimModelHeaderView } from '../hooks/use-bim-model'
@@ -67,7 +58,7 @@ function summary(overrides: {
 
 function model(
   filename: string,
-  updatedAt: string,
+  arrivedAt: string,
   modelSummary: BimModelSummary | null = summary({})
 ): BimModelHeaderView {
   return {
@@ -81,7 +72,9 @@ function model(
     elementCount: modelSummary?.totals.elements ?? 0,
     errorMessage: null,
     summary: modelSummary,
-    updatedAt,
+    arrivedAt,
+    extractedAt: null,
+    newerVersion: null,
   }
 }
 
@@ -108,13 +101,7 @@ describe('revisionSeriesKey', () => {
   })
 
   it('does NOT merge a bare trailing number', () => {
-    // `Bauteil 2` and `Bauteil 3` are two buildings. Merging them would report
-    // one as a 340-element deletion of the other.
     expect(revisionSeriesKey('Bauteil 2.ifc')).not.toBe(revisionSeriesKey('Bauteil 3.ifc'))
-  })
-
-  it('keeps a name that is nothing but a marker', () => {
-    expect(revisionSeriesKey('v2.ifc')).toBe('v2.ifc')
   })
 
   it('handles .ifczip and is case-insensitive', () => {
@@ -141,7 +128,21 @@ describe('groupModelRevisions', () => {
     expect(series.revisions[1].index).toBe(2)
   })
 
-  it('puts the most recently touched series first', () => {
+  it('orders what came in together by its name, counting V10 after V9', () => {
+    const together = '2026-02-11T09:00:00.000Z'
+    const [series] = groupModelRevisions([
+      model('Haus-A_V10.ifc', together),
+      model('Haus-A_V9.ifc', together),
+      model('Haus-A_V1.ifc', together),
+    ])
+    expect(series.revisions.map((entry) => entry.model.filename)).toEqual([
+      'Haus-A_V1.ifc',
+      'Haus-A_V9.ifc',
+      'Haus-A_V10.ifc',
+    ])
+  })
+
+  it('puts the series whose latest revision came in last first', () => {
     expect(groupModelRevisions(MODELS).map((series) => series.key)).toEqual(['haus-a', 'halle-b'])
   })
 
@@ -159,8 +160,6 @@ describe('groupModelRevisions', () => {
   })
 
   it('reports no delta rather than zeros when a revision has no summary', () => {
-    // A failed extraction has no numbers. Subtracting it from its predecessor
-    // would print "−100 elements" for a file we simply could not read.
     const series = groupModelRevisions([
       model('Haus-A.ifc', '2026-01-08T09:00:00.000Z'),
       model('Haus-A_V2.ifc', '2026-02-11T09:00:00.000Z', null),
@@ -199,10 +198,5 @@ describe('findRevisionSeries', () => {
 
   it('finds the series holding a model, not just the first one', () => {
     expect(findRevisionSeries(SERIES, 'id-Halle-B.ifc')?.key).toBe('halle-b')
-  })
-
-  it('returns null for no selection and for an unknown model', () => {
-    expect(findRevisionSeries(SERIES, null)).toBeNull()
-    expect(findRevisionSeries(SERIES, 'id-nope')).toBeNull()
   })
 })

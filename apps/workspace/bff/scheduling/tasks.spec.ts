@@ -9,7 +9,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { ConcurrencyLimitStrategy } from '@hatchet-dev/typescript-sdk/v1'
 import type { TaskDeclarer } from './tasks'
 
-vi.mock('server-only', () => ({}))
 
 describe('the scheduling tasks', () => {
   it('registers the fire, fair per office, and every sweep on its cron with one run at a time', async () => {
@@ -32,9 +31,16 @@ describe('the scheduling tasks', () => {
       'reconcile-background-work': '* * * * *',
       'inbound-mail-sweep': '* * * * *',
       'upload-sweep': '* * * * *',
+      'page-settling': '* * * * *',
+      'upload-link-sweep': '*/10 * * * *',
+      'cad-call-sweep': '* * * * *',
+      'cad-state-sweep': '29 * * * *',
+      'cad-device-sweep': '47 * * * *',
       'folder-placement-sweep': '* * * * *',
       'conversation-trace-erasure': '* * * * *',
       'source-monitor': '*/15 * * * *',
+      'connector-directory': '11 * * * *',
+      'agent-ask-expiry': '*/5 * * * *',
       'schedule-repair': '*/5 * * * *',
       'task-runs-prune': '41 * * * *',
       'usage-export': '*/10 * * * *',
@@ -43,6 +49,7 @@ describe('the scheduling tasks', () => {
       'collaboration-retention': '23 * * * *',
       'platform-lessons-sweep': '53 * * * *',
       'frist-reminder': 'CRON_TZ=Europe/Vienna 45 6 * * *',
+      'base-knowledge-new-editions': 'CRON_TZ=Europe/Vienna 13 5 * * *',
     })
     for (const sweep of sweeps) {
       expect(sweep.concurrency).toEqual({

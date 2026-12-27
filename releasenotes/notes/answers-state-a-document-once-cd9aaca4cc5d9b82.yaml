@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-17
+improvements:
+  - >
+    An agent you connect to ARCHOS now reads each document's details once, with
+    its passages below by Punkt and page. Before, up to eleven lines of details
+    stood above every single passage.

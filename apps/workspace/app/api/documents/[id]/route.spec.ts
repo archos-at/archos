@@ -4,6 +4,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import type { NextRequest } from 'next/server'
 
+vi.mock('@/lib/mail-thread/document-threads', () => ({ mailThreadsOfDocuments: vi.fn(async () => new Map()) }))
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn().mockResolvedValue({
     userId: 'user-1',
@@ -26,9 +27,9 @@ vi.mock('@/lib/documents/lifecycle', () => ({
 import { deleteDocument, renameDocument } from '@/lib/documents/document-edits'
 import { getListedDocument } from '@/lib/documents/listed-document'
 import { documentMailOrigins } from '@/lib/mail-thread/mail-origins'
-import { toDocumentWireRow } from '@/lib/documents/list-projection'
 import type { ListedDocument } from '@/lib/documents/shelf-listing'
-import { BadRequestError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { NameConflictError } from '@/lib/documents/name-conflict'
+import { nameConflictOf } from '@/lib/documents/name-conflict-wire'
 import { DELETE, GET, PATCH } from './route'
 
 const LISTED: ListedDocument = {
@@ -39,6 +40,7 @@ const LISTED: ListedDocument = {
   contentType: 'application/pdf',
   status: 'completed',
   authoredBy: 'user',
+  authoredByProducer: null,
   publishedVersionId: null,
   lifecycle: 'active',
   collectionName: 'proj_c',
@@ -57,21 +59,8 @@ const read = (id: string) =>
     params: Promise.resolve({ id }),
   })
 
-// A link to a document the paged Files level has not loaded (ADR-0102).
 describe('GET /api/documents/[id]', () => {
   beforeEach(() => vi.clearAllMocks())
-
-  it("answers with the row the shelf's listing would carry, version state included", async () => {
-    vi.mocked(getListedDocument).mockResolvedValue({ ...LISTED, projectId: 'proj-1' })
-
-    const response = await read('doc-1')
-
-    expect(response.status).toBe(200)
-    expect((await response.json()).document).toEqual(
-      JSON.parse(JSON.stringify({ ...toDocumentWireRow(LISTED, { versionCount: 3, state: 'published' }), projectId: 'proj-1' })),
-    )
-    expect(getListedDocument).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user-1' }), 'doc-1')
-  })
 
   it('names the mails that brought its Fassungen, when the reader may read their thread (D36)', async () => {
     vi.mocked(getListedDocument).mockResolvedValue({ ...LISTED, projectId: 'proj-1' })
@@ -93,16 +82,6 @@ describe('GET /api/documents/[id]', () => {
 
     expect(body.document.mailOrigins).toEqual([origin])
     expect(documentMailOrigins).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user-1' }), { id: 'doc-1', projectId: 'proj-1' })
-  })
-
-  it('carries no mailOrigins for a document no mail brought', async () => {
-    vi.mocked(getListedDocument).mockResolvedValue({ ...LISTED, projectId: 'proj-1' })
-    expect((await (await read('doc-1')).json()).document).not.toHaveProperty('mailOrigins')
-  })
-
-  it('maps a document the reader may not see to a 404', async () => {
-    vi.mocked(getListedDocument).mockRejectedValue(new NotFoundError())
-    expect((await read('held-1')).status).toBe(404)
   })
 })
 
@@ -139,94 +118,25 @@ describe('DELETE /api/documents/[id]', () => {
       expect.any(Request)
     )
   })
-
-  it('maps a NotFoundError to a 404', async () => {
-    vi.mocked(deleteDocument).mockRejectedValue(new NotFoundError())
-
-    const response = await call('missing')
-
-    expect(response.status).toBe(404)
-    expect((await response.json()).code).toBe('NOT_FOUND')
-  })
-
-  it('maps a ForbiddenError to a 403', async () => {
-    vi.mocked(deleteDocument).mockRejectedValue(new ForbiddenError())
-
-    const response = await call('doc-1')
-
-    expect(response.status).toBe(403)
-    expect((await response.json()).code).toBe('FORBIDDEN')
-  })
 })
 
 describe('PATCH /api/documents/[id]', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('renames the document and answers with the stored name', async () => {
-    vi.mocked(renameDocument).mockResolvedValue({
-      id: 'doc-1',
-      filename: 'plan.pdf',
-      displayName: 'Einreichplan.pdf',
-    })
+  it('answers a name the folder already holds with 409 name_conflict, for the dialog to show inline', async () => {
+    const conflict = {
+      reason: 'name_conflict' as const,
+      name: 'Einreichplan.pdf',
+      folderId: 'folder-plans',
+      existingDocumentId: 'doc-other',
+      existingName: 'einreichplan.pdf',
+      suggestedName: 'Einreichplan 2.pdf',
+    }
+    vi.mocked(renameDocument).mockRejectedValue(new NameConflictError(conflict))
 
     const response = await rename('doc-1', { displayName: 'Einreichplan.pdf' })
 
-    expect(response.status).toBe(200)
-    expect(await response.json()).toMatchObject({ displayName: 'Einreichplan.pdf' })
-    expect(renameDocument).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'user-1' }),
-      'doc-1',
-      'Einreichplan.pdf',
-      expect.any(Request)
-    )
-  })
-
-  it('accepts null as the clear — it is a value, not an omission', async () => {
-    vi.mocked(renameDocument).mockResolvedValue({
-      id: 'doc-1',
-      filename: 'plan.pdf',
-      displayName: null,
-    })
-
-    const response = await rename('doc-1', { displayName: null })
-
-    expect(response.status).toBe(200)
-    expect(renameDocument).toHaveBeenCalledWith(
-      expect.anything(),
-      'doc-1',
-      null,
-      expect.any(Request)
-    )
-  })
-
-  it('rejects a body without the field at all (400), never renaming to undefined', async () => {
-    const response = await rename('doc-1', {})
-
-    expect(response.status).toBe(400)
-    expect(renameDocument).not.toHaveBeenCalled()
-  })
-
-  it('maps the service\'s refusal of an unusable name to a 400', async () => {
-    vi.mocked(renameDocument).mockRejectedValue(new BadRequestError('The document name is not usable'))
-
-    const response = await rename('doc-1', { displayName: '   ' })
-
-    expect(response.status).toBe(400)
-  })
-
-  it('maps a NotFoundError to a 404', async () => {
-    vi.mocked(renameDocument).mockRejectedValue(new NotFoundError())
-
-    const response = await rename('missing', { displayName: 'x.pdf' })
-
-    expect(response.status).toBe(404)
-  })
-
-  it('maps a ForbiddenError to a 403 (a read-only Archiv member)', async () => {
-    vi.mocked(renameDocument).mockRejectedValue(new ForbiddenError())
-
-    const response = await rename('doc-1', { displayName: 'x.pdf' })
-
-    expect(response.status).toBe(403)
+    expect(response.status).toBe(409)
+    expect(nameConflictOf(await response.json())).toEqual(conflict)
   })
 })

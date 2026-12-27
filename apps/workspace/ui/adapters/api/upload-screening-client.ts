@@ -1,20 +1,4 @@
-/**
- * Upload screening client (ADR-0086): the organization's policy and the
- * quarantine queue, through their first-party BFF routes.
- *
- *   - policy  → `GET|PUT /api/organization/upload-screening`
- *   - queue   → `GET     /api/quarantine`
- *   - access  → `GET     /api/documents/[id]/quarantine`
- *   - release → `POST    /api/documents/[id]/quarantine/release`
- *   - ask     → `POST    /api/documents/[id]/quarantine/request-release`
- *   - decide  → `POST    /api/quarantine/decisions` (allow or delete one file or a selection)
- *
- * The queue's server type lives in `lib/upload-screening/review.ts`, which is
- * server-only, so its wire shape is declared here. The verdict is NOT
- * re-declared: it is read with `verdictSchema`, the one schema the server used
- * to build it, so the two cannot drift.
- */
-
+import { changeDocuments } from '@/lib/documents/document-changes'
 import { z } from 'zod'
 import { uploadScreeningPolicySchema, type UploadScreeningPolicy } from '@/lib/upload-screening/policy'
 import {
@@ -23,7 +7,7 @@ import {
   type QuarantineDecisions,
 } from '@/lib/upload-screening/decisions-wire'
 import { verdictSchema } from '@/lib/upload-screening/quarantine'
-import { ApiRequestError } from './api-error'
+import { refusalOf } from './api-error'
 
 const UploadScreeningResponseSchema = z.object({
   policy: uploadScreeningPolicySchema,
@@ -36,15 +20,12 @@ const SavedUploadScreeningSchema = z.object({
   suggested: z.boolean(),
 })
 
-/** A verdict the server could not explain, or one this client cannot read, is `null`, never a guess. */
 const QuarantineFieldSchema = verdictSchema.nullable().catch(null)
 
 const QuarantineQueueItemSchema = z.object({
   id: z.string(),
-  // Absent from a BFF older than the field: every row it listed was a quarantine.
   held: z.enum(['quarantined', 'unscreened']).default('quarantined'),
   filename: z.string(),
-  // `archiv` is what a server not yet rolled still sends. Remove after one release.
   scope: z.preprocess((value) => (value === 'archiv' ? 'office_shelf' : value), z.enum(['project', 'office_shelf', 'session'])),
   projectId: z.string().nullable(),
   conversationId: z.string().nullable(),
@@ -53,28 +34,18 @@ const QuarantineQueueItemSchema = z.object({
   verdict: QuarantineFieldSchema,
 })
 
-const QuarantineQueueSchema = z.object({ items: z.array(QuarantineQueueItemSchema) })
+const QuarantineQueueSchema = z.object({ items: z.array(QuarantineQueueItemSchema), more: z.boolean().default(false) })
 
 export type UploadScreeningState = z.infer<typeof UploadScreeningResponseSchema>
 export type QuarantineQueueItem = z.infer<typeof QuarantineQueueItemSchema>
+export type QuarantineQueueList = z.infer<typeof QuarantineQueueSchema>
 
-async function requestError(response: Response, fallback: string): Promise<ApiRequestError> {
-  const body: unknown = await response.json().catch(() => null)
-  const message = (body as { error?: { message?: unknown } } | null)?.error?.message
-  return new ApiRequestError(
-    typeof message === 'string' && message ? message : `${fallback}: ${response.status}`,
-    response.status
-  )
-}
-
-/** The policy in force, whether it is still Piloti's suggestion, and that suggestion. */
 export async function getUploadScreening(signal?: AbortSignal): Promise<UploadScreeningState> {
   const response = await fetch('/api/organization/upload-screening', { signal })
-  if (!response.ok) throw await requestError(response, 'Failed to load the screening policy')
+  if (!response.ok) throw await refusalOf(response, 'Failed to load the screening policy')
   return UploadScreeningResponseSchema.parse(await response.json())
 }
 
-/** Save the office's own policy. A 403 arrives as `ApiRequestError` with that status. */
 export async function saveUploadScreening(
   policy: UploadScreeningPolicy
 ): Promise<z.infer<typeof SavedUploadScreeningSchema>> {
@@ -83,64 +54,48 @@ export async function saveUploadScreening(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(policy),
   })
-  if (!response.ok) throw await requestError(response, 'Failed to save the screening policy')
+  if (!response.ok) throw await refusalOf(response, 'Failed to save the screening policy')
   return SavedUploadScreeningSchema.parse(await response.json())
 }
 
-/** The quarantined documents this session may review, newest first. */
-export async function listQuarantineQueue(signal?: AbortSignal): Promise<QuarantineQueueItem[]> {
+export async function listQuarantineQueue(signal?: AbortSignal): Promise<QuarantineQueueList> {
   const response = await fetch('/api/quarantine', { signal })
-  if (!response.ok) throw await requestError(response, 'Failed to load the quarantine queue')
-  return QuarantineQueueSchema.parse(await response.json()).items
+  if (!response.ok) throw await refusalOf(response, 'Failed to load the quarantine queue')
+  return QuarantineQueueSchema.parse(await response.json())
 }
 
 const ReleaseSchema = z.object({ status: z.string() })
 
-/**
- * Release one document: it is read again, unscreened, like any other upload.
- * Resolves to the status it was dispatched with (`uploaded`, `processing`, …),
- * so a surface showing the document can show it being read.
- */
 export async function releaseQuarantinedDocument(documentId: string): Promise<{ status: string }> {
-  const response = await fetch(`/api/documents/${encodeURIComponent(documentId)}/quarantine/release`, {
+  const response = await changeDocuments(`/api/documents/${encodeURIComponent(documentId)}/quarantine/release`, {
     method: 'POST',
   })
-  if (!response.ok) throw await requestError(response, 'Failed to release the document')
+  if (!response.ok) throw await refusalOf(response, 'Failed to release the document')
   return ReleaseSchema.parse(await response.json())
 }
 
 const QuarantineReviewAccessSchema = z.object({ canReview: z.boolean(), canAskForReview: z.boolean() })
 export type QuarantineReviewAccess = z.infer<typeof QuarantineReviewAccessSchema>
 
-/** What this session may do about one held document: decide about it, or ask for a decision. */
 export async function getQuarantineReviewAccess(
   documentId: string,
   signal?: AbortSignal
 ): Promise<QuarantineReviewAccess> {
   const response = await fetch(`/api/documents/${encodeURIComponent(documentId)}/quarantine`, { signal })
-  if (!response.ok) throw await requestError(response, 'Failed to read what may be done about the document')
+  if (!response.ok) throw await refusalOf(response, 'Failed to read what may be done about the document')
   return QuarantineReviewAccessSchema.parse(await response.json())
 }
 
 const ReleaseRequestSchema = z.object({ id: z.string(), notified: z.number().int().nonnegative() })
 
-/**
- * Ask the people who may release one of your quarantined files to look at it.
- * Resolves to how many were told; zero means nobody but the uploader may.
- */
 export async function requestQuarantineRelease(documentId: string): Promise<{ notified: number }> {
   const response = await fetch(`/api/documents/${encodeURIComponent(documentId)}/quarantine/request-release`, {
     method: 'POST',
   })
-  if (!response.ok) throw await requestError(response, 'Failed to ask for the release')
+  if (!response.ok) throw await refusalOf(response, 'Failed to ask for the release')
   return ReleaseRequestSchema.parse(await response.json())
 }
 
-/**
- * Allow or delete several held documents in one request (at most
- * `QUARANTINE_DECISION_LIMIT`). Each answers with its own outcome; the promise
- * rejects only when the request itself fails.
- */
 export async function decideQuarantinedDocuments(
   decision: QuarantineDecisions['decision'],
   documentIds: readonly string[]
@@ -150,6 +105,6 @@ export async function decideQuarantinedDocuments(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ decision, documentIds }),
   })
-  if (!response.ok) throw await requestError(response, 'Failed to decide about the documents')
+  if (!response.ok) throw await refusalOf(response, 'Failed to decide about the documents')
   return quarantineDecisionResultSchema.parse(await response.json()).results
 }

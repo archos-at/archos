@@ -1,0 +1,15 @@
+---
+# area: documents
+# date: 2026-12-02
+features:
+  - >
+    Meine Ablage has a Papierkorb. A file or folder you delete there is no
+    longer gone at once: it waits in the bin, which only you see, for 14 days,
+    the toast offers „Rückgängig“, and you can restore it to its folder or
+    delete it for good from the bin glyph in the head.
+  - >
+    In every Papierkorb, a project's, the Bürobibliothek's and Meine Ablage's,
+    you can tick several entries and restore them together, and „Papierkorb
+    leeren“ deletes everything you may delete for good after asking how many
+    entries go. Entries under a retention obligation stay, and the message
+    says how many.

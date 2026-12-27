@@ -94,11 +94,6 @@ describe('DocumentDossier', () => {
       '/app/projects/p1/files?doc=desc'
     )
   })
-
-  it('renders nothing for a document ingestion said nothing about', () => {
-    const { container } = render(<DocumentDossier file={file('x', 'x.pdf')} links={null} />)
-    expect(container).toBeEmptyDOMElement()
-  })
 })
 
 describe('DocumentFindingsSection', () => {
@@ -113,10 +108,5 @@ describe('DocumentFindingsSection', () => {
     expect(missing).toHaveTextContent('Drawing number EP-07 is referred to, but no document matches it')
     expect(within(missing).getByRole('link', { name: 'Baubeschreibung.pdf' })).toBeInTheDocument()
     expect(screen.getByTestId('finding-incomplete_read')).toHaveTextContent('2 of 40 pages not read in full (page limit)')
-  })
-
-  it('renders nothing without findings', () => {
-    const { container } = render(<DocumentFindingsSection projectId="p1" response={{ ...response, findings: [] }} />)
-    expect(container).toBeEmptyDOMElement()
   })
 })

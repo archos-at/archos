@@ -1,14 +1,3 @@
-/**
- * Piloti on the canvas and in the Prüfansicht says whose request it works on (ADR-0105; EU AI Act
- * Art. 50): its cursor tag reads „Piloti · für Anna", or „Treppe · für Anna"
- * beside a pointer label (in the specs' English: „Piloti · for Anna"), and the
- * name is never the part that is clipped. Its marks and replies carry the same
- * line: „Piloti · für Anna" on the pin's tooltip, the list row and the thread,
- * a proposal as „Proposal by Piloti · for Anna", and a reply a wake wrote says
- * what woke it. The name is the server's (`publishAsAgent` stamps `forName`); a
- * Piloti peer without one keeps its plain tag rather than inventing a person.
- */
-
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { render, screen, within } from '@/test-utils'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
@@ -16,14 +5,17 @@ import { roomEventSchema, type RoomPeer } from '@/lib/annotations/room-types'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import type { RoomPeerState } from '../../hooks/use-document-room'
-import { agentForShort, ReviewPageLayer } from './review-page-layer'
+import { agentForShort } from '../../lib/review-peer-state'
+import { ReviewPageLayer } from './review-page-layer'
 import { ReviewPanel } from './review-panel'
+import { ballGroups, restingFocus } from '../../lib/review-balls'
 import { ThreadCard } from './thread-card'
 import { fixedStore } from '@/features/realtime/use-channel'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { roundOf } from '../../hooks/review-round.fixtures'
 
 const AGENT: RoomPeer = {
-  peerId: 'piloti-conv_42',
+  peerId: 'agent-conv_42',
   userId: 'user_anna',
   name: PRODUCT_NAME,
   kind: 'piloti',
@@ -46,7 +38,6 @@ const agentState = (overrides: Partial<RoomPeerState> = {}): RoomPeerState => ({
   ...overrides,
 })
 
-/** The review as far as the page layer reads it: no marks, no tool in hand, one room. */
 function reviewWith(peers: RoomPeerState[]): DocumentReview {
   const room: Partial<DocumentReview['room']> = {
     peers: fixedStore(peers),
@@ -54,20 +45,22 @@ function reviewWith(peers: RoomPeerState[]): DocumentReview {
     sendCursor: () => {},
     sendDraft: () => {},
   }
-  const piloti: Partial<DocumentReview['piloti']> = { asks: [], openId: null, compose: () => 'ask_1', open: () => {} }
+  const agent: Partial<DocumentReview['agent']> = { asks: [], openId: null, compose: () => 'ask_1', open: () => {} }
   const review: Partial<DocumentReview> = {
     annotations: [],
     tool: 'select',
     draft: null,
     selectedId: null,
     hoveredId: null,
-    filter: 'open',
+    focus: null,
     room: room as DocumentReview['room'],
-    piloti: piloti as DocumentReview['piloti'],
+    agent: agent as DocumentReview['agent'],
     select: () => {},
     setDraft: () => {},
     hover: () => {},
     unread: new Set(),
+    revisions: { isCurrent: true } as unknown as DocumentReview['revisions'],
+    revisionChanges: { lensOn: false, changes: null } as unknown as DocumentReview['revisionChanges'],
   }
   return review as DocumentReview
 }
@@ -93,21 +86,13 @@ beforeEach(() => {
 })
 afterEach(() => restore())
 
-describe('Piloti’s cursor on the canvas', () => {
-  it('reads „Piloti · for Anna" when its pointer says nothing else', () => {
+describe('the agent’s cursor on the canvas', () => {
+  it('reads the agent · for Anna when its pointer says nothing else', () => {
     renderLayer([agentState()])
     const tag = cursorTag()
     expect(within(tag).getByText(PRODUCT_NAME)).toBeInTheDocument()
     expect(within(tag).getByTestId('agent-cursor-for')).toHaveTextContent('· for Anna')
     expect(tag.textContent?.replace(/\s+/g, ' ')).toMatch(new RegExp(String.raw`^${PRODUCT_NAME} ?· for Anna$`))
-  })
-
-  it('keeps „for Anna" beside its pointer label and what it is doing, outside the part that truncates', () => {
-    renderLayer([agentState({ label: 'Treppe' })])
-    // Its name always leads: a pointer saying „Treppe" is never taken for a colleague of that name.
-    expect(within(cursorTag()).getByText(`${PRODUCT_NAME} · Treppe`)).toHaveClass('truncate')
-    expect(within(cursorTag()).getByTestId('agent-cursor-for')).toHaveTextContent('· for Anna')
-    expect(within(cursorTag()).getByTestId('agent-cursor-for')).not.toHaveClass('truncate')
   })
 
   it('says it while it works, too', () => {
@@ -119,13 +104,6 @@ describe('Piloti’s cursor on the canvas', () => {
   it('says which page it reads when the room only knows the box it reads', () => {
     renderLayer([agentState({ activity: { state: 'reading', box: { page: 2, x: 0, y: 0, w: 1, h: 1 }, label: null } })])
     expect(within(cursorTag()).getByText(`${PRODUCT_NAME} · reading page 2`)).toBeInTheDocument()
-  })
-
-  it('names nobody when the server could not', () => {
-    const { forName: _, ...nameless } = AGENT
-    renderLayer([agentState({ peer: nameless })])
-    expect(within(cursorTag()).getByText(PRODUCT_NAME)).toBeInTheDocument()
-    expect(screen.queryByTestId('agent-cursor-for')).not.toBeInTheDocument()
   })
 
   it('carries the name the server stamped through the room’s own parse', () => {
@@ -190,27 +168,31 @@ const reply = (overrides: Partial<AnnotationView['replies'][number]> = {}): Anno
   createdBy: 'user_anna',
   createdByName: 'Anna Berger',
   createdAt: '2026-10-01T09:00:00.000Z',
-  addressesPiloti: false,
+  addressesAgent: false,
   ...overrides,
 })
 
-/** The review as far as the list, the pins and the thread read it. */
 function reviewOf(annotations: AnnotationView[]): DocumentReview {
+  const balls = ballGroups(annotations, { me: null, canDecide: false })
   const review: Partial<DocumentReview> = {
     ...(reviewWith([]) as DocumentReview),
     annotations,
     listed: annotations,
-    counts: { open: annotations.length, proposed: 0, closed: 0 },
+    balls,
+    round: roundOf(),
+    meeting: { lineOf: () => null, lastMinutes: null } as unknown as DocumentReview['meeting'],
+    revisions: { isCurrent: true } as unknown as DocumentReview['revisions'],
+    revisionChanges: { changes: null, state: 'none', lensOn: false } as unknown as DocumentReview['revisionChanges'],
+    focus: restingFocus(balls),
+    counts: { open: annotations.length, proposed: 0, closed: 0, forYou: 0 },
     load: 'ready',
     documentId: 'doc_1',
-    mine: false,
-    pilotiWakes: false,
-    piloti: { asks: [], dismiss: () => {}, available: false } as unknown as DocumentReview['piloti'],
+    agentWakes: false,
+    agent: { asks: [], dismiss: () => {}, available: false } as unknown as DocumentReview['agent'],
     select: () => {},
-    setFilter: () => {},
-    setMine: () => {},
     revision: null,
     carried: [],
+    tape: { available: false } as unknown as DocumentReview['tape'],
   }
   return review as DocumentReview
 }
@@ -218,7 +200,7 @@ function reviewOf(annotations: AnnotationView[]): DocumentReview {
 const renderThread = (annotation: AnnotationView) =>
   render(<ThreadCard review={reviewOf([annotation])} annotation={annotation} placement="right" canPickAssignee={false} />)
 
-describe('Piloti’s marks name the person they were set for', () => {
+describe('the agent’s marks name the person they were set for', () => {
   it('on the pin’s tooltip and for a screen reader', () => {
     const annotation = mark()
     render(
@@ -250,20 +232,21 @@ describe('Piloti’s marks name the person they were set for', () => {
     expect(person).not.toHaveAttribute('title')
   })
 
-  it('names nobody in the tooltip when the directory does not know them', () => {
+  it('steps back while a count is open on the sheet: faded, and no pin takes a tap', () => {
     render(
       <div style={{ position: 'relative', width: 800, height: 600 }}>
-        <div>
-          <ReviewPageLayer page={1} review={reviewOf([mark({ createdByName: null })])} focused={false} />
-        </div>
+        <ReviewPageLayer page={1} review={reviewOf([mark()])} focused={false} dimmed />
       </div>
     )
-    expect(screen.getByTestId('review-pin')).toHaveAttribute('title', PRODUCT_NAME)
+    const layer = screen.getByTestId('review-layer-1')
+    expect(layer).toHaveAttribute('data-dimmed', 'true')
+    expect(layer).toHaveAttribute('inert')
+    expect(layer).toHaveClass('opacity-0')
   })
 
-  it('in the list row', () => {
+  it('in the list row, as the one who took it over: its ink and its „from" are theirs', () => {
     render(<ReviewPanel review={reviewOf([mark()])} onOpen={() => {}} />)
-    expect(screen.getByTestId('review-row')).toHaveTextContent(`${PRODUCT_NAME} · for Anna Berger`)
+    expect(screen.getByTestId('review-row-meta')).toHaveTextContent(/^Annotation from Anna Berger/)
   })
 
   it('in the thread: the finding’s byline, and a proposal’s', () => {
@@ -274,14 +257,9 @@ describe('Piloti’s marks name the person they were set for', () => {
     expect(screen.getByTestId('thread-byline')).toHaveTextContent(`Proposal by ${PRODUCT_NAME} · for Anna Berger`)
     expect(screen.getByText('Proposal')).toBeInTheDocument()
   })
-
-  it('falls back to plain „Piloti" for a mark nobody can be named for', () => {
-    renderThread(mark({ createdByName: null }))
-    expect(screen.getByTestId('thread-byline').textContent).toBe(PRODUCT_NAME)
-  })
 })
 
-describe('Piloti’s replies in a thread', () => {
+describe('the agent’s replies in a thread', () => {
   it('name the person they were written for, and a person’s reply keeps their own name', () => {
     renderThread(
       mark({
@@ -292,7 +270,6 @@ describe('Piloti’s replies in a thread', () => {
       })
     )
     const bylines = screen.getAllByTestId('thread-byline')
-    // The finding, then Piloti's reply; Ben's is no Piloti byline.
     expect(bylines.map((node) => node.textContent)).toEqual([`${PRODUCT_NAME} · for Anna Berger`, `${PRODUCT_NAME} · for Anna Berger`])
     expect(screen.getByText('Ben Huber')).toBeInTheDocument()
     expect(screen.queryByTestId('thread-woken')).toBeNull()
@@ -316,10 +293,5 @@ describe('Piloti’s replies in a thread', () => {
       'Woken by the delegation',
     ])
     expect(lines[0]).toHaveAttribute('title', 'Woken by Anna Berger in annotation 4')
-  })
-
-  it('leave the name out of the tooltip when it is not known', () => {
-    renderThread(mark({ replies: [reply({ createdByName: null, wokenBy: 'thread_mention' })] }))
-    expect(screen.getByTestId('thread-woken')).toHaveAttribute('title', 'Woken in annotation 4')
   })
 })

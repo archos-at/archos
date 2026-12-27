@@ -1,0 +1,8 @@
+---
+# area: search
+# date: 2026-12-22
+fixes:
+  - >
+    Two documents with the same name in different folders are now told apart when {productName} searches for exact wording, each with its own matches. A search limited to a single document no longer says the folder does not exist.
+  - >
+    A folder spelled once with an umlaut and once without, such as Pläne and Plaene, is now listed and searched with all its files.

@@ -1,0 +1,4 @@
+# area: bim
+# date: 2026-12-16
+features:
+  - The Grundriss now shows a model's grid axes as dash-dot lines tagged at both ends. A tag whose end is off screen waits at the edge, so you always know which axis you are on.

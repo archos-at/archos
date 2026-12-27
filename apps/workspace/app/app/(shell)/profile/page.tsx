@@ -1,38 +1,34 @@
-/**
- * Profile / account settings.
- *
- * A single place to manage identity, appearance (theme), interface language,
- * and session/security. Account identity is read from the WorkOS session on
- * the server; the interactive preference controls render in a client island
- * ({@link ProfileControls}).
- */
-
 import type { JSX } from 'react'
-import { Building2, UserRound } from 'lucide-react'
+import Link from 'next/link'
+import { Brain, Building2, Cable, UserRound } from 'lucide-react'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { BackLink, ShellContent } from '@/components/shell'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { SectionLabel } from '@/components/ui/section-label'
 import { getTranslations } from '@/i18n/server'
 import type { Translator } from '@/i18n'
 import { profileCopy } from '@/i18n/namespaces/profile'
-import { getOrgSettings, getOrganizationOverview } from '@/lib/organizations/service'
+import { getOrganizationDisplayName } from '@/lib/organizations/service'
 import { ProfileControls } from './profile-controls'
 import { isAuthRequired } from '@/lib/auth/auth-required'
 import { postHogConfigFromEnv } from '@/lib/analytics/posthog-config'
+import { CadConnectionCard } from '@/features/cad'
 import { ConnectAgentCard } from '@/features/agent-connect/components'
+import { SkillsSection } from '@/features/skills/components/skills-section'
+import { canManageMembers } from '@/lib/authz/organizations'
+import { skillsInReachOf } from '@/features/skills/lib/skills-in-reach'
+import { isCadConnectorEnabled, isConnectorsEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
+import { OWN_CONNECTORS_PAGE } from '@/lib/connectors/pages'
 import { loadAgentConnectState } from '@/features/agent-connect/lib/connect-state'
 import { CONNECT_AGENT_GUIDE_URL } from '@/features/agent-connect/lib/guide'
+import { listSkills } from '@/lib/skills/service'
 import { getReleaseNoticePreference } from '@/lib/release-notes/summary-notice'
 
 const KNOWN_ROLE_SLUGS = new Set(['org-platform-owner', 'admin', 'member'])
 
-/**
- * Turn an unknown WorkOS role slug into a readable label: drop an `org-`
- * prefix and title-case the words (`org-billing-admin` → `Billing Admin`).
- */
 const humanizeRoleSlug = (slug: string): string =>
   slug
     .replace(/^org-/, '')
@@ -40,65 +36,46 @@ const humanizeRoleSlug = (slug: string): string =>
     .trim()
     .replace(/\b\w/g, (char) => char.toUpperCase()) || slug
 
-/** Localized role label, falling back to a humanized slug for unknown roles. */
 const roleLabel = (slug: string, t: Translator): string =>
   KNOWN_ROLE_SLUGS.has(slug) ? t(`account.roles.${slug}`) : humanizeRoleSlug(slug)
-
-/**
- * Best-effort organization display name. Prefers the app-side display name,
- * falls back to the WorkOS org name, and finally the raw id — never throws, so
- * a lookup failure degrades gracefully instead of crashing the page.
- */
-const resolveOrganizationName = async (organizationId: string): Promise<string> => {
-  try {
-    const settings = await getOrgSettings(organizationId)
-    if (settings.displayName) return settings.displayName
-  } catch {
-    // Non-fatal — fall through to the WorkOS lookup.
-  }
-  try {
-    const overview = await getOrganizationOverview(organizationId)
-    if (overview.name) return overview.name
-  } catch {
-    // Non-fatal — fall through to the raw id.
-  }
-  return organizationId
-}
 
 export default async function ProfilePage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {
     const t = await getTranslations(profileCopy)
 
-    // `process.env` whole, so Next does not inline the build-time value (layout.tsx).
+    const hasCad = Boolean(session.organizationId) && isCadConnectorEnabled(session)
     const posthog = postHogConfigFromEnv(process.env)
     const analyticsAvailable = Boolean(posthog.host && posthog.projectToken)
 
     const displayName = session.name || session.email || t('account.noName')
     const initial = String(displayName).charAt(0).toUpperCase()
 
-    // The weekly notice's switch (ADR-0156, amendment). A failed read shows it on, the default.
-    const releaseNoticeEnabled = session.organizationId
-      ? await getReleaseNoticePreference(session).then(
-          (preference) => preference.enabled,
-          () => true,
-        )
+    const releaseNoticeEnabled = await getReleaseNoticePreference(session).then(
+      (preference) => preference.enabled,
+      () => true,
+    )
+
+    const skills = isSkillsEnabled(session)
+      ? await listSkills(session)
+          .then(skillsInReachOf)
+          .catch((error: unknown) => {
+            console.error('[skills] the list could not be read for the profile:', error)
+            return undefined
+          })
       : undefined
 
-    const organizationName = session.organizationId
-      ? await resolveOrganizationName(session.organizationId)
-      : t('account.noOrganization')
+    const organizationName = (await getOrganizationDisplayName(session.organizationId)) ?? session.organizationId
 
     return (
-      <ShellContent>
+      <ShellContent data-titled-above="">
         <BackLink
-          className="touch-target mb-6"
-          fallbackHref="/app/projects"
+          fallbackHref="/app"
           fallbackLabel={t('backToApp')}
         />
 
-        <PageHeader className="mb-8" title={t('title')} subtitle={t('subtitle')} />
+        <PageHeader className="mb-6" title={t('title')} subtitle={t(hasCad ? 'subtitleWithCad' : 'subtitle')} />
 
-        <div className="animate-in fade-in-0 slide-in-from-bottom-1 flex flex-col gap-6 duration-base ease-entrance motion-reduce:animate-none">
+        <div className="flex flex-col gap-6">
           {/* Account */}
           <Card>
             <CardHeader>
@@ -143,7 +120,7 @@ export default async function ProfilePage(): Promise<JSX.Element> {
                   </SectionLabel>
                   <dd className="mt-1 flex items-center gap-1.5 text-sm">
                     <Building2 className="text-muted-foreground size-3.5" aria-hidden />
-                    <span className="truncate" title={session.organizationId ?? undefined}>
+                    <span className="truncate" title={session.organizationId}>
                       {organizationName}
                     </span>
                   </dd>
@@ -162,20 +139,49 @@ export default async function ProfilePage(): Promise<JSX.Element> {
             </CardContent>
           </Card>
 
-          {/* Only a person with an organization can connect an agent to it. */}
-          {session.organizationId && (
-            <ConnectAgentCard
-              state={loadAgentConnectState(session)}
-              guideHref={CONNECT_AGENT_GUIDE_URL}
-            />
+          {hasCad && <CadConnectionCard managesOffice={canManageMembers(session)} />}
+
+          <Card data-testid="profile-memory">
+            <CardHeader className="flex flex-row items-start justify-between gap-4">
+              <div className="flex flex-col gap-1.5">
+                <CardTitle className="flex items-center gap-2">
+                  <Brain className="text-muted-foreground size-4" aria-hidden />
+                  {t('memory.title')}
+                </CardTitle>
+                <CardDescription>{t('memory.description')}</CardDescription>
+              </div>
+              <Button asChild variant="secondary" size="sm" className="shrink-0">
+                <Link href="/app/memory" data-testid="profile-memory-link">
+                  {t('memory.open')}
+                </Link>
+              </Button>
+            </CardHeader>
+          </Card>
+
+          {isConnectorsEnabled(session) && (
+            <Card data-testid="profile-connectors">
+              <CardHeader className="flex flex-row items-start justify-between gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <CardTitle className="flex items-center gap-2">
+                    <Cable className="text-muted-foreground size-4" aria-hidden />
+                    {t('connectors.title')}
+                  </CardTitle>
+                  <CardDescription>{t('connectors.description')}</CardDescription>
+                </div>
+                <Button asChild variant="secondary" size="sm" className="shrink-0" data-testid="profile-connectors-link">
+                  <Link href={OWN_CONNECTORS_PAGE}>{t('connectors.open')}</Link>
+                </Button>
+              </CardHeader>
+            </Card>
           )}
+
+          {isSkillsEnabled(session) && <SkillsSection holder="user" canWrite initial={skills} />}
+
+          <ConnectAgentCard state={loadAgentConnectState(session)} guideHref={CONNECT_AGENT_GUIDE_URL} />
 
           <ProfileControls
             authRequired={isAuthRequired()}
             email={session.email}
-            // The /app layout mounts the shortcuts for every session with an
-            // organization, so the toggle shows exactly where they exist.
-            shortcutsAvailable={Boolean(session.organizationId)}
             analyticsAvailable={analyticsAvailable}
             releaseNoticeEnabled={releaseNoticeEnabled}
           />

@@ -1,15 +1,10 @@
-"""Which document a canvas tool acts on, and what it may show to everyone."""
-
 from __future__ import annotations
 
 import pytest
-from agent_testing.canvas import ANNOTATION
 from agent_testing.canvas import DOCUMENT
 from agent_testing.canvas import LIST_BODY
 from agent_testing.canvas import OK_BODY
 from agent_testing.canvas import OTHER_DOCUMENT
-from agent_testing.canvas import PROPOSAL
-from agent_testing.canvas import PROPOSE_BODY
 from agent_testing.canvas import answering
 
 from agent.common.focus_file import set_turn_intent
@@ -21,13 +16,9 @@ from agent.knowledge.restricted_use import current_restricted_use
 from agent.tools.canvas import calls as canvas_calls
 from agent.tools.canvas import target as canvas_target
 from agent.tools.canvas.policy import withhold_restricted_for_thread
-from agent.tools.canvas.register import run_delete
 from agent.tools.canvas.register import run_highlight
-from agent.tools.canvas.register import run_mark
 from agent.tools.canvas.register import run_marks
 from agent.tools.canvas.register import run_point
-from agent.tools.canvas.register import run_reply
-from agent.tools.canvas.register import run_update
 
 
 def _use(**fields) -> RestrictedUse:
@@ -35,12 +26,19 @@ def _use(**fields) -> RestrictedUse:
 
 
 class TestWhichDocument:
-    async def test_without_a_name_or_a_focus_the_subject_is_asked_for(self, monkeypatch, calls) -> None:
+    async def test_without_a_name_or_a_focus_the_decided_subject_is_asked_for(self, monkeypatch, calls) -> None:
         answering(monkeypatch, calls, LIST_BODY)
 
         await run_marks()
 
-        assert "documentId" not in calls[0][0]
+        assert calls[0][0]["documentId"] == DOCUMENT
+
+    async def test_a_conversation_about_no_document_asks_which_one_is_meant(self, monkeypatch, calls) -> None:
+        monkeypatch.setattr(canvas_target, "focused_document_id", lambda: None)
+        answering(monkeypatch, calls, LIST_BODY)
+
+        assert (await run_marks()).startswith("Which document?")
+        assert calls == []
 
     async def test_the_document_open_on_the_canvas_comes_first(self, monkeypatch, calls) -> None:
         set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)
@@ -73,7 +71,6 @@ class TestWhichDocument:
         [
             ("Grundriss", "Ambiguous"),
             ("Ansicht Nord", "Not found"),
-            # The platform corpus is nobody's to mark: never resolved.
             ("OIB-RL2.pdf", "Not found"),
         ],
     )
@@ -104,16 +101,11 @@ class TestWhatEveryoneSees:
         ],
         ids=["conversation-recorded-a-restricted-folder", "this-turn-admitted-one"],
     )
-    @pytest.mark.parametrize("tool", ["mark", "open mark", "update", "delete", "reply", "highlight", "labelled point"])
-    async def test_a_confined_conversation_writes_nothing_everyone_reads(self, monkeypatch, calls, use, tool):
+    @pytest.mark.parametrize("tool", ["highlight", "labelled point"])
+    async def test_a_confined_conversation_shows_nothing_everyone_sees(self, monkeypatch, calls, use, tool):
         bind_restricted_use(use)
-        answering(monkeypatch, calls, PROPOSE_BODY)
+        answering(monkeypatch, calls, OK_BODY)
         run = {
-            "mark": lambda: run_mark([PROPOSAL]),
-            "open mark": lambda: run_mark([PROPOSAL], open=True),
-            "update": lambda: run_update(ANNOTATION, "Erledigt: passt.", status="resolved"),
-            "delete": lambda: run_delete(ANNOTATION),
-            "reply": lambda: run_reply(ANNOTATION, "Passt."),
             "highlight": lambda: run_highlight(1, 0.1, 0.1, 0.2, 0.2, "Hier"),
             "labelled point": lambda: run_point(1, 0.1, 0.1, "Hier"),
         }[tool]
@@ -125,9 +117,9 @@ class TestWhatEveryoneSees:
 
     async def test_another_projects_content_shuts_the_door_too(self, monkeypatch, calls) -> None:
         bind_cross_project_turn(CrossProjectTurn(drew_on_others=True))
-        answering(monkeypatch, calls, PROPOSE_BODY)
+        answering(monkeypatch, calls, OK_BODY)
 
-        assert "another project" in await run_mark([PROPOSAL])
+        assert "another project" in await run_highlight(1, 0.1, 0.1, 0.2, 0.2, "Hier")
         assert calls == []
 
     async def test_reading_and_a_bare_pointer_stay_open(self, monkeypatch, calls) -> None:
@@ -140,22 +132,22 @@ class TestWhatEveryoneSees:
 
     async def test_an_open_conversation_may_post(self, monkeypatch, calls, registry) -> None:
         bind_restricted_use(_use(drawable={"proj_1_r0123456789ab"}))
-        answering(monkeypatch, calls, PROPOSE_BODY)
+        answering(monkeypatch, calls, OK_BODY)
 
-        await run_mark([PROPOSAL])
+        await run_highlight(1, 0.1, 0.1, 0.2, 0.2, "Hier")
 
-        assert [payload["op"] for payload, _ in calls] == ["propose"]
+        assert [payload["op"] for payload, _ in calls] == ["highlight"]
 
     async def test_the_refusal_is_on_the_trace(self, monkeypatch, calls) -> None:
         spans: list[tuple[str, dict, dict]] = []
         monkeypatch.setattr(canvas_calls, "add_trace_tag", lambda tag: None)
         monkeypatch.setattr(canvas_calls, "emit_step_span", lambda name, i, o: spans.append((name, i, o)))
         bind_restricted_use(_use(confined=True))
-        answering(monkeypatch, calls, PROPOSE_BODY)
+        answering(monkeypatch, calls, OK_BODY)
 
-        await run_reply(ANNOTATION, "Passt.")
+        await run_point(1, 0.1, 0.1, "Hier")
 
-        assert spans == [("canvas.reply", {"step": "reply"}, {"refused": "restricted"})]
+        assert spans == [("canvas.point", {"step": "point"}, {"refused": "restricted"})]
 
     def test_a_thread_question_runs_without_restricted_folders_in_scope(self) -> None:
         bind_restricted_use(_use(drawable={"proj_1_r0123456789ab", "proj_1_r00000000000a"}))
@@ -172,3 +164,16 @@ class TestWhatEveryoneSees:
         withhold_restricted_for_thread()
 
         assert current_restricted_use() is None
+
+
+def test_a_look_by_name_also_probes_meine_ablage_where_the_turn_scope_holds_it(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    scope = [
+        SimpleNamespace(collection="s_chat", shelf="session"),
+        SimpleNamespace(collection="personal_org_o__user_u", shelf="personal"),
+        SimpleNamespace(collection="base_corpus", shelf="base"),
+    ]
+    monkeypatch.setattr("agent.knowledge.scoping.get_scoped_collections_from_context", lambda: scope)
+
+    assert canvas_target.probe_collections() == ["s_chat", "personal_org_o__user_u"]

@@ -14,8 +14,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { drizzle } from 'drizzle-orm/pg-proxy'
 
-vi.mock('server-only', () => ({}))
-
 interface CapturedQuery {
   sql: string
   params: unknown[]
@@ -23,7 +21,6 @@ interface CapturedQuery {
 
 const captured: CapturedQuery[] = []
 
-/** Answers each query with one row per name it asked for that ends in an even number. */
 const proxyDb = drizzle(async (sql, params) => {
   captured.push({ sql, params })
   const asked = params.filter((value): value is string => typeof value === 'string' && /^f\d+\.pdf$/.test(value))
@@ -59,7 +56,6 @@ describe('findRevisionCounterparts', () => {
 
     expect(captured).toHaveLength(3)
     expect(captured.flatMap(namesIn).sort()).toEqual([...names].sort())
-    // A name in the last batch resolves like one in the first.
     expect(rows.map((row) => row.filename)).toContain(`f${FILENAME_LOOKUP_MAX_NAMES * 2 + 48}.pdf`)
     expect(rows).toHaveLength((FILENAME_LOOKUP_MAX_NAMES * 2 + 50) / 2)
   })
@@ -76,13 +72,19 @@ describe('findRevisionCounterparts', () => {
     }
   })
 
-  it('asks once for a name given twice, and not at all for no name', async () => {
-    await findRevisionCounterparts('org-1', 'proj_abc', ['f2.pdf', 'f2.pdf'], SCREENED_ONLY)
-    expect(captured).toHaveLength(1)
-    expect(namesIn(captured[0])).toEqual(['f2.pdf'])
+  it('looks a reference up by id as well as by name, so a link stored as a document id finds its document', async () => {
+    const id = '4f9c1d2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f'
 
-    captured.length = 0
-    expect(await findRevisionCounterparts('org-1', 'proj_abc', [], SCREENED_ONLY)).toEqual([])
-    expect(captured).toHaveLength(0)
+    await findRevisionCounterparts('org-1', 'proj_abc', [id, 'f2.pdf'], SCREENED_ONLY)
+
+    expect(captured).toHaveLength(1)
+    expect(captured[0].sql).toMatch(/"documents"\."id" in \(/)
+    expect(captured[0].params).toContain(id)
+  })
+
+  it('asks by name only for a reference that is not an id', async () => {
+    await findRevisionCounterparts('org-1', 'proj_abc', ['f2.pdf'], SCREENED_ONLY)
+
+    expect(captured[0].sql).not.toMatch(/"documents"\."id" in \(/)
   })
 })

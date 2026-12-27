@@ -1,20 +1,8 @@
 'use client'
 
-/**
- * The E-Mail-Eingang's header actions: „Adresse kopieren“ and „Mehr zur Adresse“.
- *
- * The first thing a person comes here for, after the mail, is the address to
- * put in Cc, and what they need of it here is the copy, not the 45 characters:
- * shown whole in monospace it was the loudest thing in the header, cut in the
- * middle it lost the part that says whose it is. So the header copies it with a
- * press that says so; the address itself is read in „Mehr zur Adresse“ (the
- * dialog: what it is for, the contact card, the size limit) and in the
- * never-used empty state. Without an address, a manager reads „Adresse
- * erzeugen“; a member reads nothing here, the empty list says whom to ask.
- */
-
 import type { JSX } from 'react'
-import { Check, Copy, Info, MailPlus, MoreHorizontal } from 'lucide-react'
+import { ChevronDown, Copy, Info, Mail, MailPlus, MoreHorizontal } from 'lucide-react'
+import { ReceiptGlyph, ReceiptWord } from '@/components/motion/swap'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -31,7 +19,6 @@ export function InboundMailHeaderActions({
 }: {
   state: AddressState
   onOpenAddress: () => void
-  /** A phone: the two presses behind one ⋯ at the end of the tabs' line, so the first mail starts under the tabs. */
   compact?: boolean
 }): JSX.Element | null {
   const t = useTranslations(inboundMailCopy)
@@ -46,46 +33,32 @@ export function InboundMailHeaderActions({
         raise()
         capturePosthog('inbound_mail_address_copied', { surface: 'header' })
       }, () => {})
-    if (compact) {
-      return (
-        <>
-          <ActionMenu
-            mode="dropdown"
-            align="end"
-            trigger={
+    const entries = [
+      { type: 'item' as const, id: 'copy', label: t('header.addressCopy'), icon: Copy, onSelect: copy, testId: 'inbound-mail-address-copy' },
+      { type: 'item' as const, id: 'more', label: t('header.addressMore'), icon: Info, onSelect: onOpenAddress, testId: 'inbound-mail-address-open' },
+    ]
+    return (
+      <div className="flex min-w-0 items-center" data-testid="inbound-mail-header-address">
+        <ActionMenu
+          mode="dropdown"
+          align="end"
+          trigger={
+            compact ? (
               <Button type="button" variant="ghost" size="icon" aria-label={t('header.addressMenu')} data-testid="inbound-mail-address-menu">
                 <MoreHorizontal className="size-4" aria-hidden />
               </Button>
-            }
-            entries={[
-              { type: 'item', id: 'copy', label: t('header.addressCopy'), icon: Copy, onSelect: copy, testId: 'inbound-mail-address-copy' },
-              { type: 'item', id: 'more', label: t('header.addressMore'), icon: Info, onSelect: onOpenAddress, testId: 'inbound-mail-address-open' },
-            ]}
-          />
-          <span className="sr-only" role="status" aria-live="polite">
-            {copied ? t('header.addressCopied') : ''}
-          </span>
-        </>
-      )
-    }
-    return (
-      // Two tonal presses 12px apart: each does something (copies, opens the address), so each looks pressable.
-      <div className="flex min-w-0 items-center gap-3" data-testid="inbound-mail-header-address">
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          // Tonal at every width: the one press of this tab's tools looks the same on a desk and a phone.
-          onClick={copy}
-          data-testid="inbound-mail-address-copy"
-        >
-          {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-          {t(copied ? 'header.addressCopied' : 'header.addressCopy')}
-        </Button>
-        <Button type="button" variant="secondary" size="sm" className="shrink-0" onClick={onOpenAddress} data-testid="inbound-mail-address-open">
-          <Info className="size-4" aria-hidden />
-          {t('header.addressMore')}
-        </Button>
+            ) : (
+              <Button type="button" variant="secondary" size="sm" title={value} data-testid="inbound-mail-address-menu">
+                <ReceiptGlyph done={copied} checkClassName="size-4">
+                  <Mail className="size-4" aria-hidden />
+                </ReceiptGlyph>
+                <ReceiptWord done={copied} word={t('header.addressButton')} doneWord={t('header.addressCopied')} />
+                <ChevronDown className="text-muted-foreground size-3.5" aria-hidden />
+              </Button>
+            )
+          }
+          entries={entries}
+        />
         <span className="sr-only" role="status" aria-live="polite">
           {copied ? t('header.addressCopied') : ''}
         </span>

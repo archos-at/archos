@@ -1,36 +1,29 @@
-"""The backend's writes into the BFF's internal API: a message row, a run's report, a turn's outcome.
-
-Python never touches the database (``app`` is single-writer); every write
-goes over the internal HTTP API with the shared ``INTERNAL_API_TOKEN``.
-The chat socket persists a finished turn through here (``chat_socket``), and so
-do the jobs runner and its notifiers (``jobs/``), so there is one place that
-knows how the backend writes a message. The two reads a socket needs before a
-turn live here too: whether a restricted conversation is still private, and the
-office's chat screening.
-"""
-
 from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Callable
+from collections.abc import Sequence
+from dataclasses import asdict
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any
 
 import httpx
 
+from agent.common.bff_http import SignedEnvelope
 from agent.common.content_screen import DETECTORS_ONLY
 from agent.common.content_screen import ScreeningRules
 from agent.common.content_screen import is_screening_config
+from agent_host.internal_retry import is_retryable_status
 from agent_host.internal_retry import send_with_retry
 
 logger = logging.getLogger(__name__)
 
-# httpx timeout for the fail-soft server-side persistence POST.
 _PERSIST_TIMEOUT_SECONDS = 10.0
 
 
 def internal_base_url() -> str | None:
-    """Resolve the BFF base URL for internal server-to-server calls."""
     return os.environ.get("FRONTEND_INTERNAL_URL") or os.environ.get("FRONTEND_URL")
 
 
@@ -38,17 +31,116 @@ INTERNAL_TOKEN_HEADER = "X-Internal-Token"
 
 
 def internal_headers() -> dict[str, str] | None:
-    """Service-token headers for the internal persist POST, or None if unset.
-
-    Mirrors the ``remember`` tool's internal-endpoint pattern
-    (``project_memory.py``): authenticate the backend→BFF call with the shared
-    ``INTERNAL_API_TOKEN`` rather than replaying the browser's handshake
-    cookie, which expires on long deep-research turns and would silently 401.
-    """
     token = os.environ.get("INTERNAL_API_TOKEN")
     if not token:
         return None
     return {"Content-Type": "application/json", INTERNAL_TOKEN_HEADER: token}
+
+
+def internal_api_configured() -> bool:
+    return bool(internal_base_url()) and internal_headers() is not None
+
+
+async def call_internal(
+    method: str,
+    path: str,
+    payload: dict[str, Any],
+    *,
+    label: str,
+    timeout: float = _PERSIST_TIMEOUT_SECONDS,
+    extra_headers: dict[str, str] | None = None,
+    **retry: Any,
+) -> httpx.Response | None:
+    base_url, headers = internal_base_url(), internal_headers()
+    if not base_url or headers is None:
+        logger.warning("%s: the internal API is not configured", label)
+        return None
+    url = f"{base_url.rstrip('/')}{path}"
+
+    async def _send() -> httpx.Response:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            return await client.request(method, url, json=payload, headers=headers | (extra_headers or {}))
+
+    return await send_with_retry(_send, label=label, **retry)
+
+
+class SaveOutcome(StrEnum):
+    SAVED = "saved"
+    NOT_CREATED = "not_created"
+    UNAVAILABLE = "unavailable"
+    DELETED = "deleted"
+    NO_ACCESS = "no_access"
+    REFUSED = "refused"
+
+
+@dataclass(frozen=True)
+class MessageWrite:
+    conversation_id: str
+    organization_id: str
+    payload: dict[str, Any]
+    envelope: SignedEnvelope | None = None
+
+    @property
+    def message_id(self) -> str:
+        return self.payload["id"]
+
+    def as_json(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_json(cls, stored: dict[str, Any]) -> MessageWrite:
+        envelope = stored["envelope"]
+        return cls(**{**stored, "envelope": SignedEnvelope(**envelope) if envelope else None})
+
+
+def _error_code(response: httpx.Response) -> str | None:
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    code = body.get("code") if isinstance(body, dict) else None
+    return code if isinstance(code, str) else None
+
+
+def _save_outcome(response: httpx.Response | None) -> SaveOutcome:
+    if response is None or is_retryable_status(response.status_code, retry_not_found=False):
+        return SaveOutcome.UNAVAILABLE
+    match response.status_code:
+        case 200 | 201:
+            return SaveOutcome.SAVED
+        case 404 if _error_code(response) == "CONVERSATION_NOT_CREATED":
+            return SaveOutcome.NOT_CREATED
+        case 403 | 404:
+            return SaveOutcome.NO_ACCESS
+        case 410:
+            return SaveOutcome.DELETED
+        case _:
+            return SaveOutcome.REFUSED
+
+
+async def send_message_write(write: MessageWrite, *, delays: tuple[float, ...] | None = None) -> SaveOutcome:
+    conversation_id = write.conversation_id
+    if not internal_api_configured():
+        logger.warning("Cannot persist message for %s: the internal API is not configured", conversation_id)
+        return SaveOutcome.REFUSED
+    response = await call_internal(
+        "POST",
+        f"/api/internal/conversations/{conversation_id}/messages",
+        write.payload,
+        label=f"Server-side persist for conversation {conversation_id}",
+        extra_headers=write.envelope.headers() if write.envelope is not None else None,
+        delays=delays,
+    )
+    outcome = _save_outcome(response)
+    role = write.payload["role"]
+    if outcome is SaveOutcome.SAVED:
+        logger.info("Persisted %s message server-side for conversation %s", role, conversation_id)
+    else:
+        status = "no response" if response is None else f"HTTP {response.status_code}"
+        logger.warning(
+            "Server-side persist of the %s message for conversation %s failed: %s", role, conversation_id, status
+        )
+    return outcome
 
 
 async def post_internal_conversation_message(
@@ -61,45 +153,10 @@ async def post_internal_conversation_message(
     message_type: str,
     metadata: dict[str, Any] | None = None,
     created_at: str | None = None,
+    envelope: SignedEnvelope | None = None,
+    on_unsaved: Callable[[MessageWrite, SaveOutcome], None] | None = None,
 ) -> bool:
-    """POST ONE message row to the BFF's internal messages route. Fail-soft.
-
-    The single producer for ``POST /api/internal/conversations/{id}/messages``
-    from this service: it owns the base-URL/service-token/organization
-    preconditions, the wire shape, and the "never raise" contract. Two callers
-    sit on top of it — ``persist_assistant_message`` (every finished socket
-    turn) and the jobs runner's conversation materialisation
-    (``jobs/conversation_output.py``) — so there is exactly one place that
-    knows how the backend writes a message, and Python still never touches the
-    database.
-
-    ``message_id`` is the caller's business: the route upserts with
-    ``onConflictDoNothing`` on ``messages.id``, so a deterministic id makes a
-    repeated write a no-op instead of a duplicate. ``created_at`` (ISO-8601)
-    is optional and lets a caller that writes SEVERAL rows pin their order —
-    the reader sorts by ``createdAt`` (then id), not by insertion order.
-
-    Returns ``True`` only when the BFF accepted the write.
-    """
-    base_url = internal_base_url()
-    if not base_url:
-        logger.warning(
-            "Cannot persist message for %s: FRONTEND_INTERNAL_URL/FRONTEND_URL not configured",
-            conversation_id,
-        )
-        return False
-
-    headers = internal_headers()
-    if headers is None:
-        logger.warning(
-            "Cannot persist message for %s: INTERNAL_API_TOKEN not configured",
-            conversation_id,
-        )
-        return False
-
     if not organization_id:
-        # The internal route scopes the conversation lookup by org; without it
-        # the write would 404. Skip rather than issue a doomed POST.
         logger.warning(
             "Cannot persist message for %s: organization id unavailable",
             conversation_id,
@@ -116,28 +173,11 @@ async def post_internal_conversation_message(
     }
     if created_at:
         payload["createdAt"] = created_at
-    url = f"{base_url.rstrip('/')}/api/internal/conversations/{conversation_id}/messages"
-
-    async def _send() -> httpx.Response:
-        async with httpx.AsyncClient(timeout=_PERSIST_TIMEOUT_SECONDS) as client:
-            return await client.post(url, json=payload, headers=headers)
-
-    # Retried briefly on a transport failure or a 5xx (``internal_retry``); the
-    # deterministic message id is what makes a repeated write a no-op. A 404 is
-    # final here: the conversation is not there, and it will not appear.
-    response = await send_with_retry(_send, label=f"Server-side persist for conversation {conversation_id}")
-    if response is None:
-        logger.warning("Failed to persist %s message server-side for conversation %s", role, conversation_id)
-        return False
-    if response.status_code not in (200, 201):
-        logger.warning(
-            "Server-side persist for conversation %s returned HTTP %s",
-            conversation_id,
-            response.status_code,
-        )
-        return False
-    logger.info("Persisted %s message server-side for conversation %s", role, conversation_id)
-    return True
+    write = MessageWrite(conversation_id, organization_id, payload, envelope)
+    outcome = await send_message_write(write)
+    if outcome is not SaveOutcome.SAVED and on_unsaved is not None:
+        on_unsaved(write, outcome)
+    return outcome is SaveOutcome.SAVED
 
 
 async def post_internal_run_report(
@@ -147,48 +187,13 @@ async def post_internal_run_report(
     metadata: dict[str, Any] | None = None,
     expect_run: bool = False,
 ) -> str | None:
-    """Write a finished run's answer INTO the run's own message. Fail-soft.
-
-    Returns the id of the message the report landed in, so the run's ledger can
-    name the same row (``result.reportMessageId``) without deriving it a second
-    time. ``""`` when the BFF accepted the write but named no message (an older
-    build); ``None`` for every reason to fall back, below.
-
-    A run is one message in the thread that commissioned it (ADR-0062): the BFF
-    mints that message when the run is submitted, and this fills it in. Keyed on
-    the BACKEND job id because that is the only id a worker holds — the message
-    id is derived from the ``task_runs`` id, which this service never sees.
-
-    Returns ``None`` for every reason a caller should fall back to writing an
-    ordinary turn instead, and they are not all failures: **404 is the answer for
-    a run that has no message** (an interactive deep-research job has no task row
-    at all; a run submitted before this shipped has no message). The caller's
-    fallback is today's question-and-answer pair, so a deploy in either order
-    still lands the report in front of the reader.
-
-    The write goes over the internal HTTP API with the service token, like every
-    other backend→BFF write: ``app`` is single-writer and Python never
-    touches the database.
-
-    Retried briefly (``internal_retry``). ``expect_run`` says the job was
-    submitted for a ``task_runs`` row, so a 404 may only mean the BFF has not
-    recorded the row's backend job id yet; it is retried before the caller
-    falls back to the older question-and-answer pair.
-    """
-    base_url = internal_base_url()
-    headers = internal_headers()
-    if not base_url or headers is None:
-        logger.warning("Cannot write the run report for job %s: internal API not configured", job_id)
-        return None
-
-    url = f"{base_url.rstrip('/')}/api/internal/runs/by-job/{job_id}/report"
-    payload: dict[str, Any] = {"content": text, "metadata": metadata or {}}
-
-    async def _send() -> httpx.Response:
-        async with httpx.AsyncClient(timeout=_PERSIST_TIMEOUT_SECONDS) as client:
-            return await client.post(url, json=payload, headers=headers)
-
-    response = await send_with_retry(_send, label=f"Run report for job {job_id}", retry_not_found=expect_run)
+    response = await call_internal(
+        "POST",
+        f"/api/internal/runs/by-job/{job_id}/report",
+        {"content": text, "metadata": metadata or {}},
+        label=f"Run report for job {job_id}",
+        retry_not_found=expect_run,
+    )
     if response is None:
         logger.warning("Failed to write the run report for job %s", job_id)
         return None
@@ -207,8 +212,40 @@ async def post_internal_run_report(
     return message_id if isinstance(message_id, str) else ""
 
 
-#: The outcome notice is small and sent after the answer is out: a short timeout
-#: per attempt, retried like every write here, and never on the turn's path.
+def turn_steps_path(conversation_id: str, turn_id: str) -> str:
+    return f"/api/internal/conversations/{conversation_id}/messages/{turn_id}/steps"
+
+
+async def post_internal_turn_steps(
+    conversation_id: str,
+    organization_id: str | None,
+    turn_id: str,
+    frames: Sequence[dict[str, Any]],
+    *,
+    retry_not_found: bool = False,
+    interrupted: bool = False,
+) -> bool:
+    if not organization_id:
+        logger.warning("Cannot store the Herleitung of turn %s: no organization", turn_id)
+        return False
+    payload: dict[str, Any] = {"organizationId": organization_id, "frames": list(frames)}
+    if interrupted:
+        payload["interrupted"] = True
+    response = await call_internal(
+        "PUT",
+        turn_steps_path(conversation_id, turn_id),
+        payload,
+        label=f"Herleitung of turn {turn_id}",
+        retry_not_found=retry_not_found,
+    )
+    if response is None or response.status_code not in (200, 201):
+        status = "no response" if response is None else f"HTTP {response.status_code}"
+        logger.warning("Storing the Herleitung of turn %s failed: %s", turn_id, status)
+        return False
+    logger.info("Stored the Herleitung of turn %s of conversation %s", turn_id, conversation_id)
+    return True
+
+
 _OUTCOME_TIMEOUT_SECONDS = 5.0
 
 TURN_OUTCOME_PATH = "/api/internal/turns/outcome"
@@ -217,36 +254,12 @@ TURN_OUTCOME_PATH = "/api/internal/turns/outcome"
 async def post_internal_turn_outcome(
     *, conversation_id: str, turn_id: str, outcome: str, reason: str | None = None
 ) -> bool:
-    """Tell the BFF how a turn it started ended (ADR-0106, ADR-0109). Fail-soft.
-
-    ``POST /api/internal/turns/outcome`` with ``{conversationId, turnId,
-    outcome, reason?}``: the contract is ``turnOutcomeRequestSchema`` in
-    ``apps/workspace/bff/turns/outcome-types.ts``, exported as
-    ``apps/workspace/tests/fixtures/turn-outcome.schema.json``. The BFF detaches
-    from a headless turn once it runs, so this is the only way its wake learns
-    the end. The chat socket calls it once per headless turn, after the
-    terminal went out and the answer row was written (``chat_socket``).
-
-    The BFF answers ``{settled}``, false for a turn it did not start or already
-    closed; both are a success here. Retried briefly (``internal_retry``) on a
-    transport failure or a 5xx; a 404 (an older BFF without the route) is
-    final. Returns ``True`` only when the BFF accepted the notice.
-    """
-    base_url = internal_base_url()
-    headers = internal_headers()
-    if not base_url or headers is None:
-        logger.warning("Cannot report the outcome of turn %s: internal API not configured", turn_id)
-        return False
     payload: dict[str, Any] = {"conversationId": conversation_id, "turnId": turn_id, "outcome": outcome}
     if reason:
         payload["reason"] = reason
-    url = f"{base_url.rstrip('/')}{TURN_OUTCOME_PATH}"
-
-    async def _send() -> httpx.Response:
-        async with httpx.AsyncClient(timeout=_OUTCOME_TIMEOUT_SECONDS) as client:
-            return await client.post(url, json=payload, headers=headers)
-
-    response = await send_with_retry(_send, label=f"Outcome of turn {turn_id}")
+    response = await call_internal(
+        "POST", TURN_OUTCOME_PATH, payload, label=f"Outcome of turn {turn_id}", timeout=_OUTCOME_TIMEOUT_SECONDS
+    )
     if response is None:
         logger.warning("Failed to report the outcome of turn %s of conversation %s", turn_id, conversation_id)
         return False
@@ -257,30 +270,19 @@ async def post_internal_turn_outcome(
     return True
 
 
-#: The policy read sits in front of a socket's first message, so it gets one
-#: short attempt: a failure masks with every detector, and the next message asks again.
 _CHAT_SCREENING_TIMEOUT_SECONDS = 3.0
 
 
 @dataclass(frozen=True)
 class ChatScreening:
-    """What a chat socket masks a message with (ADR-0086, "Chat messages are screened too").
-
-    ``rules`` is ``None`` when the office switched screening off or emptied both
-    lists. ``from_office`` is False for the fail-closed fallback, which a socket
-    does not keep: it asks again on its next message.
-    """
-
     rules: ScreeningRules | None
     from_office: bool
 
 
-#: Every detector and no terms: the answer whenever the office's own could not be had.
 CHAT_SCREENING_FALLBACK = ChatScreening(rules=DETECTORS_ONLY, from_office=False)
 
 
 def chat_screening_from(body: object) -> ChatScreening:
-    """The BFF's ``{enabled, content_terms, detectors}`` as rules. Pure; a malformed body is the fallback."""
     if not isinstance(body, dict) or not isinstance(body.get("enabled"), bool):
         return CHAT_SCREENING_FALLBACK
     if body["enabled"] is False:
@@ -294,16 +296,6 @@ def chat_screening_from(body: object) -> ChatScreening:
 
 
 async def chat_screening_for(organization_id: str | None) -> ChatScreening:
-    """The office's chat screening, as the BFF reads it now. Fails CLOSED to every detector.
-
-    ``GET /api/internal/chat-screening?organizationId=…``: the office's content
-    terms and detectors (never its name terms, which are for file and folder
-    names and far too broad for prose). The BFF already answers with Piloti's
-    suggested list when it cannot read the organization's settings; this side
-    falls back to :data:`CHAT_SCREENING_FALLBACK` for everything else — no
-    organization, no internal API, a transport error, a non-200 (an older BFF
-    without the route answers 404), a body of the wrong shape.
-    """
     base_url = internal_base_url()
     headers = internal_headers()
     if not base_url or headers is None or not organization_id:

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { XhrNetworkError, XhrUploadError } from '@/lib/http/xhr-upload'
 import { mayRetryRefusal, uploadRefusalOf } from './upload-refusal'
@@ -54,6 +55,14 @@ describe('uploadRefusalOf', () => {
   it('never passes on the English of a refusal without a reason either', () => {
     expect(uploadRefusalOf(answer(400, { error: 'File type not allowed' }))).toEqual({ kind: 'other' })
     expect(uploadRefusalOf(answer(502, '<html>bad gateway</html>'))).toEqual({ kind: 'other' })
+  })
+
+  it('reads an empty file by its code, and offers no retry of the same bytes', () => {
+    const refusal = uploadRefusalOf(
+      answer(422, { error: '"Plan.pdf" is empty (0 bytes), so it was not uploaded. Upload it again.', code: 'FILE_EMPTY', details: { filename: 'Plan.pdf' } })
+    )
+    expect(refusal).toEqual({ kind: 'empty' })
+    expect(mayRetryRefusal(refusal)).toBe(false)
   })
 
   it('names a size, a full store and a file type by the code and details the server sends', () => {

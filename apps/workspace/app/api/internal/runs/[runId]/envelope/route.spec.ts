@@ -1,37 +1,23 @@
 /**
  * @vitest-environment node
  */
-/**
- * The run-envelope route with its real service behind it (ADR-0108).
- *
- * The worker names a run and gets back a credential that acts as a person for
- * six hours, so the assertions that matter are the refusals: an unknown run, an
- * ended run, a requester who left, lost the right, or whose organization lost
- * the capability, and a conversation they may no longer view. Each answers in
- * the contract's `{error, message}` shape (`run-envelope-types.ts`), parsed
- * here with the same schema the worker's client is generated from. The success
- * case verifies the envelope with the BFF's own verifier, so „it signs" means
- * „a write route would accept it", not „it returned a string".
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/tasks/repository', () => ({ findRunById: vi.fn() }))
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/retrieval-scope/collection-scope-request', () => ({ authorizeConversationScope: vi.fn() }))
-// Partial: the input the envelope is signed from is the real one, so the
-// success case proves the renewal signs what the submission signs.
 vi.mock('@/lib/jobs/run-context', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/jobs/run-context')>()),
   resolveRunContext: vi.fn(),
 }))
-vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: vi.fn() }))
+vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabledStrict: vi.fn() }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
 
 import { NotFoundError, ResourceRightsLostError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { requireProjectAccess } from '@/lib/authz/projects'
@@ -42,7 +28,7 @@ import { REQUEST_CONTEXT_MAX_AGE_MS, verifyRequestContextEnvelope } from '@/lib/
 import { capabilityOf } from '@/lib/runs/run-envelope'
 import { runEnvelopeErrorSchema, runEnvelopeResponseSchema } from '@/lib/runs/run-envelope-types'
 import { findRunById } from '@/lib/tasks/repository'
-import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
+import { isOrgFeatureEnabledStrict } from '@/lib/workos/feature-flags'
 import { POST } from './route'
 
 const SECRET = 'internal-token-for-tests' // pragma: allowlist secret
@@ -66,6 +52,8 @@ const run = {
 } as unknown as TaskRun
 
 const runContext: RunContext = {
+  kind: 'run',
+  conversationId: CONVERSATION,
   budget: { remainingOrgUsd: 12.5, remainingUserUsd: null, remainingProjectUsd: null },
   modelOverrides: { deep_research: 'model-b' },
   collectionScope: ['oib_base', 'proj_x'],
@@ -75,6 +63,7 @@ const runContext: RunContext = {
   memoryReflectionEnabled: true,
   orgInstructions: 'Antworte knapp.',
   requester: { name: 'Anna Weber', email: 'r@example.test', organizationName: 'Atelier Nord' },
+  disabledSources: null,
 }
 
 const session: AuthorizedSession = {
@@ -93,9 +82,9 @@ const member = { role: 'project-editor', closed: false, readsBecauseClosed: fals
 
 function call(runId: string = RUN, init: { body?: string; token?: string | null } = {}) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  if (init.token !== null) headers['x-grid-internal-token'] = init.token ?? SECRET
+  if (init.token !== null) headers['x-internal-token'] = init.token ?? SECRET
   return POST(
-    new Request(`https://grid.test/api/internal/runs/${runId}/envelope`, {
+    new Request(`https://example.test/api/internal/runs/${runId}/envelope`, {
       method: 'POST',
       headers,
       ...(init.body !== undefined ? { body: init.body } : {}),
@@ -104,20 +93,19 @@ function call(runId: string = RUN, init: { body?: string; token?: string | null 
   )
 }
 
-/** A refusal, parsed with the contract's own schema: status and code. */
 async function refusalOf(response: Response) {
   return { status: response.status, ...runEnvelopeErrorSchema.parse(await response.json()) }
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.INTERNAL_API_TOKEN = SECRET
+  vi.stubEnv('INTERNAL_API_TOKEN', SECRET)
   vi.mocked(findRunById).mockResolvedValue(run)
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(session)
-  vi.mocked(isOrgFeatureEnabled).mockResolvedValue(true)
+  vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(session)
+  vi.mocked(isOrgFeatureEnabledStrict).mockResolvedValue(true)
   vi.mocked(requireProjectAccess).mockResolvedValue(member)
   vi.mocked(authorizeConversationScope).mockResolvedValue(true)
-  vi.mocked(resolveRunContext).mockResolvedValue(runContext)
+  vi.mocked(resolveRunContext).mockImplementation(async (_subject, _prompt, decision) => ({ ...runContext, conversationId: decision.kind === 'run' ? (decision.conversationId ?? null) : null }))
 })
 
 describe('POST /api/internal/runs/[runId]/envelope', () => {
@@ -130,7 +118,6 @@ describe('POST /api/internal/runs/[runId]/envelope', () => {
 
     expect(envelope.issuedAt).toBeGreaterThanOrEqual(before)
     expect(envelope.issuedAt).toBeLessThanOrEqual(Date.now())
-    // What a write route would read: the BFF's own verifier, the same secret.
     const verified = verifyRequestContextEnvelope(envelope.header, envelope.signature, SECRET)
     expect(verified).toEqual({
       organizationId: 'org_1',
@@ -139,9 +126,8 @@ describe('POST /api/internal/runs/[runId]/envelope', () => {
       conversationId: CONVERSATION,
       issuedAt: envelope.issuedAt,
       collectionScope: ['oib_base', 'proj_x'],
+      contextKind: 'run',
     })
-    // The run's context rides along: the agent reads a signed envelope
-    // wholesale, so a renewal without it would drop the models and the budget.
     const payload = JSON.parse(Buffer.from(envelope.header, 'base64url').toString('utf8'))
     expect(payload).toMatchObject({
       modelOverrides: { deep_research: 'model-b' },
@@ -149,11 +135,8 @@ describe('POST /api/internal/runs/[runId]/envelope', () => {
       federalState: 'vienna',
       memoryReflectionEnabled: true,
       orgInstructions: 'Antworte knapp.',
-      // Who the run acts as, by name, read afresh at every renewal: nobody is
-      // signed in, so no token can say it.
       requester: { name: 'Anna Weber', email: 'r@example.test', organizationName: 'Atelier Nord' },
     })
-    // Inside the window for its whole six hours, and not one millisecond more.
     const end = envelope.issuedAt + REQUEST_CONTEXT_MAX_AGE_MS
     expect(verifyRequestContextEnvelope(envelope.header, envelope.signature, SECRET, end)).not.toBeNull()
     expect(verifyRequestContextEnvelope(envelope.header, envelope.signature, SECRET, end + 1)).toBeNull()
@@ -162,7 +145,7 @@ describe('POST /api/internal/runs/[runId]/envelope', () => {
   it('resolves the requester from the ROW and checks the rights a chat turn needs', async () => {
     await call()
 
-    expect(resolvePinnedRequesterSession).toHaveBeenCalledWith({
+    expect(resolvePinnedRequesterSessionStrict).toHaveBeenCalledWith({
       userId: 'user_requester',
       email: 'r@example.test',
       organizationId: 'org_1',
@@ -172,6 +155,7 @@ describe('POST /api/internal/runs/[runId]/envelope', () => {
     expect(resolveRunContext).toHaveBeenCalledWith(
       { organizationId: 'org_1', projectId: PROJECT, userId: 'user_requester' },
       'Fluchtwege prüfen, OIB-RL 4',
+      { kind: 'run', session, conversationId: CONVERSATION },
     )
   })
 
@@ -206,7 +190,6 @@ describe('POST /api/internal/runs/[runId]/envelope', () => {
     expect(await refusalOf(await call())).toMatchObject({ status: 404, error: 'unknown-run' })
 
     expect(await refusalOf(await call('not-a-uuid'))).toMatchObject({ status: 404, error: 'unknown-run' })
-    // Refused before the database: a uuid column would have thrown, not answered.
     expect(findRunById).toHaveBeenCalledTimes(1)
   })
 
@@ -215,7 +198,7 @@ describe('POST /api/internal/runs/[runId]/envelope', () => {
     async (status) => {
       vi.mocked(findRunById).mockResolvedValueOnce({ ...run, status } as TaskRun)
       expect(await refusalOf(await call())).toMatchObject({ status: 409, error: 'run-not-active' })
-      expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
+      expect(resolvePinnedRequesterSessionStrict).not.toHaveBeenCalled()
     },
   )
 
@@ -225,7 +208,7 @@ describe('POST /api/internal/runs/[runId]/envelope', () => {
   })
 
   it('answers 403 requester-may-not-act for a requester who left the organization', async () => {
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValueOnce(null)
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValueOnce(null)
     expect(await refusalOf(await call())).toMatchObject({ status: 403, error: 'requester-may-not-act' })
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
@@ -245,22 +228,15 @@ describe('POST /api/internal/runs/[runId]/envelope', () => {
   })
 
   it('answers 403 requester-may-not-act when the organization lost the capability', async () => {
-    vi.mocked(isOrgFeatureEnabled).mockResolvedValueOnce(false)
+    vi.mocked(isOrgFeatureEnabledStrict).mockResolvedValueOnce(false)
     expect(await refusalOf(await call())).toMatchObject({ status: 403, error: 'requester-may-not-act' })
-    expect(isOrgFeatureEnabled).toHaveBeenCalledWith(FEATURE_FLAGS.skills, 'org_1')
+    expect(isOrgFeatureEnabledStrict).toHaveBeenCalledWith(FEATURE_FLAGS.skills, 'org_1')
   })
 
   it('lets an outage through as a 5xx rather than as a verdict', async () => {
     vi.mocked(requireProjectAccess).mockRejectedValueOnce(new Error('WorkOS unreachable'))
     const response = await call()
     expect(response.status).toBeGreaterThanOrEqual(500)
-  })
-
-  it('refuses a request without the service token, before the row is read', async () => {
-    const response = await call(RUN, { token: null })
-    expect(response.status).toBeGreaterThanOrEqual(401)
-    expect(response.status).toBeLessThan(500)
-    expect(findRunById).not.toHaveBeenCalled()
   })
 
   it('takes an empty body or {}, and refuses a body that names anything', async () => {

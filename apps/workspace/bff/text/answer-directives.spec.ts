@@ -3,16 +3,8 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import {
-  PROJECT_KEYS,
-  casesBy,
-  directiveDepths,
-  energyClass,
-  isDirectiveBlock,
-  normalizeDirectiveFences,
-  projectKeysIn,
-  stripDirectives,
-} from './answer-directives'
+import { PROJECT_KEYS, casesBy, energyClass, isDirectiveBlock, projectKeysIn, stripDirectives } from './answer-directives'
+import { directiveDepths, normalizeDirectiveFences } from './directive-fences'
 
 describe('stripDirectives: the answer as plain Markdown, for copy and export', () => {
   it('keeps a check as the table it wraps', () => {
@@ -24,11 +16,17 @@ describe('stripDirectives: the answer as plain Markdown, for copy and export', (
     expect(stripDirectives(':::details[Herleitung]\nAus Tabelle 2.\n:::')).toBe('**Herleitung**\n\nAus Tabelle 2.')
   })
 
-  it('writes markers and energy classes out as words', () => {
-    expect(stripDirectives('1. Einreichung :current')).toBe('1. Einreichung (aktuell)')
-    expect(stripDirectives('- GK 4 :applies')).toBe('- GK 4 (trifft zu)')
-    expect(stripDirectives('| Kriterium | Variante B :recommended |')).toBe('| Kriterium | Variante B (empfohlen) |')
-    expect(stripDirectives('Klasse :energy-class[b], sonst nichts.')).toBe('Klasse B, sonst nichts.')
+  it('prints a place the answer names as its letter, without where it lies', () => {
+    expect(stripDirectives('Die Tür :place[A]{page=2 x=0.1 y=0.2 w=0.05 h=0.1} ist T30; :place[a] auch.')).toBe(
+      'Die Tür (A) ist T30; (A) auch.'
+    )
+    expect(stripDirectives('Kein Ort: :place[AB]{page=1 x=0.1 y=0.1}')).toBe('Kein Ort: :place[AB]{page=1 x=0.1 y=0.1}')
+  })
+
+  it('prints the source of a sentence by its name, also in a table', () => {
+    const cite = ':cite[Plan A | S. 3]{document="a.pdf" quote="mind. {1,20} m"}'
+    expect(stripDirectives(`Breite 1,20 m${cite}.`)).toBe('Breite 1,20 m (Plan A \\| S. 3).')
+    expect(stripDirectives(`| a |\n| - |\n| 1 ${cite} |`)).toBe('| a |\n| - |\n| 1 (Plan A \\| S. 3) |')
   })
 
   it('leaves text that only looks like a directive, and code, exactly as written', () => {

@@ -1,21 +1,23 @@
-/** files namespace — populated during component i18n. */
 export const files = {
+  personalShelf: {
+    title: 'My files',
+    crumb: 'Personal · Only you',
+    dropToUpload: 'Drop files here to add them to My files',
+    ingestionComplete: '“{name}” is now in My files',
+    binConfirm: 'The file goes to the bin of My files. There it can be restored until it is deleted for good.',
+  },
+  baseKnowledge: { label: 'Standard', open: 'Open as a standard: edition, licence, last check' },
   uploadZone: {
     clickToUpload: 'Click to upload',
     orDragAndDrop: ' or drag and drop',
-    /** `size` is formatted with its unit ("100 MB"); the limit is per file. */
     maxSize: 'Up to {size} per file',
     accepts: 'Accepts: {types}',
     dropAnywhere: 'Or drop files anywhere on this page.',
     maxSizeShort: 'max. {size} per file',
+    mailArchives: 'An Outlook archive (.pst, .ost) is imported as mail threads, its attachments into folders.',
   },
-  // The upload tray. Wording follows the surface's one rule: a number is
-  // stated only where one was measured. "Reading" is what the backend does to a
-  // document, and it has no ETA — so the copy says so instead of implying one.
   uploads: {
     region: 'Uploads',
-    // Not an error and nothing to retry: the document is still being read,
-    // the tray has only stopped following it every few seconds.
     stillReading: 'Reading is taking longer than usual and continues in the background.',
     heading: {
       transferringOne: 'Uploading 1 document',
@@ -27,8 +29,6 @@ export const files = {
       mixed: '{ready} added\u00A0· {failed} failed',
       failedOne: '1 document could not be added',
       failedOther: '{count} documents could not be added',
-      // Held back by the content check (ADR-0086): not a failure, nothing to
-      // retry. Never "release", which collides with approving a revision.
       heldOne: '1 document held back',
       heldOther: '{count} documents held back',
       mixedHeld: '{ready} added\u00A0· {held} held back',
@@ -38,24 +38,22 @@ export const files = {
       bytes: '{done} of {total}',
       eta: '{time} left',
       queued: '{count} waiting',
-      // Deliberately not a percentage: reading progress is reported by the
-      // backend in bursts, so any bar drawn from it stalls and then jumps.
       processing: 'Reading. There is no time estimate, so you can keep working.',
       elapsed: '{time} so far',
-      // The browser reports no connection while bytes should be moving.
       offline: 'No connection, waiting. Please keep this page open.',
       settled: '{total} transferred',
     },
     row: {
       queued: 'Waiting',
       uploading: 'Sending',
+      findable: 'Searchable',
       processing: 'Reading',
       ready: 'Citable',
       unchanged: 'Unchanged – already here',
-      // The content check matched; what it found is listed beneath the row.
       held: 'Held back',
-      // Kept, never read: neither a success nor a failure (as `status.stored`).
       stored: 'Filed',
+      filedUnread: 'Filed, not readable',
+      filedMail: 'Filed, not released yet',
       canceled: 'Canceled',
       failed: 'Failed',
     },
@@ -64,57 +62,50 @@ export const files = {
       collapse: 'Hide files',
       cancelAll: 'Cancel all',
       cancel: 'Cancel upload of {name}',
-      // Not "cancel upload": the bytes are on the server and the ingest job is
-      // what is stopped. Said as what it is, so the reader knows what ends.
       stop: 'Stop reading {name}',
       retryAll: 'Retry failed',
       retryFile: 'Try again',
+      open: 'Open',
       dismiss: 'Dismiss {name}',
       dismissAll: 'Dismiss',
     },
   },
   status: {
-    // "Citable" (not a bare "Ready") answers the one question that matters to a
-    // compliance user: the document is now in Piloti's knowledge and can be
-    // cited in an answer.
+    modelRead: 'Model read',
     ready: 'Citable',
     processing: 'Reading',
     uploading: 'Uploading',
     failed: 'Failed',
-    // A report Piloti wrote: the file is in the project but deliberately not in
-    // the knowledge base. Neither a success ("Citable" would promise a citation
-    // retrieval cannot make) nor a failure — nothing went wrong.
     stored: 'Filed',
-    // A person stopped the read before it finished: the bytes are here, nothing
-    // was indexed, and nothing went wrong — so never "Failed". Neutral, like
-    // `stored`, and its own word so a reader can tell the two apart.
     cancelled: 'Cancelled',
-    // The content check (ADR-0086) matched: the file is in the project, no
-    // model has seen it, and someone has to decide.
     quarantined: 'Held back',
     unknown: 'Unknown',
-    // Only the office's own uploads: inside one office the queue reads in
-    // order, across offices it takes turns (ADR-0076).
-    queuedAhead: '{count, plural, one {Waiting\u00A0· # file ahead} other {Waiting\u00A0· # files ahead}}',
+    queued: 'Waiting',
+    waiting: 'Waiting\u00A0· {reason}',
+    waitingFor: {
+      store_unreachable: 'Storage unreachable',
+      index_unreachable: 'Search index unreachable',
+      provider_busy: 'Reading service busy',
+      provider_refused_payment: 'Reading service account blocked',
+      converter_unreachable: 'Conversion unreachable',
+      database_unreachable: 'Database unreachable',
+      key_unreachable: 'Key unreachable',
+      allowance_spent: 'Reading allowance used up',
+    },
+    retryAt: 'Tries again at {time}',
+    findable: 'Searchable',
+    findableDetail: 'Can be searched and opened; drawings are still being read',
   },
   toast: {
-    // Fired the instant async ingestion finishes and the document becomes
-    // citable — the confirmation the completion moment previously lacked.
     ingestionComplete: '“{name}” is now in {productName}’s knowledge — citable',
+    manyReady: '{count, plural, one {# file has} other {# files have}} been read. You can now ask about them.',
     modelReady: '“{name}” has been read. You can now ask about the building.',
   },
-  // Card thumbnail fallbacks: a warm placeholder chip when no thumbnail exists,
-  // and an honest "couldn't load" label for a genuine failure (never a broken
-  // image look). `image` is the generic chip when there is no file extension.
   thumbnail: {
     image: 'Image',
     unavailable: 'Preview unavailable',
+    emptyPage: 'Empty page',
   },
-  /**
-   * The Dokumentart where it is stored as an English token (`LABELLED_TAGS` in
-   * lib/documents/tag-vocabulary.ts). The older types are still stored as a
-   * German word and read as themselves.
-   */
   documentTag: {
     correspondence: 'Correspondence',
     developmentPlan: 'Development plan',
@@ -137,38 +128,43 @@ export const files = {
     energyEconomy: 'Energy economy and heat retention',
   },
   preview: {
+    previousFile: 'Previous file',
+    nextFile: 'Next file',
+    filePosition: 'File {position} of {total}',
     closePreview: 'Close preview',
     expandPreview: 'Open large preview',
-    loadFailed: "Preview couldn't be loaded. You can still download the file below.",
-    /**
-     * Not a failure to retry: the service answers 404 both for a deleted
-     * document and for one this reader may no longer open, and neither changes
-     * by asking again. Said plainly, with the only move that is left.
-     */
+    loadFailed: "Preview couldn't be loaded. You can still download the file.",
     gone: 'This document is no longer available. It may have been deleted, or you may no longer have access to it.',
+    fileMissing: 'The stored file of this document is missing. Upload it again.',
     goneAction: 'Stop asking about it',
     goneCleared: 'No longer asking about that file.',
     goneUndo: 'Undo',
     heldNoPreview:
       "No preview is available while the file is held back. The reasons and the Request review button are in the details.",
     tryAgain: 'Try again',
-    // An office file is shown through a PDF the BFF makes from it (ADR-0070).
+    reloadPage: 'Reload the page',
+    loadFailedAgain: "The preview still doesn't load. Reloading the page usually helps; you can still download the file.",
     renditionPending: 'Creating PDF preview…',
     renditionNote: 'PDF preview · Original: {name}',
+    filedUnread: '{productName} cannot read this file. It is kept here and can be downloaded.',
+    filedMailHeld: 'Nobody has checked what this e-mail says. Until it is released, only you and the project leads see it.',
+    filedUnreadDrawing: '{productName} cannot read this file. It is kept here and can be downloaded. File the drawing as DXF or PDF too, then {productName} reads it as well.',
     noInlinePreview: 'No inline preview for this file type. Download the file to view the full document.',
     textTruncated:
       'Only the beginning of this file is shown. Download it to read the whole thing.',
+    rowsTruncated: 'Only the first {count} rows of this table are shown. Download the file to see them all.',
+    passageMissing: 'Passage no longer found:',
+    citedMissing: 'The cited passage is no longer in this text.',
     status: 'Status',
-    // Heading for the rail's one remaining file fact (where it came from),
-    // distinct from "On the pages" (what the VLM saw on each page).
     properties: 'Properties',
     summaryMore: 'Show full summary',
     summaryLess: 'Show less',
     originPath: 'Came from',
     originPathCopied: 'Path copied',
+    linkCopied: 'Link copied',
+    linkCopyFailed: "The link couldn't be copied",
     originPathCopyFailed: "Path couldn't be copied",
     tags: 'Tags',
-    noTags: 'No tags',
     tagsSaveError: "Tags couldn't be saved. Please try again.",
     addTagPlaceholder: 'Add tag',
     addTagLabel: 'Add tag',
@@ -188,7 +184,47 @@ export const files = {
       capturedAt: 'Taken on {when}',
       location: 'Location',
     },
-    /** Where the document stands among its Fassungen (document-fassungen.tsx). Never „plan“: a name does not say what a file is. */
+    drawingTools: {
+      label: 'Measure and annotate',
+      measure: 'Measure',
+      room: 'Rooms',
+      takeRoom: 'Measure a room',
+      annotate: 'Annotation',
+      ask: 'Ask',
+      askOnlyCurrent: 'Asking works on the current revision',
+      hint: {
+        measure: 'Distances and areas, in the drawing’s scale',
+        room: 'One click inside a room gives its outline, area and perimeter',
+        annotate: 'Put an annotation on the page',
+        ask: 'Draw a frame and ask about it in the chat',
+      },
+      armed: {
+        point: { pointer: 'Click the place.', touch: 'Tap the place.' },
+        measure: { pointer: 'Click the first point, or drag a rectangle.', touch: 'Tap the first point.' },
+        chain: {
+          pointer: 'Keep clicking. A double click or Enter ends the length, a click on the first point closes the area.',
+          touch: 'Keep tapping. "Done" ends the length, "Close the area" makes it an area.',
+        },
+        sheet: {
+          pointer: 'No scale: you measure on the sheet in millimetres. Click the first point, or drag a rectangle.',
+          touch: 'No scale: you measure on the sheet in millimetres. Tap the first point.',
+        },
+        room: { pointer: 'Click inside a room.', touch: 'Tap inside a room.' },
+        ask: { pointer: 'Drag a frame around the place.', touch: 'Drag a frame around the place.' },
+        setScale: 'No scale found: set it from a known length under “Check the scale”.',
+        noScale: 'No scale found. It is set by whoever may edit files in this project.',
+      },
+      short: {
+        point: { pointer: 'Click the place', touch: 'Tap the place' },
+        measure: { pointer: 'Click the first point', touch: 'Tap the first point' },
+        chain: { pointer: 'Keep clicking · ↵ ends', touch: 'Keep tapping · "Done" ends' },
+        sheet: { pointer: 'Click the first point · in mm', touch: 'Tap the first point · in mm' },
+        room: { pointer: 'Click inside a room', touch: 'Tap inside a room' },
+        ask: { pointer: 'Drag a frame', touch: 'Drag a frame' },
+        setScale: 'Set the scale first',
+        noScale: 'No scale found',
+      },
+    },
     revision: {
       unlink: 'Remove link',
       timeline: 'All revisions of this document',
@@ -202,6 +238,7 @@ export const files = {
       basisTitleBlock: 'The drawing number and index in the title block suggest so.',
       basisName: 'The index and date in the file name suggest so.',
       basisContent: '{productName} read both:',
+      basisSheet: 'The two sheets show the same drawing; no drawing number could be read.',
       confirm: 'Yes, newer revision',
       dismiss: 'No',
       askEditor: 'Anyone who may edit this folder can confirm it.',
@@ -211,7 +248,6 @@ export const files = {
         download: 'Download',
         compareText: 'Compare text with revision {number}',
       },
-      /** The section in the rail (document-fassungen.tsx). Revisions are numbered newest first, across same-name uploads and linked documents; the header says where the NEWEST stands. */
       rail: {
         number: 'Revision {number}',
         dateTag: 'as of {date}',
@@ -224,11 +260,8 @@ export const files = {
           reviseYou: 'Next step: your rework',
           submit: 'Next step: submission for approval by {who}',
           submitYou: 'Next step: submit it for approval',
-          publish: 'Next step: publication',
-          publishYou: 'Next step: publish it',
         },
         whoMore: '{names} or {count} others',
-        /** Only when the name is truly unknown. Never “someone”. */
         someone: 'a team member',
         answer: {
           this: '{productName} answers from this revision.',
@@ -238,9 +271,13 @@ export const files = {
           notYetRead: '{productName} answers from it once it has been read.',
           never: '{productName} does not answer from it.',
         },
-        /** {name} arrives with the date: “Anna Berger · 14 Aug 2026”, kept on one line. */
         act: '{act} by {name}',
         actAnonymous: '{act} on {date}',
+        copied: {
+          by: 'Copied automatically from Archicad, on {name}’s computer',
+          byYou: 'Copied automatically from Archicad, on your computer',
+          bySomeone: 'Copied automatically from Archicad',
+        },
         byYou: 'you',
         bySomeone: 'a team member',
         rowMenu: 'More actions for revision {number}',
@@ -248,12 +285,14 @@ export const files = {
           'Approving means the office stands behind the content. From then on, {productName} answers from this revision.',
         changedSince: 'Changed since revision {number}:',
         archive: 'Retire this file …',
+        archivePage: 'Retire this page …',
       },
     },
     indexed: {
       title: 'Read by {productName}',
       documentType: 'Document type',
       pending: '{productName} is still reading this document – its summary and properties appear here once it is done.',
+      findable: '{productName} can already find this document by its text; its drawings are still being read – its summary and properties appear here once it is done.',
     },
     contentTypeNames: {
       text: 'Text',
@@ -272,8 +311,6 @@ export const files = {
       showPage: 'Show page {page} in the document',
       showAll: 'Show all {count}',
       showFewer: 'Show fewer',
-      // The drawing types the vision pass names. A type not listed here is
-      // humanized from its key, like the structured vocabulary below.
       segmentTypes: {
         floor_plan: 'Floor plan',
         section: 'Section',
@@ -304,9 +341,6 @@ export const files = {
         processSteps: 'Process',
         provenance: 'Source',
         confidenceValue: 'confidence {level}',
-        // Vocabulary terms. A domain added on the backend brings keys that are
-        // not here yet; the UI humanizes those from the key, so this list is a
-        // courtesy for the domains we ship, never a gate on new ones.
         categories: {
           space: 'Spaces and uses',
           circulation: 'Circulation',
@@ -342,8 +376,8 @@ export const files = {
         },
       },
     },
-    // The facts line under the name names the format, never the MIME type (that is the tooltip).
     formats: {
+      page: 'Page',
       pdf: 'PDF',
       word: 'Word document',
       excel: 'Excel spreadsheet',
@@ -358,6 +392,7 @@ export const files = {
       plainText: 'Text file',
       ifc: 'IFC model',
       dxf: 'CAD file (DXF)',
+      bcf: 'BCF file (BIM topics)',
       email: 'Email',
       image: 'Image ({format})',
       extension: '{ext} file',
@@ -375,88 +410,64 @@ export const files = {
     retryingIngestion: 'Retrying…',
     retryIngestionError: "Reading couldn't be restarted. Please try again.",
     dialogLabel: 'File preview: {name}',
-    // What is known about the file beside the chat, behind the ⓘ in its toolbar.
+    view: {
+      ask: 'Ask {productName}',
+      askRefused: 'You may not ask {productName} in this project. Your project admin can give you chat access.',
+      askFailed: 'The conversation about this document could not be opened. Try again.',
+      details: 'Details',
+      closeDetails: 'Close details',
+      openPage: 'Open as a page',
+      search: 'Find in document',
+      back: 'Back to {place}',
+      opening: 'Opening …',
+    },
+    frame: {
+      label: 'Frame on page {page}',
+      ask: 'Ask',
+      annotate: 'Annotation',
+      held: 'Frame for the next question',
+      asked: 'Frame of the question asked',
+    },
     peekViews: {
       details: 'Details',
     },
-    // The length, in the facts line under the name in the chat peek.
     pageCount: '{count, plural, one {# page} other {# pages}}',
-    /**
-     * The seam between the conversation and the file. It is a tab stop (the
-     * panel library makes every separator one), so it needs a name — an
-     * unlabelled separator is announced as nothing at all.
-     */
     resizePeek: 'Resize file preview',
-    /**
-     * The CONSEQUENCE of the status badge beside them in the chat peek. The
-     * badge already says what the state is ("Reading", "Failed"); repeating
-     * that in the sentence would spend the one line on the half the reader can
-     * already see. What it cannot see is what the state costs: the answer it is
-     * about to ask for will not use this file.
-     */
     peekIndexingHint: '{productName} cannot cite this file until it has been read.',
     peekFailedHint: 'Reading failed. {productName} cannot cite this file.',
-    /**
-     * The same failure on a document with an earlier revision: the index keeps
-     * that revision's passages, so the file is still citable, just not the new
-     * bytes. Mirrors `ingestionFailedPreviousVersionKept` in the pane.
-     */
     peekFailedPreviousVersionHint:
       'The new file could not be read — {productName} is still citing the previous revision.',
-    /** The way out of that: the enlarged view carries the error and the retry. */
     peekFailedAction: 'Details',
   },
-  /**
-   * Why a document could not be read, by the category
-   * `features/documents/lib/ingest-failure.ts` gives the stored error. The raw
-   * text stays behind `details`.
-   */
   ingestFailure: {
-    rendition_failed: "The PDF preview of this file couldn't be created. Try reading it again, or upload it as a PDF.",
-    drawing_unreadable:
-      "This DXF file couldn't be read or holds no drawing. Export it again as DXF from your CAD program and upload it once more.",
-    download_failed: "The uploaded file couldn't be fetched from storage. Try reading it again, or upload it once more.",
-    interrupted: 'Reading stopped when the service restarted. Read it again to finish.',
-    unreadable_pages:
-      "{failed} of {total} pages couldn't be read. Try reading it again. If that fails too, the PDF is probably damaged.",
-    vision_not_configured:
-      'Scanned pages and images need a vision model, and none is set up. Ask your admins to configure one.',
+    encrypted: 'This file is protected by a password. Save it without the password and upload it again.',
+    unreadable: "This file couldn't be read; it is probably damaged. Export or save it again and upload it once more.",
+    unsupported: "{productName} can't read files of this kind. The file stays stored; upload it as a PDF to make it searchable.",
+    bytes_missing: 'The stored file of this document is missing. Upload it again.',
+    refused: 'A service {productName} needs for reading refused this file. Try reading it again; if that fails too, tell support.',
+    crashed: 'Reading this file broke off several times. Try reading it again; if that fails too, tell support.',
+    gave_up: 'Reading this file waited too long for a service that did not answer. Please read it again.',
+    extraction_failed: "This IFC model couldn't be processed. Export it again as IFC from your CAD program and upload it once more.",
     dispatch_failed: "Reading couldn't be started. Try again.",
-    timeout: 'Reading took too long and was stopped. Try again. Splitting a very large file helps.',
-    empty: 'No text was found in this file. It may be password-protected, damaged or empty.',
-    deleted: 'The file was deleted while {productName} was reading it.',
+    allowance_spent:
+      "Your office's allowance for reading documents in is used up for this month. The file is stored but not read yet. An admin can raise the monthly limit; then read it again.",
     quarantined:
       'This file contains something your office marks as sensitive. {productName} showed it to no model. An office or project admin reviews it and decides whether it stays or is deleted.',
-    // Found in the text a vision model read off scanned pages (`after_transcription`):
-    // that model saw those pages, no other did.
     quarantinedAfterTranscription:
       'This file contains something your office marks as sensitive, found in the text of scanned pages. A vision model read those pages so they could be checked; no other model saw them. An office or project admin reviews it and decides whether it stays or is deleted.',
-    // The reason is not stored or cannot be read: claim nothing the line above does not show.
     quarantinedUnreadable:
       'The content check held this file back. Its reason is not stored or cannot be read. While it is held back, {productName} shows it to no model. An office or project admin reviews it and decides whether it stays or is deleted.',
-    // The office's screening rules could not be applied: the file was not read at
-    // all and waits like a held one (ADR-0086).
-    screening_unavailable:
-      "The check for sensitive data couldn't run, so {productName} didn't read this file or show it to any model. Read it again, or an office or project admin decides whether it stays.",
     unknown: "{productName} couldn't read this document, so search can't find it.",
-    details: 'Details',
   },
   screening: {
-    // Why a file was held back, by the content check (in the text) or the
-    // name check (in the file or folder name), ADR-0086.
     reasonTerm: '“{term}” in the text',
     reasonIban: 'IBAN {sample}',
     reasonSvnr: 'Social security number {sample}',
     reasonTaxId: 'Tax ID {sample}',
     reasonCard: 'Card number {sample}',
     reasonPages: '{count, plural, one {page {pages}} other {pages {pages}}}',
-    // Spreadsheets and text files have no pages, so a finding has no place to open.
     reasonNoPages: 'no page given',
-    // A rule this build does not know (the job may report a new kind of finding first).
     reasonOther: 'A rule not described here',
-    // How the content check came to the finding: who set the rule, and what a
-    // number had to pass. It lets a reader tell a real account number from an
-    // order number that only looks like one.
     basisTerm: 'This term is on the list your office marked as sensitive.',
     basisIban:
       'The number is laid out like an IBAN and its check digits are valid, so it is no random string of digits. Your office marked account numbers as sensitive.',
@@ -473,11 +484,8 @@ export const files = {
       '{count, plural, one {One more reason is not listed.} other {# more reasons are not listed.}}',
     nameInFile: 'File name contains “{term}”',
     nameInFolder: 'Folder “{segment}” contains “{term}”',
-    // Scanned pages are checked once read (ADR-0086, 2026-10-17): "not checked" was no longer true, "first" is.
     partial: 'Not everything could be checked first: a vision model sees scanned pages, images and drawings before the check.',
     unchecked: 'The content could not be read without a model and was checked by name only.',
-    // A content-check finding, the way a chat source is shown: the page, and on
-    // it, marked, what the office listed as sensitive.
     findingsLabel: 'Where the content check found it',
     findingPage: 'p. {page}',
     showFinding: 'Show the finding on page {page}',
@@ -485,30 +493,39 @@ export const files = {
   },
   browser: {
     folderEmptyTitle: 'This folder is empty',
-    folderEmptyDescription: 'Upload documents here, or drop them anywhere on this page.',
-    /** A finger cannot drop on a page. */
-    folderEmptyDescriptionTouch: 'Upload documents here.',
-    /** The title while the field filters the files: the query is where the reader is. */
+    folderEmptyDescription: 'Write a page here, or upload documents. You can also drop them anywhere here.',
+    folderEmptyDescriptionTouch: 'Write a page here, or upload documents.',
     searchTitle: 'Search: “{query}”',
+    within: {
+      label: 'Where to search',
+      folder: 'This folder',
+      shelf: 'Everywhere',
+    },
+    showInFolderAt: 'Show in folder: {place}',
     searchCount: '{count, plural, one {# match} other {# matches}}',
     noDocumentsTitle: 'No documents yet',
-    noDocumentsDescription:
-      'Upload your project’s documents: drawings, official notices, expert reports. {productName} reads them and cites them instead of answering from generic guidance.',
+    noDocumentsDescription: {
+      project:
+        'Write the first page, such as the minutes of your last meeting, or upload your project’s documents: drawings, official notices, expert reports. {productName} reads both and cites them instead of answering from generic guidance.',
+      office:
+        'Write down how your office works, or upload what applies to every project: standards, templates, standard details. Everyone in the office finds it here, and {productName} cites it in every project.',
+      personal:
+        'Write notes and drafts, or upload what only you need. Only you see what is here, and {productName} cites it in your personal chats.',
+    },
     searchPlaceholder: 'Search…',
-    /** The field of a shelf that has the workspace search: typing filters names, Enter searches everything. */
-    searchPlaceholderEverything: 'Filter, Enter searches all…',
+    searchPlaceholderProject: 'Search the project’s documents …',
+    searchPlaceholderOffice: 'Search the office library …',
+    searchPlaceholderPersonal: 'Search my files …',
     searchLabel: 'Search files',
-    noMatch: 'No files match “{query}”',
+    noMatch: 'No files or folders match “{query}”',
     noMatchDescription:
       'Try a different name, tag or description, or clear the search to see every file.',
     clearSearch: 'Clear search',
     clearFilters: 'Clear filters',
     resetSearch: 'Reset search',
     recentlyUploaded: 'Files',
-    /** Empty search when the search matches names only (the folder loads page by page, ADR-0102). */
     noMatchNamesDescription:
       'The search looks at file names. Press Enter to search the contents too, or clear the search to see every file.',
-    /** The end of a large folder's list: the rest arrives as you scroll. */
     loadMore: 'Load more',
     loadingMore: 'Loading more documents…',
     loadMoreFailed: 'More documents could not be loaded.',
@@ -517,13 +534,6 @@ export const files = {
       run: 'Search',
       reset: 'Show all files',
       noResults: 'No semantic matches for “{query}”',
-      /**
-       * A search that could not RUN, held apart from one that ran and found
-       * nothing. The hook fails open to an empty result set — which is right,
-       * it must not crash the pane — and the pane used to render that as "no
-       * matches", telling the reader something about their own corpus that the
-       * app had no way of knowing.
-       */
       failed: 'The search could not be run',
       failedDescription:
         'Something went wrong on the way to the index. Your files are untouched — try the same search again, or go back to all of them.',
@@ -545,29 +555,34 @@ export const files = {
     namePlaceholder: 'Folder name',
     newFolderName: 'New folder name',
     creating: 'Creating folder…',
+    renamed: 'The folder is now called “{name}”.',
     moveUndo: 'Undo',
+    movedBackHere: '“{name}” is back where it was.',
     movedBack: '“{name}” is back in “{folder}”.',
     moveRefusedReadOnly: 'Nothing was moved: you may only read one of the two folders.',
+    moveUndoMovedSince: 'Not moved back: the file has been moved to another folder in the meantime.',
     moveRefusedGone: 'Nothing was moved: that folder no longer exists.',
+    moveRefusedNameTaken: 'Nothing was moved: “{folder}” already has a document named “{name}”.',
+    moveRefusedLegalHold: 'Nothing was moved: “{name}” is under a legal hold and cannot become a revision of another document.',
     nameTaken: '“{parent}” already has a folder named “{name}”.',
     allFiles: 'All Files',
-    // The way up, named. The breadcrumb says where you ARE, which is a map,
-    // and three levels deep the parent is a truncated word mid-row.
     backTo: 'Back to {name}',
     newFolder: 'Create folder',
+    uploadInto: 'Upload here …',
     newInside: 'Create folder inside',
+    newPageInside: 'Create page inside',
     open: 'Open',
     move: 'Move to folder',
     items: '{count, plural, one {# item} other {# items}}',
     openFolder: 'Open folder “{name}”',
     breadcrumb: 'Folder path',
+    treeShow: 'Show the folder sidebar',
+    treeHide: 'Hide the folder sidebar',
     hiddenLevels: '{count, plural, one {# more level} other {# more levels}}',
     movedFolder: '“{name}” moved to “{parent}”.',
     moveFolderError: 'The folder could not be moved. Please try again.',
-    /** Folder access (ADR-0088, ADR-0097): restricting a folder to people. */
     access: {
       menu: 'Access…',
-      /** The lock on a folder: who is on the list only the dialog says. */
       ownList: 'Own access: only the listed people',
       ownListEveryoneReads: 'Own access: all project members read, only the listed people edit',
       openRestricted: 'Open folder “{name}”. {access}',
@@ -599,7 +614,6 @@ export const files = {
         'If who may read changes, {productName} moves the folder’s documents and reads them again. For a large folder that takes a few minutes; meanwhile the documents show as “Reading”.',
       ifcNotice:
         'Folders not every project member may read cannot hold building models (IFC) yet. Keep IFC models in folders everyone may read.',
-      /** The 409 from the IFC guard (ADR-0087): restricting, uploading or moving into a restricted folder. */
       ifcRefused:
         'Building models (IFC) cannot be filed in a folder not everyone may read yet: their building data is not protected by folder access. Keep IFC models in folders everyone may read.',
       readOnlyBadge: 'Read only',
@@ -611,14 +625,13 @@ export const files = {
       loadError: 'The access list could not be loaded.',
       savedCustom: '“{name}” now has its own access.',
       savedInherit: '“{name}” now takes the access of its parent folder.',
-      moving: '{count, plural, one {# document is} other {# documents are}} being moved and read again.',
+      moving: '{count, plural, one {# document was} other {# documents were}} moved with the folder’s access.',
       failed:
         '{count, plural, one {# document} other {# documents}} could not be moved yet. Save again to retry.',
       saveError: 'Access could not be changed. Please try again.',
       forbidden: 'Only project admins can change who may read and edit a folder.',
     },
     describe: 'Description…',
-    /** What belongs in a folder (migration 0145): Piloti files uploads by it. */
     description: {
       title: 'What belongs in “{name}”?',
       hint: 'A sentence or two on what this folder holds. Everyone who opens the folder reads it, and {productName} suggests where an upload belongs by it.',
@@ -632,19 +645,12 @@ export const files = {
       empty: 'Describe what belongs here',
     },
   },
-  /**
-   * Piloti's filing suggestion: the chip on a card, a list row and an upload
-   * row, the popover it opens, and the filing bar that decides per folder.
-   */
   filing: {
     label: 'Filing suggestion from {productName}',
-    /** The chip's accessible name; it shows only the folder's last segment. */
     chip: 'Filing suggestion: {folder}',
     new: 'new',
-    /** Where a file at the top level of a shelf is now, struck through in the popover. */
     rootProject: 'Project folder (top level)',
-    rootOffice: 'Office filing (top level)',
-    /** Spoken before the two paths of the popover, which a screen reader cannot see struck through. */
+    rootOffice: 'Office library (top level)',
     from: 'Now in',
     to: 'Would move to',
     barHeading: '{count, plural, one {{productName} suggests filing # file} other {{productName} suggests filing # files}}',
@@ -655,39 +661,37 @@ export const files = {
     createAndMove: 'Create and move',
     keep: 'Leave it',
     moved: 'Moved to “{folder}”.',
+    movedPartly: '{moved} of {total} moved to “{folder}”. Not moved: {names}.',
     kept: 'Stays where it is.',
     failed: 'Could not be moved.',
     error: 'That did not work. Please try again.',
     readOnly: 'Only people who may file here can move it.',
   },
-  /** The Papierkorb of a project (ADR-0088). */
   bin: {
     title: 'Bin',
+    dialogDescription: 'Deleted files and folders of the project. Each row says until when it can be restored.',
     empty: 'The bin is empty.',
     emptyHint: 'Deleted folders appear here and can be restored.',
     deletedBy: 'deleted by {name} on {date}',
     deletedOn: 'deleted on {date}',
     contentsDocuments: '{count, plural, one {# document} other {# documents}}',
     contentsFolders: '{count, plural, one {# folder} other {# folders}}',
+    contentsSubpages: 'with {count, plural, one {one subpage} other {# subpages}}',
     purgeOn: 'kept until {date}',
     purging: 'being permanently deleted',
     failed: 'permanent deletion stopped, an admin is looking into it',
     restore: 'Restore',
-    restoreBlocked: {
-      folder_read_only: 'Cannot be restored: you may only read this folder.',
-      project_closed: 'Cannot be restored: the project is closed.',
-      no_write: 'Cannot be restored: you may not file in this project.',
-    },
-    // The same as a clause of a phone's second line („stays until … · read only“); the whole sentence is in the title.
     restoreBlockedShort: {
       folder_read_only: 'read only',
       project_closed: 'project closed',
       no_write: 'no right to file',
     },
-    restored: '“{name}” is restored. Its documents are being read again.',
+    restored: '“{name}” is restored.',
     restoredToRoot: '“{name}” is restored at the top of the project, because its parent folder is deleted.',
     restoreNameTaken: 'A folder named “{name}” already exists there. Rename it, then restore again.',
     restoreReadOnly: 'It can be restored by someone who could edit the folder.',
+    restoreFolderFirst: 'Restore the folder “{folder}” first. It decides who may see “{name}”.',
+    restoreListDeleted: 'The folder “{folder}” is deleted for good. It decided who may see “{name}”. Only someone who sees every folder of the project can restore it now.',
     restoreError: 'The folder could not be restored. Please try again.',
     purge: 'Delete permanently',
     purgeTitle: 'Permanently delete “{name}”?',
@@ -701,14 +705,57 @@ export const files = {
     retry: 'Try again',
     document: 'Document',
     loadMore: 'Load more',
+    personal: {
+      dialogDescription: 'Deleted files and folders of My files, seen only by you. Each row says until when it can be restored.',
+      restoredToRoot: '“{name}” is restored at the top of My files, because its parent folder is deleted.',
+      purgeDescription:
+        'The folder, its subfolders and {documents, plural, one {# document} other {# documents}} are deleted now, with every revision and preview. This cannot be undone.',
+    },
+    forDocument: {
+      restoreError: 'The document could not be restored. Please try again.',
+      purgeDescription: 'The document is deleted now, with every revision and preview. This cannot be undone.',
+      purgeWithSubpages:
+        'The page and {count, plural, one {its subpage} other {its # subpages}} are deleted now, with every revision and preview. This cannot be undone.',
+      purgeDerived: 'What {productName} derived from this follows your organization’s setting.',
+      held: 'This document is under a retention obligation and cannot be deleted right now.',
+      purgeError: 'The document could not be permanently deleted. Please try again.',
+    },
+    selectEntry: 'Select “{name}”',
+    selectAll: 'Select all',
+    selected: '{count} selected',
+    restoreSelected: 'Restore',
+    emptyBin: 'Empty bin',
+    emptyBinTitle: 'Empty the bin?',
+    emptyBinDescription:
+      '{count, plural, one {# entry is} other {# entries are}} deleted for good, with every subfolder, document, revision and preview in {count, plural, one {it} other {them}}. This cannot be undone.',
+    emptyBinConfirm: 'Delete for good',
+    emptying: '{count, plural, one {# entry is being deleted for good …} other {# entries are being deleted for good …}}',
+    emptied: '{count, plural, one {# entry deleted for good.} other {# entries deleted for good.}}',
+    restoringMany: '{count, plural, one {# entry is being restored …} other {# entries are being restored …}}',
+    restoredMany: '{count, plural, one {# entry restored.} other {# entries restored.}}',
+    manyRefused:
+      '{count, plural, one {# entry stays} other {# entries stay}} in the bin: a legal hold applies, you lack the right, or a folder of that name already exists there.',
+    manyFailed: '{count, plural, one {# entry} other {# entries}} could not be handled. Please try again.',
+    manyError: 'The bin could not finish this. Please try again.',
+    officeShelf: {
+      dialogDescription: 'Deleted files and folders of the Office library. Each row says until when it can be restored.',
+      restoredToRoot: '“{name}” is restored at the top of the Office library, because its parent folder is deleted.',
+      purgeDescription:
+        'The folder, its subfolders and {documents, plural, one {# document} other {# documents}} are deleted now, with every revision and preview. This cannot be undone.',
+    },
   },
   workspace: {
     more: 'More',
     renameFolderError: 'The folder could not be renamed. Please try again.',
     deleteFolderError: 'The folder could not be deleted. Please try again.',
-    deleteFolderConfirm: 'Delete the folder “{name}”?',
-    deleteFolderConfirmWithContents:
-      'Delete the folder “{name}”?\n\nIts {documents} document(s) and {folders} subfolder(s) are not deleted — they move to “{parent}”.',
+    renameUndone: '“{name}” has its previous name again.',
+    restoreUndone: '“{name}” is restored.',
+    restoreUndoFailed: '“{name}” could not be restored. You will find it in the bin.',
+    deleteFolderConfirmAction: 'Delete',
+    binFolderConfirmAction: 'Move to bin',
+    deleteFolderConfirmCancel: 'Cancel',
+    deleteFolderConfirm:
+      'Delete the folder “{name}”?\n\nWhat it holds is not deleted: documents and subfolders move to “{parent}”.',
     deleteFolderDone: '“{name}” deleted.',
     deleteFolderMoved: 'Folder deleted. {count} document(s) moved to “{parent}”.',
     binFolderConfirm:
@@ -724,6 +771,7 @@ export const files = {
     dismissError: 'Dismiss error',
     createFolderError: 'Could not create folder. Please try again.',
     foldersLoadError: "Folders couldn't be loaded.",
+    sortError: "The files couldn't be sorted. The order is as it was before.",
     documentsLoadError: "Documents couldn't be loaded.",
     listTruncated: 'Showing the newest {count} documents. Older ones are missing from this list, from search and filters, and from the folder-upload comparison.',
     tryAgain: 'Try again',
@@ -735,50 +783,165 @@ export const files = {
     dropQueued: 'The dropped files will upload as soon as the current upload has finished.',
     dropTruncated:
       'The dropped folder was too large or too deeply nested. {count, plural, one {# file was} other {# files were}} taken; upload the rest in a second step.',
+    mailArchiveNotHere:
+      '{count, plural, one {“{names}” is an Outlook archive and} other {“{names}” are Outlook archives and}} cannot be uploaded here. Save the emails that matter as PDF and upload those.',
     dropUnreadable:
-      '{count, plural, one {One dropped file} other {# dropped files}} could not be read and {count, plural, one {was} other {were}} not uploaded. Save {count, plural, one {it} other {them}} locally first (from Outlook or a cloud folder, for example).',
+      '{count, plural, one {One dropped file or folder} other {# dropped files or folders}} could not be read and {count, plural, one {was} other {were}} not uploaded. Save {count, plural, one {it} other {them}} locally first (from Outlook or a cloud folder, for example).',
     view: {
       label: 'View',
       cards: 'Cards',
       list: 'List',
     },
   },
-  // Explorer detail view — column headings for the sortable listing.
   selection: {
     start: 'Select',
-    nothingToPick: 'No file here to select',
+    nothingToPick: 'Nothing here to select',
     done: 'Done',
     all: 'Select all',
     move: 'Move',
+    copy: 'Copy to …',
     column: 'Selected',
     count: '{count} selected',
+    cut: '{count, plural, one {# item is} other {# items are}} ready to move. Open the folder they should go to and paste with Ctrl+V (⌘V).',
+    clear: 'Clear selection',
+    dragCount: '{count, plural, one {# file} other {# files}}',
     moved: '{count, plural, one {# file moved to “{folder}”.} other {# files moved to “{folder}”.}}',
+    moveFailedReadOnly: '{count, plural, one {# file could not be moved} other {# files could not be moved}}: you may only read one of the two folders.',
+    moveFailedGone: '{count, plural, one {# file could not be moved} other {# files could not be moved}}: the folder no longer exists.',
     moveFailed: '{count, plural, one {# file could not be moved.} other {# files could not be moved.}} Please try again.',
+    moving: '{count, plural, one {Moving # item …} other {Moving # items …}}',
+    moveError: 'The selection could not be moved. Please try again.',
+    moveRefusedIntoItself: 'A folder cannot be moved into itself or one of its subfolders. It stays where it was.',
+    moveRefusedNameTaken:
+      '{count, plural, one {# folder stays where it was} other {# folders stay where they were}}: the target already holds a folder of that name.',
+    returning: '{count, plural, one {Moving # item back …} other {Moving # items back …}}',
+    returned: '{count, plural, one {# item is back where it was.} other {# items are back where they were.}}',
+    returnFailed: '{count, plural, one {# item could not be moved back and stays} other {# items could not be moved back and stay}} where they were moved.',
+    returnError: 'The selection could not be moved back. Please try again.',
+    readOnlyStay: '{count, plural, one {# item lies in a folder you may only read; it stays where it is.} other {# items lie in folders you may only read; they stay where they are.}}',
+    mixed: {
+      dragCount: '{count, plural, one {# item} other {# items}}',
+      moved: '{count, plural, one {# item moved to “{folder}”.} other {# items moved to “{folder}”.}}',
+      moveFailedReadOnly: '{count, plural, one {# item could not be moved} other {# items could not be moved}}: you may only read one of the two folders.',
+      moveFailedGone: '{count, plural, one {# item could not be moved} other {# items could not be moved}}: it or the target folder no longer exists.',
+      moveFailed: '{count, plural, one {# item could not be moved.} other {# items could not be moved.}} Please try again.',
+    },
+  },
+  bulkDelete: {
+    action: 'Delete',
+    menuItem: '{count, plural, one {Delete # file…} other {Delete # files…}}',
+    title: '{count, plural, one {Delete # file?} other {Delete # files?}}',
+    binConfirm:
+      '{count, plural, one {# file goes} other {# files go}} to the bin. There {count, plural, one {it} other {they}} can be restored until {date}; after that {count, plural, one {it is} other {they are}} deleted for good.',
+    binConfirmUndated:
+      '{count, plural, one {# file goes} other {# files go}} to the bin. There {count, plural, one {it} other {they}} can be restored until {count, plural, one {it is} other {they are}} deleted for good.',
+    binConfirmAction: 'Move to bin',
+    readOnlyStay: '{count, plural, one {You may only read # folder; it stays where it is.} other {You may only read # folders; they stay where they are.}}',
+    cancel: 'Cancel',
+    working: '{count, plural, one {Deleting # file …} other {Deleting # files …}}',
+    binned: '{count, plural, one {# file is in the bin.} other {# files are in the bin.}} Restorable until {date}.',
+    subpagesAlong: '{count, plural, one {One subpage went along.} other {# subpages went along.}}',
+    refused:
+      '{count, plural, one {You may not delete # file} other {You may not delete # files}}: you lack the right, a retention duty applies, or the file is held back. {count, plural, one {It stays} other {They stay}} where {count, plural, one {it was} other {they were}}.',
+    failed: '{count, plural, one {# file could not be deleted.} other {# files could not be deleted.}} Please try again.',
+    error: 'The files could not be deleted. Please try again.',
+    undo: 'Undo',
+    restoring: '{count, plural, one {Restoring # file …} other {Restoring # files …}}',
+    restored: '{count, plural, one {# file restored.} other {# files restored.}}',
+    restoreFailed:
+      '{count, plural, one {# file could not be restored; it stays} other {# files could not be restored; they stay}} in the bin.',
+    restoreError: 'The files could not be restored. They stay in the bin.',
+    mixed: {
+      menuItem: '{count, plural, one {Delete # item…} other {Delete # items…}}',
+      title: '{count, plural, one {Delete # item?} other {Delete # items?}}',
+      binConfirm:
+        '{count, plural, one {# item goes} other {# items go}} to the bin, a folder with everything in it. There {count, plural, one {it} other {they}} can be restored until {date}; after that {count, plural, one {it is} other {they are}} deleted for good.',
+      binConfirmUndated:
+        '{count, plural, one {# item goes} other {# items go}} to the bin, a folder with everything in it. There {count, plural, one {it} other {they}} can be restored until {count, plural, one {it is} other {they are}} deleted for good.',
+      working: '{count, plural, one {Deleting # item …} other {Deleting # items …}}',
+      binned: '{count, plural, one {# item is in the bin.} other {# items are in the bin.}} Restorable until {date}.',
+      refused:
+        '{count, plural, one {You may not delete # item} other {You may not delete # items}}: you lack the right, a retention duty applies, or something in it is held back. {count, plural, one {It stays} other {They stay}} where {count, plural, one {it was} other {they were}}.',
+      failed: '{count, plural, one {# item could not be deleted.} other {# items could not be deleted.}} Please try again.',
+      error: 'The selection could not be deleted. Please try again.',
+      restoring: '{count, plural, one {Restoring # item …} other {Restoring # items …}}',
+      restored: '{count, plural, one {# item restored.} other {# items restored.}}',
+      restoreFailed:
+        '{count, plural, one {# item could not be restored; it stays} other {# items could not be restored; they stay}} in the bin.',
+    },
   },
   picker: {
     titleOne: 'Move “{name}” to …',
     titleMany: '{count, plural, one {Move # file to …} other {Move # files to …}}',
+    titleManyMixed: '{count, plural, one {Move # item to …} other {Move # items to …}}',
     description: 'Choose the folder the files are moved to.',
     search: 'Search folders',
     list: 'Folders',
     empty: 'No folder matches “{query}”.',
     here: 'Here',
+    chosen: 'Chosen',
     close: 'Close',
+    newFolder: 'New folder',
+    newFolderIn: 'New folder in “{parent}”',
+    create: 'Create',
+    cancel: 'Cancel',
+  },
+  copyRun: {
+    copyWord: 'copy',
+    titleOne: 'Copy “{name}” to …',
+    titleMany: '{count, plural, one {Copy # file to …} other {Copy # files to …}}',
+    titleManyMixed: '{count, plural, one {Copy # item to …} other {Copy # items to …}}',
+    description: 'Choose the folder the copies go to.',
+    marked: '{count, plural, one {# file is} other {# files are}} ready to copy. Open the folder the copies should go to and paste with Ctrl+V (⌘V).',
+    markedMixed: '{count, plural, one {# item is} other {# items are}} ready to copy. Open the folder the copies should go to and paste with Ctrl+V (⌘V).',
+    copying: '{count, plural, one {Copying # file …} other {Copying # files …}}',
+    copyingMixed: '{count, plural, one {Copying # item …} other {Copying # items …}}',
+    copied: '{count, plural, one {# file copied to “{folder}”.} other {# files copied to “{folder}”.}}',
+    copiedMixed: '{count, plural, one {# folder or file copied to “{folder}”.} other {# folders and files copied to “{folder}”.}}',
+    error: 'The files could not be copied. Please try again.',
+    refusedReadOnly: '{count, plural, one {# file was} other {# files were}} not copied: you may only read the target folder.',
+    refusedGone: '{count, plural, one {# file was} other {# files were}} not copied: it or the target folder no longer exists.',
+    refusedFileMissing: '{count, plural, one {# file was} other {# files were}} not copied: the stored file is missing. Upload {count, plural, one {it} other {them}} again.',
+    refusedHeld: '{count, plural, one {# file was} other {# files were}} not copied: it is held for review.',
+    refusedFailed: '{count, plural, one {# file could} other {# files could}} not be copied. Please try again.',
+    refusedIntoItself: '{count, plural, one {# folder was} other {# folders were}} not copied: a folder cannot be copied into itself.',
+    refusedUnreadable: '{count, plural, one {# subfolder was} other {# subfolders were}} left out: you may not read {count, plural, one {it} other {them}}.',
+    refusedTooMany: 'Nothing was copied: that is more than 1,000 folders and files at once. Copy them in smaller parts.',
+    undo: 'Undo',
+    removing: '{count, plural, one {Deleting # copy …} other {Deleting # copies …}}',
+    removed: '{count, plural, one {# copy deleted.} other {# copies deleted.}}',
+    removeFailed: '{count, plural, one {# copy could} other {# copies could}} not be deleted and {count, plural, one {stays} other {stay}}.',
+    removeError: 'The copies could not be deleted. Please try again.',
+    refusedLicensed: '{count, plural, one {# file was} other {# files were}} not copied: a licensed standard stays in the Office library.',
+    shelfLabel: 'Shelf',
+    thisProject: 'This project',
+    officeShelf: 'Office library',
+    personalShelf: 'My files',
+    shelvesLoading: 'Loading shelves …',
+    shelvesLoadError: 'The other shelves could not be loaded.',
+    shelvesRetry: 'Try again',
+    foldersLoadError: 'The folders of this shelf could not be loaded.',
+    copiedTo: '{count, plural, one {# file copied to “{place}”.} other {# files copied to “{place}”.}}',
+    copiedToMixed: '{count, plural, one {# folder or file copied to “{place}”.} other {# folders and files copied to “{place}”.}}',
+    open: 'Open',
   },
   list: {
+    indexNamed: 'Index {index}',
+    inPage: 'In “{title}”',
     columns: {
+      index: 'Index',
       relevance: 'Relevance',
       name: 'Name',
       status: 'Status',
-      // The editorial state (Freigabe), beside the ingestion status: the column
-      // that makes bulk approval state visible where bulk work happens.
       approval: 'Approval',
       pages: 'Pages',
       size: 'Size',
       added: 'Added',
+      edited: 'Last edited',
+      type: 'Type',
+      place: 'Location',
     },
   },
-  // The overflow menu every document surface carries.
   actions: {
     reingest: 'Read again',
     move: 'Move to folder',
@@ -793,9 +956,6 @@ export const files = {
       '{productName} reads the file again from scratch, for example to pick up the pictures in Word and PowerPoint files. Until it is done, {productName} keeps answering from what it read before.',
     reingestConfirmAction: 'Read again',
     reingestError: "Reading couldn't be restarted. Please try again.",
-    // Stop a read that has not finished: the bytes stay, nothing was indexed,
-    // and a re-ingest reads them again. Neutral, like `reingest`, never a
-    // destructive red.
     cancel: 'Stop reading',
     cancelling: 'Stopping…',
     cancelled: 'Reading “{name}” stopped',
@@ -809,6 +969,18 @@ export const files = {
     open: 'Open',
     ask: 'Ask about this',
     select: 'Select',
+    editTags: 'Tags …',
+    copyLink: 'Copy link',
+    linkOpensFor: {
+      files: 'For everyone who may see this file in the project',
+      officeShelf: 'For everyone in the office who may see this file',
+      personal: 'Opens only for you',
+      folder: 'For everyone who may see this folder',
+    },
+    openNewTab: 'Open in new tab',
+    showInFolder: 'Show in folder',
+    duplicate: 'Duplicate',
+    copyTo: 'Copy to …',
     copyOriginPath: 'Copy origin path',
     rename: 'Rename…',
     delete: 'Delete…',
@@ -830,12 +1002,13 @@ export const files = {
       empty: 'Please enter a name.',
       tooLong: 'That name is too long.',
       invalidCharacters: 'A name cannot contain slashes or line breaks.',
+      nameTaken: 'A document in this folder is already called “{name}”. Choose another name.',
     },
   },
   delete: {
     action: 'Delete document',
     title: 'Delete “{name}”?',
-    confirm: 'This removes the document from this project. This cannot be undone.',
+    confirm: 'The document goes to the project’s bin. It can be restored from there until it is deleted for good.',
     confirmAction: 'Delete',
     cancel: 'Cancel',
     deleting: 'Deleting…',
@@ -843,11 +1016,13 @@ export const files = {
     error: 'The document could not be deleted',
     legalHold: 'The document is under a legal hold and cannot be deleted',
   },
-  /**
-   * A ZIP dropped on a shelf. It is unpacked in the browser and then handled as
-   * the folder it contains (`folderUpload.*`), so these are only the sentences
-   * for an archive that gave nothing.
-   */
+  erase: {
+    title: 'Delete “{name}”?',
+    confirm: 'The held file is deleted for good. It does not go to the bin.',
+    confirmAction: 'Delete for good',
+    deleting: 'Deleting…',
+    error: 'The document could not be deleted',
+  },
   zip: {
     reading: 'Reading the ZIP…',
     unreadable: '“{name}” could not be read. Is it a valid ZIP without a password?',
@@ -855,16 +1030,9 @@ export const files = {
     tooManyFiles: '“{name}” contains more than {limit} files, so nothing was taken from it. Split it into smaller ZIPs.',
     tooLarge: '“{name}” unpacks to more than {limit}, so nothing was taken from it. Split it into smaller ZIPs.',
   },
-  /**
-   * The folder-upload plan — the dialog a dropped directory tree opens before
-   * anything moves. `folderUpload.*` rather than under `upload.*` because it
-   * describes a PLAN, not the transfer: the words here name what is about to
-   * happen to documents that already exist.
-   */
   folderUpload: {
     title: 'Upload “{name}”?',
     titleGeneric: 'Upload this folder?',
-    // Loose files, at least one of which meets an existing document.
     titleFiles: '{count, plural, one {Upload # file?} other {Upload # files?}}',
     titleFilesGeneric: 'Upload files?',
     destinationFiles: 'The files go into “{folder}”.',
@@ -872,28 +1040,25 @@ export const files = {
     compareError: 'Could not compare with what is already here. Nothing was uploaded.',
     planChanged: 'The preview has changed. Nothing was uploaded. Please review it and confirm again.',
     single: {
-      // One dropped file that is a new revision of a document here, by its name
-      // (same name, `update`) or by the name series it continues (`fassung`).
       newRevisionTitle: 'New revision of “{name}”?',
       updateExplain:
-        '“{name}” is already here under this name. The new file becomes the current revision; the previous one stays readable under “Revisions and approval”.',
+        '“{name}” is already in this folder under this name. Filed as a new revision, the file becomes the current one and the previous revision stays readable under “Revisions and approval”; “Keep both” adds it beside it as “{keepBothAs}”.',
       revisionExplain:
-        '“{file}” continues “{name}”: the index or date in its name is newer. The older revision stays readable, {productName} answers from the new one and notes what changed; the link can be undone later.',
+        '“{file}” continues “{name}”: the index in its name is higher. The older revision stays readable, {productName} answers from the new one and notes what changed; the link can be undone later.',
       unclearTitle: 'Is “{file}” a new revision?',
       unclearExplain:
         'By its name, several documents could be meant. Choose the one this file continues, or upload it as a separate document.',
       notNewerExplain:
         'By its name, “{file}” is not newer than “{name}”. Filed as a new revision, it would still become the current one.',
+      noHigherIndexExplain:
+        'The name of “{file}” has no higher index than “{name}”, and the date alone does not settle it. A changed floor plan would be a new revision; the minutes of another meeting a separate document.',
       unchangedTitle: 'Unchanged – already here',
       unchangedExplain: '“{name}” is identical to this file. Nothing is uploaded.',
-      refiled: 'The document is currently in another folder and moves to “{folder}”.',
       archived: 'The document is archived. The new revision is added to it and only shows in the list again once the document is restored.',
       confirmRevision: 'File as a new revision',
       confirmSeparate: 'Upload as a separate document',
     },
     destination: 'Its folder structure is recreated inside “{folder}”.',
-    // The re-sync fold: the dropped folder IS the folder they are standing in,
-    // so its contents go in rather than a folder of the same name inside it.
     destinationMerged: 'Its contents go straight into “{folder}” — the folders inside it are matched.',
     planning: 'Comparing with what is already here…',
     counts: {
@@ -903,50 +1068,46 @@ export const files = {
       foldersCreated: 'folders created',
       foldersMatched: '{count} matched',
     },
-    // What the project calls the document a row is about to touch, when
-    // somebody has renamed it here and the name in the drop no longer says so.
     alreadyHereAs: 'here as “{name}”',
     archivedMatch: 'archived document',
-    refiled:
-      '{count, plural, one {# of them is filed elsewhere at the moment and moves to where this folder puts it.} other {# of them are filed elsewhere at the moment and move to where this folder puts them.}}',
-    // The unchanged ones send no bytes, so nothing about the upload would move
-    // them — they are moved on their own, or the tree is not really recreated.
-    moving:
-      '{count, plural, one {# unchanged document is filed elsewhere and is moved to where this folder puts it.} other {# unchanged documents are filed elsewhere and are moved to where this folder puts them.}}',
-    duplicates:
-      '{count, plural, one {# file is already in the project under a different name} other {# files are already in the project under a different name}}',
-    duplicatesExplain:
-      'Uploading them would add a second copy rather than replace anything, so they are not sent. Rename the document here, or the file on disk, so the two agree.',
-    collisions: '{count} files share a name with another file in this upload',
-    collisionsExplain:
-      'A project holds one document per filename, so these are not uploaded. Rename them and drop them again.',
-    // Not uploaded by the name check (ADR-0086): the files do not leave this
-    // computer unless someone uploads one anyway. "Held back" is the content check's.
+    conflicts: {
+      title: '{count, plural, one {# name is already taken in its folder} other {# names are already taken in their folders}}',
+      heldNote:
+        '{count, plural, one {A document in the target folder already has this name.} other {# documents in the target folders already have these names.}} A folder holds each name once, whatever the case of its letters; the same name in another folder is another document. “Replace” files the file as a new revision, the previous one stays readable; “Keep both” adds it under the next free name.',
+      dropNote:
+        '{count, plural, one {# file has the name of another file in this upload that goes into the same folder} other {# files have the name of another file in this upload that goes into the same folder}}: unless you skip them, they come in under the next free name.',
+    },
     excluded: '{count, plural, one {# file not uploaded} other {# files not uploaded}}',
     excludedExplain:
       'Your office marks these terms as sensitive, so these files are not uploaded: they do not leave your computer. If one of them belongs in {productName} after all, tick it.',
     releaseFile: 'Upload anyway',
-    // Files that come in as a new revision of a document already here: by the
-    // same name (ADR-0054) or by a name series under another name (ADR-0099).
-    // One concept, one word, whichever way Piloti recognised it (ADR-0099). Say
-    // document, file, revision: a name with an index does not say what a file is.
+    refused: {
+      title: '{count, plural, one {# file will be skipped} other {# files will be skipped}}',
+      explain: 'This upload does not take these files. Folders that would hold only them are not created.',
+      types: '{count, plural, one {File type not accepted} other {File types not accepted}}: {extensions}',
+      tooLarge: '{count, plural, one {# file is} other {# files are}} larger than {limit}',
+      noExtension: 'no extension',
+      empty: '{count, plural, one {# file is} other {# files are}} empty (0 bytes): upload the {count, plural, one {file} other {files}} again',
+      tooDeep: '{count, plural, one {# file is} other {# files are}} more than {limit} folder levels deep',
+      reservedFolder:
+        '{count, plural, one {# file is} other {# files are}} in a folder with a reserved name (con, prn, aux or nul): please rename it',
+      longFolder: '{count, plural, one {# file is} other {# files are}} in a folder whose name is longer than {limit} characters',
+    },
     revision: {
       title: '{count, plural, one {# new revision} other {# new revisions}}',
+      possibleTitle: '{count, plural, one {# possible new revision} other {# possible new revisions}}',
       consequence:
         'The older revision stays readable, {productName} answers from the new one and notes what changed; unticked files come in as separate documents, and any link can be undone later.',
-      sameNameTitle:
-        '{count, plural, one {# file of the same name as a new revision} other {# files of the same name as new revisions}}',
-      sameNameReason:
-        'Same name as a document here: each keeps its name, citations and assignments, and its previous revision stays readable under “Revisions and approval”. Unticked, these are not uploaded.',
       masterAll: '{count, plural, one {As a new revision} other {All # as new revisions}}',
       masterSome: '{ticked} of {count} as new revisions',
       masterNone: '{count, plural, one {Not as a new revision} other {None of # as new revisions}}',
-      seriesReason: 'Name series: an index or date in the name continues a document here.',
+      seriesReason: 'Name series: the higher index in the name continues a document here.',
       ofPrefix: 'Revision of',
       offer: 'File as a new revision of “{name}”',
       unclearTitle: '{count, plural, one {# file needs your choice} other {# files need your choice}}',
       unclearHint: 'Nothing is ticked for you. Choose a document or tick the file, and it is filed as a new revision.',
       reasonNotNewer: 'Not newer than the current revision “{name}”',
+      reasonNoHigherIndex: 'No higher index in the name than “{name}”',
       reasonSeveral: 'Several documents could be meant',
       pick: 'Choose the document…',
     },
@@ -955,36 +1116,58 @@ export const files = {
       new: 'New',
       revision: 'New revision',
       unchanged: 'Unchanged',
-      collision: 'Conflict',
-      duplicate: 'Already here',
+      keepBoth: 'Keep both',
       skipped: 'Skipped',
       excluded: 'Not uploaded',
+      refused: 'Will be skipped',
     },
     confirm: '{count, plural, one {Upload # file} other {Upload # files}}',
-    // The same, when some of them come in as a new revision: the button moves with the boxes.
     confirmWithRevisions:
       '{count, plural, one {Upload # file} other {Upload # files}}, {revisions, plural, one {# as a new revision} other {# as new revisions}}',
-    // Nothing to upload, but the tree still says these belong elsewhere.
-    confirmMoveOnly: '{count, plural, one {Move # document} other {Move # documents}}',
     nothingToDo: 'Nothing to upload',
     cancel: 'Cancel',
-    // The summary after the plan has been applied.
     done: '{uploaded, plural, one {# file uploaded} other {# files uploaded}}, {skipped} unchanged.',
-    doneMoved: '{uploaded, plural, one {# file uploaded} other {# files uploaded}}, {skipped} unchanged, {moved} moved.',
     foldersError: 'The folders for this upload could not be created. Nothing was uploaded.',
-    // Distinct from `foldersError`: the folders were made and the upload itself
-    // is what went wrong, which is a different thing to retry.
     applyError: 'This folder could not be uploaded completely. Check the list and try again.',
   },
-  /**
-   * The Outlook archive import (ADR-0085): a .pst or .ost sent in parts, then
-   * filed by a background job, one folder per mail.
-   */
-  // The way into the E-Mail-Eingang from Dateien (ADR-0137): the header entry,
-  // its count, the upload menu's address entry and the quiet line above the shelf.
+  nameConflicts: {
+    replace: 'Replace',
+    keepBoth: 'Keep both',
+    skip: 'Skip',
+    applyToAll: 'Apply to all',
+    copy: 'Copy',
+    copied: 'Copied',
+    copyFailed: 'Not copied',
+    copyAria: '{count, plural, one {Copy the path} other {Copy all # paths, one per line}}',
+    choiceFor: 'What happens to “{name}”',
+    keepBothAs: 'Keep both, this one as “{name}”',
+    outcome: {
+      uploadReplace: 'Becomes a new revision of “{name}”; the previous one stays readable.',
+      moveReplace: 'Is merged into “{name}” there, as its new revision.',
+      keepBoth: 'Comes in as “{name}”.',
+      uploadSkip: 'Is not uploaded.',
+      moveSkip: 'Stays where it is.',
+      copyReplace: 'The copy becomes the new revision of “{name}”; the earlier one stays readable.',
+      copySkip: 'Is not copied.',
+    },
+    dialog: {
+      uploadTitle:
+        '{count, plural, one {A document in the target folder already has this name} other {# documents in the target folders already have these names}}',
+      moveTitle:
+        '{count, plural, one {“{folder}” already holds a document of this name} other {“{folder}” already holds # documents with these names}}',
+      description:
+        'A folder holds each name once, whatever the case of its letters. Choose for each one what happens; nothing is replaced without your say.',
+      uploadConfirm: '{count, plural, one {Upload # file} other {Upload # files}}',
+      moveConfirm: '{count, plural, one {Move # document} other {Move # documents}}',
+      copyTitle:
+        '{count, plural, one {“{folder}” already holds a document of this name} other {“{folder}” already holds # documents with these names}}',
+      copyConfirm: '{count, plural, one {Copy # document} other {Copy # documents}}',
+      skipAll: 'Skip all',
+      cancel: 'Cancel',
+    },
+    movedAsRevision: '“{name}” is now a new revision of “{existing}”',
+  },
   inboundMail: {
-    open: 'Project mail',
-    waitingAria: '{count, plural, one {# mail waiting to be filed} other {# mails waiting to be filed}}',
     sendByMail: 'Send by mail …',
     sendByMailHint: 'Forward mail to the project mail address',
     waitingLine: '{count, plural, one {# mail waits to be filed} other {# mails wait to be filed}}',
@@ -992,7 +1175,6 @@ export const files = {
     view: 'View',
   },
   mailImport: {
-    action: 'Import Outlook archive',
     title: 'Import an Outlook archive',
     description:
       'Choose a .pst or .ost file. Each email’s attachments go into a folder under “E-Mail-Import”, its text into the project’s mail threads. Emails the project already has are not filed twice.',
@@ -1000,10 +1182,10 @@ export const files = {
       'An archive holds the correspondence of everyone who wrote to this mailbox. Import what the project needs, not a whole mailbox.',
     choose: 'Choose archive…',
     maxSize: 'Up to {size}.',
-    // Touch only: an archive this size is best sent from a desk, on a steady line.
     desktopHint: 'Large archives are best sent from a desk. If the connection drops, pick the same file again and it carries on from there.',
     notAnArchive: '“{name}” is not an Outlook archive (.pst or .ost).',
     tooLarge: '“{name}” is larger than {size}.',
+    oneAtATime: 'One Outlook archive at a time: upload “{names}” once this one has been sent.',
     sending: 'Sending {sent} of {total}…',
     sendingHint:
       'You can go on working in {productName} meanwhile; just keep this tab open until the archive is sent. Filing then runs in the background.',
@@ -1016,11 +1198,14 @@ export const files = {
       quota: 'The organization’s storage is full, so the archive cannot be imported.',
       forbidden: 'You may not add documents to this project.',
       rejected: '{productName} did not accept this archive. Check that it is an Outlook .pst or .ost file.',
+      notStarted: 'The import could not start and nothing was sent. Choose the archive again.',
       connection: 'The connection broke off. Choose the file again with “Continue sending” to pick up where it stopped.',
       unknown: 'The archive could not be sent. Try again with “Continue sending”.',
     },
     resume: 'Continue sending',
     resumeNamed: 'Continue sending “{name}”',
+    reimport: 'Import again',
+    reimportNamed: 'Import “{name}” again',
     resumeHint: 'Choose “{name}” again to continue where sending stopped.',
     resumeMismatch: 'That is not the same file. Choose “{name}” ({size}).',
     resumeChanged:
@@ -1036,6 +1221,11 @@ export const files = {
     },
     cancelError: 'The import could not be cancelled.',
     close: 'Close',
+    line: {
+      interrupted: 'Sending “{name}” broke off.',
+      more: '{count, plural, one {and # more import} other {and # more imports}}',
+      open: 'View',
+    },
     history: 'Imports in this project',
     empty: 'No archive has been imported into this project yet.',
     loadError: 'The imports could not be loaded.',
@@ -1066,106 +1256,86 @@ export const files = {
       stopped: 'The import stopped after repeated errors.',
       stalled: 'The import stopped without finishing.',
       upload_expired: 'The archive was not sent completely within two days.',
+      archive_missing: 'The archive is no longer stored, so the import could not go on. Import it again; what was imported until then stays.',
     },
     reasons: {
       embedded_message: 'attached email',
       type: 'file type not accepted',
       size: 'too large',
+      empty: 'empty (0 bytes)',
       unreadable: 'damaged in the archive',
       screened: 'not uploaded by the name check',
       access: 'folder is read-only',
       name_taken: 'name already used in the project',
     },
   },
+  add: { label: 'New', page: 'Page', folder: 'Folder' },
   upload: {
     uploading: 'Uploading…',
     upload: 'Upload',
     uploadFolder: 'Upload folder',
-    uploadFiles: 'Choose files',
+    uploadFiles: 'Upload files',
+    mails: 'E-mails',
+    importMailArchive: 'Import an Outlook archive …',
+    importMailArchiveHint: 'Attachments into folders, the text into the mail threads',
   },
   errors: {
     projectClosed: 'This project is closed and read-only. Whoever manages it can reopen it from the notice at the top or in the Overview.',
-    // The transport's messages are English and for logs; the person on site reads
-    // these. A failure with no answer (network, stall, time) can be retried, and
-    // the row offers it.
     uploadFailed: 'The upload failed.',
     uploadNetwork: 'No connection while uploading. Please try again.',
     uploadStalled: 'The connection stopped sending, so the upload was stopped.',
-    uploadTimeout: 'The upload took too long.',
-    // The server's size and storage refusals; their own words are for logs
-    // (`lib/upload-failure.ts`).
     uploadTooLarge: '“{name}” is larger than your office may upload.',
     uploadTooLargeLimit: '“{name}” is larger than your office may upload: at most {limit} per file.',
     uploadStorageFull: "Your office's storage is full. Nothing was uploaded.",
-    // Not uploaded by the name check (ADR-0086): on a path with no upload
-    // dialog, such as a chat attachment, or by the server's repeat of it.
     screenedOut:
       '{count, plural, one {One file was not uploaded} other {# files were not uploaded}} because its name contains a term your office marked as sensitive: {files}',
     uploadAnyway: '{count, plural, one {Upload anyway} other {Upload all # anyway}}',
     uploadAnywayHint:
       'The name alone does not decide: {productName} still checks the content after the upload. Your release is logged.',
     screenedOutFile: '“{name}” ({reason})',
-    // The office's list could not be read: without it nothing is sent, not
-    // even against Piloti's suggestion (ADR-0086).
     screeningPolicyUnavailable:
       "Your office's list of sensitive data could not be loaded. Nothing was uploaded. Please try again.",
     validation: {
       duplicateInBatch: '“{name}” is in this selection more than once',
-      duplicateExisting: '“{name}” has already been added',
       invalidType: '“{name}” is not a supported file type. Accepted: {accepted}',
       fileTooLarge: '“{name}” is {size} — the limit is {limit}',
+      fileEmpty: '“{name}” is empty (0 bytes). Upload it again.',
       totalSizeExceeded:
         'That would come to {total}; only {available} of the {limit} limit is free',
       totalSizeExceededFirst: '{total} is over the {limit} limit',
       maxFilesExceeded: 'That would be {total} files; only {available} more fit ({limit} maximum)',
       maxFilesExceededFirst: '{total} files is over the limit of {limit}',
-      several: '{count} files have issues',
+      more: 'and {count} more',
     },
     someUploadsFailed:
       '{failed} of {total} documents could not be uploaded. First reason: {reason}',
     uploadingSkipped: 'Uploading {uploading} {fileLabel}, skipped {skipped} ({summary})',
-    // The file this upload would replace is held back by the content check
-    // (ADR-0086). The state is "held back", the place "quarantine".
     quarantinedReplace:
       '“{name}” would replace a file that is held back and waits in quarantine for review. Once someone allows it through or deletes it, you can upload the new one.',
-    // Another document holds the name. No place and no reason on purpose: it may
-    // be one this person may not see.
     nameTaken: 'Another document already has the name “{name}”. Rename the file and upload it again.',
-    // Somebody filed or deleted the same file while this one was uploading.
+    nameConflict: 'A document in this folder is already called “{name}”. Rename the file or upload it into another folder.',
     uploadChangedMeanwhile: 'Something changed here while the file was uploading. Please try again.',
+    attachmentsNotLoaded: 'The attachments of this chat could not be loaded. Trying again.',
     cannotRetryServerFile: 'Cannot retry server-loaded files. Please upload the file again.',
     imageVlmUnavailable:
       'Images cannot be uploaded here: this deployment has no image recognition set up.',
     fileSingular: 'file',
     filePlural: 'files',
   },
-  /**
-   * Provenance — who wrote the bytes. Deliberately its own group and NOT part
-   * of `assignment`: a face says who is responsible for a file, this says who
-   * made it, and the file-native design is explicit that provenance is never
-   * rendered as responsibility. A generated report is an ordinary UNASSIGNED
-   * file, so the footer still says `Unassigned` beside this line.
-   */
-  /**
-   * The Files header's filter/sort menu.
-   *
-   * Replaces the open filter strip: the header already carried a view switch, a
-   * search field and an upload button, and had no room left for the filters
-   * people asked for. The count on the button is the price of hiding them — a
-   * filter nobody can see is worse than a crowded strip.
-   */
-  // The folder brief: what Piloti knows about a folder and everything under it.
   brief: {
     scopeFolder: 'in this folder',
     scopeFolderTree: 'in this folder and its subfolders',
     scopeProject: 'in this project',
-    scopeOffice: 'in Office filing',
+    scopePersonal: 'in My files',
+    scopeOffice: 'in Office library',
     headlineAll: '{count, plural, one {The document is read} other {All # documents read}}',
-    /** Everything readable is read, beside documents that never join the knowledge base: “all” says whose. */
     headlineAllOfKnowledge: '{count, plural, one {The one knowledge-base document is read} other {All # knowledge-base documents read}}',
     headlineSome: '{readable} of {count, plural, one {# document} other {# documents}} read',
+    headlineReading: '{count, plural, one {The document is being read} other {All # documents are being read}}',
     headlineNone: '{count, plural, one {The document is not read yet} other {None of the # documents read yet}}',
     headlineNothingToRead: '{count, plural, one {# document, not part of the knowledge base} other {# documents, none part of the knowledge base}}',
+    unreadHint: '{count, plural, one {# document could not be read.} other {# documents could not be read.}}',
+    unreadHintShow: 'Show',
     states: {
       readable: '{count} read',
       reading: '{count} being read',
@@ -1175,12 +1345,9 @@ export const files = {
     },
     allRead: 'All read',
     unplacedShort: '{count} without a document type',
-    /** Beside the legend: documents Piloti never reads. Not part of the headline's “of N”. */
     unindexedAside: '{count} more not in the knowledge base',
-    /** Run-in labels of the two chip families under “What this is about”. */
     typesLabel: 'Document type',
     disciplinesLabel: 'Discipline',
-    /** Accessible names of the “Show” buttons: three identical buttons are three different things. */
     showFailed: '{count, plural, one {Show the failed document} other {Show the # failed documents}}',
     showHeld: '{count, plural, one {Show the held-back document} other {Show the # held-back documents}}',
     showUnplaced: '{count, plural, one {Show the document without a document type} other {Show the # documents without a document type}}',
@@ -1191,7 +1358,6 @@ export const files = {
     aboutTitle: 'What this is about',
     aboutMore: '+{count}',
     noTypes: '{productName} has not recognized a document type here yet.',
-    /** "What this is about" while only the folder's counts are loaded (ADR-0102). */
     aboutDeferred: 'Document types, disciplines and topics',
     aboutDeferredHint:
       'What {productName} recognized in the documents is kept with each document. For a large folder it is loaded only when you want to see it.',
@@ -1236,17 +1402,21 @@ export const files = {
     sliceClear: 'Back to the folder',
     sliceEmpty: 'Nothing left here.',
   },
-  /** The count on a document's card and row when it has Fassungen under other file names (ADR-0099). */
   revisionBadge: {
     count: '{count, plural, one {# revision} other {# revisions}}',
     countTitle: '{count, plural, one {# revision of this document} other {# revisions of this document}}',
     older: 'Older revision',
-    /** Tooltip of an older revision: what replaced it. {name} is the newer one's file name. */
     olderTitle: 'Replaced by “{name}”',
+    newerRead: 'Newer revision: Index {index}',
+    newerReadPlain: 'There is a newer revision',
+    newerReadTitle: '“{name}” was read as a newer revision, but nobody has confirmed it',
+    unclear: 'Revision unclear',
+    unclearTitle: '“{name}” may be another revision of this document',
   },
-  /** Visual comparison of two Fassungen: side by side, overlaid, swiped (fassung-compare/). */
   compare: {
     title: 'Compare revisions',
+    titleNamed: '{name}: what changed',
+    names: 'Older revision {older}, newer revision {newer}',
     olderLabel: 'Older',
     newerLabel: 'Newer',
     close: 'Close',
@@ -1254,10 +1424,10 @@ export const files = {
     modeSide: 'Side by side',
     modeOverlay: 'Overlay',
     modeSwipe: 'Swipe',
-    legendOlder: 'Older (cyan)',
-    legendNewer: 'Newer (orange)',
+    legendOlder: 'Removed',
+    legendNewer: 'New',
     legendLabel: 'Color key',
-    legendUnchanged: 'Unchanged (dark)',
+    legendUnchanged: 'Unchanged',
     captionOlder: 'Older revision',
     captionNewer: 'Newer revision',
     paneOlder: 'Older revision: {name}',
@@ -1278,13 +1448,11 @@ export const files = {
     zoomFitActive: 'Whole page fitted',
     zoomFitAction: '{percent}% of the fitted size. Fit the whole page',
     zoomHint: 'Ctrl + scroll or two fingers to zoom, drag to pan',
-    opacity: 'Show newer revision',
-    opacityValue: '{percent}%',
     swipeDivider: 'Divider between the older and the newer revision',
     swipeValue: '{percent}% older revision',
     swipeHint: 'Drag or use ← → to move, double-click to centre',
-    keysHint: 'Arrow keys change the page, 1, 2 and 3 the view, Esc closes the comparison.',
-    keysHintVisible: '← → change page · 1 2 3 view · Esc close',
+    keysHint: 'Arrow keys change the page, 1, 2 and 3 the view, L shows or hides the changes, Esc closes the comparison.',
+    keysHintVisible: '← → change page · 1 2 3 view · L changes · Esc close',
     loading: 'Loading the pages…',
     failedFile: 'The pages of {name} could not be loaded.',
     failedBoth: 'The pages of both revisions could not be loaded.',
@@ -1295,11 +1463,33 @@ export const files = {
       'Only pages and images can be laid over each other. The text comparison in the revision history shows what changed in the wording.',
     openTextCompare: 'Open text comparison',
     backToHistory: 'Back to the revision history',
+    figureChanged: '"{before}" now "{after}"',
+    figureAdded: 'new: "{after}"',
+    figureRemoved: 'gone: "{before}"',
+    moreFigures: '{count, plural, one {# more label} other {# more labels}}',
+    lines: { changed: 'lines changed', added: 'new lines', removed: 'lines gone' },
+    kind: { dimension: 'Dimension', layout: 'Walls', opening: 'Door or window', label: 'Wording', equipment: 'Fittings', sheet: 'Sheet', graphics: 'Graphics' },
+    minorHeading: 'Probably no design change',
+    someChange: 'a change',
+    markupAdded: 'Markup drawn over the PDF, not a change to the drawing',
+    factsSame: 'Linework and printed text are the same in both revisions.',
+    factsPlaces: '{count, plural, one {# place changed} other {# places changed}}, read from the files themselves.',
+    factsShifted: 'The sheets are shifted; they were aligned by {count} labels printed on both.',
+    factsUnmarked: '{count, plural, one {# smaller place is} other {# smaller places are}} not marked one by one.',
+    factsMarkups: '{count, plural, one {# markup was} other {# markups were}} drawn over the PDF.',
     changesRegion: 'Changes',
-    changesHeading: 'Changes ({count})',
+    changesHeading: '{count, plural, one {# change} other {# changes}}',
+    changesFold: 'Hide the changes',
+    changesUnfold: 'Show the changes',
     pageGroup: 'Page {page}',
     pageGroupShown: 'on screen',
     changeShow: 'Change {number}: {label}. Show on the page.',
+    onPlanAgainst: 'Compared with {name}',
+    hideChanges: 'Hide the changes',
+    previousChange: 'Previous change',
+    nextChange: 'Next change',
+    changesFound: '{count, plural, one {# change} other {# changes}}',
+    changeOf: '{number} of {count}',
     changeTag: 'Change {number}: {label}',
     markPage: 'Compare page {page} with {productName}',
     markingPage: '{productName} is comparing page {page}…',
@@ -1310,21 +1500,96 @@ export const files = {
     markNotRead: 'This revision is still being read. You can compare as soon as it is citable.',
     markUnavailable: '{productName} is not reachable right now. Try again in a minute.',
     markFailed: 'The comparison failed. Please try again.',
+    openings: {
+      heading: '{count, plural, one {# opening} other {# openings}}',
+      wall: {
+        older: 'No opening in the newer revision: the wall is drawn through',
+        newer: 'No opening in the older revision: the wall is drawn through',
+      },
+      matched: 'Opening in both revisions',
+      matchedFold: '{count, plural, one {# opening is in both revisions} other {# openings are in both revisions}}',
+      show: '{name}: {state}. Show on the sheet.',
+      place: 'Opening {name}',
+      page: 'Page {page}',
+    },
+    moves: {
+      heading: '{count} moved',
+      something: 'Part of the drawing',
+      moved: '{what} moved {shift}',
+      movedOnSheet: '{what} moved {shift} on the sheet',
+      scale: 'Measured at the drawing’s scale, 1:{scale}.',
+      noScale: 'The drawing’s scale could not be confirmed, so this is the distance on paper.',
+      right: '{distance} to the right',
+      left: '{distance} to the left',
+      down: '{distance} down',
+      up: '{distance} up',
+      and: '{first} and {second}',
+      metres: '{value} m',
+      millimetres: '{value} mm',
+      show: '{title}. Show on the sheet.',
+      measured: 'Measured: {shift}',
+      measuredOnSheet: 'Measured on the sheet: {shift}',
+    },
+    recheck: {
+      heading: 'Open marks from {name}',
+      loading: 'Rechecking the open marks on this revision…',
+      failed: 'The open marks could not be rechecked.',
+      verdict: {
+        fixed: 'Looks fixed',
+        still: 'Still there',
+        changed: 'Changed — check',
+        gone: 'Not on the new sheet',
+        unread: 'Not rechecked',
+      },
+      reason: {
+        not_a_drawing: 'Only two PDF drawings can be rechecked.',
+        page_missing: 'This page is not in both revisions.',
+        not_aligned: 'The two sheets could not be laid on one another.',
+        too_many_pages: 'Marks on too many pages to recheck at once.',
+      },
+      suggested: 'Suggested by {productName} from the two sheets.',
+      withheld: 'A licensed copy: no model looked at the places, only the drawings were compared.',
+      show: 'Show',
+      showLabel: 'Show mark {number} on both sheets',
+      resolve: 'Resolve',
+      carry: 'Carry over',
+      resolved: 'Resolved',
+      carried: 'Carried over',
+      actionFailed: 'That did not work. Please try again.',
+      placeOlder: 'Mark {number} on the older revision',
+      placeNewer: 'Mark {number} on the newer revision',
+    },
+  },
+  sitePhoto: {
+    heading: 'Marks on this photo',
+    showsFixed: '{count, plural, one {Shows # open mark fixed} other {Shows # open marks fixed}}',
+    showsFixedClosed: '{count, plural, one {Showed # mark fixed} other {Showed # marks fixed}}',
+    verdict: {
+      fixed: 'Looks fixed',
+      still: 'Still there',
+      unclear: 'Unclear',
+    },
+    where: '{name}, mark {number}',
+    closed: 'Closed',
+    evidence: 'Site photo',
+    closedNote: 'Closed: looks fixed on the site photo “{name}” of {date}.',
+    proposal: {
+      looksFixed: 'Looks fixed on the site photo of {date}',
+      close: 'Close it',
+      notYet: 'Not yet',
+    },
   },
   filters: {
     label: 'Filter',
+    menuItem: 'Filter and sort',
+    moreActive: 'More, {count} filters active',
     labelActive: 'Filters ({count} active)',
     reset: 'Reset filters',
-    // The two toggles that WIDEN: retired files are not in the listing at all,
-    // and older revisions are one entry with the current one (ADR-0099). Worded
-    // alike under one heading, so neither reads as a narrowing.
     alsoShowLabel: 'Also show',
     alsoShow: {
       retired: 'Retired',
       olderRevisions: 'Older revisions',
     },
-    // What the reader is missing when type or status emptied the level: the
-    // fact that a filter, and not an empty folder, is the reason.
     emptyTitle: 'No file matches these filters',
     emptyDescription:
       'This folder holds documents, but none matches the current selection. Reset the filters to see everything again.',
@@ -1332,8 +1597,6 @@ export const files = {
     ascending: 'Ascending',
     descending: 'Descending',
     statusLabel: 'Status',
-    // The three questions actually asked, not the ten pipeline states that
-    // differ only in which stage reported them.
     status: {
       failed: 'Failed',
       processing: 'Reading',
@@ -1343,6 +1606,7 @@ export const files = {
     tagLabel: 'Category',
     kindLabel: 'File type',
     kind: {
+      page: 'Page',
       floorplan: 'Floor plan',
       section: 'Section / elevation',
       siteplan: 'Site plan',
@@ -1356,120 +1620,63 @@ export const files = {
   },
   authorship: {
     byAgent: 'Created by {productName}',
-    /** Filter chip beside All · Mine · Unassigned. */
     filter: 'By {productName}',
-    /** The question this filter left unanswered: WHICH files those would be. */
     emptyTitle: '{productName} has filed nothing here yet',
     emptyDescription:
       'This is where the files {productName} wrote itself appear: filed research reports and diagrams. Documents you uploaded do not count, even where {productName} has read them.',
-    /**
-     * Why Ask is disabled on a generated report — and it is disabled, not
-     * hidden, following the pattern the citable-yet case already set. The
-     * difference is that there is no "yet": the report was never indexed, on
-     * purpose, so that the agent cannot cite its own writing back as evidence.
-     */
     notInKnowledge: 'Created by {productName} — not in the knowledge base',
   },
-  /**
-   * Fassungen und Freigabe — the editorial state of a document (ADR-0054).
-   *
-   * A separate vocabulary from `status`, which is where a document is in the
-   * INGESTION pipeline. „Freigegeben" and „Zitierbar" answer different
-   * questions, and the two word lists must not borrow from each other.
-   */
   lifecycle: {
     title: 'Revisions and approval',
-    /** Hover text on the badge; the state word is interpolated. */
     badgeTitle: 'Approval status: {state}',
-    /** The filter chip, beside By Piloti. */
     filter: 'Awaiting approval',
     states: {
       draft: 'Draft',
       inReview: 'In review',
       changesRequested: 'Changes requested',
-      approved: 'Approved',
       published: 'Published',
       rejected: 'Rejected',
+      discarded: 'Discarded',
       superseded: 'Replaced',
-      /**
-       * NOT "archived". Office filing (Büroablage, once "Archiv") is where a
-       * document is placed so that it BECOMES cross-project office knowledge.
-       * This state is the opposite: the file leaves the working set and its
-       * knowledge-base entries are purged. One word for both would be the same
-       * verb for a thing and its inverse. The column value stays `archived` —
-       * that is wire and database, not the reader's language.
-       */
       archived: 'Retired',
     },
     actions: {
       submit: 'Submit for approval',
       approve: 'Approve',
       requestChanges: 'Request changes',
-      /** The same decision, plus one thing: Piloti writes the next revision. */
       delegateRevision: 'Have {productName} revise it',
       reject: 'Reject',
+      withdraw: 'Withdraw from review',
+      discard: 'Discard draft',
+      restore: 'Restore as draft',
       publish: 'Publish',
       archive: 'Retire',
-      /** The ⋯ beside “Request changes”: have Piloti revise it, reject. */
       more: 'More decisions',
     },
-    /** Who should approve the revision. Everyone who may is the default. */
     reviewer: {
       every: 'All editors',
     },
-    /**
-     * Submitting for approval is a liability-adjacent act: the submitter names
-     * a reviewer and states the order in one sentence. Both gate the button —
-     * a disabled button with its reason, never a silent refusal or an open
-     * round nobody was told about.
-     */
     submit: {
       reviewerLabel: 'Reviewer',
       reviewerPlaceholder: 'Choose a reviewer',
-      orderLabel: 'Order for the reviewer',
-      orderPlaceholder: 'In one sentence: what should be checked?',
+      orderLabel: 'What should be checked',
+      orderPlaceholder: 'One sentence for the reviewer',
       dueLabel: 'Due date (optional)',
       needReviewer: 'Choose who should review this revision.',
-      needOrder: 'State the order in one sentence.',
+      needOrder: 'Say in one sentence what should be checked.',
       selfReviewNote:
-        'No other editors — the approval will be recorded as a self-review.',
+        'Nobody else edits this file, so you approve it yourself.',
     },
-    /**
-     * Approving is the office asserting the content, so it is never one click:
-     * the act names its stand (revision + date), the acting person and the
-     * moment, and the checkbox is the signature.
-     */
     approveConfirm: {
       asOf: 'Revision {number} · as of {date}',
       actingWithName: 'Acting: {name} · {date}',
       actingDateOnly: 'Acting: {date}',
       checkbox: 'I approve this revision',
-      // Before the signature, never a block: approving with open points is allowed, missing them is not.
-      // {marks}: “2 open annotations and 12 proposals from Piloti”, as the chip in Files says it.
       openMarks: '{marks} – approve anyway?',
       openMarksLoading: 'Still reading the open annotations …',
       openMarksUnavailable: 'Could not read whether any annotations are open.',
     },
-    /**
-     * Publication is its own act in its own section — never a sibling button
-     * beside approval. Approving asserts the content; publishing makes the
-     * revision the one Piloti answers from: only a published revision is read
-     * into the knowledge base (ADR-0054).
-     */
-    publishSection: {
-      heading: 'Publication',
-      blurb: 'Publishing makes revision {number} the one {productName} answers from.',
-    },
-    /**
-     * Archiving is the one act in this section that cannot be taken back from
-     * inside the product: the knowledge-base entries are purged and no route
-     * brings them back. So it stands apart and states its consequences before
-     * it runs — never a fifth button in a row of review decisions.
-     */
     archiveSection: {
-      heading: 'Take out of the file list',
-      blurb:
-        'Retiring removes the file from the file list and from the knowledge base. Nothing is deleted.',
       confirmTitle: 'Retire this file?',
       confirmTitleNamed: 'Retire “{filename}”?',
       consequences: {
@@ -1480,39 +1687,24 @@ export const files = {
         permanent: 'This cannot be undone here.',
       },
     },
-    /**
-     * What a state means for the reader, in one sentence. The state words
-     * („In review", „Approved") are only informative to somebody who knows what
-     * a state changes, and exactly one thing changes: whether Piloti answers
-     * from this revision. Only a published revision is read into the knowledge
-     * base (ADR-0054); when none stands behind the newest one, the sentence
-     * cannot point at it („Alone").
-     */
+    archivePage: {
+      confirmTitle: 'Retire this page?',
+      confirmTitleNamed: 'Retire “{filename}”?',
+      consequences: {
+        listing: 'The page leaves the file list. The “Also show retired” filter brings it back into view.',
+        knowledge: '{productName} stops citing it: its knowledge-base entries are removed.',
+        kept: 'The page and every revision are kept. This is not a delete.',
+        permanent: 'This cannot be undone here.',
+      },
+    },
     meaning: {
-      draftLive: 'A draft of a new revision. {productName} keeps answering from the published revision.',
-      draftAlone: 'A draft. {productName} answers from it only once it is approved.',
-      inReviewLive: 'Waiting for approval. {productName} answers from the published revision.',
-      inReviewAlone: 'Waiting for approval. Until then {productName} does not answer from it.',
-      changesRequestedLive:
-        'Changes requested. {productName} answers from the published revision until the reworked one is approved.',
-      changesRequestedAlone:
-        'Changes requested. {productName} answers from the reworked revision only once it is approved.',
-      approvedLive:
-        'Approved, waiting to be published. Until then {productName} answers from the published revision.',
-      approvedAlone: 'Approved, waiting to be published. Only then does {productName} answer from it.',
-      published: '{productName} answers from this revision.',
-      rejectedLive: 'Rejected. {productName} answers from the published revision.',
-      rejectedAlone: 'Rejected. {productName} does not answer from it.',
-      superseded: 'Replaced by a newer revision.',
+      behind: 'Based on revision {base}; revision {current} is newer.',
+      behindUnknown: 'Revision {current} became current after this draft was started.',
       archived: 'Retired. Gone from the file list; {productName} stops citing it.',
-      none: 'No revision yet.',
-      olderRevision: 'An older revision. {productName} answers from the newer one.',
     },
     comment: {
-      /** Rejecting needs a reason; asking for changes needs the changes. */
       reasonLabel: 'Reason for rejection',
       changesLabel: 'What needs to change',
-      /** Said where the decision is taken, not in a tooltip. */
       delegateNote: '{productName} then drafts the next revision and submits it for approval.',
       placeholder: 'The next revision reads this.',
       cancel: 'Cancel',
@@ -1521,13 +1713,6 @@ export const files = {
       number: 'Revision {number}',
       comparing: 'Loading both revisions…',
       compareFailed: 'The two revisions could not be loaded.',
-      /**
-       * The line diff. No red and no green anywhere in it: chroma belongs to
-       * provenance, and an editorial change is not provenance, so a changed line
-       * is marked by a left rule, a `+`/`−` gutter and its ink weight instead.
-       * `addedLine` / `removedLine` are the screen-reader words behind the two
-       * markers — nothing here may depend on seeing a glyph.
-       */
       diff: {
         heading: 'What changed',
         between: 'Revision {from} → revision {to}',
@@ -1535,17 +1720,20 @@ export const files = {
         removed: '{count, plural, one {# line removed} other {# lines removed}}',
         gap: '{count, plural, one {# line unchanged} other {# lines unchanged}}',
         identical: 'The two revisions are identical, line for line.',
+        identicalStarts: 'The compared beginnings are identical.',
+        startsOnly: 'Only the beginning of these long files was compared, so their last lines can show as added or removed.',
         truncated: 'This comparison is long — showing the first {count} lines.',
         addedLine: 'added',
         removedLine: 'removed',
       },
       uploaded: 'Uploaded',
       created: 'Created',
+      pageCreated: 'Created',
+      pageEdited: 'Edited',
+      filed: 'Filed',
       submitted: 'Submitted',
       approved: 'Approved',
       published: 'Published',
-      // Refusals leave milestones too: a revision sent back must name who sent
-      // it and when, or the refusal is invisible in the history.
       changesRequested: 'Changes requested',
       rejected: 'Rejected',
       byAt: 'by {name}, {time}',
@@ -1553,12 +1741,18 @@ export const files = {
       someone: 'someone',
     },
     errors: {
-      /** The compare-and-swap lost: somebody decided first, so re-read. */
       conflict: 'Someone decided first. Reloading the current revision.',
-      /** The file has not passed its upload screening yet (ADR-0086). */
       held: 'This file is still being checked. You can submit it once the check is complete.',
       actionFailed: 'That did not go through. Nothing has changed.',
       loadFailed: 'The revision history could not be loaded.',
+      inReview: 'This draft is in review. Withdraw it first to change it.',
+      openDraft: 'Revision {number} is already open as a draft. Withdraw or discard it first.',
+    },
+    stale: {
+      message: 'Revision {current} became current after this draft was started. Compare both before it replaces revision {current}.',
+      accept: 'Replace anyway',
+      olderTitleBlock: 'This restored draft’s title block reads older than the current revision’s.',
+      acceptOlder: 'Make it current anyway',
     },
   },
   assignment: {
@@ -1574,31 +1768,21 @@ export const files = {
     emptyDescription:
       'Another filter brings back every file in this folder.',
     responsible: 'Responsible',
-    // One word for one gesture, on all three surfaces: the file pane, the report
-    // card and the inbox row. It names Piloti: „Discuss" alone did not say with
-    // whom, and beside „Ask a colleague" it read as a meeting with the team.
-    discuss: 'Discuss with {productName}',
     askColleague: 'Ask a colleague',
-    copyLink: 'Copy link',
-    linkCopied: 'Link copied',
-    alsoAssign: 'Also assign',
-    send: 'Send',
     to: 'To',
-    message: 'Message',
-    starterKeyPoints: 'What are the key points?',
-    starterOib: 'Which OIB provisions apply here?',
-    starterKeyPointsNamed: 'What are the key points in “{name}”?',
-    starterOibNamed: 'Which OIB provisions apply to “{name}”?',
-    askingAbout: 'Asking about {name}',
-    askingAboutPrefix: 'Asking about',
+    about: 'About',
+    askingAboutPage: 'Whole page · page {page}',
+    askingAboutFrame: 'Frame · page {page}',
+    askingAboutElement: 'Element · {name}',
+    askingAboutPassage: 'Passage · “{text}”',
+    frameClear: 'Ask without the frame',
+    elementClear: 'Ask without the element',
+    passageClear: 'Ask without the passage',
     thisFile: 'this file',
     showFile: 'Show file',
     expandFile: 'Open larger',
-    resizeFile: 'Resize file pane',
-    welcomeAbout:
-      'This thread is about {name}. Ask it something — answers will cite the file and the law.',
     subjectHint:
-      '{productName} searches this document. Other project files and Office filing stay out.',
+      '{productName} reads this document first. Other project files and the Office library stay in reach.',
     subjectClear: 'Stop focusing on this file',
     loadingPeople: 'Loading people…',
     noPeople: 'No one in this project yet',
@@ -1607,16 +1791,16 @@ export const files = {
     unassignError: '“{name}” could not be removed',
     tryAgain: 'Try again',
   },
-  // Annotations: marks at a place on a page, a point or a region, with what is
-  // to be done there (CONTEXT.md „Anmerkung“).
   annotations: {
     section: 'Annotations',
-    kind: 'Kind',
     kinds: {
       hint: 'Note',
       question: 'Question',
-      defect: 'Defect',
+      defect: 'Correction',
+      change: 'Change',
     },
+    issue: 'Annotation',
+    measurement: 'Measurement',
     cancel: 'Cancel',
     earlierRevision: 'set on revision {number}',
     earlierRevisionUnnumbered: 'set on an earlier revision',
@@ -1624,69 +1808,90 @@ export const files = {
       'Set before the current revision arrived. The place may have moved, so it is not drawn.',
     loadError: 'Annotations could not be loaded.',
     retry: 'Try again',
-    // The ways into the review from the preview, and what it shows inline.
-    openReview: 'Open review',
-    openReviewHint: 'Full screen with annotations',
-    annotate: 'Annotate',
-    annotateHint: 'Put an annotation on the page',
-    workOn: 'Annotate and review',
-    workOnAll: 'See and review all {count}',
-    empty: 'Put annotations right on pages and areas – for yourself, with colleagues or with {productName}.',
-    joinIn: 'Join',
+    empty: 'Put annotations right on pages and areas – with colleagues or with {productName}.',
     peopleHere: '{count, plural, one {{names} is in this document right now} other {{names} are in this document right now}}',
     replies: '{count, plural, one {# reply} other {# replies}}',
-    openInReview: 'Open in the review',
+    showOnPage: 'Show on the page',
     loading: 'Loading annotations',
     readerCount: '{count, plural, one {# annotation} other {# annotations}}',
-    // In Files beside the name: what is still open on the document, on every revision.
     listedOpen: '{count, plural, one {# open annotation} other {# open annotations}}',
     listedOpenForYou: '{count, plural, one {# open annotation} other {# open annotations}}, {mine} for you',
     listedOpenIn: '{marks} in “{name}”',
-    // What the chip itself says, short enough for a card; the tooltip carries the whole sentence.
     listedOpenShort: '{count} open',
     listedOpenShortForYou: '{count} open\u00A0· {mine} for you',
-    // Piloti's proposals nobody took over: counted apart from “open”, as Offene Punkte and the minutes count them.
     listedProposedShort: '{count, plural, one {# proposal} other {# proposals}}',
   },
-  // Open points: the open annotations of every document of a project, for the site meeting.
   openPoints: {
-    open: 'Open points',
+    fromChats: 'From chats',
+    issue: {
+      title: 'Open point {number}',
+      number: 'Point {number}',
+      from: '{name} · {date}',
+      someone: 'Unknown',
+      fields: {
+        body: 'What has to be settled?',
+        assignee: 'Assignee',
+        nobody: 'Nobody',
+        you: '{name} (you)',
+        dueOn: 'Due',
+        peopleFailed: 'The people could not be loaded.',
+      },
+      status: { open: 'Open', resolved: 'Resolved', dismissed: 'Dismissed' },
+      closed: '{status} by {name} on {date}',
+      resolve: 'Resolve',
+      dismiss: 'Dismiss',
+      reopen: 'Reopen',
+      answer: 'The answer behind it',
+      answered: 'Answer by {productName} of {date}',
+      noAnswer: 'No answer is kept with this point.',
+      answerWithheld: 'The answer draws on a file you may not open.',
+      openChat: 'Open in chat',
+      replies: 'Replies',
+      loading: 'Loading the point',
+      notFound: 'This point does not exist, or you may not see it.',
+      loadFailed: 'The point could not be loaded.',
+      moved: 'Someone changed this point just now. You see its current state.',
+      saveFailed: 'The change was not saved.',
+    },
     title: 'Open points',
     filters: {
       label: 'Filters',
-      // No filter picked: every open point. A chip, so „all“ is a state you can see and press back to.
       all: 'All',
-      // The same predicate as „For you“ in the review and in Files (`isForReader`), so the same words.
       me: 'For you',
       overdue: 'Overdue',
       soon: 'Soon',
       soonHint: 'Due today or in the next seven days',
     },
-    openReview: 'Open review',
-    openReviewOf: 'Open the review of “{name}”',
+    openDocumentOf: 'Open “{name}”',
     loading: 'Loading open points',
     loadError: 'The open points could not be loaded.',
     retry: 'Try again',
     loadMore: 'Load more',
     loadingMore: 'Loading more …',
     loadMoreFailed: 'More could not be loaded.',
+    search: {
+      label: 'Filter open points by text, document or assignee',
+      placeholder: 'Search the open points …',
+      clear: 'Clear search',
+      results: '{count, plural, one {# match} other {# matches}}',
+      noneTitle: 'No open point matches “{query}”',
+      noneHint: 'Searches the text, document and assignee of the points loaded so far.',
+    },
     empty: {
       noneTitle: 'Nothing open',
-      noneBody: 'No annotation is open on this project’s documents.',
+      noneBody: 'No annotation is open on the documents, and no answer waits on anyone.',
       filteredTitle: 'Nothing in this selection',
       filteredBody: 'Nothing is open with these filters. Other filters show more.',
     },
     export: {
-      button: 'Export minutes',
+      button: 'Export open points',
       formatLabel: 'Download as',
       hint: 'With the filters set now',
-      failed: 'The minutes could not be exported.',
-      tooMany: 'Too many open points for one set of minutes. Narrow them with a filter.',
+      failed: 'The open points could not be exported.',
+      tooMany: 'Too many open points for one export. Narrow them with a filter.',
       title: 'Open points – {name}',
       fileName: 'Open points – {name}',
-      // Filed in the project: the file's name, {date} as YYYY-MM-DD on the office's calendar.
       filedName: 'Open points – {name} – {date}',
-      // Why “File in the project” is withheld: the minutes quote documents not everyone may open.
       fileRestricted: 'Not possible: some points are on documents not everyone in the project may open. Filed in the project, their text would be readable by all.',
       documents: 'Documents',
       status: {
@@ -1695,23 +1900,21 @@ export const files = {
         'all-live': 'Open annotations and {productName}’s proposals',
       },
       assignee: 'Assignee: {name}',
+      issue: 'Point {number}, from a chat',
+      dueOn: 'Due: {date}',
       due: {
         overdue: 'Overdue',
         soon: 'Due today or in the next seven days',
       },
     },
   },
-  // The review: a document full screen, the annotations on it, the threads
-  // under them, and who is looking with you.
   review: {
-    open: 'Open review',
-    openAll: 'All {count} in the review',
-    othersHere: '{count, plural, one {# other person is looking at this now} other {# other people are looking at this now}}',
-    close: 'Close review',
-    nothingOpen: 'Nothing open',
-    /** The list button on a phone shows the open count; its name says the chip's whole sentence. */
-    listOpen: 'Annotations: {marks}',
+    open: 'Open document',
+    openAll: 'All {count} in the document',
+    close: 'Close document',
     revision: 'Revision {number}',
+    nothingOpen: 'Nothing open',
+    listOpen: 'Annotations: {marks}',
     offline: 'Connection interrupted',
     toolsLabel: 'Tools',
     offlineHint: 'Not connected right now. You can still annotate; what others do appears on the next load.',
@@ -1727,17 +1930,22 @@ export const files = {
       point: 'Comment',
       region: 'Comment on area',
       ask: 'Ask {productName}',
+      measure: 'Measure',
     },
-    // Under each tool on a touch screen: one word that fits under 56px.
     toolsShort: {
       select: 'Select',
       point: 'Comment',
       region: 'Area',
       ask: '{productName}',
       chat: 'Say',
+      measure: 'Measure',
+    },
+    palette: {
+      annotate: 'Annotate',
+      measure: 'Measure',
+      chat: 'Ask {productName}',
     },
     toolsIntroFold: 'Hide labels',
-    // What the tool in hand does next, at the top of the canvas.
     toolHint: {
       point: 'Click the place · Esc cancels',
       region: 'Drag a frame around the detail · Esc cancels',
@@ -1749,29 +1957,62 @@ export const files = {
       ask: 'Drag a frame around the detail to ask {productName} about, with one finger',
     },
     popout: 'Open in a new window',
-    copyReviewLink: 'Copy link to the review',
-    // Mentioning colleagues on an annotation or in its thread with "@", as in the chat.
-    // Only people who can open the document can be mentioned. Whom the server did not keep is
-    // named without a reason: the folder may be why, or collaboration switched off.
+    copyReviewLink: 'Copy link to the document',
+    photos: {
+      add: 'Add photo',
+      addHint: 'Add a photo. You can also paste or drop one here.',
+      take: 'Take photo',
+      retry: 'Try again',
+      needsText: 'Add a few words about what this is.',
+      remove: 'Remove photo',
+      open: 'Open photo {position} of {count}',
+      uploading: 'Uploading…',
+      wait: 'Wait until the photos are uploaded.',
+      viewerTitle: 'Photo {position} of {count}',
+      viewerDescription: 'Seen by whoever sees this annotation.',
+      previous: 'Previous',
+      next: 'Next',
+      close: 'Close photo',
+      problems: {
+        empty: 'That file is empty.',
+        'too-large': 'That photo is larger than {maxMb} MB, even made smaller.',
+        heic: 'This browser cannot convert HEIC photos. Export the photo as JPEG and add it again.',
+        'not-an-image': 'Only photos go here: JPEG, PNG, WebP or HEIC.',
+        'thumbnail-unusable': 'The photo could not be added. Try it again.',
+        malware: 'The photo was refused: the virus scan found something in it.',
+        unscanned: 'The photo could not be checked for viruses just now. Try it again shortly.',
+        'too-many-drafts': 'You have {max} unsent photos on this document. Send or remove some first.',
+        'not-your-draft': 'A photo was no longer ready to send. Remove it and add it again.',
+        'too-many': 'A message holds at most {max} photos.',
+        failed: 'The photo could not be uploaded. Try it again or remove it.',
+      },
+    },
     mentions: {
       othersHeading: 'Can open this document',
+      office: 'Office',
+      external: 'External',
+      agentHere: 'replies here',
+      becomesAssignee: 'becomes assignee',
+      viaLink: 'via link',
+      externalNote: 'An external person you mention can see the annotation. You confirm first.',
+      share: {
+        title: 'Show this annotation to {names}?',
+        body: 'You mentioned someone from outside the office. They will see this annotation and its replies.',
+        confirm: 'Show and add',
+      },
       noResultsHint: 'You can mention anyone who can open this document.',
       untoldOne: '{name} was not told.',
       untoldMany: '{names} were not told.',
       tooMany: 'Mention at most {max} people at once.',
       peopleFailed: 'Could not load the people. Type "@" again.',
     },
-    // Piloti on the canvas: a box asked about, the answer beside it, and Piloti in a thread.
     piloti: {
-      conversationTitle: '{name} · Review',
       ask: 'Ask {productName}',
-      mention: 'Mention {productName}',
       mentionHint: '{productName} answers in this thread',
       replying: '{productName} is answering …',
       replyFailed: '{productName} could not answer.',
       replyingFor: '{productName} is answering … · for {name}',
       workQueued: '{productName} is on it · for {name}',
-      // Why a woken Piloti did not answer, by the class of the stored reason (`wakeEndReasonKind`).
       workFailed: {
         budget: '{productName} could not answer: the usage budget is used up. Whoever manages the organization can raise it.',
         busy: '{productName} did not get to it in time. Ask again later.',
@@ -1800,10 +2041,8 @@ export const files = {
         question: 'Draft a precise query to the consultants about this detail.',
       },
       busy: '{productName} is still answering the previous question.',
-      // While Piloti works, what the person adds goes into the running answer
-      // instead of becoming a new question: Piloti reads it before its next step.
       busySteer: '{productName} is still working: your question goes into the running answer as a note.',
-      steerPlaceholder: 'Steer {productName} …',
+      steerPlaceholder: 'Add something …',
       steerSend: 'Add',
       steerNotes: 'Your notes',
       steerWaiting: 'being taken into account',
@@ -1827,7 +2066,6 @@ export const files = {
       checkFixedDone: '{productName} answered in the threads',
       openConversation: 'Conversation',
       declined: '{productName} did not take this on. The reason is above.',
-      handedOff: '{productName} is researching this in depth. The result arrives in the chat.',
       stopped: 'This answer was stopped.',
       empty: '{productName} answered by working on the document, not in words.',
       degradedRegion: '{productName} could not see the marked detail and answered about the whole document.',
@@ -1844,7 +2082,6 @@ export const files = {
     onPage: '{name} · page {page}',
     peerPoint: 'is placing an annotation',
     peerRegion: 'is marking a region',
-    // Piloti says on the document whom it writes for (ADR-0105; EU AI Act Art. 50).
     attribution: {
       agentFor: '{productName} · for {name}',
       proposalFor: 'Proposal by {productName} · for {name}',
@@ -1857,6 +2094,7 @@ export const files = {
       wokenTitleNameless: 'Woken in annotation {number}',
     },
     pinLabel: 'Annotation {number}: {kind}',
+    pinLabelIssue: 'Annotation {number}',
     pinState: {
       proposed: 'proposal',
       resolved: 'resolved',
@@ -1864,9 +2102,702 @@ export const files = {
       ghost: 'from revision {number}',
       ghostUnnumbered: 'from an earlier revision',
       unread: 'unread',
+      forYou: 'waits on you',
     },
     pinOpenBy: 'open for {names}',
+    key: {
+      open: 'Key',
+      title: 'Key',
+      people: 'People in this review',
+      colour: 'Colour shows who raised it.',
+      marks: 'Marks',
+      mark: {
+        forYou: 'Waits on you',
+        others: 'Waits on someone else',
+        found: 'Found by {product}',
+        decided: 'Decided or noted',
+        outside: 'Outside the current filter',
+        stack: 'Several items close together',
+        closed: 'Closed (older revisions)',
+        look: 'Needs a look',
+        previous: 'Previous revision, while comparing',
+      },
+      does: { reviews: 'reviews', drafts: 'drafts', responds: 'responds', follows: 'follows' },
+      you: ' · you',
+      agent: 'the office’s agent',
+      how: 'How reviews work',
+      again: 'Open it again with',
+    },
+    how: {
+      title: 'How reviews work',
+      lead: 'A review brings everyone who works on this sheet to the sheet itself.',
+      balls: {
+        title: 'One list, by who has the ball',
+        body: 'Every item waits on one person. The list shows what waits on you first, then each person in turn. A response someone owes to a revision counts as theirs too.',
+      },
+      pins: {
+        title: 'Pins',
+        body: 'A pin has the colour of who raised it, and each person keeps their colour everywhere. Filled waits on you, outlined waits on someone else. Dashed is something {product} found that a person decides.',
+      },
+      done: {
+        title: 'Done, then confirmed',
+        body: 'Whoever fixes a correction marks it done and sends it back. Whoever raised it confirms the fix or sends it back again.',
+      },
+      changes: {
+        title: 'Changes in a new revision',
+        body: 'What a new revision changed without anyone asking becomes an item too, and each person notes it. A change to a level, a dimension or a fire rating is noted one by one.',
+      },
+      guests: {
+        title: 'People outside the office',
+        body: 'They come in by a link to this sheet only and see what is shared with them. Office-only items stay in the office, also in meetings and in the minutes.',
+      },
+    },
+    balls: {
+      you: 'Waiting on you · {count}',
+      person: 'Waiting on {name} · {count}',
+      unassigned: 'Not assigned · {count}',
+      office: 'Waiting on the office · {count}',
+      closed: 'Closed · {count}',
+      also: 'Also in this review · {names}',
+      alsoCount: 'Also in this review · {count}',
+      more: '{count} more',
+      overdueSince: 'overdue since {day}',
+      note: 'To note · {count}',
+      personRole: 'Waiting on {name} · {role} · {count}',
+      personToNote: 'Waiting on {name} · {count} · {notes} to note',
+      does: { drafts: 'drafts', follows: 'follows' },
+      closedSince: 'Closed since {day} · {count}',
+      noteAll: 'Note all {count}',
+      needsALook: '{count, plural, one {# needs a look} other {# need a look}}',
+      notInBulk: ' · not noted in bulk',
+      noteAllAsk: 'Note all {count} changes?',
+      noteAllBody: '{count, plural, one {Notes #.} other {Notes #.}}',
+      noteAllGuarded: '{count, plural, one {# change to a level, a dimension or a fire rating needs a look.} other {# changes to a level, a dimension or a fire rating need a look.}}',
+      noteSome: 'Note {count}',
+      cancel: 'Cancel',
+      noteFailed: 'Could not note the changes. Try again.',
+    },
+    changeItem: {
+      valueIn: '{area} {after}, was {before}',
+      value: '{after}, was {before}',
+      addedIn: '{area}: {after} added',
+      added: '{after} added',
+      removedIn: '{area}: {before} removed',
+      removed: '{before} removed',
+      movedIn: '{area}: moved by {distance}',
+      moved: 'moved by {distance}',
+      linesIn: '{area}: {lines}',
+      lines: '{lines}',
+      someIn: '{area}: changed',
+      some: 'changed',
+      basis: 'Revision {older} laid over this one, page {page}',
+      basisPlain: 'The revision before laid over this one, page {page}',
+    },
+    revisionChanges: {
+      header: '{changes, plural, one {# change} other {# changes}} since Revision {older}',
+      headerToNote: '{changes, plural, one {# change} other {# changes}} since Revision {older} · {toNote} to note',
+      headerPlain: '{changes, plural, one {# change} other {# changes}} since the revision before',
+      headerPending: 'Comparing with Revision {older}…',
+      headerPendingPlain: 'Comparing with the revision before…',
+      failedHeader: 'Couldn’t compare to Revision {older}',
+      failedHeaderPlain: 'Couldn’t compare to the revision before',
+      lens: 'Show only what this revision touched',
+      segment: 'Revision the sheet shows',
+      revision: 'Revision {number}',
+      holdToPeek: 'Hold to peek',
+      swipe: 'Swipe to compare',
+      showing: 'Showing Revision {number}',
+      differences: '{count, plural, one {# difference} other {# differences}} · line weights and colours not compared',
+      differencesExplain: 'How the two revisions were compared',
+      tip: {
+        alignedOnAxes: 'Aligned on grid {numbers} and {letters}.',
+        alignedOnAxesOne: 'Aligned on grid {axes}.',
+        alignedOnLabels: '{count, plural, one {Aligned on # label printed on both.} other {Aligned on # labels printed on both.}}',
+        alignedByPoints: 'Aligned by two grid points {name} picked.',
+        alignedByPointsPlain: 'Aligned by two picked grid points.',
+        deviation: 'Max. deviation {mm} mm on paper.',
+        detectsCm: 'Detects shifts from {value} cm.',
+        detectsM: 'Detects shifts from {value} m.',
+        detectsPaper: 'Detects shifts from {value} mm on paper.',
+        titleBlockExcluded: 'Title block excluded.',
+        notCompared: 'Line weights, colours and images are not compared.',
+        leftOut: '{count, plural, one {# more difference is counted, not listed.} other {# more differences are counted, not listed.}}',
+      },
+      alsoWaiting: 'Also waiting on you · {count}',
+      card: {
+        kind: 'Change · Revision {number}',
+        kindPlain: 'Change',
+        provenance: 'In Revision {number}, uploaded by {name} · {day}',
+        provenanceNoName: 'In Revision {number} · {day}',
+        unasked: 'No annotation asked for it. The dashed line is Revision {older}.',
+        unaskedPlain: 'No annotation asked for it.',
+        guardLook: 'A change to {guard}: look at it, then note it.',
+        guard: { level: 'a level', dimension: 'a dimension', fire_rating: 'a fire rating' },
+        noteFailed: 'Could not note it. Try again.',
+      },
+      carried: {
+        doneChangedHere: 'done · changed here',
+        changedHere: 'changed here',
+        doneNoChange: 'done · no change found here',
+        noChangeHere: 'no change found here',
+        drawnElsewhere: 'drawn elsewhere, pin followed',
+        notFound: 'not found',
+        notChecked: 'marked done by {name} · not checked',
+        placeAgain: 'Place again',
+      },
+      failed: {
+        reasons: {
+          not_a_drawing: 'One of the two revisions is not a PDF drawing, so there are no lines to compare.',
+          older_missing: 'The revision before is no longer stored, so there is nothing to lay this one on.',
+          page_missing: 'A page exists on only one of the two revisions.',
+          scanned: 'Revision {revision} is a scan, so {product} can’t read its lines.',
+          few_lines: 'Revision {revision} has too few lines to compare.',
+          axes_unread: 'The grid labels on Revision {revision} are not printed as text, so {product} can’t read them.',
+          page_size: 'Frame and title block are cropped and scaled differently.',
+          few_shared: 'Too few labels are printed once on both revisions to lay one on the other.',
+          too_different: '{count} % of the sheet changed: too much to tell a change from a new drawing.',
+          points_apart: 'The two points are too close together. Pick two grid intersections far apart.',
+          unreadable: 'This page could not be read on one of the two revisions.',
+          too_heavy: 'This page holds too much to compare in time.',
+          interrupted: 'The comparison broke off before everything was compared.',
+        },
+        align: 'Align by two grid points',
+        explain: 'Pick the same two grid intersections on both revisions. Until then no change is listed and no pin is placed.',
+        aligned: 'aligned · max. deviation {mm} mm on paper',
+        pending: 'Aligning by the two points…',
+        pinsNotPlaced: 'Pins not placed on Revision {number}',
+      },
+      align: {
+        title: 'Align by two grid points',
+        step: 'Click the same two grid intersections on each revision, in the same order.',
+        picked: '{count} of 2 points',
+        point: 'Point {n}',
+        again: 'Pick again',
+        submit: 'Align',
+        cancel: 'Cancel',
+        failed: 'Could not align. Try again.',
+        loadFailed: 'This revision could not be shown.',
+      },
+      bulk: {
+        groupBy: 'Group the changes',
+        byArea: 'by area',
+        byKind: 'by kind',
+        group: '{label} · {count}',
+        elsewhere: 'Elsewhere on the sheet',
+        kinds: {
+          fire_rating: 'Fire ratings',
+          level: 'Levels',
+          dimension: 'Dimensions',
+          value: 'Labels and values',
+          moved: 'Moved',
+          drawing: 'Linework',
+        },
+        noteGroup: 'Note all {count}',
+        ask: 'Note all {count} changes in {label}?',
+        guarded: {
+          fire_rating: '{count, plural, one {# change to a fire rating needs a look.} other {# changes to fire ratings need a look.}}',
+          level: '{count, plural, one {# change to a level needs a look.} other {# changes to levels need a look.}}',
+          dimension: '{count, plural, one {# change to a dimension needs a look.} other {# changes to dimensions need a look.}}',
+        },
+        recorded: 'Recorded as one bulk note: “noted {count} in {label} · {day}”.',
+        recordedAll: 'Recorded as one bulk note: “noted {count} · {day}”.',
+      },
+    },
+    head: {
+      title: 'Review · Revision {number}',
+      titlePlain: 'Review',
+      until: 'until {day}',
+      open: '{count} open',
+      openUntil: '{count} open · until {day}',
+      closedOn: 'closed {day}',
+      none: 'No review yet',
+      noneHint: 'Press C or Annotate to mark something.',
+      noneStart: 'Start a review to bring others in.',
+      since: 'Since {day}: {parts}',
+      replies: '{count, plural, one {# reply} other {# replies}}',
+      responses: '{count, plural, one {# response} other {# responses}}',
+      suggestions: '{count, plural, one {# suggestion} other {# suggestions}}',
+      items: '{count, plural, one {# new item} other {# new items}}',
+    },
+    fromRevision: 'from Revision {number}',
+    revisions: {
+      chip: 'Revision {number}',
+      title: 'Revisions',
+      issued: 'issued {day}',
+      uploaded: 'uploaded {day}',
+      code: 'title block: {code}',
+      uploadedBy: 'uploaded by {name}',
+      uploadedAtBy: 'uploaded {day} by {name}',
+      reviewUntil: 'review until {day}',
+      reviewOpen: 'review open',
+      reviewClosed: 'review closed {day}',
+      noReview: 'no review',
+      changes: '{count, plural, one {# change} other {# changes}}',
+      correctionsDone: '{count, plural, one {# correction done} other {# corrections done}}',
+      firstIssue: 'First issue',
+      compare: 'Show changes since Revision {number}',
+      upload: 'Upload new revision',
+      loading: 'Reading the revisions …',
+      failed: 'Could not read the revisions.',
+      older: {
+        viewingIssued: 'You are viewing Revision {number}, issued {day}. Current is Revision {current}.',
+        viewingUploaded: 'You are viewing Revision {number}, uploaded {day}. Current is Revision {current}.',
+        back: 'Go to Revision {number}',
+        annotateOnlyCurrent: 'Annotate only on the current revision',
+        closedIn: 'No. {number} · closed in Revision {revision}',
+        dismissedIn: 'No. {number} · dismissed in Revision {revision}',
+        failed: 'Could not open Revision {number}.',
+        openRow: 'No. {number} · open',
+        openGroup: 'Open · {count}',
+        alsoInReview: 'Also in this review',
+        noReview: 'No review on Revision {number}',
+        reviewed: 'reviewed',
+        followed: 'followed',
+        noResponse: 'no response given',
+        response: '{response} · {day}',
+      },
+      warning: {
+        body: 'This file’s title block reads {file}: older than Revision {number} ({current}).',
+        bodyNoNumber: 'This file’s title block reads {file}: older than the current revision ({current}).',
+        issued: 'issued {day}',
+        anyway: 'Upload anyway',
+        cancel: 'Cancel',
+      },
+      receipt: {
+        uploaded: 'Revision {number} uploaded · {day}.',
+        runsUntil: 'Review runs until {day}.',
+        draftGoesStale: 'The open draft (revision {draft}) is now based on an older revision.',
+        uploading: 'Uploading the new revision …',
+        unchanged: 'This file is Revision {number} as it stands. Nothing was uploaded.',
+        failed: 'Could not upload the revision. Try again.',
+      },
+    },
+    visibility: {
+      officeOnly: 'Office only',
+      visibleTo: 'Visible to: {names}',
+      hint: 'The office always sees it. Who else:',
+    },
+    composer: {
+      body: 'What it is about · @ for people',
+      bodyAlone: 'What it is about',
+      add: 'Place',
+    },
+    stack: '{count} annotations here: {numbers}',
+    pinTip: {
+      raisedBy: 'Raised by {name}',
+      raisedByYou: 'Raised by you',
+      with: 'with {name}',
+      withYou: 'with you',
+    },
+    ball: {
+      you: 'You',
+      to: 'to',
+      office: 'the office',
+      nobody: 'Not assigned',
+      ask: { fix: 'fix', answer: 'answer', decide: 'decide', send: 'send', confirm: 'confirm', note: 'note' },
+    },
+    ballActions: {
+      markDone: 'Mark done',
+      noChange: 'Nothing to change',
+      sendTo: 'Send to {name}',
+      undoDone: 'Not done yet',
+      confirm: 'Confirm',
+      sendBack: 'Send back',
+      split: 'Split rest into new annotation',
+      restOf: 'What is left of No. {number}',
+      noted: 'Noted',
+      annotate: 'Annotate',
+    },
+    menu: {
+      annotateHere: 'Annotate here',
+      measureFrom: 'Measure from here',
+      ask: 'Ask',
+      addToMeasurements: 'Add to measurements',
+      countAlike: 'Count all alike',
+      copySpot: 'Copy link to this spot',
+      file: 'File',
+      open: 'Open',
+      nextStep: 'Next step: {step}',
+      step: { note: 'Noted', accept: 'Accept', confirm: 'Confirm', send: 'Send', done: 'Mark done', resolve: 'Resolve' },
+      assignee: 'Assignee',
+      nobody: 'Nobody',
+      due: 'Due date',
+      today: 'Today',
+      tomorrow: 'Tomorrow',
+      nextWeek: 'In a week',
+      noDue: 'No due date',
+      visibleTo: 'Visible to',
+      delegate: 'Delegate to {productName}',
+    },
+    start: {
+      title: 'Start review',
+      editTitle: 'Review',
+      open: 'Start review',
+      invite: 'Invite',
+      search: 'Name or email address',
+      you: 'You',
+      viaLink: 'via link · this sheet only',
+      roleOf: 'What {name} does',
+      remove: 'Remove {name}',
+      due: 'Due date',
+      note: 'Note to everyone',
+      cancel: 'Cancel',
+      submit: 'Start review',
+      save: 'Save',
+      closeRound: 'Close review',
+      failed: 'Could not save the review. Try again.',
+    },
+    guest: {
+      access: 'Guest access · {name}',
+      accessWithLabel: 'Guest access · {name}, {label}',
+      opening: 'Opening the review…',
+      unreadTitle: 'This review could not be opened right now',
+      closedTitle: 'This link does not open a review',
+      closedBody: 'It may have ended or been withdrawn. Ask whoever sent it to you for a new one.',
+      fixedIn: 'Fixed in',
+      fixedInHint: 'Fixed in, e.g. M-102, issued 9 Dec',
+    },
+    guestInvite: {
+      title: 'Someone outside the office',
+      name: 'Name',
+      email: 'Email address (optional)',
+      company: 'Company or trade',
+      role: 'What they do',
+      roles: { responds: 'responds', follows: 'follows' },
+      submit: 'Create link',
+      failed: 'Could not create the link. Try again.',
+      linkFor: 'Link for {name}',
+      linkHint: 'Shown only now. Send it to {name} yourself: it opens this sheet only, until {day}.',
+      copy: 'Copy link',
+      copied: 'Copied',
+      done: 'Done',
+    },
+    guestLinks: {
+      title: 'Guest links · {count}',
+      active: 'until {day}',
+      expired: 'ended {day}',
+      revoked: 'withdrawn {day}',
+      lastOpened: 'last opened {day}',
+      notOpened: 'not opened yet',
+      revoke: 'Withdraw link for {name}',
+      revokeFailed: 'Could not withdraw the link. Try again.',
+      loadFailed: 'The guest links could not be loaded.',
+      retry: 'Try again',
+    },
+    foot: {
+      startMeeting: 'Start meeting',
+      createMinutes: 'Create minutes',
+      openMinutes: 'Open minutes of {day}',
+      sendDone: 'Send {count} done to {name}',
+      sendFailed: 'Could not send. Try again.',
+    },
+    response: {
+      owed: 'Response to Revision {number}',
+      owedMeta: 'due {day} · not yet given',
+      owedMetaNoDue: 'not yet given',
+      owedFolded: 'Response to Revision {number} · due {day}',
+      owedFoldedNoDue: 'Response to Revision {number}',
+      yours: 'Your response to Revision {number}',
+      yoursDue: 'Your response to Revision {number} · due {day}',
+      given: 'Response: {response} · {day}',
+      words: { no_comments: 'no comments', comments_proceed: 'comments, proceed', comments_revise: 'revise and resubmit' },
+      choices: { no_comments: 'No comments', comments_proceed: 'Comments, proceed', comments_revise: 'Revise and resubmit' },
+      note: 'Anything to add (optional)',
+      submit: 'Submit response',
+      failed: 'Could not submit the response. Try again.',
+    },
+    row: {
+      kindFrom: '{kind} from {name}',
+      due: 'due {day}',
+      revision: 'Revision {number}',
+      suggestion: 'Suggestion',
+      closed: 'No. {number} · {ended}',
+      answeredBy: 'answered by {name}',
+      closedBy: 'closed by {name}',
+      dismissedBy: 'dismissed by {name}',
+      done: 'done · changed here',
+      doneNoChange: 'done · no change found here',
+      doneConfirms: 'done · changed here · {name} confirms',
+      fixFrom: 'Fix from {name} · confirm',
+      fixedIn: 'Fixed in {where} by {name} · confirm',
+      change: 'Change · Revision {number} · note it',
+      changeNoted: 'Change · Revision {number} · noted',
+      changeGuard: 'Change · a {guard} · look, then note',
+      changeNotedBy: 'Change · {what} · noted by',
+      noteIt: 'note it',
+      aGuard: 'a {guard}',
+      guards: { level: 'level', dimension: 'dimension', fire_rating: 'fire rating' },
+      remind: 'Remind',
+      reminded: 'Reminded {name}',
+      remindFailed: 'Could not remind. Try again.',
+    },
     draftCard: 'New annotation',
+    annotateHelp: {
+      title: 'How to annotate',
+      pin: { name: 'Point', pointer: 'Click the place.', touch: 'Tap the place.' },
+      frame: { name: 'Area', pointer: 'Drag a frame around the detail.', touch: 'Drag a frame around the detail with one finger.' },
+      after: 'Then write your annotation in the card that opens beside it.',
+      keys: { cancel: { key: 'Esc', does: 'cancel' } },
+    },
+    measure: {
+      label: 'Measure',
+      modesLabel: 'What to measure',
+      modes: { drawn: 'Length · Area', room: 'Room' },
+      modeHelp: {
+        drawn: 'Click the points in turn; Enter or a double click ends the length, a click on the first point closes the area, a drag measures a rectangle',
+        room: 'One click inside a room gives its area, door openings closed',
+      },
+      hint: {
+        drawn: {
+          start: 'Click the first point, or drag a rectangle',
+          next: 'Click the next point; Enter or a double click ends the length',
+          close: 'Keep clicking; Enter or a double click ends the length, the first point closes the area',
+        },
+        room: { start: 'Click inside the room whose area you need', next: 'Finding the room' },
+        escape: 'Esc cancels',
+      },
+      hintTouch: {
+        drawn: {
+          start: 'Tap the first point',
+          next: 'Tap the next point; "Done" ends the length',
+          close: 'Keep tapping; "Done" ends the length, "Close the area" makes it an area',
+        },
+        room: { start: 'Tap inside the room whose area you need', next: 'Finding the room' },
+        zoom: 'Pinch to zoom in for a precise measurement',
+      },
+      closeArea: 'Close the area',
+      snapped: { vertex: 'Corner · {key} places freely', edge: 'On line · {key} places freely' },
+      noScale:
+        'No scale is known for this page. Set it from a length you know, then you can measure rooms.',
+      sheetOnly: 'No scale: measuring on the sheet, in millimetres',
+      help: {
+        title: 'How to measure',
+        line: { name: 'Length', pointer: 'Click the points one after another. A double click or Enter ends.', touch: 'Tap the points one after another. "Done" ends.' },
+        area: { name: 'Area', pointer: 'Finish with a click back on the first point.', touch: '"Close the area", or tap the first point again.' },
+        rectangle: { name: 'Rectangle', pointer: 'Click and drag.', touch: 'Click and drag.' },
+        sheet: 'This page has no scale: you measure on the sheet, in mm. Set it from a known length under "Check the scale".',
+        keys: {
+          free: { does: 'hold: place a point freely, without snapping' },
+          undo: { key: '⌫', does: 'take back the last point' },
+          cancel: { key: 'Esc', does: 'discard the measurement' },
+        },
+      },
+      onSheet: '{value} on the sheet',
+      exit: 'Stop measuring',
+      finish: 'Done',
+      measured: 'Measured: {value}',
+      asNote: 'As annotation',
+      discardMeasured: 'Discard the measurement',
+      checkScale: 'Check the scale',
+      undoPoint: 'Take back the last point',
+      provisional: 'provisional',
+      provisionalLabel: 'Provisionally {value}, measured when you finish',
+      withTolerance: '{value} ± {tolerance}',
+      printedCheck: { true: 'Printed figure {figure} agrees', false: 'Printed figure {figure} differs, please check', null: 'Printed figure {figure}, not compared' },
+      printedAreaCheck: {
+        true: 'Printed area {figure} agrees',
+        false: 'Printed area {figure} differs, please check',
+        null: 'Printed area {figure}, not compared',
+      },
+      count: {
+        findings: {
+          action: 'Mark all as findings',
+          actionLabel: 'Mark all {total} places as findings',
+          choose: 'Mark them as',
+          held: '{total, plural, one {# finding} other {# findings}} as “{state}” in a moment',
+          undo: 'Undo',
+          undone: 'Nothing was marked',
+          busy: 'Marking…',
+          done: '{total, plural, one {# finding set} other {# findings set}}',
+          failed: 'The findings could not be set. Nothing was marked.',
+          retry: 'Try again',
+          body: 'Counted symbol {index} of {total}',
+          bodyNamed: '{name} {index} of {total}',
+        },
+      },
+      rooms: {
+        detect: 'Detect rooms',
+        detectHelp: 'Find every room on this page, outline it and measure its area',
+        title: 'Rooms on page {page}',
+        detecting: 'Finding the rooms on this page …',
+        close: 'Close the room list',
+        empty: 'No closed rooms were found on this page.',
+        emptyHelp: 'Rooms are found from closed walls; a window counts as wall, an opening without a window wider than 1.2 m stays open. Measure a room with "Room" or by clicking its corners instead.',
+        failed: 'The rooms could not be read. Please try again.',
+        retry: 'Try again',
+        noScale: 'No scale is known for this page: the rooms are outlined, not measured.',
+        estimated: 'Scale read from the drawing, not confirmed',
+        columns: { room: 'Room', area: 'Area', printed: 'Printed', check: 'Check' },
+        unnamed: 'Room {number}',
+        use: { living: 'Living room', bedroom: 'Bedroom', kitchen: 'Kitchen', dining: 'Dining room', bathroom: 'Bathroom', wc: 'WC', hall: 'Hall', corridor: 'Corridor', stair: 'Stair', lift: 'Lift', storage: 'Storage', wardrobe: 'Wardrobe', utility: 'Utility room', technical: 'Plant room', shaft: 'Shaft', office: 'Office', meeting: 'Meeting room', classroom: 'Classroom', shop: 'Shop', garage: 'Garage', balcony: 'Balcony', terrace: 'Terrace', outside: 'Outside', other: 'Other use' },
+        maybeSeveral: 'May be two rooms: a wall may be missing',
+        notARoom: 'Probably not a room',
+        notRooms: '{count, plural, one {# space that is probably not a room is} other {# spaces that are probably not rooms are}} left out',
+        noNumber: 'no area',
+        agrees: 'agrees',
+        differs: 'differs',
+        total: 'Total, {count, plural, one {# room} other {# rooms}}',
+        notCounted: '{count, plural, one {# room without an area is} other {# rooms without an area are}} not in the total',
+        keepAll: 'Keep all as measurements',
+        keeping: 'Keeping …',
+        kept: '{count, plural, one {# room kept as a measurement} other {# rooms kept as measurements}}',
+        keepFailed: 'The rooms could not be kept. Please try again.',
+        keepStale: 'The drawing has a newer version. Detect the rooms again, then keep them.',
+        changed: '{count, plural, one {# room was} other {# rooms were}} not kept: the drawing now shows another room there. Detect the rooms again.',
+        export: 'Export list',
+        fileName: 'rooms-page-{page}.csv',
+        capped: 'The page holds more rooms than are listed here.',
+        show: 'Show {room} on the sheet',
+        csv: {
+          use: 'Use',
+          room: 'Room',
+          area: 'Area (m²)',
+          low: 'From (m²)',
+          high: 'To (m²)',
+          basis: 'Basis',
+          printed: 'Printed area',
+          agrees: 'Printed area agrees',
+          yes: 'yes',
+          no: 'no',
+          measuredConfirmed: 'measured, scale confirmed',
+          measuredEstimated: 'measured, scale estimated',
+          notMeasured: 'not measured',
+        },
+      },
+      perimeter: 'Perimeter {value}',
+      shape: { line: 'Distance', path: 'Path length', polygon: 'Area' },
+      basis: {
+        verified: 'Scale confirmed',
+        verifiedRatio: 'Scale 1:{ratio}, confirmed',
+        estimated: 'Scale read from the drawing, not confirmed',
+        estimatedRatio: 'Scale 1:{ratio}, read from the drawing, not confirmed',
+        printed: 'Read from the dimension {figure}',
+        printedNoFigure: 'Read from the printed dimension',
+      },
+      setScale: 'Set scale',
+      refused: {
+        uncalibrated: 'No scale is known for this part of the drawing.',
+        several_in_reach: 'Several corners are in reach. Zoom in closer.',
+        none_in_reach: 'There is no line nearby. Try closer to an edge.',
+        too_dense: 'Too many lines lie close together here. Zoom in closer.',
+        too_flat: 'The distance meets the line at too sharp an angle. Measure across the wall.',
+        two_regions: 'The measurement spans two drawings at different scales.',
+        scan: 'This page is a scan without lines. It cannot be measured.',
+        not_an_area: 'These corners do not make an area. Click around the area in order.',
+        no_room: 'No closed room is found here. Try a spot well inside the room, or measure it by clicking its corners.',
+        no_symbol: 'No whole symbol lies inside the box. Draw the box around the whole symbol.',
+        other: 'This cannot be measured here.',
+      },
+      measuring: 'Measuring …',
+      failed: 'That did not work. Please try again.',
+      kept: 'Annotation {number}, measurement: {value}',
+      announced: '{shape}: {value}',
+      scaleNone: 'No scale',
+      scaleRatio: 'Scale 1:{ratio}',
+      scale: {
+        button: {
+          none: 'No scale',
+          estimated: 'Scale {ratio}, not confirmed',
+          one: 'Scale {ratio}',
+          two: 'Scale {ratio} · {other}',
+          count: '{count, plural, one {# scale} other {# scales}}',
+          loading: 'Scale',
+        },
+        chip: {
+          none: 'No scale',
+          estimated: '{ratio} not confirmed',
+          one: '{ratio}',
+          two: '{ratio} · {other}',
+          count: '{count, plural, one {# scale} other {# scales}}',
+          loading: 'Scale',
+        },
+        title: 'Scale, page {page}',
+        listLabel: 'Scales on page {page}',
+        none: 'This page has no scale yet. Until it has one, every measurement is an estimate.',
+        notAllowed: 'The scale is set by whoever may edit files in this project.',
+        you: 'You',
+        where: {
+          page: 'whole page',
+          document: 'all pages',
+          topLeft: 'frame top left',
+          top: 'frame at the top',
+          topRight: 'frame top right',
+          left: 'frame on the left',
+          centre: 'frame in the middle',
+          right: 'frame on the right',
+          bottomLeft: 'frame bottom left',
+          bottom: 'frame at the bottom',
+          bottomRight: 'frame bottom right',
+        },
+        detail: 'Detail in the {ratio} frame, {place}',
+        detailPlain: 'Detail, {place}',
+        side: {
+          page: 'whole page',
+          topLeft: 'top left',
+          top: 'top',
+          topRight: 'top right',
+          left: 'left',
+          centre: 'middle',
+          right: 'right',
+          bottomLeft: 'bottom left',
+          bottom: 'bottom',
+          bottomRight: 'bottom right',
+        },
+        set: 'Set scale',
+        remove: 'Remove',
+        removeNamed: 'Remove scale {ratio}',
+        removed: 'Scale {ratio} removed',
+        removedPlain: 'Scale removed',
+        removeFailed: 'The scale could not be removed. Please try again.',
+        restoreFailed: 'The scale could not be restored.',
+        saved: 'Scale {ratio} set',
+        savedPlain: 'Scale set',
+        steps: {
+          label: 'Set scale',
+          count: 'Step {step} of 3',
+          back: 'Back',
+          cancel: 'Cancel',
+          next: 'Next',
+          wholePage: 'Whole page',
+          wholeDocument: 'All pages',
+          gives: 'gives {ratio}',
+        },
+        form: {
+          length: 'Length',
+          lengthLabel: 'True length of the distance',
+          unit: 'm',
+          lengthInvalid: 'Enter a length above 0',
+          region: 'Holds for',
+          regionMisses: 'Misses a point',
+          replaces: 'Replaces scale {ratio}',
+          ratio: 'Scale',
+          overlaps: 'The frame cuts across scale {ratio}. Draw it wholly inside or outside of it.',
+          overlapsPlain: 'The frame cuts across another scale on this page. Draw it wholly inside or outside of it.',
+          saveFailed: 'The scale could not be saved. Please try again.',
+          cancel: 'Cancel',
+          save: 'Save',
+          saving: 'Saving…',
+          useStandard: 'Use {ratio}',
+        },
+        blocked: {
+          length: 'Enter the length first',
+          regionMisses: 'The frame must hold both points',
+          overlaps: 'Change the frame first',
+        },
+        next: {
+          firstPoint: 'Click the start of a distance you know',
+          secondPoint: 'Click the end of the distance',
+          length: 'How long is the distance in reality?',
+          region: 'Where does the scale hold? Drag a frame.',
+        },
+        nextTouch: {
+          firstPoint: 'Tap the start of a distance you know',
+          secondPoint: 'Tap the end of the distance',
+          length: 'How long is the distance in reality?',
+          region: 'Where does the scale hold? Drag a frame.',
+        },
+      },
+    },
     aim: {
       label: {
         point: 'Choose a spot. Arrow keys move the crosshair, with Shift in larger steps. Enter places the point, Escape cancels.',
@@ -1895,15 +2826,22 @@ export const files = {
     replyPlaceholder: 'Reply …',
     send: 'Send',
     sendFailed: 'Could not be sent. Your text is still here.',
-    /** A mark or a reply its author rewords: saved, not sent. */
     saveFailed: 'Could not be saved. Your text is still here.',
     actionFailed: 'That did not work. Please try again.',
     conflict: 'Someone just changed this annotation. You are seeing the current state now.',
+    answerDraft: {
+      noPlace: 'The answer names no place here. Click the spot first.',
+      noText: 'The answer has no text to set. Write what the annotation should say.',
+      versionChanged: 'This document has a newer revision since. Press “As annotation” again to read the answer on it.',
+      alreadySet: 'This answer is already an annotation on this document.',
+      draftOpen: 'Another annotation is being written here. Place or discard it, then press “As annotation” again.',
+      draftOpenToBring: 'Another annotation is being written here. Place or discard it, then press “Annotation {number}” again.',
+      setHidden: 'Annotation {number} is office only and stays hidden while guests are in the meeting.',
+      setGone: 'Annotation {number} is no longer on this document.',
+    },
     someone: 'Unknown',
-    assign: 'Responsible',
-    unassign: 'Remove responsible person',
+    handOn: 'Pass on',
     due: 'Due',
-    setDue: 'Due date',
     overdue: 'overdue',
     proposal: 'Proposal',
     proposalHint: 'Accept it to count it among the open annotations.',
@@ -1916,9 +2854,11 @@ export const files = {
     dismissed: 'Dismissed',
     more: 'More',
     closeThread: 'Close',
-    makeKind: 'Make it a {kind}',
+    discardDraft: 'Discard draft',
+    draftDiscarded: 'Draft discarded',
+    draftBringBack: 'Bring back',
     askAgent: 'Ask {productName} about it',
-    delegateToPiloti: 'Delegate to {productName}',
+    delegateToAgent: 'Delegate to {productName}',
     takeBackFromAgent: 'Take back from {productName}',
     copyLink: 'Copy link',
     linkCopied: 'Link copied',
@@ -1929,13 +2869,13 @@ export const files = {
     carryTo: 'Carry to “{name}”',
     carryMark: 'Carry annotation {number} to the current revision',
     carryMarkTo: 'Carry annotation {number} to “{name}”',
-    carryAll: 'Carry all',
+    carryAll: 'Carry over',
     carryFailed: 'Not every annotation could be carried on. Please try again.',
     compareRevisions: 'Compare revisions',
-    earlierOpen: 'Open from earlier revisions: {count}',
+    earlierOpen: '{count, plural, one {# open annotation} other {# open annotations}} from earlier revisions',
     carriedGroup: 'From revision “{name}”',
-    carriedGroupHint:
-      'Set on “{name}”, which this document replaces. Carry on what still holds: the annotation comes here at its place, its thread stays there.',
+    carriedLine: '{count, plural, one {# open annotation} other {# open annotations}} from “{name}”',
+    carriedGroupHint: 'Carry over what still applies: it comes here to the same place, and its thread stays on the older revision.',
     carriedLoadError: 'The annotations from “{name}” could not be loaded.',
     carriedFrom: 'Carried on from “{name}”, annotation {number}',
     carriedTo: 'Continues in “{name}” as annotation {number}',
@@ -1944,6 +2884,7 @@ export const files = {
     replacedNotice: 'This document was replaced by “{name}”.',
     checkFixed: {
       action: 'Have {productName} check what is fixed',
+      short: 'Have {productName} check',
       running: '{productName} is checking what is fixed …',
       currentRevision: 'the current revision',
       seed:
@@ -1973,6 +2914,14 @@ export const files = {
     replyDeleteHint: 'People it mentioned no longer see the notice about it.',
     replyTakenUp: '{productName} has already taken this reply up. It stays as it is; write a new one.',
     edited: 'edited',
+    importedAuthor: '{name} (BCF)',
+    importedWords: 'In the BCF file',
+    importedWord: {
+      type: 'type “{value}”',
+      status: 'status “{value}”',
+      assignee: 'assigned to {value}',
+      due: 'due “{value}”',
+    },
     assigneeYou: 'You',
     clearDue: 'Remove due date',
     decided: {
@@ -1981,36 +2930,50 @@ export const files = {
       dismissed: 'Annotation {number} dismissed',
     },
     undo: 'Undo',
-    filter: 'Show',
-    filters: {
-      open: 'Open',
-      closed: 'Done',
+    finding: {
+      label: 'Finding',
+      states: {
+        deviation: 'Deviation',
+        undecidable: 'Undecidable',
+        met: 'Met',
+        not_read: 'Not read',
+      },
+      evidence: 'Evidence',
+      alsoIn: 'Also in: {places}',
+      alsoInPlace: '“{name}”, no. {number}, page {page}',
+      filter: 'Findings',
+      filters: {
+        all: 'All but met',
+        deviation: 'Deviations only',
+        undecidable: 'Undecidable only',
+        not_read: 'Areas not read only',
+        met: 'Met only',
+      },
+      metHidden: '{count, plural, one {# met finding hidden} other {# met findings hidden}}',
+      emptyTitle: 'No such findings',
+      emptyBody: 'Choose another selection of findings above.',
     },
-    mine: 'For you',
+    measurementsGroup: 'Measurements',
+    measurementsLegend: 'Dimensions on the sheet, not open items.',
+    measurementsTotal: {
+      m: 'Total of {count, plural, one {# length} other {# lengths}}',
+      m2: 'Total of {count, plural, one {# area} other {# areas}}',
+    },
     proposalsGroup: '{count, plural, one {# proposal from {productName}} other {# proposals from {productName}}}',
     walkProposals: 'Go through',
     walkPosition: '{index}/{total}',
     walkNext: 'Next',
-    proposalsLegend: 'Dashed = proposed by {productName}, not accepted yet',
     empty: {
       noneTitle: 'No annotations yet',
       noneBody: 'Press C and click the place it is about, or R and drag out a region.',
       noneBodyTouch: 'Tap ‘Comment’, then the place.',
       readOnlyTitle: 'No annotations yet',
       readOnlyBody: 'Nobody has annotated anything here yet.',
-      mineTitle: 'Nothing for you',
-      mineBody: 'You are not responsible for any annotation here.',
       doneTitle: 'All done',
       doneBody: 'Nothing is open on this document any more.',
-      openTitle: 'Nothing open',
-      openBody: 'Every annotation is resolved or dismissed.',
-      closedTitle: 'Nothing done yet',
-      closedBody: 'What is resolved or dismissed collects here.',
     },
-    // The review's annotations as minutes, for a site meeting or to send to
-    // the client: the menu in the review, and the words in the file itself.
     export: {
-      button: 'Export minutes',
+      button: 'Export annotations',
       scopeLabel: 'Which annotations',
       scopes: {
         open: 'Open only',
@@ -2028,17 +2991,17 @@ export const files = {
         docx: 'Word (.docx)',
         md: 'Markdown',
       },
-      failed: 'The minutes could not be exported.',
+      failed: 'The annotations could not be exported.',
       tooLongForPdf: 'Too long for a PDF. Export them as Word or Markdown.',
       fileInto: 'File in the project',
       filing: 'Filing …',
-      fileName: 'Minutes – {name} – {date}',
+      fileName: 'Annotations – {name} – {date}',
       filed: 'Filed as “{name}”',
       filedAgain: 'Filed as a new revision of “{name}”',
       filedUnchanged: '“{name}” is already in the project as it is.',
       openFiled: 'Open',
-      fileFailed: 'The minutes could not be filed.',
-      fileNameTaken: 'Another document in the project is already called “{name}”. The minutes were not filed.',
+      fileFailed: 'The annotations could not be filed.',
+      fileNameTaken: 'Another document in the project is already called “{name}”. The annotations were not filed.',
       document: {
         title: 'Annotations – {name}',
         fileName: 'Annotations – {name}',
@@ -2056,7 +3019,6 @@ export const files = {
         revisions: {
           current: 'current revision',
           all: 'all revisions',
-          // Closed ones too, of the current revision only: what is still open from earlier ones is in it anyway.
           currentWithOpenFromEarlier: 'current revision, plus what is still open from earlier ones',
         },
         withProposals: 'with {productName}’s proposals',
@@ -2065,6 +3027,8 @@ export const files = {
         marks: 'Annotations',
         none: 'No annotations in this selection.',
         entry: 'No. {number} · Page {page} · {kind} · {status}',
+        entryOnPassage: 'No. {number} · Passage · {kind} · {status}',
+        passage: 'On “{text}”',
         status: {
           open: 'open',
           resolved: 'resolved',
@@ -2080,6 +3044,9 @@ export const files = {
         closedDismissed: 'Dismissed by {name} · {date}',
         delegated: '{productName} is working on it · for {name}',
         basis: 'Basis',
+        evidence: 'Evidence',
+        alsoIn: 'Also in',
+        finding: 'Finding: {state}',
         assignee: 'Responsible',
         due: 'Due',
         thread: 'Thread',
@@ -2089,12 +3056,12 @@ export const files = {
       },
     },
   },
-  // Sorting the shelf's root into folders (the Advanced menu). One run, one review, one undo.
   rootSort: {
     advanced: 'Advanced',
+    openPoints: 'Open points',
     menuItem: 'Sort all files into folders…',
     title: 'Sort files into folders',
-    description: '{productName} proposes a folder for each file in the root. Nothing moves until you apply.',
+    description: '{productName} proposes a folder for each file at the top level. Nothing moves until you apply.',
     close: 'Close',
     cancel: 'Cancel',
     start: 'Start',
@@ -2105,14 +3072,14 @@ export const files = {
       generic: 'That did not work. Please try again.',
     },
     intro: {
-      reading: 'The root is being read …',
-      files: '{count, plural, one {# file in the root} other {# files in the root}}',
+      reading: 'The top level is being read …',
+      files: '{count, plural, one {# file at the top level} other {# files at the top level}}',
       folders: '{count, plural, one {# folder} other {# folders}}',
       unreadable: '{count, plural, one {# file is not read yet and stays out of this run.} other {# files are not read yet and stay out of this run.}}',
-      truncated: 'The root holds more files than one run sorts. The rest waits for the next run.',
+      truncated: 'The top level holds more files than one run sorts. The rest waits for the next run.',
       noFolders: 'Create the folders first. {productName} sorts files into folders that exist, and there is nowhere to sort them without any.',
-      nothing: 'No file is in the root. There is nothing to sort.',
-      loadFailed: 'The root could not be read.',
+      nothing: 'No file is at the top level. There is nothing to sort.',
+      loadFailed: 'The top level could not be read.',
       steps: '{productName} first assigns each file to a folder and proposes new folders for the rest. Then you review everything: nothing moves until you apply. With many files this takes a few minutes, and you can keep working meanwhile.',
     },
     stages: {
@@ -2150,22 +3117,22 @@ export const files = {
       sure: '{count} sure',
       unsure: '{count} unsure',
       newFolders: '{count, plural, one {# new folder} other {# new folders}}',
-      stays: '{count, plural, one {# stays in the root} other {# stay in the root}}',
+      stays: '{count, plural, one {# stays at the top level} other {# stay at the top level}}',
       onlyUnsure: 'Show unsure only',
       hint: 'Uncheck what should stay. Use “Move to …” to pick another folder for a file.',
       newFoldersNote: 'New folders are created when you move the files.',
       empty: '{productName} found no folder for any file.',
-      allFailed: '{productName} could not judge any of the files. They all stay in the root.',
-      failed: '{count, plural, one {# file could not be judged and stays in the root.} other {# files could not be judged and stay in the root.}}',
-      groupingFailed: '{productName} could not propose new folders for the remaining files. They stay in the root; a new run can try again.',
+      allFailed: '{productName} could not judge any of the files. They all stay at the top level.',
+      failed: '{count, plural, one {# file could not be judged and stays at the top level.} other {# files could not be judged and stay at the top level.}}',
+      groupingFailed: '{productName} could not propose new folders for the remaining files. They stay at the top level; a new run can try again.',
       onlyUnsureEmpty: 'Nothing is unsure. {productName} is sure of every proposal.',
       treeLabel: 'Proposal as a folder tree',
-      staysLabel: 'Stays in the root',
+      staysLabel: 'Stays at the top level',
     },
     tree: {
       newBadge: 'new',
       switchedOffBadge: 'not created',
-      heldBack: '{count, plural, one {# file stays in the root} other {# files stay in the root}}',
+      heldBack: '{count, plural, one {# file stays at the top level} other {# files stay at the top level}}',
       fileCount: '{count, plural, one {# file} other {# files}}',
       expand: 'Expand “{name}”',
       collapse: 'Collapse “{name}”',
@@ -2176,7 +3143,7 @@ export const files = {
       changed: 'changed by you',
       moveTo: 'Move to …',
       moveAria: 'Choose a folder for “{name}”',
-      stayInRoot: 'Stays in the root',
+      stayInRoot: 'Stays at the top level',
       restore: 'Back to {productName}’s proposal',
       noReason: 'No folder fits.',
     },
@@ -2190,8 +3157,98 @@ export const files = {
       more: 'and {count} more',
       foldersKept: 'Folders that were created stay.',
       undo: 'Undo',
-      undone: 'Undone. The files are back in the root.',
+      undone: 'Undone. The files are back at the top level.',
       undoFailed: '{count, plural, one {# file could not be moved back and stays in the folder the sort put it in.} other {# files could not be moved back and stay in the folders the sort put them in.}}',
     },
+  },
+  saveTo: {
+    howToFile: 'How to file',
+    asOwnFile: 'File as a separate file',
+    asRevision: 'File as a new revision of “{name}”',
+    revisionHint: '“{name}” gets a new revision in the project; the earlier one stays readable.',
+    changeNote: 'Change note',
+    changeNoteHint: 'What changed against the previous revision, in one sentence.',
+    title: 'File into the project',
+    description: 'Choose the folder and the name the file will have in the project.',
+    personalTitle: 'Save to My files',
+    personalDescription: 'Choose the folder and the name the file will have in My files.',
+    name: 'Name',
+    nameHint: 'The extension {extension} belongs to the file and stays.',
+    nameEmpty: 'Please enter a name.',
+    nameInvalid: 'Slashes and control characters cannot be part of the name.',
+    nameTooLong: 'The name is too long.',
+    location: 'File in',
+    folders: 'Folders in “{folder}”',
+    openFolder: 'Open folder “{name}”',
+    noSubfolders: 'There are no further folders here.',
+    readOnly: 'Read only',
+    readOnlyHere: 'You may only read “{folder}”. Choose another folder.',
+    loading: 'Loading folders …',
+    loadError: 'The folders could not be loaded.',
+    retry: 'Try again',
+    newFolder: 'New folder',
+    newFolderName: 'Name of the new folder',
+    createFolder: 'Create',
+    creatingFolder: 'Creating …',
+    createFolderError: 'The folder could not be created.',
+    folderNameTaken: '“{parent}” already has a folder “{name}”.',
+    cancel: 'Cancel',
+    save: 'File',
+    saving: 'Filing …',
+    close: 'Close',
+  },
+  normOffer: {
+    title: '{productName} suggests the office library.',
+    bodyOne: '{names} is only in this project so far. In the office library every project finds it, and new editions are reported. Everyone in the office could then see it.',
+    bodyMany: '{names} are only in this project so far. In the office library every project finds them, and new editions are reported. Everyone in the office could then see them.',
+    move: 'Move to the office library',
+    suggest: 'Suggest for the office library',
+    keep: 'Keep here',
+    moved: 'Confirmed and filed under Office library › Standards & guidelines. The project keeps a reference.',
+    suggested: 'Suggestion sent to the office management. Until then the norms stay here.',
+    kept: 'They stay in the project. {productName} will not ask about these norms again.',
+    refused: 'Not every norm could be placed: {reason}',
+    failed: 'That did not go through. Nothing has changed.',
+    notNormOne: '1 file stays an ordinary project file.',
+    notNorm: '{count} files stay ordinary project files.',
+    noDecider:
+      'Nobody who may write here may also manage the office library, so nobody can decide the suggestion. {names} could decide it once they may write in this project. The norms stay here.',
+    noDeciderNobody:
+      'Nobody in the office may manage the office library, so nobody can decide the suggestion. Whoever manages the organization grants that right. The norms stay here.',
+    dialog: {
+      body: '{productName} read the type, designation and edition from the file name. What you confirm is what the office library records. Set anything that is not a norm to “Not a standard”.',
+      questionOne: 'Where does this norm belong?',
+      question: 'Where do these norms belong?',
+      office_shelf: 'Office library (recommended)',
+      office_shelfHint: 'visible to everyone in the office · every project finds it · new editions are reported · the project keeps a reference',
+      suggest: 'Suggest for the office library',
+      suggestHint: 'The office management decides. Until then the norm stays here.',
+      project: 'This project only',
+      projectHint: 'only the project team sees it · {productName} will not ask about it again',
+      later: 'The norms stay in this project for now. The notice above the files keeps offering the office library.',
+      editionNeeded: 'Enter the edition. Without one the norm cannot be confirmed.',
+    },
+  },
+  shelfReference: {
+    section: 'References',
+    inShelf: 'Reference · in the office library',
+    unlisted: 'Reference · in the office library, no longer as a norm',
+    removed: 'Reference · removed from the office library',
+    open: 'Open “{name}” in the office library',
+    openShort: 'Open',
+  },
+  zipDownload: {
+    action: 'Download as ZIP',
+    more: 'More actions',
+    selectionName: 'Selection',
+    starting: 'Requesting the ZIP file …',
+    downloading: '{count, plural, one {“{name}” with # file is downloading.} other {“{name}” with # files is downloading.}}',
+    drawingPages:
+      '{count, plural, one {“{name}” is being put together. # page is made into a PDF for it, then the download starts.} other {“{name}” is being put together. # pages are made into PDFs for it, then the download starts.}}',
+    failed: 'The ZIP file could not be created. Please try again.',
+    tooManyFiles: 'Too many files for one ZIP file: at most {max}. Pick fewer files or a subfolder.',
+    tooManyPages: 'Too many pages for one ZIP file: at most {max}, since each is made into a PDF. Pick fewer pages or a subfolder.',
+    tooLarge: 'Too large for one ZIP file: at most 1 GB in total. Pick fewer files or a subfolder.',
+    empty: 'There is no file here you can download.',
   },
 }

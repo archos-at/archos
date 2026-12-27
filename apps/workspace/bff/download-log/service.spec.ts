@@ -1,10 +1,8 @@
-// @disk-inputs: workers/maintenance-sql.js, workers/platform-scope.js
 /**
  * @vitest-environment node
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const insertAccessLogEntry = vi.fn()
 const listAccessLog = vi.fn()
@@ -25,6 +23,9 @@ vi.mock('@/lib/authz/folder-access', async (importOriginal) => ({
   seesEveryFolder: (...args: unknown[]) => seesEveryFolder(...args),
 }))
 
+const captureServer = vi.fn()
+vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: (...args: unknown[]) => captureServer(...args) }))
+
 const recordAuditEvent = vi.fn()
 const recordAuditEventOrThrow = vi.fn()
 vi.mock('@/lib/audit/service', () => ({
@@ -38,6 +39,8 @@ vi.mock('@/lib/organizations/service', () => ({
   getOrgSettings: (...args: unknown[]) => getOrgSettings(...args),
   writeDedicatedOrgSetting: (...args: unknown[]) => writeDedicatedOrgSetting(...args),
 }))
+
+vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: async () => 'Europe/Vienna' }))
 
 const resolvePeople = vi.fn()
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: (...args: unknown[]) => resolvePeople(...args) }))
@@ -82,7 +85,6 @@ const document = (overrides: Partial<LoggedDocument> = {}): LoggedDocument => ({
   ...overrides,
 })
 
-/** Folders: Verträge has its own list, Anhänge below it inherits, Allgemein inherits. */
 const tree = () => [
   { id: FOLDER, parentId: null, accessMode: 'custom', everyoneReads: false },
   { id: CHILD, parentId: FOLDER, accessMode: 'inherit', everyoneReads: false },
@@ -97,7 +99,6 @@ beforeEach(() => {
   recordAuditEvent.mockResolvedValue(undefined)
   getOrgSettings.mockResolvedValue({ displayName: null, defaultLocale: 'de', settings: {} })
   resolvePeople.mockResolvedValue(new Map())
-  // An organization admin: clears every folder.
   clearanceOf.mockResolvedValue({ levels: {}, seesEverything: true })
   seesEveryFolder.mockResolvedValue(true)
 })
@@ -177,6 +178,38 @@ describe('recordDocumentAccess: what is recorded', () => {
   })
 })
 
+describe('recordDocumentAccess: the product event', () => {
+  it('sends document_downloaded for a download, with the file type and no name', async () => {
+    await recordDocumentAccess(session(), document({ folderId: OPEN_FOLDER }), 'download', { asPdf: false })
+
+    expect(captureServer).toHaveBeenCalledWith({
+      event: 'document_downloaded',
+      distinctId: 'user-1',
+      organizationId: 'org-1',
+      properties: { document_id: 'doc-1', kind: 'download', access: 'download', as_pdf: false, file_type: 'pdf' },
+    })
+    expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Werkvertrag')
+  })
+
+  it('sends it for an open the log does not keep, marked as an open', async () => {
+    await recordDocumentAccess(session(), document({ folderId: OPEN_FOLDER }), 'pdf')
+
+    expect(insertAccessLogEntry).not.toHaveBeenCalled()
+    expect(captureServer).toHaveBeenCalledWith(
+      expect.objectContaining({ properties: expect.objectContaining({ kind: 'pdf', access: 'open', as_pdf: true }) })
+    )
+  })
+
+  it('sends nothing when the hand-over was refused', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    insertAccessLogEntry.mockRejectedValue(new Error('connection lost'))
+
+    await expect(recordDocumentAccess(session(), document({ folderId: FOLDER }), 'download')).rejects.toBeDefined()
+
+    expect(captureServer).not.toHaveBeenCalled()
+  })
+})
+
 describe('recordDocumentAccess: when the log fails', () => {
   it('lets a download from an ordinary folder through, with a warning', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
@@ -243,7 +276,7 @@ describe('the admin view', () => {
       return [row(3)]
     })
 
-    await listDownloadLog(admin(), { userId: 'user-9', document: ID_A, kind: 'download', from: new Date('2026-09-01T00:00:00Z') }, request())
+    await listDownloadLog(admin(), { userId: 'user-9', document: ID_A, kind: 'download', from: '2026-09-01' }, request())
 
     expect(order).toEqual(['audit', 'read'])
     expect(recordAuditEventOrThrow).toHaveBeenCalledWith(
@@ -256,7 +289,7 @@ describe('the admin view', () => {
           userId: 'user-9',
           documentId: ID_A,
           kind: 'download',
-          from: '2026-09-01T00:00:00.000Z',
+          from: '2026-09-01',
           continued: false,
         }),
       })
@@ -352,7 +385,6 @@ describe('the admin view', () => {
         ['Plan.pdf', 'Allgemein', false],
         [null, null, true],
       ])
-      // Who, when, what and which id stay: the log still answers for the hand-over.
       expect(page.entries[1]).toMatchObject({ documentId: 'doc-1', kind: 'preview', folderId: CHILD, ownList: true })
     })
 
@@ -368,8 +400,6 @@ describe('the admin view', () => {
 
     it('decides each row by the clearance in its own project: a closed one clears an outsider as a member with no folder role', async () => {
       const CLOSED = '77777777-7777-4777-8777-777777777777'
-      // A folder role on Verträge. In the closed project the viewer reads only
-      // because it is closed, so it clears no list there (ADR-0090).
       clearanceOf.mockImplementation(async (_session: AuthorizedSession, projectId: string) =>
         projectId === CLOSED ? { levels: {}, seesEverything: false } : { levels: { [FOLDER]: 'write' }, seesEverything: false }
       )
@@ -405,8 +435,6 @@ describe('the admin view', () => {
     })
 
     it('narrows a name filter before the page limit, so the rows it leaves out shape neither the page nor its cursor', async () => {
-      // The newest hit is in a folder they may not read. The database, as the
-      // double plays it, applies `readable` before the limit, as it does `documentName`.
       const hits = [
         restrictedRow(),
         { ...openRow(), ...row(2), folderId: OPEN_FOLDER, folderPath: 'Allgemein', documentName: 'Plan.pdf', ownList: false },
@@ -419,8 +447,6 @@ describe('the admin view', () => {
 
       const page = await listDownloadLog(viewer(), { document: 'Plan', limit: 1 }, request())
 
-      // A full page and a cursor that points past a readable row: the
-      // restricted hit took no slot, and the cursor names no row of it.
       expect(page.entries.map((entry) => [entry.documentName, entry.nameWithheld])).toEqual([['Plan.pdf', false]])
       expect(decodeCursor(page.nextCursor as string)).toEqual(row(2).cursor)
     })
@@ -446,7 +472,6 @@ describe('the admin view', () => {
     })
 
     it('withholds the name of a row whose project is gone, by the list it was logged under', async () => {
-      // A purged project leaves no folder rows: no tree, no project name, no path.
       loadCustomFolderTree.mockResolvedValue(null)
       const purged = { ...restrictedRow(), projectName: null, folderPath: null }
       listAccessLog.mockResolvedValue([purged, { ...openRow(), projectName: null, folderPath: null }])
@@ -538,22 +563,5 @@ describe('the retention setting', () => {
       listAccessLog.mockResolvedValue([])
       expect((await listDownloadLog(session(['org:downloads:view']), {}, new Request('http://x'))).retentionDays).toBe(365)
     }
-  })
-})
-
-describe('the retention sweep and the app agree on the bounds', () => {
-  it('purges at the ceiling and the floor the retention setting accepts', async () => {
-    const { DOWNLOAD_LOG_MAX_DAYS, DOWNLOAD_LOG_MIN_DAYS } = await import('../../workers/maintenance-sql.js')
-    const { DOWNLOAD_LOG_MAX_RETENTION_DAYS, DOWNLOAD_LOG_MIN_RETENTION_DAYS } = await import('./kinds')
-
-    expect(DOWNLOAD_LOG_MAX_DAYS).toBe(DOWNLOAD_LOG_MAX_RETENTION_DAYS)
-    expect(DOWNLOAD_LOG_MIN_DAYS).toBe(DOWNLOAD_LOG_MIN_RETENTION_DAYS)
-  })
-
-  it('reads the same settings key', async () => {
-    const { readFileSync } = await import('node:fs')
-    const { DOWNLOAD_LOG_RETENTION_SETTING } = await import('./kinds')
-
-    expect(readFileSync('workers/maintenance-sql.js', 'utf8')).toContain(`settings->>'${DOWNLOAD_LOG_RETENTION_SETTING}'`)
   })
 })

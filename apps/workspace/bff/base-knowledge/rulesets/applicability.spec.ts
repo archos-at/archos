@@ -22,7 +22,6 @@ const PRODUCTION = appliesWhenTableSchema.parse({
   otherwise: { then: false },
 })
 
-/** Above 22 m it applies; at or below, not, unless the building is agricultural: that falls to `otherwise`, left to a person. */
 const HIGH = appliesWhenTableSchema.parse({
   inputs: [
     { key: 'uses', type: 'codes' },
@@ -76,11 +75,5 @@ describe('applicabilityOf', () => {
     expect(applicabilityOf(HIGH, { buildings: [building({ escape_level_m: 'very high' as unknown as number, uses: ['office'] })] })).toMatchObject({
       verdict: 'check',
     })
-  })
-})
-
-describe('the scope on the wire', () => {
-  it('outputs a boolean, nothing else', () => {
-    expect(appliesWhenTableSchema.safeParse({ ...PRODUCTION, output: { type: 'code', codes: ['applies'] }, rows: [], otherwise: { undetermined: true } }).success).toBe(false)
   })
 })

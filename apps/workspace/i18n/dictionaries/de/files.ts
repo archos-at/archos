@@ -1,7 +1,14 @@
 import type { en } from '../en'
 
-/** files namespace — populated during component i18n. */
 export const files: typeof en.files = {
+  personalShelf: {
+    title: 'Meine Ablage',
+    crumb: 'Persönlich · Nur Sie',
+    dropToUpload: 'Dateien hier ablegen, um sie in Meine Ablage aufzunehmen',
+    ingestionComplete: '„{name}“ ist jetzt in Meine Ablage',
+    binConfirm: 'Die Datei kommt in den Papierkorb von Meine Ablage. Dort lässt sie sich wiederherstellen, bis sie endgültig gelöscht wird.',
+  },
+  baseKnowledge: { label: 'Norm', open: 'Als Norm öffnen: Ausgabe, Lizenz, letzte Prüfung' },
   uploadZone: {
     clickToUpload: 'Zum Hochladen klicken',
     orDragAndDrop: ' oder per Drag-and-drop ablegen',
@@ -9,15 +16,10 @@ export const files: typeof en.files = {
     accepts: 'Zulässig: {types}',
     dropAnywhere: 'Oder Dateien irgendwo auf die Seite ziehen.',
     maxSizeShort: 'max. {size} pro Datei',
+    mailArchives: 'Ein Outlook-Archiv (.pst, .ost) wird als E-Mail-Verläufe importiert, seine Anhänge in Ordner.',
   },
-  // Die Upload-Leiste. Die Formulierungen folgen der Regel der Oberfläche:
-  // Eine Zahl steht nur dort, wo tatsächlich gemessen wurde. „Wird gelesen“
-  // beschreibt, was das Backend mit einem Dokument tut – dafür gibt es keine
-  // Restzeit, also sagt der Text das, statt eine zu suggerieren.
   uploads: {
     region: 'Uploads',
-    // Kein Fehler und nichts zu wiederholen: Das Dokument wird weiter gelesen,
-    // die Leiste verfolgt es nur nicht mehr im Sekundentakt.
     stillReading: 'Das Lesen dauert länger als üblich und läuft im Hintergrund weiter.',
     heading: {
       transferringOne: '1 Dokument wird hochgeladen',
@@ -29,8 +31,6 @@ export const files: typeof en.files = {
       mixed: '{ready} hinzugefügt\u00A0· {failed} fehlgeschlagen',
       failedOne: '1 Dokument konnte nicht hinzugefügt werden',
       failedOther: '{count} Dokumente konnten nicht hinzugefügt werden',
-      // Von der Inhaltsprüfung zurückgehalten (ADR-0086): kein Fehler, nichts zu
-      // wiederholen. Nie „freigeben“, das Wort gehört der Freigabe einer Fassung.
       heldOne: '1 Dokument zurückgehalten',
       heldOther: '{count} Dokumente zurückgehalten',
       mixedHeld: '{ready} hinzugefügt\u00A0· {held} zurückgehalten',
@@ -41,8 +41,6 @@ export const files: typeof en.files = {
       eta: 'noch {time}',
       queued: '{count} in Warteschlange',
       processing: 'Wird gelesen. Die Dauer lässt sich nicht vorhersagen, Sie können weiterarbeiten.',
-      // Der Browser meldet keine Verbindung, während Bytes unterwegs sein sollten.
-      // Der Transport wartet dann auf das Netz und sendet erneut (`xhr-upload`).
       offline: 'Keine Verbindung, wartet. Bitte die Seite geöffnet lassen.',
       elapsed: 'seit {time}',
       settled: '{total} übertragen',
@@ -50,13 +48,14 @@ export const files: typeof en.files = {
     row: {
       queued: 'Wartet',
       uploading: 'Wird gesendet',
+      findable: 'Durchsuchbar',
       processing: 'Wird gelesen',
       ready: 'Zitierbar',
       unchanged: 'Unverändert – bereits vorhanden',
-      // Die Inhaltsprüfung hat angeschlagen; darunter steht, was sie gefunden hat.
       held: 'Zurückgehalten',
-      // Gespeichert, aber nicht gelesen: kein Erfolg, kein Fehler (wie `status.stored`).
       stored: 'Abgelegt',
+      filedUnread: 'Abgelegt, nicht lesbar',
+      filedMail: 'Abgelegt, noch nicht freigegeben',
       canceled: 'Abgebrochen',
       failed: 'Fehlgeschlagen',
     },
@@ -65,58 +64,50 @@ export const files: typeof en.files = {
       collapse: 'Dateien ausblenden',
       cancelAll: 'Alle abbrechen',
       cancel: 'Upload von {name} abbrechen',
-      // Nicht „Upload abbrechen“: Die Bytes liegen auf dem Server, abgebrochen
-      // wird das Lesen. So gesagt, weiß man, was endet.
       stop: 'Lesen von {name} abbrechen',
       retryAll: 'Fehlgeschlagene wiederholen',
       retryFile: 'Erneut versuchen',
+      open: 'Öffnen',
       dismiss: '{name} ausblenden',
       dismissAll: 'Ausblenden',
     },
   },
   status: {
-    // "Zitierbar" (nicht bloß "Bereit") beantwortet die entscheidende Frage:
-    // Das Dokument ist jetzt in Pilotis Wissen und kann zitiert werden.
+    modelRead: 'Modell gelesen',
     ready: 'Zitierbar',
     processing: 'Wird gelesen',
     uploading: 'Wird hochgeladen',
     failed: 'Fehlgeschlagen',
-    // Der Bericht, den Piloti geschrieben hat: die Datei liegt im Projekt, ist
-    // aber bewusst nicht in der Wissensbasis. „Abgelegt“ sagt genau das – kein
-    // Erfolg („Zitierbar“ wäre ein Versprechen, das die Suche nicht einlöst)
-    // und kein Fehler. Dasselbe Wort wie im Toast nach dem Lauf.
     stored: 'Abgelegt',
-    // Jemand hat das Lesen abgebrochen: Die Bytes sind da, nichts wurde
-    // indexiert, und nichts ist schiefgegangen – also nie „Fehlgeschlagen“.
-    // Neutral wie „Abgelegt“, aber ein eigenes Wort, damit beides
-    // unterscheidbar bleibt.
     cancelled: 'Abgebrochen',
-    // Die Inhaltsprüfung (ADR-0086) hat angeschlagen: Die Datei liegt im
-    // Projekt, kein Modell hat sie gesehen, und jemand muss entscheiden.
     quarantined: 'Zurückgehalten',
     unknown: 'Unbekannt',
-    // Nur die eigenen Uploads des Büros: Innerhalb eines Büros wird der Reihe
-    // nach gelesen, zwischen Büros fair abgewechselt (ADR-0076).
-    queuedAhead: '{count, plural, one {Wartet\u00A0· # Datei davor} other {Wartet\u00A0· # Dateien davor}}',
+    queued: 'Wartet',
+    waiting: 'Wartet\u00A0· {reason}',
+    waitingFor: {
+      store_unreachable: 'Ablage nicht erreichbar',
+      index_unreachable: 'Suchindex nicht erreichbar',
+      provider_busy: 'Lesedienst ausgelastet',
+      provider_refused_payment: 'Konto des Lesedienstes gesperrt',
+      converter_unreachable: 'Umwandlung nicht erreichbar',
+      database_unreachable: 'Datenbank nicht erreichbar',
+      key_unreachable: 'Schlüssel nicht erreichbar',
+      allowance_spent: 'Lesekontingent aufgebraucht',
+    },
+    retryAt: 'Neuer Versuch um {time}',
+    findable: 'Durchsuchbar',
+    findableDetail: 'Lässt sich schon suchen und öffnen; die Zeichnungen werden noch gelesen',
   },
   toast: {
-    // Sobald die asynchrone Verarbeitung abgeschlossen ist und das Dokument
-    // zitierbar wird – die bislang fehlende Bestätigung des Abschlusses.
     ingestionComplete: '„{name}“ ist jetzt in {productName}s Wissen – zitierbar',
+    manyReady: '{count, plural, one {# Datei ist} other {# Dateien sind}} gelesen. Sie können jetzt Fragen dazu stellen.',
     modelReady: '„{name}“ ist gelesen. Sie können jetzt Fragen zum Gebäude stellen.',
   },
-  // Karten-Thumbnail-Fallbacks: ein warmer Platzhalter-Chip, wenn kein Thumbnail
-  // existiert, und ein ehrliches „konnte nicht geladen werden“ bei einem echten
-  // Fehler (nie ein Bild-kaputt-Look). `image` ist der generische Chip ohne
-  // Dateiendung.
   thumbnail: {
     image: 'Bild',
     unavailable: 'Vorschau nicht verfügbar',
+    emptyPage: 'Leere Seite',
   },
-  // Die Dokumentart, wo sie als englisches Token gespeichert ist
-  // (`LABELLED_TAGS` in lib/documents/tag-vocabulary.ts). Die älteren
-  // Dokumentarten sind noch als deutsches Wort gespeichert und brauchen keinen
-  // Eintrag.
   documentTag: {
     correspondence: 'Korrespondenz',
     developmentPlan: 'Bebauungsplan',
@@ -139,33 +130,46 @@ export const files: typeof en.files = {
     energyEconomy: 'Energieeinsparung/Wärmeschutz',
   },
   preview: {
+    previousFile: 'Vorherige Datei',
+    nextFile: 'Nächste Datei',
+    filePosition: 'Datei {position} von {total}',
     closePreview: 'Vorschau schließen',
     expandPreview: 'Große Vorschau öffnen',
     loadFailed:
-      'Die Vorschau konnte nicht geladen werden. Sie können die Datei unten trotzdem herunterladen.',
+      'Die Vorschau konnte nicht geladen werden. Sie können die Datei trotzdem herunterladen.',
     gone: 'Dieses Dokument ist nicht mehr verfügbar. Es wurde möglicherweise gelöscht, oder Sie haben keinen Zugriff mehr darauf.',
+    fileMissing: 'Die gespeicherte Datei dieses Dokuments fehlt. Bitte laden Sie sie erneut hoch.',
     goneAction: 'Nicht mehr danach fragen',
     goneCleared: 'Frage bezieht sich nicht mehr auf diese Datei.',
     goneUndo: 'Rückgängig',
     heldNoPreview:
       "Die Vorschau ist nicht verfügbar, solange die Datei zurückgehalten wird. Die Gründe und „Prüfung anfragen“ stehen im Bereich Details.",
     tryAgain: 'Erneut versuchen',
-    // An office file is shown through a PDF the BFF makes from it (ADR-0070).
+    reloadPage: 'Seite neu laden',
+    loadFailedAgain: 'Die Vorschau lädt auch beim zweiten Versuch nicht. Ein Neuladen der Seite hilft meist; die Datei können Sie trotzdem herunterladen.',
     renditionPending: 'PDF-Vorschau wird erstellt…',
     renditionNote: 'PDF-Vorschau · Original: {name}',
+    filedUnread: '{productName} kann diese Datei nicht lesen. Sie liegt in der Ablage und lässt sich herunterladen.',
+    filedMailHeld: 'Den Inhalt dieser E-Mail hat niemand geprüft. Bis zur Freigabe sehen sie nur Sie und die Projektleitung.',
+    filedUnreadDrawing: '{productName} kann diese Datei nicht lesen. Sie liegt in der Ablage und lässt sich herunterladen. Legen Sie die Zeichnung auch als DXF oder PDF ab, dann liest {productName} sie mit.',
     noInlinePreview:
       'Für diesen Dateityp gibt es keine Inline-Vorschau. Laden Sie die Datei herunter, um das vollständige Dokument anzusehen.',
     textTruncated:
       'Es wird nur der Anfang dieser Datei angezeigt. Laden Sie die Datei herunter, um den vollständigen Inhalt zu lesen.',
+    rowsTruncated:
+      'Es werden nur die ersten {count} Zeilen dieser Tabelle angezeigt. Laden Sie die Datei herunter, um alle Zeilen zu sehen.',
+    passageMissing: 'Textstelle nicht mehr gefunden:',
+    citedMissing: 'Die zitierte Stelle steht nicht mehr in diesem Text.',
     status: 'Status',
     properties: 'Eigenschaften',
     summaryMore: 'Vollständige Zusammenfassung',
     summaryLess: 'Weniger anzeigen',
     originPath: 'Herkunft',
     originPathCopied: 'Pfad kopiert',
+    linkCopied: 'Link kopiert',
+    linkCopyFailed: 'Der Link konnte nicht kopiert werden',
     originPathCopyFailed: 'Pfad konnte nicht kopiert werden',
     tags: 'Schlagwörter',
-    noTags: 'Keine Schlagwörter',
     tagsSaveError: 'Schlagwörter konnten nicht gespeichert werden. Bitte erneut versuchen.',
     addTagPlaceholder: 'Schlagwort hinzufügen',
     addTagLabel: 'Schlagwort hinzufügen',
@@ -185,7 +189,47 @@ export const files: typeof en.files = {
       capturedAt: 'Aufgenommen am {when}',
       location: 'Standort',
     },
-    /** Die Fassungsgeschichte eines Dokuments (document-fassungen.tsx). Nie „Plan“: der Name sagt nicht, was eine Datei ist. */
+    drawingTools: {
+      label: 'Messen und Anmerken',
+      measure: 'Messen',
+      room: 'Räume',
+      takeRoom: 'Raum messen',
+      annotate: 'Anmerkung',
+      ask: 'Fragen',
+      askOnlyCurrent: 'Fragen geht auf der aktuellen Fassung',
+      hint: {
+        measure: 'Strecken und Flächen im Maßstab der Zeichnung',
+        room: 'Ein Klick in einen Raum ergibt Umriss, Fläche und Umfang',
+        annotate: 'Eine Anmerkung auf die Seite setzen',
+        ask: 'Einen Ausschnitt aufziehen und im Chat dazu fragen',
+      },
+      armed: {
+        point: { pointer: 'Klicken Sie auf die Stelle.', touch: 'Tippen Sie auf die Stelle.' },
+        measure: { pointer: 'Klicken Sie auf den ersten Punkt, oder ziehen Sie ein Rechteck auf.', touch: 'Tippen Sie auf den ersten Punkt.' },
+        chain: {
+          pointer: 'Weiter anklicken. Doppelklick oder Enter beendet die Strecke, ein Klick auf den ersten Punkt schließt die Fläche.',
+          touch: 'Weiter antippen. „Fertig“ beendet die Strecke, „Fläche schließen“ ergibt die Fläche.',
+        },
+        sheet: {
+          pointer: 'Kein Maßstab: Sie messen auf dem Blatt in Millimetern. Klicken Sie auf den ersten Punkt, oder ziehen Sie ein Rechteck auf.',
+          touch: 'Kein Maßstab: Sie messen auf dem Blatt in Millimetern. Tippen Sie auf den ersten Punkt.',
+        },
+        room: { pointer: 'Klicken Sie in einen Raum.', touch: 'Tippen Sie in einen Raum.' },
+        ask: { pointer: 'Ziehen Sie einen Rahmen um die Stelle.', touch: 'Ziehen Sie einen Rahmen um die Stelle.' },
+        setScale: 'Kein Maßstab gefunden: Legen Sie ihn unter „Maßstab prüfen“ an einer bekannten Strecke fest.',
+        noScale: 'Kein Maßstab gefunden. Ihn legt fest, wer in diesem Projekt Dateien bearbeiten darf.',
+      },
+      short: {
+        point: { pointer: 'Stelle anklicken', touch: 'Stelle antippen' },
+        measure: { pointer: 'Ersten Punkt anklicken', touch: 'Ersten Punkt antippen' },
+        chain: { pointer: 'Weiter anklicken · ↵ beendet', touch: 'Weiter antippen · „Fertig“ beendet' },
+        sheet: { pointer: 'Ersten Punkt anklicken · in mm', touch: 'Ersten Punkt antippen · in mm' },
+        room: { pointer: 'In einen Raum klicken', touch: 'In einen Raum tippen' },
+        ask: { pointer: 'Rahmen ziehen', touch: 'Rahmen ziehen' },
+        setScale: 'Erst Maßstab festlegen',
+        noScale: 'Kein Maßstab gefunden',
+      },
+    },
     revision: {
       unlink: 'Verknüpfung lösen',
       timeline: 'Alle Fassungen dieses Dokuments',
@@ -200,6 +244,7 @@ export const files: typeof en.files = {
       basisTitleBlock: 'Plannummer und Index im Plankopf sprechen dafür.',
       basisName: 'Index und Datum im Dateinamen sprechen dafür.',
       basisContent: '{productName} hat beide gelesen:',
+      basisSheet: 'Die beiden Blätter zeigen dieselbe Zeichnung; eine Plannummer war nicht zu lesen.',
       confirm: 'Ja, neuere Fassung',
       dismiss: 'Nein',
       askEditor: 'Bestätigen kann, wer diesen Ordner bearbeiten darf.',
@@ -209,9 +254,6 @@ export const files: typeof en.files = {
         download: 'Herunterladen',
         compareText: 'Text mit Fassung {number} vergleichen',
       },
-      // Der Abschnitt in der Seitenleiste (document-fassungen.tsx). Die Fassungen
-      // sind durchnummeriert, die neueste zuerst, über gleichnamige Uploads und
-      // verknüpfte Dokumente hinweg. Der Kopf sagt, wo die NEUESTE steht.
       rail: {
         number: 'Fassung {number}',
         dateTag: 'Stand {date}',
@@ -224,11 +266,8 @@ export const files: typeof en.files = {
           reviseYou: 'Nächster Schritt: Ihre Überarbeitung',
           submit: 'Nächster Schritt: Einreichung zur Freigabe durch {who}',
           submitYou: 'Nächster Schritt: Ihre Einreichung zur Freigabe',
-          publish: 'Nächster Schritt: Veröffentlichung',
-          publishYou: 'Nächster Schritt: Ihre Veröffentlichung',
         },
         whoMore: '{names} oder {count} weitere',
-        // Nur wenn der Name wirklich unbekannt ist. Nie „jemand“.
         someone: 'ein Teammitglied',
         answer: {
           this: '{productName} antwortet aus dieser Fassung.',
@@ -238,9 +277,13 @@ export const files: typeof en.files = {
           notYetRead: '{productName} antwortet daraus, sobald sie gelesen ist.',
           never: '{productName} antwortet nicht daraus.',
         },
-        // {name} kommt mit dem Datum: „Anna Berger · 14.08.2026“, untrennbar.
         act: '{act} von {name}',
         actAnonymous: '{act} am {date}',
+        copied: {
+          by: 'Automatisch aus Archicad kopiert, am Rechner von {name}',
+          byYou: 'Automatisch aus Archicad kopiert, an Ihrem Rechner',
+          bySomeone: 'Automatisch aus Archicad kopiert',
+        },
         byYou: 'Ihnen',
         bySomeone: 'einem Teammitglied',
         rowMenu: 'Weitere Aktionen zu Fassung {number}',
@@ -248,12 +291,14 @@ export const files: typeof en.files = {
           'Freigeben heißt: Das Büro steht für den Inhalt ein. Ab dann antwortet {productName} aus dieser Fassung.',
         changedSince: 'Geändert gegenüber Fassung {number}:',
         archive: 'Datei stilllegen …',
+        archivePage: 'Seite stilllegen …',
       },
     },
     indexed: {
       title: 'Von {productName} gelesen',
       documentType: 'Dokumenttyp',
       pending: '{productName} liest das Dokument noch – Zusammenfassung und Merkmale erscheinen hier, sobald es fertig ist.',
+      findable: '{productName} findet das Dokument schon über seinen Text; die Zeichnungen werden noch gelesen – Zusammenfassung und Merkmale erscheinen hier, sobald es fertig ist.',
     },
     contentTypeNames: {
       text: 'Text',
@@ -272,8 +317,6 @@ export const files: typeof en.files = {
       showPage: 'Seite {page} im Dokument zeigen',
       showAll: 'Alle {count} zeigen',
       showFewer: 'Weniger zeigen',
-      // The drawing types the vision pass names. A type not listed here is
-      // humanized from its key, like the structured vocabulary below.
       segmentTypes: {
         floor_plan: 'Grundriss',
         section: 'Schnitt',
@@ -339,8 +382,8 @@ export const files: typeof en.files = {
         },
       },
     },
-    // Die Typ-Zeile nennt das Format, nie den MIME-Typ (der steht im Tooltip).
     formats: {
+      page: 'Seite',
       pdf: 'PDF',
       word: 'Word-Dokument',
       excel: 'Excel-Tabelle',
@@ -355,6 +398,7 @@ export const files: typeof en.files = {
       plainText: 'Textdatei',
       ifc: 'IFC-Modell',
       dxf: 'CAD-Datei (DXF)',
+      bcf: 'BCF-Datei (BIM-Themen)',
       email: 'E-Mail',
       image: 'Bild ({format})',
       extension: '{ext}-Datei',
@@ -374,11 +418,27 @@ export const files: typeof en.files = {
     retryIngestionError:
       'Das erneute Lesen konnte nicht gestartet werden. Bitte versuchen Sie es noch einmal.',
     dialogLabel: 'Dateivorschau: {name}',
-    // What is known about the file beside the chat, behind the ⓘ in its toolbar.
+    view: {
+      ask: '{productName} fragen',
+      askRefused: 'In diesem Projekt können Sie {productName} nicht fragen. Die Projektverwaltung kann Ihnen den Chat freigeben.',
+      askFailed: 'Das Gespräch zu diesem Dokument ließ sich nicht öffnen. Bitte versuchen Sie es noch einmal.',
+      details: 'Details',
+      closeDetails: 'Details schließen',
+      openPage: 'Als Seite öffnen',
+      search: 'Im Dokument suchen',
+      back: 'Zurück zu {place}',
+      opening: 'Wird geöffnet …',
+    },
+    frame: {
+      label: 'Ausschnitt auf Seite {page}',
+      ask: 'Fragen',
+      annotate: 'Anmerkung',
+      held: 'Ausschnitt für die nächste Frage',
+      asked: 'Ausschnitt der gestellten Frage',
+    },
     peekViews: {
       details: 'Details',
     },
-    // The length, in the facts line under the name in the chat peek.
     pageCount: '{count, plural, one {# Seite} other {# Seiten}}',
     resizePeek: 'Breite der Dateivorschau ändern',
     peekIndexingHint: '{productName} kann diese Datei erst zitieren, wenn sie gelesen ist.',
@@ -387,62 +447,35 @@ export const files: typeof en.files = {
       'Die neue Datei konnte nicht gelesen werden – {productName} zitiert weiterhin die vorige Fassung.',
     peekFailedAction: 'Details',
   },
-  /**
-   * Warum ein Dokument nicht gelesen werden konnte, nach der Kategorie, die
-   * `features/documents/lib/ingest-failure.ts` dem gespeicherten Fehler gibt.
-   * Der Rohtext steht hinter `details`.
-   */
   ingestFailure: {
-    rendition_failed:
-      'Die PDF-Vorschau dieser Datei ließ sich nicht erzeugen. Erneut lesen oder die Datei als PDF hochladen.',
-    drawing_unreadable:
-      'Diese DXF-Datei ließ sich nicht lesen oder enthält keine Zeichnung. Exportieren Sie sie im CAD-Programm erneut als DXF und laden Sie sie noch einmal hoch.',
-    download_failed:
-      'Die hochgeladene Datei war im Speicher nicht erreichbar. Erneut lesen oder die Datei noch einmal hochladen.',
-    interrupted: 'Das Lesen wurde durch einen Neustart des Dienstes unterbrochen. Erneut lesen, um es abzuschließen.',
-    unreadable_pages:
-      '{failed} von {total} Seiten ließen sich nicht lesen. Erneut lesen. Klappt es wieder nicht, ist die PDF vermutlich beschädigt.',
-    vision_not_configured:
-      'Für gescannte Seiten und Bilder braucht {productName} ein Bildmodell, und es ist keins eingerichtet. Bitte die Admins, eins zu konfigurieren.',
+    encrypted: 'Diese Datei ist mit einem Passwort geschützt. Speichern Sie sie ohne Passwort und laden Sie sie noch einmal hoch.',
+    unreadable: 'Diese Datei ließ sich nicht lesen, sie ist vermutlich beschädigt. Speichern oder exportieren Sie sie neu und laden Sie sie noch einmal hoch.',
+    unsupported: 'Dateien dieser Art kann {productName} nicht lesen. Die Datei bleibt gespeichert; als PDF hochgeladen wird sie durchsuchbar.',
+    bytes_missing: 'Die gespeicherte Datei dieses Dokuments fehlt. Bitte laden Sie sie erneut hoch.',
+    refused: 'Ein Dienst, den {productName} zum Lesen braucht, hat diese Datei abgelehnt. Erneut lesen; klappt es wieder nicht, melden Sie es bitte dem Support.',
+    crashed: 'Das Lesen dieser Datei ist mehrmals abgebrochen. Erneut lesen; klappt es wieder nicht, melden Sie es bitte dem Support.',
+    gave_up: 'Das Lesen dieser Datei hat zu lange auf einen Dienst gewartet, der nicht antwortete. Bitte erneut lesen.',
+    extraction_failed: 'Dieses IFC-Modell ließ sich nicht verarbeiten. Exportieren Sie es im CAD-Programm erneut als IFC und laden Sie es noch einmal hoch.',
     dispatch_failed: 'Das Lesen ließ sich nicht starten. Bitte erneut lesen.',
-    timeout: 'Das Lesen hat zu lange gedauert und wurde abgebrochen. Erneut lesen. Sehr große Dateien besser aufteilen.',
-    empty: 'In dieser Datei war kein Text zu finden. Sie ist vielleicht passwortgeschützt, beschädigt oder leer.',
-    deleted: 'Die Datei wurde gelöscht, während {productName} sie las.',
+    allowance_spent:
+      'Das Kontingent Ihres Büros für das Einlesen ist für diesen Monat aufgebraucht. Die Datei ist gespeichert, aber noch nicht gelesen. Ihre Administration kann das Monatslimit erhöhen; danach erneut lesen.',
     quarantined:
       'Diese Datei enthält etwas, das Ihr Büro als sensibel eingestuft hat. {productName} hat sie keinem Modell gezeigt. Die Büro- oder Projektadministration prüft sie und entscheidet, ob sie bleibt oder gelöscht wird.',
-    // Gefunden im Text, den das Bildmodell aus gescannten Seiten gelesen hat
-    // (`after_transcription`): dieses Modell hat die Seiten gesehen, kein anderes.
     quarantinedAfterTranscription:
       'Diese Datei enthält etwas, das Ihr Büro als sensibel eingestuft hat, gefunden im Text gescannter Seiten. Diese Seiten hat ein Bildmodell gelesen, damit sie geprüft werden konnten; kein anderes Modell hat sie gesehen. Die Büro- oder Projektadministration prüft sie und entscheidet, ob sie bleibt oder gelöscht wird.',
-    // Der Grund ist nicht gespeichert oder nicht lesbar: nichts behaupten, was
-    // die Zeile darüber nicht belegt.
     quarantinedUnreadable:
       'Die Inhaltsprüfung hat diese Datei zurückgehalten. Der Grund ist nicht gespeichert oder nicht lesbar. Solange sie zurückgehalten ist, zeigt {productName} sie keinem Modell. Die Büro- oder Projektadministration prüft sie und entscheidet, ob sie bleibt oder gelöscht wird.',
-    // Die Prüfregeln des Büros ließen sich nicht anwenden: die Datei wurde gar
-    // nicht gelesen und wartet wie eine zurückgehaltene (ADR-0086).
-    screening_unavailable:
-      'Die Prüfung auf sensible Daten ließ sich nicht durchführen, daher hat {productName} diese Datei nicht gelesen und keinem Modell gezeigt. Erneut lesen, oder die Büro- oder Projektadministration entscheidet, ob sie bleibt.',
     unknown: '{productName} konnte dieses Dokument nicht lesen, daher findet die Suche es nicht.',
-    details: 'Details',
   },
   screening: {
-    // Warum eine Datei zurückgehalten (Inhaltsprüfung, im Text) oder nicht
-    // hochgeladen wurde (Namensprüfung, im Datei- oder Ordnernamen), ADR-0086.
     reasonTerm: '„{term}“ im Text',
     reasonIban: 'IBAN {sample}',
     reasonSvnr: 'Sozialversicherungsnummer {sample}',
     reasonTaxId: 'Steuer-ID {sample}',
     reasonCard: 'Kreditkartennummer {sample}',
     reasonPages: '{count, plural, one {Seite {pages}} other {Seiten {pages}}}',
-    // Tabellenblätter und Textdateien haben keine Seiten: der Treffer hat dann
-    // keinen Ort, den man aufschlagen könnte.
     reasonNoPages: 'ohne Seitenangabe',
-    // Eine Regel, die dieser Stand der Anwendung nicht kennt (der Job kann
-    // eine neue Art von Treffer zuerst melden).
     reasonOther: 'Eine Regel, die hier nicht näher beschrieben ist',
-    // Wie die Inhaltsprüfung zu dem Treffer kam: wer die Regel festgelegt hat,
-    // und was eine Zahl bestehen musste. So lässt sich eine echte Kontonummer
-    // von einer Auftragsnummer unterscheiden, die nur so aussieht.
     basisTerm: 'Dieser Begriff steht auf der Liste, die Ihr Büro als sensibel eingestuft hat.',
     basisIban:
       'Die Zahl hat den Aufbau einer IBAN und ist rechnerisch gültig, also keine zufällige Ziffernfolge. Ihr Büro hat Kontonummern als sensibel eingestuft.',
@@ -459,12 +492,8 @@ export const files: typeof en.files = {
       '{count, plural, one {Ein weiterer Grund wird nicht aufgeführt.} other {# weitere Gründe werden nicht aufgeführt.}}',
     nameInFile: 'Dateiname enthält „{term}“',
     nameInFolder: 'Ordner „{segment}“ enthält „{term}“',
-    // Gescannte Seiten werden seit ADR-0086 (2026-10-17) nach dem Lesen geprüft:
-    // „nicht geprüft“ stimmte nicht mehr, „vorab“ schon.
     partial: 'Nicht alles ließ sich vorab prüfen: Gescannte Seiten, Bilder und Zeichnungen sieht zuerst ein Bildmodell.',
     unchecked: 'Der Inhalt ließ sich ohne Modell nicht lesen und wurde nur am Namen geprüft.',
-    // Eine Fundstelle der Inhaltsprüfung, wie eine Quelle im Chat: die Seite,
-    // und darauf markiert, was das Büro als sensibel eingetragen hat.
     findingsLabel: 'Fundstellen der Inhaltsprüfung',
     findingPage: 'S. {page}',
     showFinding: 'Fundstelle auf Seite {page} zeigen',
@@ -472,31 +501,39 @@ export const files: typeof en.files = {
   },
   browser: {
     folderEmptyTitle: 'Dieser Ordner ist leer',
-    folderEmptyDescription: 'Laden Sie hier Dokumente hoch oder ziehen Sie sie irgendwo auf die Seite.',
-    /** A finger cannot drop on a page. */
-    folderEmptyDescriptionTouch: 'Laden Sie hier Dokumente hoch.',
-    /** The title while the field filters the files: the query is where the reader is. */
+    folderEmptyDescription: 'Schreiben Sie hier eine Seite, oder laden Sie Dokumente hoch. Sie können sie auch hierher ziehen.',
+    folderEmptyDescriptionTouch: 'Schreiben Sie hier eine Seite, oder laden Sie Dokumente hoch.',
     searchTitle: 'Suche: „{query}“',
+    within: {
+      label: 'Wo suchen',
+      folder: 'Dieser Ordner',
+      shelf: 'Ganze Ablage',
+    },
+    showInFolderAt: 'Im Ordner anzeigen: {place}',
     searchCount: '{count, plural, one {# Treffer} other {# Treffer}}',
     noDocumentsTitle: 'Noch keine Dokumente',
-    noDocumentsDescription:
-      'Laden Sie die Unterlagen Ihres Projekts hoch: Zeichnungen, Bescheide, Gutachten, Berichte. {productName} liest sie und zitiert daraus, statt aus allgemeinen Hinweisen zu antworten.',
+    noDocumentsDescription: {
+      project:
+        'Schreiben Sie die erste Seite, etwa das Protokoll der letzten Besprechung, oder laden Sie die Unterlagen Ihres Projekts hoch: Zeichnungen, Bescheide, Gutachten. {productName} liest beides und zitiert daraus, statt aus allgemeinen Hinweisen zu antworten.',
+      office:
+        'Schreiben Sie auf, wie Ihr Büro arbeitet, oder laden Sie hoch, was für alle Projekte gilt: Normen, Vorlagen, Leitdetails. Alle im Büro finden es hier, und {productName} zitiert daraus in jedem Projekt.',
+      personal:
+        'Schreiben Sie Notizen und Entwürfe, oder laden Sie hoch, was nur Sie brauchen. Nur Sie sehen, was hier liegt, und {productName} zitiert daraus in Ihren persönlichen Chats.',
+    },
     searchPlaceholder: 'Suchen…',
-    /** Das Feld einer Ablage mit der Suche: Tippen filtert Namen, Enter durchsucht alles. */
-    searchPlaceholderEverything: 'Filtern, Enter sucht alles…',
+    searchPlaceholderProject: 'In der Projektablage suchen …',
+    searchPlaceholderOffice: 'In der Bürobibliothek suchen …',
+    searchPlaceholderPersonal: 'In meiner Ablage suchen …',
     searchLabel: 'Dateien durchsuchen',
-    noMatch: 'Keine Dateien entsprechen „{query}“',
+    noMatch: 'Keine Dateien oder Ordner entsprechen „{query}“',
     noMatchDescription:
       'Versuchen Sie einen anderen Namen, ein Schlagwort oder eine Beschreibung – oder löschen Sie die Suche, um alle Dateien zu sehen.',
     clearSearch: 'Suche löschen',
     clearFilters: 'Filter zurücksetzen',
     resetSearch: 'Suche zurücksetzen',
-    // The label heads all of the root's files: „Zuletzt hochgeladen“ promised a subset.
     recentlyUploaded: 'Dateien',
-    /** Leere Suche, wenn die Suche nur im Namen sucht (der Ordner wird seitenweise geladen, ADR-0102). */
     noMatchNamesDescription:
       'Gesucht wird im Dateinamen. Drücken Sie Enter, um auch im Inhalt zu suchen – oder löschen Sie die Suche, um alle Dateien zu sehen.',
-    /** Ende der Liste eines großen Ordners: der Rest kommt beim Weiterscrollen. */
     loadMore: 'Weitere laden',
     loadingMore: 'Weitere Dokumente werden geladen …',
     loadMoreFailed: 'Weitere Dokumente konnten nicht geladen werden.',
@@ -526,32 +563,34 @@ export const files: typeof en.files = {
     namePlaceholder: 'Ordnername',
     newFolderName: 'Name des neuen Ordners',
     creating: 'Ordner wird erstellt …',
-    /** Die Aktion im Toast nach einem Verschieben: Ein Zug, der danebenging, ist ein Klick, kein zweiter Zug. */
+    renamed: 'Ordner heißt jetzt „{name}“.',
     moveUndo: 'Rückgängig',
+    movedBackHere: '„{name}“ ist wieder, wo es war.',
     movedBack: '„{name}“ ist wieder in „{folder}“.',
     moveRefusedReadOnly: 'Verschoben wurde nichts: Einen der beiden Ordner dürfen Sie nur lesen.',
+    moveUndoMovedSince: 'Nicht zurückgeholt: Die Datei wurde inzwischen in einen anderen Ordner verschoben.',
     moveRefusedGone: 'Verschoben wurde nichts: Diesen Ordner gibt es nicht mehr.',
-    /** Ein Ordner gleichen Namens liegt schon dort, wohin dieser käme: angelegt, umbenannt oder hingezogen. */
+    moveRefusedNameTaken: 'Verschoben wurde nichts: In „{folder}“ gibt es schon ein Dokument „{name}“.',
+    moveRefusedLegalHold: 'Verschoben wurde nichts: „{name}“ unterliegt einer rechtlichen Sperre und kann nicht zur Fassung eines anderen Dokuments werden.',
     nameTaken: 'In „{parent}“ gibt es schon einen Ordner „{name}“.',
     allFiles: 'Alle Dateien',
-    // Der Weg nach oben, benannt – die Brotkrumenleiste sagt, WO man ist, und
-    // das ist eine Karte. Drei Ebenen tief ist der übergeordnete Ordner ein
-    // abgeschnittenes Wort mitten in einer scrollenden Zeile.
     backTo: 'Zurück zu {name}',
     newFolder: 'Ordner anlegen',
+    uploadInto: 'Hierher hochladen …',
     newInside: 'Ordner darin anlegen',
+    newPageInside: 'Seite darin anlegen',
     open: 'Öffnen',
     move: 'In Ordner verschieben',
     items: '{count, plural, one {# Element} other {# Elemente}}',
     openFolder: 'Ordner „{name}“ öffnen',
     breadcrumb: 'Ordnerpfad',
+    treeShow: 'Ordnerleiste einblenden',
+    treeHide: 'Ordnerleiste ausblenden',
     hiddenLevels: '{count, plural, one {# weitere Ebene} other {# weitere Ebenen}}',
     movedFolder: '„{name}“ nach „{parent}“ verschoben.',
     moveFolderError: 'Der Ordner konnte nicht verschoben werden. Bitte erneut versuchen.',
-    /** Ordnerzugriff (ADR-0088, ADR-0097): einen Ordner auf Personen einschränken. */
     access: {
       menu: 'Zugriff …',
-      /** Das Schloss am Ordner: Wer auf der Liste steht, sagt erst der Dialog. */
       ownList: 'Eigene Zugriffsrechte: nur die eingetragenen Personen',
       ownListEveryoneReads: 'Eigene Zugriffsrechte: alle Projektmitglieder lesen, bearbeiten nur die eingetragenen Personen',
       openRestricted: 'Ordner „{name}“ öffnen. {access}',
@@ -583,7 +622,6 @@ export const files: typeof en.files = {
         'Ändert sich, wer lesen darf, verschiebt {productName} die Dokumente des Ordners und liest sie neu ein. Bei einem großen Ordner dauert das einige Minuten; so lange stehen die Dokumente auf „Wird gelesen“.',
       ifcNotice:
         'Ordner, die nicht alle Projektmitglieder lesen dürfen, können noch keine Gebäudemodelle (IFC) enthalten. Legen Sie IFC-Modelle in Ordner, die alle lesen dürfen.',
-      /** Der 409 der IFC-Sperre (ADR-0087): einschränken, hochladen oder verschieben in einen eingeschränkten Ordner. */
       ifcRefused:
         'Gebäudemodelle (IFC) können noch nicht in einem Ordner liegen, den nicht alle lesen dürfen: Ihre Gebäudedaten schützt der Ordnerzugriff nicht. Legen Sie IFC-Modelle in Ordner, die alle lesen dürfen.',
       readOnlyBadge: 'Nur lesen',
@@ -595,14 +633,13 @@ export const files: typeof en.files = {
       loadError: 'Die Zugriffsliste konnte nicht geladen werden.',
       savedCustom: '„{name}“ hat jetzt eigene Zugriffsrechte.',
       savedInherit: '„{name}“ übernimmt jetzt den Zugriff des übergeordneten Ordners.',
-      moving: '{count, plural, one {# Dokument wird} other {# Dokumente werden}} verschoben und neu eingelesen.',
+      moving: '{count, plural, one {# Dokument wurde} other {# Dokumente wurden}} mit dem Zugriff des Ordners verschoben.',
       failed:
         '{count, plural, one {# Dokument konnte} other {# Dokumente konnten}} noch nicht verschoben werden. Speichern Sie erneut, um es noch einmal zu versuchen.',
       saveError: 'Der Zugriff konnte nicht geändert werden. Bitte versuchen Sie es erneut.',
       forbidden: 'Nur Projekt-Admins können ändern, wer einen Ordner lesen und bearbeiten darf.',
     },
     describe: 'Beschreibung …',
-    /** Was in einen Ordner gehört (Migration 0145): Piloti legt Uploads danach ab. */
     description: {
       title: 'Was gehört in „{name}“?',
       hint: 'Ein, zwei Sätze, was in diesem Ordner liegt. Alle, die den Ordner öffnen, lesen sie, und {productName} schlägt danach vor, wohin ein Upload gehört.',
@@ -616,19 +653,12 @@ export const files: typeof en.files = {
       empty: 'Beschreiben, was hierher gehört',
     },
   },
-  /**
-   * Piloti's filing suggestion: the chip on a card, a list row and an upload
-   * row, the popover it opens, and the filing bar that decides per folder.
-   */
   filing: {
     label: 'Ablagevorschlag von {productName}',
-    /** The chip's accessible name; it shows only the folder's last segment. */
     chip: 'Ablagevorschlag: {folder}',
     new: 'neu',
-    /** Where a file at the top level of a shelf is now, struck through in the popover. */
     rootProject: 'Projektordner (oberste Ebene)',
-    rootOffice: 'Büroablage (oberste Ebene)',
-    /** Spoken before the two paths of the popover, which a screen reader cannot see struck through. */
+    rootOffice: 'Bürobibliothek (oberste Ebene)',
     from: 'Liegt jetzt in',
     to: 'Würde verschoben nach',
     barHeading: '{count, plural, one {{productName} schlägt vor, # Datei abzulegen} other {{productName} schlägt vor, # Dateien abzulegen}}',
@@ -639,45 +669,38 @@ export const files: typeof en.files = {
     createAndMove: 'Anlegen und verschieben',
     keep: 'Belassen',
     moved: 'In „{folder}“ verschoben.',
+    movedPartly: '{moved} von {total} in „{folder}“ verschoben. Nicht verschoben: {names}.',
     kept: 'Bleibt, wo es ist.',
     failed: 'Konnte nicht verschoben werden.',
     error: 'Das hat nicht geklappt. Bitte erneut versuchen.',
     readOnly: 'Verschieben dürfen nur Personen, die hier ablegen dürfen.',
   },
-  /** The Papierkorb of a project (ADR-0088). */
   bin: {
     title: 'Papierkorb',
+    dialogDescription: 'Gelöschte Dateien und Ordner der Projektablage. Jede Zeile sagt, bis wann sie sich wiederherstellen lässt.',
     empty: 'Der Papierkorb ist leer.',
     emptyHint: 'Gelöschte Ordner erscheinen hier und lassen sich wiederherstellen.',
     deletedBy: 'gelöscht von {name} am {date}',
     deletedOn: 'gelöscht am {date}',
-    // What a folder holds, each figure only when it is not zero („0 Ordner“ was a clause that said nothing).
     contentsDocuments: '{count, plural, one {# Dokument} other {# Dokumente}}',
     contentsFolders: '{count, plural, one {# Ordner} other {# Ordner}}',
-    // One meta line („14 Dokumente · gelöscht von … am … · bleibt bis …“), so every clause is lower case and the row
-    // capitalises the line's first letter; what stays, not the press's words again;
-    // the date bound to its word.
+    contentsSubpages: 'mit {count, plural, one {einer Unterseite} other {# Unterseiten}}',
     purgeOn: 'bleibt bis {date}',
     purging: 'wird gerade endgültig gelöscht',
     failed: 'endgültige Löschung angehalten, ein Admin kümmert sich darum',
     restore: 'Wiederherstellen',
-    // Where the press would be, so the row says why it is not there.
-    restoreBlocked: {
-      folder_read_only: 'Nicht wiederherstellbar: Sie dürfen diesen Ordner nur lesen.',
-      project_closed: 'Nicht wiederherstellbar: Das Projekt ist abgeschlossen.',
-      no_write: 'Nicht wiederherstellbar: Sie dürfen in diesem Projekt nicht ablegen.',
-    },
-    // Dasselbe als Satzteil der zweiten Zeile auf dem Telefon („bleibt bis … · nur lesbar“); der ganze Satz steht im Titel.
     restoreBlockedShort: {
       folder_read_only: 'nur lesbar',
       project_closed: 'Projekt abgeschlossen',
       no_write: 'ohne Recht abzulegen',
     },
-    restored: '„{name}“ ist wiederhergestellt. Die Dokumente werden neu eingelesen.',
+    restored: '„{name}“ ist wiederhergestellt.',
     restoredToRoot:
       '„{name}“ ist wiederhergestellt, und zwar direkt im Projekt: Sein übergeordneter Ordner ist gelöscht.',
     restoreNameTaken: 'Hier gibt es schon einen Ordner „{name}“. Benennen Sie ihn um und stellen Sie dann wieder her.',
     restoreReadOnly: 'Wiederherstellen kann, wer den Ordner bearbeiten durfte.',
+    restoreFolderFirst: 'Stellen Sie zuerst den Ordner „{folder}“ wieder her. Er bestimmt, wer „{name}“ sehen darf.',
+    restoreListDeleted: 'Der Ordner „{folder}“ ist endgültig gelöscht. Er hat bestimmt, wer „{name}“ sehen darf. Wiederherstellen kann jetzt nur, wer alle Ordner des Projekts sieht.',
     restoreError: 'Der Ordner konnte nicht wiederhergestellt werden. Bitte versuchen Sie es erneut.',
     purge: 'Endgültig löschen',
     purgeTitle: '„{name}“ endgültig löschen?',
@@ -691,14 +714,58 @@ export const files: typeof en.files = {
     retry: 'Erneut versuchen',
     document: 'Dokument',
     loadMore: 'Weitere laden',
+    personal: {
+      dialogDescription: 'Gelöschte Dateien und Ordner aus Meine Ablage, nur für Sie sichtbar. Jede Zeile sagt, bis wann sie sich wiederherstellen lässt.',
+      restoredToRoot: '„{name}“ ist wiederhergestellt, und zwar direkt in Meine Ablage: Sein übergeordneter Ordner ist gelöscht.',
+      purgeDescription:
+        'Der Ordner, seine Unterordner und {documents, plural, one {# Dokument} other {# Dokumente}} werden sofort gelöscht, mit allen Fassungen und Vorschauen. Das lässt sich nicht rückgängig machen.',
+    },
+    forDocument: {
+      restoreError: 'Das Dokument konnte nicht wiederhergestellt werden. Bitte versuchen Sie es erneut.',
+      purgeDescription: 'Das Dokument wird sofort gelöscht, mit allen Fassungen und Vorschauen. Das lässt sich nicht rückgängig machen.',
+      purgeWithSubpages:
+        'Die Seite und {count, plural, one {ihre Unterseite} other {ihre # Unterseiten}} werden sofort gelöscht, mit allen Fassungen und Vorschauen. Das lässt sich nicht rückgängig machen.',
+      purgeDerived: 'Was {productName} daraus abgeleitet hat, folgt der Einstellung Ihrer Organisation.',
+      held: 'Für dieses Dokument gilt eine Aufbewahrungspflicht. Es kann gerade nicht gelöscht werden.',
+      purgeError: 'Das Dokument konnte nicht endgültig gelöscht werden. Bitte versuchen Sie es erneut.',
+    },
+    selectEntry: '„{name}“ auswählen',
+    selectAll: 'Alle auswählen',
+    selected: '{count} ausgewählt',
+    restoreSelected: 'Wiederherstellen',
+    emptyBin: 'Papierkorb leeren',
+    emptyBinTitle: 'Papierkorb leeren?',
+    emptyBinDescription:
+      '{count, plural, one {# Eintrag wird} other {# Einträge werden}} endgültig gelöscht, mit allen Unterordnern, Dokumenten, Fassungen und Vorschauen darin. Das lässt sich nicht rückgängig machen.',
+    emptyBinConfirm: 'Endgültig löschen',
+    emptying: '{count, plural, one {# Eintrag wird endgültig gelöscht …} other {# Einträge werden endgültig gelöscht …}}',
+    emptied: '{count, plural, one {# Eintrag endgültig gelöscht.} other {# Einträge endgültig gelöscht.}}',
+    restoringMany: '{count, plural, one {# Eintrag wird wiederhergestellt …} other {# Einträge werden wiederhergestellt …}}',
+    restoredMany: '{count, plural, one {# Eintrag wiederhergestellt.} other {# Einträge wiederhergestellt.}}',
+    manyRefused:
+      '{count, plural, one {# Eintrag bleibt} other {# Einträge bleiben}} im Papierkorb: Eine Aufbewahrungspflicht gilt, Ihnen fehlt das Recht, oder dort gibt es schon einen Ordner dieses Namens.',
+    manyFailed: '{count, plural, one {# Eintrag konnte} other {# Einträge konnten}} nicht bearbeitet werden. Bitte versuchen Sie es erneut.',
+    manyError: 'Der Papierkorb konnte das nicht abschließen. Bitte versuchen Sie es erneut.',
+    officeShelf: {
+      dialogDescription: 'Gelöschte Dateien und Ordner der Bürobibliothek. Jede Zeile sagt, bis wann sie sich wiederherstellen lässt.',
+      restoredToRoot:
+        '„{name}“ ist wiederhergestellt, und zwar direkt in der Bürobibliothek: Sein übergeordneter Ordner ist gelöscht.',
+      purgeDescription:
+        'Der Ordner, seine Unterordner und {documents, plural, one {# Dokument} other {# Dokumente}} werden sofort gelöscht, mit allen Fassungen und Vorschauen. Das lässt sich nicht rückgängig machen.',
+    },
   },
   workspace: {
     more: 'Mehr',
     renameFolderError: 'Der Ordner konnte nicht umbenannt werden. Bitte versuchen Sie es erneut.',
     deleteFolderError: 'Der Ordner konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.',
-    deleteFolderConfirm: 'Ordner „{name}“ löschen?',
-    deleteFolderConfirmWithContents:
-      'Ordner „{name}“ löschen?\n\nDie {documents} Dokument(e) und {folders} Unterordner werden nicht gelöscht — sie werden nach „{parent}“ verschoben.',
+    renameUndone: '„{name}“ heißt wieder so wie vorher.',
+    restoreUndone: '„{name}“ ist wiederhergestellt.',
+    restoreUndoFailed: '„{name}“ konnte nicht wiederhergestellt werden. Sie finden die Datei im Papierkorb.',
+    deleteFolderConfirmAction: 'Löschen',
+    binFolderConfirmAction: 'In den Papierkorb',
+    deleteFolderConfirmCancel: 'Abbrechen',
+    deleteFolderConfirm:
+      'Ordner „{name}“ löschen?\n\nWas darin liegt, wird nicht gelöscht: Dokumente und Unterordner werden nach „{parent}“ verschoben.',
     deleteFolderDone: '„{name}“ gelöscht.',
     deleteFolderMoved: 'Ordner gelöscht. {count} Dokument(e) nach „{parent}“ verschoben.',
     binFolderConfirm:
@@ -715,61 +782,175 @@ export const files: typeof en.files = {
     dismissError: 'Fehler ausblenden',
     createFolderError: 'Ordner konnte nicht erstellt werden. Bitte versuchen Sie es erneut.',
     foldersLoadError: 'Ordner konnten nicht geladen werden.',
+    sortError: 'Die Dateien konnten nicht sortiert werden. Die Reihenfolge ist wie vorher.',
     documentsLoadError: 'Dokumente konnten nicht geladen werden.',
     listTruncated: 'Angezeigt werden die neuesten {count} Dokumente. Ältere fehlen in dieser Liste, in Suche, Filtern und beim Abgleich eines Ordner-Uploads.',
     tryAgain: 'Erneut versuchen',
     dropToUpload: 'Dateien hier ablegen, um sie in dieses Projekt hochzuladen',
     dropUnsupported: 'Einige Dateien haben einen nicht unterstützten Typ',
-    /** Über einer Ordnerkachel: Die Dateien landen in diesem Ordner, nicht im offenen. */
     dropInto: 'In „{name}“ ablegen',
     dropRefusedHere: 'Nur lesen: Hier können Sie keine Dateien ablegen.',
     dropRefusedFolder: '„{name}“ dürfen Sie nur lesen: Dort können Sie nichts ablegen.',
-    /** Eine Ablage, während noch hochgeladen wird oder die Ordner noch laden: Sie wartet, statt zu verschwinden. */
     dropQueued: 'Die abgelegten Dateien werden hochgeladen, sobald der laufende Upload fertig ist.',
     dropTruncated:
       'Der abgelegte Ordner war zu groß oder zu tief verschachtelt. Übernommen wurden {count, plural, one {# Datei} other {# Dateien}}; laden Sie den Rest in einem zweiten Schritt hoch.',
+    mailArchiveNotHere:
+      '{count, plural, one {„{names}“ ist ein Outlook-Archiv und kann} other {„{names}“ sind Outlook-Archive und können}} hier nicht hochgeladen werden. Speichern Sie die wichtigen Mails als PDF und laden Sie diese hoch.',
     dropUnreadable:
-      '{count, plural, one {Eine abgelegte Datei konnte nicht gelesen werden} other {# abgelegte Dateien konnten nicht gelesen werden}} und {count, plural, one {wurde} other {wurden}} nicht hochgeladen. Speichern Sie sie zuerst lokal (etwa aus Outlook oder einem Cloud-Ordner).',
+      '{count, plural, one {Eine abgelegte Datei oder ein abgelegter Ordner konnte nicht gelesen werden} other {# abgelegte Dateien oder Ordner konnten nicht gelesen werden}} und {count, plural, one {wurde} other {wurden}} nicht hochgeladen. Speichern Sie sie zuerst lokal (etwa aus Outlook oder einem Cloud-Ordner).',
     view: {
       label: 'Ansicht',
       cards: 'Kacheln',
       list: 'Liste',
     },
   },
-  // Detailansicht des Explorers – Spaltenüberschriften der sortierbaren Liste.
   selection: {
     start: 'Auswählen',
-    nothingToPick: 'Hier liegt keine Datei zum Auswählen',
+    nothingToPick: 'Hier liegt nichts zum Auswählen',
     done: 'Fertig',
     all: 'Alle auswählen',
     move: 'Verschieben',
+    copy: 'Kopieren nach …',
     column: 'Auswahl',
     count: '{count} ausgewählt',
+    cut: '{count, plural, one {# Objekt ist} other {# Objekte sind}} zum Verschieben vorgemerkt. Öffnen Sie den Zielordner und fügen Sie mit Strg+V (⌘V) ein.',
+    clear: 'Auswahl aufheben',
+    dragCount: '{count, plural, one {# Datei} other {# Dateien}}',
     moved: '{count, plural, one {# Datei nach „{folder}“ verschoben.} other {# Dateien nach „{folder}“ verschoben.}}',
+    moveFailedReadOnly: '{count, plural, one {# Datei konnte} other {# Dateien konnten}} nicht verschoben werden: Einen der beiden Ordner dürfen Sie nur lesen.',
+    moveFailedGone: '{count, plural, one {# Datei konnte} other {# Dateien konnten}} nicht verschoben werden: Den Ordner gibt es nicht mehr.',
     moveFailed: '{count, plural, one {# Datei konnte} other {# Dateien konnten}} nicht verschoben werden. Bitte versuchen Sie es erneut.',
+    moving: '{count, plural, one {# Objekt wird verschoben …} other {# Objekte werden verschoben …}}',
+    moveError: 'Die Auswahl konnte nicht verschoben werden. Bitte versuchen Sie es erneut.',
+    moveRefusedIntoItself: 'Ein Ordner lässt sich nicht in sich selbst oder in einen seiner Unterordner verschieben. Er bleibt, wo er war.',
+    moveRefusedNameTaken:
+      '{count, plural, one {# Ordner bleibt, wo er war} other {# Ordner bleiben, wo sie waren}}: Am Ziel gibt es schon einen Ordner dieses Namens.',
+    returning: '{count, plural, one {# Objekt wird zurückverschoben …} other {# Objekte werden zurückverschoben …}}',
+    returned: '{count, plural, one {# Objekt ist wieder an seinem alten Platz.} other {# Objekte sind wieder an ihrem alten Platz.}}',
+    returnFailed: '{count, plural, one {# Objekt konnte} other {# Objekte konnten}} nicht zurückverschoben werden und {count, plural, one {bleibt} other {bleiben}} am neuen Platz.',
+    returnError: 'Die Auswahl konnte nicht zurückverschoben werden. Bitte versuchen Sie es erneut.',
+    readOnlyStay: '{count, plural, one {# Objekt liegt in einem Ordner, den Sie nur lesen dürfen; es bleibt, wo es ist.} other {# Objekte liegen in Ordnern, die Sie nur lesen dürfen; sie bleiben, wo sie sind.}}',
+    mixed: {
+      dragCount: '{count, plural, one {# Objekt} other {# Objekte}}',
+      moved: '{count, plural, one {# Objekt nach „{folder}“ verschoben.} other {# Objekte nach „{folder}“ verschoben.}}',
+      moveFailedReadOnly: '{count, plural, one {# Objekt konnte} other {# Objekte konnten}} nicht verschoben werden: Einen der beiden Ordner dürfen Sie nur lesen.',
+      moveFailedGone: '{count, plural, one {# Objekt konnte} other {# Objekte konnten}} nicht verschoben werden: Es gibt {count, plural, one {es} other {sie}} oder den Zielordner nicht mehr.',
+      moveFailed: '{count, plural, one {# Objekt konnte} other {# Objekte konnten}} nicht verschoben werden. Bitte versuchen Sie es erneut.',
+    },
+  },
+  bulkDelete: {
+    action: 'Löschen',
+    menuItem: '{count, plural, one {# Datei löschen…} other {# Dateien löschen…}}',
+    title: '{count, plural, one {# Datei löschen?} other {# Dateien löschen?}}',
+    binConfirm:
+      '{count, plural, one {# Datei kommt} other {# Dateien kommen}} in den Papierkorb. Dort {count, plural, one {lässt sie} other {lassen sie}} sich bis {date} wiederherstellen, danach {count, plural, one {wird sie} other {werden sie}} endgültig gelöscht.',
+    binConfirmUndated:
+      '{count, plural, one {# Datei kommt} other {# Dateien kommen}} in den Papierkorb. Dort {count, plural, one {lässt sie} other {lassen sie}} sich wiederherstellen, bis {count, plural, one {sie endgültig gelöscht wird} other {sie endgültig gelöscht werden}}.',
+    binConfirmAction: 'In den Papierkorb',
+    readOnlyStay: '{count, plural, one {# Ordner dürfen Sie nur lesen; er bleibt, wo er ist.} other {# Ordner dürfen Sie nur lesen; sie bleiben, wo sie sind.}}',
+    cancel: 'Abbrechen',
+    working: '{count, plural, one {# Datei wird gelöscht …} other {# Dateien werden gelöscht …}}',
+    binned: '{count, plural, one {# Datei ist im Papierkorb.} other {# Dateien sind im Papierkorb.}} Wiederherstellbar bis {date}.',
+    subpagesAlong: '{count, plural, one {Eine Unterseite ging mit.} other {# Unterseiten gingen mit.}}',
+    refused:
+      '{count, plural, one {# Datei durften Sie nicht löschen} other {# Dateien durften Sie nicht löschen}}: Ihnen fehlt das Recht, eine Aufbewahrungspflicht gilt, oder die Datei wird zurückgehalten. {count, plural, one {Sie bleibt} other {Sie bleiben}}, wo {count, plural, one {sie war} other {sie waren}}.',
+    failed: '{count, plural, one {# Datei konnte} other {# Dateien konnten}} nicht gelöscht werden. Bitte versuchen Sie es erneut.',
+    error: 'Die Dateien konnten nicht gelöscht werden. Bitte versuchen Sie es erneut.',
+    undo: 'Rückgängig',
+    restoring: '{count, plural, one {# Datei wird wiederhergestellt …} other {# Dateien werden wiederhergestellt …}}',
+    restored: '{count, plural, one {# Datei wiederhergestellt.} other {# Dateien wiederhergestellt.}}',
+    restoreFailed:
+      '{count, plural, one {# Datei konnte nicht wiederhergestellt werden und bleibt} other {# Dateien konnten nicht wiederhergestellt werden und bleiben}} im Papierkorb.',
+    restoreError: 'Die Dateien konnten nicht wiederhergestellt werden. Sie liegen weiter im Papierkorb.',
+    mixed: {
+      menuItem: '{count, plural, one {# Objekt löschen…} other {# Objekte löschen…}}',
+      title: '{count, plural, one {# Objekt löschen?} other {# Objekte löschen?}}',
+      binConfirm:
+        '{count, plural, one {# Objekt kommt} other {# Objekte kommen}} in den Papierkorb, ein Ordner mit allem, was darin liegt. Dort {count, plural, one {lässt es} other {lassen sie}} sich bis {date} wiederherstellen, danach {count, plural, one {wird es} other {werden sie}} endgültig gelöscht.',
+      binConfirmUndated:
+        '{count, plural, one {# Objekt kommt} other {# Objekte kommen}} in den Papierkorb, ein Ordner mit allem, was darin liegt. Dort {count, plural, one {lässt es} other {lassen sie}} sich wiederherstellen, bis {count, plural, one {es endgültig gelöscht wird} other {sie endgültig gelöscht werden}}.',
+      working: '{count, plural, one {# Objekt wird gelöscht …} other {# Objekte werden gelöscht …}}',
+      binned: '{count, plural, one {# Objekt ist im Papierkorb.} other {# Objekte sind im Papierkorb.}} Wiederherstellbar bis {date}.',
+      refused:
+        '{count, plural, one {# Objekt durften Sie nicht löschen} other {# Objekte durften Sie nicht löschen}}: Ihnen fehlt das Recht, eine Aufbewahrungspflicht gilt, oder etwas darin wird zurückgehalten. {count, plural, one {Es bleibt} other {Sie bleiben}}, wo {count, plural, one {es war} other {sie waren}}.',
+      failed: '{count, plural, one {# Objekt konnte} other {# Objekte konnten}} nicht gelöscht werden. Bitte versuchen Sie es erneut.',
+      error: 'Die Auswahl konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.',
+      restoring: '{count, plural, one {# Objekt wird wiederhergestellt …} other {# Objekte werden wiederhergestellt …}}',
+      restored: '{count, plural, one {# Objekt wiederhergestellt.} other {# Objekte wiederhergestellt.}}',
+      restoreFailed:
+        '{count, plural, one {# Objekt konnte nicht wiederhergestellt werden und bleibt} other {# Objekte konnten nicht wiederhergestellt werden und bleiben}} im Papierkorb.',
+    },
   },
   picker: {
     titleOne: '„{name}“ verschieben nach …',
     titleMany: '{count, plural, one {# Datei verschieben nach …} other {# Dateien verschieben nach …}}',
+    titleManyMixed: '{count, plural, one {# Objekt verschieben nach …} other {# Objekte verschieben nach …}}',
     description: 'Wählen Sie den Ordner, in den die Dateien verschoben werden.',
     search: 'Ordner suchen',
     list: 'Ordner',
     empty: 'Kein Ordner passt zu „{query}“.',
     here: 'Hier',
+    chosen: 'Gewählt',
     close: 'Schließen',
+    newFolder: 'Neuer Ordner',
+    newFolderIn: 'Neuer Ordner in „{parent}“',
+    create: 'Anlegen',
+    cancel: 'Abbrechen',
+  },
+  copyRun: {
+    copyWord: 'Kopie',
+    titleOne: '„{name}“ kopieren nach …',
+    titleMany: '{count, plural, one {# Datei kopieren nach …} other {# Dateien kopieren nach …}}',
+    titleManyMixed: '{count, plural, one {# Objekt kopieren nach …} other {# Objekte kopieren nach …}}',
+    description: 'Wählen Sie den Ordner, in den die Kopien kommen.',
+    marked: '{count, plural, one {# Datei ist} other {# Dateien sind}} zum Kopieren vorgemerkt. Öffnen Sie den Zielordner und fügen Sie mit Strg+V (⌘V) ein.',
+    markedMixed: '{count, plural, one {# Objekt ist} other {# Objekte sind}} zum Kopieren vorgemerkt. Öffnen Sie den Zielordner und fügen Sie mit Strg+V (⌘V) ein.',
+    copying: '{count, plural, one {# Datei wird kopiert …} other {# Dateien werden kopiert …}}',
+    copyingMixed: '{count, plural, one {# Objekt wird kopiert …} other {# Objekte werden kopiert …}}',
+    copied: '{count, plural, one {# Datei nach „{folder}“ kopiert.} other {# Dateien nach „{folder}“ kopiert.}}',
+    copiedMixed: '{count, plural, one {# Ordner oder Datei nach „{folder}“ kopiert.} other {# Ordner und Dateien nach „{folder}“ kopiert.}}',
+    error: 'Die Dateien konnten nicht kopiert werden. Bitte versuchen Sie es erneut.',
+    refusedReadOnly: '{count, plural, one {# Datei wurde} other {# Dateien wurden}} nicht kopiert: Den Zielordner dürfen Sie nur lesen.',
+    refusedGone: '{count, plural, one {# Datei wurde} other {# Dateien wurden}} nicht kopiert: Es gibt sie oder den Zielordner nicht mehr.',
+    refusedFileMissing: '{count, plural, one {# Datei wurde} other {# Dateien wurden}} nicht kopiert: Die gespeicherte Datei fehlt. Bitte laden Sie {count, plural, one {sie} other {sie}} erneut hoch.',
+    refusedHeld: '{count, plural, one {# Datei wurde} other {# Dateien wurden}} nicht kopiert: {count, plural, one {Sie wird} other {Sie werden}} zur Prüfung zurückgehalten.',
+    refusedFailed: '{count, plural, one {# Datei konnte} other {# Dateien konnten}} nicht kopiert werden. Bitte versuchen Sie es erneut.',
+    refusedIntoItself: '{count, plural, one {# Ordner wurde} other {# Ordner wurden}} nicht kopiert: Ein Ordner kann nicht in sich selbst kopiert werden.',
+    refusedUnreadable: '{count, plural, one {# Unterordner wurde} other {# Unterordner wurden}} ausgelassen: Sie dürfen {count, plural, one {ihn} other {sie}} nicht lesen.',
+    refusedTooMany: 'Nichts wurde kopiert: Es sind mehr als 1.000 Ordner und Dateien auf einmal. Kopieren Sie in kleineren Teilen.',
+    undo: 'Rückgängig',
+    removing: '{count, plural, one {# Kopie wird gelöscht …} other {# Kopien werden gelöscht …}}',
+    removed: '{count, plural, one {# Kopie gelöscht.} other {# Kopien gelöscht.}}',
+    removeFailed: '{count, plural, one {# Kopie konnte} other {# Kopien konnten}} nicht gelöscht werden und {count, plural, one {bleibt} other {bleiben}}.',
+    removeError: 'Die Kopien konnten nicht gelöscht werden. Bitte versuchen Sie es erneut.',
+    refusedLicensed: '{count, plural, one {# Datei wurde} other {# Dateien wurden}} nicht kopiert: Eine lizenzierte Norm bleibt in der Bürobibliothek.',
+    shelfLabel: 'Ablage',
+    thisProject: 'Dieses Projekt',
+    officeShelf: 'Bürobibliothek',
+    personalShelf: 'Meine Ablage',
+    shelvesLoading: 'Ablagen werden geladen …',
+    shelvesLoadError: 'Die anderen Ablagen konnten nicht geladen werden.',
+    shelvesRetry: 'Erneut versuchen',
+    foldersLoadError: 'Die Ordner dieser Ablage konnten nicht geladen werden.',
+    copiedTo: '{count, plural, one {# Datei nach „{place}“ kopiert.} other {# Dateien nach „{place}“ kopiert.}}',
+    copiedToMixed: '{count, plural, one {# Ordner oder Datei nach „{place}“ kopiert.} other {# Ordner und Dateien nach „{place}“ kopiert.}}',
+    open: 'Öffnen',
   },
   list: {
+    indexNamed: 'Index {index}',
+    inPage: 'In „{title}“',
     columns: {
+      index: 'Index',
       relevance: 'Relevanz',
       name: 'Name',
       status: 'Status',
-      // Der redaktionelle Stand (Freigabe), neben dem Verarbeitungsstatus: die
-      // Spalte, die den Freigabe-Stand dort sichtbar macht, wo stapelweise
-      // gearbeitet wird.
       approval: 'Freigabe',
       pages: 'Seiten',
       size: 'Größe',
       added: 'Hinzugefügt',
+      edited: 'Zuletzt bearbeitet',
+      type: 'Typ',
+      place: 'Ort',
     },
   },
   actions: {
@@ -788,9 +969,6 @@ export const files: typeof en.files = {
     reingestConfirmAction: 'Erneut lesen',
     reingestError:
       'Das erneute Lesen konnte nicht gestartet werden. Bitte versuchen Sie es noch einmal.',
-    // Ein noch laufendes Lesen beenden: Die Bytes bleiben, nichts wurde
-    // indexiert, und ein erneutes Lesen liest sie wieder. Neutral wie
-    // „Erneut lesen“, nie ein zerstörerisches Rot.
     cancel: 'Lesen abbrechen',
     cancelling: 'Wird abgebrochen …',
     cancelled: 'Lesen von „{name}“ abgebrochen',
@@ -804,6 +982,18 @@ export const files: typeof en.files = {
     open: 'Öffnen',
     ask: 'Danach fragen',
     select: 'Auswählen',
+    editTags: 'Schlagwörter …',
+    copyLink: 'Link kopieren',
+    linkOpensFor: {
+      files: 'Für alle, die diese Datei im Projekt sehen dürfen',
+      officeShelf: 'Für alle im Büro, die diese Datei sehen dürfen',
+      personal: 'Öffnet nur bei Ihnen',
+      folder: 'Für alle, die diesen Ordner sehen dürfen',
+    },
+    openNewTab: 'In neuem Tab öffnen',
+    showInFolder: 'Im Ordner anzeigen',
+    duplicate: 'Duplizieren',
+    copyTo: 'Kopieren nach …',
     copyOriginPath: 'Herkunftspfad kopieren',
     rename: 'Umbenennen…',
     delete: 'Löschen…',
@@ -825,13 +1015,14 @@ export const files: typeof en.files = {
       empty: 'Bitte einen Namen eingeben.',
       tooLong: 'Dieser Name ist zu lang.',
       invalidCharacters: 'Ein Name darf keine Schrägstriche oder Zeilenumbrüche enthalten.',
+      nameTaken: 'In diesem Ordner heißt schon ein Dokument „{name}“. Wählen Sie einen anderen Namen.',
     },
   },
   delete: {
     action: 'Dokument löschen',
     title: '„{name}“ löschen?',
     confirm:
-      'Dadurch wird das Dokument aus diesem Projekt entfernt. Dies kann nicht rückgängig gemacht werden.',
+      'Das Dokument kommt in den Papierkorb des Projekts. Dort lässt es sich wiederherstellen, bis es endgültig gelöscht wird.',
     confirmAction: 'Löschen',
     cancel: 'Abbrechen',
     deleting: 'Wird gelöscht…',
@@ -839,11 +1030,13 @@ export const files: typeof en.files = {
     error: 'Das Dokument konnte nicht gelöscht werden',
     legalHold: 'Das Dokument unterliegt einer rechtlichen Sperre und kann nicht gelöscht werden',
   },
-  /**
-   * Ein auf ein Ablagefach gezogenes ZIP. Es wird im Browser entpackt und dann
-   * wie der enthaltene Ordner behandelt (`folderUpload.*`); hier stehen nur die
-   * Sätze für ein Archiv, das nichts ergeben hat.
-   */
+  erase: {
+    title: '„{name}“ löschen?',
+    confirm: 'Die zurückgehaltene Datei wird endgültig gelöscht. Sie kommt nicht in den Papierkorb.',
+    confirmAction: 'Endgültig löschen',
+    deleting: 'Wird gelöscht…',
+    error: 'Das Dokument konnte nicht gelöscht werden',
+  },
   zip: {
     reading: 'ZIP wird gelesen…',
     unreadable: '„{name}“ konnte nicht gelesen werden. Ist es ein gültiges ZIP ohne Passwort?',
@@ -851,14 +1044,9 @@ export const files: typeof en.files = {
     tooManyFiles: '„{name}“ enthält mehr als {limit} Dateien, daher wurde nichts übernommen. Teilen Sie es in kleinere ZIPs auf.',
     tooLarge: '„{name}“ ist entpackt größer als {limit}, daher wurde nichts übernommen. Teilen Sie es in kleinere ZIPs auf.',
   },
-  /**
-   * Der Ordner-Upload-Plan — der Dialog, den ein abgelegter Ordnerbaum öffnet,
-   * bevor sich etwas bewegt. Siehe die englische Fassung für das Warum.
-   */
   folderUpload: {
     title: '„{name}“ hochladen?',
     titleGeneric: 'Diesen Ordner hochladen?',
-    // Lose Dateien, von denen mindestens eine ein vorhandenes Dokument trifft.
     titleFiles: '{count, plural, one {# Datei hochladen?} other {# Dateien hochladen?}}',
     titleFilesGeneric: 'Dateien hochladen?',
     destinationFiles: 'Die Dateien kommen nach „{folder}“.',
@@ -868,17 +1056,18 @@ export const files: typeof en.files = {
     single: {
       newRevisionTitle: 'Neue Fassung von „{name}“?',
       updateExplain:
-        '„{name}“ liegt hier bereits unter diesem Namen. Die neue Datei wird die aktuelle Fassung; die bisherige bleibt unter „Fassungen und Freigabe“ lesbar.',
+        '„{name}“ liegt in diesem Ordner bereits unter diesem Namen. Als neue Fassung abgelegt, wird die Datei die aktuelle; die bisherige bleibt unter „Fassungen und Freigabe“ lesbar. „Beide behalten“ legt sie als „{keepBothAs}“ daneben.',
       revisionExplain:
-        '„{file}“ setzt „{name}“ fort: Index oder Datum im Namen sind neuer. Die ältere Fassung bleibt lesbar, {productName} antwortet aus der neuen und hält fest, was sich geändert hat; die Verknüpfung lässt sich später lösen.',
+        '„{file}“ setzt „{name}“ fort: Der Index im Namen ist höher. Die ältere Fassung bleibt lesbar, {productName} antwortet aus der neuen und hält fest, was sich geändert hat; die Verknüpfung lässt sich später lösen.',
       unclearTitle: 'Ist „{file}“ eine neue Fassung?',
       unclearExplain:
         'Nach dem Namen kommen mehrere Dokumente in Frage. Wählen Sie das, das diese Datei fortsetzt, oder laden Sie sie als eigenes Dokument hoch.',
       notNewerExplain:
         '„{file}“ ist nach seinem Namen nicht neuer als „{name}“. Als neue Fassung abgelegt, würde die Datei trotzdem zur aktuellen.',
+      noHigherIndexExplain:
+        '„{file}“ trägt im Namen keinen höheren Index als „{name}“, das Datum allein sagt es nicht. Ein geänderter Grundriss wäre eine neue Fassung, ein weiteres Protokoll ein eigenes Dokument.',
       unchangedTitle: 'Unverändert – bereits vorhanden',
       unchangedExplain: '„{name}“ ist mit dieser Datei identisch. Es wird nichts hochgeladen.',
-      refiled: 'Das Dokument liegt derzeit in einem anderen Ordner und wird nach „{folder}“ verschoben.',
       archived: 'Das Dokument ist archiviert. Die neue Fassung wird ihm hinzugefügt und erscheint erst wieder in der Liste, wenn es wiederhergestellt wird.',
       confirmRevision: 'Als neue Fassung ablegen',
       confirmSeparate: 'Als eigenes Dokument hochladen',
@@ -895,46 +1084,45 @@ export const files: typeof en.files = {
     },
     alreadyHereAs: 'hier als „{name}“',
     archivedMatch: 'archiviertes Dokument',
-    refiled:
-      '{count, plural, one {# davon liegt derzeit woanders und wandert dorthin, wo dieser Ordner es ablegt.} other {# davon liegen derzeit woanders und wandern dorthin, wo dieser Ordner sie ablegt.}}',
-    moving:
-      '{count, plural, one {# unverändertes Dokument liegt woanders und wird dorthin verschoben, wo dieser Ordner es ablegt.} other {# unveränderte Dokumente liegen woanders und werden dorthin verschoben, wo dieser Ordner sie ablegt.}}',
-    duplicates:
-      '{count, plural, one {# Datei liegt bereits unter einem anderen Namen im Projekt} other {# Dateien liegen bereits unter einem anderen Namen im Projekt}}',
-    duplicatesExplain:
-      'Ein Upload legte eine zweite Kopie an, statt etwas zu ersetzen — deshalb werden sie nicht gesendet. Benennen Sie das Dokument hier oder die Datei auf der Platte um, damit beide übereinstimmen.',
-    collisions: '{count} Dateien teilen sich einen Namen mit einer anderen Datei in diesem Upload',
-    collisionsExplain:
-      'Ein Projekt hält pro Dateiname ein Dokument, deshalb werden diese nicht hochgeladen. Benennen Sie sie um und legen Sie sie erneut ab.',
-    // Von der Namensprüfung nicht hochgeladen (ADR-0086): Die Dateien verlassen
-    // den Rechner nicht, außer jemand lädt eine einzeln trotzdem hoch.
-    // „Zurückgehalten“ gehört der Inhaltsprüfung.
+    conflicts: {
+      title: '{count, plural, one {# Name ist in seinem Ordner schon vergeben} other {# Namen sind in ihren Ordnern schon vergeben}}',
+      heldNote:
+        '{count, plural, one {Ein Dokument im Zielordner trägt diesen Namen schon.} other {# Dokumente in den Zielordnern tragen diese Namen schon.}} Ein Ordner hält jeden Namen einmal, gleich in welcher Groß- und Kleinschreibung; derselbe Name in einem anderen Ordner ist ein anderes Dokument. „Ersetzen“ legt die Datei als neue Fassung ab, die bisherige bleibt lesbar; „Beide behalten“ legt sie unter dem nächsten freien Namen daneben.',
+      dropNote:
+        '{count, plural, one {# Datei heißt wie eine andere Datei dieses Uploads, die in denselben Ordner kommt} other {# Dateien heißen wie eine andere Datei dieses Uploads, die in denselben Ordner kommt}}: Wenn Sie sie nicht überspringen, kommen sie unter dem nächsten freien Namen hinein.',
+    },
     excluded: '{count, plural, one {# Datei nicht hochgeladen} other {# Dateien nicht hochgeladen}}',
     excludedExplain:
       'Ihr Büro hat diese Begriffe als sensibel eingestuft, deshalb werden die Dateien nicht hochgeladen: Sie verlassen Ihren Rechner nicht. Gehört eine davon doch nach {productName}, haken Sie sie an.',
     releaseFile: 'Trotzdem hochladen',
-    // Dateien, die als neue Fassung eines vorhandenen Dokuments hereinkommen: mit
-    // gleichem Namen (ADR-0054) oder über eine Namensreihe unter anderem Namen
-    // (ADR-0099). Ein Begriff, gleich wie Piloti es erkannt hat (ADR-0099). Sagen
-    // Sie Dokument, Datei, Fassung: ein Name mit Index sagt nicht, was eine Datei ist.
+    refused: {
+      title: '{count, plural, one {# Datei wird übersprungen} other {# Dateien werden übersprungen}}',
+      explain: 'Diese Dateien nimmt der Upload nicht an. Ordner, die nur sie enthalten würden, werden nicht angelegt.',
+      types: '{count, plural, one {Dateityp wird nicht angenommen} other {Dateitypen werden nicht angenommen}}: {extensions}',
+      tooLarge: '{count, plural, one {# Datei ist} other {# Dateien sind}} größer als {limit}',
+      noExtension: 'ohne Endung',
+      empty: '{count, plural, one {# Datei ist} other {# Dateien sind}} leer (0 Byte): bitte erneut hochladen',
+      tooDeep: '{count, plural, one {# Datei liegt} other {# Dateien liegen}} mehr als {limit} Ordnerebenen tief',
+      reservedFolder:
+        '{count, plural, one {# Datei liegt} other {# Dateien liegen}} in einem Ordner mit reserviertem Namen (con, prn, aux oder nul): bitte benennen Sie ihn um',
+      longFolder: '{count, plural, one {# Datei liegt} other {# Dateien liegen}} in einem Ordner, dessen Name länger als {limit} Zeichen ist',
+    },
     revision: {
       title: '{count, plural, one {# neue Fassung} other {# neue Fassungen}}',
+      possibleTitle: '{count, plural, one {# mögliche neue Fassung} other {# mögliche neue Fassungen}}',
       consequence:
         'Die ältere Fassung bleibt lesbar, {productName} antwortet aus der neuen und hält fest, was sich geändert hat; abgewählte Dateien kommen als eigene Dokumente hinein, und jede Verknüpfung lässt sich später lösen.',
-      sameNameTitle:
-        '{count, plural, one {# Datei mit gleichem Namen als neue Fassung} other {# Dateien mit gleichem Namen als neue Fassung}}',
-      sameNameReason:
-        'Gleicher Name wie ein Dokument hier: Name, Zitate und Zuweisungen bleiben, die bisherige Fassung bleibt unter „Fassungen und Freigabe“ lesbar. Abgewählt werden diese nicht hochgeladen.',
       masterAll: '{count, plural, one {Als neue Fassung} other {Alle # als neue Fassung}}',
       masterSome: '{ticked} von {count} als neue Fassung',
       masterNone: '{count, plural, one {Nicht als neue Fassung} other {Keine der # als neue Fassung}}',
-      seriesReason: 'Namensreihe: Index oder Datum im Namen setzen ein Dokument hier fort.',
+      seriesReason: 'Namensreihe: Der höhere Index im Namen setzt ein Dokument hier fort.',
       ofPrefix: 'Fassung von',
       offer: 'Als neue Fassung von „{name}“ ablegen',
       unclearTitle: '{count, plural, one {# Datei braucht Ihre Auswahl} other {# Dateien brauchen Ihre Auswahl}}',
       unclearHint:
         'Nichts ist vorausgewählt. Wählen Sie ein Dokument oder haken Sie die Datei an, dann wird sie als neue Fassung abgelegt.',
       reasonNotNewer: 'Nicht neuer als die aktuelle Fassung „{name}“',
+      reasonNoHigherIndex: 'Kein höherer Index im Namen als bei „{name}“',
       reasonSeveral: 'Mehrere Dokumente kommen in Frage',
       pick: 'Dokument wählen…',
     },
@@ -943,24 +1131,57 @@ export const files: typeof en.files = {
       new: 'Neu',
       revision: 'Neue Fassung',
       unchanged: 'Unverändert',
-      collision: 'Konflikt',
-      duplicate: 'Schon vorhanden',
+      keepBoth: 'Beide behalten',
       skipped: 'Übersprungen',
       excluded: 'Nicht hochgeladen',
+      refused: 'Wird übersprungen',
     },
     confirm: '{count, plural, one {# Datei hochladen} other {# Dateien hochladen}}',
     confirmWithRevisions: '{count, plural, one {# Datei hochladen} other {# Dateien hochladen}}, {revisions} davon als neue Fassung',
-    confirmMoveOnly: '{count, plural, one {# Dokument verschieben} other {# Dokumente verschieben}}',
     nothingToDo: 'Nichts hochzuladen',
     cancel: 'Abbrechen',
     done: '{uploaded, plural, one {# Datei hochgeladen} other {# Dateien hochgeladen}}, {skipped} unverändert.',
-    doneMoved: '{uploaded, plural, one {# Datei hochgeladen} other {# Dateien hochgeladen}}, {skipped} unverändert, {moved} verschoben.',
     foldersError: 'Die Ordner für diesen Upload konnten nicht angelegt werden. Es wurde nichts hochgeladen.',
     applyError: 'Dieser Ordner konnte nicht vollständig hochgeladen werden. Prüfen Sie die Liste und versuchen Sie es erneut.',
   },
+  nameConflicts: {
+    replace: 'Ersetzen',
+    keepBoth: 'Beide behalten',
+    skip: 'Überspringen',
+    applyToAll: 'Für alle anwenden',
+    copy: 'Kopieren',
+    copied: 'Kopiert',
+    copyFailed: 'Nicht kopiert',
+    copyAria: '{count, plural, one {Den Pfad kopieren} other {Alle # Pfade kopieren, einen je Zeile}}',
+    choiceFor: 'Was mit „{name}“ geschieht',
+    keepBothAs: 'Beide behalten, diese als „{name}“',
+    outcome: {
+      uploadReplace: 'Wird neue Fassung von „{name}“; die bisherige bleibt lesbar.',
+      moveReplace: 'Wird dort mit „{name}“ zusammengeführt, als dessen neue Fassung.',
+      keepBoth: 'Kommt als „{name}“ hinein.',
+      uploadSkip: 'Wird nicht hochgeladen.',
+      moveSkip: 'Bleibt, wo es ist.',
+      copyReplace: 'Die Kopie wird neue Fassung von „{name}“; die bisherige bleibt lesbar.',
+      copySkip: 'Wird nicht kopiert.',
+    },
+    dialog: {
+      uploadTitle:
+        '{count, plural, one {Ein Dokument im Zielordner trägt diesen Namen schon} other {# Dokumente in den Zielordnern tragen diese Namen schon}}',
+      moveTitle:
+        '{count, plural, one {In „{folder}“ liegt schon ein Dokument dieses Namens} other {In „{folder}“ liegen schon # Dokumente mit diesen Namen}}',
+      description:
+        'Ein Ordner hält jeden Namen einmal, gleich in welcher Groß- und Kleinschreibung. Wählen Sie für jedes, was geschieht; ersetzt wird nichts ohne Sie.',
+      uploadConfirm: '{count, plural, one {# Datei hochladen} other {# Dateien hochladen}}',
+      moveConfirm: '{count, plural, one {# Dokument verschieben} other {# Dokumente verschieben}}',
+      copyTitle:
+        '{count, plural, one {In „{folder}“ liegt schon ein Dokument dieses Namens} other {In „{folder}“ liegen schon # Dokumente mit diesen Namen}}',
+      copyConfirm: '{count, plural, one {# Dokument kopieren} other {# Dokumente kopieren}}',
+      skipAll: 'Alle überspringen',
+      cancel: 'Abbrechen',
+    },
+    movedAsRevision: '„{name}“ ist jetzt eine neue Fassung von „{existing}“',
+  },
   inboundMail: {
-    open: 'E-Mail-Eingang',
-    waitingAria: '{count, plural, one {# E-Mail wartet auf Ablage} other {# E-Mails warten auf Ablage}}',
     sendByMail: 'Per E-Mail senden …',
     sendByMailHint: 'E-Mails an die E-Mail-Adresse des Projekts weiterleiten',
     waitingLine: '{count, plural, one {# E-Mail wartet auf Ablage} other {# E-Mails warten auf Ablage}}',
@@ -968,7 +1189,6 @@ export const files: typeof en.files = {
     view: 'Ansehen',
   },
   mailImport: {
-    action: 'Outlook-Archiv importieren',
     title: 'Outlook-Archiv importieren',
     description:
       'Wählen Sie eine .pst- oder .ost-Datei. Die Anhänge jeder E-Mail kommen in einen Ordner unter „E-Mail-Import“, ihr Text in die E-Mail-Verläufe des Projekts. Was das Projekt schon hat, wird nicht doppelt abgelegt.',
@@ -976,10 +1196,10 @@ export const files: typeof en.files = {
       'Ein Outlook-Archiv enthält die Korrespondenz aller, die diesem E-Mail-Konto geschrieben haben. Importieren Sie, was das Projekt braucht, nicht ein ganzes E-Mail-Konto.',
     choose: 'Outlook-Archiv auswählen…',
     maxSize: 'Bis {size}.',
-    // Nur für Touch: ein Archiv dieser Größe sendet man vom Schreibtisch, mit stabiler Leitung.
     desktopHint: 'Große Archive lassen sich am Schreibtisch am besten senden. Bricht die Verbindung ab, wählen Sie dieselbe Datei erneut und es geht dort weiter.',
     notAnArchive: '„{name}“ ist kein Outlook-Archiv (.pst oder .ost).',
     tooLarge: '„{name}“ ist größer als {size}.',
+    oneAtATime: 'Ein Outlook-Archiv nach dem anderen: Laden Sie „{names}“ hoch, sobald dieses gesendet ist.',
     sending: '{sent} von {total} gesendet…',
     sendingHint:
       'Sie können in {productName} inzwischen weiterarbeiten; lassen Sie nur diesen Tab offen, bis das Outlook-Archiv gesendet ist. Das Ablegen läuft danach im Hintergrund.',
@@ -992,12 +1212,15 @@ export const files: typeof en.files = {
       quota: 'Der Speicher der Organisation ist voll, daher kann das Outlook-Archiv nicht importiert werden.',
       forbidden: 'Sie dürfen diesem Projekt keine Dokumente hinzufügen.',
       rejected: '{productName} hat dieses Outlook-Archiv nicht angenommen. Prüfen Sie, ob es eine Outlook-.pst- oder -.ost-Datei ist.',
+      notStarted: 'Der Import konnte nicht beginnen, es wurde nichts gesendet. Wählen Sie das Outlook-Archiv noch einmal.',
       connection:
         'Die Verbindung ist abgebrochen. Wählen Sie die Datei mit „Weiter senden“ erneut, um dort fortzusetzen, wo es aufgehört hat.',
       unknown: 'Das Outlook-Archiv konnte nicht gesendet werden. Versuchen Sie es mit „Weiter senden“ erneut.',
     },
     resume: 'Weiter senden',
     resumeNamed: '„{name}“ weiter senden',
+    reimport: 'Erneut importieren',
+    reimportNamed: '„{name}“ erneut importieren',
     resumeHint: 'Wählen Sie „{name}“ erneut, um dort weiterzusenden, wo es abgebrochen ist.',
     resumeMismatch: 'Das ist nicht dieselbe Datei. Wählen Sie „{name}“ ({size}).',
     resumeChanged:
@@ -1013,6 +1236,11 @@ export const files: typeof en.files = {
     },
     cancelError: 'Der Import konnte nicht abgebrochen werden.',
     close: 'Schließen',
+    line: {
+      interrupted: 'Das Senden von „{name}“ ist unterbrochen.',
+      more: '{count, plural, one {und # weiterer Import} other {und # weitere Importe}}',
+      open: 'Ansehen',
+    },
     history: 'Importe in diesem Projekt',
     empty: 'In dieses Projekt wurde noch kein Outlook-Archiv importiert.',
     loadError: 'Die Importe konnten nicht geladen werden.',
@@ -1023,7 +1251,6 @@ export const files: typeof en.files = {
     progress: '{done} von {total} Einträgen',
     filed: '{mails, plural, one {# E-Mail} other {# E-Mails}}, {files, plural, one {# Anhang} other {# Anhänge}}',
     skipped: '{count, plural, one {# übersprungen} other {# übersprungen}}',
-    // Die E-Mail-Verläufe, die der Import angelegt oder ergänzt hat (die Texte der E-Mails liegen dort).
     threads: '{created, plural, one {# neuer E-Mail-Verlauf} other {# neue E-Mail-Verläufe}}, {appended, plural, one {# ergänzt} other {# ergänzt}}',
     alreadyInProject: '{count, plural, one {# E-Mail schon im Projekt} other {# E-Mails schon im Projekt}}',
     skippedItem: '{file} in {mail}: {reason}',
@@ -1044,77 +1271,68 @@ export const files: typeof en.files = {
       stopped: 'Der Import wurde nach wiederholten Fehlern abgebrochen.',
       stalled: 'Der Import ist stehen geblieben, ohne fertig zu werden.',
       upload_expired: 'Das Outlook-Archiv wurde nicht innerhalb von zwei Tagen vollständig gesendet.',
+      archive_missing:
+        'Das Outlook-Archiv ist nicht mehr gespeichert, daher konnte der Import nicht weiterlaufen. Importieren Sie es erneut; was bis dahin importiert war, bleibt.',
     },
     reasons: {
       embedded_message: 'angehängte E-Mail',
       type: 'Dateityp nicht zugelassen',
       size: 'zu groß',
+      empty: 'leer (0 Byte)',
       unreadable: 'im Outlook-Archiv beschädigt',
       screened: 'von der Namensprüfung nicht hochgeladen',
       access: 'Ordner nur lesbar',
       name_taken: 'Name im Projekt schon vergeben',
     },
   },
+  add: { label: 'Neu', page: 'Seite', folder: 'Ordner' },
   upload: {
     uploading: 'Wird hochgeladen …',
     upload: 'Hochladen',
     uploadFolder: 'Ordner hochladen',
-    uploadFiles: 'Dateien auswählen',
+    uploadFiles: 'Dateien hochladen',
+    mails: 'E-Mails',
+    importMailArchive: 'Outlook-Archiv importieren …',
+    importMailArchiveHint: 'Anhänge in Ordner, den Text in die E-Mail-Verläufe',
   },
   errors: {
     projectClosed: 'Dieses Projekt ist abgeschlossen und schreibgeschützt. Wer es verwaltet, kann es oben im Hinweis oder in der Übersicht wieder öffnen.',
-    // Die Meldungen des Transports sind englisch und für Logs; der Mensch auf der
-    // Baustelle liest diese. Fehlschlag ohne Antwort (Netz, Stillstand, Zeit) ist
-    // wiederholbar, die Zeile bietet es an.
     uploadFailed: 'Das Hochladen ist fehlgeschlagen.',
     uploadNetwork: 'Keine Verbindung beim Hochladen. Bitte erneut versuchen.',
     uploadStalled: 'Die Verbindung hat nichts mehr übertragen, das Hochladen wurde abgebrochen.',
-    uploadTimeout: 'Das Hochladen hat zu lange gedauert.',
-    // Die Ablehnungen des Servers nach Größe und Speicher: ihr englischer Text
-    // ist für Logs (`lib/upload-failure.ts`).
     uploadTooLarge: '„{name}“ ist größer, als Ihr Büro hochladen darf.',
     uploadTooLargeLimit: '„{name}“ ist größer, als Ihr Büro hochladen darf: höchstens {limit} pro Datei.',
     uploadStorageFull: 'Der Speicher Ihres Büros ist voll. Es wurde nichts hochgeladen.',
-    // Von der Namensprüfung nicht hochgeladen (ADR-0086): auf einem Weg ohne
-    // Upload-Dialog, etwa im Chat, oder als Nachprüfung des Servers.
     screenedOut:
       '{count, plural, one {Eine Datei wurde nicht hochgeladen} other {# Dateien wurden nicht hochgeladen}}, weil ihr Name einen Begriff enthält, den Ihr Büro als sensibel eingestuft hat: {files}',
-    // Ein Name allein ist ein schwaches Zeichen („Lüftungssteuerung“ enthält
-    // „Steuer“): wer die Datei abgelegt hat, schickt sie trotzdem; der Inhalt
-    // wird danach geprüft, die Freigabe protokolliert.
     uploadAnyway: '{count, plural, one {Trotzdem hochladen} other {Alle # trotzdem hochladen}}',
     uploadAnywayHint:
       'Der Name allein entscheidet nicht: Den Inhalt prüft {productName} nach dem Hochladen trotzdem. Ihre Freigabe wird protokolliert.',
     screenedOutFile: '„{name}“ ({reason})',
-    // Die Liste des Büros ist nicht lesbar: ohne sie wird nichts gesendet,
-    // auch nicht mit Pilotis Vorschlag (ADR-0086).
     screeningPolicyUnavailable:
       'Die Liste sensibler Daten Ihres Büros konnte nicht geladen werden. Es wurde nichts hochgeladen. Versuchen Sie es erneut.',
     validation: {
       duplicateInBatch: '„{name}“ ist mehrfach in dieser Auswahl',
-      duplicateExisting: '„{name}“ wurde bereits hinzugefügt',
       invalidType: '„{name}“ ist kein unterstützter Dateityp. Zulässig: {accepted}',
       fileTooLarge: '„{name}“ hat {size} — das Limit liegt bei {limit}',
+      fileEmpty: '„{name}“ ist leer (0 Byte). Bitte laden Sie die Datei erneut hoch.',
       totalSizeExceeded: 'Das ergäbe {total}; frei sind nur {available} von {limit}',
       totalSizeExceededFirst: '{total} überschreiten das Limit von {limit}',
       maxFilesExceeded:
         'Das wären {total} Dateien; es passen nur noch {available} ({limit} maximal)',
       maxFilesExceededFirst: '{total} Dateien überschreiten das Limit von {limit}',
-      several: '{count} Dateien haben Probleme',
+      more: 'und {count} weitere',
     },
     someUploadsFailed:
       '{failed} von {total} Dokumenten konnten nicht hochgeladen werden. Erster Grund: {reason}',
     uploadingSkipped:
       'Es werden {uploading} {fileLabel} hochgeladen, {skipped} übersprungen ({summary})',
-    // Die Datei, die dieser Upload ersetzen würde, ist zurückgehalten
-    // (Inhaltsprüfung, ADR-0086). Zustand „zurückgehalten“, Ort „Quarantäne“.
     quarantinedReplace:
       '„{name}“ würde eine Datei ersetzen, die zurückgehalten ist und in der Quarantäne auf ihre Prüfung wartet. Sobald jemand sie zulässt oder löscht, können Sie die neue hochladen.',
-    // Den Namen trägt schon ein anderes Dokument. Absichtlich ohne Ort und ohne
-    // Grund: Es kann eines sein, das diese Person nicht sehen darf.
     nameTaken: 'Den Namen „{name}“ trägt schon ein anderes Dokument. Benennen Sie die Datei um und laden Sie sie erneut hoch.',
-    // Während des Hochladens hat jemand dieselbe Datei abgelegt oder gelöscht.
+    nameConflict: 'In diesem Ordner heißt schon ein Dokument „{name}“. Benennen Sie die Datei um oder laden Sie sie in einen anderen Ordner.',
     uploadChangedMeanwhile: 'Während des Hochladens hat sich hier etwas geändert. Versuchen Sie es erneut.',
+    attachmentsNotLoaded: 'Die Anhänge dieses Chats konnten nicht geladen werden. Es wird erneut versucht.',
     cannotRetryServerFile:
       'Vom Server geladene Dateien können nicht erneut versucht werden. Bitte laden Sie die Datei erneut hoch.',
     imageVlmUnavailable:
@@ -1122,26 +1340,20 @@ export const files: typeof en.files = {
     fileSingular: 'Datei',
     filePlural: 'Dateien',
   },
-  /**
-   * Das Filter-/Sortiermenü der Dateien-Kopfzeile.
-   *
-   * Ersetzt die offene Filterleiste: Die Kopfzeile trug bereits Ansichtsumschalter,
-   * Suchfeld und Upload-Button und hatte keinen Platz mehr für weitere Filter. Die
-   * Zahl am Button ist der Preis dafür – ein verborgener Filter, den niemand sieht,
-   * ist schlimmer als eine volle Leiste.
-   */
-  // Der Ordnerbrief: was Piloti über einen Ordner und alles darunter weiß.
   brief: {
     scopeFolder: 'in diesem Ordner',
     scopeFolderTree: 'in diesem Ordner und seinen Unterordnern',
     scopeProject: 'in diesem Projekt',
-    scopeOffice: 'in der Büroablage',
+    scopePersonal: 'in Meine Ablage',
+    scopeOffice: 'in der Bürobibliothek',
     headlineAll: '{count, plural, one {Das Dokument ist gelesen} other {Alle # Dokumente gelesen}}',
-    /** Alles Lesbare gelesen, daneben Dokumente, die nie in die Wissensbasis kommen: „alle“ sagt, wessen. */
     headlineAllOfKnowledge: '{count, plural, one {Das eine Dokument der Wissensbasis ist gelesen} other {Alle # Dokumente der Wissensbasis gelesen}}',
     headlineSome: '{readable} von {count, plural, one {# Dokument} other {# Dokumenten}} gelesen',
+    headlineReading: '{count, plural, one {Das Dokument wird gelesen} other {Alle # Dokumente werden gelesen}}',
     headlineNone: '{count, plural, one {Das Dokument ist noch nicht gelesen} other {Noch keines der # Dokumente gelesen}}',
     headlineNothingToRead: '{count, plural, one {# Dokument, nicht in der Wissensbasis} other {# Dokumente, keines in der Wissensbasis}}',
+    unreadHint: '{count, plural, one {# Dokument konnte nicht gelesen werden.} other {# Dokumente konnten nicht gelesen werden.}}',
+    unreadHintShow: 'Ansehen',
     states: {
       readable: '{count} gelesen',
       reading: '{count, plural, one {# wird gelesen} other {# werden gelesen}}',
@@ -1151,24 +1363,19 @@ export const files: typeof en.files = {
     },
     allRead: 'Alles gelesen',
     unplacedShort: '{count} ohne Dokumentart',
-    /** Neben der Legende: Dokumente, die Piloti nie liest. Nicht in der Summe der Überschrift („von N“). */
     unindexedAside: '{count} weitere nicht in der Wissensbasis',
-    /** Laufende Beschriftung der beiden Chip-Familien unter „Worum es hier geht“. */
     typesLabel: 'Dokumentart',
     disciplinesLabel: 'Fachbereich',
-    /** Zugänglicher Name der „Anzeigen“-Schaltflächen: drei gleichlautende Knöpfe sind drei verschiedene Dinge. */
     showFailed: '{count, plural, one {Das fehlgeschlagene Dokument anzeigen} other {Die # fehlgeschlagenen Dokumente anzeigen}}',
     showHeld: '{count, plural, one {Das zurückgehaltene Dokument anzeigen} other {Die # zurückgehaltenen Dokumente anzeigen}}',
     showUnplaced: '{count, plural, one {Das Dokument ohne Dokumentart anzeigen} other {Die # Dokumente ohne Dokumentart anzeigen}}',
     showState: 'Dokumente „{state}“ in allen Unterordnern zeigen',
     showTag: 'Alle Dokumente „{tag}“ in diesem Ordner und seinen Unterordnern zeigen',
     pages: '{count, plural, one {{formatted} Seite gelesen} other {{formatted} Seiten gelesen}}',
-    // On the brief's own line after „… gelesen“: the count alone, or „gelesen“ twice in one line.
     pagesCount: '{count, plural, one {{formatted} Seite} other {{formatted} Seiten}}',
     aboutTitle: 'Worum es hier geht',
     aboutMore: '+{count}',
     noTypes: '{productName} hat hier noch keine Dokumentart erkannt.',
-    /** „Worum es hier geht“, solange nur die Zahlen des Ordners geladen sind (ADR-0102). */
     aboutDeferred: 'Dokumentarten, Fachbereiche und Themen',
     aboutDeferredHint:
       'Was {productName} in den Dokumenten erkannt hat, steht bei jedem Dokument. Für einen großen Ordner wird es erst geladen, wenn Sie es ansehen wollen.',
@@ -1213,17 +1420,21 @@ export const files: typeof en.files = {
     sliceClear: 'Zurück zum Ordner',
     sliceEmpty: 'Hier liegt nichts mehr vor.',
   },
-  /** Die Anzahl auf Karte und Zeile, wenn ein Dokument Fassungen unter anderen Dateinamen hat (ADR-0099). */
   revisionBadge: {
     count: '{count, plural, one {# Fassung} other {# Fassungen}}',
     countTitle: '{count, plural, one {# Fassung dieses Dokuments} other {# Fassungen dieses Dokuments}}',
     older: 'Ältere Fassung',
-    /** Tooltip der älteren Fassung: was sie ersetzt hat. {name} ist der Dateiname der neueren. */
     olderTitle: 'Ersetzt durch „{name}“',
+    newerRead: 'Neuere Fassung: Index {index}',
+    newerReadPlain: 'Es gibt eine neuere Fassung',
+    newerReadTitle: '„{name}“ ist als neuere Fassung gelesen, aber noch nicht bestätigt',
+    unclear: 'Fassung unklar',
+    unclearTitle: '„{name}“ könnte eine andere Fassung dieses Dokuments sein',
   },
-  /** Visueller Vergleich zweier Fassungen: nebeneinander, überlagert, gewischt (fassung-compare/). */
   compare: {
     title: 'Fassungen vergleichen',
+    titleNamed: '{name}: was sich geändert hat',
+    names: 'Ältere Fassung {older}, neuere Fassung {newer}',
     olderLabel: 'Älter',
     newerLabel: 'Neuer',
     close: 'Schließen',
@@ -1231,10 +1442,10 @@ export const files: typeof en.files = {
     modeSide: 'Nebeneinander',
     modeOverlay: 'Überlagert',
     modeSwipe: 'Wischen',
-    legendOlder: 'Älter (Cyan)',
-    legendNewer: 'Neuer (Orange)',
+    legendOlder: 'Entfallen',
+    legendNewer: 'Neu',
     legendLabel: 'Farblegende',
-    legendUnchanged: 'Unverändert (dunkel)',
+    legendUnchanged: 'Unverändert',
     captionOlder: 'Ältere Fassung',
     captionNewer: 'Neuere Fassung',
     paneOlder: 'Ältere Fassung: {name}',
@@ -1255,13 +1466,11 @@ export const files: typeof en.files = {
     zoomFitActive: 'Ganze Seite eingepasst',
     zoomFitAction: '{percent} % der eingepassten Größe. Ganze Seite einpassen',
     zoomHint: 'Strg + Mausrad oder zwei Finger zoomen, ziehen verschiebt',
-    opacity: 'Neuere Fassung einblenden',
-    opacityValue: '{percent} %',
     swipeDivider: 'Trennlinie zwischen älterer und neuerer Fassung',
     swipeValue: '{percent} % ältere Fassung',
     swipeHint: 'Ziehen oder mit ← → verschieben, Doppelklick setzt auf die Mitte',
-    keysHint: 'Pfeiltasten wechseln die Seite, 1, 2 und 3 die Ansicht, Esc schließt den Vergleich.',
-    keysHintVisible: '← → Seite wechseln · 1 2 3 Ansicht · Esc schließen',
+    keysHint: 'Pfeiltasten wechseln die Seite, 1, 2 und 3 die Ansicht, L blendet die Änderungen ein oder aus, Esc schließt den Vergleich.',
+    keysHintVisible: '← → Seite wechseln · 1 2 3 Ansicht · L Änderungen · Esc schließen',
     loading: 'Die Seiten werden geladen…',
     failedFile: 'Die Seiten von {name} konnten nicht geladen werden.',
     failedBoth: 'Die Seiten beider Fassungen konnten nicht geladen werden.',
@@ -1272,11 +1481,33 @@ export const files: typeof en.files = {
       'Nur Seiten und Bilder können übereinandergelegt werden. Der Textvergleich im Fassungsverlauf zeigt, was sich im Wortlaut geändert hat.',
     openTextCompare: 'Textvergleich öffnen',
     backToHistory: 'Zum Fassungsverlauf',
+    figureChanged: '„{before}“ jetzt „{after}“',
+    figureAdded: 'neu: „{after}“',
+    figureRemoved: 'entfallen: „{before}“',
+    moreFigures: '{count, plural, one {# weitere Beschriftung} other {# weitere Beschriftungen}}',
+    lines: { changed: 'Linien geändert', added: 'Linien neu', removed: 'Linien entfallen' },
+    kind: { dimension: 'Maß', layout: 'Wände', opening: 'Tür oder Fenster', label: 'Beschriftung', equipment: 'Ausstattung', sheet: 'Plankopf', graphics: 'Grafik' },
+    minorHeading: 'Vermutlich keine Planänderung',
+    someChange: 'eine Änderung',
+    markupAdded: 'Markierung über dem PDF, keine Planänderung',
+    factsSame: 'Linien und Beschriftungen sind in beiden Fassungen gleich.',
+    factsPlaces: '{count, plural, one {# Stelle geändert} other {# Stellen geändert}}, aus den Dateien selbst gelesen.',
+    factsShifted: 'Die Blätter liegen verschoben; ausgerichtet über {count} Beschriftungen, die auf beiden stehen.',
+    factsUnmarked: '{count, plural, one {# kleinere Stelle ist} other {# kleinere Stellen sind}} nicht einzeln markiert.',
+    factsMarkups: '{count, plural, one {# Markierung wurde} other {# Markierungen wurden}} über das PDF gelegt.',
     changesRegion: 'Änderungen',
-    changesHeading: 'Änderungen ({count})',
+    changesHeading: '{count, plural, one {# Änderung} other {# Änderungen}}',
+    changesFold: 'Änderungen ausblenden',
+    changesUnfold: 'Änderungen einblenden',
     pageGroup: 'Seite {page}',
     pageGroupShown: 'angezeigt',
     changeShow: 'Änderung {number}: {label}. Auf der Seite zeigen.',
+    onPlanAgainst: 'Verglichen mit {name}',
+    hideChanges: 'Änderungen ausblenden',
+    previousChange: 'Vorherige Änderung',
+    nextChange: 'Nächste Änderung',
+    changesFound: '{count, plural, one {# Änderung} other {# Änderungen}}',
+    changeOf: '{number} von {count}',
     changeTag: 'Änderung {number}: {label}',
     markPage: 'Seite {page} mit {productName} vergleichen',
     markingPage: '{productName} vergleicht Seite {page}…',
@@ -1287,22 +1518,96 @@ export const files: typeof en.files = {
     markNotRead: 'Diese Fassung wird noch gelesen. Sobald sie zitierbar ist, können Sie den Vergleich starten.',
     markUnavailable: '{productName} ist gerade nicht erreichbar. Versuchen Sie es in einer Minute erneut.',
     markFailed: 'Der Vergleich ist fehlgeschlagen. Bitte versuchen Sie es erneut.',
+    openings: {
+      heading: '{count, plural, one {# Öffnung} other {# Öffnungen}}',
+      wall: {
+        older: 'Keine Öffnung in der neueren Fassung: Die Wand läuft durch',
+        newer: 'Keine Öffnung in der älteren Fassung: Die Wand läuft durch',
+      },
+      matched: 'Öffnung in beiden Fassungen',
+      matchedFold: '{count, plural, one {# Öffnung ist in beiden Fassungen} other {# Öffnungen sind in beiden Fassungen}}',
+      show: '{name}: {state}. Auf dem Blatt zeigen.',
+      place: 'Öffnung {name}',
+      page: 'Seite {page}',
+    },
+    moves: {
+      heading: '{count} verschoben',
+      something: 'Ein Teil der Zeichnung',
+      moved: '{what} um {shift} verschoben',
+      movedOnSheet: '{what} auf dem Blatt um {shift} verschoben',
+      scale: 'Gemessen im Maßstab der Zeichnung, 1:{scale}.',
+      noScale: 'Der Maßstab der Zeichnung ließ sich nicht bestätigen; das ist der Abstand auf dem Papier.',
+      right: '{distance} nach rechts',
+      left: '{distance} nach links',
+      down: '{distance} nach unten',
+      up: '{distance} nach oben',
+      and: '{first} und {second}',
+      metres: '{value} m',
+      millimetres: '{value} mm',
+      show: '{title}. Auf dem Blatt zeigen.',
+      measured: 'Gemessen: {shift}',
+      measuredOnSheet: 'Auf dem Blatt gemessen: {shift}',
+    },
+    recheck: {
+      heading: 'Offene Anmerkungen aus {name}',
+      loading: 'Die offenen Anmerkungen werden an dieser Fassung nachgeprüft…',
+      failed: 'Die offenen Anmerkungen konnten nicht nachgeprüft werden.',
+      verdict: {
+        fixed: 'Sieht behoben aus',
+        still: 'Noch vorhanden',
+        changed: 'Geändert – prüfen',
+        gone: 'Nicht mehr in der neuen Fassung',
+        unread: 'Nicht nachgeprüft',
+      },
+      reason: {
+        not_a_drawing: 'Nachprüfen geht nur zwischen zwei PDF-Zeichnungen.',
+        page_missing: 'Diese Seite gibt es nicht in beiden Fassungen.',
+        not_aligned: 'Die beiden Fassungen ließen sich nicht übereinanderlegen.',
+        too_many_pages: 'Anmerkungen auf zu vielen Seiten, um sie auf einmal nachzuprüfen.',
+      },
+      suggested: 'Vorschlag von {productName} aus den beiden Fassungen.',
+      withheld: 'Lizenzierte Kopie: Kein Modell hat die Stellen angesehen, nur die Zeichnungen wurden verglichen.',
+      show: 'Zeigen',
+      showLabel: 'Anmerkung {number} in beiden Fassungen zeigen',
+      resolve: 'Erledigen',
+      carry: 'Übernehmen',
+      resolved: 'Erledigt',
+      carried: 'Übernommen',
+      actionFailed: 'Das hat nicht geklappt. Bitte versuchen Sie es erneut.',
+      placeOlder: 'Anmerkung {number} in der älteren Fassung',
+      placeNewer: 'Anmerkung {number} in der neueren Fassung',
+    },
+  },
+  sitePhoto: {
+    heading: 'Anmerkungen auf diesem Foto',
+    showsFixed: '{count, plural, one {Zeigt # offene Anmerkung behoben} other {Zeigt # offene Anmerkungen behoben}}',
+    showsFixedClosed: '{count, plural, one {Zeigte # Anmerkung behoben} other {Zeigte # Anmerkungen behoben}}',
+    verdict: {
+      fixed: 'Sieht behoben aus',
+      still: 'Noch vorhanden',
+      unclear: 'Unklar',
+    },
+    where: '{name}, Anmerkung {number}',
+    closed: 'Geschlossen',
+    evidence: 'Baustellenfoto',
+    closedNote: 'Geschlossen: sieht auf dem Baustellenfoto „{name}“ vom {date} behoben aus.',
+    proposal: {
+      looksFixed: 'Sieht auf dem Baustellenfoto vom {date} behoben aus',
+      close: 'Schließen',
+      notYet: 'Noch nicht',
+    },
   },
   filters: {
     label: 'Filter',
+    menuItem: 'Filtern und sortieren',
+    moreActive: 'Mehr, {count} Filter aktiv',
     labelActive: 'Filter ({count} aktiv)',
     reset: 'Filter zurücksetzen',
-    // Die beiden Schalter, die ERWEITERN: Stillgelegte stehen gar nicht erst in
-    // der Liste, ältere Fassungen sind ein Eintrag mit der aktuellen (ADR-0099).
-    // Gleich formuliert und unter einer Überschrift, damit keiner als
-    // Einschränkung gelesen wird.
     alsoShowLabel: 'Auch zeigen',
     alsoShow: {
       retired: 'Stillgelegte',
       olderRevisions: 'Ältere Fassungen',
     },
-    // Was der Leserin fehlt, wenn Typ oder Status die Ebene geleert haben: die
-    // Tatsache, dass ein Filter und nicht ein leerer Ordner der Grund ist.
     emptyTitle: 'Keine Datei passt zu diesen Filtern',
     emptyDescription:
       'In diesem Ordner liegen Dokumente, aber keines entspricht der aktuellen Auswahl. Setzen Sie die Filter zurück, um wieder alles zu sehen.',
@@ -1310,9 +1615,6 @@ export const files: typeof en.files = {
     ascending: 'Aufsteigend',
     descending: 'Absteigend',
     statusLabel: 'Status',
-    // Die drei Fragen, die tatsächlich gestellt werden – nicht die zehn
-    // Pipeline-Zustände, die sich nur darin unterscheiden, welche Stufe sie
-    // gemeldet hat.
     status: {
       failed: 'Fehlgeschlagen',
       processing: 'Wird gelesen',
@@ -1322,6 +1624,7 @@ export const files: typeof en.files = {
     tagLabel: 'Kategorie',
     kindLabel: 'Dateityp',
     kind: {
+      page: 'Seite',
       floorplan: 'Grundriss',
       section: 'Schnitt / Ansicht',
       siteplan: 'Lageplan',
@@ -1333,26 +1636,12 @@ export const files: typeof en.files = {
       document: 'Dokument',
     },
   },
-  // Herkunft – wer die Datei geschrieben hat. Bewusst eine eigene Gruppe und
-  // NICHT Teil von `assignment`: Ein Gesicht sagt, wer verantwortlich ist,
-  // dieser Text sagt, wer sie erstellt hat. Ein von Piloti erstellter Bericht
-  // ist eine ganz normale unvergebene Datei – in der Fußzeile steht daneben
-  // weiterhin „Unvergeben“.
   authorship: {
     byAgent: 'Von {productName} erstellt',
     filter: 'Von {productName}',
-    /**
-     * Die Frage, die dieser Filter bisher unbeantwortet ließ: WELCHE Dateien
-     * das wären. Ohne diesen Leerzustand zeigte ein leeres Ergebnis „Dieser
-     * Ordner ist leer" über einem Ordner voller Dokumente.
-     */
     emptyTitle: '{productName} hat hier noch nichts abgelegt',
     emptyDescription:
       'Hier erscheinen die Dateien, die {productName} selbst erstellt hat: abgelegte Rechercheberichte und Diagramme. Hochgeladene Dokumente zählen nicht dazu, auch wenn {productName} sie gelesen hat.',
-    // Warum „Piloti dazu fragen“ deaktiviert ist – deaktiviert, nicht
-    // versteckt, wie beim noch nicht zitierbaren Dokument. Der Unterschied:
-    // Hier gibt es kein „noch nicht“. Der Bericht wurde absichtlich nicht
-    // indexiert, damit Piloti den eigenen Text nicht als Beleg zitiert.
     notInKnowledge: 'Von {productName} erstellt — nicht in der Wissensbasis',
   },
   lifecycle: {
@@ -1363,44 +1652,28 @@ export const files: typeof en.files = {
       draft: 'Entwurf',
       inReview: 'In Prüfung',
       changesRequested: 'Änderungen angefordert',
-      approved: 'Freigegeben',
       published: 'Veröffentlicht',
       rejected: 'Abgelehnt',
+      discarded: 'Verworfen',
       superseded: 'Ersetzt',
-      // NICHT „Archiviert“. Die Büroablage (früher „Archiv“) ist der Ort, an
-      // den man eine Datei legt, DAMIT sie projektübergreifendes Bürowissen
-      // wird. Dieser Zustand ist das Gegenteil: Die Datei verlässt den
-      // Arbeitsstand, und ihre Einträge in der Wissensbasis werden gelöscht.
-      // Ein Wort für beides hieße, dasselbe Verb für eine Sache und ihr
-      // Gegenteil zu verwenden. Der Spaltenwert heißt weiter `archived` —
-      // das ist Draht und Datenbank, nicht Sprache der Leserin.
       archived: 'Stillgelegt',
     },
     actions: {
       submit: 'Zur Freigabe einreichen',
       approve: 'Freigeben',
       requestChanges: 'Änderungen anfordern',
-      // Dieselbe Entscheidung wie „Änderungen anfordern“, mit einem Zusatz:
-      // Piloti übernimmt die Überarbeitung. Deshalb steht der Knopf daneben und
-      // verlangt dieselbe Begründung.
       delegateRevision: '{productName} überarbeiten lassen',
       reject: 'Ablehnen',
+      withdraw: 'Aus der Prüfung zurückziehen',
+      discard: 'Entwurf verwerfen',
+      restore: 'Als Entwurf wiederherstellen',
       publish: 'Veröffentlichen',
       archive: 'Stilllegen',
-      // Der ⋯ neben „Änderungen anfordern“: „Piloti überarbeiten lassen“ und „Ablehnen“.
       more: 'Weitere Entscheidungen',
     },
-    // Wer die Fassung freigeben soll. „Alle Bearbeiter“ ist der Normalfall und
-    // deshalb die Vorauswahl: Eine unvergebene Fassung geht an alle, die sie
-    // freigeben dürfen — wer zuerst hinsieht, entscheidet.
     reviewer: {
       every: 'Alle Bearbeiter',
     },
-    // Die Einreichung zur Freigabe ist ein haftungsnaher Akt: Wer einreicht,
-    // benennt eine Prüferin oder einen Prüfer und formuliert den Auftrag in
-    // einem Satz. Beides verriegelt den Knopf — ein deaktivierter Knopf mit
-    // Begründung, nie eine stille Verweigerung oder eine offene Runde, von der
-    // niemand erfahren hat.
     submit: {
       reviewerLabel: 'Prüferin oder Prüfer',
       reviewerPlaceholder: 'Bitte wählen',
@@ -1412,38 +1685,16 @@ export const files: typeof en.files = {
       selfReviewNote:
         'Keine weiteren Bearbeiter – die Freigabe wird als Selbstprüfung festgehalten.',
     },
-    // Die Freigabe ist die Behauptung des Büros über den Inhalt, deshalb ist
-    // sie nie ein Klick: Der Akt nennt seinen Geltungsstand (Fassung und
-    // Datum), die handelnde Person und den Zeitpunkt, und die Checkbox ist die
-    // Unterschrift.
     approveConfirm: {
       asOf: 'Fassung {number} · Stand vom {date}',
       actingWithName: 'Handelnd: {name} · {date}',
       actingDateOnly: 'Handelnd: {date}',
       checkbox: 'Ich gebe diese Fassung frei',
-      // Vor der Unterschrift, nie als Sperre: offene Punkte freizugeben ist erlaubt, sie zu übersehen nicht.
-      // {marks}: „2 offene Anmerkungen und 12 Vorschläge von Piloti“, wie der Chip in Dateien.
       openMarks: '{marks} – trotzdem freigeben?',
       openMarksLoading: 'Offene Anmerkungen werden noch gelesen …',
       openMarksUnavailable: 'Ob Anmerkungen offen sind, ließ sich gerade nicht lesen.',
     },
-    // Die Veröffentlichung ist ein eigener Akt im eigenen Abschnitt — nie ein
-    // Knopf neben der Freigabe. Die Freigabe behauptet den Inhalt, die
-    // Veröffentlichung macht die Fassung zu der, aus der Piloti antwortet:
-    // Nur eine veröffentlichte Fassung wird in die Wissensbasis gelesen (ADR-0054).
-    publishSection: {
-      heading: 'Veröffentlichung',
-      blurb: 'Veröffentlichen macht Fassung {number} zu der Fassung, aus der {productName} antwortet.',
-    },
-    // Archivieren ist der einzige Akt in diesem Abschnitt, der sich im Haus
-    // nicht zurücknehmen lässt: Die Einträge in der Wissensbasis werden
-    // gelöscht, und es gibt keine Route, die sie zurückholt. Deshalb steht er
-    // abgesetzt und nennt seine Folgen, bevor er ausgeführt wird — nie als
-    // fünfter Knopf in einer Reihe von Prüfentscheidungen.
     archiveSection: {
-      heading: 'Aus der Dateiliste nehmen',
-      blurb:
-        'Stilllegen nimmt die Datei aus der Dateiliste und aus der Wissensbasis. Gelöscht wird nichts.',
       confirmTitle: 'Diese Datei stilllegen?',
       confirmTitleNamed: '„{filename}“ stilllegen?',
       consequences: {
@@ -1455,31 +1706,20 @@ export const files: typeof en.files = {
         permanent: 'Rückgängig machen lässt sich das hier nicht.',
       },
     },
-    // Was ein Stand für die Leserin bedeutet, in einem Satz. Die Stände selbst
-    // („In Prüfung“, „Freigegeben“) kennt nur, wer weiß, was sie ändern, und
-    // geändert wird genau eines: ob Piloti aus dieser Fassung antwortet. Nur eine
-    // veröffentlichte Fassung wird in die Wissensbasis gelesen (ADR-0054); steht
-    // keine hinter der neuesten, kann der Satz nicht auf sie verweisen („Alone“).
+    archivePage: {
+      confirmTitle: 'Diese Seite stilllegen?',
+      confirmTitleNamed: '„{filename}“ stilllegen?',
+      consequences: {
+        listing: 'Die Seite verschwindet aus der Dateiliste. Über den Filter „Stillgelegte auch zeigen“ finden Sie sie wieder.',
+        knowledge: '{productName} zitiert sie nicht mehr: Die Einträge in der Wissensbasis werden entfernt.',
+        kept: 'Die Seite und alle Fassungen bleiben erhalten. Das ist kein Löschen.',
+        permanent: 'Rückgängig machen lässt sich das hier nicht.',
+      },
+    },
     meaning: {
-      draftLive: 'Entwurf einer neuen Fassung. {productName} antwortet weiter aus der veröffentlichten Fassung.',
-      draftAlone: 'Entwurf. {productName} antwortet erst daraus, wenn sie freigegeben ist.',
-      inReviewLive: 'Wartet auf Freigabe. {productName} antwortet aus der veröffentlichten Fassung.',
-      inReviewAlone: 'Wartet auf Freigabe. Bis dahin antwortet {productName} nicht daraus.',
-      changesRequestedLive:
-        'Änderungen angefordert. {productName} antwortet aus der veröffentlichten Fassung, bis die überarbeitete freigegeben ist.',
-      changesRequestedAlone:
-        'Änderungen angefordert. {productName} antwortet erst aus der überarbeiteten Fassung, wenn sie freigegeben ist.',
-      approvedLive:
-        'Freigegeben, wartet auf Veröffentlichung. Bis dahin antwortet {productName} aus der veröffentlichten Fassung.',
-      approvedAlone: 'Freigegeben, wartet auf Veröffentlichung. Erst danach antwortet {productName} daraus.',
-      published: '{productName} antwortet aus dieser Fassung.',
-      rejectedLive: 'Abgelehnt. {productName} antwortet aus der veröffentlichten Fassung.',
-      rejectedAlone: 'Abgelehnt. {productName} antwortet nicht daraus.',
-      superseded: 'Durch eine neuere Fassung ersetzt.',
-      // NICHT „archiviert“: siehe `states.archived`.
+      behind: 'Beruht auf Fassung {base}; Fassung {current} ist neuer.',
+      behindUnknown: 'Fassung {current} wurde aktuell, nachdem dieser Entwurf begonnen wurde.',
       archived: 'Stillgelegt. Nicht mehr in der Dateiliste, {productName} zitiert sie nicht mehr.',
-      none: 'Noch keine Fassung.',
-      olderRevision: 'Ältere Fassung. {productName} antwortet aus der neueren.',
     },
     comment: {
       reasonLabel: 'Grund der Ablehnung',
@@ -1500,18 +1740,20 @@ export const files: typeof en.files = {
         removed: '{count, plural, one {# Zeile entfernt} other {# Zeilen entfernt}}',
         gap: '{count, plural, one {# Zeile unverändert} other {# Zeilen unverändert}}',
         identical: 'Die beiden Fassungen sind Zeile für Zeile identisch.',
+        identicalStarts: 'Die verglichenen Anfänge sind identisch.',
+        startsOnly: 'Von diesen langen Dateien wurde nur der Anfang verglichen. Die letzten Zeilen können deshalb als neu oder entfernt erscheinen.',
         truncated: 'Der Vergleich ist lang – gezeigt werden die ersten {count} Zeilen.',
         addedLine: 'hinzugefügt',
         removedLine: 'entfernt',
       },
       uploaded: 'Hochgeladen',
       created: 'Erstellt',
+      pageCreated: 'Angelegt',
+      pageEdited: 'Geändert',
+      filed: 'Abgelegt',
       submitted: 'Eingereicht',
       approved: 'Freigegeben',
       published: 'Veröffentlicht',
-      // Auch eine Zurückweisung hinterlässt einen Meilenstein: Eine
-      // zurückgeschickte Fassung muss nennen, wer sie wann geschickt hat,
-      // sonst ist die Ablehnung in der Geschichte unsichtbar.
       changesRequested: 'Änderungen angefordert',
       rejected: 'Abgelehnt',
       byAt: 'von {name}, {time}',
@@ -1523,12 +1765,19 @@ export const files: typeof en.files = {
       held: 'Die Datei wird noch geprüft. Einreichen können Sie sie, sobald die Prüfung abgeschlossen ist.',
       actionFailed: 'Das hat nicht geklappt. Es hat sich nichts geändert.',
       loadFailed: 'Die Fassungen konnten nicht geladen werden.',
+      inReview: 'Dieser Entwurf ist in Prüfung. Ziehen Sie ihn zuerst zurück, um ihn zu ändern.',
+      openDraft: 'Fassung {number} ist bereits als Entwurf offen. Ziehen Sie ihn zurück oder verwerfen Sie ihn zuerst.',
+    },
+    stale: {
+      message: 'Fassung {current} wurde aktuell, nachdem dieser Entwurf begonnen wurde. Vergleichen Sie beide, bevor er Fassung {current} ersetzt.',
+      accept: 'Trotzdem ersetzen',
+      olderTitleBlock: 'Der Plankopf dieses wiederhergestellten Entwurfs ist älter als der der aktuellen Fassung.',
+      acceptOlder: 'Trotzdem aktuell machen',
     },
   },
   assignment: {
     unassigned: 'Unvergeben',
     assign: 'Zuweisen',
-    // Beside the person who is responsible: „Bearbeiten“ read as editing the file.
     edit: 'Ändern',
     assignToMe: 'Mir zuweisen',
     filterAll: 'Alle',
@@ -1539,35 +1788,22 @@ export const files: typeof en.files = {
     emptyDescription:
       'Ein anderer Filter zeigt Ihnen wieder alle Dateien dieses Ordners.',
     responsible: 'Zuständig',
-    // EIN Wort für eine Geste, an allen drei Stellen: Dateiablage, Berichtskarte
-    // und Posteingang. Vorher hieß derselbe Knopf „Piloti dazu fragen“ und war
-    // ausgerechnet bei Entwürfen ausgegraut — genau den Dokumenten, über die man
-    // sprechen will. Piloti kann jetzt auch eine unveröffentlichte Fassung lesen.
-    // „Besprechen“ allein sagte nicht, MIT WEM: neben „Kolleg:in fragen“ las es
-    // sich wie eine Besprechung im Team. Der Name steht deshalb im Knopf.
-    discuss: 'Mit {productName} besprechen',
     askColleague: 'Kolleg:in fragen',
-    copyLink: 'Link kopieren',
-    linkCopied: 'Link kopiert',
-    alsoAssign: 'Auch zuweisen',
-    send: 'Senden',
     to: 'An',
-    message: 'Nachricht',
-    starterKeyPoints: 'Was sind die Kernaussagen?',
-    starterOib: 'Welche OIB-Stellen gelten hier?',
-    starterKeyPointsNamed: 'Was sind die Kernaussagen in „{name}“?',
-    starterOibNamed: 'Welche OIB-Stellen gelten für „{name}“?',
-    askingAbout: 'Frage zu {name}',
-    askingAboutPrefix: 'Frage zu',
+    about: 'Zu',
+    askingAboutPage: 'Ganze Seite · Seite {page}',
+    askingAboutFrame: 'Ausschnitt · Seite {page}',
+    askingAboutElement: 'Bauteil · {name}',
+    askingAboutPassage: 'Textstelle · „{text}“',
+    frameClear: 'Ohne Ausschnitt fragen',
+    elementClear: 'Ohne Bauteil fragen',
+    passageClear: 'Ohne Textstelle fragen',
     thisFile: 'dieser Datei',
     showFile: 'Datei anzeigen',
     expandFile: 'Größer öffnen',
-    resizeFile: 'Dateiansicht verbreitern',
-    welcomeAbout:
-      'Dieser Chat dreht sich um {name}. Fragen Sie danach — die Antwort zitiert die Unterlage und das Recht.',
     subjectHint:
-      '{productName} sucht in dieser Unterlage. Andere Projektakten und die Büroablage bleiben außen vor.',
-    subjectClear: 'Nicht mehr auf diese Datei beschränken',
+      '{productName} liest diese Unterlage zuerst. Andere Projektakten und die Bürobibliothek bleiben erreichbar.',
+    subjectClear: 'Nicht mehr zu dieser Datei fragen',
     loadingPeople: 'Personen werden geladen…',
     noPeople: 'Noch niemand in diesem Projekt',
     peopleLoadError: 'Personen konnten nicht geladen werden',
@@ -1575,16 +1811,16 @@ export const files: typeof en.files = {
     unassignError: '„{name}“ konnte nicht entfernt werden',
     tryAgain: 'Erneut versuchen',
   },
-  // Anmerkungen: Markierungen an einer Stelle einer Seite, ein Punkt oder ein
-  // Bereich, mit dem, was dort zu tun ist (CONTEXT.md „Anmerkung“).
   annotations: {
     section: 'Anmerkungen',
-    kind: 'Art',
     kinds: {
       hint: 'Hinweis',
       question: 'Rückfrage',
-      defect: 'Mangel',
+      defect: 'Korrektur',
+      change: 'Änderung',
     },
+    issue: 'Anmerkung',
+    measurement: 'Messung',
     cancel: 'Abbrechen',
     earlierRevision: 'auf Fassung {number} gesetzt',
     earlierRevisionUnnumbered: 'auf einer früheren Fassung gesetzt',
@@ -1592,69 +1828,90 @@ export const files: typeof en.files = {
       'Gesetzt, bevor die aktuelle Fassung kam. Die Stelle kann sich verschoben haben, darum ist sie nicht eingezeichnet.',
     loadError: 'Anmerkungen konnten nicht geladen werden.',
     retry: 'Erneut versuchen',
-    // Die Wege in die Prüfansicht aus der Vorschau, und was sie inline zeigt.
-    openReview: 'Prüfansicht öffnen',
-    openReviewHint: 'Vollbild mit Anmerkungen',
-    annotate: 'Anmerken',
-    annotateHint: 'Eine Anmerkung auf die Seite setzen',
-    workOn: 'Anmerken und prüfen',
-    workOnAll: 'Alle {count} ansehen und prüfen',
-    empty: 'Setzen Sie Anmerkungen direkt auf Seiten und Ausschnitte – für sich, mit Kolleg:innen oder mit {productName}.',
-    joinIn: 'Dazukommen',
+    empty: 'Setzen Sie Anmerkungen direkt auf Seiten und Ausschnitte – mit Kolleg:innen oder mit {productName}.',
     peopleHere: '{count, plural, one {{names} ist gerade in diesem Dokument} other {{names} sind gerade in diesem Dokument}}',
     replies: '{count, plural, one {# Antwort} other {# Antworten}}',
-    openInReview: 'In der Prüfansicht öffnen',
+    showOnPage: 'Auf der Seite zeigen',
     loading: 'Anmerkungen werden geladen',
     readerCount: '{count, plural, one {# Anmerkung} other {# Anmerkungen}}',
-    // In Dateien neben dem Namen: was auf dem Dokument noch offen ist, über alle Fassungen.
     listedOpen: '{count, plural, one {# offene Anmerkung} other {# offene Anmerkungen}}',
     listedOpenForYou: '{count, plural, one {# offene Anmerkung} other {# offene Anmerkungen}}, {mine} für Sie',
     listedOpenIn: '{marks} in „{name}“',
-    // Was der Chip selbst sagt, kurz genug für eine Karte; der Tooltip trägt den ganzen Satz.
     listedOpenShort: '{count} offen',
     listedOpenShortForYou: '{count} offen\u00A0· {mine} für Sie',
-    // Pilotis Vorschläge, die niemand übernommen hat: getrennt von „offen“, wie in Offene Punkte und im Protokoll.
     listedProposedShort: '{count, plural, one {# Vorschlag} other {# Vorschläge}}',
   },
-  // Offene Punkte: die offenen Anmerkungen aller Dokumente eines Projekts, für den Jour fixe.
   openPoints: {
-    open: 'Offene Punkte',
+    fromChats: 'Aus Chats',
+    issue: {
+      title: 'Offener Punkt {number}',
+      number: 'Punkt {number}',
+      from: '{name} · {date}',
+      someone: 'Unbekannt',
+      fields: {
+        body: 'Was ist zu klären?',
+        assignee: 'Zuständig',
+        nobody: 'Niemand',
+        you: '{name} (Sie)',
+        dueOn: 'Frist',
+        peopleFailed: 'Die Personen konnten nicht geladen werden.',
+      },
+      status: { open: 'Offen', resolved: 'Erledigt', dismissed: 'Verworfen' },
+      closed: '{status} von {name} am {date}',
+      resolve: 'Erledigt',
+      dismiss: 'Verwerfen',
+      reopen: 'Wieder öffnen',
+      answer: 'Die Antwort dazu',
+      answered: 'Antwort von {productName} vom {date}',
+      noAnswer: 'Zu diesem Punkt ist keine Antwort gespeichert.',
+      answerWithheld: 'Die Antwort stützt sich auf eine Datei, die Sie nicht öffnen dürfen.',
+      openChat: 'Im Chat öffnen',
+      replies: 'Antworten',
+      loading: 'Der Punkt wird geladen',
+      notFound: 'Diesen Punkt gibt es nicht, oder Sie dürfen ihn nicht sehen.',
+      loadFailed: 'Der Punkt konnte nicht geladen werden.',
+      moved: 'Jemand hat den Punkt gerade geändert. Hier steht jetzt der aktuelle Stand.',
+      saveFailed: 'Die Änderung wurde nicht gespeichert.',
+    },
     title: 'Offene Punkte',
     filters: {
       label: 'Filter',
-      // Kein Filter gewählt: jeder offene Punkt. Ein Chip, damit der Zustand „alle“ sichtbar ist und ein Druck dorthin zurückführt.
       all: 'Alle',
-      // Dasselbe Prädikat wie „Für Sie“ in der Prüfansicht und in Dateien (`isForReader`), also dieselben Worte.
       me: 'Für Sie',
       overdue: 'Überfällig',
       soon: 'Bald',
       soonHint: 'Frist heute oder in den nächsten sieben Tagen',
     },
-    openReview: 'Prüfansicht öffnen',
-    openReviewOf: 'Prüfansicht von „{name}“ öffnen',
+    openDocumentOf: '„{name}“ öffnen',
     loading: 'Offene Punkte werden geladen',
     loadError: 'Die offenen Punkte konnten nicht geladen werden.',
     retry: 'Erneut versuchen',
     loadMore: 'Weitere laden',
     loadingMore: 'Weitere werden geladen …',
     loadMoreFailed: 'Weitere konnten nicht geladen werden.',
+    search: {
+      label: 'Offene Punkte nach Text, Dokument oder Zuständigen filtern',
+      placeholder: 'In den offenen Punkten suchen …',
+      clear: 'Suche leeren',
+      results: '{count, plural, one {# Treffer} other {# Treffer}}',
+      noneTitle: 'Kein offener Punkt passt zu „{query}“',
+      noneHint: 'Gesucht wird in Text, Dokument und Zuständigen der geladenen Punkte.',
+    },
     empty: {
       noneTitle: 'Nichts offen',
-      noneBody: 'In den Dokumenten dieses Projekts ist keine Anmerkung offen.',
+      noneBody: 'Auf den Dokumenten ist keine Anmerkung offen, und keine Antwort wartet auf jemanden.',
       filteredTitle: 'Nichts in dieser Auswahl',
       filteredBody: 'Mit diesen Filtern ist nichts offen. Andere Filter zeigen mehr.',
     },
     export: {
-      button: 'Protokoll exportieren',
+      button: 'Offene Punkte exportieren',
       formatLabel: 'Herunterladen als',
       hint: 'Mit den Filtern, die gerade gesetzt sind',
-      failed: 'Das Protokoll konnte nicht exportiert werden.',
-      tooMany: 'Zu viele offene Punkte für ein Protokoll. Bitte mit einem Filter eingrenzen.',
+      failed: 'Die offenen Punkte konnten nicht exportiert werden.',
+      tooMany: 'Zu viele offene Punkte für einen Export. Bitte mit einem Filter eingrenzen.',
       title: 'Offene Punkte – {name}',
       fileName: 'Offene Punkte – {name}',
-      // Im Projekt abgelegt: der Name der Datei, {date} als JJJJ-MM-TT im Kalender des Büros.
       filedName: 'Offene Punkte – {name} – {date}',
-      // Warum „Im Projekt ablegen“ nicht geht: das Protokoll zitiert Dokumente, die nicht alle öffnen dürfen.
       fileRestricted: 'Nicht möglich: Einige Punkte stehen auf Dokumenten, die nicht alle im Projekt öffnen dürfen. Im Projekt abgelegt, wäre ihr Text für alle lesbar.',
       documents: 'Dokumente',
       status: {
@@ -1663,23 +1920,21 @@ export const files: typeof en.files = {
         'all-live': 'Offene Anmerkungen und Vorschläge von {productName}',
       },
       assignee: 'Zuständig: {name}',
+      issue: 'Punkt {number}, aus einem Chat',
+      dueOn: 'Frist: {date}',
       due: {
         overdue: 'Frist überfällig',
         soon: 'Frist heute oder in den nächsten sieben Tagen',
       },
     },
   },
-  // Die Prüfansicht: ein Dokument im Vollbild, die Anmerkungen darauf, die
-  // Gespräche darunter, und wer gerade mit hinschaut.
   review: {
-    open: 'Prüfansicht öffnen',
-    openAll: 'Alle {count} in der Prüfansicht',
-    othersHere: '{count, plural, one {# weitere Person sieht sich das gerade an} other {# weitere Personen sehen sich das gerade an}}',
-    close: 'Prüfansicht schließen',
-    nothingOpen: 'Nichts offen',
-    // Der Knopf zur Liste auf dem Telefon zeigt die offenen; sein Name sagt den ganzen Satz des Chips.
-    listOpen: 'Anmerkungen: {marks}',
+    open: 'Dokument öffnen',
+    openAll: 'Alle {count} im Dokument',
+    close: 'Dokument schließen',
     revision: 'Fassung {number}',
+    nothingOpen: 'Nichts offen',
+    listOpen: 'Anmerkungen: {marks}',
     offline: 'Verbindung unterbrochen',
     toolsLabel: 'Werkzeuge',
     offlineHint: 'Gerade nicht verbunden. Anmerkungen lassen sich weiter setzen; was andere tun, erscheint beim nächsten Laden.',
@@ -1695,17 +1950,22 @@ export const files: typeof en.files = {
       point: 'Anmerken',
       region: 'Bereich anmerken',
       ask: '{productName} fragen',
+      measure: 'Messen',
     },
-    // Unter jedem Werkzeug auf einem Touchscreen: ein Wort, das unter 56px passt.
     toolsShort: {
       select: 'Auswählen',
       point: 'Anmerken',
       region: 'Bereich',
       ask: '{productName}',
       chat: 'Sagen',
+      measure: 'Messen',
+    },
+    palette: {
+      annotate: 'Anmerken',
+      measure: 'Messen',
+      chat: '{productName} fragen',
     },
     toolsIntroFold: 'Beschriftung ausblenden',
-    // Was das Werkzeug in der Hand als Nächstes tut, oben auf der Fläche.
     toolHint: {
       point: 'Klicken Sie auf die Stelle · Esc bricht ab',
       region: 'Ziehen Sie einen Rahmen um das Detail · Esc bricht ab',
@@ -1717,29 +1977,62 @@ export const files: typeof en.files = {
       ask: 'Ziehen Sie mit einem Finger einen Rahmen um das Detail, zu dem Sie {productName} fragen',
     },
     popout: 'In neuem Fenster öffnen',
-    copyReviewLink: 'Link zur Prüfansicht kopieren',
-    // Kolleginnen in einer Anmerkung oder ihrem Verlauf mit „@“ erwähnen, wie im Chat.
-    // Erwähnen kann man nur, wer das Dokument öffnen kann. Wen der Server nicht behielt, nennt der
-    // Verlauf ohne Grund: es kann der Ordner sein, aber auch eine ausgeschaltete Zusammenarbeit.
+    copyReviewLink: 'Link zum Dokument kopieren',
+    photos: {
+      add: 'Foto hinzufügen',
+      addHint: 'Foto hinzufügen. Sie können eines auch hier einfügen oder hierher ziehen.',
+      take: 'Foto aufnehmen',
+      retry: 'Erneut versuchen',
+      needsText: 'Schreiben Sie noch dazu, worum es geht.',
+      remove: 'Foto entfernen',
+      open: 'Foto {position} von {count} öffnen',
+      uploading: 'Wird hochgeladen …',
+      wait: 'Warten Sie, bis die Fotos hochgeladen sind.',
+      viewerTitle: 'Foto {position} von {count}',
+      viewerDescription: 'Sichtbar für alle, die diese Anmerkung sehen.',
+      previous: 'Vorheriges',
+      next: 'Nächstes',
+      close: 'Foto schließen',
+      problems: {
+        empty: 'Die Datei ist leer.',
+        'too-large': 'Das Foto ist auch verkleinert größer als {maxMb} MB.',
+        heic: 'Dieser Browser kann HEIC-Fotos nicht umwandeln. Exportieren Sie das Foto als JPEG und fügen Sie es erneut hinzu.',
+        'not-an-image': 'Hier lassen sich nur Fotos anhängen: JPEG, PNG, WebP oder HEIC.',
+        'thumbnail-unusable': 'Das Foto konnte nicht hinzugefügt werden. Versuchen Sie es erneut.',
+        malware: 'Das Foto wurde abgelehnt: Der Virenscan hat etwas darin gefunden.',
+        unscanned: 'Das Foto konnte gerade nicht auf Viren geprüft werden. Versuchen Sie es gleich noch einmal.',
+        'too-many-drafts': 'Sie haben {max} nicht gesendete Fotos an diesem Dokument. Senden oder entfernen Sie zuerst einige.',
+        'not-your-draft': 'Ein Foto war nicht mehr sendebereit. Entfernen Sie es und fügen Sie es erneut hinzu.',
+        'too-many': 'Eine Nachricht enthält höchstens {max} Fotos.',
+        failed: 'Das Foto konnte nicht hochgeladen werden. Versuchen Sie es erneut oder entfernen Sie es.',
+      },
+    },
     mentions: {
       othersHeading: 'Können das Dokument öffnen',
+      office: 'Büro',
+      external: 'Extern',
+      agentHere: 'antwortet hier',
+      becomesAssignee: 'wird zuständig',
+      viaLink: 'per Link',
+      externalNote: 'Eine externe Person, die Sie erwähnen, sieht die Anmerkung. Sie bestätigen vorher.',
+      share: {
+        title: 'Diese Anmerkung {names} zeigen?',
+        body: 'Sie haben jemanden außerhalb des Büros erwähnt. Diese Person sieht die Anmerkung und ihre Antworten.',
+        confirm: 'Zeigen und anlegen',
+      },
       noResultsHint: 'Erwähnen können Sie alle, die dieses Dokument öffnen können.',
       untoldOne: '{name} wurde nicht benachrichtigt.',
       untoldMany: '{names} wurden nicht benachrichtigt.',
       tooMany: 'Erwähnen Sie höchstens {max} Personen auf einmal.',
       peopleFailed: 'Die Personen konnten nicht geladen werden. Tippen Sie „@“ noch einmal.',
     },
-    // Piloti in der Prüfansicht: ein Ausschnitt, nach dem gefragt wird, die Antwort daneben, und Piloti im Verlauf.
     piloti: {
-      conversationTitle: '{name} · Prüfansicht',
       ask: '{productName} fragen',
-      mention: '{productName} erwähnen',
       mentionHint: '{productName} antwortet in diesem Verlauf',
       replying: '{productName} antwortet …',
       replyFailed: '{productName} konnte nicht antworten.',
       replyingFor: '{productName} antwortet … · für {name}',
       workQueued: '{productName} ist dran · für {name}',
-      // Warum ein geweckter Piloti nicht geantwortet hat, nach der Klasse des Grundes (`wakeEndReasonKind`).
       workFailed: {
         budget: '{productName} konnte nicht antworten: Das Nutzungsbudget ist aufgebraucht. Wer die Organisation verwaltet, kann es erhöhen.',
         busy: '{productName} ist nicht rechtzeitig dazu gekommen. Fragen Sie später noch einmal.',
@@ -1768,10 +2061,8 @@ export const files: typeof en.files = {
         question: 'Zu diesem Ausschnitt eine präzise Rückfrage an die Fachplanung formulieren.',
       },
       busy: '{productName} antwortet noch auf die vorige Frage.',
-      // Während Piloti arbeitet, geht, was die Person ergänzt, in die laufende
-      // Antwort statt als neue Frage: Piloti liest es vor dem nächsten Schritt.
       busySteer: '{productName} arbeitet noch: Ihre Frage geht als Ergänzung in die laufende Antwort.',
-      steerPlaceholder: '{productName} lenken …',
+      steerPlaceholder: 'Noch etwas ergänzen …',
       steerSend: 'Ergänzen',
       steerNotes: 'Ihre Ergänzungen',
       steerWaiting: 'wird berücksichtigt',
@@ -1791,12 +2082,10 @@ export const files: typeof en.files = {
       reviewFound: '{count, plural, one {{productName} hat # Punkt gefunden} other {{productName} hat # Punkte gefunden}}',
       busyTooltip: '{productName} beantwortet gerade Ihre Frage',
       reviewFailed: 'Prüfung fehlgeschlagen',
-      // „Was behoben ist“: Piloti antwortet im Verlauf jeder Anmerkung, nicht in einer Liste.
       checkingFixed: '{productName} prüft, was behoben ist …',
       checkFixedDone: '{productName} hat in den Verläufen geantwortet',
       openConversation: 'Chat',
       declined: '{productName} hat das nicht übernommen. Den Grund lesen Sie oben.',
-      handedOff: '{productName} recherchiert das ausführlich. Das Ergebnis kommt im Chat.',
       stopped: 'Diese Antwort wurde angehalten.',
       empty: '{productName} hat am Dokument gearbeitet statt in Worten zu antworten.',
       degradedRegion: '{productName} konnte den markierten Ausschnitt nicht sehen und hat zum ganzen Dokument geantwortet.',
@@ -1813,7 +2102,6 @@ export const files: typeof en.files = {
     onPage: '{name} · Seite {page}',
     peerPoint: 'setzt eine Anmerkung',
     peerRegion: 'markiert einen Bereich',
-    // Piloti nennt auf dem Dokument, für wen es schreibt (ADR-0105; EU AI Act Art. 50).
     attribution: {
       agentFor: '{productName} · für {name}',
       proposalFor: 'Vorschlag von {productName} · für {name}',
@@ -1826,18 +2114,711 @@ export const files: typeof en.files = {
       wokenTitleNameless: 'Geweckt in Anmerkung {number}',
     },
     pinLabel: 'Anmerkung {number}: {kind}',
+    pinLabelIssue: 'Anmerkung {number}',
     pinState: {
       proposed: 'Vorschlag',
       resolved: 'erledigt',
       dismissed: 'verworfen',
-      // Eine offene Anmerkung einer früheren Fassung, hohl gezeichnet, wo sie auf jener stand.
       ghost: 'aus Fassung {number}',
       ghostUnnumbered: 'aus einer früheren Fassung',
-      // Der Verlauf hat Neues, das die lesende Person noch nicht geöffnet hat (der Punkt am Pin).
       unread: 'ungelesen',
+      forYou: 'wartet auf Sie',
     },
     pinOpenBy: 'offen bei {names}',
+    key: {
+      open: 'Legende',
+      title: 'Legende',
+      people: 'Personen in diesem Planlauf',
+      colour: 'Jede Person behält überall ihre Farbe.',
+      marks: 'Markierungen',
+      mark: {
+        forYou: 'Bei Ihnen',
+        others: 'Bei jemand anderem',
+        found: 'Von {product} gefunden',
+        decided: 'Entschieden oder zur Kenntnis genommen',
+        outside: 'Außerhalb des Filters',
+        stack: 'Mehrere Punkte nah beieinander',
+        closed: 'Erledigt (ältere Fassungen)',
+        look: 'Bitte ansehen',
+        previous: 'Vorige Fassung, beim Vergleichen',
+      },
+      does: { reviews: 'prüft', drafts: 'zeichnet', responds: 'nimmt Stellung', follows: 'liest mit' },
+      you: ' · Sie',
+      agent: 'Agent des Büros',
+      how: 'So funktioniert ein Planlauf',
+      again: 'Wieder öffnen mit',
+    },
+    how: {
+      title: 'So funktioniert ein Planlauf',
+      lead: 'Ein Planlauf holt alle, die an diesem Blatt arbeiten, auf das Blatt selbst.',
+      balls: {
+        title: 'Eine Liste, nach wem der Ball liegt',
+        body: 'Jeder Punkt wartet auf eine Person. Die Liste zeigt zuerst, was bei Ihnen liegt, dann jede Person der Reihe nach. Eine Stellungnahme, die jemand zu einer Fassung schuldet, zählt auch zu ihr.',
+      },
+      pins: {
+        title: 'Pins',
+        body: 'Ein Pin hat die Farbe dessen, der ihn gesetzt hat, und jede Person behält ihre Farbe überall. Gefüllt liegt bei Ihnen, umrandet bei jemand anderem. Gestrichelt ist, was {product} gefunden hat und eine Person entscheidet.',
+      },
+      done: {
+        title: 'Eingearbeitet, dann bestätigt',
+        body: 'Wer eine Korrektur einarbeitet, meldet sie als eingearbeitet und schickt sie zurück. Wer sie angemerkt hat, bestätigt oder gibt sie zurück.',
+      },
+      changes: {
+        title: 'Änderungen einer neuen Fassung',
+        body: 'Was eine neue Fassung geändert hat, ohne dass jemand darum gebeten hat, wird ebenfalls ein Punkt, und jede Person nimmt ihn zur Kenntnis. Eine Änderung an einer Höhenkote, einem Maß oder einer Brandschutzklasse wird einzeln zur Kenntnis genommen.',
+      },
+      guests: {
+        title: 'Personen außerhalb des Büros',
+        body: 'Sie kommen über einen Link nur zu diesem Blatt und sehen, was mit ihnen geteilt ist. Was nur fürs Büro ist, bleibt im Büro, auch im Jour fixe und im Protokoll.',
+      },
+    },
+    balls: {
+      you: 'Bei Ihnen · {count}',
+      person: 'Bei {name} · {count}',
+      unassigned: 'Nicht zugewiesen · {count}',
+      office: 'Beim Büro · {count}',
+      closed: 'Erledigt · {count}',
+      also: 'Auch in diesem Planlauf · {names}',
+      alsoCount: 'Auch in diesem Planlauf · {count}',
+      more: '{count} weitere',
+      overdueSince: 'überfällig seit {day}',
+      note: 'Zur Kenntnis · {count}',
+      personRole: 'Bei {name} · {role} · {count}',
+      personToNote: 'Bei {name} · {count} · {notes} zur Kenntnis',
+      does: { drafts: 'zeichnet', follows: 'liest mit' },
+      closedSince: 'Erledigt seit {day} · {count}',
+      noteAll: 'Alle {count} zur Kenntnis',
+      needsALook: '{count} bitte ansehen',
+      notInBulk: ' · nicht gesammelt zur Kenntnis genommen',
+      noteAllAsk: 'Alle {count} Änderungen zur Kenntnis nehmen?',
+      noteAllBody: '{count} werden zur Kenntnis genommen.',
+      noteAllGuarded: '{count, plural, one {# Änderung an einer Höhenkote, einem Maß oder einer Brandschutzklasse bitte einzeln ansehen.} other {# Änderungen an Höhenkoten, Maßen oder Brandschutzklassen bitte einzeln ansehen.}}',
+      noteSome: '{count} zur Kenntnis nehmen',
+      cancel: 'Abbrechen',
+      noteFailed: 'Die Änderungen konnten nicht zur Kenntnis genommen werden. Bitte erneut versuchen.',
+    },
+    changeItem: {
+      valueIn: '{area}: {after}, war {before}',
+      value: '{after}, war {before}',
+      addedIn: '{area}: {after} neu',
+      added: '{after} neu',
+      removedIn: '{area}: {before} entfernt',
+      removed: '{before} entfernt',
+      movedIn: '{area}: um {distance} verschoben',
+      moved: 'um {distance} verschoben',
+      linesIn: '{area}: {lines}',
+      lines: '{lines}',
+      someIn: '{area}: geändert',
+      some: 'geändert',
+      basis: 'Fassung {older} über diese gelegt, Seite {page}',
+      basisPlain: 'Vorige Fassung über diese gelegt, Seite {page}',
+    },
+    revisionChanges: {
+      header: '{changes, plural, one {# Änderung} other {# Änderungen}} seit Fassung {older}',
+      headerToNote: '{changes, plural, one {# Änderung} other {# Änderungen}} seit Fassung {older} · {toNote} zur Kenntnis',
+      headerPlain: '{changes, plural, one {# Änderung} other {# Änderungen}} seit der vorigen Fassung',
+      headerPending: 'Wird mit Fassung {older} verglichen …',
+      headerPendingPlain: 'Wird mit der vorigen Fassung verglichen …',
+      failedHeader: 'Vergleich mit Fassung {older} nicht möglich',
+      failedHeaderPlain: 'Vergleich mit der vorigen Fassung nicht möglich',
+      lens: 'Nur zeigen, was diese Fassung berührt',
+      segment: 'Angezeigte Fassung',
+      revision: 'Fassung {number}',
+      holdToPeek: 'Halten zum Vergleichen',
+      swipe: 'Mit Wischen vergleichen',
+      showing: 'Zeigt Fassung {number}',
+      differences: '{count, plural, one {# Unterschied} other {# Unterschiede}} · Strichstärken und Farben nicht verglichen',
+      differencesExplain: 'Wie die beiden Fassungen verglichen wurden',
+      tip: {
+        alignedOnAxes: 'Ausgerichtet an Achsen {numbers} und {letters}.',
+        alignedOnAxesOne: 'Ausgerichtet an Achsen {axes}.',
+        alignedOnLabels: '{count, plural, one {Ausgerichtet an # Beschriftung, die auf beiden steht.} other {Ausgerichtet an # Beschriftungen, die auf beiden stehen.}}',
+        alignedByPoints: 'Ausgerichtet an zwei Achspunkten, gewählt von {name}.',
+        alignedByPointsPlain: 'Ausgerichtet an zwei gewählten Achspunkten.',
+        deviation: 'Max. Abweichung {mm} mm auf dem Papier.',
+        detectsCm: 'Erkennt Verschiebungen ab {value} cm.',
+        detectsM: 'Erkennt Verschiebungen ab {value} m.',
+        detectsPaper: 'Erkennt Verschiebungen ab {value} mm auf dem Papier.',
+        titleBlockExcluded: 'Schriftfeld ausgenommen.',
+        notCompared: 'Strichstärken, Farben und Bilder werden nicht verglichen.',
+        leftOut: '{count, plural, one {# weiterer Unterschied ist gezählt, nicht aufgelistet.} other {# weitere Unterschiede sind gezählt, nicht aufgelistet.}}',
+      },
+      alsoWaiting: 'Auch bei Ihnen · {count}',
+      card: {
+        kind: 'Änderung · Fassung {number}',
+        kindPlain: 'Änderung',
+        provenance: 'In Fassung {number}, hochgeladen von {name} · {day}',
+        provenanceNoName: 'In Fassung {number} · {day}',
+        unasked: 'Keine Anmerkung hat danach gefragt. Die gestrichelte Linie ist Fassung {older}.',
+        unaskedPlain: 'Keine Anmerkung hat danach gefragt.',
+        guardLook: 'Eine Änderung an {guard}: bitte ansehen, dann zur Kenntnis nehmen.',
+        guard: { level: 'einer Höhenkote', dimension: 'einem Maß', fire_rating: 'einer Brandschutzklasse' },
+        noteFailed: 'Konnte nicht zur Kenntnis genommen werden. Bitte erneut versuchen.',
+      },
+      carried: {
+        doneChangedHere: 'eingearbeitet · hier geändert',
+        changedHere: 'hier geändert',
+        doneNoChange: 'eingearbeitet · hier nichts geändert',
+        noChangeHere: 'hier nichts geändert',
+        drawnElsewhere: 'anderswo gezeichnet, Pin mitgewandert',
+        notFound: 'nicht gefunden',
+        notChecked: 'eingearbeitet von {name} · nicht geprüft',
+        placeAgain: 'Neu platzieren',
+      },
+      failed: {
+        reasons: {
+          not_a_drawing: 'Eine der beiden Fassungen ist keine PDF-Zeichnung, es gibt keine Linien zu vergleichen.',
+          older_missing: 'Die vorige Fassung ist nicht mehr gespeichert, es gibt nichts, worauf diese gelegt werden kann.',
+          page_missing: 'Eine Seite gibt es nur in einer der beiden Fassungen.',
+          scanned: 'Fassung {revision} ist ein Scan, {product} kann ihre Linien nicht lesen.',
+          few_lines: 'Fassung {revision} hat zu wenige Linien zum Vergleichen.',
+          axes_unread: 'Die Achsbeschriftungen in Fassung {revision} sind nicht als Text gedruckt, {product} kann sie nicht lesen.',
+          page_size: 'Rahmen und Schriftfeld sind anders beschnitten und skaliert.',
+          few_shared: 'Zu wenige Beschriftungen stehen auf beiden Fassungen genau einmal, um sie übereinanderzulegen.',
+          too_different: '{count} % des Blatts sind geändert: zu viel, um eine Änderung von einer neuen Zeichnung zu unterscheiden.',
+          points_apart: 'Die beiden Punkte liegen zu nah beieinander. Bitte zwei weit auseinanderliegende Achsschnittpunkte wählen.',
+          unreadable: 'Diese Seite ließ sich in einer der beiden Fassungen nicht lesen.',
+          too_heavy: 'Diese Seite enthält zu viel, um sie rechtzeitig zu vergleichen.',
+          interrupted: 'Der Vergleich ist abgebrochen, bevor alles verglichen war.',
+        },
+        align: 'An zwei Achspunkten ausrichten',
+        explain: 'In beiden Fassungen dieselben zwei Achsschnittpunkte wählen. Bis dahin wird keine Änderung aufgelistet und kein Pin gesetzt.',
+        aligned: 'ausgerichtet · max. Abweichung {mm} mm auf dem Papier',
+        pending: 'Wird an den zwei Punkten ausgerichtet …',
+        pinsNotPlaced: 'Pins in Fassung {number} nicht gesetzt',
+      },
+      align: {
+        title: 'An zwei Achspunkten ausrichten',
+        step: 'In jeder Fassung dieselben zwei Achsschnittpunkte in derselben Reihenfolge anklicken.',
+        picked: '{count} von 2 Punkten',
+        point: 'Punkt {n}',
+        again: 'Neu wählen',
+        submit: 'Ausrichten',
+        cancel: 'Abbrechen',
+        failed: 'Ausrichten nicht möglich. Bitte erneut versuchen.',
+        loadFailed: 'Diese Fassung konnte nicht angezeigt werden.',
+      },
+      bulk: {
+        groupBy: 'Änderungen gruppieren',
+        byArea: 'nach Bereich',
+        byKind: 'nach Art',
+        group: '{label} · {count}',
+        elsewhere: 'Anderswo auf dem Blatt',
+        kinds: {
+          fire_rating: 'Brandschutzklassen',
+          level: 'Höhenkoten',
+          dimension: 'Maße',
+          value: 'Beschriftungen und Werte',
+          moved: 'Verschoben',
+          drawing: 'Linien',
+        },
+        noteGroup: 'Alle {count} zur Kenntnis',
+        ask: 'Alle {count} Änderungen in {label} zur Kenntnis nehmen?',
+        guarded: {
+          fire_rating: '{count, plural, one {# Änderung an einer Brandschutzklasse bitte ansehen.} other {# Änderungen an Brandschutzklassen bitte ansehen.}}',
+          level: '{count, plural, one {# Änderung an einer Höhenkote bitte ansehen.} other {# Änderungen an Höhenkoten bitte ansehen.}}',
+          dimension: '{count, plural, one {# Änderung an einem Maß bitte ansehen.} other {# Änderungen an Maßen bitte ansehen.}}',
+        },
+        recorded: 'Als eine gesammelte Kenntnisnahme vermerkt: „{count} in {label} zur Kenntnis genommen · {day}“.',
+        recordedAll: 'Als eine gesammelte Kenntnisnahme vermerkt: „{count} zur Kenntnis genommen · {day}“.',
+      },
+    },
+    head: {
+      title: 'Planlauf · Fassung {number}',
+      titlePlain: 'Planlauf',
+      until: 'bis {day}',
+      open: '{count} offen',
+      openUntil: '{count} offen · bis {day}',
+      closedOn: 'geschlossen {day}',
+      none: 'Noch kein Planlauf',
+      noneHint: 'Mit C oder Anmerken etwas markieren.',
+      noneStart: 'Einen Planlauf starten, um andere dazuzuholen.',
+      since: 'Seit {day}: {parts}',
+      replies: '{count, plural, one {# Antwort} other {# Antworten}}',
+      responses: '{count, plural, one {# Stellungnahme} other {# Stellungnahmen}}',
+      suggestions: '{count, plural, one {# Vorschlag} other {# Vorschläge}}',
+      items: '{count, plural, one {# neuer Punkt} other {# neue Punkte}}',
+    },
+    fromRevision: 'aus Revision {number}',
+    revisions: {
+      chip: 'Fassung {number}',
+      title: 'Fassungen',
+      issued: 'Stand {day}',
+      uploaded: 'hochgeladen {day}',
+      code: 'Plankopf: {code}',
+      uploadedBy: 'hochgeladen von {name}',
+      uploadedAtBy: 'hochgeladen {day} von {name}',
+      reviewUntil: 'Planlauf bis {day}',
+      reviewOpen: 'Planlauf offen',
+      reviewClosed: 'Planlauf geschlossen {day}',
+      noReview: 'kein Planlauf',
+      changes: '{count, plural, one {# Änderung} other {# Änderungen}}',
+      correctionsDone: '{count, plural, one {# Korrektur eingearbeitet} other {# Korrekturen eingearbeitet}}',
+      firstIssue: 'Erste Ausgabe',
+      compare: 'Änderungen seit Fassung {number} zeigen',
+      upload: 'Neue Fassung hochladen',
+      loading: 'Fassungen werden gelesen …',
+      failed: 'Die Fassungen konnten nicht gelesen werden.',
+      older: {
+        viewingIssued: 'Sie sehen Fassung {number}, Stand {day}. Aktuell ist Fassung {current}.',
+        viewingUploaded: 'Sie sehen Fassung {number}, hochgeladen {day}. Aktuell ist Fassung {current}.',
+        back: 'Zu Fassung {number}',
+        annotateOnlyCurrent: 'Anmerken nur auf der aktuellen Fassung',
+        closedIn: 'Nr. {number} · erledigt in Fassung {revision}',
+        dismissedIn: 'Nr. {number} · verworfen in Fassung {revision}',
+        failed: 'Fassung {number} konnte nicht geöffnet werden.',
+        openRow: 'Nr. {number} · offen',
+        openGroup: 'Offen · {count}',
+        alsoInReview: 'Auch in diesem Planlauf',
+        noReview: 'Kein Planlauf zu Fassung {number}',
+        reviewed: 'hat geprüft',
+        followed: 'hat mitgelesen',
+        noResponse: 'keine Stellungnahme',
+        response: '{response} · {day}',
+      },
+      warning: {
+        body: 'Der Plankopf dieser Datei zeigt {file}: älter als Fassung {number} ({current}).',
+        bodyNoNumber: 'Der Plankopf dieser Datei zeigt {file}: älter als die aktuelle Fassung ({current}).',
+        issued: 'Stand {day}',
+        anyway: 'Trotzdem hochladen',
+        cancel: 'Abbrechen',
+      },
+      receipt: {
+        uploaded: 'Fassung {number} hochgeladen · {day}.',
+        runsUntil: 'Planlauf bis {day}.',
+        draftGoesStale: 'Der offene Entwurf (Fassung {draft}) beruht jetzt auf einer älteren Fassung.',
+        uploading: 'Die neue Fassung wird hochgeladen …',
+        unchanged: 'Diese Datei ist Fassung {number}, wie sie ist. Nichts wurde hochgeladen.',
+        failed: 'Die Fassung konnte nicht hochgeladen werden. Bitte erneut versuchen.',
+      },
+    },
+    visibility: {
+      officeOnly: 'Nur Büro',
+      visibleTo: 'Sichtbar für: {names}',
+      hint: 'Das Büro sieht es immer. Wer noch:',
+    },
+    composer: {
+      body: 'Worum es geht · @ für Personen',
+      bodyAlone: 'Worum es geht',
+      add: 'Setzen',
+    },
+    stack: 'Hier {count} Anmerkungen: {numbers}',
+    pinTip: {
+      raisedBy: 'Eingebracht von {name}',
+      raisedByYou: 'Eingebracht von Ihnen',
+      with: 'bei {name}',
+      withYou: 'bei Ihnen',
+    },
+    ball: {
+      you: 'Sie',
+      to: 'an',
+      office: 'das Büro',
+      nobody: 'Nicht zugewiesen',
+      ask: { fix: 'einarbeiten', answer: 'beantworten', decide: 'entscheiden', send: 'senden', confirm: 'bestätigen', note: 'zur Kenntnis nehmen' },
+    },
+    ballActions: {
+      markDone: 'Eingearbeitet',
+      noChange: 'Nichts zu ändern',
+      sendTo: 'An {name} senden',
+      undoDone: 'Noch nicht eingearbeitet',
+      confirm: 'Bestätigen',
+      sendBack: 'Zurückgeben',
+      split: 'Rest abspalten',
+      restOf: 'Rest von Nr. {number}',
+      noted: 'Zur Kenntnis genommen',
+      annotate: 'Anmerken',
+    },
+    menu: {
+      annotateHere: 'Hier anmerken',
+      measureFrom: 'Von hier messen',
+      ask: 'Fragen',
+      addToMeasurements: 'Zu den Messungen',
+      countAlike: 'Alle gleichen zählen',
+      copySpot: 'Link zu dieser Stelle kopieren',
+      file: 'Datei',
+      open: 'Öffnen',
+      nextStep: 'Nächster Schritt: {step}',
+      step: { note: 'Zur Kenntnis genommen', accept: 'Übernehmen', confirm: 'Bestätigen', send: 'Senden', done: 'Eingearbeitet', resolve: 'Erledigen' },
+      assignee: 'Zuständig',
+      nobody: 'Niemand',
+      due: 'Frist',
+      today: 'Heute',
+      tomorrow: 'Morgen',
+      nextWeek: 'In einer Woche',
+      noDue: 'Keine Frist',
+      visibleTo: 'Sichtbar für',
+      delegate: 'An {productName} delegieren',
+    },
+    start: {
+      title: 'Planlauf starten',
+      editTitle: 'Planlauf',
+      open: 'Planlauf starten',
+      invite: 'Einladen',
+      search: 'Name oder E-Mail-Adresse',
+      you: 'Sie',
+      viaLink: 'per Link · nur dieses Blatt',
+      roleOf: 'Was {name} macht',
+      remove: '{name} entfernen',
+      due: 'Frist',
+      note: 'Notiz an alle',
+      cancel: 'Abbrechen',
+      submit: 'Planlauf starten',
+      save: 'Speichern',
+      closeRound: 'Planlauf schließen',
+      failed: 'Der Planlauf konnte nicht gespeichert werden. Bitte erneut versuchen.',
+    },
+    guest: {
+      access: 'Gastzugang · {name}',
+      accessWithLabel: 'Gastzugang · {name}, {label}',
+      opening: 'Planlauf wird geöffnet…',
+      unreadTitle: 'Der Planlauf ließ sich gerade nicht öffnen',
+      closedTitle: 'Dieser Link öffnet keinen Planlauf',
+      closedBody: 'Vielleicht ist er abgelaufen oder wurde zurückgezogen. Bitten Sie, wer ihn Ihnen geschickt hat, um einen neuen.',
+      fixedIn: 'Behoben in',
+      fixedInHint: 'Behoben in, z. B. M-102, ausgegeben 9. Dez.',
+    },
+    guestInvite: {
+      title: 'Jemand außerhalb des Büros',
+      name: 'Name',
+      email: 'E-Mail-Adresse (optional)',
+      company: 'Firma oder Gewerk',
+      role: 'Was die Person tut',
+      roles: { responds: 'gibt Stellungnahme', follows: 'verfolgt' },
+      submit: 'Link erstellen',
+      failed: 'Der Link konnte nicht erstellt werden. Bitte erneut versuchen.',
+      linkFor: 'Link für {name}',
+      linkHint: 'Nur jetzt sichtbar. Schicken Sie ihn {name} selbst: Er öffnet nur dieses Blatt, bis {day}.',
+      copy: 'Link kopieren',
+      copied: 'Kopiert',
+      done: 'Fertig',
+    },
+    guestLinks: {
+      title: 'Gast-Links · {count}',
+      active: 'bis {day}',
+      expired: 'abgelaufen {day}',
+      revoked: 'zurückgezogen {day}',
+      lastOpened: 'zuletzt geöffnet {day}',
+      notOpened: 'noch nicht geöffnet',
+      revoke: 'Link für {name} zurückziehen',
+      revokeFailed: 'Der Link konnte nicht zurückgezogen werden. Bitte erneut versuchen.',
+      loadFailed: 'Die Gast-Links konnten nicht geladen werden.',
+      retry: 'Erneut versuchen',
+    },
+    foot: {
+      startMeeting: 'Jour fixe starten',
+      createMinutes: 'Protokoll erstellen',
+      openMinutes: 'Protokoll vom {day} öffnen',
+      sendDone: '{count} eingearbeitet an {name} senden',
+      sendFailed: 'Senden fehlgeschlagen. Bitte erneut versuchen.',
+    },
+    response: {
+      owed: 'Stellungnahme zu Fassung {number}',
+      owedMeta: 'bis {day} · noch nicht abgegeben',
+      owedMetaNoDue: 'noch nicht abgegeben',
+      owedFolded: 'Stellungnahme zu Fassung {number} · bis {day}',
+      owedFoldedNoDue: 'Stellungnahme zu Fassung {number}',
+      yours: 'Ihre Stellungnahme zu Fassung {number}',
+      yoursDue: 'Ihre Stellungnahme zu Fassung {number} · bis {day}',
+      given: 'Stellungnahme: {response} · {day}',
+      words: { no_comments: 'keine Anmerkungen', comments_proceed: 'mit Anmerkungen', comments_revise: 'überarbeiten und neu einreichen' },
+      choices: { no_comments: 'Keine Anmerkungen', comments_proceed: 'Mit Anmerkungen', comments_revise: 'Überarbeiten und neu einreichen' },
+      note: 'Ergänzung (optional)',
+      submit: 'Stellungnahme abgeben',
+      failed: 'Die Stellungnahme konnte nicht abgegeben werden. Bitte erneut versuchen.',
+    },
+    row: {
+      kindFrom: '{kind} von {name}',
+      due: 'bis {day}',
+      revision: 'Fassung {number}',
+      suggestion: 'Vorschlag',
+      closed: 'Nr. {number} · {ended}',
+      answeredBy: 'beantwortet von {name}',
+      closedBy: 'geschlossen von {name}',
+      dismissedBy: 'verworfen von {name}',
+      done: 'eingearbeitet · hier geändert',
+      doneNoChange: 'eingearbeitet · hier nichts geändert',
+      doneConfirms: 'eingearbeitet · hier geändert · {name} bestätigt',
+      fixFrom: '{name}: eingearbeitet · bestätigen',
+      fixedIn: '{name}: in {where} · bestätigen',
+      change: 'Änderung · Fassung {number} · zur Kenntnis nehmen',
+      changeNoted: 'Änderung · Fassung {number} · zur Kenntnis genommen',
+      changeGuard: 'Änderung · {guard} · ansehen, dann zur Kenntnis',
+      changeNotedBy: 'Änderung · {what} · zur Kenntnis von',
+      noteIt: 'zur Kenntnis nehmen',
+      aGuard: '{guard}',
+      guards: { level: 'Höhenkote', dimension: 'Maß', fire_rating: 'Brandschutzklasse' },
+      remind: 'Erinnern',
+      reminded: '{name} erinnert',
+      remindFailed: 'Erinnern fehlgeschlagen. Bitte erneut versuchen.',
+    },
     draftCard: 'Neue Anmerkung',
+    annotateHelp: {
+      title: 'So setzen Sie Anmerkungen',
+      pin: { name: 'Punkt', pointer: 'Auf die Stelle klicken.', touch: 'Auf die Stelle tippen.' },
+      frame: { name: 'Bereich', pointer: 'Einen Rahmen um das Detail ziehen.', touch: 'Mit einem Finger einen Rahmen um das Detail ziehen.' },
+      after: 'Danach schreiben Sie Ihre Anmerkung in die Karte, die sich daneben öffnet.',
+      keys: { cancel: { key: 'Esc', does: 'abbrechen' } },
+    },
+    measure: {
+      label: 'Messen',
+      modesLabel: 'Was messen',
+      modes: { drawn: 'Strecke · Fläche', room: 'Raum' },
+      modeHelp: {
+        drawn: 'Punkte der Reihe nach anklicken; Enter oder Doppelklick beendet die Strecke, ein Klick auf den ersten Punkt schließt die Fläche, Ziehen misst ein Rechteck',
+        room: 'Ein Klick in einen Raum ergibt seine Fläche, Türöffnungen werden geschlossen',
+      },
+      hint: {
+        drawn: {
+          start: 'Klicken Sie auf den ersten Punkt, oder ziehen Sie ein Rechteck auf',
+          next: 'Nächsten Punkt anklicken; Enter oder Doppelklick beendet die Strecke',
+          close: 'Weiter anklicken; Enter oder Doppelklick beendet die Strecke, der erste Punkt schließt die Fläche',
+        },
+        room: { start: 'Klicken Sie in den Raum, dessen Fläche Sie brauchen', next: 'Raum wird gesucht' },
+        escape: 'Esc bricht ab',
+      },
+      hintTouch: {
+        drawn: {
+          start: 'Tippen Sie auf den ersten Punkt',
+          next: 'Nächsten Punkt antippen; „Fertig“ beendet die Strecke',
+          close: 'Weiter antippen; „Fertig“ beendet die Strecke, „Fläche schließen“ ergibt die Fläche',
+        },
+        room: { start: 'Tippen Sie in den Raum, dessen Fläche Sie brauchen', next: 'Raum wird gesucht' },
+        zoom: 'Zum genauen Messen mit zwei Fingern hineinzoomen',
+      },
+      closeArea: 'Fläche schließen',
+      snapped: { vertex: 'Ecke · {key} setzt frei', edge: 'auf Linie · {key} setzt frei' },
+      noScale:
+        'Für diese Seite ist kein Maßstab bekannt. Legen Sie ihn mit einer bekannten Strecke fest, dann können Sie Räume messen.',
+      sheetOnly: 'Ohne Maßstab: gemessen wird auf dem Blatt, in Millimetern',
+      help: {
+        title: 'So messen Sie',
+        line: { name: 'Strecke', pointer: 'Punkte nacheinander anklicken. Doppelklick oder Enter beendet.', touch: 'Punkte nacheinander antippen. „Fertig“ beendet.' },
+        area: { name: 'Fläche', pointer: 'Zum Schluss wieder auf den ersten Punkt klicken.', touch: '„Fläche schließen“ oder wieder den ersten Punkt antippen.' },
+        rectangle: { name: 'Rechteck', pointer: 'Klicken und ziehen.', touch: 'Klicken und ziehen.' },
+        sheet: 'Diese Seite hat keinen Maßstab: gemessen wird auf dem Blatt, in mm. Unter „Maßstab prüfen“ legen Sie ihn an einer bekannten Strecke fest.',
+        keys: {
+          free: { does: 'gedrückt halten: Punkt frei setzen, ohne Einrasten' },
+          undo: { key: '⌫', does: 'letzten Punkt zurücknehmen' },
+          cancel: { key: 'Esc', does: 'Messung verwerfen' },
+        },
+      },
+      onSheet: '{value} auf dem Blatt',
+      exit: 'Messen beenden',
+      finish: 'Fertig',
+      measured: 'Gemessen: {value}',
+      asNote: 'Als Anmerkung',
+      discardMeasured: 'Messung verwerfen',
+      checkScale: 'Maßstab prüfen',
+      undoPoint: 'Letzten Punkt zurücknehmen',
+      provisional: 'vorläufig',
+      provisionalLabel: 'Vorläufig {value}, wird beim Abschluss gemessen',
+      withTolerance: '{value} ± {tolerance}',
+      printedCheck: { true: 'Maßzahl {figure} stimmt überein', false: 'Maßzahl {figure} weicht ab, bitte prüfen', null: 'Maßzahl {figure} gedruckt, nicht verglichen' },
+      printedAreaCheck: {
+        true: 'Gedruckte Fläche {figure} stimmt überein',
+        false: 'Gedruckte Fläche {figure} weicht ab, bitte prüfen',
+        null: 'Gedruckte Fläche {figure}, nicht verglichen',
+      },
+      count: {
+        findings: {
+          action: 'Alle als Befund markieren',
+          actionLabel: 'Alle {total} Stellen als Befund markieren',
+          choose: 'Markieren als',
+          held: '{total, plural, one {# Befund wird} other {# Befunde werden}} gleich als „{state}“ gesetzt',
+          undo: 'Rückgängig',
+          undone: 'Nichts markiert',
+          busy: 'Wird markiert …',
+          done: '{total, plural, one {# Befund gesetzt} other {# Befunde gesetzt}}',
+          failed: 'Die Befunde ließen sich nicht setzen. Markiert wurde nichts.',
+          retry: 'Erneut versuchen',
+          body: 'Gezähltes Symbol {index} von {total}',
+          bodyNamed: '{name} {index} von {total}',
+        },
+      },
+      rooms: {
+        detect: 'Räume erkennen',
+        detectHelp: 'Alle Räume dieser Seite finden, umranden und ihre Fläche messen',
+        title: 'Räume auf Seite {page}',
+        detecting: 'Räume dieser Seite werden gesucht …',
+        close: 'Raumliste schließen',
+        empty: 'Auf dieser Seite wurden keine geschlossenen Räume gefunden.',
+        emptyHelp: 'Räume werden aus geschlossenen Wänden erkannt; ein Fenster gilt als Wand, eine Öffnung ohne Fenster über 1,2 m bleibt offen. Messen Sie einen Raum stattdessen mit „Raum“ oder an seinen Ecken.',
+        failed: 'Die Räume konnten nicht gelesen werden. Bitte versuchen Sie es erneut.',
+        retry: 'Erneut versuchen',
+        noScale: 'Für diese Seite ist kein Maßstab bekannt: Die Räume sind umrandet, aber nicht gemessen.',
+        estimated: 'Maßstab aus der Zeichnung gelesen, nicht bestätigt',
+        columns: { room: 'Raum', area: 'Fläche', printed: 'Gedruckt', check: 'Prüfung' },
+        unnamed: 'Raum {number}',
+        use: { living: 'Wohnraum', bedroom: 'Schlafzimmer', kitchen: 'Küche', dining: 'Essraum', bathroom: 'Bad', wc: 'WC', hall: 'Vorraum', corridor: 'Gang', stair: 'Stiege', lift: 'Aufzug', storage: 'Abstellraum', wardrobe: 'Garderobe', utility: 'Hauswirtschaftsraum', technical: 'Technikraum', shaft: 'Schacht', office: 'Büro', meeting: 'Besprechungsraum', classroom: 'Klassenraum', shop: 'Geschäftslokal', garage: 'Garage', balcony: 'Balkon', terrace: 'Terrasse', outside: 'Außenbereich', other: 'Andere Nutzung' },
+        maybeSeveral: 'Vielleicht zwei Räume: eine Wand fehlt womöglich',
+        notARoom: 'Vermutlich kein Raum',
+        notRooms: '{count, plural, one {# Fläche, die vermutlich kein Raum ist, bleibt} other {# Flächen, die vermutlich keine Räume sind, bleiben}} außen vor',
+        noNumber: 'keine Fläche',
+        agrees: 'stimmt',
+        differs: 'weicht ab',
+        total: 'Summe, {count, plural, one {# Raum} other {# Räume}}',
+        notCounted: '{count, plural, one {# Raum ohne Fläche ist} other {# Räume ohne Fläche sind}} nicht in der Summe',
+        keepAll: 'Alle als Messungen behalten',
+        keeping: 'Wird behalten …',
+        kept: '{count, plural, one {# Raum als Messung behalten} other {# Räume als Messungen behalten}}',
+        keepFailed: 'Die Räume konnten nicht behalten werden. Bitte versuchen Sie es erneut.',
+        keepStale: 'Die Zeichnung hat eine neuere Fassung. Erkennen Sie die Räume erneut und behalten Sie sie dann.',
+        changed: '{count, plural, one {# Raum wurde} other {# Räume wurden}} nicht behalten: Die Zeichnung zeigt dort jetzt einen anderen Raum. Erkennen Sie die Räume erneut.',
+        export: 'Liste exportieren',
+        fileName: 'raeume-seite-{page}.csv',
+        capped: 'Die Seite hat mehr Räume, als hier aufgelistet sind.',
+        show: '{room} auf dem Blatt zeigen',
+        csv: {
+          use: 'Nutzung',
+          room: 'Raum',
+          area: 'Fläche (m²)',
+          low: 'Von (m²)',
+          high: 'Bis (m²)',
+          basis: 'Grundlage',
+          printed: 'Gedruckte Fläche',
+          agrees: 'Gedruckte Fläche stimmt',
+          yes: 'ja',
+          no: 'nein',
+          measuredConfirmed: 'gemessen, Maßstab bestätigt',
+          measuredEstimated: 'gemessen, Maßstab geschätzt',
+          notMeasured: 'nicht gemessen',
+        },
+      },
+      perimeter: 'Umfang {value}',
+      shape: { line: 'Strecke', path: 'Weglänge', polygon: 'Fläche' },
+      basis: {
+        verified: 'Maßstab bestätigt',
+        verifiedRatio: 'Maßstab 1:{ratio}, bestätigt',
+        estimated: 'Maßstab aus der Zeichnung gelesen, nicht bestätigt',
+        estimatedRatio: 'Maßstab 1:{ratio}, aus der Zeichnung gelesen, nicht bestätigt',
+        printed: 'Abgelesen von der Maßzahl {figure}',
+        printedNoFigure: 'Abgelesen von der gedruckten Maßzahl',
+      },
+      setScale: 'Maßstab festlegen',
+      refused: {
+        uncalibrated: 'Für diesen Teil der Zeichnung ist kein Maßstab bekannt.',
+        several_in_reach: 'Mehrere Ecken liegen in Reichweite. Zoomen Sie näher heran.',
+        none_in_reach: 'Hier liegt keine Linie in der Nähe. Versuchen Sie es näher an einer Kante.',
+        too_dense: 'Hier liegen zu viele Linien dicht beieinander. Zoomen Sie näher heran.',
+        too_flat: 'Die Strecke trifft die Linie zu schräg. Messen Sie quer zur Wand.',
+        two_regions: 'Die Messung reicht über zwei Zeichnungen mit verschiedenem Maßstab.',
+        scan: 'Diese Seite ist ein Scan ohne Linien. Darauf lässt sich nicht messen.',
+        not_an_area: 'Diese Ecken ergeben keine Fläche. Klicken Sie der Reihe nach um die Fläche.',
+        no_room:
+          'Hier ist kein geschlossener Raum zu finden. Versuchen Sie es mitten im Raum oder messen Sie ihn an seinen Ecken.',
+        no_symbol: 'Im Kasten liegt kein ganzes Symbol. Ziehen Sie den Kasten um das ganze Symbol.',
+        other: 'Das lässt sich hier nicht messen.',
+      },
+      measuring: 'Wird gemessen …',
+      failed: 'Das hat nicht geklappt. Bitte noch einmal versuchen.',
+      kept: 'Anmerkung {number}, Messung: {value}',
+      announced: '{shape}: {value}',
+      scaleNone: 'Ohne Maßstab',
+      scaleRatio: 'Maßstab 1:{ratio}',
+      scale: {
+        button: {
+          none: 'Ohne Maßstab',
+          estimated: 'Maßstab {ratio}, nicht bestätigt',
+          one: 'Maßstab {ratio}',
+          two: 'Maßstab {ratio} · {other}',
+          count: '{count, plural, one {# Maßstab} other {# Maßstäbe}}',
+          loading: 'Maßstab',
+        },
+        chip: {
+          none: 'Ohne Maßstab',
+          estimated: '{ratio} nicht bestätigt',
+          one: '{ratio}',
+          two: '{ratio} · {other}',
+          count: '{count, plural, one {# Maßstab} other {# Maßstäbe}}',
+          loading: 'Maßstab',
+        },
+        title: 'Maßstab, Seite {page}',
+        listLabel: 'Maßstäbe auf Seite {page}',
+        none: 'Diese Seite hat noch keinen Maßstab. Bis dahin ist jede Messung geschätzt.',
+        notAllowed: 'Den Maßstab legt fest, wer in diesem Projekt Dateien bearbeiten darf.',
+        you: 'Sie',
+        where: {
+          page: 'ganze Seite',
+          document: 'alle Seiten',
+          topLeft: 'Rahmen oben links',
+          top: 'Rahmen oben',
+          topRight: 'Rahmen oben rechts',
+          left: 'Rahmen links',
+          centre: 'Rahmen in der Mitte',
+          right: 'Rahmen rechts',
+          bottomLeft: 'Rahmen unten links',
+          bottom: 'Rahmen unten',
+          bottomRight: 'Rahmen unten rechts',
+        },
+        detail: 'Detail im Rahmen {ratio}, {place}',
+        detailPlain: 'Detail, {place}',
+        side: {
+          page: 'ganze Seite',
+          topLeft: 'oben links',
+          top: 'oben',
+          topRight: 'oben rechts',
+          left: 'links',
+          centre: 'Mitte',
+          right: 'rechts',
+          bottomLeft: 'unten links',
+          bottom: 'unten',
+          bottomRight: 'unten rechts',
+        },
+        set: 'Maßstab festlegen',
+        remove: 'Entfernen',
+        removeNamed: 'Maßstab {ratio} entfernen',
+        removed: 'Maßstab {ratio} entfernt',
+        removedPlain: 'Maßstab entfernt',
+        removeFailed: 'Der Maßstab ließ sich nicht entfernen. Bitte noch einmal.',
+        restoreFailed: 'Der Maßstab ließ sich nicht wiederherstellen.',
+        saved: 'Maßstab {ratio} festgelegt',
+        savedPlain: 'Maßstab festgelegt',
+        steps: {
+          label: 'Maßstab festlegen',
+          count: 'Schritt {step} von 3',
+          back: 'Zurück',
+          cancel: 'Abbrechen',
+          next: 'Weiter',
+          wholePage: 'Ganze Seite',
+          wholeDocument: 'Alle Seiten',
+          gives: 'ergibt {ratio}',
+        },
+        form: {
+          length: 'Länge',
+          lengthLabel: 'Wahre Länge der Strecke',
+          unit: 'm',
+          lengthInvalid: 'Geben Sie eine Länge über 0 ein',
+          region: 'Gilt für',
+          regionMisses: 'Ohne beide Punkte',
+          replaces: 'Ersetzt Maßstab {ratio}',
+          ratio: 'Maßstab',
+          overlaps: 'Der Rahmen schneidet den Maßstab {ratio}. Ziehen Sie ihn ganz innerhalb oder außerhalb davon.',
+          overlapsPlain: 'Der Rahmen schneidet einen anderen Maßstab dieser Seite. Ziehen Sie ihn ganz innerhalb oder außerhalb davon.',
+          saveFailed: 'Der Maßstab ließ sich nicht speichern. Bitte noch einmal.',
+          cancel: 'Abbrechen',
+          save: 'Speichern',
+          saving: 'Speichert …',
+          useStandard: '{ratio} verwenden',
+        },
+        blocked: {
+          length: 'Erst die Länge eingeben',
+          regionMisses: 'Der Rahmen muss beide Punkte einschließen',
+          overlaps: 'Erst den Rahmen ändern',
+        },
+        next: {
+          firstPoint: 'Klicken Sie auf den Anfang einer bekannten Strecke',
+          secondPoint: 'Klicken Sie auf das Ende der Strecke',
+          length: 'Wie lang ist die Strecke in Wirklichkeit?',
+          region: 'Wo gilt der Maßstab? Ziehen Sie einen Rahmen.',
+        },
+        nextTouch: {
+          firstPoint: 'Tippen Sie auf den Anfang einer bekannten Strecke',
+          secondPoint: 'Tippen Sie auf das Ende der Strecke',
+          length: 'Wie lang ist die Strecke in Wirklichkeit?',
+          region: 'Wo gilt der Maßstab? Ziehen Sie einen Rahmen.',
+        },
+      },
+    },
     aim: {
       label: {
         point: 'Stelle wählen. Pfeiltasten bewegen das Fadenkreuz, mit Umschalt in größeren Schritten. Eingabe setzt den Punkt, Escape bricht ab.',
@@ -1866,15 +2847,22 @@ export const files: typeof en.files = {
     replyPlaceholder: 'Antworten …',
     send: 'Senden',
     sendFailed: 'Konnte nicht gesendet werden. Der Text ist noch da.',
-    // Eine Anmerkung oder Antwort, die ihre Verfasserin umformuliert: gespeichert, nicht gesendet.
     saveFailed: 'Konnte nicht gespeichert werden. Der Text ist noch da.',
     actionFailed: 'Das hat nicht geklappt. Bitte noch einmal.',
     conflict: 'Jemand hat diese Anmerkung gerade geändert. Sie sehen jetzt den aktuellen Stand.',
+    answerDraft: {
+      noPlace: 'Die Antwort nennt hier keine Stelle. Klicken Sie zuerst auf die Stelle.',
+      noText: 'Die Antwort hat keinen Text zum Setzen. Schreiben Sie, was die Anmerkung sagen soll.',
+      versionChanged: 'Dieses Dokument hat inzwischen eine neuere Fassung. Drücken Sie „Als Anmerkung“ noch einmal, um die Antwort darauf zu lesen.',
+      alreadySet: 'Diese Antwort ist auf diesem Dokument schon eine Anmerkung.',
+      draftOpen: 'Hier wird gerade eine andere Anmerkung geschrieben. Setzen oder verwerfen Sie sie, dann „Als Anmerkung“ noch einmal.',
+      draftOpenToBring: 'Hier wird gerade eine andere Anmerkung geschrieben. Setzen oder verwerfen Sie sie, dann „Anmerkung {number}“ noch einmal.',
+      setHidden: 'Anmerkung {number} ist nur fürs Büro und bleibt verborgen, solange Gäste im Jour fixe sind.',
+      setGone: 'Anmerkung {number} gibt es auf diesem Dokument nicht mehr.',
+    },
     someone: 'Unbekannt',
-    assign: 'Zuständig',
-    unassign: 'Zuständigkeit entfernen',
+    handOn: 'Weitergeben',
     due: 'Frist',
-    setDue: 'Frist',
     overdue: 'überfällig',
     proposal: 'Vorschlag',
     proposalHint: 'Übernehmen Sie es, damit es zu den offenen Anmerkungen zählt.',
@@ -1887,49 +2875,43 @@ export const files: typeof en.files = {
     dismissed: 'Verworfen',
     more: 'Mehr',
     closeThread: 'Schließen',
-    makeKind: 'Als {kind} führen',
+    discardDraft: 'Entwurf verwerfen',
+    draftDiscarded: 'Entwurf verworfen',
+    draftBringBack: 'Zurückholen',
     askAgent: '{productName} dazu fragen',
-    delegateToPiloti: 'An {productName} delegieren',
+    delegateToAgent: 'An {productName} delegieren',
     takeBackFromAgent: 'Von {productName} zurücknehmen',
     copyLink: 'Link kopieren',
     linkCopied: 'Link kopiert',
     linkCopyFailed: 'Der Link konnte nicht kopiert werden.',
     earlierRevision: 'Aus Fassung {number}. Auf diesem Blatt nicht eingezeichnet.',
-    // Offen: hohl und punktiert dort gezeichnet, wo sie auf ihrer Fassung stand.
     earlierRevisionGhost: 'Aus Fassung {number}. Der hohle Punkt zeigt, wo sie dort stand.',
-    // „Gilt weiter": eine offene Anmerkung geht mit der aktuellen Fassung weiter,
-    // an derselben Stelle, mit Nummer und Verlauf. Eine Anmerkung eines
-    // ersetzten Dokuments kommt als verknüpfte Anmerkung in das neue.
     carry: 'Auf aktuelle Fassung übernehmen',
     carryTo: 'In „{name}“ übernehmen',
     carryMark: 'Anmerkung {number} auf aktuelle Fassung übernehmen',
     carryMarkTo: 'Anmerkung {number} in „{name}“ übernehmen',
-    carryAll: 'Alle übernehmen',
+    carryAll: 'Übernehmen',
     carryFailed: 'Nicht alle Anmerkungen konnten übernommen werden. Bitte noch einmal.',
     compareRevisions: 'Fassungen vergleichen',
-    earlierOpen: 'Offen aus früheren Fassungen: {count}',
+    earlierOpen: '{count, plural, one {# offene Anmerkung} other {# offene Anmerkungen}} aus früheren Fassungen',
     carriedGroup: 'Aus Fassung „{name}“',
-    carriedGroupHint:
-      'Gesetzt auf „{name}“, das dieses Dokument ersetzt. Übernehmen Sie, was weiter gilt: Die Anmerkung kommt mit ihrer Stelle hierher, ihr Verlauf bleibt dort.',
+    carriedLine: '{count, plural, one {# offene Anmerkung} other {# offene Anmerkungen}} aus „{name}“',
+    carriedGroupHint: 'Übernehmen Sie, was noch gilt: Die Anmerkung kommt an derselben Stelle hierher, ihr Verlauf bleibt bei der älteren Fassung.',
     carriedLoadError: 'Die Anmerkungen aus „{name}“ konnten nicht geladen werden.',
     carriedFrom: 'Übernommen aus „{name}“, Anmerkung {number}',
     carriedTo: 'Weiter in „{name}“ als Anmerkung {number}',
     replacedBy: 'Ersetzt durch „{name}“',
     replaces: 'Ersetzt „{name}“',
     replacedNotice: 'Dieses Dokument ist durch „{name}“ ersetzt.',
-    // Piloti prüfen lassen, ob die offenen Anmerkungen einer früheren Fassung in
-    // der aktuellen behoben sind. Piloti antwortet im Verlauf jeder Anmerkung und
-    // ändert keinen Status: Erledigen bleibt bei der Person. Die Frage geht so,
-    // wie sie hier steht, an Piloti und steht im Gespräch.
     checkFixed: {
       action: '{productName} prüfen lassen, was behoben ist',
+      short: '{productName} prüfen lassen',
       running: '{productName} prüft, was behoben ist …',
       currentRevision: 'der aktuellen Fassung',
       seed:
         'Prüfen, ob {count, plural, one {die offene Anmerkung {numbers}} other {die offenen Anmerkungen {numbers}}} aus einer früheren Fassung in {current} behoben {count, plural, one {ist} other {sind}}. Je Anmerkung lesen, die Stelle in diesem Dokument ansehen und im Verlauf der Anmerkung antworten, beginnend mit „In {current} behoben:“ oder „Weiterhin offen:“, und in einem Satz sagen, woran das zu sehen ist. Keine Anmerkung erledigen oder sonst ändern: Das entscheiden wir selbst.',
       seedFrom:
         'Prüfen, ob {count, plural, one {die offene Anmerkung {numbers}} other {die offenen Anmerkungen {numbers}}} auf „{from}“ in diesem Dokument, „{current}“, behoben {count, plural, one {ist} other {sind}}. Je Anmerkung auf „{from}“ lesen, die Stelle hier ansehen und im Verlauf der Anmerkung auf „{from}“ antworten, beginnend mit „In {current} behoben:“ oder „Weiterhin offen:“, und in einem Satz sagen, woran das zu sehen ist. Keine Anmerkung erledigen oder sonst ändern: Das entscheiden wir selbst.',
-      // Was Piloti zu einer Anmerkung des ersetzten Dokuments geantwortet hat, in ihrer Zeile.
       verdict: 'Antwort von {productName}',
       resolve: 'Erledigen',
       resolveMark: 'Anmerkung {number} auf „{name}“ erledigen',
@@ -1937,68 +2919,82 @@ export const files: typeof en.files = {
     },
     delete: 'Löschen',
     deleteConfirm: 'Anmerkung {number} löschen?',
-    // Die eigene Anmerkung, die nicht mehr gelöscht wird: warum, und was stattdessen geht.
     deleteRefused: {
       discussed: 'Andere haben im Verlauf geantwortet. Erledigen Sie die Anmerkung stattdessen.',
       carried: 'Sie wurde zwischen Dokumenten übernommen. Erledigen Sie sie stattdessen.',
     },
     resolveInstead: 'Stattdessen erledigen',
-    // Den eigenen Text einer Anmerkung ändern: wer neu erwähnt wird, erfährt es; wer schon erwähnt war, nicht noch einmal.
     edit: 'Bearbeiten',
     editLabel: 'Text von Anmerkung {number}',
     save: 'Speichern',
     editCancel: 'Abbrechen',
-    // Die eigene Antwort im Verlauf ändern oder löschen, solange die Anmerkung offen ist und Piloti sie nicht aufgenommen hat.
     replyMore: 'Weitere Aktionen zu Ihrer Antwort',
     replyEditLabel: 'Ihre Antwort',
-    // Eine Bearbeitung ist kein neues Ereignis: Piloti wird davon nicht geweckt, auch nicht durch ein neues @Piloti.
     replyEditNoWake: 'Eine bearbeitete Antwort erreicht {productName} nicht. Fragen Sie {productName} mit einer neuen Antwort.',
     replyDeleteConfirm: 'Ihre Antwort löschen?',
     replyDeleteHint: 'Wer darin erwähnt wurde, sieht den Hinweis darauf nicht mehr.',
     replyTakenUp: '{productName} hat diese Antwort schon aufgenommen. Sie bleibt, wie sie ist; schreiben Sie eine neue.',
-    // Neben der Zeit einer Antwort, die ihre Verfasserin geändert hat.
     edited: 'bearbeitet',
-    // Die Zuständige ist die lesende Person selbst, solange ihr Name noch nicht da ist.
+    importedAuthor: '{name} (BCF)',
+    importedWords: 'In der BCF-Datei',
+    importedWord: {
+      type: 'Typ „{value}“',
+      status: 'Status „{value}“',
+      assignee: 'zuständig {value}',
+      due: 'Frist „{value}“',
+    },
     assigneeYou: 'Sie',
     clearDue: 'Frist entfernen',
-    // E und Entf entscheiden mit einer Taste: ein Toast sagt, was geschah, und nimmt es zurück, bevor es gesendet ist.
     decided: {
       accepted: 'Anmerkung {number} übernommen',
       resolved: 'Anmerkung {number} erledigt',
       dismissed: 'Anmerkung {number} verworfen',
     },
     undo: 'Rückgängig',
-    filter: 'Anzeigen',
-    filters: {
-      open: 'Offen',
-      closed: 'Erledigt',
+    finding: {
+      label: 'Befund',
+      states: {
+        deviation: 'Abweichung',
+        undecidable: 'Nicht entscheidbar',
+        met: 'Eingehalten',
+        not_read: 'Nicht gelesen',
+      },
+      evidence: 'Beleg',
+      alsoIn: 'Auch in: {places}',
+      alsoInPlace: '„{name}“, Nr. {number}, Seite {page}',
+      filter: 'Befunde',
+      filters: {
+        all: 'Alle außer eingehaltenen',
+        deviation: 'Nur Abweichungen',
+        undecidable: 'Nur nicht entscheidbare',
+        not_read: 'Nur nicht gelesene Bereiche',
+        met: 'Nur eingehaltene',
+      },
+      metHidden: '{count, plural, one {# eingehaltener Befund ausgeblendet} other {# eingehaltene Befunde ausgeblendet}}',
+      emptyTitle: 'Keine solchen Befunde',
+      emptyBody: 'Wählen Sie oben eine andere Auswahl der Befunde.',
     },
-    // Dieselben Wörter wie der Chip in Dateien („4 offen · 2 für Sie“): die Anmerkungen, für die Sie zuständig sind.
-    mine: 'Für Sie',
+    measurementsGroup: 'Messungen',
+    measurementsLegend: 'Maße auf dem Blatt, keine offenen Punkte.',
+    measurementsTotal: {
+      m: 'Summe aus {count, plural, one {# Länge} other {# Längen}}',
+      m2: 'Summe aus {count, plural, one {# Fläche} other {# Flächen}}',
+    },
     proposalsGroup: '{count, plural, one {# Vorschlag von {productName}} other {# Vorschläge von {productName}}}',
     walkProposals: 'Durchgehen',
     walkPosition: '{index}/{total}',
     walkNext: 'Weiter',
-    proposalsLegend: 'Gestrichelt = Vorschlag von {productName}, noch nicht übernommen',
     empty: {
       noneTitle: 'Noch keine Anmerkungen',
       noneBody: 'Drücken Sie C und klicken Sie auf die Stelle, um die es geht, oder R und ziehen Sie einen Bereich auf.',
       noneBodyTouch: 'Tippen Sie auf ‚Anmerken‘ und dann auf die Stelle.',
       readOnlyTitle: 'Noch keine Anmerkungen',
       readOnlyBody: 'Hier hat noch niemand etwas angemerkt.',
-      mineTitle: 'Nichts für Sie',
-      mineBody: 'Für keine Anmerkung hier sind Sie zuständig.',
       doneTitle: 'Alles erledigt',
       doneBody: 'Auf diesem Dokument ist nichts mehr offen.',
-      openTitle: 'Nichts offen',
-      openBody: 'Alle Anmerkungen sind erledigt oder verworfen.',
-      closedTitle: 'Noch nichts erledigt',
-      closedBody: 'Was erledigt oder verworfen ist, sammelt sich hier.',
     },
-    // Die Anmerkungen als Protokoll, für den Jour fixe oder an Bauherrschaft und
-    // Fachplanung: das Menü in der Prüfansicht und die Wörter in der Datei selbst.
     export: {
-      button: 'Protokoll exportieren',
+      button: 'Anmerkungen exportieren',
       scopeLabel: 'Welche Anmerkungen',
       scopes: {
         open: 'Nur offene',
@@ -2016,20 +3012,17 @@ export const files: typeof en.files = {
         docx: 'Word (.docx)',
         md: 'Markdown',
       },
-      failed: 'Das Protokoll konnte nicht exportiert werden.',
+      failed: 'Die Anmerkungen konnten nicht exportiert werden.',
       tooLongForPdf: 'Zu umfangreich für ein PDF. Bitte als Word oder Markdown exportieren.',
-      // Das Protokoll als Dokument im Projekt, im Ordner des Dokuments: über die
-      // Hochladetür der Dateien, wie ein Mensch es ablegt. Derselbe Name am
-      // selben Tag wird eine neue Fassung des ersten.
       fileInto: 'Im Projekt ablegen',
       filing: 'Wird abgelegt …',
-      fileName: 'Protokoll – {name} – {date}',
+      fileName: 'Anmerkungen – {name} – {date}',
       filed: 'Abgelegt als „{name}“',
       filedAgain: 'Als neue Fassung von „{name}“ abgelegt',
       filedUnchanged: '„{name}“ liegt schon so im Projekt.',
       openFiled: 'Öffnen',
-      fileFailed: 'Das Protokoll konnte nicht abgelegt werden.',
-      fileNameTaken: 'Ein anderes Dokument im Projekt heißt schon „{name}“. Das Protokoll wurde nicht abgelegt.',
+      fileFailed: 'Die Anmerkungen konnten nicht abgelegt werden.',
+      fileNameTaken: 'Ein anderes Dokument im Projekt heißt schon „{name}“. Die Anmerkungen wurden nicht abgelegt.',
       document: {
         title: 'Anmerkungen – {name}',
         fileName: 'Anmerkungen – {name}',
@@ -2047,7 +3040,6 @@ export const files: typeof en.files = {
         revisions: {
           current: 'aktuelle Fassung',
           all: 'alle Fassungen',
-          // Auch Erledigtes, aber nur der aktuellen Fassung: was aus früheren noch offen ist, steht trotzdem drin.
           currentWithOpenFromEarlier: 'aktuelle Fassung, dazu Offenes aus früheren Fassungen',
         },
         withProposals: 'mit Vorschlägen von {productName}',
@@ -2056,6 +3048,8 @@ export const files: typeof en.files = {
         marks: 'Anmerkungen',
         none: 'Keine Anmerkungen in dieser Auswahl.',
         entry: 'Nr. {number} · Seite {page} · {kind} · {status}',
+        entryOnPassage: 'Nr. {number} · Textstelle · {kind} · {status}',
+        passage: 'Zu „{text}“',
         status: {
           open: 'offen',
           resolved: 'erledigt',
@@ -2071,6 +3065,9 @@ export const files: typeof en.files = {
         closedDismissed: 'Verworfen von {name} · {date}',
         delegated: '{productName} arbeitet daran · für {name}',
         basis: 'Grundlage',
+        evidence: 'Beleg',
+        alsoIn: 'Auch in',
+        finding: 'Befund: {state}',
         assignee: 'Zuständig',
         due: 'Termin',
         thread: 'Verlauf',
@@ -2080,12 +3077,12 @@ export const files: typeof en.files = {
       },
     },
   },
-  // Den Stammordner in Ordner einsortieren (das Menü „Erweitert“). Ein Lauf, eine Prüfung, ein Rückgängig.
   rootSort: {
     advanced: 'Erweitert',
+    openPoints: 'Offene Punkte',
     menuItem: 'Alle Dateien in Ordner einsortieren…',
     title: 'Dateien in Ordner einsortieren',
-    description: '{productName} schlägt für jede Datei im Stammordner einen Ordner vor. Verschoben wird erst, wenn Sie übernehmen.',
+    description: '{productName} schlägt für jede Datei auf der obersten Ebene einen Ordner vor. Verschoben wird erst, wenn Sie übernehmen.',
     close: 'Schließen',
     cancel: 'Abbrechen',
     start: 'Starten',
@@ -2096,14 +3093,14 @@ export const files: typeof en.files = {
       generic: 'Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.',
     },
     intro: {
-      reading: 'Der Stammordner wird gelesen …',
-      files: '{count, plural, one {# Datei im Stammordner} other {# Dateien im Stammordner}}',
+      reading: 'Die oberste Ebene wird gelesen …',
+      files: '{count, plural, one {# Datei auf der obersten Ebene} other {# Dateien auf der obersten Ebene}}',
       folders: '{count, plural, one {# Ordner} other {# Ordner}}',
       unreadable: '{count, plural, one {# Datei hat {productName} noch nicht gelesen und bleibt außen vor.} other {# Dateien hat {productName} noch nicht gelesen und sie bleiben außen vor.}}',
-      truncated: 'Im Stammordner liegen mehr Dateien, als ein Lauf sortiert. Der Rest wartet auf den nächsten Lauf.',
+      truncated: 'Auf der obersten Ebene liegen mehr Dateien, als ein Lauf sortiert. Der Rest wartet auf den nächsten Lauf.',
       noFolders: 'Legen Sie zuerst die Ordner an. {productName} sortiert Dateien in Ordner, und ohne Ordner gibt es kein Ziel.',
-      nothing: 'Im Stammordner liegt keine Datei. Es gibt nichts einzusortieren.',
-      loadFailed: 'Der Stammordner konnte nicht gelesen werden.',
+      nothing: 'Auf der obersten Ebene liegt keine Datei. Es gibt nichts einzusortieren.',
+      loadFailed: 'Die oberste Ebene konnte nicht gelesen werden.',
       steps: '{productName} ordnet zuerst jede Datei einem Ordner zu und schlägt für den Rest neue Ordner vor. Dann sehen Sie alles durch: Verschoben wird erst, wenn Sie übernehmen. Bei vielen Dateien dauert das einige Minuten, und Sie können währenddessen weiterarbeiten.',
     },
     stages: {
@@ -2141,22 +3138,22 @@ export const files: typeof en.files = {
       sure: '{count} sicher',
       unsure: '{count} unsicher',
       newFolders: '{count, plural, one {# neuer Ordner} other {# neue Ordner}}',
-      stays: '{count, plural, one {# bleibt im Stammordner} other {# bleiben im Stammordner}}',
+      stays: '{count, plural, one {# bleibt auf der obersten Ebene} other {# bleiben auf der obersten Ebene}}',
       onlyUnsure: 'Nur unsichere anzeigen',
       hint: 'Haken entfernen, was bleiben soll. Mit „Verschieben nach …“ wählen Sie für eine Datei einen anderen Ordner.',
       newFoldersNote: 'Neue Ordner werden erst beim Verschieben angelegt.',
       empty: '{productName} hat für keine Datei einen Ordner gefunden.',
-      allFailed: '{productName} konnte keine der Dateien beurteilen. Alle bleiben im Stammordner.',
-      failed: '{count, plural, one {# Datei konnte nicht beurteilt werden und bleibt im Stammordner.} other {# Dateien konnten nicht beurteilt werden und bleiben im Stammordner.}}',
-      groupingFailed: '{productName} konnte für die übrigen Dateien keine neuen Ordner vorschlagen. Sie bleiben im Stammordner; ein neuer Lauf kann es erneut versuchen.',
+      allFailed: '{productName} konnte keine der Dateien beurteilen. Alle bleiben auf der obersten Ebene.',
+      failed: '{count, plural, one {# Datei konnte nicht beurteilt werden und bleibt auf der obersten Ebene.} other {# Dateien konnten nicht beurteilt werden und bleiben auf der obersten Ebene.}}',
+      groupingFailed: '{productName} konnte für die übrigen Dateien keine neuen Ordner vorschlagen. Sie bleiben auf der obersten Ebene; ein neuer Lauf kann es erneut versuchen.',
       onlyUnsureEmpty: 'Nichts ist unsicher: {productName} ist sich bei jedem Vorschlag sicher.',
       treeLabel: 'Vorschlag als Ordnerbaum',
-      staysLabel: 'Bleibt im Stammordner',
+      staysLabel: 'Bleibt auf der obersten Ebene',
     },
     tree: {
       newBadge: 'neu',
       switchedOffBadge: 'nicht angelegt',
-      heldBack: '{count, plural, one {# Datei bleibt im Stammordner} other {# Dateien bleiben im Stammordner}}',
+      heldBack: '{count, plural, one {# Datei bleibt auf der obersten Ebene} other {# Dateien bleiben auf der obersten Ebene}}',
       fileCount: '{count, plural, one {# Datei} other {# Dateien}}',
       expand: 'Ordner „{name}“ aufklappen',
       collapse: 'Ordner „{name}“ zuklappen',
@@ -2167,7 +3164,7 @@ export const files: typeof en.files = {
       changed: 'von Ihnen geändert',
       moveTo: 'Verschieben nach …',
       moveAria: 'Ordner für „{name}“ wählen',
-      stayInRoot: 'Bleibt im Stammordner',
+      stayInRoot: 'Bleibt auf der obersten Ebene',
       restore: 'Zum Vorschlag von {productName} zurück',
       noReason: 'Kein Ordner passt.',
     },
@@ -2181,8 +3178,98 @@ export const files: typeof en.files = {
       more: 'und {count} weitere',
       foldersKept: 'Angelegte Ordner bleiben bestehen.',
       undo: 'Rückgängig',
-      undone: 'Rückgängig gemacht. Die Dateien liegen wieder im Stammordner.',
+      undone: 'Rückgängig gemacht. Die Dateien liegen wieder auf der obersten Ebene.',
       undoFailed: '{count, plural, one {# Datei konnte nicht zurückgelegt werden und bleibt im Ordner, in den sie verschoben wurde.} other {# Dateien konnten nicht zurückgelegt werden und bleiben in den Ordnern, in die sie verschoben wurden.}}',
     },
+  },
+  saveTo: {
+    howToFile: 'Wie ablegen',
+    asOwnFile: 'Als eigene Datei ablegen',
+    asRevision: 'Als neue Fassung von „{name}“ ablegen',
+    revisionHint: '„{name}“ bekommt eine neue Fassung im Projekt; die bisherige bleibt lesbar.',
+    changeNote: 'Änderungsvermerk',
+    changeNoteHint: 'Was sich gegenüber der bisherigen Fassung geändert hat, in einem Satz.',
+    title: 'Ins Projekt ablegen',
+    description: 'Wählen Sie den Ordner und den Namen, unter dem die Datei im Projekt liegt.',
+    personalTitle: 'In Meine Ablage legen',
+    personalDescription: 'Wählen Sie den Ordner und den Namen, unter dem die Datei in Meine Ablage liegt.',
+    name: 'Name',
+    nameHint: 'Die Endung {extension} gehört zur Datei und bleibt.',
+    nameEmpty: 'Bitte geben Sie einen Namen ein.',
+    nameInvalid: 'Schrägstriche und Steuerzeichen gehen im Namen nicht.',
+    nameTooLong: 'Der Name ist zu lang.',
+    location: 'Ablegen in',
+    folders: 'Ordner in „{folder}“',
+    openFolder: 'Ordner „{name}“ öffnen',
+    noSubfolders: 'Hier gibt es keine weiteren Ordner.',
+    readOnly: 'Nur lesen',
+    readOnlyHere: 'In „{folder}“ dürfen Sie nur lesen. Wählen Sie einen anderen Ordner.',
+    loading: 'Ordner werden geladen …',
+    loadError: 'Die Ordner ließen sich nicht laden.',
+    retry: 'Erneut versuchen',
+    newFolder: 'Neuer Ordner',
+    newFolderName: 'Name des neuen Ordners',
+    createFolder: 'Anlegen',
+    creatingFolder: 'Wird angelegt …',
+    createFolderError: 'Der Ordner ließ sich nicht anlegen.',
+    folderNameTaken: 'In „{parent}“ gibt es schon einen Ordner „{name}“.',
+    cancel: 'Abbrechen',
+    save: 'Ablegen',
+    saving: 'Wird abgelegt …',
+    close: 'Schließen',
+  },
+  normOffer: {
+    title: '{productName} schlägt die Bürobibliothek vor.',
+    bodyOne: '{names} gibt es bisher nur in diesem Projekt. In der Bürobibliothek finden alle Projekte sie, und neue Ausgaben werden gemeldet. Sichtbar wäre sie dann für alle im Büro.',
+    bodyMany: '{names} gibt es bisher nur in diesem Projekt. In der Bürobibliothek finden alle Projekte sie, und neue Ausgaben werden gemeldet. Sichtbar wären sie dann für alle im Büro.',
+    move: 'In die Bürobibliothek verschieben',
+    suggest: 'Für die Bürobibliothek vorschlagen',
+    keep: 'Hier lassen',
+    moved: 'Bestätigt und nach Bürobibliothek › Normen & Richtlinien gebracht. Das Projekt behält einen Verweis.',
+    suggested: 'Vorschlag an die Büroverwaltung geschickt. Bis dahin bleiben die Normen hier.',
+    kept: 'Bleiben im Projekt. {productName} fragt für diese Normen nicht mehr.',
+    refused: 'Nicht alle Normen ließen sich ablegen: {reason}',
+    failed: 'Das hat nicht geklappt. Es hat sich nichts geändert.',
+    notNormOne: '1 Datei bleibt eine normale Projektdatei.',
+    notNorm: '{count} Dateien bleiben normale Projektdateien.',
+    noDecider:
+      'Niemand, der hier schreiben darf, darf auch die Bürobibliothek verwalten, also kann niemand den Vorschlag entscheiden. Entscheiden könnten {names}, sobald sie in diesem Projekt schreiben dürfen. Die Normen bleiben hier.',
+    noDeciderNobody:
+      'Im Büro darf niemand die Bürobibliothek verwalten, also kann niemand den Vorschlag entscheiden. Das Recht vergibt, wer die Organisation verwaltet. Die Normen bleiben hier.',
+    dialog: {
+      body: '{productName} hat Art, Bezeichnung und Ausgabe aus dem Dateinamen gelesen. Was Sie bestätigen, gilt so in der Bürobibliothek. Was keine Norm ist, stellen Sie auf „Keine Norm“.',
+      questionOne: 'Wohin gehört diese Norm?',
+      question: 'Wohin gehören diese Normen?',
+      office_shelf: 'Bürobibliothek (empfohlen)',
+      office_shelfHint: 'für alle im Büro sichtbar · alle Projekte finden sie · neue Ausgaben werden gemeldet · das Projekt behält einen Verweis',
+      suggest: 'Für die Bürobibliothek vorschlagen',
+      suggestHint: 'Die Büroverwaltung entscheidet. Bis dahin bleibt die Norm hier.',
+      project: 'Nur dieses Projekt',
+      projectHint: 'nur das Projektteam sieht sie · {productName} fragt dafür nicht mehr',
+      later: 'Die Normen bleiben vorerst nur in diesem Projekt. Der Hinweis über den Dateien bietet die Bürobibliothek weiter an.',
+      editionNeeded: 'Tragen Sie die Ausgabe ein. Ohne Ausgabe lässt sich die Norm nicht bestätigen.',
+    },
+  },
+  shelfReference: {
+    section: 'Verweise',
+    inShelf: 'Verweis · liegt in der Bürobibliothek',
+    unlisted: 'Verweis · liegt in der Bürobibliothek, nicht mehr als Norm',
+    removed: 'Verweis · aus der Bürobibliothek entfernt',
+    open: '„{name}“ in der Bürobibliothek öffnen',
+    openShort: 'Öffnen',
+  },
+  zipDownload: {
+    action: 'Als ZIP herunterladen',
+    more: 'Weitere Aktionen',
+    selectionName: 'Auswahl',
+    starting: 'ZIP-Datei wird angefragt …',
+    downloading: '{count, plural, one {„{name}“ mit # Datei wird heruntergeladen.} other {„{name}“ mit # Dateien wird heruntergeladen.}}',
+    drawingPages:
+      '{count, plural, one {„{name}“ wird zusammengestellt. # Seite wird dafür als PDF erstellt, dann startet der Download.} other {„{name}“ wird zusammengestellt. # Seiten werden dafür als PDF erstellt, dann startet der Download.}}',
+    failed: 'Die ZIP-Datei konnte nicht erstellt werden. Bitte versuchen Sie es erneut.',
+    tooManyFiles: 'Zu viele Dateien für eine ZIP-Datei: höchstens {max}. Wählen Sie weniger Dateien oder einen Unterordner.',
+    tooManyPages: 'Zu viele Seiten für eine ZIP-Datei: höchstens {max}, denn jede wird als PDF erstellt. Wählen Sie weniger Seiten oder einen Unterordner.',
+    tooLarge: 'Zu groß für eine ZIP-Datei: höchstens 1 GB zusammen. Wählen Sie weniger Dateien oder einen Unterordner.',
+    empty: 'Hier liegt keine Datei, die Sie herunterladen können.',
   },
 }

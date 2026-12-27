@@ -1,3 +1,4 @@
+// @disk-inputs: ../../configs/knowledge-packs/**, tests/fixtures/citation-lines/citations.json, tests/fixtures/citation-lines/lines.json, tests/fixtures/citation-lines/xa-citation-styles.json
 /**
  * @vitest-environment node
  *
@@ -31,7 +32,6 @@ interface Expected {
   quote: string
 }
 interface Case {
-  /** The pack holding the style record, from `apps/workspace`. */
   pack: string
   language: string
   lines: Record<string, Expected>
@@ -43,7 +43,6 @@ const { now, cases } = readJson<{ now: string; cases: Case[] }>(`${FIXTURE}/line
 const NOW = new Date(now)
 const citations = readJson<(Omit<CitationSource, 'timestamp'> & { id: string; number: number })[]>(`${FIXTURE}/citations.json`)
 
-/** The pack's citation style, parsed as a proposal of it is. */
 function stylesIn(pack: string): CitationStylePayload | undefined {
   const records = proposedRecordSchema.array().parse(readJson<{ records: unknown[] }>(pack).records)
   for (const record of records) {
@@ -55,7 +54,7 @@ function stylesIn(pack: string): CitationStylePayload | undefined {
 const sourceIn = (citation: (typeof citations)[number], language: string): CitationSource => ({
   ...citation,
   timestamp: NOW,
-  line: { language },
+  line: { ...citation.line, language },
 })
 
 const refOf = (source: CitationSource): CitationRef => {

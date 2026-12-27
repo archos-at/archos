@@ -1,84 +1,44 @@
 import 'server-only'
-/**
- * Run one operation as a person, through the browser's own route handler
- * (ADR-0122).
- *
- * The call is a `Request` built from the operation's method and path and
- * handed to the route's exported handler in-process, inside
- * {@link runAsActingSession}. The handler's factory then does what it does for
- * a browser: resolves the session (now the acting one), checks the `authz`
- * declaration, charges the rate limit, opens the tenant slot and parses the
- * body with the route's own schema. Nothing here re-states a rule a route
- * already holds; the operation's zod input only shapes what the agent sends.
- *
- * In-process, not over HTTP: a loopback request would need a credential that
- * every route accepts, which is exactly the second door this design refuses.
- */
 
 import type { AuthorizedSession } from '@/lib/auth/types'
+import type { FileAllowance } from './run-files'
 import { type ActingOrigin, type ActingReader, runAsActingSession } from './acting-session'
-import { fieldDescription } from './field-description'
-import { IDEMPOTENCY_HEADER, IDEMPOTENCY_KEY_PATTERN, oncePerKey } from './door-idempotency'
+import { IDEMPOTENCY_HEADER, oncePerKey } from './door-idempotency'
+import { asChoice, asQueryText } from './input-coerce'
+import { type Fault, faultsOf } from './input-faults'
+import { faultsText } from './input-reasons'
 import { type AgentOperation, annotationsOf, pathParams, withInputDefaults } from './operation'
 import { type UploadBody, decodeBase64 } from './upload-wire'
 
-/** Where a dispatched request appears to come from. Never resolved; routes only parse it. */
 const DISPATCH_ORIGIN = 'http://piloti.mcp.internal'
 
 export interface OperationInput {
-  /** One entry per `[name]` segment of the operation's path. */
   readonly params?: Record<string, string>
   readonly query?: Record<string, unknown>
   readonly body?: unknown
-  /**
-   * Sent as `If-Match`: the version the caller read. Only an operation whose
-   * route reads the header (`ifMatchHeader`, the project profile) takes it; a
-   * route that wants the version in its body (a document version's content and
-   * decisions) declares `ifMatch` in its body schema instead. The only header an
-   * operation carries; everything else a route reads from the session or the body.
-   */
   readonly ifMatch?: string
-  /**
-   * Sent as `Idempotency-Key` (ADR-0170): the same key and input again answer
-   * the first result and change nothing (`door-idempotency.ts`).
-   */
   readonly idempotencyKey?: string
 }
 
-/**
- * The most bytes of a binary answer that travel inline, as base64 in the tool
- * result. 5 MiB of file is about 7 MB of base64: what a model client can hold
- * in one turn. A larger answer is described, never sent; the agent gets a way
- * to read it in parts or as text instead.
- */
 export const MAX_INLINE_BYTES = 5 * 1024 * 1024
 
-/** A binary answer (a PDF, a Word file, a zip) read from a route. */
 export interface BinaryBody {
   readonly binary: true
   readonly contentType: string | null
-  /** The size when known; `null` for a stream that did not say and was cut off. */
   readonly bytes: number | null
-  /** From `Content-Disposition`, when the route names the file. */
   readonly filename?: string
-  /** The bytes as base64; absent when {@link tooLarge}. */
   readonly base64?: string
   readonly tooLarge?: true
+  /** The bytes, unread and uncapped, for a caller that puts them on disk. */
+  readonly stream?: ReadableStream<Uint8Array>
+  readonly admitted?: number
 }
 
-/**
- * The most bytes of a JSON or text answer read into memory, from a route or from
- * the backend. A tool result shows at most `MAX_RESULT_CHARS`, so anything near
- * this is already an answer the agent must narrow; past it the rest is never
- * read, so a list nobody bounded cannot hold a whole response in the process.
- */
 export const MAX_TEXT_BYTES = 5 * 1024 * 1024
 
-/** A JSON or text answer over {@link MAX_TEXT_BYTES}: not read, only described. */
 export interface OversizedBody {
   readonly oversized: true
   readonly contentType: string
-  /** The declared size, when the route stated one. */
   readonly bytes: number | null
 }
 
@@ -86,7 +46,6 @@ export function isOversizedBody(value: unknown): value is OversizedBody {
   return typeof value === 'object' && value !== null && (value as { oversized?: unknown }).oversized === true
 }
 
-/** A route that answered with a redirect, usually to a presigned URL. Never followed server-side. */
 export interface RedirectBody {
   readonly redirect: true
   readonly location: string
@@ -103,31 +62,37 @@ export function isRedirectBody(value: unknown): value is RedirectBody {
 export interface OperationResult {
   readonly status: number
   readonly ok: boolean
-  /** Parsed JSON, the text of a text response, a {@link BinaryBody} or a {@link RedirectBody}. */
   readonly body: unknown
-  /** The door answered a repeated `idempotencyKey` with the first call's result; nothing ran again. */
   readonly replayed?: true
 }
 
+const INPUT_KEYS = ['params', 'query', 'body', 'ifMatch', 'idempotencyKey'] as const
+
+export interface RefusedInput {
+  readonly input: OperationInput
+  readonly faults: readonly Fault[]
+}
+
 export class OperationInputError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly refused?: RefusedInput,
+  ) {
     super(message)
     this.name = 'OperationInputError'
   }
 }
 
-/** The concrete path: each `[name]` replaced by its encoded value. */
 export function resolvePath(op: AgentOperation, params: Record<string, string> = {}): string {
   const missing = pathParams(op.path).filter((name) => !params[name])
   if (missing.length > 0) {
-    throw new OperationInputError(`${op.name} needs ${missing.map((name) => `params.${name}`).join(', ')}`)
+    throw new OperationInputError(`${op.name} needs ${missing.map((name) => `"${name}"`).join(', ')}`)
   }
   return op.path.replace(/\[(?:\.\.\.)?([^\]]+)\]/g, (_, name: string) =>
     encodeURIComponent(params[name] as string),
   )
 }
 
-/** Query values as the UI sends them: scalars as strings, arrays repeated, objects as JSON. */
 export function searchParamsOf(query: Record<string, unknown> = {}): URLSearchParams {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {
@@ -142,7 +107,6 @@ export function searchParamsOf(query: Record<string, unknown> = {}): URLSearchPa
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
 
-/** The file name a `Content-Disposition` header carries (`filename*` first), or `undefined`. */
 export function filenameFromDisposition(header: string | null): string | undefined {
   if (!header) return undefined
   const extended = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(header)?.[1]
@@ -158,7 +122,6 @@ export function filenameFromDisposition(header: string | null): string | undefin
   return name || undefined
 }
 
-/** Read at most `max` bytes of `response`; `null` as soon as it is clear there are more. */
 async function readAtMost(response: Response, max: number): Promise<Uint8Array | null> {
   const reader = response.body?.getReader()
   if (!reader) return new Uint8Array()
@@ -183,10 +146,14 @@ async function readAtMost(response: Response, max: number): Promise<Uint8Array |
   return bytes
 }
 
+function namedBy(response: Response): { filename?: string } {
+  const filename = filenameFromDisposition(response.headers.get('content-disposition'))
+  return filename ? { filename } : {}
+}
+
 async function readBinary(response: Response, contentType: string | null): Promise<BinaryBody> {
   const size = declaredLength(response)
-  const filename = filenameFromDisposition(response.headers.get('content-disposition'))
-  const named = filename ? { filename } : {}
+  const named = namedBy(response)
   if (size !== null && size > MAX_INLINE_BYTES) {
     await response.body?.cancel().catch(() => undefined)
     return { binary: true, contentType, bytes: size, ...named, tooLarge: true }
@@ -202,14 +169,12 @@ async function readBinary(response: Response, contentType: string | null): Promi
   }
 }
 
-/** The declared `Content-Length`, or null when absent or not a number. */
 function declaredLength(response: Response): number | null {
   const header = response.headers.get('content-length')
   const value = Number(header)
   return header !== null && Number.isFinite(value) ? value : null
 }
 
-/** A JSON or text answer, streamed with the {@link MAX_TEXT_BYTES} cap the binary path has. */
 async function readText(response: Response, contentType: string): Promise<string | OversizedBody> {
   const size = declaredLength(response)
   if (size !== null && size > MAX_TEXT_BYTES) {
@@ -229,97 +194,53 @@ function parseJson(text: string): unknown {
   }
 }
 
-/**
- * A response body as the agent surface reads it, with every cap in place: no
- * body for 204, a redirect described and never followed, JSON parsed, text as
- * text (both {@link MAX_TEXT_BYTES} at most), anything else as a
- * {@link BinaryBody}. The one reader for a route's answer and the backend's.
- */
-export async function readResponseBody(response: Response): Promise<unknown> {
+function isFile(response: Response, type: string): boolean {
+  if (!response.ok || response.status === 204 || !response.body) return false
+  return response.headers.has('content-disposition') || !(type.includes('json') || type.startsWith('text/'))
+}
+
+export async function readResponseBody(response: Response, takesFile = false): Promise<unknown> {
   const type = response.headers.get('content-type') ?? ''
   if (response.status === 204) return null
   const location = response.headers.get('location')
   if (REDIRECT_STATUSES.has(response.status) && location) return { redirect: true, location }
+  if (takesFile && isFile(response, type)) {
+    return { binary: true, contentType: type || null, bytes: declaredLength(response), ...namedBy(response), stream: response.body }
+  }
   if (type.includes('json') || type.startsWith('text/')) {
     const text = await readText(response, type)
     if (typeof text !== 'string') return text
     return type.includes('json') ? parseJson(text) : text
   }
   const binary = await readBinary(response, type || null)
-  // An answer with no type and no bytes is an empty success, not a file.
   return !type && binary.bytes === 0 ? null : binary
 }
 
-/**
- * A path or query key the operation does not take is refused, never dropped:
- * zod strips it and the route never reads it, so an agent sending `limit` to an
- * unpaged list was answered as though the limit held. Only plain object schemas
- * are checked; a body may be a union and is left to the route.
- */
-function refuseUnknownKeys(op: AgentOperation, schema: AgentOperation['params'] | AgentOperation['query'], value: unknown, label: string): void {
-  if (!schema || !('shape' in schema) || typeof value !== 'object' || value === null) return
-  const known = Object.keys((schema as { shape: Record<string, unknown> }).shape)
-  const unknown = Object.keys(value).filter((key) => !known.includes(key))
-  if (unknown.length === 0) return
-  const takes = known.length ? `it takes ${known.join(', ')}` : `it takes no ${label}`
-  throw new OperationInputError(`${op.name}: ${unknown.map((key) => `${label}.${key}`).join(', ')} is not an input; ${takes}`)
-}
-
-/**
- * Check `input` against the operation's schemas, and return it as it came:
- * NOT zod's parsed output. The route parses its own input with its own schema
- * and is the gate; forwarding the parsed copy would hand it what a transform
- * made of the agent's input (a `Date` serialized back as an ISO string with a
- * time the route's date parser refuses, a default the route would not have
- * applied). A proposal stores this same original input for the same reason.
- * Throws {@link OperationInputError} for input the operation cannot take.
- */
-export function validateOperationInput(op: AgentOperation, given: OperationInput): OperationInput {
+export function checkedInput(op: AgentOperation, given: OperationInput): OperationInput {
   const input = withInputDefaults(op.rewriteInput ? { ...given, ...op.rewriteInput(given) } : given, op.inputDefaults)
-  const check = (schema: AgentOperation['params'] | AgentOperation['body'], value: unknown, label: string) => {
-    if (!schema) return
-    const result = schema.safeParse(value ?? {})
-    if (result.success) return
-    const issues = result.error.issues.map((issue) => {
-      const described = fieldDescription(schema, issue.path)
-      return `${label}.${issue.path.join('.')}: ${issue.message}${described ? ` (${described.replace(/\.$/, '')})` : ''}`
-    })
-    throw new OperationInputError(`${op.name}: ${issues.join('; ')}`)
-  }
-  check(op.params, input.params, 'params')
-  check(op.query, input.query, 'query')
-  refuseUnknownKeys(op, op.params, input.params, 'params')
-  refuseUnknownKeys(op, op.query, input.query, 'query')
-  if (op.body) check(op.body, input.body, 'body')
-  const ifMatch = typeof input.ifMatch === 'string' ? input.ifMatch : undefined
-  if (ifMatch !== undefined && !op.ifMatchHeader) {
-    // Never dropped silently: a version check the agent asked for and nobody made is a lost update.
-    throw new OperationInputError(
-      `${op.name} takes no top-level ifMatch; when its body schema has an ifMatch field, send the version there`,
-    )
-  }
-  const idempotencyKey = typeof input.idempotencyKey === 'string' ? input.idempotencyKey : undefined
-  if (idempotencyKey !== undefined && !IDEMPOTENCY_KEY_PATTERN.test(idempotencyKey)) {
-    throw new OperationInputError(`${op.name}: idempotencyKey must be 1 to 255 visible ASCII characters`)
-  }
+  if (!annotationsOf(op).readOnlyHint) return input
   return {
-    ...(input.params === undefined ? {} : { params: input.params }),
-    ...(input.query === undefined ? {} : { query: input.query }),
-    ...(input.body === undefined ? {} : { body: input.body }),
-    ...(ifMatch === undefined ? {} : { ifMatch }),
-    ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+    ...input,
+    ...(op.query && input.query ? { query: asQueryText(op.query, input.query) as Record<string, unknown> } : {}),
+    ...(op.body && input.body !== undefined ? { body: asChoice(op.body, input.body) } : {}),
   }
 }
 
-/** The multipart form the UI's uploader would send: a `file` part and the route's text fields. */
+export function validateOperationInput(op: AgentOperation, given: OperationInput): OperationInput {
+  const input = checkedInput(op, given)
+  const faults = faultsOf(op, input)
+  if (faults.length > 0) throw new OperationInputError(faultsText(op, input, faults), { input, faults })
+  return Object.fromEntries(INPUT_KEYS.flatMap((key) => (input[key] === undefined ? [] : [[key, input[key]]]))) as OperationInput
+}
+
 export function formDataOf(body: UploadBody): FormData {
   const form = new FormData()
   for (const [key, value] of Object.entries(body.fields ?? {})) {
     if (typeof value === 'string' && value !== '') form.append(key, value)
   }
-  for (const file of body.files) {
+  for (const file of body.files ?? []) {
     const bytes = decodeBase64(file.contentBase64)
-    if (!bytes) throw new OperationInputError('body.files: contentBase64 is not valid base64 or is over the size cap')
+    if (!bytes) throw new OperationInputError('files: contentBase64 is not valid base64 or is over the size cap')
     form.append('file', new File([bytes], file.name, { type: file.mimeType || 'application/octet-stream' }))
   }
   return form
@@ -329,36 +250,28 @@ function requestInit(op: AgentOperation, input: OperationInput): Pick<RequestIni
   const headers: Record<string, string> = {}
   if (input.ifMatch) headers['if-match'] = input.ifMatch
   if (input.idempotencyKey) headers[IDEMPOTENCY_HEADER.toLowerCase()] = input.idempotencyKey
-  if (op.method === 'GET' || input.body === undefined) return { headers }
+  if (op.method === 'GET') return { headers }
   if (op.bodyEncoding === 'multipart') {
-    // No content-type: `Request` adds `multipart/form-data` with its boundary.
-    return { headers, body: formDataOf(input.body as UploadBody) }
+    return { headers, body: formDataOf((input.body ?? {}) as UploadBody) }
   }
+  if (input.body === undefined && !op.body) return { headers }
   if (op.bodyEncoding === 'raw') {
     const bytes = decodeBase64((input.body as { contentBase64: string }).contentBase64)
-    if (!bytes) throw new OperationInputError('body.contentBase64 is not valid base64 or is over the size cap')
+    if (!bytes) throw new OperationInputError('contentBase64 is not valid base64 or is over the size cap')
     headers['content-type'] = 'application/octet-stream'
-    // A browser states the length; the mail import checks it against the part size.
     headers['content-length'] = String(bytes.byteLength)
     return { headers, body: bytes }
   }
   headers['content-type'] = 'application/json'
-  return { headers, body: JSON.stringify(input.body) }
+  return { headers, body: JSON.stringify(input.body ?? {}) }
 }
 
-/**
- * Call `op` as `session`. Route refusals come back as a result with their
- * status and the route's error envelope, exactly as the browser sees them;
- * only input the operation cannot even address throws. `reader` says who reads
- * what the route words: an agent (English) or the person applying a proposal;
- * `origin` names the proposal that application applies (`actingProposalId`).
- */
 export async function callOperation(
   op: AgentOperation,
   input: OperationInput,
   session: AuthorizedSession,
   reader: ActingReader = 'person',
-  origin: ActingOrigin = {},
+  { takesFiles, ...origin }: ActingOrigin & { takesFiles?: FileAllowance } = {},
 ): Promise<OperationResult> {
   const checked = validateOperationInput(op, input)
   const url = new URL(resolvePath(op, checked.params), DISPATCH_ORIGIN)
@@ -370,18 +283,26 @@ export async function callOperation(
   const handler = routeModule[op.method]
   if (!handler) throw new Error(`${op.path} exports no ${op.method} handler`)
 
-  return oncePerKey(op, checked, session, annotationsOf(op).readOnlyHint, async () => {
+  let admitted = 0
+  const admitFile = takesFiles
+    ? (name: string, bytes: number) => {
+        takesFiles.take(name, bytes, admitted)
+        admitted = bytes
+      }
+    : undefined
+
+  const run = async () => {
     const response = await runAsActingSession(
       session,
       () => handler(request, { params: Promise.resolve(checked.params ?? {}) }),
       reader,
-      origin,
+      admitFile ? { ...origin, admitFile } : origin,
     )
-    const body = await readResponseBody(response)
-    // A redirect is an answer (the link), not a failure, though `Response.ok` is false for it.
+    // A write's answer is kept for a repeat of its key, so it is read whole.
+    const read = await readResponseBody(response, takesFiles !== undefined && op.binaryResponse !== undefined && annotationsOf(op).readOnlyHint)
+    const body = admitted > 0 && isBinaryBody(read) ? { ...read, admitted } : read
     return { status: response.status, ok: response.ok || isRedirectBody(body), body }
-  })
+  }
+  const within = op.outsideAnswer && origin.turn ? `chat:${origin.turn.conversationId}` : undefined
+  return oncePerKey(op, checked, session, annotationsOf(op).readOnlyHint, run, within)
 }
-
-/** @deprecated The old name; it validates and returns the original input. Use {@link validateOperationInput}. */
-export const parseOperationInput = validateOperationInput

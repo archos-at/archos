@@ -1,0 +1,17 @@
+---
+# area: bim
+# date: 2026-12-05
+features:
+  - >
+    You can annotate a building model on the view you are looking at: the
+    camera, the section and the selected elements stay with the annotation,
+    which works like one on a drawing, with its inbox row, Frist and thread.
+    "Go to view" brings that view back.
+  - >
+    Annotations on a model go out as a BCF file for Revit, ArchiCAD or Solibri
+    and come back from one: a known topic gains only the comments it lacks
+    and a later closing, a file never reopens an annotation, and new topics
+    become annotations that show who wrote them in the other tool and when.
+  - >
+    An annotation on a model goes on to the model's next Fassung with its view,
+    keeping only the elements the new model still has.

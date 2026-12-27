@@ -1,18 +1,6 @@
-"""Tests for the release-note pipeline (`scripts/release_notes.py` and its `release_notes_*` modules).
-
-The pipeline publishes text straight to a public marketing page, so the parts
-worth pinning are the ones whose failure a reviewer cannot see in a diff: the
-lint that decides what may be published, the grouping that decides where a note
-appears, the translation cache that decides what a German reader gets, and the
-drift between reno's section list and the German titles for it.
-
-The git-scanning half (`load_notes_from_reno`) is deliberately not exercised
-here: it is reno's, it needs a repository with history, and everything after it
-works on the plain structures these tests build directly.
-"""
-
 from __future__ import annotations
 
+import http.client
 import importlib.util
 import json
 import os
@@ -29,7 +17,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def _load(name: str, relative: str):
-    """Import a top-level script by path."""
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
     spec = importlib.util.spec_from_file_location(name, REPO_ROOT / relative)
@@ -39,12 +26,11 @@ def _load(name: str, relative: str):
     return module
 
 
-rn = _load("scripts.release_notes", "scripts/release_notes.py")
-# Loading the command line put scripts/ on sys.path; its parts are modules of their own.
-import release_notes_areas as areas  # noqa: E402
-import release_notes_build as build  # noqa: E402
-import release_notes_rules as rules  # noqa: E402
-import release_notes_translate as tr  # noqa: E402
+rn = _load("scripts.release_notes.cli", "scripts/release_notes/cli.py")
+import release_notes.translate as tr  # noqa: E402
+from release_notes import areas  # noqa: E402
+from release_notes import build  # noqa: E402
+from release_notes import rules  # noqa: E402
 
 require_note = _load("ci.require_release_note", "ci/require_release_note.py")
 
@@ -55,11 +41,12 @@ SECTION_KEYS = {key for key, _ in SECTIONS}
 GOOD = "Projects can now be renamed from the settings page, without contacting support."
 
 
+def as_note(body: dict) -> str:
+    return "---\n# area: general\n# date: 2026-09-01\n" + yaml.safe_dump(body)
+
+
 def lint_entry(text: str) -> list[str]:
-    return rules.lint_note("note.yaml", yaml.safe_dump({"features": [text]}), SECTION_KEYS)
-
-
-# ── the published-prose rules ───────────────────────────────────────────────
+    return rules.lint_note("note.yaml", as_note({"features": [text]}), SECTION_KEYS)
 
 
 def test_a_plain_sentence_passes():
@@ -75,7 +62,7 @@ def test_a_plain_sentence_passes():
         ("Re-indexing works again after the fix in ingest_oib.py landed here.", "file name"),
         ("Re-indexing works again after the change to packages/agent/src/agent landed here.", "repository path"),
         ("Re-indexing works again as of commit 4f2a91c in the ingest path.", "commit sha"),
-        ("Re-indexing is fixed, details at https://github.com/GRID-check/grid-oib-agent.", "link"),
+        ("Re-indexing is fixed, details at https://github.com/example-org/example-agent.", "link"),
     ],
 )
 def test_internal_and_markup_references_are_rejected(text, expected):
@@ -107,44 +94,32 @@ def test_untouched_template_text_is_rejected():
 
 
 def test_the_shipped_template_fails_its_own_lint():
-    """`reno new` output is a stub, and a stub must never reach the website."""
     config = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
     assert rules.lint_note("new.yaml", config["template"], SECTION_KEYS)
 
 
-# ── the structural rules ────────────────────────────────────────────────────
-
-
 def test_an_unknown_section_is_rejected():
-    problems = rules.lint_note("note.yaml", yaml.safe_dump({"awesome": [GOOD]}), SECTION_KEYS)
+    problems = rules.lint_note("note.yaml", as_note({"awesome": [GOOD]}), SECTION_KEYS)
     assert any("unknown section" in problem for problem in problems)
 
 
 def test_an_empty_section_is_rejected():
-    problems = rules.lint_note("note.yaml", yaml.safe_dump({"features": []}), SECTION_KEYS)
+    problems = rules.lint_note("note.yaml", as_note({"features": []}), SECTION_KEYS)
     assert any("empty" in problem for problem in problems)
 
 
 def test_a_section_that_is_not_a_list_is_rejected():
-    problems = rules.lint_note("note.yaml", yaml.safe_dump({"features": GOOD}), SECTION_KEYS)
+    problems = rules.lint_note("note.yaml", as_note({"features": GOOD}), SECTION_KEYS)
     assert any("must be a list" in problem for problem in problems)
 
 
-def test_a_prelude_is_allowed_as_prose():
-    assert rules.lint_note("note.yaml", yaml.safe_dump({"prelude": GOOD}), SECTION_KEYS) == []
-
-
-def test_an_empty_file_is_rejected():
-    assert rules.lint_note("note.yaml", "", SECTION_KEYS)
-
-
 def test_german_prose_is_rejected():
-    problems = lint_entry("Piloti zeigt jetzt die Fundstelle mit dem Punkt der Richtlinie an.")
+    problems = lint_entry("Der Agent zeigt jetzt die Fundstelle mit dem Punkt der Richtlinie an.")
     assert any("reads as German" in problem for problem in problems)
 
 
 def test_english_that_quotes_a_german_label_passes():
-    assert lint_entry("The filter „Von Piloti erstellt“ now also finds diagrams in the project.") == []
+    assert lint_entry("The filter „Vom Agenten erstellt“ now also finds diagrams in the project.") == []
 
 
 def test_more_than_two_sentences_are_rejected():
@@ -166,7 +141,7 @@ def test_a_reference_with_a_point_number_is_one_sentence():
 )
 def test_operator_notes_are_sent_to_the_operators_section(text):
     assert any("operators" in problem for problem in lint_entry(text))
-    note_yaml = yaml.safe_dump({"operators": [text]})
+    note_yaml = as_note({"operators": [text]})
     assert rules.lint_note("note.yaml", note_yaml, SECTION_KEYS) == []
 
 
@@ -183,7 +158,7 @@ def test_operator_notes_are_sent_to_the_operators_section(text):
 def test_security_and_severe_fixes_are_sent_to_an_internal_section(section, text):
     problems = lint_entry(text)
     assert any("security or severe fix" in problem for problem in problems), problems
-    assert rules.lint_note("note.yaml", yaml.safe_dump({section: [text]}), SECTION_KEYS) == []
+    assert rules.lint_note("note.yaml", as_note({section: [text]}), SECTION_KEYS) == []
 
 
 @pytest.mark.parametrize(
@@ -204,9 +179,6 @@ def test_every_lint_message_names_the_fix():
     assert problems and all("Fix:" in problem for problem in problems)
 
 
-# ── public jargon ───────────────────────────────────────────────────────────
-
-
 @pytest.mark.parametrize(
     ("text", "word"),
     [
@@ -216,7 +188,7 @@ def test_every_lint_message_names_the_fix():
         ("Tokens used by a conversation are now shown beside its title.", "Tokens"),
         ("A feature flag now decides who sees the new export dialog.", "feature flag"),
         ("Answers are cached for a day, so a repeated question returns at once.", "cached"),
-        ("Buckets on S3 can now be connected to Piloti as a source.", "S3"),
+        ("Buckets on S3 can now be connected to the agent as a source.", "S3"),
         ("Die neue Warteschlange verarbeitet Dokumente schneller.", "Warteschlange"),
         ("Der Index wird jetzt bei jeder Änderung aktualisiert.", "Index"),
         ("Das Feature-Flag steuert den neuen Export für jedes Büro.", "Feature-Flag"),
@@ -239,7 +211,7 @@ def test_the_jargon_message_names_the_word_and_gives_the_fix():
     "text",
     [
         "Deleted folders stay in the Papierkorb for thirty days before they are removed.",
-        "Files Piloti cannot read end up in the Quarantäne, where an admin can review them.",
+        "Files the agent cannot read end up in the Quarantäne, where an admin can review them.",
         "The Steckbrief of every project now lists its address and its phase.",
     ],
 )
@@ -250,7 +222,7 @@ def test_ui_product_terms_pass(text):
 @pytest.mark.parametrize("section", ["security", "operators", "incident"])
 def test_internal_sections_may_keep_the_technical_word(section):
     text = "The API key check now runs on every endpoint of the deployment pipeline."
-    assert rules.lint_note("note.yaml", yaml.safe_dump({section: [text]}), SECTION_KEYS) == []
+    assert rules.lint_note("note.yaml", as_note({section: [text]}), SECTION_KEYS) == []
 
 
 @pytest.mark.parametrize("term", rules.PUBLIC_JARGON)
@@ -266,7 +238,7 @@ def test_the_ui_product_terms_are_not_on_the_list():
         "Steckbrief",
         "Fassung",
         "Herleitung",
-        "Büroablage",
+        "Bürobibliothek",
         "Zugriffsliste",
         "Projektspeicher",
         "Bescheid",
@@ -291,7 +263,7 @@ def test_the_ui_product_terms_are_not_on_the_list():
         ("Civil works are listed under their own heading.", []),
         ("The S3-Bucket is connected.", ["S3"]),
         ("Each api call is logged.", ["api"]),
-        ("Piloti runs its CI/CD checks on every change.", ["CI"]),
+        ("The agent runs its CI/CD checks on every change.", ["CI"]),
         ("A feature-flag and a flag.", ["feature-flag", "flag"]),
         ("Tokens, tokens and Tokenizer.", ["Tokens"]),
     ],
@@ -305,8 +277,9 @@ def test_the_repos_own_summaries_pass():
     assert rules.lint_summaries(path.read_text(encoding="utf-8")) == []
 
 
-def test_a_summary_key_must_be_a_week_or_a_version():
+def test_a_summary_key_must_be_an_iso_week():
     assert rules.lint_summaries(yaml.safe_dump({"last week": GOOD}))
+    assert rules.lint_summaries(yaml.safe_dump({"1.2.0": GOOD}))
     assert rules.lint_summaries(yaml.safe_dump({"2026-W60": GOOD}))
 
 
@@ -317,18 +290,14 @@ def test_a_summary_cannot_be_written_for_a_week_that_has_not_started():
 
 
 def test_the_repos_own_notes_pass():
-    """The notes actually committed here are publishable, not just lintable in theory."""
     problems: list[str] = []
     for path in sorted((REPO_ROOT / "releasenotes" / "notes").glob("*.yaml")):
         problems.extend(rules.lint_note(path.name, path.read_text(encoding="utf-8"), SECTION_KEYS))
     assert not problems, f"{len(problems)} problem(s) in the committed notes:\n" + "\n".join(problems)
 
 
-# ── grouping ────────────────────────────────────────────────────────────────
-
-
-def note(version: str, date: str | None, area: str = "documents", **sections) -> object:
-    return build.Note(filename=f"{version}-{date}.yaml", version=version, date=date, sections=dict(sections), area=area)
+def note(date: str, area: str = "documents", **sections) -> object:
+    return build.Note(filename=f"{date}.yaml", date=date, sections=dict(sections), area=area)
 
 
 CUSTOMER = [key for key, _ in build.customer_sections(SECTIONS)]
@@ -337,16 +306,14 @@ CUSTOMER = [key for key, _ in build.customer_sections(SECTIONS)]
 def test_untagged_notes_group_by_the_week_they_shipped():
     groups = build.group_notes(
         [
-            note("0.0.0", "2026-08-19", features=["A."]),
-            note("0.0.0", "2026-09-21", fixes=["B."]),
-            note("0.0.0", "2026-09-26", area="search", features=["C."]),
+            note("2026-08-19", features=["A."]),
+            note("2026-09-21", fixes=["B."]),
+            note("2026-09-26", area="search", features=["C."]),
         ],
         [key for key, _ in SECTIONS],
     )
     assert [g["id"] for g in groups] == ["2026-W39", "2026-W34"]
-    assert groups[0]["kind"] == "week"
     assert (groups[0]["date"], groups[0]["dateEnd"]) == ("2026-09-21", "2026-09-27")
-    # Within a week, the configured section order wins over the note order; each note keeps its area.
     assert groups[0]["notes"] == [
         {"section": "features", "area": "search", "text": "C."},
         {"section": "fixes", "area": "documents", "text": "B."},
@@ -360,13 +327,12 @@ def test_a_week_spanning_two_months_is_one_group():
 
 @pytest.mark.parametrize("section", ["operators", "security", "incident"])
 def test_internal_notes_reach_neither_artifact(section):
-    """Product news, not a bug register: these are kept in the repository and shown to nobody."""
     assert section in SECTION_KEYS
     assert section not in CUSTOMER
     groups = build.group_notes(
         [
-            note("0.0.0", "2026-09-26", **{section: ["Kept in the repository only."]}),
-            note("0.0.0", "2026-08-19", **{section: ["Also internal."], "fixes": ["For customers."]}),
+            note("2026-09-26", **{section: ["Kept in the repository only."]}),
+            note("2026-08-19", **{section: ["Also internal."], "fixes": ["For customers."]}),
         ],
         CUSTOMER,
         {"2026-W34": "The week."},
@@ -379,58 +345,79 @@ def test_internal_notes_reach_neither_artifact(section):
     assert "For customers" not in public  # the public page carries the summary alone
 
 
-def test_ordinary_fixes_reach_customers():
-    assert {"features", "improvements", "fixes"} <= set(CUSTOMER)
-
-
-def test_an_edited_note_keeps_the_day_it_first_shipped():
-    """reno dates a note by its latest revision; an edit must not move it to this week."""
-    log = "\n".join(
-        [
-            "@2026-08-19T10:00:00+00:00",
-            "A\treleasenotes/notes/old-1234567890abcdef.yaml",
-            "@2026-09-01T10:00:00+00:00",
-            "R100\treleasenotes/notes/old-1234567890abcdef.yaml\treleasenotes/notes/new-1234567890abcdef.yaml",
-            "@2026-09-26T10:00:00+00:00",
-            "M\treleasenotes/notes/new-1234567890abcdef.yaml",
-            "A\treleasenotes/notes/fresh-fedcba0987654321.yaml",
-        ]
+def test_a_note_ships_in_the_week_its_date_line_names(tmp_path):
+    notes = tmp_path / "releasenotes" / "notes"
+    notes.mkdir(parents=True)
+    (notes / "b-1234567890abcdef.yaml").write_text("---\n# area: search\n# date: 2026-09-26\nfixes:\n  - A fix.\n")
+    (notes / "a-fedcba0987654321.yaml").write_text(
+        "---\n# area: answers\n# date: 2026-08-19\nfeatures:\n  - A feature.\n"
     )
-    added = build.parse_added_dates(log)
-    assert added["new-1234567890abcdef.yaml"] == "2026-08-19"
-    assert added["fresh-fedcba0987654321.yaml"] == "2026-09-26"
+
+    loaded = build.load_notes(notes)
+
+    assert [(n.filename, n.date, n.area) for n in loaded] == [
+        ("releasenotes/notes/a-fedcba0987654321.yaml", "2026-08-19", "answers"),
+        ("releasenotes/notes/b-1234567890abcdef.yaml", "2026-09-26", "search"),
+    ]
 
 
-def test_a_summary_file_entry_becomes_the_week_summary():
-    groups = build.group_notes([note("0.0.0", "2026-09-26", features=["A."])], ["features"], {"2026-W39": "The week."})
-    assert groups[0]["summary"] == "The week."
+def test_a_day_that_does_not_exist_is_no_date(tmp_path):
+    raw = "---\n# area: answers\n# date: 2026-11-31\nfeatures:\n  - A feature.\n"
+    assert any("not a day" in problem for problem in rules.lint_note("note.yaml", raw, SECTION_KEYS))
+    notes = tmp_path / "releasenotes" / "notes"
+    notes.mkdir(parents=True)
+    (notes / "a-fedcba0987654321.yaml").write_text(raw)
+    with pytest.raises(ValueError, match="a-fedcba0987654321"):
+        build.load_notes(notes)
 
 
-def test_a_tagged_release_groups_under_its_version():
-    groups = build.group_notes([note("2.1.0", "2026-08-19", features=["A."])], ["features"])
-    assert groups[0]["kind"] == "version"
-    assert groups[0]["version"] == "2.1.0"
+def test_a_note_without_a_date_is_not_published_under_a_guess(tmp_path):
+    notes = tmp_path / "releasenotes" / "notes"
+    notes.mkdir(parents=True)
+    (notes / "a-fedcba0987654321.yaml").write_text("---\n# area: answers\nfeatures:\n  - A feature.\n")
+    with pytest.raises(ValueError, match="# date:"):
+        build.load_notes(notes)
 
 
-def test_reno_placeholders_are_not_treated_as_releases():
-    for placeholder in ("*working-copy*", "0.0.0", "2.1.0-3"):
-        assert not build._is_release_version(placeholder)
-    assert build._is_release_version("2.1.0")
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("---\n# area: answers\nfixes:\n  - A.\n", "no `# date:` line"),
+        ("---\n# area: answers\n# date: 2026-9-1\nfixes:\n  - A.\n", "is not a day"),
+        ("---\n# area: answers\n# date: 2026-09-01\n# date: 2026-09-02\nfixes:\n  - A.\n", "2 `# date:` lines"),
+    ],
+)
+def test_the_lint_names_a_missing_or_malformed_date(raw, expected):
+    problems = areas.lint_date("n.yaml", raw)
+    assert len(problems) == 1 and expected in problems[0] and "Fix:" in problems[0]
+
+
+def test_stamping_writes_the_day_under_the_area_line_once():
+    raw = "---\n# area: answers\nfixes:\n  - A.\n"
+    dated = areas.stamp(raw, "2026-12-03")
+    assert dated == "---\n# area: answers\n# date: 2026-12-03\nfixes:\n  - A.\n"
+    assert areas.stamp(dated, "2026-12-04") == dated
+
+
+def test_a_new_note_starts_from_the_template_dated_today(tmp_path):
+    notes = tmp_path / "notes"
+    notes.mkdir()
+    assert rn.main(["new", "faster-search", "--notes-dir", str(notes)]) == 0
+    (written,) = notes.glob("faster-search-*.yaml")
+    raw = written.read_text()
+    assert re.fullmatch(r"faster-search-[0-9a-f]{16}\.yaml", written.name)
+    assert f"# date: {date.today().isoformat()}" in raw
+    assert "# area: choose one" in raw
 
 
 def test_folded_yaml_becomes_one_clean_sentence():
-    groups = build.group_notes([note("0.0.0", "2026-08-19", features=["A\n  sentence\n  over lines.\n"])], ["features"])
+    groups = build.group_notes([note("2026-08-19", features=["A\n  sentence\n  over lines.\n"])], ["features"])
     assert groups[0]["notes"][0]["text"] == "A sentence over lines."
-
-
-def test_a_prelude_becomes_the_release_summary():
-    notes = [build.Note(filename="n.yaml", version="0.0.0", date="2026-08-19", prelude="A summary of it all.")]
-    assert build.group_notes(notes, ["features"])[0]["summary"] == "A summary of it all."
 
 
 def test_a_finished_week_without_a_summary_is_reported_due():
     groups = build.group_notes(
-        [note("0.0.0", "2026-09-26", features=["A."]), note("0.0.0", "2026-10-01", features=["B."])],
+        [note("2026-09-26", features=["A."]), note("2026-10-01", features=["B."])],
         ["features"],
         {"2026-W39": "The week."},
     )
@@ -438,25 +425,22 @@ def test_a_finished_week_without_a_summary_is_reported_due():
     assert build.summaries_due(groups, date(2026, 10, 5)) == ["2026-W40"]
 
 
-# ── product areas ───────────────────────────────────────────────────────────
-
-
-def test_a_notes_own_area_line_wins_over_the_guess():
+def test_a_notes_area_is_its_area_line():
     raw = "---\n# area: bim\nfeatures:\n  - >\n    Uploads of whole folders now keep their structure.\n"
-    assert areas.note_area("folder-upload-1234567890abcdef.yaml", raw, "Uploads of whole folders.") == "bim"
+    assert areas.note_area("folder-upload-1234567890abcdef.yaml", raw) == "bim"
 
 
-def test_without_a_line_the_area_is_guessed_from_name_and_text():
-    assert areas.note_area("ifc-viewer-sections-1234567890abcdef.yaml", None, "Cut the model.") == "bim"
-    assert areas.derive_area("x-1234567890abcdef.yaml", "Answers now cite the passage they rest on.") == "answers"
-    assert areas.derive_area("x-1234567890abcdef.yaml", "Something nobody can place.") == areas.FALLBACK_AREA
+@pytest.mark.parametrize("raw", [None, "---\nfeatures: []\n", "# area: dokumente\n"])
+def test_a_note_without_a_known_area_line_is_not_published_under_a_guess(raw):
+    with pytest.raises(ValueError, match="area"):
+        areas.note_area("x-1234567890abcdef.yaml", raw)
 
 
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
         ("# area: documents\nfeatures: []\n", None),
-        ("features: []\n", None),
+        ("features: []\n", "no `# area:` line"),
         ("# area: choose one of projects, documents\n", "template"),
         ("# area: dokumente\n", "unknown area"),
         ("# area: documents\n# area: search\n", "one area"),
@@ -469,7 +453,7 @@ def test_the_area_line_is_linted(raw, expected):
 
 def test_every_committed_note_gets_a_known_area():
     for path in sorted((REPO_ROOT / "releasenotes" / "notes").glob("*.yaml")):
-        assert areas.note_area(path.name, path.read_text(encoding="utf-8"), "") in areas.AREAS
+        assert areas.note_area(path.name, path.read_text(encoding="utf-8")) in areas.AREAS
 
 
 def test_the_template_offers_every_area():
@@ -477,9 +461,6 @@ def test_the_template_offers_every_area():
     assert areas.TEMPLATE_AREA in (areas.area_line(template) or "")
     offered = template.split("# Keep the line above")[0]
     assert all(re.search(rf"\b{re.escape(area)}\b", offered) for area in areas.AREAS)
-
-
-# ── translation ─────────────────────────────────────────────────────────────
 
 
 def test_a_cached_translation_is_reused_without_calling_the_api(monkeypatch):
@@ -521,8 +502,6 @@ def test_require_translations_fails_rather_than_shipping_english(monkeypatch):
 
 
 class FakeResponse:
-    """Stands in for the object urlopen returns."""
-
     def __init__(self, content=" Deutscher Satz. "):
         self.content = content
 
@@ -561,6 +540,23 @@ def test_an_empty_translation_is_not_published(monkeypatch):
         tr.translate(GOOD, "sk-test", attempts=2)
 
 
+@pytest.mark.parametrize("failure", [http.client.RemoteDisconnected("closed"), ConnectionResetError("reset"), None])
+def test_a_dropped_connection_or_a_null_answer_is_retried(monkeypatch, failure):
+    attempts = []
+
+    def fails(request, timeout=None):
+        attempts.append(1)
+        if failure:
+            raise failure
+        return FakeResponse(None)
+
+    monkeypatch.setattr(tr.urllib.request, "urlopen", fails)
+    monkeypatch.setattr(tr.time, "sleep", lambda _s: None)
+    with pytest.raises(RuntimeError):
+        tr.translate(GOOD, "sk-test", attempts=3)
+    assert len(attempts) == 3
+
+
 def test_translate_retries_then_gives_up(monkeypatch):
     attempts = []
 
@@ -575,20 +571,7 @@ def test_translate_retries_then_gives_up(monkeypatch):
     assert len(attempts) == 3
 
 
-def test_the_translation_file_round_trips(tmp_path):
-    path = tmp_path / "de.json"
-    tr.save_translations(path, {tr.text_key(GOOD): {"en": GOOD, "de": "Deutsch."}})
-    assert tr.load_translations(path) == {tr.text_key(GOOD): {"en": GOOD, "de": "Deutsch."}}
-
-
 def test_the_translation_file_stores_no_digests(tmp_path):
-    """A 16-hex-character key in a JSON file reads as a credential to every scanner.
-
-    detect-secrets failed CI on exactly that (Hex High Entropy String) when the
-    cache keyed its entries by digest, and JSON cannot carry the inline
-    `pragma: allowlist secret` that would answer it. The key is derived on load
-    instead, so there is nothing to allowlist.
-    """
     path = tmp_path / "de.json"
     tr.save_translations(path, {tr.text_key(GOOD): {"en": GOOD, "de": "Deutsch."}})
     assert not re.search(r"\b[0-9a-f]{12,}\b", path.read_text(encoding="utf-8"))
@@ -606,12 +589,9 @@ def test_pruning_drops_translations_no_note_uses_any_more():
     assert tr.prune_translations(cache, [GOOD]) == {tr.text_key(GOOD): {"en": GOOD, "de": "x"}}
 
 
-# ── the two artifacts ───────────────────────────────────────────────────────
-
-
 def week_groups():
     return build.group_notes(
-        [note("0.0.0", "2026-08-19", features=[GOOD]), note("0.0.0", "2026-09-26", area="search", fixes=["B."])],
+        [note("2026-08-19", features=[GOOD]), note("2026-09-26", area="search", fixes=["B."])],
         CUSTOMER,
         {"2026-W34": "The week in short."},
     )
@@ -622,7 +602,7 @@ def test_the_public_artifact_holds_the_summaries_and_never_a_note():
     assert [release["id"] for release in data["releases"]] == ["2026-W34"]  # W39 has no summary
     assert data["releases"][0]["summary"] == {"en": "The week in short.", "de": "Die Woche kurz."}
     assert GOOD not in rn.dump_json(data)
-    assert set(data["releases"][0]) == {"id", "kind", "version", "date", "dateEnd", "summary"}
+    assert set(data["releases"][0]) == {"id", "date", "dateEnd", "summary"}
 
 
 def test_the_customer_artifact_holds_every_note_with_section_and_area():
@@ -636,30 +616,31 @@ def test_the_customer_artifact_holds_every_note_with_section_and_area():
     assert data["releases"][0]["summary"] is None
 
 
-def test_the_artifacts_are_serialised_deterministically():
-    data = build.build_customer_changelog(week_groups(), build.customer_sections(SECTIONS), {})
-    assert rn.dump_json(data) == rn.dump_json(
-        build.build_customer_changelog(week_groups(), build.customer_sections(SECTIONS), {})
-    )
-    assert rn.dump_json(data).endswith("\n")
+@pytest.fixture(scope="module")
+def artifacts(tmp_path_factory) -> dict[str, dict]:
+    out = tmp_path_factory.mktemp("artifacts")
+    translations = out / "de.json"
+    translations.write_bytes((REPO_ROOT / "releasenotes" / "translations" / "de.json").read_bytes())
+    site, app = out / "changelog.json", out / "release-notes.json"
+    argv = ["publish", "--no-translate", "--output", str(site), "--customer-output", str(app)]
+    assert rn.main([*argv, "--translations", str(translations)]) == 0
+    return {"site": json.loads(site.read_text("utf-8")), "app": json.loads(app.read_text("utf-8"))}
 
 
-def test_the_committed_public_artifact_is_summaries_only():
-    """The file the website imports: a summary per listed week, in both languages, and nothing else."""
-    data = json.loads(rn.CHANGELOG_FILE.read_text("utf-8"))
+def test_the_built_public_artifact_is_summaries_only(artifacts):
+    data = artifacts["site"]
     assert data["releases"], "the public changelog lists no week"
     for release in data["releases"]:
-        assert set(release) == {"id", "kind", "version", "date", "dateEnd", "summary"}
+        assert set(release) == {"id", "date", "dateEnd", "summary"}
         assert release["summary"]["en"] and release["summary"]["de"]
 
 
-def test_the_committed_customer_artifact_is_well_formed():
-    """The file the app imports: every note bilingual, in a customer section and a known area."""
-    data = json.loads(rn.CUSTOMER_FILE.read_text("utf-8"))
+def test_the_built_customer_artifact_is_well_formed(artifacts):
+    data = artifacts["app"]
     assert data["sections"] == CUSTOMER
     assert data["areas"] == list(areas.AREAS)
     for release in data["releases"]:
-        assert release["kind"] in ("version", "week")
+        assert release["date"] < release["dateEnd"]
         for item in release["notes"]:
             assert item["section"] in CUSTOMER and item["area"] in areas.AREAS
             assert item["text"]["en"] and item["text"]["de"]
@@ -669,30 +650,20 @@ def test_the_committed_customer_artifact_is_well_formed():
 TRANSLATIONS_JSON = REPO_ROOT / "releasenotes" / "translations" / "de.json"
 
 
-def public_changelog_strings() -> list[str]:
-    """Every English string the public page shows: the summaries."""
-    data = json.loads(rn.CHANGELOG_FILE.read_text(encoding="utf-8"))
-    return list(dict.fromkeys(release["summary"]["en"] for release in data["releases"]))
+@pytest.fixture
+def public_changelog_strings(artifacts) -> list[str]:
+    return list(dict.fromkeys(release["summary"]["en"] for release in artifacts["site"]["releases"]))
 
 
-def test_every_public_changelog_string_has_a_german_entry():
+def test_the_german_of_a_public_changelog_string_is_not_its_english(public_changelog_strings):
     translations = tr.load_translations(TRANSLATIONS_JSON)
-    missing = [text for text in public_changelog_strings() if not translations.get(tr.text_key(text), {}).get("de")]
-    assert not missing, f"{len(missing)} public string(s) have no German entry in de.json, e.g. {missing[:3]}"
-
-
-def test_the_german_of_a_public_changelog_string_is_not_its_english():
-    translations = tr.load_translations(TRANSLATIONS_JSON)
-    same = [text for text in public_changelog_strings() if translations.get(tr.text_key(text), {}).get("de") == text]
+    same = [text for text in public_changelog_strings if translations.get(tr.text_key(text), {}).get("de") == text]
     assert not same, f"{len(same)} public string(s) are untranslated in de.json, e.g. {same[:3]}"
 
 
-def test_no_public_changelog_string_reads_as_german():
-    german = [text for text in public_changelog_strings() if rules.looks_german(text)]
+def test_no_public_changelog_string_reads_as_german(public_changelog_strings):
+    german = [text for text in public_changelog_strings if rules.looks_german(text)]
     assert not german, f"{len(german)} public English string(s) read as German, e.g. {german[:3]}"
-
-
-# ── the PR gate ─────────────────────────────────────────────────────────────
 
 
 def test_a_product_change_needs_a_note():
@@ -706,7 +677,7 @@ def test_tests_and_docs_do_not_need_a_note():
             "tests/test_release_notes.py",
             "packages/agent/src/agent/tools/bim/tests/test_measure.py",
             "apps/workspace/app/page.spec.tsx",
-            "docs/architecture/overview.md",
+            "docs/deployment/kubernetes.md",
             "deploy/pulumi/src/index.ts",
             "apps/website/src/pages/changelog.astro",
         ]
@@ -725,7 +696,6 @@ def _git(repo: Path, *args: str) -> str:
         "GIT_AUTHOR_EMAIL": "t@t",
         "GIT_COMMITTER_NAME": "t",
         "GIT_COMMITTER_EMAIL": "t@t",
-        # A developer's signing setup must not reach these throwaway commits.
         "GIT_CONFIG_COUNT": "1",
         "GIT_CONFIG_KEY_0": "commit.gpgsign",
         "GIT_CONFIG_VALUE_0": "false",
@@ -736,7 +706,6 @@ def _git(repo: Path, *args: str) -> str:
 
 @pytest.fixture
 def pr_repo(tmp_path, monkeypatch):
-    """A repository with one product file and one old note, on its base commit."""
     _git(tmp_path, "init", "-q", "-b", "develop")
     (tmp_path / "packages/agent/src/agent").mkdir(parents=True)
     (tmp_path / "packages/agent/src/agent/tool.py").write_text("X = 1\n")
@@ -758,7 +727,6 @@ def _pr(repo: Path, files: dict[str, str]) -> int:
 
 
 def test_a_comment_only_edit_to_a_product_file_still_needs_a_note(pr_repo):
-    # The check goes by file; a change nobody can notice takes the label instead.
     assert _pr(pr_repo, {"packages/agent/src/agent/tool.py": "# why X is one\nX = 1\n"}) == 1
 
 
@@ -772,7 +740,6 @@ def test_a_note_the_pr_adds_satisfies_the_gate(pr_repo):
 
 
 def test_a_note_in_an_internal_section_satisfies_the_gate(pr_repo):
-    """The failure message promises it: a security fix needs a note, not a public one."""
     files = {
         "packages/agent/src/agent/tool.py": "X = 2\n",
         "releasenotes/notes/hole-2222.yaml": "security:\n  - Closed.\n",
@@ -790,7 +757,35 @@ def test_editing_an_old_note_does_not_satisfy_the_gate(pr_repo):
     assert _pr(pr_repo, files) == 1
 
 
+def test_a_note_that_replaces_an_old_one_satisfies_the_gate(pr_repo):
+    (pr_repo / "releasenotes/notes/old-0000.yaml").unlink()
+    files = {
+        "packages/agent/src/agent/tool.py": "X = 2\n",
+        "releasenotes/notes/new-3333.yaml": "features:\n  - Old.\n",
+    }
+
+    assert _pr(pr_repo, files) == 0
+
+
 def test_a_pr_without_product_files_needs_no_note(pr_repo):
     (pr_repo / "docs").mkdir()
 
     assert _pr(pr_repo, {"docs/readme.md": "Hello\n"}) == 0
+
+
+def test_keeping_translations_adds_the_new_and_never_overwrites_a_correction(tmp_path):
+    translate = sys.modules["release_notes.translate"]
+    develop, ours = tmp_path / "de.json", tmp_path / "ours.json"
+    translate.save_translations(develop, {translate.text_key("Old."): {"en": "Old.", "de": "Korrigiert."}})
+    translate.save_translations(
+        ours,
+        {
+            translate.text_key("Old."): {"en": "Old.", "de": "Maschinell."},
+            translate.text_key("New."): {"en": "New.", "de": "Neu."},
+        },
+    )
+
+    assert rn.main(["keep-translations", str(ours), "--translations", str(develop)]) == 0
+
+    kept = translate.load_translations(develop)
+    assert {entry["en"]: entry["de"] for entry in kept.values()} == {"Old.": "Korrigiert.", "New.": "Neu."}

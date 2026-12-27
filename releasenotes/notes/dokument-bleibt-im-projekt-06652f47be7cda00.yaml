@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-15
+fixes:
+  - >
+    A document opened in one project no longer opens on its own beside another
+    project's chat, and that chat no longer asks about it.

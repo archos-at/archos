@@ -4,19 +4,13 @@ import type { JSX } from 'react'
 import { FolderX } from 'lucide-react'
 import { useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
-import { formatCalendarDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-/**
- * „Quelle gelöscht am …" — the one line every surface shows under content
- * derived from a folder that was permanently deleted (ADR-0088): a chat
- * answer, a memory note, a filed report. Provenance, not an error: muted, one
- * line, the date the purge ran.
- */
 export function SourceDeletedNote({ at, className }: { at: string; className?: string }): JSX.Element {
   const t = useTranslations(commonCopy)
   const { locale } = useLocale()
-  const date = formatCalendarDate(at, locale)
+  const date = formatDate(at, locale)
   return (
     <p
       role="note"

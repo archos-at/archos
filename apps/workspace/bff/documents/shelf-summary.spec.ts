@@ -1,22 +1,22 @@
 /**
  * @vitest-environment node
  */
-/**
- * The shelf summary (ADR-0102): the counts a paged Files workspace folds its
- * folder tiles and folder brief from. It must sit behind the same gate, the
- * same reader and the same hidden folders as the listing it summarizes, or it
- * would count documents the listing hides from this reader. The SQL is
- * `list-page.spec.ts`'s and `list-page.integration.spec.ts`'s subject.
- */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', () => ({ getHiddenFolderIds: vi.fn(async () => ['hidden-1']) }))
 vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({
   shelfReaderFor: vi.fn(async () => ({ kind: 'member', userId: 'user-1' })),
 }))
+vi.mock('./shelf-folders', () => ({
+  listShelfFolders: vi.fn(async () => [
+    { id: 'folder-plans', path: 'Pläne' },
+    { id: 'folder-standards', path: 'Grundlagen des Büros' },
+    { id: 'folder-fire', path: 'Grundlagen des Büros/Brandschutz' },
+  ]),
+}))
+vi.mock('./older-documents', () => ({ olderDocumentIds: vi.fn(async () => ['older-1']) }))
 vi.mock('./repository', () => ({
   summarizeShelfFolders: vi.fn(async () => [
     { folderId: null, total: 2, readable: 1, reading: 0, failed: 1, held: 0, unindexed: 0, latest: '2026-10-01T00:00:00.000Z' },
@@ -28,6 +28,7 @@ import { ForbiddenError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
+import { olderDocumentIds } from './older-documents'
 import { listShelfFailedDocuments, summarizeShelfFolders } from './repository'
 import { summarizeOfficeShelfDocuments, summarizeProjectDocuments } from './shelf-summary'
 
@@ -56,8 +57,8 @@ describe('summarizeProjectDocuments', () => {
       authoredBy: 'agent',
       includeArchived: true,
     }
-    expect(summarizeShelfFolders).toHaveBeenCalledWith({ kind: 'project', projectId: 'proj-1' }, 'org-1', filters)
-    expect(listShelfFailedDocuments).toHaveBeenCalledWith({ kind: 'project', projectId: 'proj-1' }, 'org-1', filters)
+    expect(summarizeShelfFolders).toHaveBeenCalledWith({ kind: 'project', projectId: 'proj-1' }, 'org-1', filters, ['older-1'])
+    expect(listShelfFailedDocuments).toHaveBeenCalledWith({ kind: 'project', projectId: 'proj-1' }, 'org-1', filters, ['older-1'])
     expect(summary).toEqual({
       folders: [
         { folderId: null, total: 2, readable: 1, reading: 0, failed: 1, held: 0, unindexed: 0, latest: '2026-10-01T00:00:00.000Z' },
@@ -68,6 +69,16 @@ describe('summarizeProjectDocuments', () => {
   })
 })
 
+describe('versions the file list hides', () => {
+  it('are left out of every count, unless the reader shows them', async () => {
+    await summarizeProjectDocuments(session, 'proj-1', { includeOlder: true })
+    expect(olderDocumentIds).not.toHaveBeenCalled()
+    expect(vi.mocked(summarizeShelfFolders).mock.lastCall?.at(-1)).toEqual([])
+    await summarizeProjectDocuments(session, 'proj-1')
+    expect(vi.mocked(summarizeShelfFolders).mock.lastCall?.at(-1)).toEqual(['older-1'])
+  })
+})
+
 describe('summarizeOfficeShelfDocuments', () => {
   it("counts the organization's Archiv for this reader", async () => {
     await summarizeOfficeShelfDocuments(session)
@@ -75,9 +86,23 @@ describe('summarizeOfficeShelfDocuments', () => {
     expect(requireProjectAccess).not.toHaveBeenCalled()
     expect(shelfReaderFor).toHaveBeenCalledWith(session, { scope: 'office_shelf', projectId: null })
     expect(summarizeShelfFolders).toHaveBeenCalledWith({ kind: 'office_shelf' }, 'org-1', {
+      hiddenFolderIds: [],
       reader: { kind: 'member', userId: 'user-1' },
       authoredBy: undefined,
       includeArchived: undefined,
-    })
+    }, ['older-1'])
+  })
+})
+
+describe('summarizeOfficeShelfDocuments once the office keeps its own standards (office-standards on)', () => {
+  beforeEach(() => vi.stubEnv('REQUIRE_AUTH', 'true'))
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('counts, and offers to read again, only the Ordner, never a document under the standards tree', async () => {
+    await summarizeOfficeShelfDocuments({ ...session, featureFlags: ['office-standards'] })
+
+    const filters = expect.objectContaining({ hiddenFolderIds: ['folder-standards', 'folder-fire'] })
+    expect(summarizeShelfFolders).toHaveBeenCalledWith({ kind: 'office_shelf' }, 'org-1', filters, ['older-1'])
+    expect(listShelfFailedDocuments).toHaveBeenCalledWith({ kind: 'office_shelf' }, 'org-1', filters, ['older-1'])
   })
 })

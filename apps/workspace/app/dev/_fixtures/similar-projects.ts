@@ -1,14 +1,3 @@
-/**
- * Similar-projects fixtures, shared by the `/dev/similar-projects` and
- * `/dev/settings` previews, under „Verglichen nach" (this project's
- * fingerprint, a suggested Gebäudeklasse marked, two facts open with the link
- * to the briefing): a Holzbau project in Niederösterreich whose OIB edition and
- * shared GK were only suggested from its documents, with decisions of all three
- * origins and a permit with its Auflagen; a running period with a confirmed
- * edition and nothing recorded; and, apart from them, a closed project that
- * shares nothing.
- */
-
 import { fingerprintOf } from '@/lib/cross-project/fingerprint'
 import type { SimilarProject, SimilarProjectsPage } from '@/lib/references/types'
 
@@ -18,7 +7,7 @@ export const SIMILAR_PROJECTS: SimilarProject[] = [
     name: 'Wohnhaus Mödling',
     period: { start: '2019-03-01', end: '2021-11-30' },
     federal_state: { value: 'Niederösterreich', confirmed: true },
-    oibEdition: { value: '2019', confirmed: false },
+    filedOn: { value: '2019-03-14', confirmed: false },
     alike: true,
     sharedTraits: [
       { value: 'Niederösterreich', confirmed: true },
@@ -68,7 +57,7 @@ export const SIMILAR_PROJECTS: SimilarProject[] = [
     name: 'Bürogebäude Tulln',
     period: { start: '2016-09-01', end: null },
     federal_state: { value: 'Niederösterreich', confirmed: true },
-    oibEdition: { value: '2015', confirmed: true },
+    filedOn: { value: '2015-09-02', confirmed: true },
     alike: true,
     sharedTraits: [{ value: 'Niederösterreich', confirmed: true }],
     decisions: [],
@@ -80,7 +69,7 @@ export const SIMILAR_PROJECTS: SimilarProject[] = [
     name: 'Produktionshalle Wels',
     period: { start: '2016-02-01', end: '2017-08-31' },
     federal_state: { value: 'Oberösterreich', confirmed: true },
-    oibEdition: null,
+    filedOn: null,
     alike: false,
     sharedTraits: [],
     decisions: [],
@@ -91,7 +80,6 @@ export const SIMILAR_PROJECTS: SimilarProject[] = [
 
 const confirmed = (value: string | string[]) => ({ value, confidence: 'confirmed' as const, source: 'onboarding' as const, updatedAt: '' })
 
-/** This project: Land and Bauweise confirmed, the class only read from its documents, uses and kind of work open. */
 const BASIS = fingerprintOf({
   facts: { federal_state: confirmed('lower_austria'), construction_method: confirmed(['timber']) },
   goals: {},
@@ -101,8 +89,6 @@ const BASIS = fingerprintOf({
   },
 })
 
-/** The section with these projects, the unrelated one apart, and three more closed projects left out. */
 export const SIMILAR_PAGE: SimilarProjectsPage = { basis: { facts: BASIS, missing: 2, editable: true }, projects: SIMILAR_PROJECTS, more: 3 }
 
-/** The same project in an office with no closed project yet. */
 export const EMPTY_SIMILAR_PAGE: SimilarProjectsPage = { ...SIMILAR_PAGE, projects: [], more: 0 }

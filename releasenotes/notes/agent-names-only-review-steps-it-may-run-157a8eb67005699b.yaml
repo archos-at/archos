@@ -1,0 +1,11 @@
+---
+# area: agents
+# date: 2026-12-16
+fixes:
+  - >
+    An agent you connect to ARCHOS no longer offers to start a review round,
+    hold a review meeting or keep minutes where your office does not have them
+    switched on. Asked anyway, it is told the feature is off for your office.
+  - >
+    Changing a sheet's review when no round is open now says so and what to do
+    next, instead of a bare "Not found".

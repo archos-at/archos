@@ -1,14 +1,3 @@
-/**
- * TechnicalSteps — every Herleitung row in order, a power-user opt-in
- * (profile setting `showTechnicalReasoning`). Rendered as a collapsible tail
- * below the reasoning graph.
- *
- * "Technical" is about the GRANULARITY — every step the backend sent, with its
- * timestamp. A tool is named in the reader's nouns where the chip row has one
- * (`stepNameLabel`), and otherwise by its basename; a status slot and a skill id
- * are identifiers a power user came for, and show verbatim.
- */
-
 'use client'
 
 import type { FC } from 'react'
@@ -20,7 +9,6 @@ import { formatTime } from '@/shared/utils/format-time'
 import { stepNameLabel } from '../../lib/executed-steps'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
 
-/** The row label for one stored step. */
 export const technicalStepLabel = (step: StoredThinkingStep, t: Translator): string => {
   switch (step.kind) {
     case 'tool':
@@ -34,6 +22,8 @@ export const technicalStepLabel = (step: StoredThinkingStep, t: Translator): str
       return step.skill ?? t('thinking.nodeName.skillSelection')
     case 'clarification':
       return t('thinking.nodeName.clarification')
+    case 'todos':
+      return t('thinking.todos.heading')
     case 'action':
       return step.action
         ? `${step.action.verb}${step.action.target ? `: ${step.action.target}` : ''}`
@@ -51,7 +41,7 @@ export const TechnicalSteps: FC<{ steps: StoredThinkingStep[]; t: Translator }> 
     <CollapsibleTrigger asChild>
       <button
         type="button"
-        className="focus-visible:ring-ring/60 group flex min-h-11 w-full items-center justify-between rounded-control py-1 text-left outline-none focus-visible:ring-2 pointer-fine:min-h-8"
+        className="focus-visible:ring-ring/60 group flex min-h-11 w-full items-center justify-between rounded-control py-1 text-left focus-visible:ring-2 pointer-fine:min-h-8"
       >
         <SectionLabel>{t('thinking.stepsHeading')}</SectionLabel>
         <span className="text-muted-foreground flex items-center gap-1 text-xs">

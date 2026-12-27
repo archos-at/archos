@@ -1,64 +1,48 @@
 'use client'
 
-/**
- * A text document, rendered as a page.
- *
- * `.txt`, `.md` and `.csv` are accepted at upload and had no viewer: they drew
- * the same grey "download it to read it" mock as a format we genuinely cannot
- * open. They are the formats where that mock was least defensible — the bytes
- * ARE the content, and every other pane in this product renders text.
- *
- * The three shapes get three renderings rather than one `<pre>`, because the
- * difference is the whole point of opening the file: a Markdown checklist read
- * as headings and boxes is a checklist, and read as asterisks it is a diff.
- */
-
-import { useMemo } from 'react'
+import { type Ref, useMemo } from 'react'
+import { useTranslations } from '@/i18n'
+import { filesCopy } from '@/i18n/namespaces/files'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
+import { mediaTypeOf } from '@/lib/documents/preview-types'
+import { PASSAGE_SOURCE_ATTRIBUTE } from '../lib/selected-passage'
 import { parseDelimited } from '@/lib/text/delimited'
 import { cn } from '@/lib/utils'
-
-/** Content types this page can render — the client half of `TEXT_PREVIEW_CONTENT_TYPES`. */
-export const TEXT_PAGE_TYPES = ['text/plain', 'text/markdown', 'text/x-markdown', 'text/csv']
-
-export function isTextPageType(contentType: string | null | undefined): boolean {
-  return TEXT_PAGE_TYPES.includes(contentType ?? '')
-}
 
 export function FileTextPage({
   text,
   truncated,
   contentType,
   truncatedLabel,
-  peeking,
+  passageSource,
+  sourceRef,
   className,
 }: {
   text: string
   truncated: boolean
   contentType: string | null | undefined
-  /** "Only the beginning of this file is shown…" — the caller owns the wording. */
   truncatedLabel: string
-  peeking?: boolean
+  passageSource?: string
+  sourceRef?: Ref<HTMLDivElement>
   className?: string
 }) {
-  const kind = contentType === 'text/csv' ? 'csv' : contentType === 'text/plain' ? 'plain' : 'markdown'
+  const type = mediaTypeOf(contentType)
+  const kind = type === 'text/csv' ? 'csv' : type === 'text/plain' ? 'plain' : 'markdown'
+  const t = useTranslations(filesCopy)
+  const table = useMemo(() => (kind === 'csv' ? parseDelimited(text) : null), [kind, text])
+  const cut = table?.truncated ? t('preview.rowsTruncated', { count: table.rows.length }) : truncated ? truncatedLabel : null
 
   return (
     <div
       className={cn(
-        // The same page the PDF iframe and the image get: a sheet on the well's
-        // ground, on the elevation step the surrounding pane already uses.
-        'bg-sheet shadow-sm h-fit w-full max-w-[720px] overflow-hidden rounded-surface',
-        peeking ? 'shadow-sm' : 'shadow-md' /* elevation 2 on the stage, as the image's page: elevation 3 is a dialog's */,
+        'bg-sheet h-fit w-full max-w-[720px] overflow-hidden rounded-surface shadow-md',
         className
       )}
     >
-      <div className={cn('overflow-x-auto', peeking ? 'p-4' : 'p-6')}>
-        {kind === 'csv' ? (
-          <DelimitedTable text={text} />
+      <div ref={sourceRef} className="overflow-x-auto p-4 @2xl:p-6" {...(passageSource ? { [PASSAGE_SOURCE_ATTRIBUTE]: passageSource } : {})}>
+        {table ? (
+          <DelimitedTable rows={table.rows} />
         ) : kind === 'plain' ? (
-          // `break-words` because a log line or a pasted URL has no spaces and
-          // would otherwise set the width of the page it is on.
           <pre className="text-foreground whitespace-pre-wrap break-words font-mono text-[13px] leading-relaxed">
             {text}
           </pre>
@@ -66,28 +50,19 @@ export function FileTextPage({
           <MarkdownRenderer content={text} />
         )}
       </div>
-      {truncated && (
+      {cut !== null && (
         <p className="text-muted-foreground border-hairline border-t px-6 py-2.5 text-xs leading-relaxed" /* on the sheet: a hairline, no grey band */>
-          {truncatedLabel}
+          {cut}
         </p>
       )}
     </div>
   )
 }
 
-/**
- * The first row is treated as a header — which is a guess, and the right one:
- * an export without headers renders its first data row in bold, which misleads
- * nobody, while a header row rendered as data loses the only labels the table
- * has.
- */
-function DelimitedTable({ text }: { text: string }) {
-  const { rows } = useMemo(() => parseDelimited(text), [text])
+function DelimitedTable({ rows }: { rows: string[][] }) {
   if (rows.length === 0) return null
 
   const [head, ...body] = rows
-  // Ragged rows are normal in exports; pad to the widest so the header never
-  // sits over a cell from the wrong column.
   const columns = Math.max(...rows.map((row) => row.length))
 
   return (

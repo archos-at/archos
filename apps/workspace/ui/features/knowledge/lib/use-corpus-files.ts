@@ -1,12 +1,5 @@
 'use client'
 
-/**
- * Session-cached list of base-corpus files (name + state) for citation →
- * PDF resolution. One fetch per browser session, shared by every card; a
- * failed fetch resolves to an empty list so citations quietly keep their
- * external-link fallback.
- */
-
 import { useEffect, useState } from 'react'
 import { getKnowledgeBase } from '@/adapters/api/knowledge-client'
 import type { CorpusFileCandidate } from './resolve-corpus-file'
@@ -16,18 +9,17 @@ let cache: Promise<CorpusFileCandidate[]> | null = null
 function fetchCorpusFiles(): Promise<CorpusFileCandidate[]> {
   cache ??= getKnowledgeBase()
     .then((data) =>
-      (Array.isArray(data.files) ? data.files : []).map((f: { fileName?: string; state?: string }) => ({
+      (Array.isArray(data.files) ? data.files : []).map((f: { fileName?: string; state?: string; displayTitle?: string | null }) => ({
         fileName: String(f.fileName ?? ''),
         state: String(f.state ?? 'removed'),
+        displayTitle: f.displayTitle ?? null,
       })),
     )
-    .catch(() => [])
+    .catch(() => {
+      cache = null
+      return []
+    })
   return cache
-}
-
-/** Test hook. */
-export function resetCorpusFilesCache(): void {
-  cache = null
 }
 
 export function useCorpusFiles(): CorpusFileCandidate[] {

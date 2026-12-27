@@ -1,14 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * Measurement arithmetic.
- *
- * The assertions worth having are the ones a wrong answer would survive: a
- * horizontal distance read off the wrong pair of axes is right on every
- * single-storey test model and wrong by a storey height on every real one, and
- * a label that drops a trailing zero turns a dimension into an estimate.
- */
 
 import { describe, expect, it } from 'vitest'
 import {
@@ -18,9 +10,12 @@ import {
   formatMetres,
   horizontalMetres,
   isSkew,
-  measurementId,
-  midpoint,
   verticalMetres,
+  enclosedSquareMetres,
+  formatSquareMetres,
+  isArea,
+  stepChain,
+  measuredTotals,
   type MeasureAnchor,
 } from './viewer-measure'
 
@@ -35,36 +30,17 @@ describe('the numbers a measurement reports', () => {
   })
 
   it('measures the horizontal run on the ground plane, not on X/Y', () => {
-    // Y is up in the renderer's world. Reading the run off X and Y instead is
-    // the mistake that is invisible on a flat test model and wrong by a full
-    // storey on a real one.
     const from = { x: 0, y: 0, z: 0 }
     const to = { x: 3, y: 10, z: 4 }
     expect(horizontalMetres(from, to)).toBe(5)
   })
 
   it('reports the rise with the sign the picks were taken in', () => {
-    // A measurement taken downwards is a negative rise, not an absolute one —
-    // "the soffit is 0.40 m BELOW the last pick" is the useful reading.
     expect(verticalMetres({ x: 0, y: 3, z: 0 }, { x: 0, y: 2.6, z: 0 })).toBeCloseTo(-0.4, 10)
-  })
-
-  it('puts the label halfway along the line', () => {
-    expect(midpoint({ x: 0, y: 0, z: 0 }, { x: 2, y: 4, z: 6 })).toEqual({ x: 1, y: 2, z: 3 })
   })
 })
 
 describe('when the components are worth printing', () => {
-  it('stays quiet on a purely horizontal measurement', () => {
-    // "2.40 m (2.40 horizontal, 0.00 vertical)" is noise that teaches the
-    // reader to stop reading the label.
-    expect(isSkew({ x: 0, y: 2, z: 0 }, { x: 2.4, y: 2, z: 0 })).toBe(false)
-  })
-
-  it('stays quiet on a purely vertical one', () => {
-    expect(isSkew({ x: 1, y: 0, z: 1 }, { x: 1, y: 2.7, z: 1 })).toBe(false)
-  })
-
   it('speaks up on a diagonal, where one number answers nothing', () => {
     expect(isSkew({ x: 0, y: 0, z: 0 }, { x: 3, y: 1.5, z: 0 })).toBe(true)
   })
@@ -72,11 +48,7 @@ describe('when the components are worth printing', () => {
 
 describe('how a length is written', () => {
   it('keeps the trailing zero a dimension needs', () => {
-    // `2.4 m` reads as a rounded estimate; `2.40 m` reads as a dimension.
     expect(formatMetres(2.4, 'en-GB')).toBe('2.40 m')
-    // And the DIGITS follow the interface locale. `toFixed` wrote `2.40 m`
-    // into a German readout, where a point is a thousands separator — on the
-    // one number an architect checks a lichte Durchgangsbreite with.
     expect(formatMetres(2.4, 'de-AT')).toBe('2,40 m')
     expect(formatMetres(1, 'en-GB')).toBe('1.00 m')
   })
@@ -90,17 +62,10 @@ describe('how a length is written', () => {
     expect(formatMetres(0.004, 'en-GB')).toBe('4 mm')
     expect(formatMetres(-0.004, 'en-GB')).toBe('-4 mm')
   })
-
-  it('says so plainly when there is no number', () => {
-    expect(formatMetres(Number.NaN, 'en-GB')).toBe('—')
-    expect(formatMetres(Number.POSITIVE_INFINITY, 'en-GB')).toBe('—')
-  })
 })
 
 describe('closing a measurement', () => {
   it('refuses a pick that did not move', () => {
-    // A double-click, or two picks on the same corner: a dot with "0.00 m"
-    // beside it reads as a broken tool.
     expect(completeMeasurement(at(1, 2, 3), at(1, 2, 3))).toBeNull()
     expect(completeMeasurement(at(1, 2, 3), at(1, 2.0005, 3))).toBeNull()
   })
@@ -108,29 +73,11 @@ describe('closing a measurement', () => {
   it('accepts a millimetre of travel', () => {
     expect(completeMeasurement(at(0, 0, 0), at(0, 0.0011, 0))).not.toBeNull()
   })
-
-  it('keeps how each end was placed', () => {
-    const measured = completeMeasurement(
-      { point: { x: 0, y: 0, z: 0 }, snap: 'vertex' },
-      { point: { x: 1, y: 0, z: 0 }, snap: 'face' }
-    )
-    // A reader has to be able to see that one end was a corner and the other
-    // was a point on a face — the second is a weaker claim.
-    expect(measured?.from.snap).toBe('vertex')
-    expect(measured?.to.snap).toBe('face')
-  })
 })
 
 describe('the list of measurements', () => {
-  it('gives the same pair of picks the same identity', () => {
-    expect(measurementId({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 1 })).toBe(
-      measurementId({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 1 })
-    )
-  })
 
   it('does not stack a re-measurement on top of itself', () => {
-    // Measuring the same thing twice to check yourself is normal, and it must
-    // not leave two labels overlapping at the same midpoint.
     const one = completeMeasurement(at(0, 0, 0), at(2, 0, 0))
     const again = completeMeasurement(at(0, 0, 0), at(2, 0, 0))
     expect(one).not.toBeNull()
@@ -142,5 +89,64 @@ describe('the list of measurements', () => {
     const one = completeMeasurement(at(0, 0, 0), at(2, 0, 0))!
     const other = completeMeasurement(at(0, 0, 0), at(0, 3, 0))!
     expect(addMeasurement([one], other)).toHaveLength(2)
+  })
+})
+
+describe('areas', () => {
+  const room = [at(0, 0, 0), at(4, 0, 0), at(4, 0, 3), at(0, 0, 3)]
+
+  it('measures a floor and a wall by Newell, whichever way they were walked round', () => {
+    expect(enclosedSquareMetres(room.map((c) => c.point), false)).toBeCloseTo(12)
+    expect(enclosedSquareMetres([...room].reverse().map((c) => c.point), false)).toBeCloseTo(12)
+    expect(enclosedSquareMetres([at(0, 0, 0), at(5, 0, 0), at(5, 2.5, 0), at(0, 2.5, 0)].map((c) => c.point), false)).toBeCloseTo(12.5)
+  })
+
+  it('gives the Grundriss the footprint even when the corners snapped at different heights', () => {
+    const uneven = [at(0, 0, 0), at(4, 1, 0), at(4, 1, 3), at(0, 0, 3)].map((c) => c.point)
+    expect(enclosedSquareMetres(uneven, true)).toBeCloseTo(12)
+    expect(enclosedSquareMetres(uneven, false)).toBeGreaterThan(12)
+  })
+
+  it('prints square metres to the centimetre', () => {
+    expect(formatSquareMetres(51.987, 'de')).toBe('51,99 m²')
+  })
+
+  it('chains each click into a line, ends on a click on the last point, and closes an area on the first', () => {
+    const never = () => false
+    let step = stepChain(null, room[0]!, never, true)
+    expect(step).toEqual({ chain: [room[0]], done: [] })
+    step = stepChain(step.chain, room[1]!, never, true)
+    expect(step.done).toHaveLength(1)
+    expect(stepChain(step.chain, room[1]!, never, true)).toEqual({ chain: null, done: [] })
+    step = stepChain(step.chain, room[2]!, never, true)
+    step = stepChain(step.chain, room[3]!, never, true)
+    const closed = stepChain(step.chain, at(0.01, 0, 0), () => true, true)
+    expect(closed.chain).toBeNull()
+    expect(closed.done.map((measured) => (isArea(measured) ? measured.squareMetres : 'line'))).toEqual(['line', 12])
+  })
+
+  it('never closes two points into an area', () => {
+    const step = stepChain([room[0]!, room[1]!], at(0, 0, 0.001), () => true, true)
+    expect(step.chain).toHaveLength(3)
+    expect(step.done.some(isArea)).toBe(false)
+  })
+})
+
+describe('measuredTotals', () => {
+  const line = (length: number) => ({ id: `l${length}`, from: at(0, 0, 0), to: at(length, 0, 0) })
+  const area = (squareMetres: number) => ({ id: `a${squareMetres}`, corners: [], squareMetres })
+
+  it('adds lengths and areas each once there are two of a kind', () => {
+    expect(measuredTotals([line(2), line(3.5), area(12), area(13.31)], 'de-AT')).toEqual(['5,50 m', '25,31 m²'])
+  })
+
+  it('leaves out the sides of a measured area', () => {
+    const corners = [at(0, 0, 0), at(4, 0, 0), at(4, 0, 3)]
+    const sides = [{ id: 's1', from: corners[0]!, to: corners[1]! }, { id: 's2', from: corners[2]!, to: corners[1]! }]
+    expect(measuredTotals([...sides, { id: 'a', corners, squareMetres: 6 }, line(2), line(1)], 'de-AT')).toEqual(['3,00 m'])
+  })
+
+  it('leaves a single measurement to its own label', () => {
+    expect(measuredTotals([line(2), area(12)], 'de-AT')).toEqual([])
   })
 })

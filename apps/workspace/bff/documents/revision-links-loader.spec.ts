@@ -7,14 +7,17 @@ import { memberReader } from './document-reader'
 import type { RevisionLinkNames } from './revision-links'
 import type { RevisionLinksSubject } from './revision-links-loader'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/authz/folder-access', () => ({ getHiddenFolderIds: vi.fn() }))
-vi.mock('./reconcile-status', () => ({ readRevisionLinkNames: vi.fn(), refreshCollectionFiles: vi.fn() }))
+vi.mock('./revision-link-names', () => ({
+  readRevisionLinkNames: vi.fn(),
+  refreshRevisionLinkNames: vi.fn(),
+  catchUpWithReading: vi.fn(),
+}))
 vi.mock('./repository', () => ({ findRevisionCounterparts: vi.fn() }))
 
 import { getHiddenFolderIds } from '@/lib/authz/folder-access'
 import { loadRevisionLinks } from './revision-links-loader'
-import { readRevisionLinkNames, refreshCollectionFiles } from './reconcile-status'
+import { readRevisionLinkNames, refreshRevisionLinkNames } from './revision-link-names'
 import { findRevisionCounterparts } from './repository'
 
 const session = { userId: 'user-1', organizationId: 'org-1' } as AuthorizedSession
@@ -25,6 +28,7 @@ const subject = (overrides: Partial<RevisionLinksSubject> = {}): RevisionLinksSu
   filename: 'Grundriss_B.pdf',
   collectionName: 'proj_abc',
   authoredBy: 'user',
+  authoredByProducer: null,
   publishedVersionId: null,
   ...overrides,
 })
@@ -54,7 +58,6 @@ describe('loadRevisionLinks', () => {
     const facts = await loadRevisionLinks(session, [subject()], reader)
 
     expect(facts.get('doc-b')?.supersedes).toEqual([{ id: 'doc-a', filename: 'Grundriss_A.pdf' }])
-    // The collection of the document, the reader of the listing, the names asked about.
     expect(findRevisionCounterparts).toHaveBeenCalledWith('org-1', 'proj_abc', [A.filename], reader)
   })
 
@@ -67,7 +70,6 @@ describe('loadRevisionLinks', () => {
         change: { text: `Gegenüber ${HELD}: Spalte C entfällt.`, basis: HELD },
       }),
     )
-    // The query composes `documentVisibleTo(reader)`: the held row is not returned.
     vi.mocked(findRevisionCounterparts).mockResolvedValue([A])
 
     const facts = await loadRevisionLinks(session, [subject()], reader)
@@ -80,17 +82,54 @@ describe('loadRevisionLinks', () => {
       supersedes: [{ id: 'doc-a', filename: 'Grundriss_A.pdf' }],
       suggestion: null,
       changeSummary: null,
-      // A's own change line names the held document, so it goes with it.
       history: [{ id: 'doc-a', filename: 'Grundriss_A.pdf', createdAt: '2026-07-02T09:00:00.000Z', changeSummary: null }],
     })
   })
 
-  it('has no entry when everything a document refers to is hidden', async () => {
-    vi.mocked(readRevisionLinkNames).mockResolvedValue(names({ supersededBy: HELD }))
+  describe('two documents of one name in different folders', () => {
+    const DRAFT = { id: '4f9c1d2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f', filename: 'Plan.pdf', projectId: 'p1', folderId: 'folder-entwurf', createdAt: null }
+    const SUBMISSION = { id: '5a0d2e3f-4c5b-4d6e-9f70-8b9cad1e2f30', filename: 'Plan.pdf', projectId: 'p1', folderId: 'folder-einreichung', createdAt: null }
+    const submission = subject({ id: SUBMISSION.id, filename: 'Plan.pdf' })
 
-    const facts = await loadRevisionLinks(session, [subject()], reader)
+    it('resolves a link the listing names by id to that document, not to the same-named one', async () => {
+      vi.mocked(readRevisionLinkNames).mockImplementation(async (ref) =>
+        ref.documentId === SUBMISSION.id ? names({ supersedes: [DRAFT.id] }) : null,
+      )
+      vi.mocked(findRevisionCounterparts).mockResolvedValue([DRAFT, SUBMISSION])
 
-    expect(facts.size).toBe(0)
+      const facts = await loadRevisionLinks(session, [submission], reader)
+
+      expect(facts.get(SUBMISSION.id)?.supersedes).toEqual([{ id: DRAFT.id, filename: 'Plan.pdf' }])
+      expect(findRevisionCounterparts).toHaveBeenCalledWith('org-1', 'proj_abc', [DRAFT.id], reader)
+    })
+
+    it('treats its own id as itself: a document never supersedes or is superseded by itself', async () => {
+      vi.mocked(readRevisionLinkNames).mockResolvedValue(names({ supersededBy: SUBMISSION.id, change: { text: 'Neu.', basis: SUBMISSION.id } }))
+      vi.mocked(findRevisionCounterparts).mockResolvedValue([DRAFT, SUBMISSION])
+
+      const facts = await loadRevisionLinks(session, [submission], reader)
+
+      expect(facts.get(SUBMISSION.id)).toEqual({ supersededBy: null, supersedes: [], suggestion: null, changeSummary: { text: 'Neu.', basis: 'previous' } })
+    })
+
+    it('resolves a name two documents carry to neither, rather than guessing', async () => {
+      const bestand = subject({ id: 'doc-bestand', filename: 'Bestand.pdf' })
+      vi.mocked(readRevisionLinkNames).mockResolvedValue(names({ supersededBy: 'Plan.pdf' }))
+      vi.mocked(findRevisionCounterparts).mockResolvedValue([DRAFT, SUBMISSION])
+
+      expect((await loadRevisionLinks(session, [bestand], reader)).size).toBe(0)
+    })
+
+    it('still resolves a name only one document carries, for a link stored before links carried ids', async () => {
+      const bestand = subject({ id: 'doc-bestand', filename: 'Bestand.pdf' })
+      vi.mocked(readRevisionLinkNames).mockResolvedValue(names({ supersededBy: 'Plan.pdf' }))
+      vi.mocked(findRevisionCounterparts).mockResolvedValue([DRAFT])
+
+      expect((await loadRevisionLinks(session, [bestand], reader)).get('doc-bestand')?.supersededBy).toEqual({
+        id: DRAFT.id,
+        filename: 'Plan.pdf',
+      })
+    })
   })
 
   it('drops a document in a folder the session may not open (ADR-0087), the Papierkorb included', async () => {
@@ -102,14 +141,6 @@ describe('loadRevisionLinks', () => {
 
     expect(getHiddenFolderIds).toHaveBeenCalledWith(session, 'p1')
     expect(facts.size).toBe(0)
-  })
-
-  it('keeps a document in a folder the session may open', async () => {
-    vi.mocked(readRevisionLinkNames).mockResolvedValue(names({ supersedes: [A.filename] }))
-    vi.mocked(findRevisionCounterparts).mockResolvedValue([{ ...A, folderId: 'folder-open' }])
-    vi.mocked(getHiddenFolderIds).mockResolvedValue(['folder-closed'])
-
-    expect((await loadRevisionLinks(session, [subject()], reader)).get('doc-b')?.supersedes).toHaveLength(1)
   })
 
   it('asks nothing of the database when no document names another', async () => {
@@ -155,8 +186,8 @@ describe('loadRevisionLinks', () => {
       fresh: true,
     })
 
-    expect(refreshCollectionFiles).toHaveBeenCalledTimes(1)
-    expect(refreshCollectionFiles).toHaveBeenCalledWith('proj_abc')
+    expect(refreshRevisionLinkNames).toHaveBeenCalledTimes(1)
+    expect(refreshRevisionLinkNames).toHaveBeenCalledWith('proj_abc')
   })
 
   describe('the history', () => {
@@ -195,7 +226,6 @@ describe('loadRevisionLinks', () => {
 
     it('leaves out an older Fassung the reader may not open, and keeps the ones behind it they may', async () => {
       vi.mocked(readRevisionLinkNames).mockImplementation(async (ref) => byName[ref.filename] ?? null)
-      // B is held from this reader.
       vi.mocked(findRevisionCounterparts).mockResolvedValue([A, C])
 
       const facts = await loadRevisionLinks(session, [subject({ id: 'doc-c', filename: 'Grundriss_C.pdf' })], reader)

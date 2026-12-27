@@ -1,0 +1,25 @@
+// @vitest-environment node
+import { describe, expect, test } from 'vitest'
+import { createActor } from 'xstate'
+import { answerFooterMachine, openPanel, type AnswerFooterEvent } from './answer-footer-machine'
+
+const run = (...events: AnswerFooterEvent[]) => {
+  const actor = createActor(answerFooterMachine).start()
+  events.forEach((event) => actor.send(event))
+  return openPanel(actor.getSnapshot())
+}
+
+describe('answer footer drawer', () => {
+  test('a trigger opens its panel and the same trigger shuts it', () => {
+    expect(run({ type: 'toggle', panel: 'details' })).toBe('details')
+    expect(run({ type: 'toggle', panel: 'details' }, { type: 'toggle', panel: 'details' })).toBeNull()
+  })
+
+  test('closing the shown panel shuts the drawer', () => {
+    expect(run({ type: 'open', panel: 'reasons' }, { type: 'close', panel: 'reasons' })).toBeNull()
+  })
+
+  test('Escape shuts whatever is open', () => {
+    expect(run({ type: 'toggle', panel: 'sources' }, { type: 'escape' })).toBeNull()
+  })
+})

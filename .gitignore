@@ -16,9 +16,10 @@ __pycache__/
 .Python
 # Anchored, like every directory name below a source tree could also carry (a route,
 # a package): an unanchored `logs/` or `build/` matches at any depth and silently
-# hides a source directory of that name (the `coverage/` route did, see gotchas).
+# hides a source directory of that name (the `coverage/` route did).
 /build/
 apps/*/build/
+!apps/code-runner/build/
 packages/*/build/
 develop-eggs/
 /dist/
@@ -53,8 +54,8 @@ wheels/
 MANIFEST
 
 # Virtual Environment
-.venv/
-venv/
+.venv
+venv
 ENV/
 /env/
 
@@ -158,6 +159,8 @@ apm_modules/
 !.claude/hooks/
 !.claude/settings.json
 .agents/
+# The MCP servers listed in apm.yml, which `apm install` writes for Claude Code.
+.mcp.json
 
 # The trivy layer-analysis cache, if you reproduce the `image-scan` job locally.
 .trivy-cache/
@@ -173,3 +176,10 @@ coverage-aiqapi.xml
 # A local copy of the OIB corpus for the evals and tests; see data/oib/README.md
 data/oib/*.pdf
 .testmondata*
+
+# Stored answers saved locally for /dev/derivation-records?id= (real conversation data, never committed)
+apps/workspace/public/dev-stored-answers/
+
+# Built from releasenotes/ by `task release:artifacts` (every install runs it); never committed.
+apps/workspace/bff/release-notes/release-notes.generated.json
+apps/website/src/data/changelog.json

@@ -1,4 +1,4 @@
-// @disk-inputs: tests/fixtures/address-register/bev/*.csv
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json, tests/fixtures/address-register/bev/*.csv, tests/fixtures/address-register/bev/ADRESSE.csv, tests/fixtures/address-register/bev/GEMEINDE.csv, tests/fixtures/address-register/bev/ORTSCHAFT.csv, tests/fixtures/address-register/bev/STRASSE.csv
 /**
  * @vitest-environment node
  *
@@ -11,9 +11,8 @@
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 import { rulesetValuesSchema } from '@/lib/base-knowledge/wire/ruleset'
 import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
@@ -40,7 +39,6 @@ const ENTRIES: RegisterEntry[] = [...csvRecords(lines('ADRESSE.csv'))].flatMap((
 const RELEASE = { id: 'release', register: 'at-bev', referenceDate: '2025-10-01', attribution: bevAttribution('2025-10-01') }
 const ROWS: (RegisterRow & { streetKey: string })[] = ENTRIES.map((entry) => ({ release: RELEASE, ...entry }))
 
-/** What the SQL lookup returns for a line: the rows with its exact street key and one of its house keys. */
 function lookup(line: string) {
   const parsed = parseAddress(line)
   if (!parsed) throw new Error(`unparsed: ${line}`)
@@ -98,7 +96,6 @@ describe('the territory chain of a register address', () => {
   it('hosts the registers the published records describe: Austria’s, and none for a country without one', () => {
     expect(registerFor(AT_SITE_REFERENCE, 'AT')?.id).toBe('at-bev')
     expect(registerFor(AT_SITE_REFERENCE, 'DE')).toBeNull()
-    // Nothing published, no register and no Land: fail closed, never Austria's.
     const none = siteReferenceOf([], '2026-11-10')
     expect(registerFor(none, 'AT')).toBeNull()
     expect(none.federalStateToken('AT-6')).toBeNull()
@@ -218,7 +215,6 @@ describe('the profile a resolution writes', () => {
     const operations = siteProfileOperations({ status: 'unverified', typed: 'Herrengasse 999, 8010 Graz', reason: 'no_register_hit', statedCountry: null, candidates: [] }, 'user_1', now, personConfirmed)
     const removed = operations.filter((operation) => operation.op === 'remove' && operation.path.startsWith('/facts/')).map((operation) => operation.path)
     expect(removed).toEqual(['/facts/site_address'])
-    // The confirmed Land stands, so no postcode suggestion is laid beside it.
     expect(operations.filter((operation) => operation.op === 'add').map((operation) => operation.path)).toEqual(['/assumptions/site_address'])
   })
 
@@ -235,6 +231,17 @@ describe('the profile a resolution writes', () => {
     const adds = Object.fromEntries(operations.filter((operation) => operation.op === 'add').map((operation) => [operation.path, (operation.value as { value: string; status: string })]))
     expect(Object.keys(adds)).toEqual(['/assumptions/site_address', '/assumptions/country'])
     expect(adds['/assumptions/country']).toMatchObject({ value: 'de', status: 'unconfirmed' })
+  })
+
+  it('keeps every stated country, with the Land beside it where the postcode names one', () => {
+    const placed = (typed: string) =>
+      Object.fromEntries(
+        siteProfileOperations({ status: 'unverified', typed, reason: 'no_register_hit', statedCountry: 'AT', candidates: [] }, 'user_1', now, NO_SITE)
+          .filter((operation) => operation.op === 'add' && operation.path !== '/assumptions/site_address')
+          .map((operation) => [operation.path, (operation.value as { value: string }).value]),
+      )
+    expect(placed('Dorfstraße 5, Seefeld, Österreich')).toEqual({ '/assumptions/country': 'at' })
+    expect(placed('Herrengasse 999, A-8010 Graz')).toEqual({ '/assumptions/country': 'at', '/assumptions/federal_state': 'styria' })
   })
 })
 

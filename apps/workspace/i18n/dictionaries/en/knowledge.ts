@@ -1,8 +1,7 @@
-/** Knowledge-base transparency page: what the RAG currently knows. */
 export const knowledge = {
   title: 'Knowledge base',
   subtitle:
-    'The documents {productName} works from in this project: the shared OIB Richtlinien and the files uploaded to it.',
+    'The documents {productName} works from in this project: the shared OIB guidelines and the files uploaded to it.',
   summary: {
     documents: 'Documents',
     indexed: 'Indexed',
@@ -11,10 +10,10 @@ export const knowledge = {
     lastUpdated: 'Index last updated {date}',
   },
   corpus: {
-    title: 'Shared OIB Richtlinien',
+    title: 'Shared OIB guidelines',
     description:
       'The Austrian OIB guidelines every project shares. Documents marked "Indexed" are fully searchable by the assistant.',
-    empty: 'No Richtlinien documents were found. The initial processing may still be running.',
+    empty: 'No OIB guidelines were found. The initial processing may still be running.',
     notSynced: 'The knowledge base has not been built yet. Documents appear here once the first processing run finishes.',
     columns: {
       document: 'Document',
@@ -29,8 +28,8 @@ export const knowledge = {
   project: {
     title: 'Project documents',
     description:
-      'Files uploaded to this project. Once processing finishes they are searchable in this project’s chats alongside the shared Richtlinien.',
-    empty: 'No project documents yet. Files you upload under “Files” become part of the assistant’s knowledge.',
+      'Files uploaded to this project. Once processing finishes they are searchable in this project’s chats alongside the shared OIB guidelines.',
+    empty: 'No project documents yet. Files you upload under “Documents” become part of the assistant’s knowledge.',
     goToFiles: 'Manage files',
   },
   states: {
@@ -49,8 +48,6 @@ export const knowledge = {
     removed: 'The corpus no longer lists this document, but its indexed content is still searchable. Delete it to clear it.',
     inconsistent: 'Recorded as processed but no searchable content was found. Re-run the sync.',
   },
-  // A page drawn small with a place on it marked (ADR-0128): the look card,
-  // the Herleitung's look row and the citation peek share it.
   placeThumbnail: {
     page: 'Page {page}',
     loading: 'Drawing the page',
@@ -62,6 +59,8 @@ export const knowledge = {
     view: 'View PDF',
     description: 'Original source document.',
     openInTab: 'Open in new tab',
+    actions: 'Actions for “{name}”',
+    actionsMenu: 'Actions',
     loading: 'Loading document…',
     pageCount: '{count, plural, one {# page} other {# pages}}',
     pagePosition: 'Page {page} of {count}',
@@ -73,8 +72,9 @@ export const knowledge = {
     findSimilar: 'Check your projects',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
-    zoomFitted: 'Zoom {percent}%, fitted',
-    zoomReset: 'Zoom {percent}%, fit again',
+    zoomFitted: 'Zoom {percent}, fitted',
+    fitWord: 'Fit',
+    zoomReset: 'Zoom {percent}, fit again',
     fitPage: 'Fit whole page',
     controls: 'Document controls',
     previousPage: 'Previous page',
@@ -96,6 +96,7 @@ export const knowledge = {
     searchClose: 'Close search',
     failedTitle: 'This document could not be opened here',
     failedBody: 'The file may be damaged, or the connection dropped while it loaded. Try again, or open it in the browser’s own viewer.',
+    missingBody: 'The file is not found at this address. If it was only just made, try again in a moment; otherwise it was moved or deleted, or you do not have access to it.',
     retry: 'Try again',
     openInBrowser: 'Open in browser',
     passwordTitle: 'This document is password-protected',
@@ -104,8 +105,6 @@ export const knowledge = {
     passwordSubmit: 'Open document',
     passwordIncorrect: 'That password is not correct.',
   },
-  // "Handled in your office": has the office dealt with the passage the reader is
-  // looking at, and where. Only what they may read is searched.
   similar: {
     title: 'Handled in your office',
     action: 'Check your projects',
@@ -114,19 +113,23 @@ export const knowledge = {
     backToSource: 'Back to the passage',
     found: '{count, plural, one {Found in # project} other {Found in # projects}}',
     foundWithOfficeShelf:
-      '{count, plural, one {Found in # project and the Büroablage} other {Found in # projects and the Büroablage}}',
-    foundOnlyOfficeShelf: 'Found in the Büroablage',
+      '{count, plural, one {Found in # project and the Office library} other {Found in # projects and the Office library}}',
+    foundOnlyOfficeShelf: 'Found in the Office library',
+    foundWithOwnShelf:
+      '{count, plural, one {Found in My files and # other place} other {Found in My files and # other places}}',
+    foundOnlyOwnShelf: 'Found in My files',
     loading: '{productName} is checking your projects…',
     emptyTitle: 'Not handled in your office yet',
     emptyBody:
-      'Checked this project, {count, plural, one {# other project} other {# other projects}} and the Büroablage.',
+      'Checked this project, {count, plural, one {# other project} other {# other projects}} and the Office library.',
     failedTitle: 'That did not work just now',
     failedBody: 'Please try again in a moment.',
     heldTitle: 'This document is still being screened',
     heldBody: 'Once screening is done, {productName} can check your projects.',
     retry: 'Try again',
     groupCurrent: 'This project',
-    groupOfficeShelf: 'Büroablage',
+    groupOfficeShelf: 'Office library',
+    groupOwnShelf: 'My files',
     groupClosed: 'closed',
     datedOn: 'Dated {date}',
     page: 'p. {page}',
@@ -134,7 +137,6 @@ export const knowledge = {
     openPassage: 'Open {document}, page {page}',
     openPassageNoPage: 'Open {document}',
   },
-  // The RIS reader: a legal source read INSIDE Piloti, not in a browser tab.
   risViewer: {
     description: 'Reading copy from RIS.',
     openAtRis: 'Open at RIS',

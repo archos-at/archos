@@ -3,7 +3,7 @@
 # and ghcr.io/<owner>/cms:<tag> too when CMS_ENABLED=true (the stack runs the
 # CMS, which pulls the same tag as the others).
 #
-# Usage: [CMS_ENABLED=true] verify-image-tag.sh <owner> <tag>
+# Usage: [CMS_ENABLED=true] [CODE_RUNNER_ENABLED=true] [BROWSER_RENDERER_ENABLED=true] verify-image-tag.sh <owner> <tag>
 # Needs GITHUB_ACTOR and GH_TOKEN (a token with `packages: read`).
 #
 # The registry lookup itself is `find-published-tag.sh` beside this, which the
@@ -25,11 +25,15 @@ case "$tag" in
   *) echo "::error::refusing to look up image tag '$tag': not sha-<hex>, v* or latest"; exit 1 ;;
 esac
 
-images=(backend frontend web)
+images=(backend frontend web files gotenberg)
 [ "${CMS_ENABLED:-}" = "true" ] && images+=(cms)
+[ "${CODE_RUNNER_ENABLED:-}" = "true" ] && images+=(code-runner)
+[ "${BROWSER_RENDERER_ENABLED:-}" = "true" ] && images+=(browser-renderer)
 for service in "${images[@]}"; do
-  repository="grid-oib-${service}"
-  [ "$service" = cms ] && repository=cms
+  case "$service" in
+    cms|code-runner|browser-renderer|files|gotenberg) repository="$service" ;;
+    *) repository="grid-oib-${service}" ;;
+  esac
   rc=0
   REPOSITORY="$repository" "$here/find-published-tag.sh" "$owner" "$service" "$tag" >/dev/null || rc=$?
   case "$rc" in

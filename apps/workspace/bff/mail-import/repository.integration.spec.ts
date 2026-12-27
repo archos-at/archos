@@ -4,8 +4,7 @@
  * The import list's keyset paging and the open-import lookup against a REAL
  * Postgres, through the restricted runtime role (`scripts/rls-test-db.sh`):
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run src/lib/mail-import/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only lib/mail-import/repository.integration.spec.ts
  *
  * The unit specs mock the repository; these prove the SQL: paging the whole
  * list a row at a time returns every import once, newest first, two imports
@@ -18,7 +17,6 @@ import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { DocumentListCursor } from '@/lib/documents/list-cursor'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_mail_imports_${Date.now()}`
@@ -33,7 +31,6 @@ describe.skipIf(!url)('mail imports against Postgres', () => {
   let repo: typeof import('./repository')
   let projectId: string
   let otherProjectId: string
-  /** The project's imports, newest first, as the list must answer them. */
   const expected: string[] = []
 
   const inTenant = <T>(run: () => Promise<T>): Promise<T> => withTenant({ organizationId: ORG, userId: USER }, run)
@@ -59,11 +56,9 @@ describe.skipIf(!url)('mail imports against Postgres', () => {
     const rows = await inTenant(() =>
       db.execute<{ id: string }>(sql`
         INSERT INTO mail_imports
-          (organization_id, project_id, user_id, filename, size_bytes, status, staging_bucket, staging_key,
-           created_at, completed_at)
+          (organization_id, project_id, user_id, filename, size_bytes, status, created_at, completed_at)
         VALUES
-          (${ORG}, ${project}::uuid, ${userId}, 'Postfach.pst', 1000, ${status}, 'documents',
-           ${`org/${ORG}/project/${project}/mail-imports/x/archive`}, ${createdAt}::timestamptz, ${completedAt}::timestamptz)
+          (${ORG}, ${project}::uuid, ${userId}, 'Postfach.pst', 1000, ${status}, ${createdAt}::timestamptz, ${completedAt}::timestamptz)
         RETURNING id
       `),
     )
@@ -71,7 +66,7 @@ describe.skipIf(!url)('mail imports against Postgres', () => {
   }
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     withPlatformAccess = context.withPlatformAccess
@@ -80,7 +75,6 @@ describe.skipIf(!url)('mail imports against Postgres', () => {
     projectId = await insertProject('mail_imports')
     otherProjectId = await insertProject('mail_imports_other')
 
-    // The person's open import is the OLDEST row, behind a page of finished ones.
     const open = await insertImport(projectId, '2026-09-01T08:00:00Z', 'uploading', USER)
     const tied = [await insertImport(projectId, SAME_INSTANT), await insertImport(projectId, SAME_INSTANT)]
     const later = []
@@ -123,5 +117,21 @@ describe.skipIf(!url)('mail imports against Postgres', () => {
     expect((await repo.findOpenMailImportOf(ORG, projectId, USER))?.id).toBe(expected.at(-1))
     expect(await repo.findOpenMailImportOf(ORG, projectId, COLLEAGUE)).toBeNull()
     expect(await repo.findOpenMailImportOf(ORG, otherProjectId, USER)).toBeNull()
+  })
+
+  it('names a part file on an import that is receiving, hands back the file it replaces, and refuses an ended import', async () => {
+    const open = expected.at(-1) as string
+    const [first, third, again] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()]
+
+    expect(await repo.recordMailImportPart(ORG, open, 3, third)).toEqual({ recorded: true, replaced: null })
+    expect(await repo.recordMailImportPart(ORG, open, 1, first)).toEqual({ recorded: true, replaced: null })
+    expect((await repo.findMailImport(ORG, projectId, open))?.partFileIds).toEqual([first, null, third])
+
+    expect(await repo.recordMailImportPart(ORG, open, 3, again)).toEqual({ recorded: true, replaced: third })
+    expect((await repo.findMailImport(ORG, projectId, open))?.partFileIds).toEqual([first, null, again])
+
+    const ended = expected[0] as string
+    expect(await repo.recordMailImportPart(ORG, ended, 1, crypto.randomUUID())).toEqual({ recorded: false, replaced: null })
+    expect((await repo.findMailImport(ORG, projectId, ended))?.partFileIds).toEqual([])
   })
 })

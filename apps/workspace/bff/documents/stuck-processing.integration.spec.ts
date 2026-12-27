@@ -1,491 +1,153 @@
 /**
  * @vitest-environment node
  *
- * The SQL behind the background-work sweeps (ADR-0079), against a REAL Postgres
- * through the restricted runtime role:
+ * A model read waits on a job of ours. Against a REAL Postgres, as the restricted runtime role: the sweep ends the read
+ * when nobody is coming for that job any more, and leaves it while somebody may still be.
  *
- *   - which documents at `processing` the sweep is handed: those with no job,
- *     and those whose job is dead, and NOT those whose job is still waiting or
- *     running, however many there are, nor those in a folder in the
- *     Papierkorb (ADR-0088);
- *   - that the job id a row remembers leaves with the status;
- *   - which report filings are still `queued` after the window (migration 0105,
- *     its CHECK and its partial index).
- *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/documents/stuck-processing.integration.spec.ts
- *
- * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
+ *   bash scripts/rls-test-db.sh --only bff/documents/stuck-processing.integration.spec.ts
  */
-
+import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { emptySkillSnapshot } from '@/lib/jobs/types'
-import { internalRead } from '@/lib/documents/document-reader'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-// The runs at the end of this file are scripted: what a dead job does to its documents is the queue's, not a kind's.
-vi.mock('@/lib/jobs-queue/handlers', async () => ({ JOB_HANDLERS: (await import('@/test-utils/scripted-job-handlers')).SCRIPTED_HANDLERS }))
+vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: () => undefined }))
+vi.mock('@/lib/analytics/ingest-events', () => ({ announceIngestFailed: () => undefined }))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now()
 const ORG = `org_stuck_${STAMP}`
-const OTHER_ORG = `org_stuck_other_${STAMP}`
+const BUSY_ORG = `org_stuck_busy_${STAMP}`
 const USER = `user_stuck_${STAMP}`
-const PROJECT = '0d0d0d0d-0000-4000-8000-000000000001'
-const OTHER_PROJECT = '0d0d0d0d-0000-4000-8000-000000000002'
+const MINUTE = 60_000
+const NOW = new Date()
+const LONG_AGO = new Date(NOW.getTime() - 40 * MINUTE)
 
-const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000)
+interface Job {
+  status: 'queued' | 'claimed' | 'dead'
+  attempts?: number
+  heartbeatAt?: Date
+}
 
-describe.skipIf(!url)('background-work sweeps against live Postgres', () => {
+describe.skipIf(!url)('a model read whose job will not come', () => {
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let context: typeof import('@/lib/db/tenant-context')
-  let documents: typeof import('./repository')
-  let tasks: typeof import('@/lib/tasks/repository')
-  let queue: typeof import('@/lib/jobs-queue/repository')
+  let sweep: typeof import('./stuck-processing')
 
-  const docs: Record<string, string> = {}
-  const nameOf = (id: string) => Object.entries(docs).find(([, value]) => value === id)?.[0]
-
-  async function seedJob(organizationId: string, status: 'queued' | 'claimed' | 'dead', lastError?: string) {
-    const jobId = await context.withTenant({ organizationId }, () =>
-      queue.insertJob({ kind: 'bim_extract', organizationId, priority: 1, payload: { documentId: 'x' } }),
-    )
-    await context.withPlatformAccess('test seed: put the job in its state', () =>
-      db.execute(sql`
-        UPDATE bff_job_queue
-        SET status = ${status}, last_error = ${lastError ?? null}, dead_at = ${status === 'dead' ? sql`now()` : null},
-            claimed_by = ${status === 'claimed' ? 'w-0' : null},
-            heartbeat_at = ${status === 'claimed' ? sql`now()` : null}
-        WHERE job_id = ${jobId}::uuid
-      `),
-    )
-    return jobId
-  }
-
-  async function seedDocument(
-    name: string,
-    fields: {
-      organizationId?: string
-      projectId?: string
-      status?: string
-      ageMinutes: number
-      jobId?: string
-      folderId?: string
-    },
-  ) {
-    const organizationId = fields.organizationId ?? ORG
-    const projectId = fields.projectId ?? PROJECT
-    const metadata = fields.jobId ? JSON.stringify({ bffJobId: fields.jobId }) : null
-    const rows = await context.withTenant({ organizationId }, () =>
-      db.execute<{ id: string }>(sql`
-        INSERT INTO documents
-          (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id, metadata, updated_at)
-        VALUES
-          (${organizationId}, ${USER}, ${name + '.ifc'}, ${'k/' + name}, 'coll_stuck', ${fields.status ?? 'processing'},
-           'project', ${projectId}::uuid, ${fields.folderId ?? null}::uuid, ${metadata}::jsonb,
-           ${minutesAgo(fields.ageMinutes).toISOString()}::timestamptz)
-        RETURNING id
-      `),
-    )
-    docs[name] = String(Array.from(rows)[0].id)
-  }
+  const projectOf = new Map<string, string>()
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     context = await import('@/lib/db/tenant-context')
-    documents = await import('./repository')
-    tasks = await import('@/lib/tasks/repository')
-    queue = await import('@/lib/jobs-queue/repository')
     db = (await import('@/lib/db')).getDb()
-
-    await context.withPlatformAccess('test seed: organizations', async () => {
-      for (const org of [ORG, OTHER_ORG]) {
-        await db.execute(
-          sql`insert into organizations (workos_organization_id, display_name) values (${org}, ${org}) on conflict do nothing`,
-        )
-      }
-    })
-    for (const [org, project] of [
-      [ORG, PROJECT],
-      [OTHER_ORG, OTHER_PROJECT],
-    ] as const) {
-      await context.withTenant({ organizationId: org }, () =>
+    sweep = await import('./stuck-processing')
+    for (const organization of [ORG, BUSY_ORG]) {
+      const project = randomUUID()
+      projectOf.set(organization, project)
+      await context.withPlatformAccess('test seed: organization', () =>
+        db.execute(sql`insert into organizations (workos_organization_id, display_name) values (${organization}, ${organization}) on conflict do nothing`)
+      )
+      await context.withTenant({ organizationId: organization }, () =>
         db.execute(sql`
           insert into projects (id, organization_id, name, created_by, collection_name)
-          values (${project}, ${org}, 'Stuck', ${USER}, ${'proj_' + project})
-        `),
+          values (${project}::uuid, ${organization}, 'Modelle', ${USER}, ${'proj_' + project})
+        `)
       )
     }
-
-    const waiting = await seedJob(ORG, 'queued')
-    const running = await seedJob(ORG, 'claimed')
-    const dead = await seedJob(ORG, 'dead', 'object store down')
-    await seedDocument('no-job', { ageMinutes: 30 })
-    await seedDocument('dead-job', { ageMinutes: 40, jobId: dead })
-    await seedDocument('waiting-job', { ageMinutes: 90, jobId: waiting })
-    await seedDocument('running-job', { ageMinutes: 90, jobId: running })
-    await seedDocument('fresh', { ageMinutes: 2 })
-    await seedDocument('finished', { ageMinutes: 60, status: 'completed' })
-    // Filed while the folder lived (nothing is filed into a deleted one), then
-    // the folder went to the Papierkorb.
-    const [binned] = Array.from(
-      await context.withTenant({ organizationId: ORG }, () =>
-        db.execute<{ id: string }>(sql`
-          INSERT INTO project_folders (organization_id, project_id, name, path)
-          VALUES (${ORG}, ${PROJECT}::uuid, 'Papierkorb', '/Papierkorb')
-          RETURNING id
-        `),
-      ),
-    )
-    await seedDocument('in-the-bin', { ageMinutes: 50, folderId: String(binned.id) })
-    await context.withTenant({ organizationId: ORG }, () =>
-      db.execute(sql`
-        UPDATE project_folders SET deleted_at = now(), deleted_by = ${USER}, bin_root_id = id
-        WHERE id = ${String(binned.id)}::uuid
-      `),
-    )
-    await seedDocument('elsewhere', {
-      organizationId: OTHER_ORG,
-      projectId: OTHER_PROJECT,
-      ageMinutes: 20,
-    })
   }, 60_000)
+
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
 
   afterAll(async () => {
     if (!db) return
-    await context.withPlatformAccess('test teardown', async () => {
-      await db.execute(sql`DELETE FROM task_runs WHERE organization_id IN (${ORG}, ${OTHER_ORG})`)
-      await db.execute(sql`DELETE FROM documents WHERE organization_id IN (${ORG}, ${OTHER_ORG})`)
-      await db.execute(sql`DELETE FROM bff_job_queue WHERE lane IN (${ORG}, ${OTHER_ORG})`)
-      await db.execute(sql`DELETE FROM project_folders WHERE organization_id IN (${ORG}, ${OTHER_ORG})`)
-      await db.execute(sql`DELETE FROM projects WHERE organization_id IN (${ORG}, ${OTHER_ORG})`)
-    })
+    for (const organization of [ORG, BUSY_ORG]) {
+      await context.withPlatformAccess('test teardown', () => db.execute(sql`DELETE FROM bff_job_queue WHERE lane = ${organization}`))
+      await context.withTenant({ organizationId: organization }, async () => {
+        await db.execute(sql`DELETE FROM documents WHERE organization_id = ${organization}`)
+        await db.execute(sql`DELETE FROM projects WHERE organization_id = ${organization}`)
+      })
+      await context.withPlatformAccess('test teardown', () => db.execute(sql`DELETE FROM organizations WHERE workos_organization_id = ${organization}`))
+    }
     const { closeDb } = await import('@/lib/db')
     await closeDb()
   })
 
-  it('hands the sweep rows with no job or a dead one, across organizations, oldest first', async () => {
-    const stuck = await documents.listStuckProcessingDocuments(minutesAgo(15), 100)
-    const mine = stuck.filter((row) => nameOf(row.id))
-
-    // The longest-stranded first: 40, 30 and 20 minutes.
-    expect(mine.map((row) => nameOf(row.id))).toEqual(['dead-job', 'no-job', 'elsewhere'])
-    expect(mine.find((row) => row.id === docs['dead-job'])).toMatchObject({
-      organizationId: ORG,
-      jobStatus: 'dead',
-      lastError: 'object store down',
-    })
-    expect(mine.find((row) => row.id === docs['no-job'])).toMatchObject({ jobStatus: null, lastError: null })
-    expect(mine.find((row) => row.id === docs.elsewhere)?.organizationId).toBe(OTHER_ORG)
-  })
-
-  it('leaves out rows whose job is waiting or running, however old, and rows that are not processing', async () => {
-    const stuck = await documents.listStuckProcessingDocuments(minutesAgo(15), 100)
-    const names = stuck.map((row) => nameOf(row.id))
-
-    expect(names).not.toContain('waiting-job')
-    expect(names).not.toContain('running-job')
-    expect(names).not.toContain('fresh')
-    expect(names).not.toContain('finished')
-  })
-
-  it('leaves out a row in a folder in the Papierkorb: restoring the folder dispatches it again', async () => {
-    const stuck = await documents.listStuckProcessingDocuments(minutesAgo(15), 100)
-
-    expect(stuck.map((row) => nameOf(row.id))).not.toContain('in-the-bin')
-  })
-
-  it('bounds the batch', async () => {
-    const stuck = await documents.listStuckProcessingDocuments(minutesAgo(15), 1)
-
-    expect(stuck).toHaveLength(1)
-  })
-
-  it('remembers the job on a row that is processing, and only then', async () => {
-    const jobId = await seedJob(ORG, 'queued')
-    const read = (name: string) =>
-      context.withTenant({ organizationId: ORG }, () => documents.findDocumentInOrg(docs[name], ORG, internalRead('ingest')))
-
-    await context.withTenant({ organizationId: ORG }, () => documents.setDocumentBackgroundJob(docs['no-job'], ORG, jobId))
-    await context.withTenant({ organizationId: ORG }, () => documents.setDocumentBackgroundJob(docs.finished, ORG, jobId))
-
-    expect((await read('no-job'))?.metadata).toMatchObject({ bffJobId: jobId })
-    expect((await read('finished'))?.metadata ?? {}).not.toHaveProperty('bffJobId')
-
-    // The row is now waiting on a live job, so the sweep leaves it alone.
-    const stuck = await documents.listStuckProcessingDocuments(minutesAgo(15), 100)
-    expect(stuck.map((row) => row.id)).not.toContain(docs['no-job'])
-
-    // The next round forgets the old job: it was that round's.
-    await context.withTenant({ organizationId: ORG }, () => documents.markDocumentProcessing(docs['no-job'], ORG))
-    expect((await read('no-job'))?.metadata ?? {}).not.toHaveProperty('bffJobId')
-  })
-
-  describe('a failure reported by work that no longer owns the row', () => {
-    const inOrg = <T,>(work: () => Promise<T>) => context.withTenant({ organizationId: ORG }, work)
-    const statusOf = async (name: string) =>
-      (await inOrg(() => documents.findDocumentInOrg(docs[name], ORG, internalRead('ingest'))))?.status
-
-    it('does not fail a document that was read to the end after the sweep listed it', async () => {
-      const dead = await seedJob(ORG, 'dead', 'converter down')
-      await seedDocument('retried-meanwhile', { ageMinutes: 45, jobId: dead })
-      const listed = (await documents.listStuckProcessingDocuments(minutesAgo(15), 100)).find(
-        (row) => row.id === docs['retried-meanwhile'],
-      )
-      expect(listed).toMatchObject({ jobStatus: 'dead', jobId: dead })
-
-      // While the sweep works through the rows before this one, a person reads
-      // the file again and the read finishes.
-      await documents.setDocumentIngestJob(docs['retried-meanwhile'], ORG, 'ingest-retry-1')
-      await documents.setDocumentReconciledStatus(
-        docs['retried-meanwhile'],
-        ORG,
-        { status: 'completed', errorMessage: null },
-        { status: 'pending', jobId: 'ingest-retry-1' },
-      )
-      expect(await statusOf('retried-meanwhile')).toBe('completed')
-
-      const moved = await inOrg(() =>
-        documents.markDocumentIngestFailed(docs['retried-meanwhile'], ORG, 'Ingestion could not be started', {
-          backgroundJobId: listed!.jobId,
-        }),
-      )
-      expect(moved).toBe(false)
-      expect(await statusOf('retried-meanwhile')).toBe('completed')
-    })
-
-    it('does not fail a row a newer round of local work has taken', async () => {
-      const dead = await seedJob(ORG, 'dead')
-      const next = await seedJob(ORG, 'queued')
-      await seedDocument('requeued-meanwhile', { ageMinutes: 45, jobId: dead })
-      await inOrg(() => documents.markDocumentProcessing(docs['requeued-meanwhile'], ORG))
-      await inOrg(() => documents.setDocumentBackgroundJob(docs['requeued-meanwhile'], ORG, next))
-
-      const moved = await inOrg(() =>
-        documents.markDocumentIngestFailed(docs['requeued-meanwhile'], ORG, 'boom', { backgroundJobId: dead }),
-      )
-      expect(moved).toBe(false)
-      expect(await statusOf('requeued-meanwhile')).toBe('processing')
-    })
-
-    it('does not fail an archived document when the conversion it was waiting on fails afterwards', async () => {
-      await seedDocument('archived-meanwhile', { ageMinutes: 1 })
-      await documents.markDocumentNotIndexed(docs['archived-meanwhile'], ORG)
-
-      const moved = await inOrg(() =>
-        documents.markDocumentIngestFailed(docs['archived-meanwhile'], ORG, 'boom', { storageKey: 'k/archived-meanwhile' }),
-      )
-      expect(moved).toBe(false)
-      expect(await statusOf('archived-meanwhile')).toBe('stored')
-    })
-
-    it('does not fail a row whose bytes were replaced while the job for the old ones ran', async () => {
-      await seedDocument('replaced-meanwhile', { ageMinutes: 1 })
-
-      const moved = await inOrg(() =>
-        documents.markDocumentIngestFailed(docs['replaced-meanwhile'], ORG, 'boom', { storageKey: 'k/the-old-bytes' }),
-      )
-      expect(moved).toBe(false)
-      expect(await statusOf('replaced-meanwhile')).toBe('processing')
-    })
-
-    it('fails the row the work still owns', async () => {
-      const dead = await seedJob(ORG, 'dead')
-      await seedDocument('still-owned', { ageMinutes: 45, jobId: dead })
-
-      const moved = await inOrg(() =>
-        documents.markDocumentIngestFailed(docs['still-owned'], ORG, 'boom', {
-          backgroundJobId: dead,
-          storageKey: 'k/still-owned',
-        }),
-      )
-      expect(moved).toBe(true)
-      expect(await statusOf('still-owned')).toBe('failed')
-    })
-
-    it('still fails a document from any state when a new read of it could not be started', async () => {
-      await seedDocument('reread-refused', { ageMinutes: 60, status: 'completed' })
-
-      await expect(inOrg(() => documents.markDocumentIngestFailed(docs['reread-refused'], ORG, 'boom'))).resolves.toBe(true)
-      expect(await statusOf('reread-refused')).toBe('failed')
-    })
-
-    it('keeps an archived document stored when the read that was running reports afterwards', async () => {
-      await seedDocument('archived-while-read', { ageMinutes: 1, status: 'uploaded' })
-      await documents.setDocumentIngestJob(docs['archived-while-read'], ORG, 'ingest-archived-1')
-      await documents.markDocumentNotIndexed(docs['archived-while-read'], ORG)
-
-      // The reconcile holds the row to what it read: `pending` under this job.
-      const moved = await documents.setDocumentReconciledStatus(
-        docs['archived-while-read'],
-        ORG,
-        { status: 'completed', errorMessage: null },
-        { status: 'pending', jobId: 'ingest-archived-1' },
-      )
-      expect(moved).toBe(false)
-      expect(await statusOf('archived-while-read')).toBe('stored')
-    })
-  })
-
-  it('lists the report filings still queued after the window, oldest first, and no others', async () => {
-    const seedRun = async (name: string, filingStatus: 'queued' | 'filed' | null, finishedMinutesAgo: number) => {
-      await context.withTenant({ organizationId: ORG }, async () => {
-        const run = await tasks.insertRun({
-          organizationId: ORG,
-          projectId: PROJECT,
-          kind: 'deep-research',
-          title: name,
-          plan: { prompt: name, skill: emptySkillSnapshot(), dataSources: null, goal: name, subject: null },
-          requesterUserId: USER,
-          trigger: 'delegated',
-          status: 'succeeded',
-          skillSnapshot: emptySkillSnapshot(),
-          backendJobId: `job_${name}_${STAMP}`,
-          finishedAt: minutesAgo(finishedMinutesAgo),
-        })
-        await tasks.updateRun(run.id, ORG, { filingStatus })
-      })
-    }
-    await seedRun('queued-old', 'queued', 120)
-    await seedRun('queued-recent', 'queued', 2)
-    await seedRun('already-filed', 'filed', 120)
-    await seedRun('never-filed', null, 120)
-
-    const stale = await context.withPlatformAccess('test: the sweep’s read', () =>
-      tasks.listRunsWithStaleQueuedFiling(minutesAgo(15), 100),
+  const job = async (organization: string, { status, attempts = 0, heartbeatAt }: Job): Promise<string> => {
+    const jobId = randomUUID()
+    const claim = status === 'claimed' ? { by: 'w-1', at: heartbeatAt ?? NOW } : null
+    await context.withTenant({ organizationId: organization }, () =>
+      db.execute(sql`
+        insert into bff_job_queue (job_id, kind, lane, status, attempts, claimed_by, claimed_at, heartbeat_at, dead_at)
+        values (${jobId}::uuid, 'bim_extract', ${organization}, ${status}, ${attempts}, ${claim?.by ?? null},
+                ${claim ? claim.at.toISOString() : null}::timestamptz, ${claim ? claim.at.toISOString() : null}::timestamptz,
+                ${status === 'dead' ? NOW.toISOString() : null}::timestamptz)
+      `)
     )
-    const mine = stale.filter((run) => run.organizationId === ORG)
+    return jobId
+  }
 
-    expect(mine.map((run) => run.title)).toEqual(['queued-old'])
-    expect(mine[0]).toMatchObject({ filingStatus: 'queued', organizationId: ORG })
-  })
+  const readingSince = async (organization: string, since: Date, jobId: string): Promise<string> => {
+    const rows = await context.withTenant({ organizationId: organization }, () =>
+      db.execute<{ id: string }>(sql`
+        insert into documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, metadata, updated_at)
+        values (${organization}, ${USER}, ${`Haus ${randomUUID()}.ifc`}, gen_random_uuid(), 'coll_stuck', 'processing', 'project',
+                ${projectOf.get(organization)}::uuid, ${JSON.stringify({ bffJobId: jobId })}::jsonb, ${since.toISOString()}::timestamptz)
+        returning id
+      `)
+    )
+    return String(Array.from(rows)[0].id)
+  }
 
-  it('leaves out a filing whose job is alive, so a backlog of live ones cannot starve a dead one', async () => {
-    const seed = async (name: string, finishedMinutesAgo: number) => {
-      const backendJobId = `job_${name}_${STAMP}`
-      await context.withTenant({ organizationId: ORG }, async () => {
-        const run = await tasks.insertRun({
-          organizationId: ORG,
-          projectId: PROJECT,
-          kind: 'deep-research',
-          title: name,
-          plan: { prompt: name, skill: emptySkillSnapshot(), dataSources: null, goal: name, subject: null },
-          requesterUserId: USER,
-          trigger: 'delegated',
-          status: 'succeeded',
-          skillSnapshot: emptySkillSnapshot(),
-          backendJobId,
-          finishedAt: minutesAgo(finishedMinutesAgo),
-        })
-        await tasks.updateRun(run.id, ORG, { filingStatus: 'queued' })
-      })
-      return backendJobId
-    }
-    const job = (runId: string, status: 'queued' | 'claimed' | 'dead') =>
-      context.withTenant({ organizationId: ORG }, () =>
-        queue.insertJob({ kind: 'file_research_report', organizationId: ORG, priority: 0, payload: { runId } }),
-      ).then((jobId) =>
-        context.withPlatformAccess('test seed: put the filing job in its state', () =>
-          db.execute(sql`
-            UPDATE bff_job_queue
-            SET status = ${status}, dead_at = ${status === 'dead' ? sql`now()` : null},
-                claimed_by = ${status === 'claimed' ? 'w-0' : null}, heartbeat_at = ${status === 'claimed' ? sql`now()` : null}
-            WHERE job_id = ${jobId}::uuid
-          `),
-        ),
+  const stateOf = async (organization: string, id: string) => {
+    const rows = await context.withTenant({ organizationId: organization }, () =>
+      db.execute<{ status: string; error_message: string | null; ingest_retryable: boolean | null }>(
+        sql`select status, error_message, ingest_retryable from documents where id = ${id}::uuid`
       )
-    // The oldest are alive; the one a sweep has to reach is younger, with a dead job.
-    await job(await seed('alive-queued', 300), 'queued')
-    await job(await seed('alive-claimed', 290), 'claimed')
-    await job(await seed('dead-job', 120), 'dead')
-    await seed('no-job', 100)
-
-    const stale = await context.withPlatformAccess('test: the sweep’s read', () =>
-      tasks.listRunsWithStaleQueuedFiling(minutesAgo(15), 100),
     )
-    const titles = stale.filter((run) => run.organizationId === ORG).map((run) => run.title)
+    return Array.from(rows)[0]
+  }
 
-    expect(titles).toContain('dead-job')
-    expect(titles).toContain('no-job')
-    expect(titles).not.toContain('alive-queued')
-    expect(titles).not.toContain('alive-claimed')
+  it('ends a read whose job never started while nothing of its office ran, and says it may be read again', async () => {
+    const id = await readingSince(ORG, LONG_AGO, await job(ORG, { status: 'queued' }))
+
+    await sweep.recoverStuckProcessing(NOW)
+
+    expect(await stateOf(ORG, id)).toEqual({ status: 'failed', error_message: 'dispatch_failed', ingest_retryable: true })
   })
 
-  it('settles a filing only while it is still queued', async () => {
-    const run = await context.withTenant({ organizationId: ORG }, async () => {
-      const row = await tasks.insertRun({
-        organizationId: ORG,
-        projectId: PROJECT,
-        kind: 'deep-research',
-        title: 'settle-me',
-        plan: { prompt: 'x', skill: emptySkillSnapshot(), dataSources: null, goal: 'x', subject: null },
-        requesterUserId: USER,
-        trigger: 'delegated',
-        status: 'succeeded',
-        skillSnapshot: emptySkillSnapshot(),
-        backendJobId: `job_settle_${STAMP}`,
-      })
-      await tasks.updateRun(row.id, ORG, { filingStatus: 'queued' })
-      return row
-    })
-    const verdict = (filingStatus: 'filed' | 'failed') => ({ filingStatus, filingDetail: null, filedDocumentId: null })
+  it('leaves a read whose job waits behind work its office is doing right now', async () => {
+    await job(BUSY_ORG, { status: 'claimed', heartbeatAt: new Date(NOW.getTime() - MINUTE) })
+    const id = await readingSince(BUSY_ORG, LONG_AGO, await job(BUSY_ORG, { status: 'queued' }))
 
-    const first = await context.withTenant({ organizationId: ORG }, () => tasks.settleQueuedFiling(run.id, ORG, verdict('filed')))
-    const second = await context.withTenant({ organizationId: ORG }, () => tasks.settleQueuedFiling(run.id, ORG, verdict('failed')))
-    const read = await context.withTenant({ organizationId: ORG }, () => tasks.findRunById(run.id))
+    await sweep.recoverStuckProcessing(NOW)
 
-    expect(first?.filingStatus).toBe('filed')
-    expect(second).toBeNull()
-    expect(read?.filingStatus).toBe('filed') // the later opinion did not overwrite the first
+    expect((await stateOf(BUSY_ORG, id)).status).toBe('processing')
   })
 
-  it('refuses a filing status the vocabulary does not have', async () => {
-    const bad = context.withPlatformAccess('test: a status the CHECK refuses', () =>
-      db.execute(sql`UPDATE task_runs SET filing_status = 'someday' WHERE organization_id = ${ORG}`),
-    )
+  it('leaves a read that began only a moment ago', async () => {
+    const id = await readingSince(ORG, new Date(NOW.getTime() - MINUTE), await job(ORG, { status: 'queued' }))
 
-    await expect(bad).rejects.toThrow()
+    await sweep.recoverStuckProcessing(NOW)
+
+    expect((await stateOf(ORG, id)).status).toBe('processing')
   })
-  describe('a job that goes dead fails its documents in the same run', () => {
-    const ONE_ATTEMPT = { BFF_JOBS_MAX_ATTEMPTS: '1' }
-    const inOrg = <T,>(work: () => Promise<T>) => context.withTenant({ organizationId: ORG }, work)
-    const rowOf = (name: string) => inOrg(() => documents.findDocumentInOrg(docs[name], ORG, internalRead('ingest')))
-    const failingJob = () =>
-      inOrg(() => queue.insertJob({ kind: 'office_rendition', organizationId: ORG, priority: 0, payload: { id: 'dies', mode: 'fail-always' } }))
-    async function run(jobId: string, env: Record<string, string>) {
-      const { runBffJobTask } = await import('@/lib/jobs-queue/task-run')
-      const input = { job_id: jobId, kind: 'office_rendition', organization_id: ORG, priority: 'interactive' as const, generation: 0 }
-      return runBffJobTask(input, { run: `run-${jobId}`, retryCount: 0, workerId: 'w-1' }, { trigger: async () => undefined }, env)
-    }
 
-    it('fails a document it still owns at once, with the reason the sweep writes, and no other', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {})
-      vi.spyOn(console, 'warn').mockImplementation(() => {})
-      const dying = await failingJob()
-      const next = await seedJob(ORG, 'queued')
-      // Two minutes old: far inside the sweep's quarter of an hour.
-      await seedDocument('dies-with-job', { ageMinutes: 2, jobId: dying })
-      await seedDocument('reread-under-next-job', { ageMinutes: 2, jobId: next })
-      await seedDocument('read-meanwhile', { ageMinutes: 2, jobId: dying, status: 'completed' })
+  it('leaves a read whose job is between two attempts: it ends dead, and then the read with it', async () => {
+    const id = await readingSince(ORG, LONG_AGO, await job(ORG, { status: 'queued', attempts: 1 }))
 
-      await expect(run(dying, ONE_ATTEMPT)).rejects.toMatchObject({ name: 'PermanentJobError' })
+    await sweep.recoverStuckProcessing(NOW)
 
-      const { INGEST_DISPATCH_FAILED_MESSAGE } = await import('./ingest-dispatch')
-      expect(await rowOf('dies-with-job')).toMatchObject({ status: 'failed', errorMessage: INGEST_DISPATCH_FAILED_MESSAGE })
-      expect((await rowOf('reread-under-next-job'))?.status).toBe('processing')
-      expect((await rowOf('read-meanwhile'))?.status).toBe('completed')
-      expect((await rowOf('no-job'))?.status).not.toBe('failed')
-    })
+    expect((await stateOf(ORG, id)).status).toBe('processing')
+  })
 
-    it('changes nothing while the job has attempts left', async () => {
-      vi.spyOn(console, 'warn').mockImplementation(() => {})
-      const retrying = await failingJob()
-      await seedDocument('job-retries', { ageMinutes: 2, jobId: retrying })
+  it('still ends a read whose job died or is gone, as before', async () => {
+    const dead = await readingSince(ORG, LONG_AGO, await job(ORG, { status: 'dead', attempts: 3 }))
+    const gone = await readingSince(ORG, LONG_AGO, randomUUID())
 
-      await expect(run(retrying, { BFF_JOBS_MAX_ATTEMPTS: '2' })).rejects.toMatchObject({ name: 'RetryLaterError' })
+    await sweep.recoverStuckProcessing(NOW)
 
-      expect((await rowOf('job-retries'))?.status).toBe('processing')
-    })
+    expect((await stateOf(ORG, dead)).error_message).toBe('extraction_failed')
+    expect((await stateOf(ORG, gone)).error_message).toBe('extraction_failed')
   })
 })

@@ -1,0 +1,10 @@
+---
+# area: agents
+# date: 2026-12-15
+improvements:
+  - >
+    The preview of a source in an answer is quieter: the quoted passage stands
+    out, page and version share one line, and link and quote are copied with two
+    small buttons. A quote from an older version or a draft says so beside the
+    kind of source, and a file someone has since replaced says "Ältere Fassung"
+    and opens the file that replaced it.

@@ -1,26 +1,11 @@
-"""The steering inbox and the request splice (``common/steering.py``), each half on its own.
-
-The graph-level proof (a note read in the next round, a write held back) is
-``packages/agent/tests/agents/piloti/test_steering_turn.py``; this pins the pure
-pieces both nodes rely on.
-"""
-
 from __future__ import annotations
 
-from langchain_core.messages import AIMessage
-from langchain_core.messages import HumanMessage
-from langchain_core.messages import SystemMessage
-from langchain_core.messages import ToolMessage
-
 from agent.common.steering import MAX_STEERS_PER_TURN
-from agent.common.steering import AppliedSteer
 from agent.common.steering import SteerInbox
 from agent.common.steering import SteerNote
-from agent.common.steering import current_steer_inbox
 from agent.common.steering import is_write_call
-from agent.common.steering import render_note
-from agent.common.steering import with_steering
-from agent.common.wire_v2 import FocusRegion
+from agent.tools.canvas import writes as canvas_writes
+from agent.tools.workspace import presenters as workspace_presenters
 
 
 def _note(steer_id: str, text: str = "die Treppe") -> SteerNote:
@@ -55,69 +40,37 @@ class TestTheInbox:
         assert inbox.offer(_note("one-too-many")) == "limit"
         assert inbox.received == MAX_STEERS_PER_TURN
 
-    def test_nothing_is_bound_outside_a_socket(self):
-        assert current_steer_inbox() is None
-
-
-class TestTheSplice:
-    def _request(self) -> list:
-        return [
-            SystemMessage(content="sys"),
-            HumanMessage(content="Frage"),
-            AIMessage(content="", tool_calls=[{"name": "look", "args": {}, "id": "l"}]),
-            ToolMessage(content="Seite", tool_call_id="l"),
-        ]
-
-    def test_a_note_sits_after_the_messages_that_existed_when_it_arrived(self):
-        applied = [AppliedSteer(steer_id="a", content="NOTE", at=3, round=2)]
-
-        spliced = with_steering(self._request(), applied)
-
-        assert [getattr(m, "content", None) for m in spliced][-1] == "NOTE"
-        assert spliced[:4] == self._request()
-
-    def test_a_later_round_keeps_the_note_where_it_was(self):
-        applied = [AppliedSteer(steer_id="a", content="NOTE", at=1, round=1)]
-        later = [*self._request(), AIMessage(content="Antwort")]
-
-        spliced = with_steering(later, applied)
-
-        assert [m.content for m in spliced[:3]] == ["sys", "Frage", "NOTE"]
-        assert spliced[3:] == later[2:]
-
-    def test_notes_at_one_index_keep_the_order_they_were_taken_in(self):
-        applied = [
-            AppliedSteer(steer_id="a", content="erste", at=3, round=2),
-            AppliedSteer(steer_id="b", content="zweite", at=3, round=2),
-        ]
-
-        spliced = with_steering(self._request(), applied)
-
-        assert [m.content for m in spliced[-2:]] == ["erste", "zweite"]
-
-    def test_without_notes_the_request_is_unchanged(self):
-        request = self._request()
-
-        assert with_steering(request, []) == request
-
 
 class TestWhatTheModelReads:
-    def test_the_note_says_who_when_and_where(self):
-        region = FocusRegion(page=3, x=0.41, y=0.22, w=0.17, h=0.18)
-        note = SteerNote(steer_id="a", text="  nicht die Tür, die Treppe ", author="Anna", focus_region=region)
-
-        rendered = render_note(note, 3)
-
-        assert rendered.startswith('<user_update author="Anna" during="round 3">\nnicht die Tür, die Treppe\n')
-        assert "[Region: p. 3, x 0.41–0.58, y 0.22–0.40]" in rendered
-        assert "takes precedence over the" in rendered
-
     def test_writes_are_told_apart_from_reads_by_basename(self):
-        assert is_write_call({"name": "canvas__mark"})
-        assert is_write_call({"name": "canvas__reply"})
-        assert is_write_call({"name": "file_draft"})
+        assert is_write_call({"name": "presence"})
         assert is_write_call({"name": "propose_file_change"})
         assert not is_write_call({"name": "look"})
-        assert not is_write_call({"name": "canvas__marks"})
+        assert not is_write_call({"name": "annotation_list"})
         assert not is_write_call({"name": "knowledge_search"})
         assert not is_write_call({})
+
+    def test_a_canvas_write_through_the_door_is_held_like_its_own_tool(self):
+        for operation in (canvas_writes.UPDATE, canvas_writes.DELETE, canvas_writes.REPLY):
+            assert is_write_call({"name": "call_operation", "args": {"name": operation, "input": {}}})
+        assert not is_write_call({"name": "call_operation", "args": {"name": "annotation-list"}})
+
+    def test_a_mark_or_a_filed_draft_through_the_door_is_a_project_state_write(self):
+        mark = {"name": "call_operation", "args": {"name": "annotation-create", "input": {"params": {"id": "d1"}}}}
+        filed = {
+            "name": "call_operation",
+            "args": {
+                "name": "conversation-message-change",
+                "input": {"act": "draft-file", "body": {"path": "/drafts/a.docx"}},
+            },
+        }
+        vote = {"name": "call_operation", "args": {"name": "conversation-message-change", "input": {"act": "vote"}}}
+
+        assert is_write_call(mark) and is_write_call(filed)
+        assert not is_write_call(vote)
+        assert not is_write_call({"name": "call_operation", "args": {"name": "bim-model-query", "input": {}}})
+
+    def test_a_memory_note_or_a_task_through_the_door_is_held_like_a_canvas_write(self):
+        for operation in ("memory-note-create", workspace_presenters.TASK_DELEGATE_OPERATION):
+            assert is_write_call({"name": "call_operation", "args": {"name": operation, "input": {}}})
+        assert not is_write_call({"name": "call_operation"})

@@ -1,33 +1,26 @@
 'use client'
 
-/**
- * The held mail's text, plain and inert.
- *
- * The server flattened it (HTML is never rendered here, no remote image is
- * ever loaded) and masked what the content check found. React escapes it; a
- * URL is printed as the text it is, never a live link, because a stranger
- * wrote it. The first lines stand open, the rest behind „Ganze E-Mail
- * anzeigen“, quoted earlier mails behind „Zitierten Text anzeigen“, each with
- * the line that introduced it.
- */
-
 import type { JSX } from 'react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { CalendarDays, ChevronDown, EyeOff, FileWarning, Scissors } from 'lucide-react'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
+import { CopyableValue } from '@/components/ui/copyable-value'
 import { LoadError } from '@/components/ui/load-error'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Quote } from '@/components/ui/quote'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLocale, useTranslations } from '@/i18n'
 import type { InboundMailTextView } from '@/lib/inbound-mail/inbound-mail-wire'
-import { formatAbsoluteTime, formatCalendarDate } from '@/lib/format'
+import { formatAbsoluteTime, formatDate } from '@/lib/format'
 import { textPreview, textRuns, tidyText } from '../lib/mail-text'
 import { FactLine, QuietPanel } from './inbound-mail-atoms'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
 
 export type MailTextState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; text: InboundMailTextView }
 
+/** A link stays text; its domain is said in ink (a look-alike host shows itself) with a press that copies it. */
 function InertText({ text }: { text: string }): JSX.Element {
   const t = useTranslations(inboundMailCopy)
   return (
@@ -36,8 +29,18 @@ function InertText({ text }: { text: string }): JSX.Element {
         run.kind === 'text' ? (
           <span key={index}>{run.value}</span>
         ) : (
-          <span key={index} title={t('text.linkTitle', { domain: run.domain })} className="text-muted-foreground underline decoration-dotted underline-offset-2">
-            {run.value}
+          <span key={index} data-testid="mail-text-link">
+            <span title={t('text.linkTitle', { domain: run.domain })} className="text-muted-foreground break-all underline decoration-dotted underline-offset-2">
+              {run.value}
+            </span>{' '}
+            <span className="text-xs">
+              <span className="text-foreground font-medium" data-testid="mail-text-link-domain">
+                {t('text.linkDomain', { domain: run.domain })}
+              </span>{' '}
+              <CopyableValue value={run.value} className="mx-0 align-baseline text-xs pointer-coarse:align-middle">
+                {t('text.linkCopy')}
+              </CopyableValue>
+            </span>
           </span>
         )
       )}
@@ -47,14 +50,15 @@ function InertText({ text }: { text: string }): JSX.Element {
 
 const PROSE = 'text-foreground max-w-[72ch] whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]'
 
-/** „Ganze E-Mail anzeigen“, „Zitierten Text anzeigen“: the header's „Details“ disclosure, muted with its chevron turning, so a press reads as one. */
-const DISCLOSURE = 'text-muted-foreground hover:text-foreground h-auto gap-0.5 px-0 text-xs no-underline hover:no-underline [&_svg]:size-3.5 [&_svg]:transition-transform aria-expanded:[&_svg]:rotate-180 motion-reduce:[&_svg]:transition-none'
+const DISCLOSURE = 'text-muted-foreground hover:text-foreground h-auto gap-0.5 px-0 text-xs no-underline hover:no-underline [&_svg]:size-3.5 [&_svg]:transition-transform [&_svg]:duration-quick [&_svg]:ease-out aria-expanded:[&_svg]:rotate-180 motion-reduce:[&_svg]:transition-none'
 
 export function MailText({ state, onRetry }: { state: MailTextState; onRetry: () => void }): JSX.Element {
   const t = useTranslations(inboundMailCopy)
   const { locale } = useLocale()
   const [expanded, setExpanded] = useState(false)
   const [quotedOpen, setQuotedOpen] = useState(false)
+  const ownRef = useRef<HTMLParagraphElement>(null)
+  useHeightGlide(ownRef, expanded)
 
   let body: JSX.Element
   if (state.kind === 'loading') {
@@ -81,7 +85,7 @@ export function MailText({ state, onRetry }: { state: MailTextState; onRetry: ()
           <p className="text-muted-foreground text-sm">{t('text.empty')}</p>
         ) : (
           <div className="flex flex-col items-start gap-1.5">
-            <p className={PROSE} data-testid="mail-text-own">
+            <p ref={ownRef} className={PROSE} data-testid="mail-text-own">
               <InertText text={expanded ? own : preview.head} />
             </p>
             {preview.more && (
@@ -108,7 +112,7 @@ export function MailText({ state, onRetry }: { state: MailTextState; onRetry: ()
             {event.start && (
               <p className="text-muted-foreground pl-5 tabular-nums">
                 {event.allDay
-                  ? t('text.calendarAllDay', { date: formatCalendarDate(event.start, locale) })
+                  ? t('text.calendarAllDay', { date: formatDate(event.start, locale) })
                   : t('text.calendarWhen', {
                       start: formatAbsoluteTime(event.start, locale),
                       end: event.end ? formatAbsoluteTime(event.end, locale) : '…',
@@ -119,14 +123,13 @@ export function MailText({ state, onRetry }: { state: MailTextState; onRetry: ()
           </QuietPanel>
         ))}
         {text.quoted.length > 0 && (
-          <div className="flex flex-col items-start gap-2">
+          <Collapsible open={quotedOpen} className="flex flex-col items-start gap-2">
             <Button type="button" variant="link" size="sm" className={DISCLOSURE} onClick={() => setQuotedOpen((open) => !open)} aria-expanded={quotedOpen}>
               {quotedOpen ? t('text.hideQuoted') : t('text.showQuoted', { count: text.quoted.length })}
               <ChevronDown aria-hidden />
             </Button>
-            {quotedOpen &&
-              text.quoted.map((quote, index) => (
-                // Someone else's words: the kit's `Quote`, indented and italic, no rule down its edge.
+            <CollapsibleContent className="flex flex-col items-start gap-2">
+              {text.quoted.map((quote, index) => (
                 <Quote key={index} data-testid="mail-text-quote">
                   {quote.header && <p className="text-muted-foreground mb-1 text-xs not-italic [overflow-wrap:anywhere]">{quote.header}</p>}
                   {/* The quote's muted ink, the prose's measure. */}
@@ -135,7 +138,8 @@ export function MailText({ state, onRetry }: { state: MailTextState; onRetry: ()
                   </p>
                 </Quote>
               ))}
-          </div>
+            </CollapsibleContent>
+          </Collapsible>
         )}
       </div>
     )

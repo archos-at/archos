@@ -1,9 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
+import { installLayoutObservers } from '@/test-utils/layout-observers'
+import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 
 import { FilePreviewDialog } from './file-preview-dialog'
+
+const pdf = vi.hoisted((): FakePdfState => ({ fail: false, pages: [{ items: [] }], destroyed: 0 }))
+vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(pdf))
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -11,27 +16,13 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 
-/**
- * Focus, on the way out.
- *
- * This dialog is opened imperatively from five surfaces — the Files workspace,
- * the Archiv, the composer's file chips, the file-sources tab and the document
- * grid card — by setting state rather than through a `DialogTrigger`. Radix
- * restores focus to its trigger, so with none it dropped focus to the document
- * body: a keyboard user who pressed Escape lost the card they were on and
- * restarted from the top of the page, in all five places.
- *
- * A test is the only thing that catches this. It has no visual symptom, it
- * affects only keyboard and screen-reader users, and it regresses the moment
- * someone reorders the focus handlers.
- */
 const FILE = {
   id: 'doc-1',
   filename: 'plan.pdf',
   displayName: null,
   fileSize: 1_048_576,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   errorMessage: null,
@@ -44,12 +35,6 @@ const FILE = {
   capture: null,
 }
 
-/**
- * The shape every real caller has: a button that opens the dialog by setting
- * state. Deliberately a harness rather than one of the five workspaces — the
- * behaviour under test belongs to the dialog, and pinning it here means it holds
- * for the sixth caller too.
- */
 function Harness() {
   const [open, setOpen] = useState(false)
   return (
@@ -75,27 +60,10 @@ describe('FilePreviewDialog focus handling', () => {
     await user.keyboard('{Escape}')
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    // Not the body. Before this, `document.body` held focus here.
     await waitFor(() => expect(opener).toHaveFocus())
   })
 
-  it('does not arm a control inside the dialog on open', async () => {
-    const user = userEvent.setup()
-    render(<Harness />)
-
-    await user.click(screen.getByRole('button', { name: 'Open plan.pdf' }))
-    const dialog = await screen.findByRole('dialog')
-
-    // Radix focuses the first focusable child by default, which here is
-    // Download — so opening a file to LOOK at it left a download button one
-    // Enter away. The panel takes focus instead.
-    await waitFor(() => expect(dialog).toHaveFocus())
-  })
-
   it('falls back to Radix when the opener is gone', async () => {
-    // The opener can be unmounted by what the dialog did — deleting the document
-    // is one of its own actions. Focusing a detached node silently does nothing
-    // AND suppresses Radix's fallback, so the guard has to let the default run.
     const user = userEvent.setup()
 
     function Vanishing() {
@@ -125,9 +93,65 @@ describe('FilePreviewDialog focus handling', () => {
 
     await user.keyboard('{Escape}')
 
-    // The point is that it does not throw and does not leave focus on a detached
-    // node; where Radix then puts it is Radix's business.
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(document.activeElement?.isConnected).toBe(true)
+  })
+})
+
+function servePlan(): () => void {
+  const restoreLayout = installLayoutObservers({ frameWidth: FAKE_FRAME_WIDTH, intersecting: true })
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    const body = url.endsWith('/annotations')
+      ? { annotations: [], canAnnotate: true }
+      : url.endsWith('/preview')
+        ? { url: 'https://example.test/plan.pdf', contentType: 'application/pdf' }
+        : null
+    return { ok: body !== null, status: body ? 200 : 404, json: async () => body ?? {} } as Response
+  })
+  return () => {
+    restoreLayout()
+    vi.restoreAllMocks()
+  }
+}
+
+describe('Escape in the dialog', () => {
+  it('closes Details first when it is pressed inside them, and gives the Details word its focus back', async () => {
+    const restore = servePlan()
+    try {
+      const user = userEvent.setup()
+      render(<Harness />)
+      await user.click(screen.getByRole('button', { name: 'Open plan.pdf' }))
+      await user.click(await screen.findByTestId('document-view-details-toggle'))
+      expect(document.activeElement).toBe(screen.getByTestId('document-details'))
+
+      await user.keyboard('{Escape}')
+
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(screen.queryByTestId('document-details')).toBeNull()
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('document-view-details-toggle')))
+    } finally {
+      restore()
+    }
+  })
+
+  it('lays the tool in hand down first, and closes the document only when nothing is held', async () => {
+    const restore = servePlan()
+    try {
+      const user = userEvent.setup()
+      render(<Harness />)
+      await user.click(screen.getByRole('button', { name: 'Open plan.pdf' }))
+      fireEvent.click(await screen.findByTestId('inline-annotate'))
+      expect(screen.getByTestId('inline-annotate')).toHaveAttribute('aria-pressed', 'true')
+
+      await user.keyboard('{Escape}')
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(screen.getByTestId('inline-annotate')).toHaveAttribute('aria-pressed', 'false')
+
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    } finally {
+      restore()
+    }
   })
 })

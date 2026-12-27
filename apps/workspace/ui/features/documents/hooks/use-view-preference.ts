@@ -1,53 +1,37 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import type { FileItem } from '../file-types'
+import { readStored, writeStored } from '../lib/stored-values'
 
-/**
- * Presentation of the file browser.
- *
- * `cards` browses, `list` is the explorer detail view for a corpus too large to
- * skim as tiles. Both read the same documents through the same search and the
- * same folder drill-down.
- */
 export type FileView = 'cards' | 'list'
 
 const VIEW_STORAGE_KEY = 'files.view'
 
-/**
- * Above this many documents on a level the list is the default (paper on a
- * desk, principle 8: dense by default). Tiles are for browsing by sight; past
- * fifty a reader scans names, and a 40px row shows four times as many as a tile.
- */
 export const LIST_VIEW_ABOVE = 50
 
-/** The view a level opens in: the reader's own choice, or by how many documents it holds. */
-export function fileViewFor(chosen: FileView | null, count: number): FileView {
-  return chosen ?? (count > LIST_VIEW_ABOVE ? 'list' : 'cards')
+const FIRST_FILES = 20
+
+function mostlyPictures(files: readonly Pick<FileItem, 'contentType'>[]): boolean {
+  const first = files.slice(0, FIRST_FILES)
+  return first.filter((file) => file.contentType?.startsWith('image/')).length * 2 > first.length
 }
 
-/**
- * Cards or list as the reader chose it, remembered per browser — and shared by
- * every shelf, so the choice made in Dateien is the one the Archiv opens in.
- * Null until they choose: the level decides then ({@link fileViewFor}). A
- * stored value that is neither (the removed third view) counts as no choice.
- */
+export function fileViewFor(chosen: FileView | null, files: readonly Pick<FileItem, 'contentType'>[], phone: boolean): FileView {
+  if (chosen) return chosen
+  if (files.length > LIST_VIEW_ABOVE) return 'list'
+  return phone && !mostlyPictures(files) ? 'list' : 'cards'
+}
+
 export function useViewPreference(): readonly [FileView | null, (next: FileView) => void] {
   const [view, setView] = useState<FileView | null>(null)
   useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(VIEW_STORAGE_KEY)
-      if (stored === 'cards' || stored === 'list') setView(stored)
-    } catch {
-      // Storage unavailable — the choice holds for this visit.
-    }
+    const stored = readStored(VIEW_STORAGE_KEY)
+    if (stored === 'cards' || stored === 'list') setView(stored)
   }, [])
   const select = useCallback((next: FileView) => {
     setView(next)
-    try {
-      window.localStorage.setItem(VIEW_STORAGE_KEY, next)
-    } catch {
-      // As above.
-    }
+    writeStored(VIEW_STORAGE_KEY, next)
   }, [])
   return [view, select] as const
 }

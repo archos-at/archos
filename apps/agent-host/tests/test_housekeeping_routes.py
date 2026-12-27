@@ -1,6 +1,7 @@
-"""Housekeeping as routes a scheduler calls, with the loops off (ADR-0082 step A1)."""
-
 from __future__ import annotations
+
+import json
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -9,26 +10,34 @@ from fastapi.testclient import TestClient
 from agent_host.routes import jobs as jobs_routes
 
 TOKEN = "real-secret"  # pragma: allowlist secret
-AUTH = {"x-grid-internal-token": TOKEN}
+AUTH = {"x-internal-token": TOKEN}
 DB_URL = "postgresql://grid@db/grid"
+CONTRACT = json.loads((Path(__file__).resolve().parents[3] / "contracts" / "housekeeping-routes.json").read_text())
+
+
+def housekeeping_app() -> FastAPI:
+    app = FastAPI()
+    jobs_routes._add_housekeeping_routes(app, job_store=object(), db_url=DB_URL, expiry_seconds=86400)
+    return app
 
 
 @pytest.fixture
 def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
     monkeypatch.setenv("APP_ENV", "production")
-    app = FastAPI()
-    jobs_routes._add_housekeeping_routes(app, job_store=object(), db_url=DB_URL, expiry_seconds=86400)
-    return TestClient(app)
+    return TestClient(housekeeping_app())
 
 
-@pytest.mark.parametrize("path", ["ghost-jobs", "job-events", "chat-checkpoints", "base-corpus"])
+def test_the_backend_registers_exactly_the_housekeeping_routes_of_the_contract():
+    prefix = CONTRACT["prefix"]
+    paths = [getattr(route, "path", "") for route in housekeeping_app().routes]
+    assert sorted(path.removeprefix(prefix) for path in paths if path.startswith(prefix)) == sorted(CONTRACT["routes"])
+
+
+@pytest.mark.parametrize("path", CONTRACT["routes"])
 def test_every_housekeeping_route_refuses_a_caller_without_the_internal_token(client: TestClient, path: str):
     assert client.post(f"/v1/maintenance/housekeeping/{path}").status_code == 403
-    assert (
-        client.post(f"/v1/maintenance/housekeeping/{path}", headers={"x-grid-internal-token": "wrong"}).status_code
-        == 403
-    )
+    assert client.post(f"/v1/maintenance/housekeeping/{path}", headers={"x-internal-token": "wrong"}).status_code == 403
 
 
 def test_ghost_jobs_runs_one_reap_cycle_and_names_what_it_reaped(client: TestClient, monkeypatch: pytest.MonkeyPatch):
@@ -84,15 +93,11 @@ def test_chat_checkpoints_without_a_checkpoint_db_says_why_it_did_nothing(
 
 def test_base_corpus_runs_one_sync_cycle_and_reports_its_counts(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     from agent import oib_sync
-    from agent_host.jobs import ingest_dispatch
-    from agent_host.jobs.corpus_payloads import mark_corpus_chunks
 
     calls = []
 
-    def sync(*, enqueue, mark_chunks):
+    def sync():
         calls.append("sync")
-        assert enqueue is ingest_dispatch.enqueue_only, "the route hands the sync the API tier's own enqueue"
-        assert mark_chunks is mark_corpus_chunks, "and its own vector writes, for the legacy country backfill"
         return oib_sync.SyncResult(enqueued=3, ingested_recorded=2, failed=1, total=12)
 
     monkeypatch.setattr(oib_sync, "sync", sync)
@@ -105,7 +110,7 @@ def test_base_corpus_runs_one_sync_cycle_and_reports_its_counts(client: TestClie
 def test_base_corpus_does_not_sync_for_a_caller_without_the_token(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     from agent import oib_sync
 
-    monkeypatch.setattr(oib_sync, "sync", lambda **_: pytest.fail("an unauthenticated call must not start a sync"))
+    monkeypatch.setattr(oib_sync, "sync", lambda: pytest.fail("an unauthenticated call must not start a sync"))
     assert client.post("/v1/maintenance/housekeeping/base-corpus").status_code == 403
 
 
@@ -114,7 +119,7 @@ def test_base_corpus_that_cannot_run_fails_the_call_so_the_scheduler_shows_it(
 ):
     from agent import oib_sync
 
-    def broken(**_kwargs):
+    def broken():
         raise RuntimeError("the base corpus needs SUMMARY_DB")
 
     monkeypatch.setattr(oib_sync, "sync", broken)

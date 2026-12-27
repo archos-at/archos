@@ -1,30 +1,26 @@
 /**
  * @vitest-environment node
  */
-/**
- * The real catalog through the real SDK: every operation must survive being
- * published as an MCP tool (its input schema compiles, its name is accepted),
- * or `tools` mode would fail for a client the day somebody adds an operation
- * whose schema the validator rejects.
- */
 
 import { webcrypto } from 'node:crypto'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { AGENT_OPERATIONS } from './catalog'
-import { MCP_INSTRUCTIONS, buildMcpServer, createAgentDoorHandler, resolveMode } from './mcp-server'
-import { BACKEND_OPERATIONS } from './backend-operations'
-import { visibleBackendOperations, visibleOperations } from './policy'
+import { findDoorOperation } from './catalog'
+import { CODE_MODE_FIRST, MCP_INSTRUCTIONS, buildMcpServer, createAgentDoorHandler, listedAnnotations } from './mcp-server'
+import { capabilityLines } from './door/capability-list'
+import { annotationsOf } from './operation'
 import type { AgentPrincipal } from './principal'
-import { APP_TOOLS } from './catalog/app-views'
+import { APP_TOOLS, APP_VIEWS } from './catalog/app-views'
+import { REGISTRY_FLAG_SLUGS } from '@/lib/authz/feature-flags'
 
 const principal: AgentPrincipal = {
   actor: 'external_agent',
+  credential: 'person',
   clientId: 'c',
-  scopes: ['piloti:sensitive'],
+  scopes: ['documents:sensitive'],
   session: {
     userId: 'user_1',
-    email: 'a@piloti.test',
+    email: 'a@example.test',
     name: null,
     accessToken: '',
     organizationId: 'org_1',
@@ -35,32 +31,32 @@ const principal: AgentPrincipal = {
   },
 }
 
+const everyFlag: AgentPrincipal = { ...principal, session: { ...principal.session, featureFlags: [...REGISTRY_FLAG_SLUGS] } }
+
 beforeAll(() => {
-  // The shared setup file swaps `crypto` for a stub with no randomUUID.
   Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true })
 })
 
 type ListedTool = { name: string; inputSchema: unknown; annotations?: Record<string, unknown>; _meta?: Record<string, unknown> }
 
-/** A 2025-11-25 request without `initialize`, as Piloti's own client sends it (`tools/workspace/client.py`). */
-function legacyRequest(body: unknown, accept: string, mode: 'search' | 'tools' = 'search'): Request {
-  return new Request('https://app.piloti.test/api/mcp', {
+function legacyRequest(body: unknown, accept: string): Request {
+  return new Request('https://app.example.test/api/mcp', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', accept, 'mcp-protocol-version': '2025-11-25', 'x-piloti-mcp-mode': mode },
+    headers: { 'content-type': 'application/json', accept, 'mcp-protocol-version': '2025-11-25' },
     body: JSON.stringify(body),
   })
 }
 
-const authInfoFor = (mode: 'search' | 'tools') => ({ token: '', clientId: 'c', scopes: [], extra: { principal, mode } })
+const authInfo = { token: '', clientId: 'c', scopes: [], extra: { principal } }
 
 afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-async function listTools(mode: 'search' | 'tools'): Promise<ListedTool[]> {
-  const handler = createMcpHandler(() => buildMcpServer(principal, mode), { responseMode: 'json' })
+async function listTools(who: AgentPrincipal = principal): Promise<ListedTool[]> {
+  const handler = createMcpHandler(() => buildMcpServer(who), { responseMode: 'json' })
   const response = await handler.fetch(
-    new Request('https://app.piloti.test/api/mcp', {
+    new Request('https://app.example.test/api/mcp', {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
@@ -71,68 +67,75 @@ async function listTools(mode: 'search' | 'tools'): Promise<ListedTool[]> {
   return (JSON.parse(data ? data.slice(5) : raw) as { result: { tools: ListedTool[] } }).result.tools
 }
 
-describe('tools mode over the real catalog', () => {
-  it('publishes one tool per visible operation, plus report-missing-operation', async () => {
-    const tools = await listTools('tools')
-    const names = tools.map((tool) => tool.name)
-    expect(names).toEqual([
-      ...visibleOperations(principal).map((op) => op.name),
-      ...visibleBackendOperations(principal).map((op) => op.name),
-      'report-missing-operation',
-      // The proposal card's buttons, app-only (`mcp-apps.ts`): a host keeps them from the model.
-      ...APP_TOOLS.map((tool) => tool.name),
-    ])
-    expect(new Set(names).size).toBe(names.length)
-    expect(AGENT_OPERATIONS.length).toBeGreaterThan(0)
-  })
-})
-
-describe('backend read tools in tools mode', () => {
-  it('are listed as reads, open-world only for the law lookup', async () => {
-    const tools = await listTools('tools')
-    for (const op of BACKEND_OPERATIONS) {
-      const tool = tools.find((candidate) => candidate.name === op.name)
-      expect(tool?.annotations).toEqual({ readOnlyHint: true, openWorldHint: op.name === 'law-lookup' })
-    }
-  })
-
-  it('never reuse a catalog name', () => {
-    const catalog = new Set(AGENT_OPERATIONS.map((op) => op.name))
-    for (const op of BACKEND_OPERATIONS) expect(catalog.has(op.name)).toBe(false)
+describe('the tools a client lists', () => {
+  it('give no tool a top-level oneOf, anyOf or allOf, which the Anthropic API refuses for the whole request', async () => {
+    const tools = await listTools(everyFlag)
+    const combined = tools.filter((tool) => ['oneOf', 'anyOf', 'allOf'].some((key) => key in (tool.inputSchema as object)))
+    expect(combined.map((tool) => tool.name)).toEqual([])
   })
 })
 
 describe('search mode', () => {
-  it('stays four meta-tools however large the catalog grows, beside the proposal card’s read and buttons', async () => {
-    expect((await listTools('search')).map((tool) => tool.name)).toEqual([
+  it('stays four meta-tools however large the catalog grows, beside what the views draw and their buttons', async () => {
+    vi.stubEnv('REQUIRE_AUTH', 'true')
+    expect((await listTools(everyFlag)).map((tool) => tool.name)).toEqual([
       'search-operations',
       'describe-operation',
-      'call-operation',
+      'read-operation',
+      'change-operation',
+      'delete-operation',
       'report-missing-operation',
-      // The card (ADR-0142): its read, linked to the view, and its two app-only buttons (`mcp-apps.spec.ts`).
-      'proposal-get',
+      'ask-person',
+      ...APP_VIEWS.flatMap((view) => view.drawsResultOf),
       ...APP_TOOLS.map((tool) => tool.name),
     ])
   })
 })
 
-describe('mode and instructions', () => {
-  const at = (url: string, headers: Record<string, string> = {}) => new Request(url, { headers })
+describe('work of more than one call', () => {
+  const search = async () => {
+    const call = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'search-operations', arguments: { query: 'list projects' } } }
+    const response = await createAgentDoorHandler(() => undefined).fetch(legacyRequest(call, 'application/json'), { authInfo })
+    return JSON.stringify(await response.json())
+  }
 
-  it('defaults to search and honours the header and the query', () => {
-    expect(resolveMode(at('https://x.test/api/mcp'))).toBe('search')
-    expect(resolveMode(at('https://x.test/api/mcp?mode=tools'))).toBe('tools')
-    expect(resolveMode(at('https://x.test/api/mcp', { 'x-piloti-mcp-mode': 'tools' }))).toBe('tools')
-    expect(resolveMode(at('https://x.test/api/mcp?mode=nonsense'))).toBe('search')
-    // The mode's name until October 2026, still accepted.
-    expect(resolveMode(at('https://x.test/api/mcp', { 'x-piloti-mcp-mode': 'discovery' }))).toBe('search')
+  it('is sent to a script, which a client that loads tools on demand holds from the start', async () => {
+    vi.stubEnv('CODE_RUNNER_URL', 'https://runner.example.test')
+    const scriptRun = (await listTools()).find((tool) => tool.name === 'script-run')
+    expect(scriptRun?._meta).toMatchObject({ 'anthropic/alwaysLoad': true })
+    expect(await search()).toContain('script-run to also change')
   })
 
-  it('introduces Piloti as the architects\' workspace and says where to start', () => {
-    expect(MCP_INSTRUCTIONS).toMatch(/workspace for architects/)
-    expect(MCP_INSTRUCTIONS).toMatch(/project-list/)
-    expect(MCP_INSTRUCTIONS).toMatch(/search-operations/)
-    expect(MCP_INSTRUCTIONS).not.toMatch(/compliance/i)
+  it('is not sent to a script where none can run', async () => {
+    vi.stubEnv('CODE_RUNNER_URL', '')
+    expect(await search()).not.toContain('script-run')
+  })
+})
+
+describe('the office door’s instructions', () => {
+  const MAX_INSTRUCTION_CHARS = 2_000
+
+  it(`name what an agent can work on in one line per domain, and stay under ${MAX_INSTRUCTION_CHARS} characters`, () => {
+    const lines = capabilityLines()
+    expect(lines.length).toBeGreaterThan(5)
+    for (const line of lines) expect(MCP_INSTRUCTIONS).toContain(line)
+    expect(lines.map((line) => line.slice(2, line.indexOf(':')))).toContain('documents')
+    expect(`${CODE_MODE_FIRST}\n\n${MCP_INSTRUCTIONS}`.length).toBeLessThan(MAX_INSTRUCTION_CHARS)
+  })
+
+  it('say before anything about files that a Notion page moves over as a page', () => {
+    expect(MCP_INSTRUCTIONS).toMatch(/A Notion page moves over as a page, never a file: .*`as: page`/)
+    expect(MCP_INSTRUCTIONS.indexOf('Notion')).toBeLessThan(MCP_INSTRUCTIONS.indexOf('Word'))
+  })
+
+  it('name no domain of the platform door', () => {
+    expect(capabilityLines().some((line) => line.startsWith('- platform:'))).toBe(false)
+  })
+
+  it('name no noun some caller is not offered: sharing needs a sensitive grant, which a turn never holds', () => {
+    const named = capabilityLines().join('\n')
+    expect(named).toContain('cross project')
+    expect(named).not.toContain('sharing')
   })
 })
 
@@ -143,17 +146,15 @@ describe('the agent door handler', () => {
   it.each(['application/json', 'application/json, text/event-stream', '*/*'])(
     'answers a 2025-era request with one JSON body when the client accepts JSON (Accept: %s)',
     async (accept) => {
-      const response = await handler.fetch(legacyRequest(toolsList, accept), { authInfo: authInfoFor('search') })
+      const response = await handler.fetch(legacyRequest(toolsList, accept), { authInfo })
       expect(response.status).toBe(200)
       expect(response.headers.get('content-type')).toMatch(/^application\/json/)
       const message = (await response.json()) as { result: { tools: { name: string }[] } }
-      expect(message.result.tools.map((tool) => tool.name)).toContain('call-operation')
+      expect(message.result.tools.map((tool) => tool.name)).toContain('read-operation')
     },
   )
 
   it('lets call-operation reach an agent read tool whose own `query` is a string', async () => {
-    // input.query used to be typed as an object, so the SDK refused knowledge-search before the handler ran:
-    // "data/input/query must be object".
     vi.stubEnv('INTERNAL_API_TOKEN', '')
     const call = {
       jsonrpc: '2.0',
@@ -164,74 +165,32 @@ describe('the agent door handler', () => {
         arguments: { name: 'knowledge-search', input: { projectId: '0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11', query: 'Stellplätze Wien' } },
       },
     }
-    const response = await handler.fetch(legacyRequest(call, 'application/json'), { authInfo: authInfoFor('search') })
+    const response = await handler.fetch(legacyRequest(call, 'application/json'), { authInfo })
     const message = (await response.json()) as { result: { isError?: boolean; content: { text: string }[] } }
     const said = message.result.content[0]?.text ?? ''
     expect(said).not.toMatch(/must be object/)
-    // It reached callBackendOperation, which (no internal token here) refuses to sign: the call got past validation.
-    expect(said).toMatch(/cannot sign a request to the backend.*HTTP 503, backend_not_configured/)
+    expect(said).toMatch(/^Failed on our side: .*cannot sign a request to the backend/)
   })
 })
 
 describe('what a client loads up front', () => {
-  it('marks the entry points to load although a Claude client defers MCP tools', async () => {
-    const meta = ['search-operations', 'describe-operation', 'call-operation', 'report-missing-operation']
-    for (const tool of (await listTools('search')).filter((listed) => meta.includes(listed.name))) {
+  it('marks only the entry points to load although a Claude client defers MCP tools', async () => {
+    const loaded = (await listTools()).filter((tool) => tool._meta?.['anthropic/alwaysLoad']).map((tool) => tool.name)
+    expect(loaded).toEqual(['search-operations', 'describe-operation', 'read-operation', 'change-operation', 'delete-operation', 'report-missing-operation'])
+    for (const tool of (await listTools()).filter((listed) => loaded.includes(listed.name))) {
       expect(tool._meta).toEqual({ 'anthropic/alwaysLoad': true })
     }
-    const loaded = (await listTools('tools')).filter((tool) => tool._meta?.['anthropic/alwaysLoad']).map((tool) => tool.name)
-    expect(loaded.sort()).toEqual(['files-list', 'knowledge-search', 'project-list'])
   })
 
   it('states each hint where it says something, and never the title twice', async () => {
-    const tools = await listTools('tools')
-    for (const tool of tools) {
+    for (const tool of await listTools()) {
       expect(tool.annotations).not.toHaveProperty('title')
-      // openWorldHint defaults to true; every operation reaches a closed workspace except the law lookup.
-      expect(tool.annotations?.openWorldHint).toBe(tool.name === 'law-lookup')
-      // destructiveHint defaults to true: a write that does not destroy must say so.
+      expect(tool.annotations?.openWorldHint).toBe(false)
       if (!tool.annotations?.readOnlyHint) expect(typeof tool.annotations?.destructiveHint).toBe('boolean')
     }
-    const byName = (name: string) => tools.find((tool) => tool.name === name)?.annotations
-    expect(byName('project-list')).toEqual({ readOnlyHint: true, openWorldHint: false })
-    expect(byName('project-delete')).toEqual({ destructiveHint: true, idempotentHint: true, openWorldHint: false })
-  })
-})
-
-describe('what tools mode costs a client', () => {
-  // Measured October 2026 (chars of the tools/list result, about four per token): 1,141 per tool before the
-  // fix wave (ifMatch on every write, `additionalProperties: true` everywhere, every hint and the title twice),
-  // 922 after. A ratchet: an operation that needs more says so in its description, not in schema ballast.
-  // Raised to 1,030 on 2026-10-27 for `workspace-search` (ADR-0136): about 6,100 characters, which are its
-  // filter vocabulary (document types, facts with ranges, references, dates), not ballast; one search tool
-  // with them replaces filter guessing across the list operations. Measured 1,020 with it; lower it again
-  // when the catalog shrinks.
-  // Raised to 1,050 on 2026-10-27 for the Zod 4 move: `z.toJSONSchema` writes the numeric bounds, array
-  // minimums, `.regex()` patterns and defaults zod always enforced and the hand-written converter dropped
-  // (measured 1,042, +22 a tool). They are constraints an agent otherwise learns from a 400, not ballast;
-  // the exporter drops the keywords that only restate an absence (`lib/api/zod-json-schema.ts`).
-  // Raised to 1,060 on 2026-11-04 for `dxf-measure` (ADR-0153): about 3,000 characters, its eight operations and the
-  // setbacks and limits `buildable` takes; one tool for a site's geometry, not ballast. Measured 1,055 with it.
-  // Raised to 1,080 on 2026-11-10 for `idempotencyKey` on every write (ADR-0170): a bare `{ type: 'string' }`, its
-  // description given once in the server's instructions instead of on each tool. A real input the agent needs to
-  // retry a write safely, not ballast. Measured 1,075 with it.
-  // Raised to 1,070 on 2026-11-10 for the `register` evidence kind (ADR-0172): an address confirmed by an official
-  // register in the cell is a fifth evidence shape, and the profile schema repeats the evidence union in facts,
-  // assumptions and alternatives of every profile-carrying tool. Measured 1,063 with it and the two site tools.
-  // The same change raised the operation cap from 9,000 to 10,000: `project-profile-replace` carries the whole profile
-  // schema, which inlines the evidence union four times (MCP clients read `$ref` unevenly, so the export inlines);
-  // measured 8,386 before the register kind and 9,774 with it.
-  // Both raises together (idempotencyKey and the register kind, merged the same day): 1,090, measured 1,082.
-  const MAX_AVERAGE_CHARS = 1_090
-  const MAX_OPERATION_CHARS = 10_000
-
-  it(`stays under ${MAX_AVERAGE_CHARS} characters a tool on average, and ${MAX_OPERATION_CHARS} for any catalog operation`, async () => {
-    const tools = await listTools('tools')
-    const sizes = tools.map((tool) => [tool.name, JSON.stringify(tool).length] as const)
-    const total = sizes.reduce((sum, [, size]) => sum + size, 0)
-    expect(total / tools.length).toBeLessThan(MAX_AVERAGE_CHARS)
-    const backend = new Set(BACKEND_OPERATIONS.map((op) => op.name))
-    // The backend read tools carry the Python tools' own schemas (`backend-tools.schema.json`), sized there.
-    expect(sizes.filter(([name, size]) => !backend.has(name) && size > MAX_OPERATION_CHARS)).toEqual([])
+    const listed = (name: string) => listedAnnotations(annotationsOf(findDoorOperation(name)!))
+    expect(listed('project-list')).toEqual({ readOnlyHint: true, openWorldHint: false })
+    expect(listed('document-update')).toEqual({ destructiveHint: true, openWorldHint: false })
+    expect(listed('document-reingest')).toEqual({ destructiveHint: false, idempotentHint: true, openWorldHint: false })
   })
 })

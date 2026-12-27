@@ -1,0 +1,12 @@
+---
+# area: answers
+# date: 2026-12-16
+improvements:
+  - >
+    A source you open from an answer now looks like a file opened from Dateien:
+    the document fills the screen, opened at the cited passage and marked, with
+    the copy actions under ⋯.
+  - >
+    When an answer read the same document in several places, the bar under the
+    document steps through them, “‹ Passage 1 of 3 ›”, one press each, and
+    the count opens them as a list.

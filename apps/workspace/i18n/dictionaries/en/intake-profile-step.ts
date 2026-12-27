@@ -1,23 +1,6 @@
-/**
- * intakeProfileStep namespace: step 5, Steckbrief: the Gebäudeklasse, what applies, what Piloti found, finishing
- * (`/app/projects/[id]/setup`, ticket 26, `docs/design/project-setup-five-steps.md`).
- */
 export const intakeProfileStep = {
   heading: 'Project profile',
-  /** How sure a value is, in words: who confirmed it and how many sources agree. Never a number. */
-  confidence: {
-    confirmed: 'Confirmed',
-    ownAnswer: 'Your answer',
-    contested: '{count} different values found',
-    corroborated: 'Suggestion, {count} sources agree',
-    single: 'Suggestion from one source',
-    unsupported: 'Suggestion without a source',
-  },
-  /** The excerpt of the cited page, in a source's peek. */
   excerpt: {
-    show: 'Excerpt',
-    showAria: 'Show the excerpt of {name}, page {page}',
-    hideAria: 'Hide the excerpt of {name}, page {page}',
     figure: 'Excerpt of {name}, page {page}',
     loading: 'Loading the page …',
     wholePage: 'The passage cannot be marked on this page. You are seeing the whole page.',
@@ -27,7 +10,6 @@ export const intakeProfileStep = {
     basedOnSuggested:
       '{count, plural, one {Rests on # value nobody has confirmed yet.} other {Rests on # values nobody has confirmed yet.}}',
   },
-  /** The result card: the Gebäudeklasse of a Bauwerk, its one-line reason, and how it was worked out. */
   class: {
     label: 'Gebäudeklasse',
     eyebrow: 'GK',
@@ -38,13 +20,57 @@ export const intakeProfileStep = {
     highRiseReason: 'Escape level above 22 m: no Gebäudeklasse, OIB-RL 2.3 applies.',
     missing: 'Still missing: {inputs}.',
     none: '{productName} works it out once the storeys, the escape level and the units are known.',
-    answer: 'Answer the questions',
+    answer: 'Add what is missing',
     confirmed: 'Confirmed',
     how: 'How was it worked out?',
     howHide: 'Hide the working',
     inputs: 'Worked out from',
     suggestedMark: 'suggestion',
     buildings: 'Show the class of',
+    shift: {
+      from: 'Up from GK {value} of the existing building',
+      crossed: '{input} {change}, limit {limit}',
+      change: '{existing} → {planned}',
+    },
+    input: {
+      buildingType: 'Type of structure',
+      buildingPosition: 'Position of the building',
+      accessThreeSides: 'Fire brigade access from three sides',
+      storeysAboveGround: 'Storeys above ground',
+      escapeLevel: 'Escape level',
+      grossFloorArea: 'Gross floor area above ground',
+      units: 'Units',
+      unitOver400: 'A unit over 400 m² gross floor area',
+      uses: 'Uses',
+    },
+    value: {
+      yes: 'Yes',
+      no: 'No',
+      buildingType: {
+        building: 'Building',
+        small: 'Very small building (up to 15 m²)',
+        other: 'Other structure (canopy, retaining wall, advertising structure …)',
+      },
+      buildingPosition: {
+        freestanding: 'Freestanding',
+        attached: 'Attached',
+        terraced: 'Terraced',
+      },
+      uses: {
+        residential: 'Residential',
+        office: 'Office / administration',
+        retail: 'Retail / sales',
+        catering: 'Food service',
+        lodging: 'Accommodation',
+        assembly: 'Assembly / events',
+        education: 'Education / care',
+        healthcare: 'Healthcare / nursing',
+        production: 'Production / trade / storage',
+        garage: 'Garage / parking',
+        agriculture: 'Agriculture',
+        technical: 'Technical / other',
+      },
+    },
     reason: {
       escapeLevel: 'Escape level {value}',
       storeysAboveGround: '{value} storeys above ground',
@@ -54,7 +80,40 @@ export const intakeProfileStep = {
       grossFloorArea: 'Gross floor area {value}',
     },
   },
-  /** The rule set's Ampel as chips: filled applies, a ring probably, dashed to check. */
+  buildings: {
+    heading: 'Buildings',
+    description:
+      'If the site holds several buildings, add each one. Escape level, Gebäudeklasse and questions then apply per building.',
+    add: 'Add a building',
+    addBusy: 'Adding …',
+    rename: 'Rename',
+    renameAria: 'Rename {name}',
+    nameLabel: 'Name of the building',
+    save: 'Save',
+    saveBusy: 'Saving …',
+    cancel: 'Cancel',
+    remove: 'Remove',
+    removeAria: 'Remove {name}',
+    removeTitle: 'Remove “{name}”?',
+    removeDescription:
+      'This deletes every value and suggestion for this building, its Gebäudeklasse included. It cannot be undone.',
+    removeConfirm: 'Remove the building',
+    class: 'GK {value}',
+    classOpen: 'Gebäudeklasse still open',
+    proposed: {
+      heading: 'Found in the documents',
+      description: 'The reading found these buildings. Each becomes a building only once you take it over; its values then come with it as suggestions.',
+      source: '{name}, p. {page}',
+      sourceNoPage: '{name}',
+      values: '{count, plural, one {# value found for it} other {# values found for it}}',
+      confirm: 'Take over',
+      confirmAria: 'Take over {name} as a building',
+      confirmBusy: 'Taking over …',
+      dismiss: 'Dismiss',
+      dismissBusy: 'Dismissing …',
+      dismissAria: 'Dismiss {name}',
+    },
+  },
   rules: {
     heading: 'What applies to this project',
     role: {
@@ -75,7 +134,7 @@ export const intakeProfileStep = {
       other: 'Dashed = interpretation or information',
     },
     gate: {
-      organization_unplaced: 'Your office has no country yet, so {productName} names no law here. Set the country in the office settings.',
+      organization_unplaced: '{productName} can only name the law that applies here once your office has a country. Set it in the office settings.',
       site_unknown: 'The site is still missing. Once it is confirmed, the law that applies shows here.',
       not_entitled: 'This country’s law is not enabled for your office. The office’s own documents and standards still apply.',
       knowledge_unavailable: 'The law that applies could not be read just now. Try again later.',
@@ -83,23 +142,26 @@ export const intakeProfileStep = {
       empty: 'The records name no binding law for this site yet.',
     },
     basis: 'From the site and the platform’s reviewed records, as {productName} reads them in the chat.',
+    asOf: {
+      filed_on: 'As of {date} · from the filing date; the law in force that day applies',
+      today: 'As of today, {date} · no filing date known',
+    },
     disclaimer: 'Not legal advice.',
     ask: 'Ask {productName}',
     askQuestion: 'What does {name} require for this project?',
     applicability: {
       check: 'to check',
       applies: 'Applies to this project because of: {facts}.',
-      open: 'Whether it applies to this project depends on: {facts}. Once that is known, it shows here.',
+      open: 'Whether it applies to this project depends on: {facts}. Once that is confirmed, it shows here.',
       case: 'Whether its scope covers this project is a case-by-case call.',
       provision: 'Basis: {provision}',
     },
     source: 'Open the text',
   },
-  /** One table of what Piloti found: the decisive rows up front, the rest by topic. */
   findings: {
     heading: 'What {productName} found',
     description: 'Every value with the place it stands. Change only what is wrong; you take the rest in one step at the end.',
-    counts: '{total, plural, one {# value} other {# values}} · {confirmed} by you',
+    counts: '{total, plural, one {# value} other {# values}} · {confirmed} confirmed',
     columns: {
       label: 'Item',
       value: 'Value',
@@ -111,35 +173,55 @@ export const intakeProfileStep = {
     changeAria: 'Change {label}',
     save: 'Use',
     cancel: 'Cancel',
-    byYou: 'By you',
+    confirmed: 'confirmed',
+    confirmedByYou: 'confirmed by you',
+    confirmedBy: 'confirmed by {name}',
     suggestion: 'Suggestion',
     showAll: 'See all {count} values by topic',
     showLess: 'Show fewer',
     editor: 'Edit in the briefing editor',
     editorAria: 'Open the briefing editor for this project',
     empty: '{productName} has not found any values yet. They appear here once the reading has read documents.',
-    reading: '{productName} is still reading. More values will be added.',
+    reading: '{productName} is still evaluating. More values will be added.',
     building: 'Building {number}',
   },
-  /** A value's source on its row, and the peek with the page excerpt. */
   source: {
     document: '{name} · p. {page}',
     documentNoPage: '{name}',
     geocoder: 'Address search',
     register: 'Address register',
     derivation: 'Derived',
-    person: 'Your answer',
+    entered: 'entered by hand',
+    enteredByYou: 'entered by you',
+    enteredBy: 'entered by {name}',
     none: 'No source',
     more: '+{count}',
     chipAria: 'Source of {label}: {source}',
     open: 'Open in the document',
     pinHint: 'Click the source to open the document.',
   },
-  /** Contradictions are decided in the Rückfragen; one quiet line points there. */
   contradictions: {
     open: '{count, plural, one {# contradiction is still open.} other {# contradictions are still open.}}',
     resolve: 'Resolve it in the questions',
   },
+  contested: {
+    heading: 'Your documents contradict each other here',
+    more: '{count, plural, one {One more contradiction is marked below.} other {# more contradictions are marked below.}}',
+    choose: 'Which one holds for {label}?',
+    take: 'Use this',
+    takeAria: 'Use the choice for {label}',
+    mark: '{count} values',
+    markAria: '{label}: see {count} different values',
+  },
+  gaps: {
+    heading: 'Not known yet',
+    show: 'View',
+    hide: 'Hide',
+    answer: 'Enter',
+    answerAria: 'Enter {label}',
+  },
+  takeAll: 'Confirm all values',
+  descriptionOpen: 'Every value with the place it comes from. Change what is wrong.',
   finish: {
     button: 'Finish setup',
     note: 'You can change any value later in the project settings.',

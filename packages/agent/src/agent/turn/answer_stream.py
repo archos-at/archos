@@ -1,29 +1,10 @@
-"""The answer's prose on the wire while the final call is still writing it.
-
-The answering LLM call streams (``bind(stream=True)``), a callback reads its
-tokens through :class:`~agent.common.answer_prose_stream.AnswerProseStream`,
-and what may be shown goes out as wire bodies through the graph's own writer
-(``turn_status.emit``, chat wire v2 §b): ``TEXT_MESSAGE_START``, coalesced
-``TEXT_MESSAGE_CONTENT``, ``TEXT_MESSAGE_END`` when the ``answer`` string
-closes, then ONE ``STATE_SNAPSHOT`` of the settled (verified, renumbered)
-prose and its sources, the masthead before the first word, and a ``card`` or
-``card_refused`` per card. ``RUN_FINISHED`` then carries the verified answer
-and replaces it once more, with the same numbers (ADR-0066,
-``docs/design/streaming-chat-answer.md``).
-
-The one piece of per-turn state is :class:`LiveProse`, bound in a ContextVar
-before the graph runs, the way ``cards/registry.py`` binds its registry: the
-answer's message id, and whether prose already went out this turn.
-
-Fail-open everywhere: nothing bound, an LLM that cannot stream, or a callback
-that raises, and the turn is exactly the buffered turn it was.
-"""
-
 from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
+from collections.abc import Callable
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -31,12 +12,8 @@ from dataclasses import dataclass
 from typing import Any
 from typing import Protocol
 
-from langchain_core.callbacks import AsyncCallbackHandler
-from langchain_core.callbacks.manager import AsyncCallbackManager
-from langchain_core.runnables.config import ensure_config
-
-from agent.common import turn_status
-from agent.common.answer_prose_stream import AnswerProseStream
+from agent.cards.registry import awaits_decision
+from agent.common.answer_markdown_stream import MarkdownAnswerStream
 from agent.common.wire_v2 import AnswerRetractedBody
 from agent.common.wire_v2 import AnswerSnapshot
 from agent.common.wire_v2 import CardBody
@@ -56,20 +33,11 @@ from agent.common.wire_v2 import card_key
 logger = logging.getLogger(__name__)
 
 
-#: At most one ``TEXT_MESSAGE_CONTENT`` per window: a frame per token was 78
-#: frames for a four-line answer, and a reader cannot tell 50 ms apart.
 RELAY_WINDOW_S = 0.05
 
 
 class Live(Protocol):
-    """What the agent lets the stream show before its pipeline ran (``answer_pipeline.LiveAnswer``).
-
-    The agent supplies it, so the verifier and the gates stay on its side of
-    the dependency line. ``settle`` runs in a worker thread with the turn's
-    context copied: it may use no loop-bound objects and await nothing.
-    """
-
-    def masthead(self, fields: dict[str, Any], prose: str = "") -> dict[str, Any] | None: ...
+    def masthead(self, fields: dict[str, Any]) -> dict[str, Any] | None: ...
 
     def settle(self, prose: str, sources_text: str, fields: dict[str, Any] | None) -> Any: ...
 
@@ -82,28 +50,13 @@ class Live(Protocol):
 
 @dataclass
 class LiveProse:
-    """The turn's live answer: the id its bodies carry, and whether any prose went out.
-
-    Once prose has gone out, no later call of the turn streams: a second answer
-    appended to the bubble would read as one. A retraction resets it.
-    """
-
     message_id: str
-    streamed: bool = False
 
 
 _PROSE: ContextVar[LiveProse | None] = ContextVar("live_prose", default=None)
 
 
 def answer_streaming_enabled() -> bool:
-    """Whether the platform owner lets the answer stream (Platform → Retrieval, ``chat.answer_streaming``).
-
-    On unless switched off: an unset or unreachable setting streams, the
-    default since ADR-0066. Off, nothing is bound, so the answering call is the
-    buffered call and the answer arrives whole with ``RUN_FINISHED``; the
-    reasoning steps still go out live. Blocking I/O on a cache miss: call it
-    through ``asyncio.to_thread``.
-    """
     from agent.common.retrieval_settings import get_retrieval_setting
 
     return get_retrieval_setting("chat.answer_streaming", 1) == 1
@@ -111,171 +64,12 @@ def answer_streaming_enabled() -> bool:
 
 @contextmanager
 def bound_live_prose(message_id: str) -> Iterator[LiveProse]:
-    """Bind the turn's :class:`LiveProse` for everything started inside, the graph's tasks included."""
     prose = LiveProse(message_id)
     token = _PROSE.set(prose)
     try:
         yield prose
     finally:
         _PROSE.reset(token)
-
-
-class _ProseTokenHandler(AsyncCallbackHandler):
-    """Reads one LLM call's tokens into wire bodies: masthead, prose, settled prose, cards."""
-
-    def __init__(self, prose: LiveProse, live: Live | None) -> None:
-        self._prose = prose
-        self._live = live
-        self._reader: AnswerProseStream | None = None
-        self._reset()
-
-    def _reset(self) -> None:
-        self._masthead_read = self._settled = self._started = self._ended = False
-        #: Whether this call put anything on the wire; only then is there
-        #: something to take back.
-        self._shown = False
-        self._cards = 0
-        self._pending = ""
-        self._flushed_at: float | None = None
-
-    async def on_chat_model_start(self, *args: Any, **kwargs: Any) -> None:
-        # A fresh reader per call (the envelope ladder retries on a rejected
-        # parameter); none at all once the turn has shown prose.
-        self._reader = None if self._prose.streamed else AnswerProseStream()
-        self._reset()
-
-    async def on_llm_new_token(self, token: Any, **kwargs: Any) -> None:
-        reader = self._reader
-        if reader is None:
-            return
-        delta = reader.feed(token_text(token))
-        if not self._masthead_read and reader.masthead is not None:
-            self._masthead_read = True
-            self._show_masthead(reader.masthead)
-        if delta:
-            self._append(self._placed(delta))
-        if reader.closed and not self._settled:
-            self._settled = True
-            self._end()
-            await self._settle_prose(reader)
-            # The tools' cards head the list, and go out with the settled
-            # prose even when the envelope has none of its own: the reader
-            # draws an unplaced card once the prose is complete.
-            tool_cards = self._guarded("tool cards", lambda live: live.tool_cards()) or []
-            for card in tool_cards if reader.emitted else ():
-                self._show_card(card)
-            self._cards = len(tool_cards)
-            self._show_envelope_cards(reader.take_cards())
-        elif self._settled:
-            self._show_envelope_cards(reader.take_cards())
-
-    async def on_llm_end(self, response: Any, **kwargs: Any) -> None:
-        """A call that also asked for tools was a round, not the answer: take back what it showed.
-
-        Only what it showed: a call whose masthead was read but gated away, and
-        whose prose never started, put nothing on the wire to retract.
-        """
-        self._reader = None
-        if self._shown and _calls_tools(response):
-            logger.info("answer_stream: the streamed call asked for tools; retracting its prose")
-            self._write(AnswerRetractedBody(value=EmptyValue()))
-            self._prose.streamed = False
-            return
-        self._end()
-
-    def _append(self, delta: str) -> None:
-        """Prose, coalesced: out at once when the window since the last flush has passed."""
-        if not self._started:
-            self._started = True
-            self._write(TextMessageStartBody(message_id=self._prose.message_id))
-        self._pending += delta
-        now = time.monotonic()
-        if self._flushed_at is None or now - self._flushed_at >= RELAY_WINDOW_S:
-            self._flush()
-
-    def _flush(self) -> None:
-        if not self._pending:
-            return
-        body = TextMessageContentBody(message_id=self._prose.message_id, delta=self._pending)
-        self._pending = ""
-        self._flushed_at = time.monotonic()
-        turn_status.emit(body)
-
-    def _end(self) -> None:
-        """The ``answer`` string closed (or the call ended): what is held goes out, then END."""
-        if self._started and not self._ended:
-            self._ended = True
-            self._write(TextMessageEndBody(message_id=self._prose.message_id))
-
-    def _write(self, body: EventBody) -> None:
-        """Any body but a delta: the held prose goes out first, so order holds."""
-        self._flush()
-        self._shown = self._prose.streamed = True
-        turn_status.emit(body)
-
-    def _show_masthead(self, fields: dict[str, Any]) -> None:
-        """The masthead above the first word, gated as far as it can be without the prose."""
-        meta = self._guarded("masthead", lambda live: live.masthead(fields))
-        if meta:
-            self._write(MastheadBody(value=MastheadValue(answer_meta=meta)))
-
-    async def _settle_prose(self, reader: AnswerProseStream) -> None:
-        """Verify what streamed, and send it back settled; fail-open to pending markers.
-
-        In a worker thread: verification is fuzzy matching over every retrieved
-        chunk, and on the loop it would stall every other turn the worker
-        streams. The model's stream waits for this callback, so order holds.
-        """
-        if not reader.emitted or self._live is None:
-            return
-        live = self._live
-        try:
-            settled = await asyncio.to_thread(live.settle, reader.emitted, reader.sources_text, reader.masthead)
-        except Exception:  # noqa: BLE001 - RUN_FINISHED carries it anyway
-            logger.warning("answer_stream: the live settle failed", exc_info=True)
-            return
-        if settled is None:
-            return
-        snapshot = AnswerSnapshot(
-            text=self._placed(settled.content), sources=list(settled.sources), answer_meta=settled.answer_meta
-        )
-        self._write(StateSnapshotBody(snapshot=snapshot))
-
-    def _placed(self, text: str) -> str:
-        """``text`` with its card markers at the positions the live list gives them (``Live.place``)."""
-        if "[[card:" not in text:
-            return text
-        placed = self._guarded("placement", lambda live: live.place(text))
-        return placed if isinstance(placed, str) else text
-
-    def _show_envelope_cards(self, payloads: list[dict[str, Any]]) -> None:
-        """Each envelope card as it closes, after the tools'; a refused one keeps its index."""
-        for payload in payloads:
-            card = self._guarded("card", lambda live, payload=payload: live.card(payload))
-            if card is None:
-                self._write(CardRefusedBody(value=CardRefusedValue(index=self._cards)))
-                self._cards += 1
-            else:
-                self._show_card(card)
-
-    def _show_card(self, card: dict[str, Any]) -> None:
-        self._write(CardBody(value=CardValue(index=self._cards, key=card_key(card), card=card)))
-        self._cards += 1
-
-    def _guarded(self, what: str, call: Any) -> Any:
-        if self._live is None:
-            return None
-        try:
-            return call(self._live)
-        except Exception:  # noqa: BLE001 - RUN_FINISHED carries it anyway
-            logger.warning("answer_stream: the live %s failed", what, exc_info=True)
-            return None
-
-
-def _calls_tools(response: Any) -> bool:
-    """Whether an ``LLMResult`` carries tool calls, in any of the places a provider puts them."""
-    generations = getattr(response, "generations", None) or []
-    return any(_message_calls_tools(getattr(g, "message", None)) for batch in generations for g in batch)
 
 
 def _message_calls_tools(message: Any) -> bool:
@@ -287,12 +81,6 @@ def _message_calls_tools(message: Any) -> bool:
 
 
 def token_text(token: Any) -> str:
-    """The visible text of one streamed token.
-
-    Chat Completions hands a string. The Responses API hands the chunk's
-    content blocks, where only ``text`` blocks are the reply: a ``reasoning``
-    block is the model thinking, and never the reader's.
-    """
     if isinstance(token, str):
         return token
     if not isinstance(token, list):
@@ -304,29 +92,196 @@ def token_text(token: Any) -> str:
     )
 
 
-def streaming_call(
-    llm: Any, messages_config: dict[str, Any] | None = None, *, live: Live | None = None
-) -> tuple[Any, dict[str, Any] | None]:
-    """``(llm, config)`` for the answering call: streaming when the turn has live prose bound.
+MODEL_NODE = "model"
+SUMMARIZATION = "summarization"
+_HANDED_MARKER_RE = re.compile(r"\[\[card:(\d+)\]\]")
+_PASSAGE_ID_HINT_RE = re.compile(r"\[S\d", re.IGNORECASE)
 
-    ``live`` gates what streams ahead of the pipeline (the masthead, the
-    settled prose, the cards); without it the prose streams alone, its
-    markers pending until ``RUN_FINISHED``.
+LiveForCall = Callable[[frozenset[int]], Live | None]
+ToolCards = Callable[[], list[dict[str, Any]]]
 
-    The handler is ADDED to the call's inherited callback manager, never
-    passed as the call's own callbacks: those replace the inherited ones, and
-    The agent runtime's profiler, which bills the call, rides on them.
-    """
-    prose = _PROSE.get()
-    if prose is None or prose.streamed or not hasattr(llm, "bind"):
-        return llm, None
-    config = ensure_config(messages_config)
-    inherited = config.get("callbacks")
-    if inherited is None:
-        manager = AsyncCallbackManager(handlers=[])
-    elif isinstance(inherited, list):
-        manager = AsyncCallbackManager(handlers=list(inherited), inheritable_handlers=list(inherited))
-    else:
-        manager = inherited.copy()
-    manager.add_handler(_ProseTokenHandler(prose, live), inherit=True)
-    return llm.bind(stream=True), {**config, "callbacks": manager}
+
+class MessagesAnswerRelay:
+    def __init__(
+        self,
+        message_id: str,
+        live: LiveForCall | None = None,
+        *,
+        tool_cards: ToolCards | None = None,
+        node: str = MODEL_NODE,
+    ) -> None:
+        self._message_id = message_id
+        self._live_for_call = live
+        self._node = node
+        self._tool_cards = tool_cards
+        self._sent_cards: dict[int, str] = {}
+        self._handed: set[int] = set()
+        self._seen: set[str] = set()
+        self._closed = False
+        self._call: str | None = None
+        self._finished = False  # the current call ended without asking for tools: the answer, unless a call follows
+        self._begin(None)
+
+    @classmethod
+    def for_turn(
+        cls, live: LiveForCall | None = None, tool_cards: ToolCards | None = None
+    ) -> MessagesAnswerRelay | None:
+        prose = _PROSE.get()
+        return None if prose is None else cls(prose.message_id, live, tool_cards=tool_cards)
+
+    def new_proposals(self) -> list[EventBody]:
+        if self._tool_cards is None or self._closed:
+            return []
+        cards = enumerate(self._tool_cards())
+        return [body for index, card in cards if awaits_decision(card) for body in self._card(index, card)]
+
+    async def feed(self, message: Any, metadata: dict[str, Any] | None = None) -> list[EventBody]:
+        kind = getattr(message, "type", None)
+        if kind in {"tool", "ToolMessageChunk"}:
+            self._handed.update(int(n) for n in _HANDED_MARKER_RE.findall(token_text(message.content)))
+            return []
+        if kind not in {"ai", "AIMessageChunk"} or self._closed:
+            return []
+        if metadata is not None and (
+            metadata.get("langgraph_node") != self._node or metadata.get("lc_source") == SUMMARIZATION
+        ):
+            return []
+        out: list[EventBody] = []
+        if message.id != self._call:
+            if message.id in self._seen:
+                return []  # the graph repeating a reply it already streamed
+            out += [*self._end_call(), *self._retract()]  # a model call follows: the one before was no answer
+            self._begin(message.id)
+        if self._tool_round or self._finished:
+            return out
+        if _message_calls_tools(message):
+            self._tool_round = True
+            return out + self._retract()
+        out += self._show(self._reader.feed(token_text(message.content)))
+        if kind == "ai" or getattr(message, "chunk_position", None) == "last":
+            out += self._end_call()
+        return out
+
+    async def close(self) -> list[EventBody]:
+        if self._closed:
+            return []
+        out = self._end_call()
+        self._closed = True
+        if not self._finished or not self._reader.emitted:
+            return out
+        out += await self._snapshot()
+        tool_cards = self._guarded("tool cards", lambda live: live.tool_cards()) or []
+        cards = [*tool_cards, *(self._fence_card(payload) for payload in self._reader.cards)]
+        for index, card in enumerate(cards):
+            out += self._card(index, card)
+        return out
+
+    def _card(self, index: int, card: dict[str, Any] | None) -> list[EventBody]:
+        if card is None:
+            return [CardRefusedBody(value=CardRefusedValue(index=index))]
+        key = card_key(card)
+        if self._sent_cards.get(index) == key:
+            return []
+        self._sent_cards[index] = key
+        return [CardBody(value=CardValue(index=index, key=key, card=card))]
+
+    def _begin(self, call: str | None) -> None:
+        self._call = call
+        if call is not None:
+            self._seen.add(call)
+        self._reader = MarkdownAnswerStream(first_card=max(self._handed, default=0) + 1)
+        self._live: Live | None = None
+        if call is not None and self._live_for_call is not None:
+            try:
+                self._live = self._live_for_call(frozenset(self._handed))
+            except Exception:  # noqa: BLE001 - RUN_FINISHED carries it anyway
+                logger.warning("answer_stream: the live answer failed", exc_info=True)
+        self._tool_round = self._finished = self._shown = self._started = self._masthead_read = False
+        self._pending = ""
+        self._flushed_at: float | None = None
+
+    def _end_call(self) -> list[EventBody]:
+        if self._call is None or self._tool_round or self._finished:
+            return []
+        self._finished = True
+        out = self._show(self._reader.finish())
+        out += self._flush()
+        if self._started:
+            out.append(TextMessageEndBody(message_id=self._message_id))
+        return out
+
+    def _retract(self) -> list[EventBody]:
+        if not self._shown:
+            return []
+        logger.info("answer_stream: a model call followed the streamed one; retracting its prose")
+        self._shown = False
+        self._pending = ""
+        return [AnswerRetractedBody(value=EmptyValue())]
+
+    def _show(self, delta: str) -> list[EventBody]:
+        out: list[EventBody] = []
+        if not self._masthead_read and self._reader.masthead is not None:
+            self._masthead_read = True
+            fields = self._reader.masthead
+            meta = self._guarded("masthead", lambda live: live.masthead(fields))
+            if meta:
+                out += self._write(MastheadBody(value=MastheadValue(answer_meta=meta)))
+        if not delta:
+            return out
+        if not self._started:
+            self._started = True
+            out += self._write(TextMessageStartBody(message_id=self._message_id))
+        self._pending += self._placed(delta)
+        now = time.monotonic()
+        if self._flushed_at is None or now - self._flushed_at >= RELAY_WINDOW_S:
+            out += self._flush()
+        return out
+
+    def _flush(self) -> list[EventBody]:
+        if not self._pending:
+            return []
+        body = TextMessageContentBody(message_id=self._message_id, delta=self._pending)
+        self._pending = ""
+        self._flushed_at = time.monotonic()
+        return [body]
+
+    def _write(self, body: EventBody) -> list[EventBody]:
+        self._shown = True
+        return [*self._flush(), body]
+
+    async def _snapshot(self) -> list[EventBody]:
+        live = self._live
+        if live is None:
+            return []
+        reader = self._reader
+        try:
+            settled = await asyncio.to_thread(live.settle, reader.emitted, reader.sources_text, reader.masthead)
+        except Exception:  # noqa: BLE001 - RUN_FINISHED carries it anyway
+            logger.warning("answer_stream: the live settle failed", exc_info=True)
+            return []
+        if settled is None:
+            return []
+        snapshot = AnswerSnapshot(
+            text=self._placed(settled.content), sources=list(settled.sources), answer_meta=settled.answer_meta
+        )
+        return [StateSnapshotBody(snapshot=snapshot)]
+
+    def _fence_card(self, payload: dict[str, Any] | None) -> dict[str, Any] | None:
+        if payload is None:
+            return None
+        return self._guarded("card", lambda live: live.card(payload))
+
+    def _placed(self, text: str) -> str:
+        if "[[card:" not in text and not _PASSAGE_ID_HINT_RE.search(text):
+            return text
+        placed = self._guarded("placement", lambda live: live.place(text))
+        return placed if isinstance(placed, str) else text
+
+    def _guarded(self, what: str, call: Any) -> Any:
+        if self._live is None:
+            return None
+        try:
+            return call(self._live)
+        except Exception:  # noqa: BLE001 - RUN_FINISHED carries it anyway
+            logger.warning("answer_stream: the live %s failed", what, exc_info=True)
+            return None

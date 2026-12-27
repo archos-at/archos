@@ -1,15 +1,9 @@
-/**
- * The temporary switch in the composer (ADR-0180 rule 2). A new chat keeps the
- * choice until its row is created and sends it with the create; a stored chat
- * is switched with one PATCH and shows the server's answer; only the owner
- * gets the control.
- */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { act, render, screen, waitFor } from '@/test-utils'
 import { toast } from 'sonner'
 import { publishThreadRole, resetThreadSharing } from '@/shared/collaboration/thread-sharing'
-import { markConversationMinted, resetConversationsOnServer } from '../../lib/conversation-on-server'
+import { markConversationMinted, resetConversationsOnServer } from '../../conversation-on-server'
 import { resetTemporarySettling } from '../../lib/temporary-conversation'
 import { resetCreatedTemporary } from '../../lib/temporary-created'
 import { useChatStore } from '../../store'
@@ -62,14 +56,14 @@ describe('TemporaryChatToggle', () => {
 
     await userEvent.click(toggle())
 
-    await waitFor(() => expect(toggle()).toHaveAttribute('aria-pressed', 'true'))
+    await waitFor(() => expect(stored()).toBe(true))
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true')
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledWith('/api/conversations/c-1', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ temporary: true }),
     })
-    expect(stored()).toBe(true)
   })
 
   test('switching it off sends false', async () => {
@@ -118,15 +112,22 @@ describe('TemporaryChatToggle', () => {
     expect(stored()).toBe(true)
   })
 
-  test('on the start screen the switch mints the conversation the choice is kept on', async () => {
+  test('on the start screen the switch keeps the choice as a draft and creates no chat', async () => {
     open(null)
-    act(() => useChatStore.setState({ currentUserId: 'u-1' }))
+    act(() => useChatStore.setState({ currentUserId: 'u-1', composerTemporary: false }))
     render(<TemporaryChatToggle conversationId={null} />)
 
     await userEvent.click(toggle())
 
-    await waitFor(() => expect(stored()).toBe(true))
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true')
+    expect(useChatStore.getState().composerTemporary).toBe(true)
+    expect(useChatStore.getState().currentConversation).toBeNull()
+    expect(useChatStore.getState().conversations).toHaveLength(0)
     expect(fetchMock).not.toHaveBeenCalled()
+
+    await userEvent.click(toggle())
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false')
+    expect(useChatStore.getState().composerTemporary).toBe(false)
   })
 
   test('the owner of a shared chat gets the control', () => {
@@ -143,23 +144,24 @@ describe('TemporaryChatToggle', () => {
     expect(screen.queryByTestId('temporary-chat-toggle')).not.toBeInTheDocument()
   })
 
-  test('says its word at every width, on and off: the word is never screen-reader-only, and only the glyph leaves on a phone', () => {
-    open(conversation())
-    const { rerender } = render(<TemporaryChatToggleView pressed={false} onPressedChange={() => undefined} />)
-    for (const pressed of [false, true]) {
-      rerender(<TemporaryChatToggleView pressed={pressed} onPressedChange={() => undefined} />)
-      const word = screen.getByTestId('temporary-chat-word')
-      expect(word).toHaveTextContent('Temporary')
-      expect(word.className).not.toMatch(/sr-only|hidden/)
-      expect(screen.getByTestId('temporary-chat-glyph')).toHaveClass('max-sm:hidden')
-      // The name a screen reader hears is the action, not the bare word.
-      expect(toggle()).toHaveAccessibleName(pressed ? 'Turn off temporary chat' : 'Turn on temporary chat')
-    }
+  test.each([false, true])('says „Temporary“ beside its glyph whether on or off (on: %s), never a lone glyph', (pressed) => {
+    render(<TemporaryChatToggleView pressed={pressed} onPressedChange={vi.fn()} />)
+
+    const word = screen.getByTestId('temporary-chat-word')
+    expect(word).toHaveTextContent('Temporary')
+    expect(word).not.toHaveClass('opacity-0', '@max-sm:hidden')
+    expect(screen.getByTestId('temporary-chat-glyph')).toHaveClass('@max-sm:hidden')
+    expect(toggle()).toHaveAttribute('aria-label', pressed ? 'Turn off temporary chat' : 'Turn on temporary chat')
   })
 
-  test('is not pressable while the composer may not contribute', () => {
+  test('while the server confirms, it keeps the wanted state at full ink and takes no second press', async () => {
     open(conversation())
-    render(<TemporaryChatToggle conversationId="c-1" disabled />)
-    expect(toggle()).toBeDisabled()
+    const onPressedChange = vi.fn()
+    render(<TemporaryChatToggleView pressed pending onPressedChange={onPressedChange} />)
+
+    expect(toggle()).not.toBeDisabled()
+    expect(toggle()).toHaveAttribute('aria-busy', 'true')
+    await userEvent.click(toggle())
+    expect(onPressedChange).not.toHaveBeenCalled()
   })
 })

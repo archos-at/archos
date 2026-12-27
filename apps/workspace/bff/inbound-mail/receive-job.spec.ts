@@ -4,13 +4,13 @@
  * The receive job against REAL mail: messages built and DKIM-signed by the
  * hostile corpus's builders (`__fixtures__/hostile.ts`), verified by mailauth
  * against a fake DNS, parsed by postal-mime, screened by the office's real
- * rules. The database, the object store, the scanner and the Python reader are
- * stood in for (an in-memory row, a map of objects), so each case reads as what
+ * rules. The database, the file service, the scanner and the Python reader are
+ * stood in for (an in-memory row, a map of files), so each case reads as what
  * the job leaves behind:
  *
  * - the raw message is scanned before the mail is `waiting`, and a failed
  *   scan still holds it (never lost, never clean);
- * - auto-replies are dropped, their raw message erased by its key (a legal
+ * - auto-replies are dropped, their raw message erased by its file id (a legal
  *   hold defers the erasure);
  * - a mail nobody can read is held `unreadable` on the last attempt, and only
  *   then;
@@ -26,7 +26,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { InboundMailRow, NewInboundMailPartRow } from '@/lib/db/schema/inbound-mail'
 import type { MalwareScanVerdict } from '@/lib/malware-scan/types'
 
-vi.mock('server-only', () => ({}))
 
 const state = vi.hoisted(() => ({
   row: null as InboundMailRow | null,
@@ -38,11 +37,14 @@ const state = vi.hoisted(() => ({
   filedMessages: [] as unknown[],
   followContext: null as unknown,
   dns: null as unknown,
+  held: false,
+  forwardedFrom: [] as string[],
 }))
 
 vi.mock('./repository', () => ({
   findMailForReceive: vi.fn(async () => (state.row ? { ...state.row } : null)),
   findAddressToken: vi.fn(async () => 'abcdefgh2345'),
+  findForwardedFrom: vi.fn(async () => state.forwardedFrom),
   recordRawScan: vi.fn(async (_id: string, scan: { status: string; engine: string | null; scannedAt: Date }) => {
     state.calls.push(`scan:${scan.status}`)
     if (state.row?.status === 'received') Object.assign(state.row, { rawScanStatus: scan.status, rawScanEngine: scan.engine, rawScannedAt: scan.scannedAt })
@@ -54,7 +56,7 @@ vi.mock('./repository', () => ({
       status: 'dropped',
       droppedReason: input.reason,
       envelopeFrom: null,
-      rawStorageKey: input.erasureDeferred ? state.row.rawStorageKey : null,
+      rawFileId: input.erasureDeferred ? state.row.rawFileId : null,
       erasureDeferredAt: input.erasureDeferred ? new Date() : null,
     })
     return true
@@ -62,7 +64,7 @@ vi.mock('./repository', () => ({
   findThreadCandidates: vi.fn(async () => state.threadCandidates),
   findFiledMessages: vi.fn(async () => state.filedMessages),
   findScreenedDuplicates: vi.fn(async () => new Map()),
-  findScreenedNamesakes: vi.fn(async () => new Map()),
+  findScreenedRevisionCandidates: vi.fn(async () => new Map()),
   findThreadFollowContext: vi.fn(async () => state.followContext),
   holdMail: vi.fn(async (_id: string, fields: Record<string, unknown>, parts: NewInboundMailPartRow[]) => {
     state.calls.push('hold')
@@ -80,27 +82,25 @@ vi.mock('./repository', () => ({
     if (state.row) state.row.notifiedAt = new Date()
   }),
   keepReceiveProgress: vi.fn(async (_id: string, progress: Record<string, unknown>) => {
-    // As jsonb would: the Dates come back as strings.
     if (state.row?.status === 'received') state.row.receiveProgress = JSON.parse(JSON.stringify(progress))
   }),
 }))
 vi.mock('./staging', () => ({
-  readStagedObject: vi.fn(async (_bucket: string, key: string) => {
-    const bytes = state.objects.get(key)
-    if (!bytes) throw new Error(`no object ${key}`)
+  readStagedObject: vi.fn(async (_organizationId: string, fileId: string) => {
+    const bytes = state.objects.get(fileId)
+    if (!bytes) throw new Error(`no file ${fileId}`)
     return bytes
   }),
-  putStagedObject: vi.fn(async (_bucket: string, key: string, body: Uint8Array) => {
-    state.objects.set(key, body)
+  putStagedObject: vi.fn(async (staged: { fileId: string }, body: Uint8Array) => {
+    state.objects.set(staged.fileId, body)
   }),
-  eraseStagedObjects: vi.fn(async (_bucket: string, keys: string[]) => {
-    for (const key of keys) {
-      state.erased.push(key)
-      state.objects.delete(key)
+  eraseStagedObjects: vi.fn(async (_organizationId: string, fileIds: string[]) => {
+    for (const fileId of fileIds) {
+      state.erased.push(fileId)
+      state.objects.delete(fileId)
     }
     return []
   }),
-  stagedObjectUrlForBackend: vi.fn(async () => 'http://seaweed.test/presigned/raw.eml'),
 }))
 vi.mock('@/lib/malware-scan/client', () => ({ scanForMalware: vi.fn() }))
 vi.mock('./read-client', async (importOriginal) => ({ ...(await importOriginal<typeof import('./read-client')>()), readMail: vi.fn() }))
@@ -121,17 +121,27 @@ vi.mock('@/lib/upload-screening/service', async () => {
   const { SUGGESTED_SCREENING_POLICY } = await import('@/lib/upload-screening/policy')
   return { gatePolicy: vi.fn(async () => SUGGESTED_SCREENING_POLICY) }
 })
-vi.mock('@/lib/compliance/repository', () => ({ isCoveredByActiveHold: vi.fn(async () => false) }))
+vi.mock('./sweep-erasure-repository', () => ({
+  takeReleasedErasure: vi.fn(async (erasure: { id: string; rawFile: string | null }) => {
+    state.calls.push('take')
+    const row = state.row
+    if (state.held || !row || row.status !== 'dropped' || !row.erasureDeferredAt || row.rawFileId !== erasure.rawFile) return false
+    Object.assign(row, { rawFileId: null, erasureDeferredAt: null })
+    return true
+  }),
+  returnReleasedErasure: vi.fn(async (erasure: { rawFile: string | null }, kept: string[]) => {
+    if (!state.row) return
+    Object.assign(state.row, { rawFileId: erasure.rawFile && kept.includes(erasure.rawFile) ? erasure.rawFile : null, erasureDeferredAt: new Date() })
+  }),
+}))
 vi.mock('@/lib/audit/after-commit', () => ({ recordAuditEventAfterCommit: vi.fn() }))
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
 vi.mock('@/lib/realtime/door-events', () => ({ publishProjectChanged: vi.fn() }))
 vi.mock('@/lib/jobs-queue/enqueue', () => ({ enqueueJobIfAbsent: vi.fn(async () => true) }))
 vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
 vi.mock('./announce', () => ({ announceWaiting: vi.fn(async () => true), announceHeld: vi.fn(async () => true) }))
-// Whether the From's member may write in the project (the sender rule): no, unless a test says so.
 vi.mock('@/lib/authz/project-membership', () => ({ userHoldsProjectPermissionStrict: vi.fn(async () => false) }))
 vi.mock('./receive-original', () => ({ recordOriginal: vi.fn(async () => 'none') }))
-// The real original reader, where a case asks for it (B2): its row write lands on the in-memory row.
 vi.mock('./receive-repository', () => ({ findAddressToken: vi.fn(async () => 'abcdefgh2345') }))
 vi.mock('./receive-original-repository', () => ({
   recordOriginalFields: vi.fn(async (_id: string, fields: Partial<InboundMailRow>) => {
@@ -143,7 +153,6 @@ import { captureServer } from '@/lib/analytics/posthog-server'
 import { recordAuditEventAfterCommit } from '@/lib/audit/after-commit'
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { isCoveredByActiveHold } from '@/lib/compliance/repository'
 import { enqueueJobIfAbsent } from '@/lib/jobs-queue/enqueue'
 import { scanForMalware } from '@/lib/malware-scan/client'
 import { loadOrganizationDirectory, loadOrganizationDirectoryStrict } from '@/lib/sharing/directory'
@@ -165,20 +174,22 @@ import {
   sign,
 } from './__fixtures__/hostile'
 import { userHoldsProjectPermissionStrict as userHoldsProjectPermission } from '@/lib/authz/project-membership'
+import { exchangeRedirect, OFFICE_PROJECT_MAILBOX, SRS_ENVELOPE } from './__fixtures__/exchange-redirect'
 import { announceHeld, announceWaiting } from './announce'
 import { readMail, type MailRead } from './read-client'
+import { authenticateSender } from './sender-auth'
 import { recordOriginal } from './receive-original'
 import { RECEIVE_FAULT_BUDGET, RECEIVE_FAULT_WAITS_MS } from './receive-faults'
-import { findAddressToken, findThreadCandidates } from './repository'
+import { dropMail, findAddressToken, findThreadCandidates } from './repository'
+import { eraseStagedObjects } from './staging'
 import { ATTACHMENT_SCANS_IN_FLIGHT, inboundMailJobId, runInboundMailReceive } from './receive-job'
 
 const ORG = 'org_01RECEIVEJOB'
 const PROJECT = '0e5b4f2e-1d7c-4c3a-9a51-2f0d8c6b7a10'
 const MAIL = '3c2b1a00-0000-4000-8000-00000000a001'
 const ADDRESS = '7a1f5c3e-8b2d-4e6f-9a0b-1c2d3e4f5a6b'
-const BUCKET = 'org-test-bucket'
-const RAW_KEY = `org/${ORG}/project/${PROJECT}/_inbound-mail/${MAIL}/raw.eml`
-const READ_KEY = `org/${ORG}/project/${PROJECT}/_inbound-mail/${MAIL}/read.json`
+const RAW_FILE = '5f0c1d2e-0000-4000-8000-0000000000f1'
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const MEMBER_ID = 'user_01HZX3Y4Z5A6B7C8D9E0F1G2H3'
 const FOLLOWER_ID = 'user_01HZX3Y4Z5A6B7C8D9E0F1G2H4'
 const THREAD = '9d8c7b6a-0000-4000-8000-0000000000aa'
@@ -219,9 +230,8 @@ function receivedRow(overrides: Partial<InboundMailRow> = {}): InboundMailRow {
     deliveryKey: 'a'.repeat(64),
     envelopeFrom: 'bounce@buero-muster.at',
     rawSizeBytes: 2048,
-    stagingBucket: BUCKET,
-    rawStorageKey: RAW_KEY,
-    readStorageKey: null,
+    rawFileId: RAW_FILE,
+    readFileId: null,
     rawScanStatus: 'pending',
     rawScanEngine: null,
     rawScanSignature: null,
@@ -274,19 +284,17 @@ function receivedRow(overrides: Partial<InboundMailRow> = {}): InboundMailRow {
   }
 }
 
-/** Stage `raw` as the webhook would have, and make the row for it. */
 function receive(raw: string, overrides: Partial<InboundMailRow> = {}) {
-  state.objects.set(RAW_KEY, bytes(raw))
+  state.objects.set(RAW_FILE, bytes(raw))
   state.row = receivedRow(overrides)
 }
 
 const run = (attempt = NOT_LAST, faults?: number) => runInboundMailReceive(ORG, { mailId: MAIL, projectId: PROJECT, faults }, attempt)
 const waitDays = () => (new Date(heldRow().expiresAt).getTime() - new Date(heldRow().receivedAt).getTime()) / 86_400_000
 const heldRow = () => state.row as InboundMailRow
-const stagedRead = () => JSON.parse(Buffer.from(state.objects.get(READ_KEY) ?? new Uint8Array()).toString()) as MailRead
+const stagedRead = () => JSON.parse(Buffer.from(state.objects.get(heldRow().readFileId ?? '') ?? new Uint8Array()).toString()) as MailRead
 const jobKinds = () => vi.mocked(enqueueJobIfAbsent).mock.calls.map(([job]) => job.kind)
 
-/** The INFO lines (the per-delivery operator trail), through the spy rather than `console`. */
 let infoSpy: ReturnType<typeof vi.spyOn>
 const infoLines = () => infoSpy
 
@@ -300,7 +308,9 @@ beforeEach(() => {
     threadCandidates: [],
     filedMessages: [],
     followContext: null,
+    forwardedFrom: [],
     dns: fakeDns({ ...keyFor(MEMBER_DOMAIN), ...keyFor('statik-weber.at') }),
+    held: false,
   })
   vi.stubEnv('INBOUND_MAIL_DOMAIN', INBOUND_DOMAIN)
   vi.mocked(scanForMalware).mockResolvedValue(CLEAN)
@@ -352,7 +362,7 @@ describe('the receive job holds a mail for a person', () => {
       subject: 'Einreichplan',
       baseSubject: 'einreichplan',
       messageId: 'm1@buero-muster.at',
-      readStorageKey: READ_KEY,
+      readFileId: expect.stringMatching(UUID),
       automatic: false,
     })
     expect(row.senderFlags).toEqual([])
@@ -364,10 +374,11 @@ describe('the receive job holds a mail for a person', () => {
     ])
     expect(state.parts[1]).toMatchObject({
       filename: 'S-101_C.pdf',
-      storageKey: `org/${ORG}/project/${PROJECT}/_inbound-mail/${MAIL}/1`,
+      fileId: expect.stringMatching(UUID),
       scanEngine: 'ClamAV 1.5.4/28157',
     })
-    expect(state.objects.get(`org/${ORG}/project/${PROJECT}/_inbound-mail/${MAIL}/1`)).toBeDefined()
+    expect(state.objects.get(state.parts[1].fileId ?? '')).toBeDefined()
+    expect(new Set([RAW_FILE, row.readFileId, state.parts[1].fileId]).size).toBe(3)
     expect(stagedRead().ownText).toBe('Hallo, anbei die Unterlagen.')
     expect(announceWaiting).toHaveBeenCalledWith(expect.objectContaining({ mailId: MAIL, senderTrust: 'member_verified' }))
     expect(jobKinds()).toEqual(['inbound_mail_suggest'])
@@ -423,13 +434,13 @@ describe('the receive job holds a mail for a person', () => {
     expect(heldRow().senderReason).not.toBe('dkim_pass')
   })
 
-  it('labels an unsigned stranger external_unverified and spends no model on it', async () => {
+  it('labels an unsigned stranger external_unverified and still asks for a suggestion', async () => {
     receive(message(BODY, { From: 'Wer Auch Immer <x@stranger.example>' }))
 
     await run()
 
     expect(heldRow()).toMatchObject({ status: 'waiting', senderTrust: 'external_unverified', senderUserId: null })
-    expect(jobKinds()).not.toContain('inbound_mail_suggest')
+    expect(jobKinds()).toContain('inbound_mail_suggest')
     expect(announceWaiting).toHaveBeenCalledTimes(1)
   })
 
@@ -489,21 +500,66 @@ describe('automatic mail', () => {
 
     await run()
 
-    expect(heldRow()).toMatchObject({ status: 'dropped', droppedReason: 'auto_reply', rawStorageKey: null, envelopeFrom: null })
-    expect(state.erased).toEqual([RAW_KEY])
+    expect(heldRow()).toMatchObject({ status: 'dropped', droppedReason: 'auto_reply', rawFileId: null, envelopeFrom: null })
+    expect(state.erased).toEqual([RAW_FILE])
     expect(announceWaiting).not.toHaveBeenCalled()
     expect(captureServer).toHaveBeenCalledWith(expect.objectContaining({ event: 'inbound_mail_dropped', properties: { reason: 'auto_reply' } }))
   })
 
+  it('drops an auto-reply whose header block holds a line that is no field: the line is skipped, not every header check', async () => {
+    receive(message(BODY, { 'Auto-Submitted': 'auto-replied', Subject: 'Abwesend' }).replace('\r\nSubject:', '\r\nX-Mailer broken line\r\nSubject:'))
+
+    await run()
+
+    expect(heldRow()).toMatchObject({ status: 'dropped', droppedReason: 'auto_reply' })
+  })
+
+  it('holds an auto-reply that carries an attachment, flagged automatic, instead of erasing it unseen', async () => {
+    receive(message(multipart('mixed', [BODY, attachment('Plan_S-101.pdf', 'application/pdf', pdf('S-101'))]), { 'Auto-Submitted': 'auto-replied' }))
+
+    await run()
+
+    expect(heldRow()).toMatchObject({ status: 'waiting', automatic: true })
+    expect(state.parts.map((part) => part.filename)).toEqual([null, 'Plan_S-101.pdf'])
+    expect(state.erased).toEqual([])
+    expect(jobKinds()).not.toContain('inbound_mail_suggest')
+  })
+
   it('keeps the raw message of a dropped mail under a legal hold, for the deferred erasure', async () => {
-    vi.mocked(isCoveredByActiveHold).mockResolvedValue(true)
+    state.held = true
     receive(message(BODY, { 'Auto-Submitted': 'auto-replied' }))
 
     await run()
 
-    expect(heldRow()).toMatchObject({ status: 'dropped', rawStorageKey: RAW_KEY })
+    expect(heldRow()).toMatchObject({ status: 'dropped', rawFileId: RAW_FILE })
     expect(heldRow().erasureDeferredAt).not.toBeNull()
     expect(state.erased).toEqual([])
+  })
+
+  it('marks the mail dropped before it erases anything, so a failure in between never leaves an empty held mail', async () => {
+    vi.mocked(dropMail).mockRejectedValueOnce(new TypeError('a bug'))
+    receive(message(BODY, { 'Auto-Submitted': 'auto-replied' }))
+
+    await expect(run(NOT_LAST)).rejects.toThrow('a bug')
+    expect(state.erased).toEqual([])
+    expect(state.objects.has(RAW_FILE)).toBe(true)
+
+    await run(LAST)
+    expect(heldRow()).toMatchObject({ status: 'dropped', rawFileId: null })
+    expect(state.calls.filter((call) => call !== 'scan:clean')).toEqual(['drop:auto_reply', 'take'])
+    expect(state.erased).toEqual([RAW_FILE])
+  })
+
+  it('records a drop whose erasure the store refused, and leaves the raw key to the released-erasure sweep', async () => {
+    vi.mocked(eraseStagedObjects).mockImplementationOnce(async (_organizationId: string, fileIds: readonly string[]) => [...fileIds])
+    receive(message(BODY, { 'Auto-Submitted': 'auto-replied' }))
+
+    await run(LAST)
+
+    expect(heldRow()).toMatchObject({ status: 'dropped', rawFileId: RAW_FILE })
+    expect(heldRow().erasureDeferredAt).not.toBeNull()
+    expect(recordAuditEventAfterCommit).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ dropped: 'auto_reply' }) }))
+    expect(captureServer).toHaveBeenCalledWith(expect.objectContaining({ event: 'inbound_mail_dropped' }))
   })
 
   it('holds list mail, marked automatic and announced, with no model spent on it', async () => {
@@ -526,25 +582,52 @@ describe('mail is never lost to a parser bug', () => {
     expect(heldRow().status).toBe('received')
 
     expect(await run(LAST)).toMatchObject({ done: true })
-    // B3: the member it was judged to be, never a stranger's 14 days.
     expect(heldRow()).toMatchObject({ status: 'waiting', senderTrust: 'member_verified', senderUserId: MEMBER_ID, senderClass: 'office_member' })
-    expect(heldRow()).toMatchObject({ readStorageKey: null, rawScanStatus: 'clean' })
+    expect(heldRow()).toMatchObject({ readFileId: null, rawScanStatus: 'clean' })
     expect(waitDays()).toBe(30)
     expect(state.parts).toHaveLength(1)
     expect(state.parts[0].riskFlags).toEqual(['unreadable'])
     expect(announceWaiting).toHaveBeenCalledTimes(1)
   })
 
+  it('logs and reports a bug on the last attempt by its class only, whether the mail was held or not', async () => {
+    const bug = new TypeError('a bug about anna@buero-muster.at')
+    vi.mocked(recordOriginal).mockRejectedValueOnce(bug).mockRejectedValueOnce(bug)
+    receive(await sign(message()))
+
+    await expect(run(NOT_LAST)).rejects.toThrow('a bug')
+    expect(captureServer).not.toHaveBeenCalledWith(expect.objectContaining({ event: 'inbound_mail_receive_failed' }))
+
+    expect(await run(LAST)).toMatchObject({ done: true })
+    expect(captureServer).toHaveBeenCalledWith({
+      event: 'inbound_mail_receive_failed',
+      distinctId: null,
+      organizationId: ORG,
+      properties: { error: 'TypeError', held: true },
+    })
+    expect(vi.mocked(console.error).mock.calls.flat().join('\n')).toContain(`mail ${MAIL} failed on its last attempt (TypeError); held as unreadable`)
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('anna@')
+  })
+
+  it('reports a bug in reading on the last attempt too, where the job holds the mail itself', async () => {
+    vi.mocked(findThreadCandidates).mockRejectedValueOnce(new RangeError('a bug'))
+    receive(await sign(message()))
+
+    await run(LAST)
+
+    expect(captureServer).toHaveBeenCalledWith(expect.objectContaining({ event: 'inbound_mail_receive_failed', properties: { error: 'RangeError', held: true } }))
+  })
+
   it('holds the mail unreadable on the last attempt when its raw message cannot be read at all, so no dead job leaves it received', async () => {
     receive(await sign(message()))
-    state.objects.delete(RAW_KEY)
+    state.objects.delete(RAW_FILE)
 
-    await expect(run(NOT_LAST)).rejects.toThrow('no object')
+    await expect(run(NOT_LAST)).rejects.toThrow('no file')
     expect(heldRow().status).toBe('received')
 
     expect(await run(LAST)).toMatchObject({ done: true })
     expect(heldRow().status).toBe('waiting')
-    expect(heldRow()).toMatchObject({ readStorageKey: null })
+    expect(heldRow()).toMatchObject({ readFileId: null })
     expect(state.parts).toHaveLength(1)
     expect(state.parts[0].riskFlags).toEqual(['unreadable'])
   })
@@ -641,7 +724,6 @@ describe('the PII canary', () => {
     await run()
     vi.mocked(readMail).mockRejectedValue(new Error(`reader failed on ${canaries[1]}`))
     receive(message(BODY, { From: `${canaries[0]} <${canaries[3]}>`, Subject: canaries[1] }))
-    // The fault's own log line, then the hold once the budget is spent.
     expect(await run(LAST)).toMatchObject({ done: false })
     await run(LAST, RECEIVE_FAULT_BUDGET)
     receive(message(BODY, { From: `${canaries[0]} <${canaries[3]}>`, 'Auto-Submitted': 'auto-replied' }))
@@ -681,6 +763,7 @@ describe('following: the follow job is queued only when D31’s conditions 1–6
     state.followContext = {
       threadId: THREAD,
       participantDomains: [MEMBER_DOMAIN],
+      participantAddresses: [],
       follows: [
         { id: 'f0000000-0000-4000-8000-000000000001', userId: FOLLOWER_ID, createdAt: new Date(RECEIVED.getTime() - 86_400_000), expiresAt: new Date(Date.now() + 86_400_000), endedAt: null },
       ],
@@ -696,8 +779,19 @@ describe('following: the follow job is queued only when D31’s conditions 1–6
     const follow = vi.mocked(enqueueJobIfAbsent).mock.calls.find(([job]) => job.kind === 'inbound_mail_follow')?.[0]
     expect(follow).toMatchObject({
       jobId: inboundMailJobId('follow', MAIL),
-      payload: { mailId: MAIL, projectId: PROJECT, followId: 'f0000000-0000-4000-8000-000000000001', requester: { userId: FOLLOWER_ID } },
+      payload: { mailId: MAIL, projectId: PROJECT, followId: 'f0000000-0000-4000-8000-000000000001', requester: { userId: FOLLOWER_ID }, waits: 0 },
     })
+  })
+
+  it('queues the suggestion first, so the follow job finds it open and waits for it before deciding the attachments', async () => {
+    receive(await sign(message(BODY, REFERENCE_HEADERS)))
+
+    await run()
+
+    expect(jobKinds().filter((kind) => kind === 'inbound_mail_suggest' || kind === 'inbound_mail_follow')).toEqual([
+      'inbound_mail_suggest',
+      'inbound_mail_follow',
+    ])
   })
 
   it('does not queue it when the References were added outside the signature', async () => {
@@ -723,7 +817,7 @@ describe('following: the follow job is queued only when D31’s conditions 1–6
     expect(jobKinds()).not.toContain('inbound_mail_follow')
 
     state.dns = fakeDns(keyFor(MEMBER_DOMAIN))
-    state.followContext = { threadId: THREAD, participantDomains: [MEMBER_DOMAIN], follows: [] }
+    state.followContext = { threadId: THREAD, participantDomains: [MEMBER_DOMAIN], participantAddresses: [], follows: [] }
     receive(await sign(message(BODY, REFERENCE_HEADERS)))
     await run()
     expect(jobKinds()).not.toContain('inbound_mail_follow')
@@ -774,6 +868,30 @@ describe('the sender rule: the class the hold writes (ADR-0137, amendment of 202
     })
     expect(announceWaiting).not.toHaveBeenCalled()
     expect(announceHeld).not.toHaveBeenCalled()
+  })
+
+  it('a writer’s mail an Outlook rule redirects from the office’s registered project mailbox is filed directly, by its own signature', async () => {
+    writes()
+    state.forwardedFrom = [OFFICE_PROJECT_MAILBOX]
+    receive(await exchangeRedirect(await sign(message(BODY, { To: OFFICE_PROJECT_MAILBOX }))), { envelopeFrom: SRS_ENVELOPE })
+
+    await run()
+
+    expect(vi.mocked(authenticateSender).mock.calls[0][1]).toMatchObject({ forwardedFrom: [OFFICE_PROJECT_MAILBOX] })
+    expect(heldRow()).toMatchObject({ status: 'waiting', senderTrust: 'member_verified', signerDomain: MEMBER_DOMAIN, senderClass: 'verified_writer', automatic: false })
+    expect(heldRow().senderFlags).toEqual([])
+    expect(jobKinds()).toContain('inbound_mail_sender_file')
+  })
+
+  it('the same redirected mail, its project mailbox not registered, waits for its writer as addressed to others', async () => {
+    writes()
+    receive(await exchangeRedirect(await sign(message(BODY, { To: OFFICE_PROJECT_MAILBOX }))), { envelopeFrom: SRS_ENVELOPE })
+
+    await run()
+
+    expect(heldRow()).toMatchObject({ senderTrust: 'member_verified', senderClass: 'unverified_writer' })
+    expect(heldRow().senderFlags).toEqual(['not_addressed_to_project', 'bcc_own'])
+    expect(jobKinds()).not.toContain('inbound_mail_sender_file')
   })
 
   it('a writer’s mail whose signature fails waits for that writer, who is asked whether they sent it', async () => {
@@ -1009,6 +1127,25 @@ describe('B3: a dependency that does not answer spends no attempt and freezes no
     expect(state.parts[0]).toMatchObject({ kind: 'message', riskFlags: ['unreadable'] })
   })
 
+  it.each(['timeout', 'failed'] as const)('a reader whose reading process answered %s holds the text with reader_fault_at, so sweep 15 reads it again', async (reason) => {
+    vi.mocked(readMail).mockResolvedValue(read({ bodySource: 'none', ownText: '', unreadableReasons: [reason], unreadable: true }))
+    receive(await sign(message()))
+
+    expect(await run()).toMatchObject({ done: true })
+    expect(heldRow()).toMatchObject({ status: 'waiting' })
+    expect(heldRow().readerFaultAt).toBeInstanceOf(Date)
+    expect(state.parts[0].riskFlags).toEqual(['unreadable'])
+  })
+
+  it('a text the reader read and found too large is its answer, no re-read due', async () => {
+    vi.mocked(readMail).mockResolvedValue(read({ bodySource: 'none', ownText: '', unreadableReasons: ['message_too_large'], unreadable: true }))
+    receive(await sign(message()))
+
+    await run()
+
+    expect(heldRow()).toMatchObject({ status: 'waiting', readerFaultAt: null })
+  })
+
   it('a reader that refuses the request (422) is no fault: unreadable at once, no re-read due', async () => {
     const { MailReadRefusedError } = await import('./read-client')
     vi.mocked(readMail).mockRejectedValue(new MailReadRefusedError(422))
@@ -1019,13 +1156,37 @@ describe('B3: a dependency that does not answer spends no attempt and freezes no
     expect(state.parts[0].riskFlags).toEqual(['unreadable'])
   })
 
-  it('the object store down while staging: waited out, nothing held', async () => {
+  it('the file service down while staging: waited out, nothing held', async () => {
     const { putStagedObject } = await import('./staging')
     vi.mocked(putStagedObject).mockRejectedValueOnce(Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }))
     receive(await sign(message(multipart('mixed', [BODY, attachment('S-101_C.pdf', 'application/pdf', pdf('S-101 C'))]))))
 
     expect(await run(LAST)).toMatchObject({ done: false, payload: { faults: 1 } })
     expect(heldRow().status).toBe('received')
+  })
+
+  it('takes back what a run staged when a later file is refused: a retry stores under new ids', async () => {
+    const { putStagedObject } = await import('./staging')
+    vi.mocked(putStagedObject)
+      .mockImplementationOnce(async (staged, body) => {
+        state.objects.set(staged.fileId, body)
+      })
+      .mockRejectedValueOnce(Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }))
+    receive(await sign(message(multipart('mixed', [BODY, attachment('S-101_C.pdf', 'application/pdf', pdf('S-101 C'))]))))
+
+    expect(await run(LAST)).toMatchObject({ done: false, payload: { faults: 1 } })
+    expect([...state.objects.keys()]).toEqual([RAW_FILE])
+    expect(state.erased).toHaveLength(2)
+  })
+
+  it('takes back what a run staged when the mail was no longer its to hold', async () => {
+    const { holdMail } = await import('./repository')
+    vi.mocked(holdMail).mockResolvedValueOnce(false)
+    receive(await sign(message(multipart('mixed', [BODY, attachment('S-101_C.pdf', 'application/pdf', pdf('S-101 C'))]))))
+
+    await run()
+    expect([...state.objects.keys()]).toEqual([RAW_FILE])
+    expect(state.erased).toHaveLength(2)
   })
 
   it('a run after a fault reuses the sender’s authentication and each scan, and scans again only what failed (R10)', async () => {
@@ -1047,7 +1208,6 @@ describe('B3: a dependency that does not answer spends no attempt and freezes no
     expect(heldRow().receiveProgress).toMatchObject({ authentication: { reason: 'dkim_pass' } })
 
     expect(await run(NOT_LAST, 1)).toMatchObject({ done: true })
-    // DKIM is not asked again; of the attachments only the one whose scan failed is scanned again.
     expect(vi.mocked(authenticateSender)).toHaveBeenCalledTimes(1)
     expect(vi.mocked(scanForMalware)).toHaveBeenCalledTimes(4)
     expect(heldRow()).toMatchObject({ status: 'waiting', senderClass: 'verified_writer', receiveProgress: null })
@@ -1068,21 +1228,32 @@ describe('B3: a dependency that does not answer spends no attempt and freezes no
     expect(heldRow()).toMatchObject({ status: 'waiting', senderReason: 'dkim_pass' })
   })
 
-  it('a store that answers 5xx or times out is a fault; one that answers 4xx, or a request Node refuses to send, is not (R1)', async () => {
-    const { isObjectStoreFault } = await import('./receive-faults')
-    const status = (code: number) => Object.assign(new Error('store'), { $metadata: { httpStatusCode: code } })
-    expect([500, 502, 503, 408, 429].map((code) => isObjectStoreFault(status(code)))).toEqual([true, true, true, true, true])
-    expect(isObjectStoreFault(Object.assign(new Error('timed out'), { name: 'TimeoutError' }))).toBe(true)
-    expect(isObjectStoreFault(new Error('wrapped', { cause: Object.assign(new Error('x'), { code: 'ECONNREFUSED' }) }))).toBe(true)
+  it('a file service that answers 5xx or breaks off is a fault; one that answers 4xx, or a request Node refuses to send, is not (R1)', async () => {
+    const { isFileServiceFault } = await import('./receive-faults')
+    const { FilesRefusal } = await import('@/lib/files/client')
+    const status = (code: number) => new FilesRefusal('upload', code, { error: code >= 500 ? 'unavailable' : 'bad_request', message: 'store' })
+    expect([500, 502, 503, 408, 429].map((code) => isFileServiceFault(status(code)))).toEqual([true, true, true, true, true])
+    expect(isFileServiceFault(new TypeError('terminated', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) }))).toBe(true)
 
-    expect([400, 403, 404, 411].map((code) => isObjectStoreFault(status(code)))).toEqual([false, false, false, false])
-    expect(isObjectStoreFault(Object.assign(new TypeError('Invalid character in header content'), { code: 'ERR_INVALID_CHAR' }))).toBe(false)
-    expect(isObjectStoreFault(new Error('a bug'))).toBe(false)
+    expect([400, 403, 404, 411].map((code) => isFileServiceFault(status(code)))).toEqual([false, false, false, false])
+    expect(isFileServiceFault(Object.assign(new TypeError('Invalid character in header content'), { code: 'ERR_INVALID_CHAR' }))).toBe(false)
+    expect(isFileServiceFault(new Error('a bug'))).toBe(false)
+  })
+
+  it('a file service it cannot reach is a file service fault, never the database', async () => {
+    const { dependencyOf, isFileServiceFault } = await import('./receive-faults')
+    const { FilesUnreachable } = await import('@/lib/files/client')
+    const fetchFailed = new TypeError('fetch failed', { cause: Object.assign(new Error('getaddrinfo ENOTFOUND files'), { code: 'ENOTFOUND' }) })
+
+    expect(isFileServiceFault(new FilesUnreachable('upload', 'TIMEOUT', new DOMException('aborted', 'AbortError')))).toBe(true)
+    expect(dependencyOf(new FilesUnreachable('upload', 'ENOTFOUND', fetchFailed))).toBe('file_service')
+    expect(dependencyOf(fetchFailed)).toBeNull()
   })
 
   it('a store that refuses one object spends attempts, not six hours, and the last one holds the mail (R1)', async () => {
     const { putStagedObject } = await import('./staging')
-    const refused = () => Object.assign(new Error('Bad Request'), { name: 'InvalidArgument', $metadata: { httpStatusCode: 400 } })
+    const { FilesRefusal } = await import('@/lib/files/client')
+    const refused = () => new FilesRefusal('upload', 400, { error: 'bad_request', message: 'Bad Request' })
     vi.mocked(putStagedObject).mockRejectedValueOnce(refused()).mockRejectedValueOnce(refused())
     receive(await sign(message(multipart('mixed', [BODY, attachment('S-101_C.pdf', 'application/pdf', pdf('S-101 C'))]))))
 
@@ -1097,10 +1268,9 @@ describe('B3: a dependency that does not answer spends no attempt and freezes no
   it('stages an attachment whose Content-Type Node would refuse as a header as application/octet-stream (R1)', async () => {
     const { validateHeaderValue } = await import('node:http')
     const { putStagedObject } = await import('./staging')
-    // The real client sends the type as a header; Node throws ERR_INVALID_CHAR on `☃`.
-    vi.mocked(putStagedObject).mockImplementation(async (_bucket, key, body, contentType) => {
+    vi.mocked(putStagedObject).mockImplementation(async (staged, body, contentType) => {
       validateHeaderValue('content-type', contentType)
-      state.objects.set(key, body)
+      state.objects.set(staged.fileId, body)
     })
     receive(await sign(message(multipart('mixed', [BODY, attachment('Schnee.pdf', 'application/pdf☃', pdf('snow'))]))))
 

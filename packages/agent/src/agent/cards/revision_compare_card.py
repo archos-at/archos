@@ -1,5 +1,3 @@
-"""The revision-compare card: what changed between two Fassungen of a document."""
-
 from typing import Annotated
 from typing import Any
 from typing import Literal
@@ -14,18 +12,31 @@ from agent.cards.look_card import UUID_PATTERN
 from agent.cards.look_card import Share
 from agent.cards.look_card import refuse_data_urls
 
-#: Changes one card carries: the comparison returns at most this many boxes.
 MAX_REVISION_CHANGES = 12
 
 
-#: Sentences one card carries: the comparison returns at most this many.
 MAX_REVISION_SUMMARY = 8
+
+TriageKind = Literal["dimension", "layout", "opening", "label", "equipment", "sheet", "graphics"]
+
+
+class RevisionCompareTriage(CardModel):
+    model_config = ConfigDict(
+        json_schema_extra={"description": "What the decision model saw at a change: its kind and whether it matters."}
+    )
+
+    kind: TriageKind = Field(description="Which kind of change it is")
+    sure: Share = Field(description="How sure the decision model is of the kind")
+    matters: Share = Field(
+        description="How likely an architect checking the revision needs to look here; under 0.5 the card folds it"
+    )
 
 
 class RevisionCompareChange(CardModel):
-    """One change, boxed on the page (the same frame on both Fassungen)."""
-
-    model_config = ConfigDict(regex_engine="python-re")
+    model_config = ConfigDict(
+        regex_engine="python-re",
+        json_schema_extra={"description": "One change, boxed on the page (the same frame on both Fassungen)."},
+    )
 
     region: list[Share] = Field(
         min_length=4,
@@ -33,6 +44,9 @@ class RevisionCompareChange(CardModel):
         description="[x, y, w, h] as shares of the page, origin top left; x + w and y + h at most 1",
     )
     label: str = Field(min_length=1, max_length=200, pattern=NOT_A_DATA_URL, description="What changed there")
+    triage: RevisionCompareTriage | None = Field(
+        default=None, description="The triage of the change; absent when the decision model did not answer"
+    )
 
     @model_validator(mode="after")
     def _a_box(self) -> RevisionCompareChange:
@@ -43,14 +57,18 @@ class RevisionCompareChange(CardModel):
 
 
 class RevisionCompareCard(CardModel):
-    """The same page of an older and a newer Fassung, side by side, with the changes boxed on each.
-
-    System-emitted (``tools/workspace/cards.py``) from a ``document-revision-compare``
-    result; the model cannot emit it (``SYSTEM_CARD_TYPES``). The boxes were found
-    on the newer page and are drawn at the same place on the older one.
-    """
-
-    model_config = ConfigDict(regex_engine="python-re")
+    model_config = ConfigDict(
+        regex_engine="python-re",
+        json_schema_extra={
+            "description": (
+                "The same page of an older and a newer Fassung, side by side, with the changes boxed on each.\n"
+                "\n"
+                "System-emitted (``tools/workspace/cards.py``) from a ``document-revision-compare``\n"
+                "result; the model cannot emit it (``SYSTEM_CARD_TYPES``). The boxes were found\n"
+                "on the newer page and are drawn at the same place on the older one."
+            )
+        },
+    )
 
     type: Literal["revision_compare"] = "revision_compare"
     older_id: str = Field(pattern=UUID_PATTERN, description="The older Fassung's workspace document id")
@@ -75,6 +93,15 @@ class RevisionCompareCard(CardModel):
     )
     summary: list[Annotated[str, Field(min_length=1, max_length=400, pattern=NOT_A_DATA_URL)]] = Field(
         min_length=1, max_length=MAX_REVISION_SUMMARY, description="What changed, in short sentences"
+    )
+    alignment: list[Annotated[float, Field(allow_inf_nan=False)]] | None = Field(
+        default=None,
+        min_length=6,
+        max_length=6,
+        description=(
+            "[a, b, c, d, e, f] when both Fassungen were read as drawings: a point (x, y) in shares of the older "
+            "page lies at (a·x + c·y + e, b·x + d·y + f) on the newer, so the older side's boxes are drawn there"
+        ),
     )
 
     @model_validator(mode="before")

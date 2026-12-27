@@ -1,12 +1,3 @@
-/**
- * Review fixtures for the setup page (`/dev/project-setup`) and its specs: a
- * project that waits for documents, one being read, one whose reading failed, one ready with
- * contradictions, Rückfragen, suggestions and derivations, a past project the
- * review will close, and a finished one. Values, labels and keys are the
- * wizard's own (`lib/project-profile/intake-definition.ts`); the project is an
- * Aufstockung in Wien, the example the create dialog names.
- */
-
 import type { GeocodeResult } from '@/lib/geocoding/types'
 import type { ListedProposal, ProposedChangeView } from '@/lib/proposals/types'
 import type {
@@ -18,6 +9,7 @@ import type {
   SuggestionGroup,
 } from '@/lib/project-intake/types'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { AGENT_KIND } from '@/lib/agent-kind'
 
 export const FIXTURE_PROJECT_ID = '00000000-0000-4000-8000-0000000000a1'
 
@@ -79,7 +71,6 @@ export const SUGGESTION_ADDRESS = suggestion(
   }
 )
 
-/** Two documents state different storey counts: the contradiction, and a decisive one. */
 export const SUGGESTION_STOREYS = suggestion(
   'storeys_above_ground@bldg1',
   'Anzahl oberirdischer Geschoße (Zielzustand)',
@@ -137,8 +128,9 @@ export const SUGGESTION_CLASS = suggestion('building_class@bldg1', 'Gebäudeklas
   ],
 })
 
-export const SUGGESTION_EDITION = suggestion('oib_edition', 'OIB-Ausgabe', '2023', '2023', {
-  evidence: [fromDocument('Bescheid.pdf', 1, 'nach den OIB-Richtlinien, Ausgabe 2023')],
+export const SUGGESTION_FILED = suggestion('filed_on@p1', 'Eingereicht am', '2023-04-12', '12.04.2023', {
+  buildingId: null,
+  evidence: [fromDocument('Bescheid.pdf', 1, 'Ihr Ansuchen vom 12. April 2023')],
 })
 
 export const SUGGESTION_PHASE = suggestion('project_phase', 'Aktuelle Projektphase', 'submission_planning', 'Einreichplanung', {
@@ -149,7 +141,7 @@ export const SUGGESTION_PHASE = suggestion('project_phase', 'Aktuelle Projektpha
 const GROUP_BASE: SuggestionGroup = {
   stage: 'A',
   title: 'Projektbasis',
-  items: [SUGGESTION_ADDRESS, SUGGESTION_EDITION, SUGGESTION_PHASE],
+  items: [SUGGESTION_ADDRESS, SUGGESTION_FILED, SUGGESTION_PHASE],
 }
 
 const GROUP_BUILDINGS: SuggestionGroup = {
@@ -167,11 +159,11 @@ export const QUESTION_AREA: Need = {
   unit: 'm²',
   why: 'Die Fläche entscheidet bei Gebäuden mit bis zu vier Geschoßen mit, ob Gebäudeklasse 2 oder 3 gilt.',
   foundIn: ['Einreichplan (Plankopf)', 'Baubeschreibung'],
+  sourceDocuments: ['titleBlock', 'buildingDescription'],
   decisive: true,
   state: 'open',
 }
 
-/** Needs that decide no class: asked one at a time after the decisive ones, in the wizard's order. */
 export const OPEN_PHASE: Need = {
   key: 'project_phase',
   baseKey: 'project_phase',
@@ -209,8 +201,8 @@ export const OPEN_PROJECT_KIND: Need = {
 }
 
 export const OPEN_ZONING: Need = {
-  key: 'land_designation',
-  baseKey: 'land_designation',
+  key: 'zoning',
+  baseKey: 'zoning',
   buildingId: null,
   label: 'Flächenwidmung (Kategorie)',
   type: 'text',
@@ -248,7 +240,6 @@ export const QUESTION_USE: Need = {
   state: 'open',
 }
 
-/** The derived class is decided here, not among the review's modules. */
 export const DERIVATION_READY: DerivationReview = {
   buildingId: 'bldg1',
   rule: 'building_class',
@@ -277,6 +268,35 @@ export const DERIVATION_OPEN: DerivationReview = {
   suggestion: null,
 }
 
+export const PROCEDURE_IN_PLANNING: NonNullable<IntakeView['procedure']> = {
+  filedOn: { key: 'filed_on@p1', value: null, state: 'open' },
+  decidedOn: { key: 'decided_on@p1', value: null, state: 'open' },
+  worksStartedOn: { key: 'works_started_on@p1', value: null, state: 'open' },
+}
+
+export const PROCEDURE_FILED: NonNullable<IntakeView['procedure']> = {
+  ...PROCEDURE_IN_PLANNING,
+  filedOn: { key: 'filed_on@p1', value: '2024-11-14', state: 'confirmed' },
+  decidedOn: { key: 'decided_on@p1', value: 'pending', state: 'confirmed' },
+}
+
+export const PROCEDURE_APPROVED: NonNullable<IntakeView['procedure']> = {
+  ...PROCEDURE_FILED,
+  decidedOn: { key: 'decided_on@p1', value: '2025-03-02', state: 'confirmed' },
+}
+
+export const PROCEDURE_FILED_DAY_UNKNOWN: NonNullable<IntakeView['procedure']> = {
+  ...PROCEDURE_FILED,
+  filedOn: { key: 'filed_on@p1', value: null, state: 'unknown' },
+}
+
+export const PROCEDURE_FIXTURES = {
+  planning: PROCEDURE_IN_PLANNING,
+  filed: PROCEDURE_FILED,
+  filedDayUnknown: PROCEDURE_FILED_DAY_UNKNOWN,
+  approved: PROCEDURE_APPROVED,
+} as const
+
 const BASE: IntakeView = {
   projectId: FIXTURE_PROJECT_ID,
   status: 'waiting',
@@ -293,10 +313,11 @@ const BASE: IntakeView = {
   openQuestions: [OPEN_PHASE, OPEN_PROJECT_KIND, OPEN_ZONING],
   groups: [],
   derivations: [],
+  buildings: [{ id: 'bldg1', name: 'Bauwerk 1' }],
+  proposedBuildings: [],
   canDecide: true,
   canComplete: true,
-  // Step 3's milestones: the address search set the site at creation. The
-  // step's own states are in `project-setup-reading.ts`.
+  procedure: PROCEDURE_IN_PLANNING,
   readingProgress: {
     documentsOpened: 0,
     documentsTotal: 0,
@@ -304,10 +325,8 @@ const BASE: IntakeView = {
   },
 }
 
-/** Created a moment ago: the address is on the profile, no documents yet. */
 export const INTAKE_WAITING: IntakeView = { ...BASE, groups: [{ ...GROUP_BASE, items: [SUGGESTION_ADDRESS] }] }
 
-/** A reading in its first minutes: some documents read, the first values found. */
 export const INTAKE_READING: IntakeView = {
   ...BASE,
   status: 'reading',
@@ -315,19 +334,17 @@ export const INTAKE_READING: IntakeView = {
   readingStartedAt: '2026-10-14T08:31:00.000Z',
   readingProgress: { ...BASE.readingProgress, documentsOpened: 9, documentsTotal: 23 },
   groups: [
-    { ...GROUP_BASE, items: [SUGGESTION_ADDRESS, SUGGESTION_EDITION] },
+    { ...GROUP_BASE, items: [SUGGESTION_ADDRESS, SUGGESTION_FILED] },
     { ...GROUP_BUILDINGS, items: [SUGGESTION_TYPE, SUGGESTION_POSITION] },
   ],
 }
 
-/** The reading stopped part-way: what was found stays, the rest is unread, and another reading is the way on. */
 export const INTAKE_FAILED: IntakeView = {
   ...INTAKE_READING,
   status: 'failed',
   readingFinishedAt: '2026-10-14T08:36:00.000Z',
 }
 
-/** The review: a contradiction, Rückfragen, suggestions by module, and two derivations. */
 export const INTAKE_READY: IntakeView = {
   ...BASE,
   status: 'ready',
@@ -341,9 +358,12 @@ export const INTAKE_READY: IntakeView = {
   openQuestions: [OPEN_PROJECT_KIND, OPEN_ZONING],
   groups: [GROUP_BASE, GROUP_BUILDINGS],
   derivations: [DERIVATION_READY, DERIVATION_OPEN],
+  buildings: [
+    { id: 'bldg1', name: 'Bauwerk 1' },
+    { id: 'bldg2', name: 'Bauwerk 2' },
+  ],
 }
 
-/** A past project read for the office's reference: nothing is decisive, finishing closes it. */
 export const INTAKE_CLOSING: IntakeView = {
   ...INTAKE_READY,
   mode: 'closing',
@@ -354,9 +374,9 @@ export const INTAKE_CLOSING: IntakeView = {
   questions: [],
   groups: [GROUP_BASE, { ...GROUP_BUILDINGS, items: GROUP_BUILDINGS.items.map((item) => ({ ...item, decisive: false })) }],
   derivations: [DERIVATION_READY],
+  buildings: BASE.buildings,
 }
 
-/** Finished: every value is confirmed. */
 export const INTAKE_COMPLETED: IntakeView = {
   ...INTAKE_READY,
   status: 'completed',
@@ -370,11 +390,11 @@ export const INTAKE_COMPLETED: IntakeView = {
     items: group.items.map((item) => ({ ...item, state: 'confirmed' as const, alternatives: [] })),
   })),
   derivations: [{ ...DERIVATION_READY, suggestion: { ...SUGGESTION_CLASS, state: 'confirmed', alternatives: [] } }],
+  buildings: BASE.buildings,
   canDecide: false,
   canComplete: false,
 }
 
-/** The address confirmed by the address register in the cell (ADR-0172) instead of the geocoder: `?site=register`. */
 const REGISTER_EVIDENCE: ProfileEvidence = {
   kind: 'register',
   addressId: 'at-bev:6744151',
@@ -409,7 +429,7 @@ const filingProposal = (id: string, patch: Pick<FilingProposal, 'payload'>): Fil
   id,
   projectId: FIXTURE_PROJECT_ID,
   status: 'proposed',
-  proposedByKind: 'piloti',
+  proposedByKind: AGENT_KIND,
   onBehalfOf: 'user_me',
   onBehalfOfName: 'Mia Huber',
   originConversationId: null,
@@ -424,12 +444,6 @@ const filingProposal = (id: string, patch: Pick<FilingProposal, 'payload'>): Fil
   ...patch,
 })
 
-/**
- * The agent's two open filing suggestions for the project, one per target folder:
- * two files into a folder that exists, and one into a folder it would create.
- * What `GET /api/proposals?projectId=…&kind=file_operation` answers, so the
- * setup page's „Ablage“ section and its specs read the real shape.
- */
 export const INTAKE_FILING: ListedProposal[] = [
   {
     proposal: filingProposal('00000000-0000-4000-8000-0000000000b1', {
@@ -477,5 +491,4 @@ export const INTAKE_FILING: ListedProposal[] = [
   },
 ]
 
-/** The states that have open filing suggestions: a project with documents read and not yet finished. */
 export const INTAKE_FILING_STATES: readonly IntakeFixtureName[] = ['ready', 'closing']

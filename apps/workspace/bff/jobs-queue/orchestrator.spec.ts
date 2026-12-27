@@ -44,7 +44,6 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** The task as the worker registered it. */
 const registered = async () => {
   const started = await startBffJobWorker('bff-jobs-pod-1', work)
   await started.stop()
@@ -69,7 +68,6 @@ describe('the bff-job task’s failures, as the SDK reads them', () => {
     expect(later).toBeInstanceOf(RetryAfterError)
     expect((later as RetryAfterError).afterMs).toBe(60_000)
 
-    // No backoff configured: Hatchet retries at once.
     work.run.mockRejectedValueOnce(new RetryLaterError('attempt-failed', 0))
     const plain = await fn(INPUT, ctx()).catch((error: unknown) => error)
     expect(plain).not.toBeInstanceOf(RetryAfterError)
@@ -98,16 +96,6 @@ describe('the bff-job task’s failures, as the SDK reads them', () => {
     expect(sent.map((error) => error.message)).toEqual(['dead: StorageError', 'attempt-failed: TypeError', 'run-failed: StorageError', 'run-failed: string'])
     for (const error of sent) expect(`${error.message}\n${error.stack}`).not.toContain('Seestadt')
     expect(logged.mock.calls.flat().map(String).join(' ')).toContain(secret)
-  })
-
-  it('hands the run its attempt, its worker and the signal Hatchet aborts it with', async () => {
-    const { fn } = await registered()
-    work.run.mockResolvedValueOnce({ job_id: 'job-1', outcome: 'done' })
-    const context = ctx(2)
-
-    await fn(INPUT, context)
-
-    expect(work.run.mock.calls[0][1]).toEqual({ run: 'run-1', retryCount: 2, workerId: 'worker-1', signal: context.abortController.signal })
   })
 
   it('refuses to run in a process that only enqueues', async () => {

@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2026-12-16
+features:
+  - |
+    A Grundriss or Schnitt saved as PDF hatches what the cut passes through by element type, walls with diagonal lines and slabs with a concrete pattern, as a printed plan shows them.

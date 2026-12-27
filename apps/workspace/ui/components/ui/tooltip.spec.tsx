@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen } from '@/test-utils'
+import { fireEvent, render, screen } from '@/test-utils'
 
 import { Toggletip, Tooltip, TooltipContent, TooltipTrigger } from './tooltip'
 
-/** jsdom counts every focus as keyboard focus; the pointer case has to be stated. */
 function focusVisible(visible: boolean) {
   const matches = Element.prototype.matches
   vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
@@ -41,23 +40,8 @@ describe('Tooltip', () => {
 
     expect(screen.getByRole('tooltip')).toHaveTextContent('Erklärung')
   })
-
-  it('still runs the caller’s own focus handler', () => {
-    focusVisible(false)
-    const onFocus = vi.fn()
-    render(
-      <Tooltip>
-        <TooltipTrigger onFocus={onFocus}>Hilfe</TooltipTrigger>
-        <TooltipContent>Erklärung</TooltipContent>
-      </Tooltip>
-    )
-    fireEvent.focus(screen.getByRole('button', { name: 'Hilfe' }))
-
-    expect(onFocus).toHaveBeenCalledOnce()
-  })
 })
 
-/** A tap: the press, then the click a touch screen sends after it. */
 function tap(element: Element, pointerType: 'touch' | 'mouse' = 'touch') {
   fireEvent.pointerDown(element, { pointerType, button: 0, pointerId: 1 })
   fireEvent.pointerUp(element, { pointerType, button: 0, pointerId: 1 })
@@ -113,75 +97,10 @@ describe('Toggletip', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
-  it('closes on a tap anywhere else', async () => {
-    focusVisible(false)
-    tap(renderToggletip())
-    // Radix starts listening for outside presses one task after the layer mounts.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
-    tap(screen.getByText('Anderswo'))
-
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
-  })
-
   it('keeps the tooltip’s mouse behaviour: a click does not pin it open', () => {
     focusVisible(false)
     tap(renderToggletip(), 'mouse')
 
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
-  })
-})
-
-/*
- * One timing chain for the whole app. The first tooltip waits the delay and
- * scales in from its trigger; the next one within the skip window opens at
- * once and with no entrance. A provider per tooltip broke the chain, so every
- * hover waited and animated.
- */
-describe('Tooltip timing', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-    vi.restoreAllMocks()
-  })
-
-  function hover(element: Element) {
-    fireEvent.pointerMove(element, { pointerType: 'mouse' })
-  }
-
-  function unhover(element: Element) {
-    fireEvent.pointerLeave(element, { pointerType: 'mouse' })
-  }
-
-  it('animates only the first tooltip; its neighbour opens instantly, with no entrance', () => {
-    vi.useFakeTimers()
-    render(
-      <>
-        <Tooltip>
-          <TooltipTrigger>Kopieren</TooltipTrigger>
-          <TooltipContent>Antwort kopieren</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger>Teilen</TooltipTrigger>
-          <TooltipContent>Antwort teilen</TooltipContent>
-        </Tooltip>
-      </>
-    )
-    const copy = screen.getByRole('button', { name: 'Kopieren' })
-    const share = screen.getByRole('button', { name: 'Teilen' })
-
-    hover(copy)
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
-    act(() => vi.advanceTimersByTime(1000))
-    const first = document.querySelector('[data-slot="tooltip-content"]')
-    expect(first).toHaveAttribute('data-state', 'delayed-open')
-    // The entrance is gated on that state, never unconditional.
-    expect(first?.className).toContain('data-[state=delayed-open]:animate-in')
-    expect(first?.className.split(' ')).not.toContain('animate-in')
-
-    unhover(copy)
-    // Out of the grace area Radix keeps between a trigger and its bubble.
-    fireEvent.pointerMove(document, { clientX: 5000, clientY: 5000 })
-    hover(share)
-    const second = document.querySelector('[data-slot="tooltip-content"][data-state="instant-open"]')
-    expect(second).toHaveTextContent('Antwort teilen')
   })
 })

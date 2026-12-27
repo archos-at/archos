@@ -9,9 +9,10 @@ vi.mock('@/lib/conversations/repository', () => ({
 vi.mock('./proposal-decision-rows', () => ({
   listRecentDecidedProposals: vi.fn(),
 }))
+vi.mock('@/lib/organizations/time-zone', () => ({
+  officeTimeZone: vi.fn(async () => 'Europe/Vienna'),
+}))
 
-// The office's chat screening (ADR-0086): the REAL matcher over Piloti's
-// suggested list, no database. What the matcher does has its own spec.
 vi.mock('@/lib/upload-screening/service', async () => {
   const { chatScreeningRules, maskText } = await import('@/lib/upload-screening/content-screen')
   const { SUGGESTED_SCREENING_POLICY } = await import('@/lib/upload-screening/policy')
@@ -23,6 +24,7 @@ vi.mock('@/lib/upload-screening/service', async () => {
 })
 
 import { listRecentMessagesWithCardDecisions } from '@/lib/conversations/repository'
+import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { maskChatText } from '@/lib/upload-screening/service'
 import { listRecentDecidedProposals, type DecidedProposalRow } from './proposal-decision-rows'
 import { buildProposalDecisionsBlock, composeMemoryContext } from './proposal-decisions'
@@ -67,11 +69,12 @@ describe('buildProposalDecisionsBlock', () => {
     expect(block).toBe(
       [
         'PROPOSAL_DECISIONS v1',
-        '- [accepted | note | 2026-09-01] "Atrium wird als OIB 2.3 behandelt."',
-        '- [declined | profile | 2026-09-01] "Projektkontext aktualisieren: Fluchtniveau (Fluchtniveau: 3 → 4)"',
+        '- [accepted | note | 2026-09-01 12:06] "Atrium wird als OIB 2.3 behandelt."',
+        '- [declined | profile | 2026-09-01 12:05] "Projektkontext aktualisieren: Fluchtniveau (Fluchtniveau: 3 → 4)"',
       ].join('\n'),
     )
     expect(listRecentMessagesWithCardDecisions).toHaveBeenCalledWith('proj-1', 'org-1', 40)
+    expect(officeTimeZone).toHaveBeenCalledWith('org-1')
   })
 
   it('is null when nothing was decided, and ignores interactions with no card behind them', async () => {
@@ -83,11 +86,6 @@ describe('buildProposalDecisionsBlock', () => {
   })
 })
 
-/**
- * A stored card and its decision are the client's word (`metadata` is an open
- * record on the message POST, and the decision PATCH is the browser's too), so
- * the block masks what it quotes, whoever wrote the row.
- */
 describe('buildProposalDecisionsBlock with a card nobody vetted', () => {
   const IBAN = 'AT61 1904 3002 3457 3201'
   const decided = (key: string, extra: Record<string, unknown> = {}) => ({
@@ -159,7 +157,7 @@ describe('buildProposalDecisionsBlock with a card nobody vetted', () => {
     ])
     const block = await buildProposalDecisionsBlock('proj-1', 'org-1')
     expect(block?.split('\n')).toHaveLength(2)
-    expect(block).toContain('[accepted | note | 2026-09-01]')
+    expect(block).toContain('[accepted | note | 2026-09-01 12:00]')
   })
 })
 
@@ -167,13 +165,10 @@ const row = (over: Partial<DecidedProposalRow> & Pick<DecidedProposalRow, 'kind'
   id: '11111111-1111-4111-8111-111111111111',
   status: 'applied',
   decidedAt: new Date('2026-09-02T09:00:00Z'),
+  modelChange: null,
   ...over,
 })
 
-/**
- * A card with a `proposal_id` is decided on the server (ADR-0105): the block
- * states it from the `proposed_changes` row, described from its payload.
- */
 describe('buildProposalDecisionsBlock with server proposals', () => {
   it('reads the rows of the project, bounded like the message scan', async () => {
     await buildProposalDecisionsBlock('proj-1', 'org-1')
@@ -213,13 +208,13 @@ describe('buildProposalDecisionsBlock with server proposals', () => {
     const lines = (await buildProposalDecisionsBlock('proj-1', 'org-1'))?.split('\n')
     expect(lines?.[0]).toBe('PROPOSAL_DECISIONS v1')
     expect(lines?.[1]).toBe(
-      '- [accepted | files | 2026-09-03] "Move (Grundriss EG.pdf; Schnitt A.pdf) → Einreichung"',
+      '- [accepted | files | 2026-09-03 11:00] "Move (Grundriss EG.pdf; Schnitt A.pdf) → Einreichung"',
     )
-    expect(lines?.[2]).toBe('- [declined | note | 2026-09-02] "Atrium wird als OIB 2.3 behandelt."')
-    expect(lines?.[3]).toMatch(/^- \[accepted \| profile \| 2026-09-01\] "Fluchtniveau anpassen \(.*: → 4\)"$/)
+    expect(lines?.[2]).toBe('- [declined | note | 2026-09-02 11:00] "Atrium wird als OIB 2.3 behandelt."')
+    expect(lines?.[3]).toMatch(/^- \[accepted \| profile \| 2026-09-01 11:00\] "Fluchtniveau anpassen \(.*: → 4\)"$/)
   })
 
-  it('carries the reason Piloti gave for a file move into the line', async () => {
+  it('carries the reason the agent gave for a file move into the line', async () => {
     vi.mocked(listRecentDecidedProposals).mockResolvedValue([
       row({
         kind: 'file_operation',
@@ -235,7 +230,7 @@ describe('buildProposalDecisionsBlock with server proposals', () => {
     ])
     const lines = (await buildProposalDecisionsBlock('proj-1', 'org-1'))?.split('\n')
     expect(lines?.[1]).toBe(
-      '- [declined | files | 2026-09-03] "Move (Gutachten.pdf) → Bescheide — reason: Belongs with the Bescheid of 12 March"',
+      '- [declined | files | 2026-09-03 11:00] "Move (Gutachten.pdf) → Bescheide — reason: Belongs with the Bescheid of 12 March"',
     )
   })
 
@@ -248,7 +243,53 @@ describe('buildProposalDecisionsBlock with server proposals', () => {
       }),
     ])
     const block = await buildProposalDecisionsBlock('proj-1', 'org-1')
-    expect(block).toContain('[accepted | files | 2026-09-02] "Rename (a.pdf → b.pdf) (partially applied)"')
+    expect(block).toContain('[accepted | files | 2026-09-02 11:00] "Rename (a.pdf → b.pdf) (partially applied)"')
+  })
+
+  it('counts the elements a model change wrote then and gives its minute, outside the words of its title', async () => {
+    vi.mocked(listRecentDecidedProposals).mockResolvedValue([
+      row({
+        kind: 'operation',
+        decidedAt: new Date('2026-12-24T08:18:00Z'),
+        payload: { summary: '8 Fenster im 1. OG bekommen 0,90 m Parapethöhe' },
+        modelChange: { elements: 8, takenBackAt: null },
+      }),
+      row({
+        kind: 'operation',
+        decidedAt: new Date('2026-12-24T04:18:00Z'),
+        payload: { summary: 'Eine Stütze wird 3 m hoch' },
+        modelChange: { elements: 1, takenBackAt: null },
+      }),
+    ])
+    const lines = (await buildProposalDecisionsBlock('proj-1', 'org-1'))?.split('\n')
+    expect(lines?.[1]).toBe('- [accepted | model change of 8 elements | 2026-12-24 09:18] "8 Fenster im 1. OG bekommen 0,90 m Parapethöhe"')
+    expect(lines?.[2]).toBe('- [accepted | model change of 1 element | 2026-12-24 05:18] "Eine Stütze wird 3 m hoch"')
+  })
+
+  it('names a model change taken back since as taken back, with both moments, and not as settled', async () => {
+    vi.mocked(listRecentDecidedProposals).mockResolvedValue([
+      row({
+        kind: 'operation',
+        decidedAt: new Date('2026-12-24T04:18:00Z'),
+        payload: { summary: '10 Fenster im 1. OG bekommen 90 cm Parapethöhe' },
+        modelChange: { elements: 10, takenBackAt: new Date('2026-12-24T04:20:00Z') },
+      }),
+    ])
+    const block = await buildProposalDecisionsBlock('proj-1', 'org-1')
+    expect(block?.split('\n')[1]).toBe(
+      '- [taken back | model change of 10 elements | accepted 2026-12-24 05:18 | taken back 2026-12-24 05:20] "10 Fenster im 1. OG bekommen 90 cm Parapethöhe"',
+    )
+  })
+
+  it('keeps an action that changed no model in its plain shape', async () => {
+    vi.mocked(listRecentDecidedProposals).mockResolvedValue([row({ kind: 'operation', payload: { summary: 'Neuer Aufbau' } })])
+    expect(await buildProposalDecisionsBlock('proj-1', 'org-1')).toContain('- [accepted | action | 2026-09-02 11:00] "Neuer Aufbau"')
+  })
+
+  it('reads the moments on the office\'s own clock', async () => {
+    vi.mocked(officeTimeZone).mockResolvedValueOnce('America/New_York')
+    vi.mocked(listRecentDecidedProposals).mockResolvedValue([row({ kind: 'memory', decidedAt: new Date('2026-09-02T02:30:00Z'), payload: { content: 'Spät' } })])
+    expect(await buildProposalDecisionsBlock('proj-1', 'org-1')).toContain('[accepted | note | 2026-09-01 22:30] "Spät"')
   })
 
   it('describes a profile change from the patch that was applied, not from a preview the payload also carries', async () => {
@@ -272,7 +313,6 @@ describe('buildProposalDecisionsBlock with server proposals', () => {
     expect(block).not.toContain('Harmlos')
     expect(block).toContain('→ 7')
     expect(block).toContain('→ —')
-    // At most three changes ride on a line; a path outside the profile is not one of them.
     expect(block).not.toContain('passwd')
     expect(block.match(/;/g)).toHaveLength(2)
   })
@@ -315,7 +355,6 @@ describe('buildProposalDecisionsBlock with server proposals', () => {
       }),
     ])
     const block = await buildProposalDecisionsBlock('proj-1', 'org-1')
-    // The row's verdict wins; the browser's entry for the same card is dropped.
     expect(block?.match(/Atrium/g)).toHaveLength(2)
     expect(block?.split('\n').filter((line) => line.includes('declined'))).toHaveLength(2)
     expect(block).not.toContain('accepted')
@@ -331,7 +370,7 @@ describe('buildProposalDecisionsBlock with server proposals', () => {
         },
       },
     ])
-    expect(await buildProposalDecisionsBlock('proj-1', 'org-1')).toContain('[accepted | note | 2026-09-01]')
+    expect(await buildProposalDecisionsBlock('proj-1', 'org-1')).toContain('[accepted | note | 2026-09-01 12:06]')
   })
 
   it('interleaves both sources newest first and keeps only the ten latest', async () => {
@@ -380,7 +419,6 @@ describe('buildProposalDecisionsBlock with server proposals', () => {
     expect(block).not.toContain('Honorarvereinbarung')
     expect(block).not.toContain('Gehaltsabrechnung')
     expect(block.match(/\[IBAN entfernt\]/g)?.length).toBeGreaterThanOrEqual(3)
-    // The long note is cut to one line's size, so it cannot push the later ones out.
     expect(block.split('\n').every((line) => line.length < 300)).toBe(true)
   })
 

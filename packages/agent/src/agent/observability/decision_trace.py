@@ -1,23 +1,3 @@
-"""One Langfuse generation per decision-model call (ADR-0064, ADR-0089).
-
-Jev's calls bypass LangChain and the agent runtime's LLM callbacks, so until this module they
-reached Langfuse not at all: the turn decision, the passage judge, the
-injection flag, the upload tags, the reference fit — every typed answer the
-agent acts on lived only in the opt-in technical panel and the cost ledger.
-A trace could not say why round 0 searched what it searched.
-
-Each call (or each ``decide_many`` batch) is now one ``decide.<slot>`` step,
-nested under whatever step is open, which ``trace_context.observation_type``
-renders as a *generation*. Its input names the questions and how many states
-were asked, never a state: a state carries the reader's words, and the
-technical record's rule — numbers, never the reader's text — holds here too.
-Its output is the answers as numbers, the served model, the latency and the
-provider's usage object, which ``UsageAttributeProcessor`` stamps as the
-generation's tokens and cost (:func:`decision_usage`).
-
-Fail-open like every observation: a failure here never reaches a decision.
-"""
-
 from __future__ import annotations
 
 import json
@@ -25,8 +5,8 @@ from collections.abc import Mapping
 from collections.abc import Sequence
 from typing import Any
 
-#: The step-name prefix every decision observation carries; ``trace_context`` keys its type off it.
 DECISION_SPAN_PREFIX = "decide."
+DECISION_TRACE_NAME = "decision"
 
 
 def decision_observation(
@@ -41,17 +21,14 @@ def decision_observation(
     cost_usd: float | None = None,
     decided: int | None = None,
     skipped: str | None = None,
+    detail: str | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """The observation's input and output. Pure, so the shape is pinned without the agent runtime.
-
-    ``answers`` holds one summary per decided state (``Decision.summary``), in
-    state order, capped by the caller. ``usage`` is written in OpenRouter's
-    own key names, the shape the usage processor already reads.
-    """
     body_in: dict[str, Any] = {"questions": list(questions), "states": states}
     body_out: dict[str, Any] = {"decided": states if decided is None else decided}
     if skipped:
         body_out["skipped"] = skipped
+    if detail:
+        body_out["detail"] = detail
     if answers:
         body_out["answers"] = [dict(answer) for answer in answers]
     if model:
@@ -70,25 +47,58 @@ def decision_observation(
     return body_in, body_out
 
 
-def emit_decision_span(slot: str, body_in: dict[str, Any], body_out: dict[str, Any]) -> None:
-    """Push the ``decide.<slot>`` step pair. Never raises.
+def turn_is_open() -> bool:
+    try:
+        from nat.plugin_api import ContextState
 
-    Emitted once the call returned. With its ``latency_ms`` the pair spans the
-    call itself, ending now, so the generation's latency in Langfuse is the
-    call's and not the 1 ms a point reads as (``emit_step_span``).
-    """
-    from agent.observability.retrieval_trace import emit_step_span
+        state = ContextState.get()
+        holder = getattr(state, "_event_stream", None)
+        stream = holder.get() if holder is not None else state.event_stream.get()
+    except Exception:  # noqa: BLE001 - no agent runtime, no turn
+        return False
+    if stream is None or getattr(stream, "_closed", False) or getattr(stream, "_disposed", False):
+        return False
+    return bool(getattr(stream, "_observers", None))
+
+
+def emit_decision_span(slot: str, body_in: dict[str, Any], body_out: dict[str, Any]) -> None:
     from agent.observability.turn_phases import now
 
+    name = f"{DECISION_SPAN_PREFIX}{slot}"
     latency_ms = body_out.get("latency_ms")
     ended = now()
     started = ended - latency_ms / 1000 if isinstance(latency_ms, int | float) and latency_ms >= 0 else None
-    emit_step_span(
-        f"{DECISION_SPAN_PREFIX}{slot}",
+    if turn_is_open():
+        from agent.observability.retrieval_trace import emit_step_span
+
+        emit_step_span(name, body_in, body_out, started_at=started, ended_at=ended if started is not None else None)
+        return
+    from agent.observability import direct_trace
+
+    direct_trace.record_generation(
+        name,
         body_in,
         body_out,
+        feature=DECISION_TRACE_NAME,
+        attributes=_usage_attributes(body_out),
+        metadata={"slot": slot},
         started_at=started,
         ended_at=ended if started is not None else None,
+    )
+
+
+def _usage_attributes(body_out: Mapping[str, Any]) -> dict[str, Any]:
+    from agent.observability.usage_details import usage_observation_attributes
+
+    decided = _usage_of(body_out)
+    if decided is None:
+        return {}
+    return usage_observation_attributes(
+        prompt_tokens=decided["prompt_tokens"],
+        completion_tokens=decided["completion_tokens"],
+        total_tokens=decided["total_tokens"],
+        cost_usd=decided["cost_usd"],
+        model=decided["model"],
     )
 
 
@@ -97,11 +107,6 @@ def is_decision_span(name: str | None) -> bool:
 
 
 def decision_usage(attributes: Mapping[str, Any]) -> dict[str, Any] | None:
-    """A decision span's tokens, cost and model, read off its output, or None.
-
-    The output is the JSON :func:`decision_observation` wrote, under the agent
-    runtime's ``output.value`` (whatever prefix the exporter puts before it). Pure.
-    """
     raw = next((value for key, value in attributes.items() if key.endswith("output.value")), None)
     if not isinstance(raw, str):
         return None
@@ -109,7 +114,11 @@ def decision_usage(attributes: Mapping[str, Any]) -> dict[str, Any] | None:
         body = json.loads(raw)
     except ValueError:
         return None
-    usage = body.get("usage") if isinstance(body, Mapping) else None
+    return _usage_of(body) if isinstance(body, Mapping) else None
+
+
+def _usage_of(body: Mapping[str, Any]) -> dict[str, Any] | None:
+    usage = body.get("usage")
     if not isinstance(usage, Mapping):
         return None
     cost = usage.get("cost")

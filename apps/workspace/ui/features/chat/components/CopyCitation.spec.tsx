@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
-import { CopyCitationsMenu, CopySourceCitationButton } from './CopyCitation'
+import { CopySourceCitationButton } from './CopyCitation'
 import { buildCitationModel, type CitationRef } from '../lib/citations'
 
 vi.mock('../store', () => ({
@@ -20,7 +20,7 @@ const [document] = buildCitationModel({
       title: 'OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023',
       fileName: 'oib-rl_2_ausgabe_mai_2023.pdf',
       citationKey: 'oib-rl_2_ausgabe_mai_2023.pdf, p.18',
-      collection: 'oib_knowledge',
+      collection: 'base_corpus',
       kind: 'building_law',
       lane: 'building_law_oib',
       origin: 'kb',
@@ -59,50 +59,5 @@ describe('citation copy', () => {
     expect(copied).toContain('OIB-Richtlinie 2 – Brandschutz')
     expect(copied).toContain('S. 18')
     expect(copied).toContain('Österreichisches Institut für Bautechnik')
-  })
-
-  test('a copy is announced, and its receipt does not change the control', async () => {
-    const user = userEvent.setup()
-    render(<CopySourceCitationButton citation={citation} />)
-    installClipboard()
-    const button = screen.getByRole('button', { name: /copy citation for/i })
-
-    expect(screen.getByRole('status')).toHaveTextContent('')
-    await user.click(button)
-
-    // Heard: the visible „Copied" is inside a button named by its aria-label.
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Copied'))
-    // Both labels stay mounted in one cell, so the button is as wide in its
-    // receipt as at rest; only which one is visible changes.
-    expect(button).toHaveTextContent('Copy citation')
-    expect(button).toHaveTextContent('Copied')
-  })
-
-  test('the block menu offers the interchange formats external tools read', async () => {
-    const user = userEvent.setup()
-    render(<CopyCitationsMenu citations={[citation]} />)
-
-    await user.click(screen.getByRole('button', { name: /cite/i }))
-
-    expect(await screen.findByText('BibTeX (.bib)')).toBeInTheDocument()
-    expect(screen.getByText('EndNote/Zotero (.ris)')).toBeInTheDocument()
-    expect(screen.getByText('CSL-JSON')).toBeInTheDocument()
-  })
-
-  test('picking BibTeX copies what the BFF rendered', async () => {
-    const user = userEvent.setup()
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ text: '@standard{oib, …}' }) })
-    )
-    render(<CopyCitationsMenu citations={[citation]} />)
-    installClipboard()
-
-    await user.click(screen.getByRole('button', { name: /cite/i }))
-    await user.click(await screen.findByText('BibTeX (.bib)'))
-
-    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
-    expect(writeText.mock.calls[0][0]).toBe('@standard{oib, …}')
-    vi.unstubAllGlobals()
   })
 })

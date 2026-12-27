@@ -1,0 +1,10 @@
+---
+# area: building-law
+# date: 2026-12-17
+fixes:
+  - >
+    When you ask a building-law question in your own words, the requirement of
+    the OIB edition that binds at your project's site now comes first, ahead of
+    the Erläuterungen and the other edition. A requirement that other editions
+    and notes used to crowd out of the results, such as the escape-route length
+    of OIB-RL 2, is now found among them.

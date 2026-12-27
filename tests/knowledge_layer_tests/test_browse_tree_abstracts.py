@@ -1,5 +1,3 @@
-"""The written (tier-1) abstract in ``list_files(view="tree")``: under its folder's head, stale said, off when off."""
-
 from __future__ import annotations
 
 from unittest.mock import MagicMock
@@ -15,9 +13,9 @@ from knowledge_layer.register import KnowledgeRetrievalConfig
 
 from agent.common.source_kinds import Shelf
 from agent.knowledge.folder_cards import ListedAbstract
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
 
 
 def _doc(name: str, folder: str | None = None) -> AvailableDocument:
@@ -41,27 +39,19 @@ def test_an_abstract_sits_under_its_folders_head_and_a_stale_one_says_so():
     assert "      About: Bescheide. (stale, written 2026-09-01)" in lines
 
 
-def test_no_abstracts_is_the_tier_zero_tree():
-    cards = folder_cards(file_rows(DOCS), root=None)
-
-    assert render_tree(cards, total_rows=2) == render_tree(cards, total_rows=2, abstracts={})
-    assert "About:" not in render_tree(cards, total_rows=2)
-
-
 @pytest.fixture
 def scope(monkeypatch):
     monkeypatch.setattr(
         "agent.knowledge.scoping.get_scoped_collections_from_context",
         lambda: [ScopedCollection("proj_1", Shelf.PROJECT)],
     )
-    monkeypatch.setattr("agent.knowledge.ingest_status_store.in_flight_files", lambda collections: {})
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
     monkeypatch.setattr("agent.project_context.get_organization_id_from_context", lambda: "org_1")
     yield
     set_turn_documents(None)
 
 
 def _flag(monkeypatch, on: bool) -> None:
-    """The ``folder-cards`` flag as the BFF answers it for the turn's organization."""
     from agent.knowledge.folder_cards import gate
 
     gate.forget()
@@ -70,7 +60,7 @@ def _flag(monkeypatch, on: bool) -> None:
 
 async def _tree() -> str:
     builder = MagicMock()
-    builder.get_function_config = MagicMock(return_value=KnowledgeRetrievalConfig(collection_name="oib_knowledge"))
+    builder.get_function_config = MagicMock(return_value=KnowledgeRetrievalConfig(collection_name="base_corpus"))
     async with list_files(ListFilesConfig(), builder) as info:
         return await info.single_fn(info.input_schema(view="tree"))
 

@@ -1,15 +1,5 @@
-/**
- * Golden cases as platform records, and the runs that score them (migration
- * 0228, ADR-0165 amendment): a case's body, one run of a country's cases, and
- * one case of a run with its verdict.
- *
- * All three are platform-private. The body is append-only like every revision
- * body; the SQL holds the invariants (a case is asked before it is settled, a
- * settled case has a verdict or a failure, one case per conversation).
- */
-
 import { bigint, boolean, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import type { GoldenCaseContext, GoldenCaseExpected, GoldenCaseMustNot, GoldenCaseResult } from '@/lib/base-knowledge/wire/golden-case'
+import type { GoldenCaseContext, GoldenCaseExpected, GoldenCaseMustNot, GoldenCaseResult, GoldenFollowUp, GoldenTurnResult } from '@/lib/base-knowledge/wire/golden-case'
 
 export const knowledgeGoldenCaseRevisions = pgTable('knowledge_golden_case_revisions', {
   revisionId: uuid('revision_id').primaryKey(),
@@ -20,6 +10,7 @@ export const knowledgeGoldenCaseRevisions = pgTable('knowledge_golden_case_revis
   context: jsonb('context').$type<GoldenCaseContext>().notNull(),
   expected: jsonb('expected').$type<GoldenCaseExpected>().notNull(),
   mustNot: jsonb('must_not').$type<GoldenCaseMustNot[]>().notNull(),
+  followUps: jsonb('follow_ups').$type<GoldenFollowUp[]>().notNull().default([]),
   tags: text('tags').array().notNull(),
 })
 
@@ -48,6 +39,7 @@ export const knowledgeGoldenRunCases = pgTable(
     passed: boolean('passed'),
     result: jsonb('result').$type<GoldenCaseResult>(),
     failure: text('failure'),
+    turns: jsonb('turns').$type<GoldenTurnResult[]>().notNull().default([]),
   },
   (table) => [primaryKey({ columns: [table.runId, table.recordId] })],
 )

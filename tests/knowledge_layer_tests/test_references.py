@@ -1,10 +1,7 @@
-"""References (Verweise) read at ingest: norms, laws, plans and named documents, with no model."""
-
 from __future__ import annotations
 
 import pytest
 from knowledge_layer.references import MAX_REFERENCES
-from knowledge_layer.references import drop_own_type
 from knowledge_layer.references import extract_references
 from knowledge_layer.references import norm_key
 from knowledge_layer.references import plan_key
@@ -97,8 +94,6 @@ class TestDocuments:
     def test_a_document_pointing_at_its_own_kind_is_dropped(self):
         text = "im vorliegenden Brandschutzkonzept, lt. Statik"
         assert [k for _, k, _ in _refs(text, own_document_type="fire_safety_concept")] == ["structural_analysis"]
-        records = extract_references([(text, 1)])
-        assert [r["key"] for r in drop_own_type(records, "fire_safety_concept")] == ["structural_analysis"]
 
 
 class TestMerging:

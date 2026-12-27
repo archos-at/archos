@@ -1,23 +1,13 @@
 'use client'
 
-/**
- * One microphone button's lifecycle: check support, record up to 45 seconds,
- * send, hand the text back. The composer only ever sees `onTranscript` with
- * text to insert, or `onError` with a message key; it never sees audio.
- *
- * Silence is decided here, before anything is sent: a recording shorter than
- * {@link MIN_RECORDING_MS}, or whose loudest moment stayed under
- * {@link SILENCE_RMS}, inserts nothing and costs nothing. Transcription models
- * invent text over silence (subtitle credits, "Thank you."), so not sending it
- * is the reliable half; the backend drops the known phrases as the other.
- */
-
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMachine } from '@xstate/react'
 import { fromCallback, fromPromise } from 'xstate'
 import { DICTATION_AUDIO_BITS_PER_SECOND } from '@/lib/dictation/contract'
 import { requestDictation, type DictationOutcome } from '../lib/client'
+import { isPartBoundary, isQuiet, startDictationParts, type DictationParts } from '../lib/dictation-parts'
 import {
+  SILENCE_RMS,
   dictationMachine,
   dictationStateOf,
   type CaptureCommand,
@@ -28,39 +18,21 @@ import {
 } from '../lib/dictation-machine'
 import { detectRecordingSupport, isMicrophoneDenied, type RecordingSupport } from '../lib/recording-support'
 
-export {
-  MIN_RECORDING_MS,
-  SILENCE_RMS,
-  WAVE_BARS,
-  heldSpeech,
-  waveHeight,
-  type DictationErrorKey,
-  type DictationState,
-} from '../lib/dictation-machine'
+export type { DictationErrorKey, DictationState } from '../lib/dictation-machine'
 
-/**
- * How often the recorder hands over what it has. Without it the only chunk
- * comes with the stop, so a recorder whose stop never reports left nothing to
- * send; with it a forced finish holds all but the last second. The chunks are
- * one stream cut at arbitrary points, and only their concatenation, in order,
- * is a file: they are never sent singly.
- *
- * Only for WebM, where the sliced file was measured to decode whole (Chromium,
- * November 2026). Safari records MP4 and nobody has sent its slices through
- * the transcription yet, so there the recorder runs as it always did.
- */
 const RECORDER_TIMESLICE_MS = 1_000
 const sliced = (mimeType: string): boolean => mimeType.startsWith('audio/webm')
 
-/** How often the level is read: the silence gate's sample rate and the waveform's frame rate. */
 const LEVEL_SAMPLE_MS = 60
 
 export interface UseDictationOptions {
-  /** The UI language, sent as a wording hint. Never fixes the transcription language. */
   locale: string
   onTranscript: (text: string) => void
   onError: (key: DictationErrorKey) => void
+  readContext?: () => string
 }
+
+type PartClosed = (audio: Blob, durationMs: number, heardSpeech: boolean) => void
 
 interface LevelMeter {
   context: AudioContext
@@ -73,14 +45,15 @@ interface RecordingSession {
   meter: LevelMeter | null
   chunks: Blob[]
   startedAt: number
+  partStartedAt: number
+  partPeak: number
+  quietSince: number | null
   ticker: ReturnType<typeof setInterval> | null
-  /** Set when the machine left the capture, or the button unmounted: nothing is reported after it. */
   cancelled: boolean
 }
 
 type AudioContextConstructor = new () => AudioContext
 
-/** Created inside the click, before any await: Safari starts a context made later suspended. */
 function createAudioContext(): AudioContext | null {
   const scope = window as unknown as { AudioContext?: AudioContextConstructor; webkitAudioContext?: AudioContextConstructor }
   const Context = scope.AudioContext ?? scope.webkitAudioContext
@@ -114,7 +87,6 @@ function attachMeter(context: AudioContext | null, stream: MediaStream): LevelMe
   }
 }
 
-/** Lets go of whatever the session still holds. Safe to call again: a stream that arrives late is released by a second call. */
 function release(session: RecordingSession): void {
   if (session.ticker) clearInterval(session.ticker)
   session.ticker = null
@@ -138,14 +110,10 @@ async function checkSupport(): Promise<RecordingSupport> {
   return denied ? { available: false, reason: 'denied' } : support
 }
 
-/**
- * The microphone for one recording: opens it, records, samples the level, and
- * reports each step to the machine. The machine stops it by leaving the state
- * that invoked it, which is also what an unmount does.
- */
 function captureMicrophone(
   mimeType: string,
   sendBack: (event: CaptureEvent) => void,
+  onPartClosed: PartClosed,
 ): { stop: () => void; finish: () => void; cancel: () => void } {
   const session: RecordingSession = {
     stream: null,
@@ -153,10 +121,12 @@ function captureMicrophone(
     meter: null,
     chunks: [],
     startedAt: Date.now(),
+    partStartedAt: Date.now(),
+    partPeak: 0,
+    quietSince: null,
     ticker: null,
     cancelled: false,
   }
-  // Runs inside the click that started the machine's `capturing` state, before any await.
   const context = createAudioContext()
 
   const finish = () => {
@@ -168,22 +138,52 @@ function captureMicrophone(
     sendBack({ type: 'recording.finished', audio, durationMs, meterTrusted })
   }
 
-  const record = (stream: MediaStream) => {
+  const startPart = (stream: MediaStream) => {
     const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: DICTATION_AUDIO_BITS_PER_SECOND })
-    session.recorder = recorder
+    const chunks: Blob[] = []
     recorder.ondataavailable = (event) => {
-      if (event.data.size > 0) session.chunks.push(event.data)
+      if (event.data.size > 0) chunks.push(event.data)
     }
     recorder.onstop = finish
     if (sliced(mimeType)) recorder.start(RECORDER_TIMESLICE_MS)
     else recorder.start()
+    session.recorder = recorder
+    session.chunks = chunks
+    session.partStartedAt = Date.now()
+    session.partPeak = 0
+    session.quietSince = null
+  }
+
+  const closePart = (stream: MediaStream) => {
+    const recorder = session.recorder
+    if (!recorder) return
+    const chunks = session.chunks
+    const durationMs = Date.now() - session.partStartedAt
+    const heard = session.meter?.context.state !== 'running' || session.partPeak >= SILENCE_RMS
+    recorder.onstop = () => onPartClosed(new Blob(chunks, { type: recorder.mimeType || mimeType }), durationMs, heard)
+    startPart(stream)
+    recorder.stop()
+  }
+
+  const sample = (stream: MediaStream) => {
+    const now = Date.now()
+    const level = session.meter?.read() ?? 0
+    session.partPeak = Math.max(session.partPeak, level)
+    if (!isQuiet(level, session.partPeak, SILENCE_RMS)) session.quietSince = null
+    else session.quietSince ??= now
+    sendBack({ type: 'level.sampled', level, elapsedSeconds: Math.floor((now - session.startedAt) / 1000) })
+    const boundary = isPartBoundary({
+      partMs: now - session.partStartedAt,
+      quietMs: session.quietSince === null ? 0 : now - session.quietSince,
+      meterTrusted: session.meter?.context.state === 'running',
+    })
+    if (boundary) closePart(stream)
+  }
+
+  const record = (stream: MediaStream) => {
+    startPart(stream)
     session.startedAt = Date.now()
-    session.ticker = setInterval(() => {
-      const level = session.meter?.read() ?? 0
-      const elapsedSeconds = Math.floor((Date.now() - session.startedAt) / 1000)
-      // Only this button re-renders: the state lives in its machine, not in the composer.
-      sendBack({ type: 'level.sampled', level, elapsedSeconds })
-    }, LEVEL_SAMPLE_MS)
+    session.ticker = setInterval(() => sample(stream), LEVEL_SAMPLE_MS)
     sendBack({ type: 'microphone.opened' })
   }
 
@@ -192,7 +192,6 @@ function captureMicrophone(
       session.stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
       })
-      // Given up on while the prompt was open: `cancel` closed the context, and the stream goes straight back.
       if (session.cancelled) return release(session)
       session.meter = attachMeter(context, session.stream)
       if (!session.meter) void context?.close().catch(() => {})
@@ -201,8 +200,6 @@ function captureMicrophone(
       const meterAttached = session.meter !== null
       release(session)
       if (!meterAttached) void context?.close().catch(() => {})
-      // A refusal that lands after the person gave up, or left, is said to nobody: the
-      // composer it would reach is gone or has moved on, and the next press learns it afresh.
       if (!session.cancelled) sendBack({ type: 'microphone.failed', key: startErrorKey(error) })
     }
   }
@@ -213,48 +210,70 @@ function captureMicrophone(
       const recorder = session.recorder
       if (recorder && recorder.state !== 'inactive') recorder.stop()
     },
-    // For a recorder that never fired `onstop`: report what arrived, as `onstop` would have.
     finish,
     cancel: () => {
       session.cancelled = true
-      // Until a stream arrives the context belongs to no meter, and a microphone that never answers would keep it open.
       if (!session.meter) void context?.close().catch(() => {})
       release(session)
     },
   }
 }
 
-export function useDictation({ locale, onTranscript, onError }: UseDictationOptions) {
-  const callbacks = useRef({ locale, onTranscript, onError })
+export function useDictation({ locale, onTranscript, onError, readContext }: UseDictationOptions) {
+  const callbacks = useRef({ locale, onTranscript, onError, readContext })
   useEffect(() => {
-    callbacks.current = { locale, onTranscript, onError }
-  }, [locale, onTranscript, onError])
+    callbacks.current = { locale, onTranscript, onError, readContext }
+  }, [locale, onTranscript, onError, readContext])
+  const parts = useRef<DictationParts | null>(null)
 
-  // Provided once: the actor keeps the machine it was created with, and each implementation reads the latest callbacks.
   const [machine] = useState(() =>
     dictationMachine.provide({
       actors: {
         checkSupport: fromPromise<RecordingSupport>(checkSupport),
         capture: fromCallback<CaptureCommand, CaptureInput>(({ input, sendBack, receive }) => {
-          const capture = captureMicrophone(input.mimeType, sendBack)
+          parts.current?.abort()
+          const current = startDictationParts(
+            (part, signal) =>
+              requestDictation({ ...part, format: input.format, locale: callbacks.current.locale }, signal),
+            () => callbacks.current.readContext?.() ?? '',
+          )
+          parts.current = current
+          const capture = captureMicrophone(input.mimeType, sendBack, current.add)
           receive((command) => (command.type === 'stop' ? capture.stop() : capture.finish()))
           return capture.cancel
         }),
-        transcribe: fromPromise<DictationOutcome, TranscriptionInput>(({ input, signal }) =>
-          requestDictation({ ...input, locale: callbacks.current.locale }, signal),
-        ),
+        transcribe: fromPromise<DictationOutcome, TranscriptionInput>(({ input, signal }) => {
+          const current = parts.current
+          if (!current) return Promise.resolve({ ok: false, reason: 'failed' })
+          return current.finish(input.audio, input.durationMs, signal)
+        }),
       },
       actions: {
         notifyTranscript: (_, { text }) => callbacks.current.onTranscript(text),
         notifyError: (_, { key }) => callbacks.current.onError(key),
+        discardParts: () => {
+          parts.current?.abort()
+          parts.current = null
+        },
       },
     }),
   )
-  // Starts on mount and stops on unmount, which cancels the capture and aborts a request in flight.
   const [snapshot, send] = useMachine(machine)
 
   const state = useMemo(() => dictationStateOf(snapshot), [snapshot])
   const toggle = useCallback(() => send({ type: 'toggle' }), [send])
+  const release = useCallback((heldMs: number) => send({ type: 'release', heldMs }), [send])
+  const cancel = useCallback(() => send({ type: 'cancel' }), [send])
 
-  return { state, toggle }
+  const listening = state.phase === 'starting' || state.phase === 'recording'
+  useEffect(() => {
+    if (!listening) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.isComposing) cancel()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [listening, cancel])
+
+  return { state, toggle, release, cancel }
 }

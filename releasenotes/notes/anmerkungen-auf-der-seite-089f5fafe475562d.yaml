@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-10
+improvements:
+  - >
+    Annotations and measuring happen on the document itself: press a pin to read its thread beside it, and „Anmerkung“ or „Messen“ under the page takes the tool in hand without a second screen.
+  - >
+    A link to an annotation, from Offene Punkte, the Postfach or a colleague, opens the document at that annotation; the Protokoll and the annotations of earlier Fassungen are under „Details“.

@@ -1,0 +1,7 @@
+# area: agents
+# date: 2026-12-25
+fixes:
+  - >
+    A connected assistant that asks for something the wrong way is told which call
+    does it, and never pointed at one that deletes. A recheck with nothing to look
+    for says so.

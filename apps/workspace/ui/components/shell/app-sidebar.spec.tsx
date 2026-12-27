@@ -1,22 +1,20 @@
 import { forwardRef, type AnchorHTMLAttributes, type ReactNode } from 'react'
-import { render, screen, within } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
+import { SIDEBAR_PEEK_CLOSE_MS } from '@/components/ui/sidebar-peek'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, afterEach } from 'vitest'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useShellOverlays } from './shell-overlays'
-import { I18nProvider } from '@/i18n'
-import { AppSidebar, railActivePillId } from './app-sidebar'
-import { RailChatsSource, type RailChats } from './rail-chats'
-import { BRAND_INSET_RAIL, BRAND_ROW } from './brand-slot'
-import { PRODUCT_NAME } from '@/lib/brand'
+import { PhoneProjectProvider } from './phone-floating-bar'
+import { AppSidebar } from './app-sidebar'
+import { useRailSide } from './rail-side'
+import { recordRecentProject } from './recent-projects'
+import { RECENT_CHATS_COLLAPSED_STORAGE_KEY, RailChatsSource, type RailChats } from './rail-chats'
 
-// Isolate the nav-filtering logic from routing and the shell's sibling widgets.
-// The pathname is mutable because the rail now reads its own scope from it —
-// project scope inside `/app/projects/<id>/…`, org scope everywhere above.
 let pathname = '/app/projects/p1/chat'
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname,
-  useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
 }))
 
 vi.mock('next/link', () => ({
@@ -32,21 +30,26 @@ vi.mock('next/link', () => ({
   }),
 }))
 
-vi.mock('@/hooks/use-last-project-section', () => ({
-  useRecordProjectSection: () => {},
-  pruneProjectSections: () => {},
-}))
 
-vi.mock('./project-switcher', () => ({ ProjectSwitcher: () => <div /> }))
+vi.mock('./project-switcher', async () => {
+  const { useState } = await import('react')
+  return {
+    ProjectSwitcher: () => {
+      const [open, setOpen] = useState(false)
+      return <button type="button" data-testid="selector" data-state={open ? 'open' : 'closed'} onClick={() => setOpen(!open)} />
+    },
+  }
+})
 vi.mock('./connection-band', () => ({
   ConnectionBand: ({ appearance = 'band' }: { appearance?: string }) => (
     <div data-testid="connection-band" data-appearance={appearance} />
   ),
 }))
-vi.mock('./sidebar-user-menu', () => ({ SidebarUserMenu: () => <div /> }))
+vi.mock('./sidebar-user-menu', () => ({
+  SidebarUserMenu: () => <div data-testid="user-menu" />,
+}))
 vi.mock('@/components/brand/logo', () => ({ Logo: () => <div /> }))
 
-// Only the hook is stood in for: the module's named queries stay real.
 vi.mock('@/hooks/use-is-mobile', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/use-is-mobile')>()),
   useIsMobile: vi.fn(() => false),
@@ -56,86 +59,64 @@ const baseProps = {
   projectId: 'p1',
   projects: [{ id: 'p1', name: 'Project One' }],
   authRequired: false,
-  // Explicit, and `true`, because these tests are about the nav a real user sees.
-  // This prop used to default to `false` and this fixture omitted it, so every
-  // test below silently asserted the rail with the Inbox entry HIDDEN — the state
-  // no signed-in member of an org is in.
   canAccessInbox: true,
 }
 
 afterEach(() => {
   pathname = '/app/projects/p1/chat'
-  // The primitive persists collapse in localStorage, so a test that collapses
-  // the rail used to hand the icon rail to every test that ran after it.
   window.localStorage.removeItem('sidebar.collapsed')
   vi.mocked(useIsMobile).mockReturnValue(false)
-  useShellOverlays.setState({ paletteOpen: false })
+  useShellOverlays.setState({ paletteOpen: false, menuOpen: false })
+  act(() => useRailSide.getState().settle())
 })
 
-describe('the Inbox entry follows canAccessInbox, in both directions', () => {
-  // Both states, because the prop was optional and defaulting to `false` meant
-  // the disabled state was the only one this file ever covered.
-  test('shows the entry when the reader may reach the inbox', () => {
-    render(<AppSidebar {...baseProps} canAccessInbox />)
-    expect(screen.getAllByText('Inbox').length).toBeGreaterThan(0)
-  })
-
-  test('hides it when they may not', () => {
+describe('the inbox is a row of the rail, for a reader who may reach it', () => {
+  test('is absent when the reader cannot reach the inbox', () => {
     render(<AppSidebar {...baseProps} canAccessInbox={false} />)
     expect(screen.queryByText('Inbox')).not.toBeInTheDocument()
   })
+
+  test('opens a glance beside the row, and on the phone the page itself', async () => {
+    const { unmount } = render(<AppSidebar {...baseProps} />)
+    expect(screen.getByRole('link', { name: 'Inbox' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('link', { name: 'Inbox' })).toHaveAttribute('href', '/app/inbox')
+    unmount()
+
+    vi.mocked(useIsMobile).mockReturnValue(true)
+    render(<AppSidebar {...baseProps} />)
+    await userEvent.setup().click(screen.getByTestId('phone-menu-button'))
+    const drawer = await screen.findByRole('dialog', { name: 'Menu' })
+    expect(within(drawer).getByRole('link', { name: 'Inbox' })).not.toHaveAttribute('aria-expanded')
+  })
 })
 
-// Ticket #38, topic 7: the wordmark jumped 6px left and 5px down going from the
-// overview into a project. The rail's head uses the org header's row and inset.
-describe('AppSidebar - the wordmark stands where the org header puts it', () => {
-  test('in the shared 56px brand row, 12px inside the head\'s own 12px', () => {
-    render(<AppSidebar {...baseProps} />)
-    const row = screen.getByRole('link', { name: `${PRODUCT_NAME} — all projects` }).parentElement
-    for (const token of [...BRAND_ROW.split(' '), ...BRAND_INSET_RAIL.split(' ')]) {
-      expect(row?.className.split(' ')).toContain(token)
-    }
-    // The head adds no top padding of its own beyond the device inset, so the
-    // row's centre is 28px down, as in the org header's band.
-    const head = row?.closest('[data-sidebar="header"]')
-    expect(head?.className).toContain('px-3')
-    expect(head?.className).toContain('pt-[env(safe-area-inset-top)]')
+describe('one row is lit: the place the person is at', () => {
+  test.each([
+    ['/app/projects/p1/files', 'Documents'],
+    ['/app/projects/p1/setup', 'Project settings'],
+    ['/app/inbox', 'Inbox'],
+    ['/app/office-shelf', 'Office library'],
+  ])('at %s it is %s', (at, name) => {
+    pathname = at
+    const { container } = render(<AppSidebar {...baseProps} canAccessOfficeShelf />)
+    const pills = Array.from(container.querySelectorAll('[data-slot="rail-active-pill"]'))
+    expect(pills.map((pill) => pill.closest('a'))).toEqual([screen.getByRole('link', { name })])
+  })
+
+  test('a press lights its row before the page has come', () => {
+    pathname = '/app/projects/p1/files'
+    const { container } = render(<AppSidebar {...baseProps} canAccessOfficeShelf />)
+    act(() => useRailSide.getState().begin({ mode: 'project', projectId: 'p1', path: '/app/office-shelf' }))
+    const pills = Array.from(container.querySelectorAll('[data-slot="rail-active-pill"]'))
+    expect(pills.map((pill) => pill.closest('a'))).toEqual([screen.getByRole('link', { name: 'Office library' })])
   })
 })
 
 describe('AppSidebar - click-dummy IA (FB-9/FB-10)', () => {
-  test('renders the core nav set: Chat, Files', () => {
-    render(<AppSidebar {...baseProps} />)
-    expect(screen.getAllByText('Chat').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Files').length).toBeGreaterThan(0)
-  })
-
-  test('Members, Research, Knowledge and History no longer appear in the nav', () => {
-    render(<AppSidebar {...baseProps} canAccessOfficeShelf />)
-    // "Overview" is back, but as the label of the pinned project hub (the
-    // settings segment), not the old top-level Overview route: see the next test.
-    expect(screen.queryByText('Members')).not.toBeInTheDocument()
-    expect(screen.queryByText('Research')).not.toBeInTheDocument()
-    expect(screen.queryByText('Knowledge')).not.toBeInTheDocument()
-    // History left the rail — the chat toolbar's history sheet is the record.
-    expect(screen.queryByText('History')).not.toBeInTheDocument()
-  })
-
-  test('renders the pinned Overview entry linking to the project hub', () => {
-    render(<AppSidebar {...baseProps} />)
-    const links = screen.getAllByText('Overview').map((el) => el.closest('a'))
-    expect(links.length).toBeGreaterThan(0)
-    for (const link of links) {
-      expect(link).toHaveAttribute('href', '/app/projects/p1/settings')
-    }
-  })
-
   test('Chat links to a FRESH chat (?new=1), not the last thread', () => {
     render(<AppSidebar {...baseProps} />)
-    // Filter to actual nav links — on the chat route the mobile top bar also
-    // renders "Chat" as a plain active-section label (not an anchor).
     const links = screen
-      .getAllByText('Chat')
+      .getAllByText('New chat')
       .map((el) => el.closest('a'))
       .filter((link): link is HTMLAnchorElement => link !== null)
     expect(links.length).toBeGreaterThan(0)
@@ -143,300 +124,227 @@ describe('AppSidebar - click-dummy IA (FB-9/FB-10)', () => {
       expect(link).toHaveAttribute('href', '/app/projects/p1/chat?new=1')
     }
   })
-
 })
 
 describe('AppSidebar - Automation nav item', () => {
   test('hides the Automation nav item by default (feature-flagged, default off)', () => {
     render(<AppSidebar {...baseProps} />)
     expect(screen.queryByText('Automation')).not.toBeInTheDocument()
-    // Sibling items remain.
-    expect(screen.getAllByText('Chat').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Files').length).toBeGreaterThan(0)
-  })
-
-  test('shows the Automation nav item when showSkills is true, linking to the merged section', () => {
-    render(<AppSidebar {...baseProps} showSkills />)
-    const links = screen
-      .getAllByText('Automation')
-      .map((el) => el.closest('a'))
-      .filter((link): link is HTMLAnchorElement => link !== null)
-    expect(links.length).toBeGreaterThan(0)
-    for (const link of links) {
-      expect(link).toHaveAttribute('href', '/app/projects/p1/automation')
-    }
+    expect(screen.getAllByText('New chat').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Documents').length).toBeGreaterThan(0)
   })
 })
 
 describe('AppSidebar - office shelf nav item (ADR-0024)', () => {
-  test('shows office shelf when canAccessOfficeShelf is true, linking to the org office shelf', () => {
-    render(<AppSidebar {...baseProps} canAccessOfficeShelf />)
-    const links = screen.getAllByText('Office filing').map((el) => el.closest('a'))
-    expect(links.length).toBeGreaterThan(0)
-    for (const link of links) {
-      expect(link).toHaveAttribute('href', '/app/office-shelf')
-    }
-  })
-
   test('hides office shelf by default (org feature flag off)', () => {
     render(<AppSidebar {...baseProps} />)
-    expect(screen.queryByText('Office filing')).not.toBeInTheDocument()
+    expect(screen.queryByText('Office library')).not.toBeInTheDocument()
   })
 
-  test('orders Chat first and Inbox last in the section nav', () => {
-    const { container } = render(<AppSidebar {...baseProps} canAccessOfficeShelf />)
-    // Scope to the rail's own <nav> elements so the wordmark / Settings footer
-    // stay out. Archiv and Inbox are the bottom-pinned org group — a second,
-    // sibling <nav> outside `[data-sidebar="content"]` — so this reads every
-    // `nav` under the sidebar root rather than just the scrollable one.
-    const navs = container.querySelectorAll('[data-sidebar="sidebar"] nav')
-    expect(navs.length).toBeGreaterThan(0)
-    const labels = Array.from(navs)
-      .flatMap((nav) => Array.from(nav.querySelectorAll('a span[data-slot="rail-nav-label"]')))
-      .map((el) => el.textContent)
-    // Chat · Files · Automation* · Overview, then Archiv* · Suche · Inbox*,
-    // per `project-sections.ts`. Automation is absent here because `showSkills`
-    // is off.
-    expect(labels).toEqual(['Chat', 'Files', 'Overview', 'Office filing', 'Search', 'Inbox'])
+  test('keeps Office library lit on its standards tab, which has no doorway of its own', () => {
+    pathname = '/app/base-knowledge'
+    render(<AppSidebar {...baseProps} canAccessOfficeShelf canAccessOfficeStandards />)
+    expect(screen.queryByText('Office standards')).not.toBeInTheDocument()
+    const shelf = screen.getAllByRole('link', { name: /Office library/ })[0]
+    expect(shelf).toHaveAttribute('data-active', 'true')
   })
-})
 
-// The Übersicht (the project hub) stood at the foot under „Organisation“,
-// where proximity read it as the organisation's. It is the project's.
-describe('AppSidebar - the project hub stands with the project', () => {
-  test('Overview is in the project sections, not among the organisation doorways', () => {
+  test('lists no office standards without the office-standards entitlement, the Archiv still there', () => {
     render(<AppSidebar {...baseProps} canAccessOfficeShelf />)
-    expect(within(screen.getByLabelText('Project sections')).getByText('Overview')).toBeInTheDocument()
-    expect(within(screen.getByRole('navigation', { name: 'Organization' })).queryByText('Overview')).toBeNull()
+    expect(screen.queryByText('Office standards')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Office library').length).toBeGreaterThan(0)
   })
 })
 
 describe('AppSidebar - collapsed icon rail', () => {
   test('keeps nav labels in the a11y tree but does not paint them', async () => {
     const user = userEvent.setup()
-    render(<AppSidebar {...baseProps} />)
+    render(<AppSidebar {...baseProps} canAccessOfficeShelf />)
 
     const sections = screen.getByLabelText('Project sections')
     const org = screen.getByRole('navigation', { name: 'Organization' })
-    expect(within(sections).getByText('Chat')).toBeVisible()
-    // The project's sections carry no label: the switcher above them is their
-    // heading. The organisation's doorways carry theirs.
-    expect(sections.querySelector('[data-sidebar="group-label"]')).toBeNull()
-    expect(within(org).getByText('Organization')).toBeVisible()
+    expect(within(sections).getByText('New chat')).toBeVisible()
 
     await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
 
-    // Named for AT (sr-only), not painted in the 64px rail. Happy-dom treats
-    // sr-only as visible, so we assert the class rather than toBeVisible.
-    expect(within(sections).getByText('Chat')).toHaveClass('sr-only')
-    expect(within(sections).getByText('Files')).toHaveClass('sr-only')
-    expect(within(org).queryByText('Organization')).not.toBeInTheDocument()
+    await waitFor(() => expect(within(sections).getByText('New chat')).toHaveClass('sr-only'))
+    expect(within(sections).getByText('Documents')).toHaveClass('sr-only')
+    expect(within(org).getByText('Office library')).toHaveClass('sr-only')
   })
 })
 
-// The fold control jumped from the head (expanded) to the foot (icon rail) in
-// one round; the one control just used must stay where it was clicked.
-describe('AppSidebar - the fold control stays in the head', () => {
-  test('in both widths', async () => {
-    const user = userEvent.setup()
+describe('AppSidebar - the folded rail opens over the page under the pointer', () => {
+  const rail = (): HTMLElement => document.querySelector('[data-slot="sidebar-container"]')!
+  const group = (): HTMLElement => document.querySelector('[data-slot="sidebar"]')!
+  const fold = async (): Promise<void> => {
     render(<AppSidebar {...baseProps} />)
-    const head = (): Element => document.querySelector('[data-sidebar="header"]')!
-    expect(head()).toContainElement(screen.getByRole('button', { name: 'Collapse sidebar' }))
-    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
-    expect(head()).toContainElement(screen.getByRole('button', { name: 'Expand sidebar' }))
-  })
-})
-
-describe('AppSidebar - the resize edge', () => {
-  // The primitive ships English strings of its own; the rail is a tab stop now,
-  // so the one control a keyboard user lands on must be named from the
-  // dictionary like the rest of the nav. This is the JOIN — the primitive's
-  // props and the dictionary keys are each correct on their own, and neither
-  // side notices when nobody passes them.
-  //
-  // Asserted in GERMAN on purpose: in English the dictionary's strings and the
-  // primitive's own defaults are the same words, so an English assertion passes
-  // just as happily with the props removed. It was written that way first, and
-  // that version survived deleting the very wiring it was written to pin.
-  const renderGerman = (): void => {
-    render(
-      <I18nProvider initialLocale="de" fixedLocale>
-        <AppSidebar {...baseProps} />
-      </I18nProvider>
-    )
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+  }
+  const enter = (pointerType = 'mouse'): void => {
+    fireEvent.pointerEnter(rail(), { pointerType })
   }
 
-  test('names the edge from the dictionary, in both of its states', async () => {
-    const user = userEvent.setup()
-    renderGerman()
+  test('labels come back while the page keeps the strip’s width, and the control now keeps the rail open', async () => {
+    await fold()
+    await waitFor(() => expect(group()).toHaveAttribute('data-collapsible', 'icon'))
+    enter()
+    await waitFor(() => expect(group()).toHaveAttribute('data-peek', 'true'))
+    expect(group()).toHaveAttribute('data-gap', 'icon')
+    expect(group()).toHaveAttribute('data-collapsible', '')
+    expect(within(screen.getByLabelText('Project sections')).getByText('Documents')).not.toHaveClass('sr-only')
 
-    const edge = screen.getByRole('separator', { name: 'Breite der Seitenleiste ändern' })
-    expect(edge).toHaveAttribute('title', 'Ziehen zum Ändern der Breite, klicken zum Einklappen')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Keep the sidebar open' }))
+    expect(group()).toHaveAttribute('data-state', 'expanded')
+    expect(group()).not.toHaveAttribute('data-peek')
+  })
 
-    await user.click(screen.getByRole('button', { name: 'Seitenleiste einklappen' }))
+  test('stays open while a menu opened from it is open', async () => {
+    await fold()
+    enter()
+    await waitFor(() => expect(group()).toHaveAttribute('data-peek', 'true'))
+    await userEvent.setup().click(screen.getByTestId('selector'))
+    expect(screen.getByTestId('selector')).toHaveAttribute('data-state', 'open')
+    screen.getByTestId('selector').blur()
+    fireEvent.pointerMove(document.body)
+    await new Promise((resolve) => setTimeout(resolve, SIDEBAR_PEEK_CLOSE_MS + 80))
+    expect(group()).toHaveAttribute('data-peek', 'true')
 
-    // From the icon column there is no width to change yet, only a rail to
-    // bring back — so the hint follows the state the rail is in.
-    expect(screen.getByRole('separator', { name: 'Breite der Seitenleiste ändern' })).toHaveAttribute(
-      'title',
-      'Ziehen oder klicken zum Ausklappen'
-    )
+    await userEvent.setup().click(screen.getByTestId('selector'))
+    screen.getByTestId('selector').blur()
+    fireEvent.pointerMove(document.body)
+    await waitFor(() => expect(group()).not.toHaveAttribute('data-peek'))
   })
 })
 
-describe('AppSidebar - mobile top bar', () => {
-  test('hides the standalone mobile top bar on the chat route (chat owns its chrome)', () => {
-    // The mocked pathname is the chat route, so the banner must carry `hidden`
-    // — the chat's floating toolbar hosts the nav opener there instead.
-    render(<AppSidebar {...baseProps} />)
-    const banner = screen.getByRole('banner')
-    expect(banner.className).toContain('hidden')
-    expect(banner.className).not.toMatch(/(^|\s)flex(\s|$)/)
-  })
-})
+describe('AppSidebar - the phone’s floating buttons', () => {
+  const bar = (): HTMLElement => document.querySelector<HTMLElement>('[data-slot="phone-floating-bar"]')!
 
-describe('AppSidebar - the phone top band', () => {
-  // The founder (2026-11-10): „it still looks weird, on mobile lets remove it
-  // entirely“. No project name stands above a phone page, as a band or a crumb.
-  test('draws nothing over a page that has a header: no project name, no control', () => {
+  test('over a page: the menu, the place it is in and the search; no way back where the page has its own', () => {
     pathname = '/app/projects/p1/files'
-    render(<AppSidebar {...baseProps} />)
-    const banner = screen.getByRole('banner')
-    expect(banner).not.toHaveTextContent('Project One')
-    expect(within(banner).queryAllByRole('button')).toEqual([])
-    expect(within(banner).queryAllByRole('link')).toEqual([])
-    expect(banner.querySelector('[data-slot="phone-bare-line"]')).toBeNull()
+    render(
+      <PhoneProjectProvider value="Project One">
+        <AppSidebar {...baseProps} />
+      </PhoneProjectProvider>
+    )
+    expect(within(bar()).getByTestId('phone-menu-button')).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(within(bar()).getByTestId('phone-place')).toHaveTextContent('DocumentsProject One')
+    expect(within(bar()).getByRole('button', { name: 'Documents Project One, open menu' })).toBeInTheDocument()
+    expect(within(bar()).getByTestId('shell-search')).toBeInTheDocument()
+    expect(within(bar()).queryByTestId('phone-back')).toBeNull()
   })
 
-  test('a bare flow has no page header, so its way back and the search keep one line, without the project’s name', async () => {
+  test('over a chat: the menu and a new chat, the chat’s header names the rest', () => {
+    for (const [path, projectId, fresh] of [
+      ['/app/projects/p1/chat', 'p1', '/app/projects/p1/chat?new=1'],
+      ['/app/personal/chat', null, '/app/personal/chat?new=1'],
+    ] as const) {
+      pathname = path
+      const { unmount } = render(<AppSidebar {...baseProps} projectId={projectId} />)
+      expect(within(bar()).getByTestId('phone-new-chat')).toHaveAttribute('href', fresh)
+      expect(within(bar()).queryByTestId('phone-place')).toBeNull()
+      unmount()
+    }
+  })
+
+  test('a bare flow has no page header, so the way back takes the menu’s place in the bar', async () => {
     pathname = '/app/projects/p1/setup'
     const user = userEvent.setup()
     render(<AppSidebar {...baseProps} />)
-    const banner = screen.getByRole('banner')
-    const line = banner.querySelector<HTMLElement>('[data-slot="phone-bare-line"]')!
-    expect(within(line).getByRole('link', { name: 'Back to Overview' })).toHaveAttribute('href', '/app/projects/p1/settings')
-    expect(banner).not.toHaveTextContent('Project One')
-    await user.click(within(line).getByTestId('shell-search'))
+    expect(within(bar()).getByRole('link', { name: 'Back to Project settings' })).toHaveAttribute('href', '/app/projects/p1/settings')
+    expect(within(bar()).queryByTestId('phone-menu-button')).toBeNull()
+    await user.click(within(bar()).getByTestId('shell-search'))
     expect(useShellOverlays.getState().paletteOpen).toBe(true)
+  })
+
+  test('a page opened from anywhere has its own name and the way back in the bar, and its name opens the menu', async () => {
+    pathname = '/app/organization/budgets'
+    render(<AppSidebar {...baseProps} />)
+    expect(within(bar()).getByTestId('phone-place')).toHaveTextContent(/^Organization$/)
+    expect(within(bar()).getByTestId('phone-back')).toHaveAttribute('href', '/app')
+    expect(within(bar()).queryByTestId('phone-menu-button')).toBeNull()
+    await userEvent.setup().click(within(bar()).getByTestId('phone-place'))
+    expect(useShellOverlays.getState().menuOpen).toBe(true)
+  })
+
+  test('a link followed in the drawer closes it', async () => {
+    pathname = '/app/projects/p1/files'
+    vi.mocked(useIsMobile).mockReturnValue(true)
+    const user = userEvent.setup()
+    render(<AppSidebar {...baseProps} />)
+    await user.click(within(bar()).getByTestId('phone-menu-button'))
+    const drawer = await screen.findByRole('dialog', { name: 'Menu' })
+    await user.click(within(drawer).getByRole('link', { name: 'New chat' }))
+    expect(useShellOverlays.getState().menuOpen).toBe(false)
+  })
+
+  test('the switch to the other side keeps the drawer open, through the page that follows; a chat then closes it', async () => {
+    pathname = '/app/personal/chat'
+    recordRecentProject('p1')
+    vi.mocked(useIsMobile).mockReturnValue(true)
+    const user = userEvent.setup()
+    const { rerender } = render(<AppSidebar {...baseProps} projectId={null} navigateSide={() => {}} />)
+    await user.click(within(bar()).getByTestId('phone-menu-button'))
+    const drawer = await screen.findByRole('dialog', { name: 'Menu' })
+
+    await user.click(within(drawer).getByTestId('rail-mode-project'))
+    expect(useShellOverlays.getState().menuOpen).toBe(true)
+    const project = drawer.querySelector<HTMLElement>('[data-slot="rail-side"][data-side="project"]')!
+    expect(within(project).getByRole('link', { name: 'New chat' })).toHaveAttribute('aria-current', 'page')
+
+    pathname = '/app/projects/p1/chat'
+    rerender(<AppSidebar {...baseProps} projectId="p1" navigateSide={() => {}} />)
+    expect(useShellOverlays.getState().menuOpen).toBe(true)
+
+    act(() => useRailSide.getState().settle())
+    await user.click(within(project).getByRole('link', { name: 'New chat' }))
+    expect(useShellOverlays.getState().menuOpen).toBe(false)
+  })
+
+  test('a page that changes under the drawer for any other reason closes it', async () => {
+    pathname = '/app/projects/p1/files'
+    vi.mocked(useIsMobile).mockReturnValue(true)
+    const { rerender } = render(<AppSidebar {...baseProps} />)
+    await userEvent.setup().click(within(bar()).getByTestId('phone-menu-button'))
+    pathname = '/app/projects/p1/settings'
+    rerender(<AppSidebar {...baseProps} />)
+    expect(useShellOverlays.getState().menuOpen).toBe(false)
   })
 
   test('shows the connection on a phone, where the rail footer is out of sight', () => {
     pathname = '/app/projects/p1/files'
     vi.mocked(useIsMobile).mockReturnValue(true)
     render(<AppSidebar {...baseProps} />)
-    expect(within(screen.getByRole('banner')).getByTestId('connection-band')).toBeInTheDocument()
-    // One per shell: the drawer does not carry a second band (or a second ping).
+    expect(within(bar()).getByTestId('connection-band')).toBeInTheDocument()
     expect(screen.getAllByTestId('connection-band')).toHaveLength(1)
-  })
-
-  test('on a desktop the connection is a row of the rail footer, and the header carries none', () => {
-    pathname = '/app/projects/p1/files'
-    const { container } = render(<AppSidebar {...baseProps} />)
-    const bands = screen.getAllByTestId('connection-band')
-    expect(bands).toHaveLength(1)
-    expect(bands[0]).toHaveAttribute('data-appearance', 'rail')
-    expect(container.querySelector('[data-sidebar="footer"]')).toContainElement(bands[0]!)
   })
 })
 
 describe('AppSidebar - active state', () => {
   test('marks the Chat item as the current page on the chat route', () => {
     render(<AppSidebar {...baseProps} />)
-    const chatLinks = screen.getAllByText('Chat').map((el) => el.closest('a'))
+    const chatLinks = screen.getAllByText('New chat').map((el) => el.closest('a'))
     expect(chatLinks.some((link) => link?.getAttribute('aria-current') === 'page')).toBe(true)
-    const settingsLinks = screen.getAllByText('Overview').map((el) => el.closest('a'))
-    for (const link of settingsLinks) {
+    const filesLinks = screen.getAllByText('Documents').map((el) => el.closest('a'))
+    for (const link of filesLinks) {
       expect(link).not.toHaveAttribute('aria-current')
     }
-  })
-
-  test('draws the shared-layout pill on the active entry, and nowhere else', () => {
-    // The pill is what the active state IS now — the button no longer carries
-    // `bg-card`/`border`, so "exactly one pill, inside the current link" is the
-    // assertion that the active surface still exists at all.
-    const { container } = render(<AppSidebar {...baseProps} />)
-    const pills = Array.from(container.querySelectorAll('[data-slot="rail-active-pill"]'))
-    expect(pills).toHaveLength(1)
-    expect(pills[0]!.closest('a')).toHaveAttribute('aria-current', 'page')
-    expect(pills[0]!.closest('a')).toHaveTextContent('Chat')
-  })
-
-  test('the active entry is a sheet on the desk: white, with the thumb’s edge and shadow', () => {
-    // Where the reader is, is white on the desk with its 12% edge (`shadow-xs`
-    // carries both), as the open tab on Dateien's track. As a bare white fill
-    // it stood 1.08:1 off the band and was the weakest thing on it.
-    const { container } = render(<AppSidebar {...baseProps} />)
-    const pill = container.querySelector('[data-slot="rail-active-pill"]')!
-    expect(pill).toHaveClass('bg-sheet', 'shadow-xs')
-    // The edge is the shadow's ring, never a border: a border would move the row's content by 1px.
-    expect(pill.className).not.toMatch(/\bborder\b|\bborder-/)
-    expect(pill.closest('a')).toHaveClass('font-semibold')
-  })
-
-  test('a preview can pin the route the rail lights', () => {
-    render(<AppSidebar {...baseProps} pathname="/app/projects/p1/settings" />)
-    const overview = screen.getAllByText('Overview').map((el) => el.closest('a'))
-    expect(overview.some((link) => link?.getAttribute('aria-current') === 'page')).toBe(true)
-  })
-
-  test('keys the pill identity by rail width, so it never scales across a collapse', () => {
-    // `layoutId` is motion state, not a DOM attribute, so the animation itself
-    // is not observable from a jsdom render — but the KEY is, and the key is
-    // the whole design decision. The two widths must separate, or a collapse
-    // would scale a 212px chip into a 36px one and smear its border.
-    expect(railActivePillId(false)).not.toBe(railActivePillId(true))
-    // Entries WITHIN one rail must share it — that is what makes the glide a
-    // glide rather than independent chips.
-    expect(railActivePillId(false)).toBe(railActivePillId(false))
-  })
-})
-
-// The phone drawer had no door in the product (nothing set it open), so it
-// went: on a phone the rail draws its top band and nothing else.
-describe('AppSidebar - on a phone', () => {
-  test('renders the top band and no rail', () => {
-    pathname = '/app/projects/p1/files'
-    vi.mocked(useIsMobile).mockReturnValue(true)
-    const { container } = render(<AppSidebar {...baseProps} />)
-    expect(screen.getByRole('banner')).toBeInTheDocument()
-    expect(container.querySelector('[data-sidebar="sidebar"]')).toBeNull()
-  })
-})
-
-describe('AppSidebar - the organisation heads its doorways', () => {
-  test("the doorways' heading is the organisation's name, at the foot with the person", () => {
-    render(<AppSidebar {...baseProps} canAccessOfficeShelf organizationName="Musterarchitektur ZT GmbH" />)
-    const org = screen.getByRole('navigation', { name: 'Musterarchitektur ZT GmbH' })
-    expect(within(org).getByText('Musterarchitektur ZT GmbH')).toBeInTheDocument()
-    // The project owns the top of the rail and the office its foot: stacked
-    // under the project's sections the two heads fought, and the lower 60% of
-    // the band stood empty.
-    expect(org.closest('[data-sidebar="footer"]')).not.toBeNull()
-    expect(screen.getByLabelText('Project sections').closest('[data-sidebar="content"]')).not.toBeNull()
   })
 })
 
 describe('AppSidebar - the org doorways stay reachable from inside a project', () => {
-  test('marks the office shelf doorway current while its sheet is open over the project', () => {
-    // Opening the Archiv from a project is an intercepted route: the URL is
-    // `/app/office-shelf` while the project page (and this rail) keep standing under
-    // the sheet. The rail must say where the reader IS — the doorway — without
-    // un-marking the project scope it is still rendering.
+  test('marks the office library doorway current while its page stands beside the project’s rail', () => {
     pathname = '/app/office-shelf'
     render(<AppSidebar {...baseProps} canAccessOfficeShelf />)
     const officeShelf = screen
-      .getAllByText('Office filing')
+      .getAllByText('Office library')
       .map((el) => el.closest('a'))
       .filter((link): link is HTMLAnchorElement => link !== null)
     expect(officeShelf.some((link) => link.getAttribute('aria-current') === 'page')).toBe(true)
-    // The project's own sections are still offered — the project did not go away.
-    expect(screen.getAllByText('Files').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Documents').length).toBeGreaterThan(0)
   })
 })
 
-// None of the pilot offices found the chat history (2026-11-10): its one door was a glyph in the chat's toolbar.
-// The project's last chats stand under „Chat“ in the rail, the open one as the current place.
-describe('AppSidebar - the project’s last chats under „Chat“', () => {
+describe('AppSidebar - the project’s last chats under the sections', () => {
   const chats = (over: Partial<RailChats> = {}): RailChats => ({
     items: [
       { id: 'c1', title: 'Rettungswege Bürogebäude GK4 Wien', href: '/app/projects/p1/chat?session=c1', current: false },
@@ -454,72 +362,86 @@ describe('AppSidebar - the project’s last chats under „Chat“', () => {
       </RailChatsSource>
     )
 
-  test('lists them right under „Chat“, newest first, and „All chats“ last', () => {
+  test('the heading folds the list away and back, and the browser remembers it', async () => {
+    window.localStorage.removeItem(RECENT_CHATS_COLLAPSED_STORAGE_KEY)
+    const user = userEvent.setup()
+    const { unmount } = renderWith(chats())
+    const toggle = screen.getByRole('button', { name: 'Recent chats' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('link', { name: 'Fluchtweglänge im Erdgeschoss' })).toBeNull()
+    expect(window.localStorage.getItem(RECENT_CHATS_COLLAPSED_STORAGE_KEY)).toBe('1')
+    unmount()
     renderWith(chats())
-    const list = screen.getByRole('list', { name: 'Recent chats' })
-    const links = within(list).getAllByRole('link')
-    expect(links.map((link) => link.textContent)).toEqual(['Rettungswege Bürogebäude GK4 Wien', 'Fluchtweglänge im Erdgeschoss', 'All chats'])
-    expect(links[0]).toHaveAttribute('href', '/app/projects/p1/chat?session=c1')
-    expect(links[2]).toHaveAttribute('href', '/app/projects/p1/chat')
-    // In the sections' list, between „Chat“ and „Files“.
-    const sections = within(screen.getByLabelText('Project sections')).getAllByRole('link').map((link) => link.textContent)
-    expect(sections.indexOf('Chat')).toBeLessThan(sections.indexOf('Rettungswege Bürogebäude GK4 Wien'))
-    expect(sections.indexOf('All chats')).toBeLessThan(sections.indexOf('Files'))
+    expect(await screen.findByRole('button', { name: 'Recent chats', expanded: false })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Recent chats' }))
+    expect(screen.getByRole('link', { name: 'Fluchtweglänge im Erdgeschoss' })).toBeInTheDocument()
+    window.localStorage.removeItem(RECENT_CHATS_COLLAPSED_STORAGE_KEY)
   })
 
-  test('a title stays on one line, whole in its tooltip', () => {
-    renderWith(chats())
-    const row = screen.getByRole('link', { name: 'Rettungswege Bürogebäude GK4 Wien' })
-    expect(row).toHaveAttribute('title', 'Rettungswege Bürogebäude GK4 Wien')
-    expect(row.querySelector('span')).toHaveClass('truncate')
-  })
-
-  test('the open chat is the current place: the one sheet, and „Chat“ its ancestor in ink', () => {
+  test('the open chat is the current place: the one sheet, and „New chat“ no more than ink', () => {
     const { container } = renderWith(chats())
     const open = screen.getByRole('link', { name: 'Fluchtweglänge im Erdgeschoss' })
     expect(open).toHaveAttribute('aria-current', 'page')
     const pills = Array.from(container.querySelectorAll('[data-slot="rail-active-pill"]'))
     expect(pills).toHaveLength(1)
     expect(pills[0]!.closest('a')).toBe(open)
-    const chat = within(screen.getByLabelText('Project sections')).getByText('Chat').closest('a')
+    const chat = within(screen.getByLabelText('Project sections')).getByText('New chat').closest('a')
     expect(chat).not.toHaveAttribute('aria-current')
-    expect(chat).toHaveClass('font-semibold')
+    expect(chat).toHaveClass('text-foreground')
+  })
+
+  test('one dot, one meaning: it stands on the chats that need the person, a new answer is a name in ink, and each row says its state', () => {
+    const base = chats().items[0]!
+    const row = (name: string) => screen.getByRole('link', { name })
+    const hasDot = (name: string) => row(name).querySelector('[data-slot="your-turn-dot"]') !== null
+    const hasRing = (name: string) => row(name).querySelector('[data-slot="chat-working-ring"]') !== null
+    renderWith(
+      chats({
+        items: [
+          { ...base, id: 'w', title: 'Fluchtwege', activity: 'working' },
+          { ...base, id: 'q', title: 'Stellplätze', activity: 'waiting' },
+          { ...base, id: 'a', title: 'Abstandsflächen', activity: 'answered' },
+          { ...base, id: 'f', title: 'Barrierefreiheit', activity: 'failed' },
+          { ...base, id: 'n', title: 'Brandschutz', activity: null },
+        ],
+      })
+    )
+    const rows = ['Fluchtwege (working)', 'Stellplätze (waiting for your answer)', 'Abstandsflächen (answer ready)', 'Barrierefreiheit (answer failed)', 'Brandschutz']
+    expect(rows.map(hasDot)).toEqual([false, true, false, true, false])
+    expect(rows.map(hasRing)).toEqual([true, false, false, false, false])
+    expect(within(row(rows[2]!)).getByText('Abstandsflächen')).toHaveClass('text-foreground', 'font-medium')
+    expect(within(row(rows[4]!)).getByText('Brandschutz')).not.toHaveClass('text-foreground')
   })
 
   test('with no chat open, „Chat“ stays the current place', () => {
     renderWith(chats({ items: chats().items.map((item) => ({ ...item, current: false })) }))
-    const chat = within(screen.getByLabelText('Project sections')).getByText('Chat').closest('a')
+    const chat = within(screen.getByLabelText('Project sections')).getByText('New chat').closest('a')
     expect(chat).toHaveAttribute('aria-current', 'page')
   })
 
-  test('a row and „All chats“ tell the chat’s side before the link is followed', async () => {
+  test('marks nothing in the strip for an open chat that is older than the listed ones', async () => {
+    pathname = '/app/projects/p1/chat'
+    renderWith(chats({ items: chats().items.map((chat) => ({ ...chat, current: false })), chatOpen: true }))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    expect(document.querySelector('[data-sidebar="sidebar"] [aria-current="page"]')).toBeNull()
+  })
+})
+
+describe('folding the rail by keyboard', () => {
+  test('keeps the focus on the control that folds and unfolds it', async () => {
     const user = userEvent.setup()
-    const value = chats()
-    renderWith(value)
-    await user.click(screen.getByRole('link', { name: 'Rettungswege Bürogebäude GK4 Wien' }))
-    expect(value.onOpen).toHaveBeenCalledWith('c1')
-    await user.click(screen.getByRole('link', { name: 'All chats' }))
-    expect(value.onOpenAll).toHaveBeenCalledOnce()
-  })
+    render(<AppSidebar {...baseProps} />)
+    screen.getByRole('button', { name: 'Collapse sidebar' }).focus()
 
-  test('a project with no chats shows nothing under „Chat“: no empty list, no „All chats“', () => {
-    renderWith(chats({ items: [] }))
-    expect(screen.queryByRole('list', { name: 'Recent chats' })).not.toBeInTheDocument()
-    expect(screen.queryByText('All chats')).not.toBeInTheDocument()
-  })
+    await user.keyboard('{Enter}')
 
-  test('without a source (a preview, a spec) the rail is as it was', () => {
-    renderWith(null)
-    expect(screen.queryByRole('list', { name: 'Recent chats' })).not.toBeInTheDocument()
-  })
+    const fold = document.querySelector<HTMLElement>('[data-slot="rail-fold"]')
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
+    expect(fold).toHaveFocus()
 
-  test('the icon rail has no room for titles: „Chat“ is its glyph, and the list is gone', async () => {
-    const user = userEvent.setup()
-    renderWith(chats())
-    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
-    expect(screen.queryByRole('list', { name: 'Recent chats' })).not.toBeInTheDocument()
-    // With the open chat's row gone, „Chat“ is the current place again: the sheet must not vanish with the list.
-    expect(within(screen.getByLabelText('Project sections')).getByText('Chat').closest('a')).toHaveAttribute('aria-current', 'page')
-    expect(within(screen.getByLabelText('Project sections')).getByText('Chat').closest('a')?.getAttribute('href')).toMatch(/^\/app\/projects\/p1\/chat/)
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toHaveFocus()
   })
 })

@@ -1,12 +1,3 @@
-"""The archive walk: positions, the mail tree, and what a message reads as.
-
-Most cases run over stand-ins for libpff's objects, so the order and the paging
-are pinned without a binary fixture in the repository. The last test reads real
-archives when ``PST_FIXTURE_DIR`` names a directory of them (the
-pst-extractor corpus is what ADR-0085's spike used): a check of libpff itself,
-run by hand when its version moves.
-"""
-
 from __future__ import annotations
 
 import base64
@@ -23,6 +14,8 @@ from agent_host.mail_archive import reader
 from agent_host.mail_archive.reader import Archive
 from agent_host.mail_archive.reader import ArchiveError
 from agent_host.mail_archive.reader import AttachmentTooLargeError
+from agent_host.mail_archive.reader import UnreadableItemError
+from agent_host.mail_archive.remote_file import RemoteFileError
 
 UNICODE = 0x001F
 INT32 = 0x0003
@@ -93,7 +86,6 @@ class Message:
     delivery_time: datetime | None = datetime(2026, 9, 30, 8, 16)
     attachments: list[Attachment] = field(default_factory=list)
     recipients: Recipients | None = None
-    #: Further MAPI properties, as ``props`` takes them.
     extra: dict[str, tuple[int, object]] = field(default_factory=dict)
 
     @property
@@ -113,6 +105,7 @@ class Folder:
     name: str | None
     messages: list[Message] = field(default_factory=list)
     folders: list[Folder] = field(default_factory=list)
+    identifier: int = 0
 
     @property
     def number_of_sub_messages(self):
@@ -129,12 +122,26 @@ class Folder:
         return self.folders[index]
 
 
+@dataclass
+class Store:
+    record_sets: list[RecordSet] = field(default_factory=list)
+
+
+def store_naming(folder_number: int) -> Store:
+    entry_id = bytes(4) + bytes(range(16)) + folder_number.to_bytes(4, "little")
+    return Store(props(x35E0=(BINARY, entry_id)))
+
+
 class Handle:
-    def __init__(self, root: Folder) -> None:
+    def __init__(self, root: Folder, store: Store | None = None) -> None:
         self.root = root
+        self.store = store or Store()
 
     def get_root_folder(self):
         return self.root
+
+    def get_message_store(self):
+        return self.store
 
     def close(self):
         pass
@@ -177,6 +184,37 @@ def test_a_page_resumes_exactly_where_the_last_one_stopped():
     assert first.next_position == 4
     assert [m.subject for m in second.messages] == ["4", "x"]
     assert second.next_position is None
+
+
+def test_the_mail_tree_is_the_folder_the_store_names_whatever_stands_beside_it():
+    root = Folder(
+        None,
+        folders=[
+            Folder("SPAM Search Folder 2", identifier=0x2223),
+            Folder("Top of Personal Folders", folders=[Folder("Inbox", [Message("mail")])], identifier=0x8022),
+            Folder("Search Root", identifier=0x8042),
+            Folder("IPM_VIEWS", identifier=0x80E2),
+            Folder("IPM_COMMON_VIEWS", identifier=0x8102),
+            Folder(
+                "Freebusy Data",
+                [Message("frei", message_class="IPM.Microsoft.ScheduleData.FreeBusy")],
+                identifier=0x8222,
+            ),
+            Folder("Reminders", identifier=0x80023),
+        ],
+    )
+
+    page = Archive(Handle(root, store_naming(0x8022))).page(0, 10)
+    assert [(m.subject, m.folder_path) for m in page.messages] == [("mail", ("Inbox",))]
+
+
+def test_a_store_naming_no_folder_of_the_archive_falls_back_to_the_folder_names():
+    root = Folder(
+        None, folders=[Folder("Top of Personal Folders", folders=[Folder("Inbox", [Message("mail")])], identifier=7)]
+    )
+
+    page = Archive(Handle(root, store_naming(0x8022))).page(0, 10)
+    assert [m.folder_path for m in page.messages] == [("Inbox",)]
 
 
 def test_an_ost_walks_the_mailbox_ipm_subtree():
@@ -224,7 +262,6 @@ def test_a_mail_reads_its_headers_recipients_and_attachments():
     mail = pst(Folder("Posteingang", [message])).page(0, 1).messages[0]
     assert mail.sender == reader.Address(name="Anna Berger", address="anna@buero.at")
     assert mail.to == (reader.Address(name="Bauamt", address="bauamt@wien.gv.at"),)
-    # An Exchange DN is not an address; the name stays, the address is empty.
     assert mail.cc == (reader.Address(name="Kollege", address=""),)
     assert mail.sent_at.isoformat() == "2026-09-30T08:15:00+00:00"
     assert (mail.body.source, mail.body.text) == ("html", "Siehe Plan")
@@ -234,11 +271,7 @@ def test_a_mail_reads_its_headers_recipients_and_attachments():
     assert forwarded.embedded_message is True
 
 
-#: One conversation as both sources carry it (``contracts/thread-index.json``): the
-#: BFF's ``threadIndexGuid`` spec reads the same vector, so the archive and an
-#: inbound ``Thread-Index`` header cannot drift apart.
 THREAD_INDEX = json.loads((Path(__file__).resolve().parents[3] / "contracts" / "thread-index.json").read_text())
-#: A conversation index as Outlook writes it: reserved byte, FILETIME, GUID, one child block.
 CONVERSATION_INDEX = bytes.fromhex(THREAD_INDEX["bytesHex"])
 
 
@@ -260,7 +293,6 @@ def test_a_mail_reads_the_properties_a_thread_is_matched_on():
     )
 
     mail = pst(Folder("Gesendete Elemente", [message])).page(0, 1).messages[0]
-    # As stored: the BFF parses the ids and derives the GUID, once for both sources.
     assert (mail.message_id, mail.in_reply_to) == ("<b@buero.at>", "<a@wien.gv.at>")
     assert mail.references == "<root@buero.at>\r\n <a@wien.gv.at>"
     assert mail.conversation_index == THREAD_INDEX["conversationIndexBase64"]
@@ -314,8 +346,6 @@ def test_a_damaged_message_is_an_unreadable_item_and_the_page_goes_on():
 
 
 def test_a_store_failure_behind_the_damage_is_raised_as_itself():
-    from agent_host.mail_archive.remote_file import RemoteFileError
-
     class Source:
         last_error = RemoteFileError("range 0-1 answered 503")
 
@@ -326,8 +356,6 @@ def test_a_store_failure_behind_the_damage_is_raised_as_itself():
 
 
 def test_a_store_failure_while_opening_is_not_called_a_bad_archive(monkeypatch):
-    from agent_host.mail_archive.remote_file import RemoteFileError
-
     class Failing:
         def open_file_object(self, _file):
             raise OSError("libpff_file_open_file_io_handle: unable to open file")
@@ -343,6 +371,71 @@ def test_a_store_failure_while_opening_is_not_called_a_bad_archive(monkeypatch):
     Source.last_error = None
     with pytest.raises(ArchiveError, match="not a readable Outlook archive"):
         reader.open_archive(Source())
+
+
+class DamagedFolder(Folder):
+    @property
+    def number_of_sub_folders(self):
+        raise OSError("libpff_folder_get_number_of_sub_folders: unable to read")
+
+
+class Storage:
+    def __init__(self) -> None:
+        self.last_error: RemoteFileError | None = None
+
+    def fail(self):
+        self.last_error = RemoteFileError("range 0-1 answered 503")
+        raise OSError("libpff: unable to read")
+
+
+def opening(monkeypatch, handle: Handle) -> None:
+    handle.open_file_object = lambda _file: None
+    monkeypatch.setattr(reader.pypff, "file", lambda: handle)
+
+
+def test_a_damaged_folder_table_is_an_archive_nobody_can_read(monkeypatch):
+    opening(monkeypatch, Handle(Folder(None, folders=[DamagedFolder("Top of Personal Folders")])))
+
+    with pytest.raises(ArchiveError, match="not a readable Outlook archive"):
+        reader.open_archive(Storage())
+
+
+def test_an_attachment_of_a_message_whose_table_is_damaged_is_an_unreadable_item():
+    class DamagedTable(Message):
+        @property
+        def number_of_attachments(self):
+            raise OSError("libpff_message_get_number_of_attachments: unable to read")
+
+    with pytest.raises(UnreadableItemError):
+        pst(Folder("Posteingang", [DamagedTable("a")])).attachment(0, 0, max_bytes=100)
+
+
+def test_a_store_failure_while_the_mail_root_is_looked_up_opens_no_archive(monkeypatch):
+    storage = Storage()
+    handle = Handle(Folder(None, folders=[Folder("Top of Personal Folders")]))
+    handle.get_message_store = storage.fail
+    opening(monkeypatch, handle)
+
+    with pytest.raises(RemoteFileError):
+        reader.open_archive(storage)
+
+
+def test_a_store_failure_while_a_body_is_read_gives_no_empty_mail():
+    storage = Storage()
+
+    class Unreached(Message):
+        @property
+        def rtf_body(self):
+            return storage.fail()
+
+        @rtf_body.setter
+        def rtf_body(self, _value):
+            pass
+
+    root = Folder(None, folders=[Folder("Top of Personal Folders", [Unreached("x", plain_text_body=None)])])
+
+    with pytest.raises(RemoteFileError):
+        Archive(Handle(root), source=storage).page(0, 10)
 
 
 def test_a_position_past_the_end_is_refused():
@@ -371,12 +464,6 @@ def test_real_archives_page_through_completely():
 
 @pytest.mark.skipif(not FIXTURES, reason="PST_FIXTURE_DIR names no directory of real archives")
 def test_real_archives_give_the_conversation_the_thread_index_header_carries():
-    """The archive's PR_CONVERSATION_INDEX and an inbound mail's Thread-Index name one conversation.
-
-    Checked where a received message kept its transport headers (Enron's do:
-    50 of 50 matched on 2026-10-22): the GUID (bytes 6 to 21) of both is the
-    same, so the BFF derives one string from an archived and an inbound copy.
-    """
     import re
 
     compared = 0

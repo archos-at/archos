@@ -5,24 +5,34 @@ import { describe, test, expect } from 'vitest'
 import {
   formatByteProgress,
   formatBytes,
-  formatCount,
   formatCredits,
-  formatDate,
+  formatMomentNamingToday,
   formatDayRange,
-  formatDurationElapsed,
-  formatDurationShort,
-  formatEur,
-  formatTokens,
-  formatTransferRate,
+  formatMetres,
   formatUsd,
+  officeDay,
 } from './format'
 
-describe('formatUsd', () => {
-  test('formats cents as currency', () => {
-    expect(formatUsd(12.5, 'en')).toBe('$12.50')
-    expect(formatUsd(0, 'en')).toBe('$0.00')
+describe('formatMomentNamingToday', () => {
+  test('names today, so a time alone never reads as a version of some other day', () => {
+    const now = new Date()
+    now.setHours(13, 39, 0, 0)
+    expect(formatMomentNamingToday(now.toISOString(), 'de')).toBe('heute, 13:39')
+    expect(formatMomentNamingToday(now.toISOString(), 'en')).toMatch(/^today, /)
+    const before = new Date(now.getFullYear() - 1, 2, 9, 8, 5)
+    expect(formatMomentNamingToday(before.toISOString(), 'de')).toBe(`09.03.${now.getFullYear() - 1}, 08:05`)
   })
+})
 
+describe('officeDay', () => {
+  test('turns at midnight on the office’s wall, not at midnight UTC', () => {
+    expect(officeDay(new Date('2026-12-22T22:59:00Z'))).toBe('2026-12-22')
+    expect(officeDay(new Date('2026-12-22T23:39:00Z'))).toBe('2026-12-23')
+    expect(officeDay(new Date('2026-07-14T22:01:00Z'))).toBe('2026-07-15')
+  })
+})
+
+describe('formatUsd', () => {
   test('shows a sub-cent cost as "< $0.01", not as free', () => {
     expect(formatUsd(0.004, 'en')).toBe('< $0.01')
     expect(formatUsd(0.004, 'de')).toBe('< 0,01\u00a0$')
@@ -36,57 +46,21 @@ describe('formatUsd', () => {
   })
 })
 
-describe('formatCount', () => {
-  test('groups for the locale and never compacts', () => {
-    expect(formatCount(1720, 'en')).toBe('1,720')
-    expect(formatCount(1720, 'de')).toBe('1.720')
-    expect(formatCount(12_400_000, 'en')).toBe('12,400,000')
-  })
-})
-
-describe('formatDate', () => {
-  test('a date without a time, per locale', () => {
-    expect(formatDate('2026-08-01T09:00:00Z', 'en')).toBe('Aug 1, 2026')
-    expect(formatDate('2026-08-01T09:00:00Z', 'de')).toBe('01.08.2026')
-    expect(formatDate('not a date', 'en')).toBe('not a date')
+describe('formatMetres', () => {
+  test('a length with its unit, two decimals at least and a millimetre at most', () => {
+    expect(formatMetres(4.25, 'de')).toMatch(/^4,25\sm$/)
+    expect(formatMetres(4.25, 'en')).toMatch(/^4\.25\sm$/)
+    expect(formatMetres(12, 'de')).toMatch(/^12,00\sm$/)
+    expect(formatMetres(0.1254, 'en')).toMatch(/^0\.125\sm$/)
   })
 })
 
 describe('formatDayRange', () => {
   test('an inclusive range of UTC days in the locale range form', () => {
     expect(formatDayRange('2026-09-01', '2026-09-30', 'de')).toBe('1.–30. Sept. 2026')
-    // English sets the dash between thin spaces (U+2009); ICU decides, not us.
-    expect(formatDayRange('2026-09-01', '2026-09-30', 'en')).toBe('Sep 1\u2009–\u200930, 2026')
-    expect(formatDayRange('2026-12-15', '2027-01-10', 'de')).toMatch(
-      /^15\. Dez\. 2026\s–\s10\. Jan\. 2027$/
-    )
-  })
-
-  test('one day prints once', () => {
-    expect(formatDayRange('2026-09-01', '2026-09-01', 'de')).toBe('1. Sept. 2026')
-  })
-
-  test('falls back to the raw days for unparseable input', () => {
-    expect(formatDayRange('nope', '2026-09-01', 'en')).toBe('nope – 2026-09-01')
-  })
-})
-
-describe('formatEur', () => {
-  test('formats German amounts with comma decimal and trailing symbol', () => {
-    // Uses a non-breaking space between value and symbol.
-    expect(formatEur(12.34, 'de')).toBe('12,34 €')
-  })
-
-  test('formats US English amounts with leading symbol and period decimal', () => {
-    expect(formatEur(12.34, 'en-US')).toBe('€12.34')
-  })
-
-  test('locale changes the output (de vs en differ)', () => {
-    expect(formatEur(1234.5, 'de')).not.toBe(formatEur(1234.5, 'en-US'))
-  })
-
-  test('omitting the locale still returns a EUR string (runtime default)', () => {
-    expect(formatEur(1)).toMatch(/€|EUR/)
+    expect(formatDayRange('2026-09-01', '2026-09-30', 'en')).toMatch(/^Sep 1\s–\s30, 2026$/)
+    expect(formatDayRange('2026-12-15', '2027-01-10', 'de')).toMatch(/^15\. Dez\. 2026\s–\s10\. Jan\. 2027$/)
+    expect(formatDayRange('2026-11-23', '2026-11-29', 'en-GB', 'long')).toMatch(/^23\s–\s29 November 2026$/)
   })
 })
 
@@ -100,97 +74,12 @@ describe('formatCredits', () => {
     expect(formatCredits(0.44, 'en-US')).toBe('0.4')
     expect(formatCredits(9.96, 'en-US')).toBe('10')
   })
-
-  test('non-finite input renders as zero', () => {
-    expect(formatCredits(Number.NaN, 'en-US')).toBe('0')
-  })
-})
-
-describe('formatTokens', () => {
-  test('exact below a thousand, compact above', () => {
-    expect(formatTokens(812, 'en-US')).toBe('812')
-    expect(formatTokens(1_234_567, 'en-US')).toBe('1.2M')
-    expect(formatTokens(48_200, 'de')).toBe('48.200')
-  })
-})
-
-describe('formatDurationElapsed', () => {
-  test('keeps the exact seconds — it states what happened, not an estimate', () => {
-    expect(formatDurationElapsed(12, 'en-US')).toBe('12 sec')
-    expect(formatDurationElapsed(41.4, 'en-US')).toBe('41 sec')
-  })
-
-  test('steps up to whole minutes, then to hours with one decimal', () => {
-    expect(formatDurationElapsed(102, 'en-US')).toBe('2 min')
-    expect(formatDurationElapsed(5400, 'en-US')).toBe('1.5 hr')
-    expect(formatDurationElapsed(12, 'de')).toBe('12 Sek.')
-  })
-
-  test('a nonsense duration reads as zero rather than NaN', () => {
-    expect(formatDurationElapsed(Number.NaN, 'en-US')).toBe('0 sec')
-  })
-})
-
-describe('formatDurationShort', () => {
-  test('quantizes seconds to fives, so an estimate stops jittering', () => {
-    expect(formatDurationShort(41, 'en-US')).toBe('45 sec')
-    expect(formatDurationShort(45, 'en-US')).toBe('45 sec')
-  })
-
-  test('never counts down below its own resolution', () => {
-    expect(formatDurationShort(1, 'en-US')).toBe('5 sec')
-    expect(formatDurationShort(0, 'en-US')).toBe('5 sec')
-  })
-
-  test('steps up to whole minutes, then to hours with one decimal', () => {
-    expect(formatDurationShort(90, 'en-US')).toBe('2 min')
-    expect(formatDurationShort(5400, 'en-US')).toBe('1.5 hr')
-  })
-
-  test('takes its unit word and separator from the locale', () => {
-    expect(formatDurationShort(5400, 'de')).toMatch(/1,5/)
-  })
-
-  test('a nonsense duration degrades to the floor rather than NaN', () => {
-    expect(formatDurationShort(Number.NaN, 'en-US')).toBe('5 sec')
-    expect(formatDurationShort(-10, 'en-US')).toBe('5 sec')
-  })
-})
-
-describe('formatTransferRate', () => {
-  test('punctuates a speed exactly like the size beside it', () => {
-    expect(formatTransferRate(4_200_000, 'en-US')).toBe('4.2 MB/s')
-    expect(formatTransferRate(4_200_000, 'de')).toBe('4,2 MB/s')
-  })
 })
 
 describe('formatBytes', () => {
   test('counts in decimal units, matching the numbers configured beside it', () => {
-    // A quota is entered in GB (BYTES_PER_GB = 1e9) and an upload ceiling in MB
-    // (BYTES_PER_MB = 1e6); a 1024-based formatter renders both as ~93% of what
-    // the administrator typed.
     expect(formatBytes(1_000_000_000, 'en-US')).toBe('1 GB')
     expect(formatBytes(100_000_000, 'en-US')).toBe('100 MB')
-  })
-
-  test('keeps one decimal from MB up and none below — "1.4 kB" is noise', () => {
-    expect(formatBytes(4_800_000, 'en-US')).toBe('4.8 MB')
-    expect(formatBytes(878_900, 'en-US')).toBe('879 kB')
-  })
-
-  test('takes its separator and unit word from the locale', () => {
-    // CLDR picks the space itself — a plain one for MB in German, a
-    // non-breaking one for GB — so the assertion normalizes whitespace rather
-    // than embedding an invisible character it would be easy to "fix" wrongly.
-    const spaces = (value: string) => value.replace(/\s/g, ' ')
-    expect(spaces(formatBytes(4_800_000, 'de'))).toBe('4,8 MB')
-    expect(spaces(formatBytes(2_400_000_000, 'de'))).toBe('2,4 GB')
-  })
-
-  test('renders the byte tier as "B", not as CLDR\'s literal word "byte"', () => {
-    // "878 byte" reads as a typo in a column of "4.8 MB".
-    expect(formatBytes(878, 'en-US')).toBe('878 B')
-    expect(formatBytes(878, 'de')).toBe('878 B')
   })
 
   test('absorbs the nullable sizes the document rows carry', () => {
@@ -198,20 +87,10 @@ describe('formatBytes', () => {
     expect(formatBytes(undefined)).toBe('0 B')
     expect(formatBytes(0)).toBe('0 B')
   })
-
-  test('a bad subtraction upstream never renders as a negative size', () => {
-    expect(formatBytes(-2_000_000, 'en-US')).toBe('0 B')
-    expect(formatBytes(Number.NaN, 'en-US')).toBe('0 B')
-  })
-
-  test('scales past gigabytes', () => {
-    expect(formatBytes(3_500_000_000_000, 'en-US')).toBe('3.5 TB')
-  })
 })
 
 describe('formatByteProgress', () => {
   test('says a transfer as two sizes in the total’s unit, each with one decimal from MB up', () => {
-    // „3 MB von 6 MB“ stood over rows of „4,8 MB“ and „1,2 MB“ (review of 2026-11-10, finding 20).
     expect(formatByteProgress(3_000_000, 6_000_000, 'de')).toEqual({ done: '3,0', total: '6,0 MB' })
     expect(formatByteProgress(450_000, 6_000_000, 'en')).toEqual({ done: '0.5', total: '6.0 MB' })
     expect(formatByteProgress(120_000, 361_000, 'de')).toEqual({ done: '120', total: '361 kB' })

@@ -1,25 +1,5 @@
 'use client'
 
-/**
- * The setup page (five steps, ticket 26) drawn from fixtures, so every step in
- * every state can be looked at and screenshotted without a database, a worker
- * or a reading: `?step=project | filing | reading | questions | profile`
- * (default: the step the page itself would open on) and
- * `?state=waiting | reading | failed | ready | closing | completed` (default
- * `ready`), plus `?busy=1` for a call in flight. The step rides the address as
- * it does on the real page, so the stepper, back and forward work here too.
- * The document chips open a PDF built from the fixtures' own quotes, in the
- * viewer the chat's citations use.
- *
- * Decisions call back into the page, which shows the last payload it was given
- * instead of changing the fixture: what a button sends is the thing to review.
- * Uploads go nowhere here.
- *
- * `ready` and `closing` carry Piloti's two open filing suggestions („Ablage“).
- * Their apply and dismiss go to a faked proposals API (`fake-proposals.ts`), so
- * the buttons can be pressed; a decided suggestion leaves the section.
- */
-
 import { use, useMemo, useState } from 'react'
 import { useFakeProposalClient } from '@/app/dev/_fixtures/fake-proposals'
 import {
@@ -27,9 +7,12 @@ import {
   INTAKE_FILING_STATES,
   INTAKE_FIXTURES,
   INTAKE_REGISTER,
+  PROCEDURE_FIXTURES,
   type IntakeFixtureName,
 } from '@/app/dev/_fixtures/project-intake'
+import { installFixtureAddresses } from './fixture-addresses'
 import { installFixtureDocuments } from './fixture-documents'
+import { installFixtureMailAddress } from './fixture-mail-address'
 import { IntakeSetupView } from '@/features/project-intake/components/intake-setup-view'
 import {
   createFixtureParticipantsClient,
@@ -42,11 +25,12 @@ import {
 import { QUESTIONS_FIXTURES } from '@/app/dev/_fixtures/project-setup-questions'
 import { READING_FIXTURES } from '@/app/dev/_fixtures/project-setup-reading'
 import { useFilingSuggestions } from '@/features/documents/hooks/use-filing-suggestions'
-import type { IntakeDecision } from '@/lib/project-intake/types'
+import type { BuildingRequestOperation, IntakeDecision } from '@/lib/project-intake/types'
 
 installFixtureDocuments(INTAKE_FIXTURES.ready)
+installFixtureAddresses()
+installFixtureMailAddress()
 
-/** The project the fixtures describe, named as the create dialog would have. */
 const FIXTURE_PROJECT_NAME = 'Aufstockung Lacknergasse'
 
 function stateOf(value: string | string[] | undefined): IntakeFixtureName {
@@ -62,24 +46,23 @@ export default function ProjectSetupPreviewPage({
   const params = use(searchParams)
   const name = stateOf(params.state)
   const busy = params.busy === '1'
-  // `?profile=review | confirmed | highRise | siteUnknown | notEntitled | uncurated | readonly` draws
-  // the Steckbrief's own fixtures (the law at the site as `projectLawFor` answers it).
   const profileName =
     typeof params.profile === 'string' && params.profile in PROFILE_STEP_FIXTURES
       ? (params.profile as ProfileStepFixtureName)
       : null
-  // `?questions=ready | typed-address | reading | closing | done` draws step 4's
-  // own fixtures, with the location register filled in.
   const questionsName =
     typeof params.questions === 'string' && params.questions in QUESTIONS_FIXTURES
       ? (params.questions as keyof typeof QUESTIONS_FIXTURES)
       : null
-  // `?reading=waiting | queued | reading | … | completed` draws step 3's fixtures.
   const readingName =
     typeof params.reading === 'string' && params.reading in READING_FIXTURES
       ? (params.reading as keyof typeof READING_FIXTURES)
       : null
-  const view = readingName
+  const procedureName =
+    typeof params.procedure === 'string' && params.procedure in PROCEDURE_FIXTURES
+      ? (params.procedure as keyof typeof PROCEDURE_FIXTURES)
+      : null
+  const fixtureView = readingName
     ? READING_FIXTURES[readingName]
     : profileName
       ? PROFILE_STEP_FIXTURES[profileName]
@@ -89,16 +72,14 @@ export default function ProjectSetupPreviewPage({
           params.site === 'register'
           ? INTAKE_REGISTER
           : INTAKE_FIXTURES[name]
+  // `?procedure=filed|filedDayUnknown|approved|planning`: step 1's „Stand“ with that procedure (KAN-77).
+  const view = procedureName ? { ...fixtureView, procedure: PROCEDURE_FIXTURES[procedureName] } : fixtureView
   const [sent, setSent] = useState<string | null>(null)
-  // Step 1 reads the Beteiligte from its own API; here from an in-memory one
-  // (`?project=fresh | team | viewer | closing`), made once per state.
   const projectState = isProjectStepState(params.project) ? params.project : 'team'
   const participantsClient = useMemo(
     () => createFixtureParticipantsClient(projectState),
     [projectState]
   )
-  // The connected page's own hook, against a faked proposals API: a decided
-  // suggestion is read away, as it is there.
   const proposalsReady = useFakeProposalClient(INTAKE_FILING)
   const filing = useFilingSuggestions({
     query:
@@ -107,11 +88,9 @@ export default function ProjectSetupPreviewPage({
   })
 
   return (
-    // The real page fills the shell's content area; here the viewport.
     <div className="bg-background h-dvh" data-testid="project-setup-preview">
       <IntakeSetupView
-        // A new state is a new page: the step it opens on is chosen again.
-        key={`${name}-${projectState}-${profileName ?? ''}-${questionsName ?? ''}-${readingName ?? ''}`}
+        key={`${name}-${projectState}-${profileName ?? ''}-${questionsName ?? ''}-${readingName ?? ''}-${procedureName ?? ''}`}
         participantsClient={participantsClient}
         view={view}
         projectId={view.projectId}
@@ -124,6 +103,10 @@ export default function ProjectSetupPreviewPage({
         onDecide={async (decisions: IntakeDecision[]) => {
           setSent(`decide: ${JSON.stringify(decisions)}`)
           return true
+        }}
+        onChangeBuilding={async (operation: BuildingRequestOperation) => {
+          setSent(`building: ${JSON.stringify(operation)}`)
+          return 'buildingId' in operation ? operation.buildingId : null
         }}
         onReread={() => setSent('start: {"scope":"new"}')}
         onComplete={async () => {

@@ -2,39 +2,29 @@
  * @vitest-environment node
  */
 
-/**
- * The similar-projects page's service, with the access and the repositories
- * mocked: the page reads only the closed projects the reader may view, other
- * than the current one, most alike first and at most twelve; the access asked
- * is `project:view` on the current project before anything is listed; a project
- * whose read is refused is left out and no other; decisions are the project
- * memory's own read, active project-scope decisions and constraints only, at
- * most five; permit records come through the memory's clearance, bounded; and
- * the unconfirmed values are marked as such.
- */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Project } from '@/lib/db/schema/projects'
 import { makeMemoryItem, makeProject } from '@/test-utils/db-fixtures'
 
-vi.mock('server-only', () => ({}))
 
 const ORG = 'org_1'
 const session = { userId: 'user_me', organizationId: ORG, role: 'member', permissions: [] } as unknown as AuthorizedSession
 
 const state = vi.hoisted(() => ({
-  /** Every project of the organization: the ones the reader may not view are in here and nowhere the page can see. */
   inOrg: [] as Project[],
-  /** What `listProjects` answers: the projects this reader may view. */
   visible: [] as Project[],
   memory: new Map<string, unknown[]>(),
-  /** Projects whose memory read is refused between the listing and the read. */
   refused: new Set<string>(),
   failing: new Set<string>(),
   cleared: new Map<string, string[]>(),
   permits: new Map<string, unknown[]>(),
+  logged: new Map<string, { id: string; statement: string }[]>(),
+}))
+
+vi.mock('@/lib/project-decisions/shared-log', () => ({
+  sharedDecisions: vi.fn(async (_org: string, [projectId]: readonly string[]) => state.logged.get(projectId) ?? []),
 }))
 
 vi.mock('@/lib/authz/projects', () => ({
@@ -56,7 +46,6 @@ vi.mock('@/lib/projects/service', () => ({
   }),
   memoryClearance: vi.fn(async (_session: unknown, projectId: string) => ({ cleared: state.cleared.get(projectId) ?? [] })),
 }))
-// Live folder judgement is live-access.spec's subject; here the cleared folders pass through as the visible ones.
 vi.mock('@/lib/permits/live-access', () => ({
   liveFolderAccess: vi.fn(async (_org: string, _projectId: string, readable: readonly string[]) => ({
     visibleFolderIds: [...readable],
@@ -90,7 +79,6 @@ const suggestion = (value: unknown) => ({
   updatedAt: '2026-01-01T00:00:00Z',
 })
 
-/** A profile from its confirmed facts and its suggested ones. */
 function profileOf(facts: Record<string, unknown> = {}, assumptions: Record<string, unknown> = {}) {
   return {
     facts: Object.fromEntries(Object.entries(facts).map(([key, value]) => [key, fact(value)])),
@@ -100,7 +88,7 @@ function profileOf(facts: Record<string, unknown> = {}, assumptions: Record<stri
   } as unknown as Project['profile']
 }
 
-const HOLZBAU = { federal_state: 'lower_austria', building_class: 4, construction_method: ['timber'], uses: ['residential'] }
+const HOLZBAU = { federal_state: 'lower_austria', 'building_class@bldg1': 4, 'construction_method@bldg1': ['timber'], 'uses@bldg1': ['residential'] }
 
 function closed(id: string, extra: Partial<Project> = {}): Project {
   return makeProject({
@@ -122,7 +110,7 @@ const current = makeProject({
 })
 const nearby = closed('closed-near', { profile: profileOf(HOLZBAU), startedOn: '2019-03-01', endedOn: '2021-11-30' })
 const mid = closed('closed-mid', { profile: profileOf({ federal_state: 'lower_austria' }, {}) })
-const far = closed('closed-far', { profile: profileOf({ federal_state: 'vienna', building_class: 1, construction_method: ['massivbau'] }) })
+const far = closed('closed-far', { profile: profileOf({ federal_state: 'vienna', 'building_class@bldg1': 1, 'construction_method@bldg1': ['massivbau'] }) })
 const activeTwin = makeProject({ id: 'active-twin', organizationId: ORG, profile: profileOf(HOLZBAU), status: 'active' })
 const hidden = closed('closed-hidden', { profile: profileOf(HOLZBAU) })
 
@@ -147,7 +135,6 @@ describe('getSimilarProjects: which projects', () => {
   })
 
   it('never lists a project the reader cannot view, and reads none of its memory', async () => {
-    // `hidden` is as alike as `nearby`, but it is not in what the reader may view.
     const result = (await getSimilarProjects(session, 'current')).projects
     expect(result.map((project) => project.id)).not.toContain('closed-hidden')
     expect(vi.mocked(getProjectMemory).mock.calls.map(([, id]) => id)).not.toContain('closed-hidden')
@@ -215,7 +202,7 @@ describe('getSimilarProjects: what each project shares and records', () => {
 
   it('marks a shared trait unconfirmed when either side has it only from its documents', async () => {
     const suggested = closed('closed-suggested', {
-      profile: profileOf({ federal_state: 'lower_austria' }, { building_class: suggestion(4) }),
+      profile: profileOf({ federal_state: 'lower_austria' }, { 'building_class@bldg1': suggestion(4) }),
     })
     state.visible = [suggested, current]
     const [found] = (await getSimilarProjects(session, 'current')).projects
@@ -241,7 +228,6 @@ describe('getSimilarProjects: what each project shares and records', () => {
     const page = await getSimilarProjects(session, 'current')
     expect(page.more).toBe(3)
     expect(page.basis.facts.find((fact) => fact.key === 'construction_method')?.value).toBe('Holzbau')
-    // Only the kind of work is open and the briefing's to fill; HOLZBAU answers the rest.
     expect(page.basis.missing).toBe(1)
     expect(page.basis.editable).toBe(true)
   })
@@ -261,22 +247,22 @@ describe('getSimilarProjects: what each project shares and records', () => {
     expect(byId['closed-near'].federal_state).toEqual({ value: 'Niederösterreich', confirmed: true })
   })
 
-  it('marks an OIB edition read from the documents as unconfirmed, and a confirmed one as confirmed', async () => {
+  it('marks a filing day read from the documents as unconfirmed, and a confirmed one as confirmed', async () => {
     const suggested = closed('closed-near', {
-      profile: profileOf(HOLZBAU, { oib_edition: suggestion('2019') }),
+      profile: profileOf(HOLZBAU, { 'filed_on@p1': suggestion('2019-03-14') }),
     })
-    const confirmed = closed('closed-mid', { profile: profileOf({ federal_state: 'lower_austria', oib_edition: '2015' }) })
+    const confirmed = closed('closed-mid', { profile: profileOf({ federal_state: 'lower_austria', 'filed_on@p1': '2015-09-02' }) })
     state.visible = [suggested, confirmed, far, current]
     const result = (await getSimilarProjects(session, 'current')).projects
     const byId = Object.fromEntries(result.map((project) => [project.id, project]))
-    expect(byId['closed-near'].oibEdition).toEqual({ value: '2019', confirmed: false })
-    expect(byId['closed-mid'].oibEdition).toEqual({ value: '2015', confirmed: true })
-    expect(byId['closed-far'].oibEdition).toBeNull()
+    expect(byId['closed-near'].filedOn).toEqual({ value: '2019-03-14', confirmed: false })
+    expect(byId['closed-mid'].filedOn).toEqual({ value: '2015-09-02', confirmed: true })
+    expect(byId['closed-far'].filedOn).toBeNull()
   })
 
   it('marks a federal state read from the documents as unconfirmed', async () => {
     const suggestedLand = closed('closed-near', {
-      profile: profileOf({ building_class: 4 }, { federal_state: suggestion('lower_austria') }),
+      profile: profileOf({ 'building_class@bldg1': 4 }, { federal_state: suggestion('lower_austria') }),
     })
     state.visible = [suggestedLand, current]
     const [only] = (await getSimilarProjects(session, 'current')).projects
@@ -297,7 +283,19 @@ describe('getSimilarProjects: what each project shares and records', () => {
     expect(near.decisions.every((entry) => entry.kind === 'decision' || entry.kind === 'constraint')).toBe(true)
   })
 
-  it('gives each decision its origin: a person, the documents, or Piloti’s own note', async () => {
+  it('puts the decision log before the notes, as the word of a person', async () => {
+    state.memory.set('closed-near', [decision('note')])
+    state.logged.set('closed-near', [{ id: 'logged', statement: 'Fassade in Lärche' }])
+    const [near] = (await getSimilarProjects(session, 'current')).projects
+    state.logged.clear()
+    expect(near.decisions.map(({ id, content, origin }) => ({ id, content, origin }))).toMatchObject([
+      { id: 'logged', content: 'Fassade in Lärche', origin: 'person' },
+      { id: 'note' },
+    ])
+    expect(near.counts.decisions).toBe(2)
+  })
+
+  it('gives each decision its origin: a person, the documents, or the agent’s own note', async () => {
     state.memory.set('closed-near', [
       decision('person', { provenanceType: 'user', verification: 'user_confirmed' }),
       decision('documents', {

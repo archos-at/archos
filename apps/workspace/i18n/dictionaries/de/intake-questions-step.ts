@@ -1,13 +1,13 @@
 import type { en } from '../en'
 
-/** intakeQuestionsStep: step 4, Rückfragen: one question at a time, only what changes the classification. */
 export const intakeQuestionsStep: typeof en.intakeQuestionsStep = {
   heading: 'Rückfragen',
-  subtitle: 'Nur, was die Einstufung ändert',
+  subtitle: 'Nur, was die Einstufung ändert. Alles andere fragt {productName} später im Chat, wenn es gebraucht wird.',
   groups: {
     missing: 'Fehlt in den Unterlagen',
-    location: 'Unterlagen zum Standort',
     contradiction: 'Widerspruch',
+    voluntary: 'Freiwillig',
+    location: 'Unterlagen zum Standort',
   },
   list: {
     done: 'erledigt',
@@ -31,9 +31,9 @@ export const intakeQuestionsStep: typeof en.intakeQuestionsStep = {
   why: {
     decisive: 'entscheidet die Gebäudeklasse',
     register: 'bestimmt, was der Standort verlangt',
+    contradiction: 'die Unterlagen nennen verschiedene Werte',
     location: 'verlangt der Standort in {place}',
     locationUnknown: 'verlangt der Standort',
-    contradiction: 'die Unterlagen nennen verschiedene Werte',
   },
   or: 'oder',
   handIn: {
@@ -42,11 +42,49 @@ export const intakeQuestionsStep: typeof en.intakeQuestionsStep = {
     drop: 'Hier ablegen, {productName} liest die Antwort selbst heraus.',
     pick: 'Datei wählen',
     pickAria: 'Datei wählen für: {label}',
+    ask: 'Bitte laden Sie hoch: {documents}. {productName} liest den Wert daraus, und der Wert {purpose}.',
+  },
+  unreadable: {
+    failed: 'Nicht lesbar: {files}. Laden Sie eine lesbare Datei hoch oder geben Sie den Wert ein.',
+    partial: 'Nur zum Teil gelesen: {files}. Laden Sie eine lesbare Datei hoch oder geben Sie den Wert ein.',
+  },
+  documents: {
+    titleBlock: 'Einreichplan (Plankopf)',
+    siteLayout: 'Lageplan',
+    submissionSiteLayout: 'Einreichplan (Lageplan)',
+    floorLayout: 'Einreichplan (Grundriss)',
+    section: 'Einreichplan (Schnitt)',
+    elevation: 'Einreichplan (Ansicht)',
+    buildingDescription: 'Baubeschreibung',
+    permit: 'Bescheid',
+    landRegister: 'Grundbuchauszug',
+    zoning: 'Flächenwidmungsplan',
+    developmentPlan: 'Bebauungsplan (Plandokument)',
+    energyCertificate: 'Energieausweis',
+    fireSafety: 'Brandschutzkonzept',
+    structural: 'Statik',
+    hazardZonePlan: 'Gefahrenzonenplan',
+    contaminatedSites: 'Altlasten-Auskunft (Verdachtsflächenkataster)',
+    noise: 'Lärmgutachten',
+    heritageList: 'Denkmalliste (Bundesdenkmalamt)',
   },
   request: {
     sources: 'Grundlage: {sources}',
     unknownAria: '{label}: weiß ich nicht',
     documentOnly: 'Legen Sie das Dokument unten ab, {productName} liest die Werte daraus.',
+  },
+  help: {
+    row: 'Unterlagen, die noch helfen',
+    title: '{count, plural, one {Diese Unterlage hilft noch} other {Diese # Unterlagen helfen noch}}',
+    lead: 'Ausgewählt für dieses Vorhaben in {place}. Nichts davon ist Pflicht.',
+    leadUnplaced: 'Ausgewählt für dieses Vorhaben. Nichts davon ist Pflicht.',
+    notHave: 'Habe ich nicht',
+    notHaveAria: '{label}: habe ich nicht',
+    notThere: 'nicht vorhanden',
+    together: 'Oder alle zusammen hierher ziehen.',
+    recognised: '{productName} erkennt, welche Unterlage es ist.',
+    later: 'Fehlt später etwas für eine Antwort, fragt {productName} im Chat danach.',
+    back: 'Zurück zu den Rückfragen',
   },
   contradiction: {
     title: '{label}: {values}?',

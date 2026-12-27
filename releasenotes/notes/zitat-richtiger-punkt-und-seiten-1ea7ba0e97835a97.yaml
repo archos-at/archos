@@ -1,0 +1,8 @@
+---
+# area: building-law
+# date: 2026-12-16
+fixes:
+  - >
+    A citation of a guideline or its Erläuterungen now names the Punkt whose
+    text it quotes and the pages that text is on, where a long Punkt could
+    before be cited under an earlier Punkt or by its first page only.

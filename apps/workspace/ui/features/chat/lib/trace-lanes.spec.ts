@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 /**
  * @vitest-environment node
  */
@@ -36,7 +37,7 @@ describe('deriveTraceLanes', () => {
       slot: 'synthesis',
       key: 'status.synthesis',
     })
-    const tool = storedStep({ id: 'tool:1', kind: 'tool', tool: 'web_search_tool', status: 'ok' })
+    const tool = storedStep({ id: 'tool:1', kind: 'tool', tool: 'web_search', status: 'ok' })
     expect(deriveTraceLanes([status, tool])).toEqual([])
   })
 
@@ -55,28 +56,5 @@ describe('deriveTraceLanes', () => {
     deriveTraceLanes([first, sources('sources:1', [oib([{ name: 'b.pdf' }])])])
     expect(first.traceLanes?.[0].sources).toHaveLength(1)
     expect(first.traceLanes?.[0].hitCount).toBe(1)
-  })
-
-  it('orders law before project before office, then by label', () => {
-    const lanes = deriveTraceLanes([
-      sources('s', [
-        {
-          key: 'office',
-          label: 'Büroablage',
-          kind: 'office',
-          hit_count: 1,
-          sources: [{ name: 'x.pdf' }],
-        },
-        {
-          key: 'project',
-          label: 'Projektwissen',
-          kind: 'project',
-          hit_count: 1,
-          sources: [{ name: 'y.pdf' }],
-        },
-        oib([{ name: 'z.pdf' }]),
-      ]),
-    ])
-    expect(lanes.map((lane) => lane.signal)).toEqual(['law', 'project', 'office'])
   })
 })

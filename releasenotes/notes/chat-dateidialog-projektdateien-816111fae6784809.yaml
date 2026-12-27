@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-09-27
 fixes:
   - >
     The file dialog in a chat no longer offers to delete project files, because

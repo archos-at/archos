@@ -1,17 +1,5 @@
 'use client'
 
-/**
- * A project's intake on the setup page: the review as the API last answered it,
- * the calls that change it, and the polling that keeps it current while Piloti
- * reads.
- *
- * Every call answers with the review as it stands after it (ADR-0055), so the
- * page never patches its own copy: it replaces it. A reading is polled every
- * five seconds, and for a while after documents were handed in, because the
- * server starts a reading when an upload batch has settled and the page cannot
- * see that moment.
- */
-
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
@@ -20,30 +8,31 @@ import {
   createProjectIntakeClient,
   type ProjectIntakeClient,
 } from '@/lib/project-intake/client'
-import type { IntakeDecision, IntakeView } from '@/lib/project-intake/types'
+import {
+  MAX_INTAKE_DECISIONS,
+  type BuildingRequestOperation,
+  type IntakeDecision,
+  type IntakeView,
+} from '@/lib/project-intake/types'
 
 export const INTAKE_POLL_MS = 5000
-/** How long after a hand-in the page keeps asking whether a reading began. */
 export const INTAKE_WATCH_MS = 3 * 60 * 1000
 
 export interface UseIntakeOptions {
   projectId: string
   initial: IntakeView
-  /** The typed client; the real one unless a spec brings its own. */
   client?: ProjectIntakeClient
 }
 
 export interface UseIntake {
   view: IntakeView
-  /** A call is in flight: the controls wait. */
   busy: boolean
-  /** The last refresh failed. The view on screen is the last good one. */
   stale: boolean
   decide: (decisions: IntakeDecision[]) => Promise<boolean>
+  changeBuilding: (operation: BuildingRequestOperation) => Promise<string | null>
   reread: () => Promise<void>
   complete: () => Promise<boolean>
   refresh: () => Promise<void>
-  /** Documents were handed in: ask for a while whether a reading began. */
   watch: () => void
 }
 
@@ -93,12 +82,28 @@ export function useIntake({ projectId, initial, client }: UseIntakeOptions): Use
 
   const decide = useCallback(
     async (decisions: IntakeDecision[]): Promise<boolean> => {
-      const answer = await guarded(() => api.current.decide(projectId, decisions), t('errors.decide'))
-      if (!answer) return false
-      setView(answer.intake)
-      const refused = answer.results.filter((result) => !result.ok).length
+      const refused = await guarded(async () => {
+        let count = 0
+        for (let from = 0; from < decisions.length; from += MAX_INTAKE_DECISIONS) {
+          const answer = await api.current.decide(projectId, decisions.slice(from, from + MAX_INTAKE_DECISIONS))
+          setView(answer.intake)
+          count += answer.results.filter((result) => !result.ok).length
+        }
+        return count
+      }, t('errors.decide'))
+      if (refused === null) return false
       if (refused > 0) toast.error(t('errors.refused', { count: refused }))
       return refused === 0
+    },
+    [guarded, projectId, t]
+  )
+
+  const changeBuilding = useCallback(
+    async (operation: BuildingRequestOperation): Promise<string | null> => {
+      const answer = await guarded(() => api.current.changeBuilding(projectId, operation), t('errors.building'))
+      if (!answer) return null
+      setView(answer.intake)
+      return answer.buildingId
     },
     [guarded, projectId, t]
   )
@@ -121,5 +126,5 @@ export function useIntake({ projectId, initial, client }: UseIntakeOptions): Use
     setWatchUntil(at + INTAKE_WATCH_MS)
   }, [])
 
-  return { view, busy, stale, decide, reread, complete, refresh, watch }
+  return { view, busy, stale, decide, changeBuilding, reread, complete, refresh, watch }
 }

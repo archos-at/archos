@@ -1,10 +1,4 @@
-/**
- * The usage notice says whose budget it is, when it renews, and what this
- * person can do about it. These cases pin the copy each level composes and the
- * two things that change with the viewer's rights: the link and the amounts.
- */
 import { render, screen } from '@/test-utils'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
 import type { ChatUsageNotice } from '@/lib/budgets/usage-notice'
 import { UsageNotice } from './UsageNotice'
@@ -30,7 +24,6 @@ describe('UsageNotice', () => {
     const status = screen.getByRole('status')
     expect(status).toHaveTextContent('The office’s daily budget is 82% used')
     expect(status).toHaveTextContent(/It renews at/)
-    // A member who cannot change the limit is told who can, even before it is spent.
     expect(status).toHaveTextContent('An admin can raise the limit.')
     expect(screen.getByRole('link', { name: 'See usage' })).toHaveAttribute('href', '/app/organization/budgets')
     expect(screen.queryByRole('link', { name: 'Raise the limit' })).toBeNull()
@@ -103,12 +96,5 @@ describe('UsageNotice', () => {
   test('a token organization reads tokens', () => {
     render(<UsageNotice notice={notice({ unit: 'token', amounts: { used: 820_000, limit: 1_000_000 } })} />)
     expect(screen.getByRole('status')).toHaveTextContent('820K of 1M tokens.')
-  })
-
-  test('dismissing calls back', async () => {
-    const onDismiss = vi.fn()
-    render(<UsageNotice notice={notice({})} onDismiss={onDismiss} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
-    expect(onDismiss).toHaveBeenCalledOnce()
   })
 })

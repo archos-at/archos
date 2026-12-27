@@ -15,7 +15,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Document } from '@/lib/db/schema/documents'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/authz/feature-flags', () => ({
   FEATURE_FLAGS: { ifcModels: 'ifc-models' },
   ifcModelsEnvEnabled: vi.fn().mockReturnValue(true),
@@ -45,6 +44,7 @@ const MODEL = {
   errorMessage: null,
   summary: null,
   searchKeysIndexed: false,
+  arrivedAt: new Date('2026-08-01T00:00:00.000Z'),
   updatedAt: new Date('2026-08-01T00:00:00.000Z'),
 }
 
@@ -88,13 +88,11 @@ const quarantinedOfficeShelfIfc = (): Document =>
     filename: 'Haus-A.ifc',
     createdBy: 'uploader-1',
     status: 'quarantined',
-    errorMessage: 'quarantined:{"reasons":[{"kind":"term","term":"Honorar"}]}',
+    quarantine: { reasons: [{ kind: 'term', term: 'Honorar' }] },
   })
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // The repository answers each read by the reader it is given (the in-memory
-  // twin of `documentVisibleTo`).
   const row = quarantinedOfficeShelfIfc()
   vi.mocked(findDocumentInOrg).mockImplementation(async (_id, _org, reader) => (mayReadDocument(row, reader) ? row : null))
   vi.mocked(canManageOfficeShelf).mockReturnValue(false)
@@ -110,7 +108,7 @@ describe('the model of a quarantined IFC', () => {
     await expect(getModelForDocument(member, 'doc-q')).rejects.toBeInstanceOf(NotFoundError)
   })
 
-  it('is served to its uploader and to a curator of the Büroablage', async () => {
+  it('is served to its uploader and to a curator of the Bürobibliothek', async () => {
     await expect(getAccessibleModel(uploader, 'model-1')).resolves.toMatchObject({ id: 'model-1' })
     vi.mocked(canManageOfficeShelf).mockReturnValue(true)
     await expect(getAccessibleModel(member, 'model-1')).resolves.toMatchObject({ id: 'model-1' })
@@ -125,9 +123,6 @@ describe('the model of a quarantined IFC', () => {
     })
   })
 
-  // The list spans the project and the Büroablage, and each shelf has its own
-  // reviewers: one reader for both showed a project admin every quarantined
-  // Büroablage model, and hid them from a curator who reviews them.
   it('asks each shelf its own reviewer rule', async () => {
     vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin' } as Awaited<
       ReturnType<typeof requireProjectAccess>
@@ -152,8 +147,6 @@ describe('the model of a quarantined IFC', () => {
     })
   })
 
-  // A confirmation names a model revision and carries a note about it. One on
-  // a held revision was read for every project viewer, model id and note.
   it("keeps a held revision's Prüfbuch confirmations to the people who may see the revision", async () => {
     await listAccessibleCheckConfirmations(member, 'proj-1')
     expect(vi.mocked(listBimCheckConfirmations).mock.calls[0]).toEqual([

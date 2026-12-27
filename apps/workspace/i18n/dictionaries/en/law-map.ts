@@ -1,4 +1,3 @@
-/** A country's law as a tree: regions, the acts that make editions binding there, and each act's statement (Platform → country → law map). */
 export const lawMap = {
   title: 'Law map',
   open: 'Open the law map',
@@ -107,6 +106,7 @@ export const lawMap = {
   confirmed: 'Confirmed.',
   sentBack: 'Sent back with your note.',
   failed: 'Not saved: {reason}',
+  noAnswer: 'No answer from the server. Check here what is saved before you try again.',
   partlySaved: 'Only part was saved before this refusal: {reason}',
   ownLaw: '{count, plural, one {# with law of its own} other {# with law of their own}}',
   sourcesUnchecked: 'Every claim is confirmed, but a pasted page or an uploaded text still needs a person’s check against its source.',
@@ -116,7 +116,7 @@ export const lawMap = {
   add: 'Add',
   addActTo: 'Add an act to {region}',
   addEditionOf: 'Add an edition of {designation}',
-  otherRequest: 'Also open: „{title}“ →',
+  otherRequest: 'Also open: “{title}” →',
   field: {
     kind: 'What it is',
     ordinance: 'An ordinance',

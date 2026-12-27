@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-09-29
 fixes:
   - >
     In Safari, opening a citation now marks the quoted passage in the document,

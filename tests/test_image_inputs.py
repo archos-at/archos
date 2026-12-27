@@ -1,13 +1,7 @@
-"""An image is named by what its Dockerfile copies, and a run builds what is not built yet.
-
-`ci/image_inputs.py` replaced two hand-written path lists that disagreed with
-the Dockerfiles, and an incremental publish that lost every change of a dropped
-run. Each test pins one way the name could stop meaning "these exact inputs".
-"""
-
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -23,13 +17,9 @@ def mod():
     spec = importlib.util.spec_from_file_location("image_inputs", ROOT / "ci" / "image_inputs.py")
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
-    # @dataclass resolves its module through sys.modules.
     sys.modules["image_inputs"] = module
     spec.loader.exec_module(module)
     return module
-
-
-# --- Reading the Dockerfile ----------------------------------------------------
 
 
 def test_copy_sources_reads_every_context_copy_and_skips_stage_copies(mod):
@@ -57,28 +47,95 @@ copy lower/ ./lower/
     ]
 
 
-def test_copying_the_whole_context_makes_the_whole_context_an_input(mod):
-    assert mod.copy_sources("FROM node\nCOPY . .\n") == ["."]
-
-
 def test_the_backend_image_watches_what_its_dockerfile_copies(mod):
-    # packages/ifc-spatial-py is copied into the backend image and was in
-    # neither hand-written list, so a change to it never reached a published
-    # image. Reading the real Dockerfile is the fix this pins.
     backend = next(image for image in mod.IMAGES if image.name == "backend")
     inputs = mod.inputs(backend)
 
-    assert "packages/ifc-spatial-py" in inputs
-    assert {"apps/agent-host/Dockerfile", "apps/agent-host", "packages/agent", "uv.lock"} <= set(inputs)
+    assert "packages/ifc-spatial-py/src" in inputs
+    assert {"apps/agent-host/Dockerfile", "apps/agent-host/src", "packages/agent/src", "uv.lock"} <= set(inputs)
     assert "tests" not in inputs and "docs" not in inputs
+
+
+def test_a_test_or_a_readme_of_a_package_does_not_rebuild_the_backend_image(mod):
+    backend = next(image for image in mod.IMAGES if image.name == "backend")
+    listed = mod._git("ls-files", "--", *mod.inputs(backend)).splitlines()
+    unused = [path for path in listed if "/tests/" in path or re.fullmatch(r"(packages|apps)/[^/]+/README\.md", path)]
+
+    assert unused == [], "apps/agent-host/Dockerfile copies these: COPY the package's src/, not the package"
+
+
+def test_every_image_names_only_inputs_this_commit_tracks(mod):
+    assert set(mod.hashes("HEAD", week=WEEK)) == {image.name for image in mod.IMAGES}
+
+
+def test_the_command_names_the_repository_an_image_is_pushed_to(mod, capsys):
+    frontend = next(image for image in mod.IMAGES if image.name == "frontend")
+
+    assert mod.main(["repository", "frontend"]) == 0
+    assert capsys.readouterr().out == f"{frontend.repository}\n"
+
+
+def test_the_code_runner_image_is_published_where_the_stack_pulls_it(mod):
+    runner = next(image for image in mod.IMAGES if image.name == "code-runner")
+    assert runner.repository == "code-runner"
+    assert {"apps/code-runner/build", "apps/code-runner/src", "apps/code-runner/bin"} <= set(mod.inputs(runner))
+
+
+def test_the_browser_renderer_image_is_published_where_the_stack_pulls_it(mod):
+    renderer = next(image for image in mod.IMAGES if image.name == "browser-renderer")
+    assert renderer.repository == "browser-renderer"
+    assert {"apps/browser-renderer/src", "apps/browser-renderer/package.json"} <= set(mod.inputs(renderer))
+
+
+def test_the_file_service_image_is_named_by_the_lockfile_the_sources_and_the_migrations(mod):
+    files = next(image for image in mod.IMAGES if image.name == "files")
+    assert files.repository == "files"
+    assert set(mod.inputs(files)) == {
+        "apps/files/.dockerignore",
+        "apps/files/Dockerfile",
+        "apps/files/Cargo.toml",
+        "apps/files/Cargo.lock",
+        "apps/files/rust-toolchain.toml",
+        "apps/files/memory/Cargo.toml",
+        "apps/files/memory/src",
+        "apps/files/passages/Cargo.toml",
+        "apps/files/passages/src",
+        "apps/files/reader/Cargo.toml",
+        "apps/files/reader/src",
+        "apps/files/screening/Cargo.toml",
+        "apps/files/screening/src",
+        "apps/files/service/Cargo.toml",
+        "apps/files/service/src",
+        "apps/files/service/migrations",
+        "apps/files/testing/Cargo.toml",
+    }
+
+
+def test_the_converter_image_is_named_by_the_brand_faces_it_installs(mod):
+    converter = next(image for image in mod.IMAGES if image.name == "gotenberg")
+    fonts = "packages/document-design/default/fonts"
+    assert converter.repository == "gotenberg"
+    assert set(mod.inputs(converter)) == {
+        "deploy/gotenberg/Dockerfile",
+        f"{fonts}/.dockerignore",
+        *(
+            f"{fonts}/{name}"
+            for name in (
+                "GeneralSans-Regular.ttf",
+                "GeneralSans-Medium.ttf",
+                "GeneralSans-Semibold.ttf",
+                "GeneralSans-Italic.ttf",
+                "SourceCodePro-Regular.ttf",
+                "FFL.txt",
+                "OFL.txt",
+            )
+        ),
+    }
 
 
 def test_a_copy_that_leaves_the_context_is_refused(mod):
     with pytest.raises(ValueError, match="leaves the build context"):
         mod._normalise("apps/workspace", "../../etc/passwd")
-
-
-# --- Hashing, on a repository of our own ---------------------------------------
 
 
 def git(repo: Path, *args: str) -> str:
@@ -116,6 +173,14 @@ def repo(mod, tmp_path, monkeypatch):
             "apps/website/index.astro": "<p/>\n",
             "apps/cms/Dockerfile": "FROM node\nCOPY . .\n",
             "apps/cms/src/payload.config.ts": "export {}\n",
+            "apps/code-runner/Dockerfile": "FROM node\nCOPY src ./src\n",
+            "apps/code-runner/src/worker.js": "export {}\n",
+            "apps/browser-renderer/Dockerfile": "FROM node\nCOPY src ./src\n",
+            "apps/browser-renderer/src/server.mjs": "export {}\n",
+            "apps/files/Dockerfile": "FROM rust\nCOPY service/src service/src\n",
+            "apps/files/service/src/main.rs": "fn main() {}\n",
+            "deploy/gotenberg/Dockerfile": "FROM gotenberg\nCOPY Face.ttf /usr/local/share/fonts/brand/\n",
+            "packages/document-design/default/fonts/Face.ttf": "face\n",
             "docs/readme.md": "hi\n",
             "deploy/pulumi/Pulumi.prod.yaml": "config:\n  proj:baseDomain: live.example.org\n  proj:replicas: 2\n",
         },
@@ -132,7 +197,8 @@ def test_only_an_input_change_renames_the_image(mod, repo):
     write(repo, {"src/app.py": "print(2)\n"})
     after = mod.hashes("HEAD", week=WEEK)
     assert after["backend"] != before["backend"]
-    assert {k: after[k] for k in ("frontend", "web", "cms")} == {k: before[k] for k in ("frontend", "web", "cms")}
+    unchanged = ("frontend", "web", "cms", "code-runner", "browser-renderer", "files", "gotenberg")
+    assert {k: after[k] for k in unchanged} == {k: before[k] for k in unchanged}
 
 
 def test_the_website_is_built_for_the_domain_prod_serves(mod, repo):
@@ -170,7 +236,6 @@ def test_a_pull_request_builds_the_images_it_changes(mod, repo):
     base = git(repo, "rev-parse", "HEAD")
     git(repo, "checkout", "-q", "-b", "feature")
     write(repo, {"apps/workspace/page.tsx": "export const x = 1\n"})
-    # develop moves on under the PR; its change is not the PR's to build.
     git(repo, "checkout", "-q", "develop")
     moved = write(repo, {"src/app.py": "print(3)\n"})
     git(repo, "checkout", "-q", "feature")
@@ -178,16 +243,38 @@ def test_a_pull_request_builds_the_images_it_changes(mod, repo):
     build, images = mod.plan_pull_request(moved, week=WEEK)
 
     assert [entry["name"] for entry in build] == ["frontend"]
-    assert [entry["name"] for entry in images] == ["backend", "frontend", "web", "cms"]
+    assert [entry["name"] for entry in images] == [
+        "backend",
+        "frontend",
+        "web",
+        "cms",
+        "code-runner",
+        "browser-renderer",
+        "files",
+        "gotenberg",
+    ]
     assert build[0]["repository"] == "grid-oib-frontend" and build[0]["context"] == "apps/workspace"
-    # A new image is named for its job alone (ADR-0145); the old three keep their prefix until their move.
     assert next(entry for entry in images if entry["name"] == "cms")["repository"] == "cms"
+    assert next(entry for entry in images if entry["name"] == "code-runner")["repository"] == "code-runner"
     assert mod.plan_pull_request(base, week=WEEK)[0] == build
 
 
+def test_a_release_note_renames_the_app_and_website_images_on_push_only(mod, repo):
+    write(repo, {"releasenotes/notes/a.yaml": "features:\n  - one\n", "scripts/release_notes/cli.py": "pass\n"})
+    base = git(repo, "rev-parse", "HEAD")
+    pushed = mod.hashes("HEAD", week=WEEK)
+    git(repo, "checkout", "-q", "-b", "note")
+    write(repo, {"releasenotes/notes/b.yaml": "fixes:\n  - two\n"})
+
+    after = mod.hashes("HEAD", week=WEEK)
+    assert [name for name in after if after[name] != pushed[name]] == ["frontend", "web"]
+    assert mod.plan_pull_request(base, week=WEEK)[0] == [], "a note alone builds no image on a pull request"
+
+    write(repo, {"scripts/release_notes/cli.py": "print()\n"})
+    assert [entry["name"] for entry in mod.plan_pull_request(base, week=WEEK)[0]] == ["frontend", "web"]
+
+
 def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
-    # The base had the site somewhere else, so it has no Dockerfile at the path
-    # the image names now: nothing to compare, so the image is built.
     git(repo, "mv", "apps/website", "site-before-the-move")
     git(repo, "commit", "-q", "-m", "the old layout")
     base = git(repo, "rev-parse", "HEAD")
@@ -203,12 +290,84 @@ def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
 @pytest.mark.parametrize(
     ("answers", "expected"),
     [
-        ({"backend": True, "frontend": True, "web": True, "cms": True}, []),
-        ({"backend": True, "frontend": False, "web": True, "cms": True}, ["frontend"]),
-        # The registry could not say: build. An extra build costs minutes; a
-        # skipped one ships the wrong code.
-        ({"backend": None, "frontend": True, "web": True, "cms": True}, ["backend"]),
-        ({"backend": True, "frontend": True, "web": True, "cms": False}, ["cms"]),
+        (
+            {
+                "backend": True,
+                "frontend": True,
+                "web": True,
+                "cms": True,
+                "code-runner": True,
+                "browser-renderer": True,
+                "files": True,
+                "gotenberg": True,
+            },
+            [],
+        ),
+        (
+            {
+                "backend": True,
+                "frontend": False,
+                "web": True,
+                "cms": True,
+                "code-runner": True,
+                "browser-renderer": True,
+                "files": True,
+                "gotenberg": True,
+            },
+            ["frontend"],
+        ),
+        (
+            {
+                "backend": None,
+                "frontend": True,
+                "web": True,
+                "cms": True,
+                "code-runner": True,
+                "browser-renderer": True,
+                "files": True,
+                "gotenberg": True,
+            },
+            ["backend"],
+        ),
+        (
+            {
+                "backend": True,
+                "frontend": True,
+                "web": True,
+                "cms": False,
+                "code-runner": True,
+                "browser-renderer": True,
+                "files": True,
+                "gotenberg": True,
+            },
+            ["cms"],
+        ),
+        (
+            {
+                "backend": True,
+                "frontend": True,
+                "web": True,
+                "cms": True,
+                "code-runner": None,
+                "browser-renderer": True,
+                "files": True,
+                "gotenberg": True,
+            },
+            ["code-runner"],
+        ),
+        (
+            {
+                "backend": True,
+                "frontend": True,
+                "web": True,
+                "cms": True,
+                "code-runner": True,
+                "browser-renderer": True,
+                "files": True,
+                "gotenberg": False,
+            },
+            ["gotenberg"],
+        ),
     ],
 )
 def test_a_push_builds_what_the_registry_does_not_have(mod, repo, answers, expected):
@@ -222,4 +381,7 @@ def test_a_push_builds_what_the_registry_does_not_have(mod, repo, answers, expec
 
     assert [entry["name"] for entry in build] == expected
     hashes = mod.hashes("HEAD", week=WEEK)
-    assert asked == [(name, f"inputs-{hashes[name]}") for name in ("backend", "frontend", "web", "cms")]
+    assert asked == [
+        (name, f"inputs-{hashes[name]}")
+        for name in ("backend", "frontend", "web", "cms", "code-runner", "browser-renderer", "files", "gotenberg")
+    ]

@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-08-19
 fixes:
   - >
     Cards no longer show stray characters, such as a link printed in raw

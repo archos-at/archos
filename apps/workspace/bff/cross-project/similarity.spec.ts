@@ -1,19 +1,18 @@
-/**
- * How alike two projects are (docs/design/cross-project-escalation.md): the
- * Bundesland outweighs everything else (it decides the OIB edition and the
- * Bauordnung), the Gebäudeklasse comes next, a neighbouring class still counts
- * a little, and malformed facts read as unknown rather than throwing.
- */
-
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { Project } from '@/lib/db/schema/projects'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { buildIntakeProfile } from '@/lib/project-profile/intake-profile'
+import { factKey, intakeFact } from '@/lib/project-intake/fact-keys'
 import { SIMILARITY_WEIGHTS, federalStateOf, rankBySimilarity, sharedTraits, similarity, similarityFacts } from './similarity'
 
 type Profile = Project['profile']
 
-function profile(facts: Record<string, unknown>, assumptions: Profile['assumptions'] = {}): Profile {
+const onFirstBuilding = (key: string) => (!key.includes('@') && intakeFact(key).scope === 'building' ? factKey(key, { building: 'bldg1' }) : key)
+const placed = <T>(entries: Record<string, T>): Record<string, T> =>
+  Object.fromEntries(Object.entries(entries).map(([key, value]) => [onFirstBuilding(key), value]))
+
+function stored(facts: Record<string, unknown>, assumptions: Profile['assumptions'] = {}): Profile {
   return {
     facts: Object.fromEntries(
       Object.entries(facts).map(([key, value]) => [
@@ -27,7 +26,9 @@ function profile(facts: Record<string, unknown>, assumptions: Profile['assumptio
   }
 }
 
-/** An unconfirmed assumption as the document extractor (`agent_suggested`) or the onboarding (`onboarding_default`) writes it. */
+const profile = (facts: Record<string, unknown>, assumptions: Profile['assumptions'] = {}): Profile =>
+  stored(placed(facts), placed(assumptions))
+
 function assumption(value: unknown, source: 'agent_suggested' | 'onboarding_default' = 'agent_suggested'): Profile['assumptions'][string] {
   return { value: value as string, status: 'unconfirmed', reason: 'Aus den Unterlagen', source, updatedAt: '' }
 }
@@ -57,9 +58,6 @@ describe('similarityFacts', () => {
   })
 
   it('reads what the intake wizard stores: a building’s answers under its instance, every building', () => {
-    // The producer, not a hand-written profile: the wizard keys a building's
-    // answers `construction_method@bldg1`, and a ranking that read only `construction_method` saw
-    // nothing of a real project but its Bundesland and kind of work.
     const facts = similarityFacts(
       buildIntakeProfile(
         {
@@ -114,6 +112,12 @@ describe('similarityFacts', () => {
     expect(similarityFacts(profile({ 'building_class@bldg2': 'GK 2', 'building_class@bldg1': 4 })).building_class).toEqual([2, 4])
     expect(similarityFacts(profile({ 'uses@bldg1@residential': ['garage'] })).uses).toEqual([])
   })
+
+  it('reads a fact of a building only on a building, as the intake and the brief read it', () => {
+    const nowhere = stored({ building_class: 4, uses: ['office'] }, { construction_method: assumption(['timber']) })
+    expect(similarityFacts(nowhere)).toMatchObject({ building_class: [], uses: [], construction_method: [] })
+    expect(similarityFacts(stored({ 'federal_state@bldg1': 'vienna' })).federal_state).toBeNull()
+  })
 })
 
 describe('similarity', () => {
@@ -135,7 +139,6 @@ describe('similarity', () => {
     const at = (construction_method: unknown) => similarity(here, similarityFacts(profile({ construction_method })))
     expect(at(['reinforced_concrete', 'timber'])).toBeGreaterThan(0)
     expect(at(['reinforced_concrete'])).toBe(0)
-    // „noch offen" says nothing about the building, so two undecided projects share nothing.
     expect(similarity(similarityFacts(profile({ construction_method: ['open'] })), similarityFacts(profile({ construction_method: ['open'] })))).toBe(0)
   })
 
@@ -176,7 +179,6 @@ describe('suggestions from the documents', () => {
     const both = profile({ building_class: 2, federal_state: 'styria' }, { building_class: assumption('4'), federal_state: assumption('lower_austria') })
 
     expect(similarityFacts(both)).toMatchObject({ federal_state: 'styria', building_class: [2] })
-    // The suggestion would have matched `here` on Land and class; the fact matches on neither.
     expect(similarity(here, similarityFacts(both))).toBe(0)
   })
 

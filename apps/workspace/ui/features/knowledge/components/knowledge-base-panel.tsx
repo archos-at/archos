@@ -1,19 +1,10 @@
 'use client'
 
-/**
- * Knowledge-base transparency panel — shows the user exactly what the RAG
- * knows: every document of the shared OIB Richtlinien corpus with its live
- * index state (indexed / outdated / pending / failed / removed / inconsistent), plus
- * the project's own uploaded documents that join the retrieval scope.
- *
- * Data sources: `GET /api/knowledge-base` (base corpus, served by the
- * dedicated BFF service) and `GET /api/documents?projectId=…` (project docs,
- * every page — the panel counts and lists them all).
- */
-
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { AlertCircle, Eye, FileSearch, FileText, FolderOpen, Layers, RotateCcw } from 'lucide-react'
+import { WhileOpen } from '@/components/ui/while-open'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -31,7 +22,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatCard } from '@/components/ui/stat-card'
 import { getKnowledgeBase } from '@/adapters/api/knowledge-client'
-import { DocumentStatusBadge, documentStatusVariant, fileTypeIcon } from '@/features/documents/components/document-status'
+import { DocumentStatusBadge, fileTypeIcon, isCitable } from '@/features/documents/components/document-status'
 import { useLocale, useTranslations } from '@/i18n'
 import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
 import type { KnowledgeBaseStatus, KnowledgeFile, KnowledgeFileState } from '@/lib/knowledge/service'
@@ -52,7 +43,6 @@ interface KnowledgeBasePanelProps {
   projectId: string
 }
 
-/** Badge color per corpus state — success only when the RAG really knows it. */
 const STATE_VARIANT: Record<KnowledgeFileState, 'success' | 'info' | 'warning' | 'destructive' | 'secondary'> = {
   ingested: 'success',
   pending: 'info',
@@ -146,12 +136,6 @@ function ProjectDocumentRow({ doc }: { doc: ProjectDocument }) {
   )
 }
 
-/**
- * Loading placeholder that mirrors the loaded geometry — the four stat tiles,
- * then two card sections each with `Item`-shaped rows (icon + two text lines +
- * trailing badge) — so the panel loads with the skeleton vocabulary instead
- * of three arbitrary slabs.
- */
 function LoadingSkeleton() {
   return (
     <div className="space-y-8" data-testid="knowledge-loading">
@@ -199,15 +183,9 @@ export function KnowledgeBasePanel({ projectId }: KnowledgeBasePanelProps) {
     setIsLoading(true)
     setHasError(false)
     const corpusRequest = getKnowledgeBase()
-    // Project documents are complementary; their failure must not blank the
-    // corpus view, so they resolve to an empty list instead of rejecting.
-    // Every page: the stat cards count the project's documents, and a count
-    // read off the first page stopped at 500 without saying so.
     const documentsRequest = fetchListingPages<ProjectDocument>(
       `/api/documents?projectId=${encodeURIComponent(projectId)}`
-    )
-      .then(({ documents }) => documents)
-      .catch(() => [] as ProjectDocument[])
+    ).then(({ documents }) => documents)
 
     return Promise.all([corpusRequest, documentsRequest])
       .then(([corpus, docs]) => {
@@ -232,28 +210,28 @@ export function KnowledgeBasePanel({ projectId }: KnowledgeBasePanelProps) {
         status.summary.removed +
         status.summary.inconsistent
     : 0
-  // "Indexed" = everything the assistant can actually search: verified corpus
-  // files and successfully ingested project docs.
-  const readyProjectDocs = documents.filter((doc) => documentStatusVariant(doc.status) === 'success').length
+  const readyProjectDocs = documents.filter(isCitable).length
   const indexed = status ? status.summary.ingested + readyProjectDocs : 0
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-8 px-4 py-6 md:px-8">
       {isLoading && <LoadingSkeleton />}
 
-      {!isLoading && hasError && (
-        <Alert variant="destructive">
-          <AlertCircle className="size-4" aria-hidden />
-          <AlertTitle>{t('error.title')}</AlertTitle>
-          <AlertDescription className="flex flex-col items-start gap-3">
-            {t('error.description')}
-            <Button variant="outline" size="sm" onClick={() => void load()}>
-              <RotateCcw className="size-3.5" aria-hidden />
-              {t('error.retry')}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
+      <Arrival>
+        {!isLoading && hasError && (
+          <Alert variant="destructive">
+            <AlertCircle className="size-4" aria-hidden />
+            <AlertTitle>{t('error.title')}</AlertTitle>
+            <AlertDescription className="flex flex-col items-start gap-3">
+              {t('error.description')}
+              <Button variant="secondary" size="sm" onClick={() => void load()}>
+                <RotateCcw className="size-3.5" aria-hidden />
+                {t('error.retry')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+      </Arrival>
 
       {!isLoading && !hasError && status && (
         <>
@@ -313,7 +291,7 @@ export function KnowledgeBasePanel({ projectId }: KnowledgeBasePanelProps) {
                   icon={FolderOpen}
                   title={t('project.empty')}
                   action={
-                    <Button asChild variant="outline" size="sm">
+                    <Button asChild variant="secondary" size="sm">
                       <Link href={`/app/projects/${projectId}/files`}>{t('project.goToFiles')}</Link>
                     </Button>
                   }
@@ -330,9 +308,11 @@ export function KnowledgeBasePanel({ projectId }: KnowledgeBasePanelProps) {
         </>
       )}
 
-      {viewerFile && (
-        <PdfViewerDialog open onOpenChange={(open) => !open && setViewerFile(null)} fileName={viewerFile} />
-      )}
+      <WhileOpen value={viewerFile}>
+        {(fileName, stands) => (
+          <PdfViewerDialog open={stands} onOpenChange={(open) => !open && setViewerFile(null)} fileName={fileName} />
+        )}
+      </WhileOpen>
     </div>
   )
 }

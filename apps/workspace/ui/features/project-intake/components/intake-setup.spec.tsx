@@ -1,20 +1,16 @@
-/**
- * The connected setup page: a project set up by hand says so, one Piloti sets
- * up is drawn in the five-step frame, and its documents are filed through the
- * project's own upload.
- */
+import type { JSX } from 'react'
 import { render, screen, waitFor } from '@/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { INTAKE_WAITING } from '@/app/dev/_fixtures/project-intake'
-import { IntakeSetup } from './intake-setup'
-import { PRODUCT_NAME } from '@/lib/brand'
+import type { IntakeView } from '@/lib/project-intake/types'
+import { useIntake } from '../hooks/use-intake'
+import { IntakeSetupSession } from './intake-setup'
 
 vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({
     fileUpload: {
       acceptedTypes: '.pdf',
       acceptedMimeTypes: ['application/pdf'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -23,9 +19,11 @@ vi.mock('@/shared/context', () => ({
 }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => window.location.pathname,
   useSearchParams: () => new URLSearchParams(window.location.search),
 }))
 
+const INITIAL: IntakeView = INTAKE_WAITING
 const send = vi.fn()
 const uploadHook = vi.hoisted(() => vi.fn())
 vi.mock('../hooks/use-intake-upload', () => ({ useIntakeUpload: uploadHook }))
@@ -38,7 +36,12 @@ const decision = {
   kind: 'folder',
 }
 
-describe('IntakeSetup', () => {
+function Setup({ projectClosed = false }: { projectClosed?: boolean }): JSX.Element {
+  const intake = useIntake({ projectId: 'p1', initial: INITIAL })
+  return <IntakeSetupSession intake={intake} projectId="p1" collectionName="proj_1" projectClosed={projectClosed} />
+}
+
+describe('IntakeSetupSession', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     uploadHook.mockReturnValue({
@@ -48,6 +51,8 @@ describe('IntakeSetup', () => {
         applyFolderPlan: vi.fn(),
         onReleaseChange: vi.fn(),
         onRevisionChange: vi.fn(),
+        onConflictChange: vi.fn(),
+        conflictPrompt: { ask: vi.fn(), question: null, resolve: vi.fn() },
       },
       upload: {
         trackedFiles: [],
@@ -60,54 +65,58 @@ describe('IntakeSetup', () => {
     })
   })
 
-  it('says a project without an intake has none, and links its briefing', () => {
-    render(<IntakeSetup projectId="p1" collectionName="proj_1" initial={null} projectClosed={false} />)
+  describe('while documents go up (#1100)', () => {
+    const uploads = (extra: Record<string, unknown>, open = false) => {
+      const hook = uploadHook()
+      uploadHook.mockReturnValue({
+        ...hook,
+        shelfUpload: { ...hook.shelfUpload, decision: { ...decision, open } },
+        upload: { ...hook.upload, ...extra },
+      })
+    }
+    const sent = {
+      id: 'up-1',
+      fileName: 'Lageplan.pdf',
+      fileSize: 1000,
+      status: 'uploading',
+      uploadStartedAt: 1,
+      progress: 40,
+      bytesUploaded: 400,
+      collectionName: 'proj_1',
+    }
 
-    expect(screen.getByTestId('intake-none')).toHaveTextContent(`This project has no setup by ${PRODUCT_NAME}`)
-    expect(screen.getByRole('link', { name: 'Open the briefing' })).toHaveAttribute('href', '/app/projects/p1/intake')
-  })
+    afterEach(() => window.history.replaceState(null, '', '/'))
 
-  it('files uploads into the project\'s collection, and takes only the drop the redirect named', () => {
-    const key = 'new-project:11111111-1111-4111-8111-111111111111'
-    render(<IntakeSetup projectId="p1" collectionName="proj_1" initial={INTAKE_WAITING} projectClosed={false} dropKey={key} />)
-
-    expect(uploadHook).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1', collectionName: 'proj_1', dropKey: key }))
-  })
-
-  it('takes no drop when the redirect named none', () => {
-    render(<IntakeSetup projectId="p1" collectionName="proj_1" initial={INTAKE_WAITING} projectClosed={false} />)
-    expect(uploadHook).toHaveBeenCalledWith(expect.objectContaining({ dropKey: null }))
-  })
-
-  it('draws the five-step frame with the project named, on the step the review points to', () => {
-    render(
-      <IntakeSetup
-        projectId="p1"
-        projectName="Wohnanlage Gartenstraße 12"
-        collectionName="proj_1"
-        initial={INTAKE_WAITING}
-        projectClosed={false}
-      />
+    it.each(['project', 'filing', 'reading', 'questions', 'profile'])(
+      'shows each file and its progress on the %s step',
+      (step) => {
+        window.history.replaceState(null, '', `/app/projects/p1/setup?setup=${step}`)
+        uploads({ trackedFiles: [sent], isUploading: true })
+        render(<Setup />)
+        expect(screen.getByTestId('intake-setup')).toHaveAttribute('data-step', step)
+        expect(screen.getByRole('main')).toHaveTextContent('Lageplan.pdf')
+        expect(screen.getByTestId('upload-tray-track')).toHaveAttribute('aria-valuenow', '40')
+      }
     )
 
-    expect(screen.getByTestId('intake-setup-head')).toHaveTextContent('Wohnanlage Gartenstraße 12')
-    // No documents yet: the Ablage, where they go in.
-    expect(screen.getByTestId('intake-setup')).toHaveAttribute('data-step', 'filing')
-    expect(screen.getByRole('navigation', { name: 'Steps of the setup' })).toBeInTheDocument()
-  })
+    it('asks where a dropped folder goes on the step it was dropped on', () => {
+      window.history.replaceState(null, '', '/app/projects/p1/setup?setup=reading')
+      uploads({}, true)
+      render(<Setup />)
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+    })
 
-  it('opens the step the address names', () => {
-    window.history.replaceState(null, '', '/app/projects/p1/setup?step=profile')
-    try {
-      render(<IntakeSetup projectId="p1" collectionName="proj_1" initial={INTAKE_WAITING} projectClosed={false} />)
-      expect(screen.getByTestId('intake-setup')).toHaveAttribute('data-step', 'profile')
-    } finally {
-      window.history.replaceState(null, '', '/')
-    }
+    it('does not ask for the project folder again while the first files are being read', () => {
+      window.history.replaceState(null, '', '/app/projects/p1/setup?setup=filing')
+      uploads({ trackedFiles: [{ ...sent, status: 'ingesting', progress: 100 }] })
+      render(<Setup />)
+      expect(screen.getByTestId('filing-arrived')).toHaveTextContent('The documents have arrived')
+      expect(screen.queryByTestId('intake-upload-zone')).toBeNull()
+    })
   })
 
   it('offers no upload on a closed project', async () => {
-    render(<IntakeSetup projectId="p1" collectionName="proj_1" initial={INTAKE_WAITING} projectClosed />)
+    render(<Setup projectClosed />)
     await waitFor(() => expect(screen.getByTestId('intake-setup')).toBeInTheDocument())
     expect(screen.queryByTestId('intake-upload-zone')).toBeNull()
   })

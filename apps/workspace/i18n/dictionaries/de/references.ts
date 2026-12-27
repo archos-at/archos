@@ -1,15 +1,11 @@
 import type { en } from '../en'
 
-/** Ähnliche abgeschlossene Projekte: was das Büro früher gebaut hat, soweit die Person es einsehen darf. */
 export const references: typeof en.references = {
-  intro:
-    'Abgeschlossene Projekte des Büros, die diesem am ähnlichsten sind und die Sie einsehen dürfen: was sie gemeinsam haben, welche Entscheidungen dort fielen und welche Auflagen die Behörde stellte. Dieselben Projekte zieht {productName} im Chat als Präzedenzfälle heran.',
+  intro: 'Abgeschlossene Projekte des Büros, die diesem ähneln. {productName} zieht sie im Chat als Präzedenzfälle heran.',
   basis: {
     title: 'Verglichen nach',
     fact: '{label}: {value}',
-    open: '{label}: offen',
-    missing:
-      '{count, plural, one {# Angabe fehlt} other {# Angaben fehlen}} im Briefing; mit {count, plural, one {ihr} other {ihnen}} wird der Vergleich genauer.',
+    missing: 'Im Briefing fehlt noch: {facts}.',
   },
   empty: {
     title: 'Noch keine abgeschlossenen Projekte im Büro.',
@@ -28,16 +24,12 @@ export const references: typeof en.references = {
   fields: {
     period: 'Zeitraum',
     bundesland: 'Bundesland',
-    oibEdition: 'OIB-Ausgabe',
-    oibEditionValue: 'OIB-Richtlinien {edition}',
+    filedOn: 'Eingereicht',
     sharedTraits: 'Gemeinsam',
-    noSharedTraits: 'Nichts gemeinsam erfasst.',
-    notRecorded: 'nicht erfasst',
     unconfirmed: 'aus den Unterlagen, unbestätigt',
   },
   decisions: {
     title: 'Entscheidungen',
-    empty: 'Keine Entscheidungen festgehalten.',
     kind: {
       decision: 'Entscheidung',
       constraint: 'Vorgabe',
@@ -52,7 +44,6 @@ export const references: typeof en.references = {
   },
   permits: {
     title: 'Bescheide und Auflagen',
-    empty: 'Keine Bescheide erfasst.',
     kind: {
       approval: 'Bewilligung',
       information_request: 'Nachforderung',

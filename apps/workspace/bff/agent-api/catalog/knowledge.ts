@@ -1,5 +1,3 @@
-/** The knowledge operations (ADR-0122). See `projects.ts` for the shape and `docs/architecture/agent-surface.md` for the rules. */
-
 import { z } from 'zod'
 import { geocodeQuerySchema } from '@/lib/geocoding/types'
 import { listNormsQuerySchema } from '@/lib/norms/norm-list-wire'
@@ -51,10 +49,10 @@ export const knowledgeOperations = [
     domain: 'knowledge',
     summary: 'Resolve a site address against official registers',
     description:
-      'Looks a typed address (`q`) up in the official address registers hosted here (Austria: BEV); nothing leaves to a third party. ' +
-      '`verified`: exactly one register address; `site` has country, `state`, `municipality`, the territory `chain` and the ' +
-      'competent `authority` (`decided`, or `undetermined` with a reason). `unverified`: a `reason` and up to 8 `candidates` to ' +
-      'ask the person about; never treat it as placed. Then project-site-set with an `addressId`.',
+      'Looks a typed address (`q`) up in the official registers hosted here (Austria: BEV); nothing goes to a third' +
+      ' party. `verified`: one register address, with `site` (country, `state`, `municipality`, territory `chain`, ' +
+      'competent `authority`: `decided`, or `undetermined` with a reason). `unverified`: a `reason` and up to 8 ' +
+      '`candidates` to ask the person about; never treat it as placed. Then project-update `set: site` with an `addressId`.',
     method: 'GET',
     path: '/api/sites/resolve',
     query: siteResolveQuerySchema,
@@ -70,7 +68,6 @@ export const knowledgeOperations = [
       'organization and is guarded. Returns `{ token }`. Only useful to a client that renders WorkOS widgets.',
     method: 'GET',
     path: '/api/widgets/token',
-    // The route reads `searchParams` directly rather than through `parseQuery`; it is the gate.
     query: z.object({
       scope: z.string().optional().describe('A widget scope; repeat the parameter for several.'),
       org: z.string().optional().describe('Pass `platform` for the platform organization.'),
@@ -82,12 +79,12 @@ export const knowledgeOperations = [
     domain: 'knowledge',
     summary: 'Read a base-corpus PDF',
     description:
-      'The PDF of one document of the building-law base corpus (the file names are listed by knowledge-base-get), returned as an ' +
+      'The PDF of one document of the building-law base corpus (the file names are listed by knowledge-get `view: corpus`), returned as an ' +
       'attached resource up to 5 MiB; a larger file is not sent. Only a document released in a country the organization is entitled to; ' +
       'any other name answers 404, whether or not such a file exists. Use it to quote a source a citation points at.',
     method: 'GET',
     path: '/api/knowledge-base/documents/[fileName]',
-    params: z.object({ fileName: z.string().describe('The base-corpus file name, exactly as knowledge-base-get lists it.') }),
+    params: z.object({ fileName: z.string().describe('The base-corpus file name, exactly as knowledge-get `view: corpus` lists it.') }),
     binaryResponse: ['application/pdf'],
     load: () => import('@/app/api/knowledge-base/documents/[fileName]/route'),
   },

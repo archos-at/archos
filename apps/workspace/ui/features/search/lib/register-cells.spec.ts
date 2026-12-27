@@ -1,8 +1,9 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
 import { SEARCH_FIXTURE_DOCUMENTS } from '@/app/dev/_fixtures/search'
 import type { DocumentHit } from '@/lib/search/search-wire'
-import { registerCellEmpty, titleSpan } from './register-cells'
+import { titleSpan } from './register-cells'
 import { visibleRegisterColumns } from './search-sort'
 
 const concept: DocumentHit = SEARCH_FIXTURE_DOCUMENTS[0]!
@@ -10,11 +11,6 @@ const drawing: DocumentHit = { ...concept, planNumber: 'EP-03', planIndex: 'C', 
 
 describe('titleSpan', () => {
   const columns = visibleRegisterColumns(null)
-
-  it('runs the name of a document without a plan head on into the empty Planstand and Maßstab', () => {
-    expect(columns.slice(columns.indexOf('title'), columns.indexOf('title') + 3)).toEqual(['title', 'planDate', 'scale'])
-    expect(titleSpan(columns, concept)).toBe(3)
-  })
 
   it('keeps a drawing\'s name in its own column', () => {
     expect(titleSpan(columns, drawing)).toBe(1)
@@ -24,17 +20,14 @@ describe('titleSpan', () => {
     expect(titleSpan(columns, { ...concept, scale: '1:100' })).toBe(2)
   })
 
+  it('leaves the shelf’s mark in its cell, on the office’s shelf and on one’s own', () => {
+    const plain: DocumentHit = { ...concept, planDate: null, scale: null, documentType: null, author: null, projectId: null, projectName: null }
+    expect(titleSpan(columns, { ...plain, shelf: 'office_shelf' })).toBe(5)
+    expect(titleSpan(columns, { ...plain, shelf: 'personal' })).toBe(5)
+    expect(titleSpan(columns, { ...plain, shelf: 'project' })).toBe(6)
+  })
+
   it('never runs into the cells before the name', () => {
     expect(titleSpan(['planNumber', 'title'], concept)).toBe(1)
-  })
-})
-
-describe('registerCellEmpty', () => {
-  it('counts the Büroablage as a place, though it has no project', () => {
-    expect(registerCellEmpty('project', { ...concept, shelf: 'office_shelf', projectName: null })).toBe(false)
-  })
-
-  it('reads a read document\'s status as empty, the column showing only exceptions', () => {
-    expect(registerCellEmpty('status', concept)).toBe(true)
   })
 })

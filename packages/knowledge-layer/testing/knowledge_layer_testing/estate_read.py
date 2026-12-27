@@ -1,5 +1,3 @@
-"""The estate read suites' rows, pages and backend, with the grounding capture."""
-
 from __future__ import annotations
 
 from contextvars import ContextVar
@@ -33,13 +31,12 @@ PAGES = {
     3: "3. Anlagen\nKeine Sprinkleranlage.",
 }
 
-#: Which tenant the current "turn" is: the rows loader reads it, as the real one reads the turn's scope.
 TURN: ContextVar[str] = ContextVar("turn", default="org_a")
 ROWS = {"org_a": [BSK, NOTE], "org_b": [FileRow(file_name="Fremd.pdf", shelf="project", collection="proj_b")]}
 
 
 def _page_reader(text_by_file: dict[str, dict[int, str]], origin: str = "stored"):
-    async def read(collection: str, file_name: str, *, wanted=None):
+    async def read(collection: str, file_name: str, *, wanted=None, document_id=None, opening=False, version=None):
         pages = text_by_file.get(file_name)
         if pages is None:
             return None

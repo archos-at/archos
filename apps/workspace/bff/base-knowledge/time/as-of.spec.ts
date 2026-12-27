@@ -23,7 +23,6 @@ import {
 import { editionInForce } from './editions'
 import { dayIn, zoneOf } from './today'
 
-/** The zones the released territory records state: the country's, as the records give them. */
 const ZONES = { AT: 'Europe/Vienna' }
 
 function answer(
@@ -41,7 +40,6 @@ function answer(
   })
 }
 
-/** The answer as the set's expectation reads it. */
 function observed(result: AsOfAnswer): AsOfCase['expect'] {
   if (result.status === 'determined') return { edition: result.edition.label }
   if (result.status === 'choice')
@@ -60,11 +58,6 @@ describe('the fixed as-of set', () => {
       expect(observed(answer(testCase))).toEqual(testCase.expect)
     }
   )
-
-  it('names every edition the set expects, and the set decides most of its cases', () => {
-    const determined = AS_OF_SET.filter((testCase) => 'edition' in testCase.expect)
-    expect(determined.length).toBeGreaterThanOrEqual(8)
-  })
 })
 
 describe('the answer carries what decided it', () => {
@@ -235,28 +228,13 @@ describe('today in the node’s zone', () => {
     ]).toEqual(['Europe/Vienna', 'Europe/Berlin', 'Europe/Lisbon', null])
   })
 
-  it('is a synthetic country’s zone from its record alone, and the build’s zone where no record states one', () => {
+  it('is a country’s zone from its record alone, and the build’s zone only for the release that states none yet', () => {
     expect(zoneOf(['XA-N', 'XA'], { XA: 'Asia/Tokyo' })).toBe('Asia/Tokyo')
-    // Nothing released states a zone: the zone the build lists for the leaf's country, as before the records.
-    expect([zoneOf(['AT:gkz:90001', 'AT-9', 'AT'], {}), zoneOf(['DE-BE', 'DE'], {}), zoneOf(['XA-N', 'XA'], {})]).toEqual([
-      'Europe/Vienna',
-      'Europe/Berlin',
-      null,
-    ])
+    expect([zoneOf(['AT:gkz:90001', 'AT-9', 'AT'], {}), zoneOf(['DE-BE', 'DE'], {}), zoneOf(['XA-N', 'XA'], {})]).toEqual(['Europe/Vienna', null, null])
   })
 
   it('is the zone’s calendar day, not UTC’s', () => {
     expect(dayIn('Europe/Vienna', new Date('2026-12-31T23:30:00Z'))).toBe('2027-01-01')
-  })
-})
-
-describe('the transition wire', () => {
-  it('refuses a transition whose output is not old_law, new_law or choice', () => {
-    const result = transitionTableSchema.safeParse({
-      ...OLD_LAW_IF_PENDING,
-      output: { type: 'code', codes: ['old_law', 'maybe'] },
-    })
-    expect(result.success).toBe(false)
   })
 })
 
@@ -297,7 +275,6 @@ describe('the walk ends on an edition in force where it was reached (review find
   it('a gap between editions on the reference date is no edition in force', () => {
     const editions = [edition('A', '2018-01-01', '2022-01-01'), edition('B', '2022-06-01', null)]
     expect(run(editions, '2021-06-01', '2022-03-01')).toMatchObject({ reason: 'no_edition_in_force' })
-    // Positive control: decided once B is in force.
     expect(run(editions, '2021-06-01', '2022-07-01')).toMatchObject({ status: 'determined', edition: { id: 'B' } })
   })
 

@@ -1,6 +1,5 @@
 import type { en } from '../en'
 
-/** intakeProjectStep: step 1, Projekt: what the dialog took, and the people in the project. */
 export const intakeProjectStep: typeof en.intakeProjectStep = {
   title: 'Stimmt das, und wer arbeitet mit?',
   intro: 'Alles hier ist freiwillig und lässt sich später ändern.',
@@ -33,6 +32,33 @@ export const intakeProjectStep: typeof en.intakeProjectStep = {
     saving: 'Wird gespeichert …',
     cancel: 'Abbrechen',
     saved: 'Gespeichert.',
+    saveFailed: 'Das hat nicht geklappt. Bitte versuchen Sie es erneut.',
+    addressOnlySaved: 'Die Adresse ist gespeichert, der Rest nicht. Bitte versuchen Sie es erneut.',
+    emptiedKept: 'Ein leeres Feld löscht nichts Gespeichertes. Der bisherige Eintrag bleibt.',
+  },
+  stage: {
+    label: 'Stand',
+    aria: 'Wo das Projekt steht',
+    options: {
+      planning: 'In Planung',
+      filed: 'Eingereicht',
+      approved: 'Bewilligt',
+      closed: 'Abgeschlossen',
+    },
+    closedInOverview: 'Abgeschlossen wird ein Projekt in der Projektübersicht.',
+    projectStart: 'Projektstart',
+    projectEnd: 'Projektende',
+    filedOn: 'Eingereicht am',
+    decidedOn: 'Bescheid vom',
+    unknown: 'Weiß ich nicht',
+    notKnown: 'Nicht bekannt',
+    open: 'Noch nicht angegeben',
+    running: 'Läuft noch',
+    accept: 'Übernehmen',
+    suggested: 'Vorschlag von {productName}',
+    month: 'Monat',
+    year: 'Jahr',
+    filedHelp: 'Es gilt das Recht, das an diesem Tag in Kraft war.',
     saveFailed: 'Das hat nicht geklappt. Bitte versuchen Sie es erneut.',
   },
   people: {
@@ -87,6 +113,7 @@ export const intakeProjectStep: typeof en.intakeProjectStep = {
     saving: 'Wird gespeichert …',
     cancel: 'Abbrechen',
     addedColleague: '{name} ist jetzt im Projekt.',
+    functionNotSaved: '{name} ist dem Projekt hinzugefügt, die Funktion wurde aber nicht gespeichert.',
     addedExternal: '{name} steht jetzt bei den Beteiligten.',
     saved: 'Gespeichert.',
     roleChanged: '{name} ist jetzt {role}.',

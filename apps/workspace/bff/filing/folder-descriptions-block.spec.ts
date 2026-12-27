@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./repository', () => ({ listDescribedFolders: vi.fn() }))
 vi.mock('@/lib/authz/folder-access-repository', () => ({ listProjectFolderTree: vi.fn() }))
 vi.mock('@/lib/upload-screening/service', () => ({
@@ -11,7 +10,12 @@ vi.mock('@/lib/upload-screening/service', () => ({
 }))
 
 import { listProjectFolderTree } from '@/lib/authz/folder-access-repository'
-import { buildFolderDescriptionsBlock, FOLDER_DESCRIPTIONS_HEADER } from './folder-descriptions-block'
+import {
+  buildFolderDescriptionBlocks,
+  buildFolderDescriptionsBlock,
+  FOLDER_DESCRIPTIONS_HEADER,
+  OFFICE_FOLDER_DESCRIPTIONS_HEADER,
+} from './folder-descriptions-block'
 import { listDescribedFolders } from './repository'
 
 beforeEach(() => {
@@ -31,14 +35,20 @@ describe('buildFolderDescriptionsBlock', () => {
       { id: 'f-2026', scope: 'project', path: 'Honorare/2026', description: 'Honorarnoten 2026' },
       { id: 'f-normen', scope: 'office_shelf', path: 'Normen', description: 'Gekaufte ÖNORMEN' },
     ])
+    expect(await buildFolderDescriptionBlocks('org-1', 'proj-1')).toEqual({
+      project: [FOLDER_DESCRIPTIONS_HEADER, '- [Projekt | Bescheide] "Bescheide der Behörden, keine […]"'].join('\n'),
+      office: [OFFICE_FOLDER_DESCRIPTIONS_HEADER, '- [Bürobibliothek | Normen] "Gekaufte ÖNORMEN"'].join('\n'),
+    })
+    expect(listDescribedFolders).toHaveBeenCalledWith('org-1', 'proj-1')
     expect(await buildFolderDescriptionsBlock('org-1', 'proj-1')).toBe(
       [
         FOLDER_DESCRIPTIONS_HEADER,
         '- [Projekt | Bescheide] "Bescheide der Behörden, keine […]"',
-        '- [Büroablage | Normen] "Gekaufte ÖNORMEN"',
+        '',
+        OFFICE_FOLDER_DESCRIPTIONS_HEADER,
+        '- [Bürobibliothek | Normen] "Gekaufte ÖNORMEN"',
       ].join('\n')
     )
-    expect(listDescribedFolders).toHaveBeenCalledWith('org-1', 'proj-1')
   })
 
   it('is no block when nothing the channel may name is described', async () => {
@@ -48,7 +58,7 @@ describe('buildFolderDescriptionsBlock', () => {
     expect(await buildFolderDescriptionsBlock('org-1', 'proj-1')).toBeNull()
   })
 
-  it('reads only the Büroablage outside a project', async () => {
+  it('reads only the Bürobibliothek outside a project', async () => {
     vi.mocked(listDescribedFolders).mockResolvedValue([])
     expect(await buildFolderDescriptionsBlock('org-1', null)).toBeNull()
     expect(listProjectFolderTree).not.toHaveBeenCalled()

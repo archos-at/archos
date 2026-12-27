@@ -1,30 +1,49 @@
-/**
- * The inbox the previews render (`/dev/inbox`, `/dev/inbox-dock`): one fixture
- * row per interesting treatment, and the `fetch` shim that serves them. One
- * copy, so the list and the dock are shown the same inbox.
- *
- * The fixtures deliberately exercise every interesting row: an unread actionable
- * mention request, a resolved one, a grouped activity row, a shared-with-you
- * row, a READ grouped row with `count: 0`, the OPERATIONAL storage-quota
- * warning (ADR-0042), a row whose type this build does not know (the runtime
- * fallback), an INERT row whose target is gone (IB-13), and the marks, Fassungen
- * and the agent's rows of the review. `?variant=mail` serves the E-Mail-Eingang's seven
- * types alone (ADR-0137).
- */
-
-import type { InboxItemView } from '@/lib/inbox/types'
-import { MENTIONABLE, VIEWER_ID, replyToMark, withProjects } from './inbox-rows'
+import { placeOfItem, type InboxPlace } from '@/lib/inbox/inbox-state'
+import { applyPushPreferencesPatch, DEFAULT_PUSH_PREFERENCES, type PushPreferences, type PushPreferencesPatch } from '@/lib/inbox/push-categories'
+import { matterKeyOf } from '@/lib/inbox/inbox-matter'
+import { pushCategoryOf } from '@/lib/inbox/push-policy'
+import type { InboxItemView, WaitingOnView } from '@/lib/inbox/types'
+import type { ProposalResponse } from '@/lib/proposals/types'
+import { MENTIONABLE, VIEWER_ID, markThread, replyToMark, withProjects } from './inbox-rows'
+import { a1SheetPdf } from './a1-sheet'
+import { MIXED_SUMMARY } from './upload-batches'
 import { PRODUCT_NAME } from '@/lib/brand'
 
-// Relative to now, so „vor 4 Minuten“ reads as it would in the product rather
-// than every row claiming months.
 const now = Date.now()
 
 const ago = (minutes: number): string => new Date(now - minutes * 60_000).toISOString()
 
+const NORM_PROPOSAL_ID = '0b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c'
+
+export function normProposal(status: 'proposed' | 'applied' | 'dismissed'): ProposalResponse {
+  const decided = status !== 'proposed'
+  return {
+    proposal: {
+      id: NORM_PROPOSAL_ID,
+      kind: 'office_shelf_norm',
+      projectId: 'p1',
+      status,
+      proposedByKind: 'person',
+      onBehalfOf: 'u-anna',
+      onBehalfOfName: 'Anna Berger',
+      originConversationId: null,
+      originMessageId: null,
+      createdAt: ago(110),
+      decidedBy: decided ? VIEWER_ID : null,
+      decidedByName: decided ? 'Miriam Hofer' : null,
+      decidedAt: decided ? new Date().toISOString() : null,
+      results: status === 'applied' ? [{ label: 'ÖNORM B 2320', ok: true }] : null,
+      canDecide: !decided,
+      payload: {
+        documents: [
+          { id: '5c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f', name: 'OENORM_B_2320_2017.pdf', designation: 'ÖNORM B 2320', editionLabel: '2017-09-15' },
+        ],
+      },
+    },
+  }
+}
+
 export const ITEMS: InboxItemView[] = [
-  // Platform lane: a member elsewhere in the fleet sent product feedback. The
-  // reader is a platform owner; the row lives in the platform organization.
   {
     id: 'i0',
     type: 'feedback.submitted',
@@ -165,15 +184,53 @@ export const ITEMS: InboxItemView[] = [
     updatedAt: ago(2_600),
   },
   {
-    /*
-      The OPERATIONAL row (ADR-0042) — the one item type that is not a
-      collaboration event. It has to be in the evidence because it is the only
-      row with no actor (a system alert that fell back to the actor placeholder
-      would invent a colleague), the only one carrying `tone: 'warning'`, and the
-      only one pointing at the organization rather than a conversation. It is
-      also the row a tenant WITHOUT collaboration sees on its own, so how it
-      reads unaccompanied is the whole design question.
-    */
+    id: 'i5n',
+    type: 'base_knowledge.new_edition',
+    state: 'unread',
+    archived: false,
+    read: false,
+    actionable: true,
+    resourceType: 'organization',
+    resourceId: 'org-1',
+    anchorId: 'önorm b 1600@2023-02-01',
+    actorName: null,
+    actorUserId: null,
+    count: 1,
+    href: '/app/base-knowledge?entry=edition_oenorm-b-1600',
+    subject: 'ÖNORM B 1600:2017',
+    related: '2023-02-01',
+    via: 'OIB-RL 4 2023',
+    excerpt: 'Wohnbau Seestadt Baufeld D12, Dachausbau Mollardgasse',
+    mentions: [],
+    variant: 'via',
+    answerIn: null,
+    createdAt: ago(90),
+    updatedAt: ago(90),
+  },
+  {
+    id: 'i-norm-suggested',
+    type: 'office_shelf.norm_suggested',
+    state: 'unread',
+    archived: false,
+    read: false,
+    actionable: true,
+    resourceType: 'project',
+    resourceId: 'p1',
+    anchorId: NORM_PROPOSAL_ID,
+    actorName: 'Anna Berger',
+    actorUserId: 'u-anna',
+    count: 1,
+    href: '/app/projects/p1/files?folder=f-normen',
+    subject: 'Wohnanlage Linzer Straße',
+    related: null,
+    excerpt: 'ÖNORM B 2320',
+    mentions: [],
+    variant: null,
+    answerIn: null,
+    createdAt: ago(110),
+    updatedAt: ago(110),
+  },
+  {
     id: 'i5a',
     type: 'storage.quota_warning',
     state: 'unread',
@@ -182,15 +239,11 @@ export const ITEMS: InboxItemView[] = [
     actionable: false,
     resourceType: 'organization',
     resourceId: 'org-1',
-    // The crossed threshold bucket, which is what makes the alert fire once per
-    // crossing rather than once per sweep.
     anchorId: '80',
     actorName: null,
     actorUserId: null,
     count: 1,
     href: '/app/organization/storage',
-    // Locale-neutral token: the sentence around it is translated, the number is
-    // not, so the server never formats an English sentence.
     subject: '82%',
     related: null,
     excerpt: null,
@@ -201,14 +254,6 @@ export const ITEMS: InboxItemView[] = [
     updatedAt: ago(140),
   },
   {
-    /*
-      `count: 0` — a grouped row that has been READ, so nothing has arrived since.
-      It is the ordinary state of every activity row a user has already opened, and
-      it renders the third counted title (`titleNone`, "Neue Nachrichten"): picking
-      `titleOne` for it made a group of twenty claim "1 neue Nachricht". Without a
-      zero-count row in the fixture that string is unreachable, so the fix could not
-      be seen.
-    */
     id: 'i5b',
     type: 'conversation.activity',
     state: 'read',
@@ -232,16 +277,6 @@ export const ITEMS: InboxItemView[] = [
     updatedAt: ago(2_050),
   },
   {
-    /*
-      A row whose type this build does not know — written by a newer deploy, or read
-      across a rollback. It used to index `INBOX_TYPE_PRESENTATION` to `undefined`
-      and throw, taking the whole /app/inbox route down rather than costing one row.
-      The fallback presentation must therefore be in the evidence: one unremarkable
-      row ("Es gibt etwas Neues"), not a blank page.
-
-      The cast is the point: the type is deliberately outside the compile-time union,
-      which is exactly the situation the runtime fallback exists for.
-    */
     id: 'i5c',
     type: 'conversation.summarized' as unknown as InboxItemView['type'],
     state: 'read',
@@ -265,7 +300,6 @@ export const ITEMS: InboxItemView[] = [
     updatedAt: ago(3_400),
   },
   {
-    // Target unshared/deleted: no link, no excerpt (IB-13/IB-14).
     id: 'i6',
     type: 'conversation.activity',
     state: 'inert',
@@ -288,11 +322,6 @@ export const ITEMS: InboxItemView[] = [
     createdAt: ago(4_100),
     updatedAt: ago(4_100),
   },
-  // A newer Fassung of a document you follow (ADR-0099), as a sentence about
-  // the person who uploaded it. The older document is the subject (without its
-  // extension, as `revisionRowNames` writes it), the newer one the second name,
-  // and the excerpt is the first line of what changed: the row's only body.
-  // „Fassungen vergleichen" opens the newer one with the comparison open.
   {
     id: 'i-revision',
     type: 'document.new_revision',
@@ -311,7 +340,6 @@ export const ITEMS: InboxItemView[] = [
     related: 'Grundriss EG Index C',
     excerpt: 'Die Tür zum Technikraum wurde verschoben, die Wandstärke im Kern von 25 auf 30 cm erhöht.',
     mentions: [],
-    // The open marks Index B leaves behind: the row says how many to check.
     variant: 'marks_earlier',
     openMarks: 4,
     marksRevision: null,
@@ -319,7 +347,6 @@ export const ITEMS: InboxItemView[] = [
     createdAt: ago(9),
     updatedAt: ago(9),
   },
-  // A same-name Fassung: its open marks all sit on Fassung 2.
   {
     id: 'i-revision-marks',
     type: 'document.new_revision',
@@ -345,16 +372,13 @@ export const ITEMS: InboxItemView[] = [
     createdAt: ago(55),
     updatedAt: ago(55),
   },
-  // The content check held files back (ADR-0086): a collapsed row of three
-  // naming the newest and its kind of reason, never the value found; and an
-  // uploader asking for one held file's review, caught in a scan's transcript.
   {
     id: 'i-quarantined',
     type: 'document.quarantined',
     state: 'unread',
     archived: false,
     read: false,
-    actionable: false,
+    actionable: true,
     resourceType: 'organization',
     resourceId: 'org-1',
     anchorId: null,
@@ -377,7 +401,7 @@ export const ITEMS: InboxItemView[] = [
     state: 'unread',
     archived: false,
     read: false,
-    actionable: false,
+    actionable: true,
     resourceType: 'organization',
     resourceId: 'org-1',
     anchorId: 'd-scan',
@@ -394,12 +418,9 @@ export const ITEMS: InboxItemView[] = [
     createdAt: ago(13),
     updatedAt: ago(13),
   },
-  // What the agent did, told to the person whose act woke it (ADR-0106): which
-  // mark in which document, why it did not work (the failure's `variant`),
-  // and what to do now. The excerpt is what the mark says, or the agent's question.
   {
     id: 'i-agent-failed',
-    type: 'piloti.work_failed',
+    type: 'agent.work_failed',
     state: 'unread',
     archived: false,
     read: false,
@@ -422,7 +443,7 @@ export const ITEMS: InboxItemView[] = [
   },
   {
     id: 'i-agent-asks',
-    type: 'piloti.asks_you',
+    type: 'agent.asks_you',
     state: 'unread',
     archived: false,
     read: false,
@@ -439,14 +460,13 @@ export const ITEMS: InboxItemView[] = [
     excerpt: 'Gilt für die Brüstung die Höhe ab Fertigfußboden oder ab Rohdecke?',
     mentions: [],
     variant: null,
-    // Events do not wake the agent (the default): the answer goes in the Prüfansicht, which asks the agent.
     answerIn: 'review',
     createdAt: ago(5),
     updatedAt: ago(5),
   },
   {
     id: 'i-agent-done',
-    type: 'piloti.work_done',
+    type: 'agent.work_done',
     state: 'read',
     archived: false,
     read: true,
@@ -467,8 +487,6 @@ export const ITEMS: InboxItemView[] = [
     createdAt: ago(40),
     updatedAt: ago(40),
   },
-  // A colleague made the reader responsible for a mark: the row opens at the
-  // mark, and the reader can answer or resolve it from here.
   {
     id: 'i-mark-assigned',
     type: 'annotation.assigned_to_you',
@@ -493,8 +511,6 @@ export const ITEMS: InboxItemView[] = [
     createdAt: ago(7),
     updatedAt: ago(7),
   },
-  // The daily reminder of a Frist, in the Zuständige's row for the mark: near,
-  // then passed (the same row upgraded). No actor: the calendar did it.
   {
     id: 'i-mark-due-soon',
     type: 'annotation.assigned_to_you',
@@ -543,7 +559,6 @@ export const ITEMS: InboxItemView[] = [
     createdAt: ago(4000),
     updatedAt: ago(4),
   },
-  // A colleague moved the date of a mark the reader is Zuständige for.
   {
     id: 'i-mark-redated',
     type: 'annotation.assigned_to_you',
@@ -568,8 +583,6 @@ export const ITEMS: InboxItemView[] = [
     createdAt: ago(300),
     updatedAt: ago(40),
   },
-  // A colleague @mentioned the reader in a mark's thread, with the chat's
-  // picker: the row opens at the mark, and the reader can answer from here.
   {
     id: 'i-mark-mentioned',
     type: 'annotation.mentioned',
@@ -587,16 +600,13 @@ export const ITEMS: InboxItemView[] = [
     subject: 'Grundriss EG',
     related: '11',
     excerpt: '@Miriam Hofer passt die Brüstungshöhe im Zimmer 1 zur Einreichung?',
-    // Drawn as the thread's chip, louder: Miriam is the reader here.
     mentions: [{ targetId: VIEWER_ID, display: 'Miriam Hofer' }],
     variant: null,
     answerIn: 'row',
-    // Events wake the agent in this office: „Antworten" opens the thread's composer with @{productName} beside Send.
     pilotiWakes: true,
     createdAt: ago(3),
     updatedAt: ago(3),
   },
-  // Two replies on a mark the reader wrote, the newest by Markus.
   {
     id: 'i-mark-activity',
     type: 'annotation.activity',
@@ -620,7 +630,6 @@ export const ITEMS: InboxItemView[] = [
     createdAt: ago(30),
     updatedAt: ago(14),
   },
-  // A colleague's review of a document the reader is Verantwortlich for: fifteen new marks, one counted row.
   {
     id: 'i-marks-set',
     type: 'annotation.activity',
@@ -644,8 +653,6 @@ export const ITEMS: InboxItemView[] = [
     createdAt: ago(48),
     updatedAt: ago(9),
   },
-  // The agent's proposals a colleague took over, on a document the reader uploaded:
-  // a proposal tells nobody until then, and then reads as the agent's marks for them.
   {
     id: 'i-marks-taken-over',
     type: 'annotation.activity',
@@ -671,12 +678,11 @@ export const ITEMS: InboxItemView[] = [
   },
   {
     id: 'i-agent-proposal',
-    type: 'piloti.proposal_waiting',
+    type: 'agent.proposal_waiting',
     state: 'unread',
     archived: false,
     read: false,
     actionable: true,
-    // A filing suggestion no chat made: it waits on its file under Dateien.
     resourceType: 'project',
     resourceId: 'p1',
     anchorId: 'prop-1',
@@ -694,8 +700,6 @@ export const ITEMS: InboxItemView[] = [
     updatedAt: ago(12),
   },
   {
-    // A request a colleague answered before the reader opened it: resolved and
-    // still unread. The badge counts it, so the queue must show it as news.
     id: 'i-answered-unread',
     type: 'mention.requested',
     state: 'resolved',
@@ -720,11 +724,6 @@ export const ITEMS: InboxItemView[] = [
   },
 ]
 
-/**
- * The E-Mail-Eingang's types (ADR-0137, DECISION §9, and the sender rule's), served alone under
- * `?variant=mail`: what each row says, with the project's name and codes only
- * (no sender, no subject, no file name ever reaches a row or a push).
- */
 const mailRow = (
   id: string,
   type: InboxItemView['type'],
@@ -772,7 +771,6 @@ const MAIL_ITEMS: InboxItemView[] = [
     href: '/app/projects/p1/files?folder=f-bescheide',
     updatedAt: ago(150),
   }),
-  // The sender rule's notices (ADR-0137, amendment of 2026-11-03), each to the member the From names.
   mailRow('m-held', 'inbound_mail.held', { actionable: true, anchorId: 'mail-3', href: '/app/projects/p1/files/mail/mail-3', updatedAt: ago(2) }),
   mailRow('m-held-done', 'inbound_mail.held', {
     actionable: true,
@@ -796,6 +794,23 @@ const MAIL_ITEMS: InboxItemView[] = [
     href: '/app/projects/p1/files',
     updatedAt: ago(170),
   }),
+  mailRow('m-fraud', 'inbound_mail.fraud_reported', {
+    actorName: 'Petra Huber',
+    actorUserId: 'u-petra',
+    anchorId: 'mail-6',
+    related: 'Miriam Huber ‹miriam.huber@mail.example›',
+    excerpt: 'Dringend: Kontoänderung Honorarnote',
+    href: '/app/projects/p1/files/mail/mail-6?status=handled',
+    updatedAt: ago(1),
+  }),
+  mailRow('m-fraud-you', 'inbound_mail.rejected', {
+    actorName: 'Petra Huber',
+    actorUserId: 'u-petra',
+    variant: 'reported',
+    related: 'Miriam Huber ‹miriam.huber@mail.example›',
+    href: '/app/projects/p1/files',
+    updatedAt: ago(1),
+  }),
   mailRow('m-expired', 'inbound_mail.expired', { state: 'read', href: '/app/projects/p1/files/mail?status=handled', updatedAt: ago(180) }),
   mailRow('m-appended', 'inbound_mail.appended', {
     resourceType: 'document',
@@ -811,46 +826,106 @@ const MAIL_ITEMS: InboxItemView[] = [
     href: '/app/projects/p1/files?doc=d-verlauf',
     updatedAt: ago(240),
   }),
+  mailRow('m-follow-ended', 'mail_thread.follow_ended', { variant: 'thread_full', anchorId: 'follow-2', updatedAt: ago(260) }),
 ]
+
+const waitingOn = (id: string, type: InboxItemView['type'], people: WaitingOnView['people'], days: number, over: Partial<WaitingOnView>): WaitingOnView => ({
+  id, type, people, subject: null, related: null, excerpt: null, href: '/app/projects/p1/files?doc=d-eg-c', projectId: 'p1', projectName: 'Wohnanlage Linzer Straße',
+  dueOn: null, since: ago(days * 1440), external: false, remindedOn: null, canRemind: true, ...over,
+})
+
+const dayFromNow = (days: number): string => new Date(now + days * 86_400_000).toISOString().slice(0, 10)
+
+const WAITING_ON: WaitingOnView[] = [
+  waitingOn('w1', 'drawing_review.response_requested', [{ userId: 'guest_1', name: 'Dipl.-Ing. Reiter' }], 9, { excerpt: 'Statik zu Index C: passt die Decke über EG?', dueOn: dayFromNow(-2), external: true, canRemind: false }),
+  waitingOn('w2', 'annotation.assigned_to_you', [{ userId: 'u-jakob', name: 'Jakob Huber', promisedFor: new Date(now + 2 * 86_400_000).toISOString() }], 4, { canRemind: false, excerpt: 'Schachtgrößen mit der Haustechnik abgleichen' }),
+  waitingOn('w3', 'document.review_requested', [{ userId: 'u-anna', name: 'Anna Weber' }, { userId: 'u-markus', name: 'Markus Hofer' }], 1, { subject: 'Baubeschreibung Einreichung' }),
+]
+
+const ARRIVING = [{ id: MIXED_SUMMARY.id, scope: 'project', projectId: 'p1', projectName: 'Wohnanlage Linzer Straße', createdAt: ago(3), sending: false, expected: 46, read: 31, failed: 2, held: 0 }]
+
+const change3 = (id: string, words: string, guard: string | null, area: string | null) => ({
+  id, comparisonId: '1', page: 1, olderPage: 1, foundAt: 1, kind: 'changed', guard, area, words, wordsBy: 'rule', newerBox: { x: 0, y: 0, w: 0.1, h: 0.1 }, olderBox: null, figures: [], shiftMm: null, inkBefore: [], annotationId: null,
+})
+
+const REVISION_CHANGES = {
+  status: 'compared',
+  askAgainInSeconds: null,
+  unlisted: 0,
+  pagesCut: false,
+  comparisons: [],
+  changes: [
+    change3('c1', 'Wand im Kern B: 25 cm statt 30 cm', 'dimension', 'Stiegenhaus'),
+    change3('c2', 'Tür zum Technikraum: EI₂ 30-C statt E 30-C', 'fire_rating', 'EG'),
+    change3('c3', 'Fenster Zimmer 2 um 40 cm nach Osten verschoben', null, 'Top 4'),
+  ],
+  answers: [],
+  revision: null,
+  bulkNotes: [],
+}
 
 const isMailVariant = (): boolean =>
   typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('variant') === 'mail'
 
-/** Newest first, as the server orders a page. */
 const NEWEST_FIRST = [...withProjects(ITEMS)].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
 
-const isOpenRequest = (item: InboxItemView) => item.actionable && item.state !== 'resolved' && item.state !== 'inert'
+const POSTPONED = new Set(['i3'])
 
-/** The badge's set: outstanding requests + unread. */
-const PENDING = NEWEST_FIRST.filter((item) => isOpenRequest(item) || (!item.read && item.state !== 'inert'))
+/** The fixtures, moved by what is pressed on the page, so the preview behaves as the inbox does. */
+let shelf: InboxItemView[] = NEWEST_FIRST.map((item) => ({
+  ...item,
+  matterKey: matterKeyOf({ ...item, groupKey: item.id }),
+  askedBy: item.type.startsWith('agent.') || item.type.startsWith('base_knowledge') ? null : item.actorUserId,
+  askedByName: item.actorName,
+  category: pushCategoryOf(item.type, {}),
+  doneAt: item.state === 'resolved' || item.state === 'inert' ? item.updatedAt : null,
+  snoozedUntil: POSTPONED.has(item.id) ? new Date(now + 40 * 3_600_000).toISOString() : null,
+}))
 
-/** What each `?filter=` returns (`InboxListFilter`). Nothing is archived in this fixture. */
-const BY_FILTER: Record<string, InboxItemView[]> = {
-  pending: PENDING,
-  requests: NEWEST_FIRST.filter(isOpenRequest),
-  unread: NEWEST_FIRST.filter((item) => !item.read && item.state !== 'inert'),
-  all: NEWEST_FIRST,
-  archived: [],
+const inPlace = (place: InboxPlace): InboxItemView[] => shelf.filter((item) => placeOfItem(item) === place)
+const mattersIn = (place: InboxPlace): number => new Set(inPlace(place).map((item) => item.matterKey)).size
+const askersIn = (place: InboxPlace): number => new Set(inPlace(place).map((item) => item.askedBy ?? '')).size
+const change = (matches: (item: InboxItemView) => boolean, next: Partial<InboxItemView>): void => {
+  shelf = shelf.map((item) => (matches(item) ? { ...item, ...next } : item))
 }
 
-/** A page size small enough that „Ältere Einträge laden“ shows in the evidence. */
-const PAGE = 12
+const BY_FILTER: Record<string, () => InboxItemView[]> = {
+  requests: () => inPlace('todo'),
+  news: () => inPlace('news'),
+  later: () => inPlace('later'),
+  done: () => inPlace('done'),
+}
 
-/**
- * `?variant=empty` serves an inbox with nothing in it, so the crafted empty state
- * is captured as its own piece of evidence (NF-10 lists "empty inbox" separately).
- * Read at request time rather than at install time so a client-side navigation
- * between the two variants still serves the right fixture.
- */
+let rules: PushPreferences = DEFAULT_PUSH_PREFERENCES
+
+function moveOnShelf(url: string, init: RequestInit | undefined): Response | null {
+  const method = init?.method ?? 'GET'
+  if (method === 'GET') return null
+  const body = JSON.parse(String(init?.body ?? '{}')) as { itemIds?: string[]; until?: string; news?: true; archivedAt?: string }
+  const at = new Date().toISOString()
+  const named = (item: InboxItemView): boolean => body.itemIds?.includes(item.id) ?? false
+  const one = /^\/api\/inbox\/([^/]+)\/(archive|snooze)$/.exec(url)
+  if (one) {
+    const [, id, act] = one
+    const isIt = (item: InboxItemView): boolean => item.id === decodeURIComponent(id)
+    if (act === 'snooze') change(isIt, { snoozedUntil: method === 'POST' ? body.until : null })
+    else change(isIt, method === 'POST' ? { archived: true, doneAt: at } : { archived: false, doneAt: null })
+  } else if (url === '/api/inbox/archive') {
+    if (method === 'POST') change(named, { archived: true, doneAt: at })
+    else change((item) => item.doneAt === body.archivedAt, { archived: false, doneAt: null })
+  } else if (url === '/api/inbox/read') change(named, { read: true })
+  else if (url === '/api/inbox/unread') change(named, { read: false })
+  else return null
+  return Response.json({ affected: 1, pending: mattersIn('todo'), archivedAt: at })
+}
+
+const PAGE = 50
+
+const MARK_TOPICS: Record<string, string> = { 'mark-7': 'Brüstungshöhe im 2. OG unter 1,00 m' }
+
 export const isEmptyVariant = (): boolean =>
   typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('variant') === 'empty'
 
-/**
- * Serves the fixture inbox to `fetch`, once per page, in development only: the
- * previews render the real list, queue and dock with no backend. Installed at
- * MODULE SCOPE by each preview, because a child's effects run before its
- * parent's and the list's first read would otherwise race the shim.
- */
 export function installInboxShim(): void {
   if (typeof window === 'undefined' || process.env.NODE_ENV !== 'development') return
   const w = window as unknown as { __inboxShim?: boolean }
@@ -860,38 +935,65 @@ export function installInboxShim(): void {
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
       const empty = isEmptyVariant()
+      const moved = moveOnShelf(url, init)
+      if (moved) return moved
       if (url.startsWith('/api/inbox/summary')) {
-        return Response.json({ pending: empty ? 0 : PENDING.length })
+        return Response.json({ pending: empty ? 0 : askersIn('todo'), unread: empty ? 0 : inPlace('news').filter((item) => !item.read).length })
       }
-      if (url.startsWith('/api/inbox') && (init?.method ?? 'GET') !== 'GET') {
-        // Every mutation lands; the list re-reads the same fixture.
-        return Response.json({ affected: 1, pending: empty ? 0 : PENDING.length })
+      if (url === '/api/notifications/push/config') return Response.json({ enabled: true, publicKey: 'preview' })
+      if (url === '/api/notifications/push/devices') return Response.json({ devices: [] })
+      if (url === '/api/notifications/push/preferences') {
+        if (init?.method === 'PUT') rules = applyPushPreferencesPatch(rules, JSON.parse(String(init.body)) as PushPreferencesPatch)
+        return Response.json({ preferences: rules })
       }
+      if (url === '/api/upload-batches') return Response.json({ arriving: empty ? [] : ARRIVING })
+      if (/^\/api\/upload-batches\/[^/]+$/.test(url)) return Response.json({ ...MIXED_SUMMARY, projectId: 'p1' })
+      if (url === '/api/projects/p1') return Response.json({ name: 'Wohnanlage Linzer Straße' })
+      if (url === '/api/inbox/waiting') return Response.json({ waiting: empty ? [] : WAITING_ON })
+      if (/^\/api\/inbox\/waiting\/[^/]+\/remind$/.test(url)) return Response.json({ reminded: 1 })
+      if (/\/review\/changes$/.test(url)) return Response.json(REVISION_CHANGES)
       if (url.startsWith('/api/inbox')) {
+        const news = inPlace('news')
         const counts = {
-          requests: empty ? 0 : BY_FILTER.requests.length,
-          unread: empty ? 0 : PENDING.filter((item) => !item.read && item.state !== 'inert').length,
+          requests: empty ? 0 : mattersIn('todo'),
+          news: empty ? 0 : mattersIn('news'),
+          unread: empty ? 0 : news.filter((item) => !item.read).length,
+          later: empty ? 0 : mattersIn('later'),
         }
         if (empty) return Response.json({ items: [], pending: 0, counts, hasMore: false, nextCursor: null })
         const params = new URL(url, window.location.origin).searchParams
-        const rows = isMailVariant() ? MAIL_ITEMS : (BY_FILTER[params.get('filter') ?? 'all'] ?? NEWEST_FIRST)
+        const rows = isMailVariant() ? MAIL_ITEMS : (BY_FILTER[params.get('filter') ?? 'requests'] ?? BY_FILTER.requests)()
         const start = Number(params.get('cursor') ?? 0)
         const items = rows.slice(start, start + PAGE)
         const hasMore = start + PAGE < rows.length
-        return Response.json({ items, pending: PENDING.length, counts, hasMore, nextCursor: hasMore ? String(start + PAGE) : null })
+        return Response.json({ items, pending: askersIn('todo'), counts, hasMore, nextCursor: hasMore ? String(start + PAGE) : null })
       }
-      // „Antworten" from a mark's row: the thread's composer asks who may open
-      // the document for its „@" picker, and sends through the reply route.
+      const decision = /^\/api\/proposals\/([^/]+)(?:\/(apply|dismiss))?$/.exec(url)
+      if (decision && decodeURIComponent(decision[1]) === NORM_PROPOSAL_ID) {
+        const status = { apply: 'applied', dismiss: 'dismissed' } as const
+        return Response.json(normProposal(decision[2] ? status[decision[2] as keyof typeof status] : 'proposed'))
+      }
       if (/^\/api\/assignments\/document\/[^/]+\/candidates/.test(url)) {
         return Response.json({ candidates: MENTIONABLE })
       }
-      // „Antworten" on a mark's row sends through the reply route.
+      const sheet = /\/api\/documents\/([^/]+)\/file$/.exec(url)
+      if (sheet) return new Response(a1SheetPdf('C'), { headers: { 'Content-Type': 'application/pdf' } })
+      const one = /^\/api\/documents\/([^/]+)\/annotations\/([^/?]+)$/.exec(url)
+      if (one && init?.method === 'PATCH') {
+        const [, documentId, markId] = one.map(decodeURIComponent)
+        return Response.json({ annotation: { ...markThread(documentId, markId), status: 'resolved' } })
+      }
+      if (one && (init?.method ?? 'GET') === 'GET') {
+        const [, documentId, markId] = one.map(decodeURIComponent)
+        const item = ITEMS.find((entry) => entry.resourceId === documentId && entry.anchorId === markId)
+        const asks = item?.type === 'agent.asks_you'
+        const seed = { body: asks ? MARK_TOPICS[markId] ?? 'Brüstungshöhe im 2. OG prüfen' : (item?.excerpt ?? 'Anmerkung'), question: asks ? item?.excerpt : null }
+        return Response.json({ annotation: markThread(documentId, markId, seed) })
+      }
       const reply = /^\/api\/documents\/([^/]+)\/annotations\/([^/?]+)\/replies$/.exec(url)
       if (reply && init?.method === 'POST') {
         return Response.json(replyToMark(reply[1], reply[2], JSON.parse(String(init.body ?? '{}'))), { status: 201 })
       }
-      // The live channel is deliberately absent here: the list must render fully
-      // from the plain fetch (spec RT-3/RT-4), which is what a screenshot proves.
       if (url.startsWith('/api/stream')) {
         return new Response(null, { status: 404 })
       }

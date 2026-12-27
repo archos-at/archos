@@ -1,0 +1,62 @@
+---
+# area: answers
+# date: 2026-12-22
+features:
+  - >
+    For work with several parts, ARCHOS writes a to-do list and ticks the items
+    off while you watch. The list stays with the answer, and what stayed open is
+    shown as open.
+  - >
+    A connected AI client can start a task in ARCHOS and follow it to the finished
+    report, or stop it, without asking again and again.
+improvements:
+  - >
+    A connected AI client now sees progress while a long action or script runs
+    in ARCHOS, instead of giving up on it.
+  - >
+    A connected AI client can follow your inbox and hear at once when something
+    new waits for you.
+  - >
+    The derivation says how much a look into the workspace found, gives every
+    step the agent's own sentence, and says why a step failed.
+fixes:
+  - >
+    A change ARCHOS only proposed no longer reads as done in the derivation, and
+    the line above the answer names what is running now, not what has finished.
+  - >
+    An answer from ARCHOS to an outside agent can no longer be read by someone
+    who has lost access to the project or has left the office.
+  - >
+    An outside agent can no longer skip the question that asks you to confirm a
+    deletion, and a confirmed change is made once, even when the client sends it
+    twice.
+  - >
+    When the workspace does not answer in time, ARCHOS says a change may have
+    been made and checks, instead of telling you nothing happened.
+  - >
+    In a shared conversation, a colleague's message no longer disturbs an answer
+    in progress or the buttons of an open question.
+  - >
+    When the AI provider is down, you see a plain message instead of its
+    internal error, and the internal summary of a long conversation no longer
+    appears as an answer.
+  - >
+    In a conversation you return to after a day, a citation always points to the
+    passage it was written from.
+  - >
+    When the AI model sends back an empty reply, ARCHOS asks it once more, and a
+    background run that failed is shown as failed.
+  - >
+    A proposal whose file has been deleted can be discarded.
+  - >
+    ARCHOS can propose moving or binning up to several hundred files at once, and
+    the card names the files.
+  - >
+    Long scripts no longer keep other people's scripts waiting, and a large
+    result arrives complete on a slow connection.
+  - >
+    The audit log records the address a request really came from, and no longer
+    one the sender can make up.
+  - >
+    When ARCHOS cannot check your access for a moment, that no longer stops an answer ARCHOS is
+    working on for an outside agent.

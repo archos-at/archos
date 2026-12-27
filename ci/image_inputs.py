@@ -1,39 +1,4 @@
 #!/usr/bin/env python3
-"""Name each image by what goes into it, and decide which images a CI run must build.
-
-An image is a function of its Dockerfile, the files the Dockerfile copies out of
-its build context, and its base images. The first two are read here, from git,
-so the name is exact: `inputs-<hash>`. The base images are tags that float
-(`node:22-slim`, `debian:bookworm-slim`), so the ISO week goes into the hash as
-well. An image is therefore never reused across a week boundary, and a patched
-base reaches every image within seven days without anyone asking for it.
-
-Why a hash and not a path filter. Publish Images used to diff each push against
-the commit before it and rebuild only the images whose paths changed. Two things
-broke that, both silently:
-
-- The path lists were written by hand, twice, and disagreed with the
-  Dockerfile. `apps/agent-host/Dockerfile` copies `packages/ifc-spatial-py/`, and neither
-  list watched it, so a change there never reached a published image.
-- A push that is superseded while queued is dropped, and the next push diffs
-  only against its own parent. On 2026-10-09 a merge train of nine commits
-  built the web image and nothing else: the frontend and backend changes of
-  five merged pull requests were never built, and staging kept the old ones.
-
-A hash of the inputs answers "is this image already built?" against the
-registry, which is the one place that knows, so a dropped run costs nothing.
-
-Usage:
-  image_inputs.py hashes [REV]                  JSON {image: hash} for REV (default HEAD)
-  image_inputs.py inputs IMAGE                  the paths that make up IMAGE, one per line
-  image_inputs.py build-args IMAGE              KEY=VALUE build arguments IMAGE is built with
-  image_inputs.py plan --base REV               pull request: build what REV..HEAD changed
-  image_inputs.py plan --registry OWNER         push: build what GHCR does not have yet
-
-`plan` writes `build=<json list>` and `images=<json list>` to $GITHUB_OUTPUT.
-`build` is the matrix of images this run must build; `images` is all of them,
-with their hashes, for the job that tags them.
-"""
 
 from __future__ import annotations
 
@@ -54,8 +19,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FIND_PUBLISHED_TAG = ROOT / "deploy" / "pulumi" / "scripts" / "find-published-tag.sh"
 
-# Bump to rename every image at once, e.g. after a change to how images are
-# built that no input file records.
 SCHEME = "1"
 
 
@@ -65,28 +28,62 @@ class Image:
     context: str
     dockerfile: str
     target: str = ""
-    #: The registry repository, when it is not the old prefixed one. A new image is
-    #: named for its job alone (ADR-0145: the registry path already names the owner).
     repo: str = ""
+    generated_by: tuple[str, ...] = ()
+    generated_from: tuple[str, ...] = ()
 
     @property
     def repository(self) -> str:
         return self.repo or f"grid-oib-{self.name}"
 
 
+RELEASE_NOTES_CODE = (
+    "scripts/release_notes/cli.py",
+    "scripts/release_notes/areas.py",
+    "scripts/release_notes/build.py",
+    "scripts/release_notes/rules.py",
+    "scripts/release_notes/translate.py",
+    "releasenotes/config.yaml",
+)
+RELEASE_NOTES_DATA = ("releasenotes/notes", "releasenotes/summaries.yaml", "releasenotes/translations")
+
 IMAGES = (
     Image("backend", context=".", dockerfile="apps/agent-host/Dockerfile", target="release"),
-    Image("frontend", context="apps/workspace", dockerfile="apps/workspace/deploy/Dockerfile"),
-    Image("web", context="apps/website", dockerfile="apps/website/Dockerfile"),
-    # The website's CMS (ADR-0155).
+    Image(
+        "frontend",
+        context="apps/workspace",
+        dockerfile="apps/workspace/deploy/Dockerfile",
+        generated_by=RELEASE_NOTES_CODE,
+        generated_from=RELEASE_NOTES_DATA,
+    ),
+    Image(
+        "web",
+        context="apps/website",
+        dockerfile="apps/website/Dockerfile",
+        generated_by=RELEASE_NOTES_CODE,
+        generated_from=RELEASE_NOTES_DATA,
+    ),
     Image("cms", context="apps/cms", dockerfile="apps/cms/Dockerfile", repo="cms"),
+    Image("code-runner", context="apps/code-runner", dockerfile="apps/code-runner/Dockerfile", repo="code-runner"),
+    Image(
+        "browser-renderer",
+        context="apps/browser-renderer",
+        dockerfile="apps/browser-renderer/Dockerfile",
+        repo="browser-renderer",
+    ),
+    Image("files", context="apps/files", dockerfile="apps/files/Dockerfile", repo="files"),
+    Image(
+        "gotenberg",
+        context="packages/document-design/default/fonts",
+        dockerfile="deploy/gotenberg/Dockerfile",
+        repo="gotenberg",
+    ),
 )
 
 _INSTRUCTION = re.compile(r"^\s*(COPY|ADD)\s+(.*)$", re.IGNORECASE)
 
 
 def _logical_lines(text: str) -> list[str]:
-    """Dockerfile lines with `\\` continuations joined and comments dropped."""
     lines: list[str] = []
     pending = ""
     for raw in text.splitlines():
@@ -103,12 +100,6 @@ def _logical_lines(text: str) -> list[str]:
 
 
 def copy_sources(dockerfile_text: str) -> list[str]:
-    """Every path a COPY or ADD takes from the build context, as written.
-
-    `--from=` copies from another stage or image, not the context, so it is
-    skipped. A glob is cut back to the directory before its first wildcard,
-    which can only widen the inputs, never narrow them.
-    """
     sources: list[str] = []
     for line in _logical_lines(dockerfile_text):
         match = _INSTRUCTION.match(line)
@@ -153,11 +144,13 @@ def _tracks(rev: str, path: str) -> bool:
     )
 
 
-def inputs(image: Image, rev: str = "HEAD") -> list[str]:
-    """The repository paths whose content is this image's content."""
+def inputs(image: Image, rev: str = "HEAD", *, data: bool = True) -> list[str]:
     dockerfile = _git("show", f"{rev}:{image.dockerfile}")
     paths = {image.dockerfile, _normalise(image.context, ".dockerignore")}
     paths.update(_normalise(image.context, source) for source in copy_sources(dockerfile))
+    paths.update(image.generated_by)
+    if data:
+        paths.update(image.generated_from)
     return sorted(paths)
 
 
@@ -166,13 +159,6 @@ _BASE_DOMAIN = re.compile(r"^\s*[\w-]+:baseDomain:\s*[\"']?([^\s\"'#]+)", re.MUL
 
 
 def build_args(image: Image, rev: str = "HEAD") -> dict[str, str]:
-    """Build arguments that are part of what the image is.
-
-    The website bakes its own address into every canonical URL, the sitemap and
-    hreflang, so it is built with the address it is served from: the prod
-    stack's `baseDomain`. The value is hashed with the inputs, so moving the
-    domain (docs/deployment/domain-cutover.md) rebuilds the image.
-    """
     if image.name != "web":
         return {}
     match = _BASE_DOMAIN.search(_git("show", f"{rev}:{PROD_STACK}"))
@@ -186,14 +172,12 @@ def iso_week(today: datetime.date) -> str:
     return f"{year}-W{week:02d}"
 
 
-def input_hash(image: Image, rev: str = "HEAD", *, week: str) -> str:
-    """sha256 over the git blobs of every input, the target and the week."""
-    paths = inputs(image, rev)
+def input_hash(image: Image, rev: str = "HEAD", *, week: str, data: bool = True) -> str:
+    paths = inputs(image, rev, data=data)
     listing = _git("ls-tree", "-r", "--full-tree", rev, "--", *paths)
     tracked = {line.split("\t", 1)[1] for line in listing.splitlines()}
-    missing = [path for path in paths if path != image.dockerfile and not _covered(path, tracked)]
-    # .dockerignore is optional; anything else the Dockerfile copies must exist,
-    # or the hash would silently leave out a file the build then fails to find.
+    generated = {*image.generated_by, *image.generated_from}
+    missing = [path for path in paths if path not in generated | {image.dockerfile} and not _covered(path, tracked)]
     missing = [path for path in missing if not path.endswith(".dockerignore")]
     if missing:
         raise ValueError(f"{image.dockerfile} copies {missing}, which {rev} does not track")
@@ -211,8 +195,8 @@ def _covered(path: str, tracked: set[str]) -> bool:
     return path in tracked or any(name.startswith(path + "/") for name in tracked)
 
 
-def hashes(rev: str = "HEAD", *, week: str) -> dict[str, str]:
-    return {image.name: input_hash(image, rev, week=week) for image in IMAGES}
+def hashes(rev: str = "HEAD", *, week: str, data: bool = True) -> dict[str, str]:
+    return {image.name: input_hash(image, rev, week=week, data=data) for image in IMAGES}
 
 
 def _entry(image: Image, digest: str) -> dict[str, str]:
@@ -220,18 +204,10 @@ def _entry(image: Image, digest: str) -> dict[str, str]:
 
 
 def plan_pull_request(base: str, *, week: str) -> tuple[list[dict], list[dict]]:
-    """Build an image when the pull request changes what goes into it.
-
-    `base` is compared through its merge base with HEAD, the same three-dot
-    reading the path filter uses, so a base that moved on does not count as a
-    change the pull request made.
-    """
     merge_base = _git("merge-base", base, "HEAD").strip()
-    head = hashes("HEAD", week=week)
-    # An image whose Dockerfile the base does not have (new, or moved with its
-    # directory) has no inputs there to compare: it is a change, and is built.
+    head = hashes("HEAD", week=week, data=False)
     before = {
-        image.name: input_hash(image, merge_base, week=week)
+        image.name: input_hash(image, merge_base, week=week, data=False)
         for image in IMAGES
         if _tracks(merge_base, image.dockerfile)
     }
@@ -243,19 +219,12 @@ Published = Callable[[str, str], bool | None]
 
 
 def plan_push(published: Published, *, week: str) -> tuple[list[dict], list[dict]]:
-    """Build an image unless the registry already has one with these inputs.
-
-    `published(repository, tag)` answers True, False, or None when the registry
-    could not say. None builds: an extra build costs minutes, a skipped one
-    ships the wrong code.
-    """
     head = hashes("HEAD", week=week)
     images = [_entry(image, head[image.name]) for image in IMAGES]
     return [entry for entry in images if published(entry["name"], f"inputs-{entry['hash']}") is not True], images
 
 
 def registry_lookup(owner: str) -> Published:
-    """Ask GHCR through the same script the deploy uses for its own lookups."""
 
     repositories = {image.name: image.repository for image in IMAGES}
 
@@ -271,11 +240,12 @@ def registry_lookup(owner: str) -> Published:
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser = argparse.ArgumentParser(
+        description="Name each image by what goes into it, and decide which images a CI run must build."
+    )
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("hashes").add_argument("rev", nargs="?", default="HEAD")
-    sub.add_parser("inputs").add_argument("image", choices=[image.name for image in IMAGES])
     sub.add_parser("build-args").add_argument("image", choices=[image.name for image in IMAGES])
+    sub.add_parser("repository").add_argument("image", choices=[image.name for image in IMAGES])
     plan = sub.add_parser("plan")
     side = plan.add_mutually_exclusive_group(required=True)
     side.add_argument("--base")
@@ -283,11 +253,8 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
 
     week = iso_week(datetime.datetime.now(datetime.UTC).date())
-    if args.command == "hashes":
-        print(json.dumps(hashes(args.rev, week=week), indent=2))
-        return 0
-    if args.command == "inputs":
-        print("\n".join(inputs(next(image for image in IMAGES if image.name == args.image))))
+    if args.command == "repository":
+        print(next(image for image in IMAGES if image.name == args.image).repository)
         return 0
     if args.command == "build-args":
         for key, value in build_args(next(image for image in IMAGES if image.name == args.image)).items():

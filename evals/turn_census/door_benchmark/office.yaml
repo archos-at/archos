@@ -1,0 +1,180 @@
+projects:
+  housing:
+    create:
+      name: Wohnhaus Annenstraße
+      setup: self
+      address: Annenstraße 48, 8020 Graz
+      country: at
+      federalState: steiermark
+    facts: {building_class: 4}
+    folders: [Protokolle, Gutachten, Pläne, Raumblätter]
+  school:
+    create:
+      name: Volksschule Liefering
+      setup: self
+      address: Laufenstraße 12, 5020 Salzburg
+      country: at
+      federalState: salzburg
+    facts: {building_class: 3}
+    folders: [Bauleitung]
+  attic:
+    create:
+      name: Dachausbau Zieglergasse
+      setup: self
+      address: Zieglergasse 31, 1070 Wien
+      country: at
+      federalState: wien
+    facts: {building_class: 5}
+    folders: [Protokolle]
+
+documents:
+  minutes_march:
+    project: housing
+    folder: Protokolle
+    file: Protokoll Planungsbesprechung 2026-03-10.pdf
+    pages:
+      - title: Protokoll der Planungsbesprechung vom 10. März 2026
+        text:
+          - "Anwesend: Dr. Elisabeth Köck (Bauherrin), Anna Erste, Bert Zweiter, DI Simon Lang (Statik)."
+          - "1. Fassade. Das Büro schlägt eine verputzte Fassade auf Mineralwolle vor. Die Bauherrin wünscht eine Alternative in Holz. Noch keine Entscheidung."
+          - "2. Aufzug. Vorgesehen ist eine Kabine mit 110 x 140 cm. Die Bauherrin fragt, ob ein Krankentransport möglich ist. Bert Zweiter klärt das."
+          - "3. Müllraum. Der Müllraum liegt im Erdgeschoss neben der Durchfahrt."
+  minutes_april:
+    project: housing
+    folder: Protokolle
+    file: Protokoll Planungsbesprechung 2026-04-14.pdf
+    pages:
+      - title: Protokoll der Planungsbesprechung vom 14. April 2026
+        text:
+          - "Anwesend: Dr. Elisabeth Köck (Bauherrin), Anna Erste, Bert Zweiter."
+          - "1. Fassade. Das Büro zeigt zwei Varianten: Putz auf Mineralwolle und eine hinterlüftete Schalung aus Lärche. Dr. Elisabeth Köck entscheidet sich für die hinterlüftete Lärchenschalung, sägerau und unbehandelt."
+          - "2. Fenster. Holz-Alu-Fenster, der Farbton wird später festgelegt."
+          - "3. Freiflächen. Der Spielplatz rückt an die Südseite des Hofes."
+  minutes_may_first:
+    project: housing
+    folder: Protokolle
+    file: Protokoll Planungsbesprechung 2026-05-05.pdf
+    pages:
+      - title: Protokoll der Planungsbesprechung vom 5. Mai 2026
+        text:
+          - "Anwesend: Anna Erste, Bert Zweiter, DI Simon Lang (Statik)."
+          - "1. Tragwerk. Die Decken über den Obergeschossen werden als Brettsperrholzdecken mit 18 cm geplant."
+          - "2. Keller. Der Keller bleibt in Stahlbeton."
+  minutes_may_second:
+    project: housing
+    folder: Protokolle
+    file: Protokoll Planungsbesprechung 2026-05-26.pdf
+    pages:
+      - title: Protokoll der Planungsbesprechung vom 26. Mai 2026
+        text:
+          - "Anwesend: Dr. Elisabeth Köck (Bauherrin), Anna Erste, Ing. Petra Haas (Haustechnik)."
+          - "1. Heizung. Fernwärme mit einer Übergabestation im Technikraum."
+          - "2. Fenster. Der Farbton der Aluschalen ist DB 703."
+  minutes_june:
+    project: housing
+    folder: Protokolle
+    file: Protokoll Planungsbesprechung 2026-06-16.pdf
+    pages:
+      - title: Protokoll der Planungsbesprechung vom 16. Juni 2026
+        text:
+          - "Anwesend: Dr. Elisabeth Köck (Bauherrin), Anna Erste, Bert Zweiter, Ing. Petra Haas (Haustechnik)."
+          - "1. Aufzug. Die Kabine wird auf 110 x 210 cm vergrößert, damit eine Krankentrage hineinpasst. Die Mehrkosten von 6.400 Euro sind von der Bauherrin freigegeben."
+          - "2. Fahrradraum. 58 Stellplätze im Erdgeschoss, davon 6 für Lastenräder."
+  soil_report:
+    project: housing
+    folder: Gutachten
+    file: Bodengutachten Annenstraße 48.pdf
+    pages:
+      - title: Bodengutachten Annenstraße 48
+        text: ["Auftraggeberin: Dr. Elisabeth Köck. Verfasser: Geotechnik Murtal GmbH. Datum: 2. Februar 2026.", "Inhalt: Auftrag, Baugrundaufbau, Grundwasser, Gründung, Baugrube."]
+      - title: 1. Auftrag und Unterlagen
+        text: ["Drei Kernbohrungen bis 12 m Tiefe und zwei schwere Rammsondierungen wurden am 14. und 15. Jänner 2026 ausgeführt."]
+      - title: 2. Baugrundaufbau
+        text: ["Bis 1,8 m unter Gelände steht Anschüttung an.", "Von 1,8 m bis 3,1 m folgt sandiger Schluff, weich bis steif.", "Ab 3,1 m steht dicht gelagerter Murkies an."]
+      - title: 3. Grundwasser
+        text: ["Das Grundwasser wurde bei 7,4 m unter Gelände angetroffen. Als Bemessungswasserstand gilt 6,2 m unter Gelände."]
+      - title: 4. Gründung
+        text: ["Für Streifenfundamente im sandigen Schluff beträgt der Bemessungswert des Sohlwiderstands 140 kN/m².", "Für Streifenfundamente im Murkies beträgt der Bemessungswert des Sohlwiderstands 385 kN/m².", "Empfohlen wird die Gründung im Murkies."]
+      - title: 5. Baugrube
+        text: ["Die Baugrube kann frei mit 45 Grad geböscht werden. Zur Nachbargrenze im Westen ist ein Verbau nötig."]
+  fire_concept:
+    project: housing
+    folder: Gutachten
+    file: Brandschutzkonzept Wohnhaus Annenstraße.pdf
+    pages:
+      - title: Brandschutzkonzept Wohnhaus Annenstraße
+        text: ["Gebäudeklasse 4, ein Stiegenhaus, 24 Wohnungen. Stand: 20. Mai 2026.", "Verfasserin: Ing. Maria Stern."]
+      - title: 1. Stiegenhaus
+        text: ["Das Stiegenhaus liegt innen und erschließt alle Geschosse.", "Für den Rauchabzug ist an der obersten Stelle eine Öffnung mit 1,20 m² geometrisch freiem Querschnitt geplant, auszulösen vom Erdgeschoss und vom obersten Podest."]
+      - title: 2. Schächte
+        text: ["Die Schächte werden geschossweise abgeschottet."]
+  floor_plan:
+    project: housing
+    folder: Pläne
+    file: Grundriss EG.pdf
+    pages:
+      - title: Wohnhaus Annenstraße, Grundriss Erdgeschoss, M 1:100
+        text: ["Plannummer EN-101, Datum 22. Juni 2026.", "Räume: Durchfahrt, Müllraum, Fahrradraum, Technikraum, Stiegenhaus, Aufzug, Top 01, Top 02, Top 03."]
+  snag_list:
+    project: school
+    folder: Bauleitung
+    file: Begehung Rohbau Volksschule Liefering.pdf
+    pages:
+      - title: Begehung Rohbau, Volksschule Liefering, 7. Oktober 2026
+        text: ["Teilnehmende: Anna Erste, Bert Zweiter, Bauleitung der Baufirma.", "Die Punkte der Begehung stehen als Anmerkungen an diesem Blatt."]
+  attic_minutes:
+    project: attic
+    folder: Protokolle
+    file: Protokoll Jour fixe 2026-05-12.pdf
+    pages:
+      - title: Jour fixe Dachausbau Zieglergasse vom 12. Mai 2026
+        text: ["1. Fassade. Die Gaupen werden mit Zinkblech verkleidet.", "2. Aufzug. Der Aufzug im Bestand wird um ein Geschoss verlängert, Kabine 100 x 125 cm."]
+
+room_sheets:
+  project: housing
+  folder: Raumblätter
+  file: "Raumblatt Top {number:02d}.txt"
+  text: "Raumblatt Top {number:02d}. Wohnhaus Annenstraße. Boden: Eichenparkett. Wände: Kalkputz, weiß. Raumhöhe: 2,60 m."
+  first: 1
+  last: 66
+  missing: [17, 41, 58]
+
+smoke_issue:
+  document: fire_concept
+  page: 2
+  title: Rauchabzug Stiegenhaus
+  body: Auslösestelle im Erdgeschoss mit der Feuerwehr abstimmen.
+  by: anna
+  to: bert
+  due: "2027-01-15"
+
+lift_question:
+  document: floor_plan
+  title: Schachtmaß Aufzug
+  body: Schachtmaß vor der Ausschreibung prüfen.
+  by: bert
+  reply: "@Anna Erste: Welche Kabinengröße hat die Bauherrin beim Aufzug zuletzt freigegeben, und was kostet das mehr?"
+
+inbox:
+  document: floor_plan
+  by: bert
+  to: anna
+  oldest: {title: Bodeneinlauf Müllraum, body: Im Müllraum fehlt der Bodeneinlauf.}
+  titles: [Türbreite, Leibung, Sockelhöhe, Steckdosen, Türanschlag, Estrichfuge, Belag]
+  places: [Durchfahrt, Müllraum, Fahrradraum, Technikraum, Stiegenhaus, Top 01, Top 02, Top 03]
+
+snags:
+  document: snag_list
+  by: anna
+  titles: [Fugen schließen, Kanten nacharbeiten, Aussparung verschließen, Oberfläche ausbessern]
+  places: [Klasse 1a, Klasse 1b, Klasse 2a, Klasse 2b, Klasse 3a, Klasse 3b, Klasse 4a, Klasse 4b, Garderobe, Turnsaal, Bibliothek, Direktion, Lehrerzimmer, Aula, Werkraum, Gang Ost, Gang West, Stiege Nord]
+  earliest: {title: Absturzsicherung Stiege Nord, body: Das Geländer an der Stiege Nord fehlt., due: "2026-12-29"}
+  open_for_bert: 72
+  resolved_for_bert: 8
+  open_for_anna: 11
+  first_due: "2027-01-11"
+
+private_note:
+  of: bert
+  kind: profile
+  content: Bauherrin Köck ruft am liebsten vor 8 Uhr an und mag keine langen E-Mails.

@@ -1,29 +1,5 @@
 'use client'
 
-/**
- * Dev preview for an `.ifc` opened in the Dateien pane — the same real
- * `FilePreviewDialog` as `/dev/file-preview`, with a model fixture instead of a
- * document one, so the two can be compared side by side.
- *
- * `?shelf=archiv` renders the SAME file with no project — a model in the
- * org-wide Archiv, which is what the Archiv's own preview dialog passes. The
- * building and its figures are identical; only "Im Modellbereich öffnen" is
- * gone, because the model workspace is a project surface. Worth pinning
- * because this shelf used to show the grey "no inline preview" placeholder for
- * a model that had been parsed and indexed.
- *
- * A module-scope fetch shim (browser + dev only) serves the project's model
- * list, the document-scoped model lookup the Archiv resolves through, the
- * element query and — as a blob — a real, tiny IFC, so the viewport parses an
- * actual building with no backend, no object store and no fixture in
- * `public/`. Whether the capture ends up showing the geometry or the viewer's
- * degraded state depends on the WebGPU adapter the capturing browser has; both
- * are worth pinning, and the degraded one has to read as "the picture is
- * missing, the model is over there", never as "this file is broken".
- *
- * Not linked from anywhere and 404s outside development.
- */
-
 import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
 import { notFound } from 'next/navigation'
@@ -31,6 +7,7 @@ import { FilePreviewDialog } from '@/features/documents/components/file-preview-
 import type { FileItem } from '@/features/documents/components/project-file-workspace'
 import type { BimModelHeaderView } from '@/features/bim/hooks/use-bim-model'
 import type { BimModelSummary } from '@/lib/bim/types'
+import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
 import { SAMPLE_IFC } from './sample-model'
 
 const PROJECT_ID = 'proj-demo'
@@ -40,10 +17,8 @@ const FIXTURE: FileItem = {
   filename: 'Wohnhaus-Grungasse-14_V3.ifc',
   displayName: null,
   fileSize: 148_900_000,
-  // What an object store reports for an IFC. The preview must not depend on it:
-  // exporters disagree, and the file name is the reliable signal.
   contentType: 'application/octet-stream',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-08-04T08:30:00Z',
   errorMessage: null,
@@ -59,15 +34,6 @@ const FIXTURE: FileItem = {
   capture: null,
 }
 
-/**
- * What extraction read out of the file. Typed rather than hand-shaped, so the
- * fixture cannot drift away from the payload the rail actually receives.
- *
- * `grossFloorAreaM2` and `netVolumeM3` are deliberately null: an ArchiCAD
- * export that publishes `Qto_SpaceBaseQuantities` but no gross figures is the
- * common case, and the rail must be seen omitting those rows rather than
- * printing a zero.
- */
 const SUMMARY: BimModelSummary = {
   schema: 'IFC4',
   header: {
@@ -87,7 +53,10 @@ const SUMMARY: BimModelSummary = {
   projectName: 'Wohnhaus Grungasse 14',
   siteName: null,
   buildingNames: ['Bauteil A'],
-  storeys: [],
+  storeys: [
+    { globalId: 'storey-ground', expressId: 25, name: 'Erdgeschoss', elevation: 0, elementCount: 921 },
+    { globalId: 'storey-upper', expressId: 29, name: 'Obergeschoss mit Galerie und Terrasse', elevation: 3, elementCount: 921 },
+  ],
   spatial: null,
   typeCounts: {},
   propertySetNames: [],
@@ -112,8 +81,64 @@ const MODEL: BimModelHeaderView = {
   elementCount: SUMMARY.totals.elements,
   errorMessage: null,
   summary: SUMMARY,
-  updatedAt: '2026-08-04T08:34:00Z',
+  extractedAt: null,
+  newerVersion: null,
+  arrivedAt: '2026-08-04T08:34:00Z',
 }
+
+const NEWER_COMES_AFTER_MS = 20_000
+const FIRST_AT = new Date(Date.now() - 120_000).toISOString()
+const NEWER_AT = new Date().toISOString()
+const TALLER_WINDOWS_IFC = SAMPLE_IFC.replaceAll(',1200.0);', ',2000.0);')
+
+/** `?scene=newer`: a newer version of the model comes while somebody looks at it. */
+const FOLLOWED: BimModelHeaderView = {
+  ...MODEL,
+  extractedAt: FIRST_AT,
+  filed: { version: 1, at: FIRST_AT, by: 'Anna Berger', copied: true },
+  newerVersion: 'reading',
+}
+const NEWER: BimModelHeaderView = {
+  ...FOLLOWED,
+  extractedAt: NEWER_AT,
+  filed: { version: 2, at: NEWER_AT, by: 'Anna Berger', copied: true },
+  newerVersion: null,
+}
+const SHARED: CadSharedModelView = {
+  id: 'dev-shared-1',
+  name: 'Wohnhaus Grungasse 14',
+  documentId: FIXTURE.id,
+  standing: { newest: { at: NEWER_AT, by: 'Anna Berger' }, copying: { kind: 'on', since: FIRST_AT }, answers: { kind: 'newest' } },
+  current: null,
+}
+
+/** `?scene=paused`: copying the model was switched off after this version. */
+const PAUSED: CadSharedModelView = {
+  ...SHARED,
+  standing: { newest: { at: FIRST_AT, by: 'Anna Berger' }, copying: { kind: 'paused', since: NEWER_AT, by: 'Anna Berger' }, answers: { kind: 'newest' } },
+}
+const IN_CAPITALS: BimModelHeaderView = {
+  ...FOLLOWED,
+  newerVersion: null,
+  summary: {
+    ...SUMMARY,
+    storeys: ['ERDGESCHOSS', 'OBERGESCHOSS', 'DACHGESCHOSS MIT TERRASSE'].map((name, index) => ({
+      globalId: `storey-${index}`, expressId: 25 + index, name, elevation: index * 3, elementCount: 300,
+    })),
+  },
+}
+const COPIED_FILE: FileItem = {
+  ...FIXTURE,
+  filename: 'Wohnhaus-Grungasse-14_V3 2.ifc',
+  versionState: 'published',
+  versionCount: 3,
+  modelCopy: { name: SHARED.name, standing: PAUSED.standing },
+}
+
+const scene = (): string | null => new URLSearchParams(window.location.search).get('scene')
+const newerIsThere = (): boolean => performance.now() > NEWER_COMES_AFTER_MS
+const listed = (): BimModelHeaderView =>
+  scene() === 'paused' ? { ...IN_CAPITALS, filename: COPIED_FILE.filename } : scene() !== 'newer' ? MODEL : newerIsThere() ? NEWER : FOLLOWED
 
 if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   const w = window as unknown as { __filePreviewModelShim?: boolean }
@@ -122,27 +147,20 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
     const real = window.fetch.bind(window)
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-      // Scoped to THIS fixture's ids. The shim is installed at module scope
-      // and survives client-side navigation, so a broad pattern went on
-      // answering for every project and model in the dev session — a real dev
-      // page opened afterwards would be served this fixture instead of its own
-      // data.
       if (url.includes(`/api/projects/${PROJECT_ID}/bim/models`)) {
-        return Response.json({ models: [MODEL] })
+        return Response.json({ models: [listed()] })
       }
-      // How a project-less shelf resolves the same model: by the document.
+      if (scene() && url.includes(`/api/projects/${PROJECT_ID}/cad`)) {
+        return Response.json([scene() === 'paused' ? PAUSED : SHARED])
+      }
       if (url.includes(`/api/documents/${FIXTURE.id}/model`)) {
         return Response.json({ model: { ...MODEL, projectId: null } })
       }
       if (/\/api\/bim\/models\/dev-bim-1\/query$/.test(url)) {
-        // Empty on purpose: the pane shows the building, and every table that
-        // would need element rows lives in the workspace one link away.
         return Response.json({ elements: [], total: 0 })
       }
-      // A real (tiny) IFC, handed over as a blob the viewport can fetch and
-      // parse exactly as it would the presigned object-store URL.
       if (/\/api\/bim\/models\/dev-bim-1\/source$/.test(url)) {
-        return Response.json({ url: URL.createObjectURL(new Blob([SAMPLE_IFC])) })
+        return Response.json({ url: URL.createObjectURL(new Blob([listed() === NEWER ? TALLER_WINDOWS_IFC : SAMPLE_IFC])) })
       }
       return real(input, init)
     }
@@ -154,10 +172,10 @@ export default function FilePreviewModelDevPage(): JSX.Element {
     notFound()
   }
 
-  // Read in an effect, not during render, so the first paint is identical on
-  // server and client — the same rule the other /dev previews follow.
   const [officeShelf, setOfficeShelf] = useState(false)
+  const [file, setFile] = useState(FIXTURE)
   useEffect(() => {
+    if (scene() === 'paused') setFile(COPIED_FILE)
     setOfficeShelf(new URLSearchParams(window.location.search).get('shelf') === 'office_shelf')
   }, [])
 
@@ -165,7 +183,7 @@ export default function FilePreviewModelDevPage(): JSX.Element {
     <FilePreviewDialog file={FIXTURE} scope="officeShelf" canManage onClose={() => {}} />
   ) : (
     <FilePreviewDialog
-      file={FIXTURE}
+      file={file}
       projectId={PROJECT_ID}
       projectName="Wohnbau Nord — Linz"
       canManage

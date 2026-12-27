@@ -3,19 +3,14 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/documents/folder-path', () => ({ resolveShelfFolderPath: vi.fn() }))
 vi.mock('@/lib/documents/repository', () => ({
   findLiveDocumentByFilename: vi.fn(async () => null),
-  findProjectCollectionsHoldingFilename: vi.fn(async () => []),
 }))
-// The gates the import asks before reading an attachment, mocked where they
-// live: `admitFileBeforeReading` (`@/lib/documents/upload-admission`) imports
-// them from there.
 vi.mock('@/lib/documents/upload-type', () => ({ assertUploadTypeAllowed: vi.fn() }))
 vi.mock('@/lib/storage/upload-limit', () => ({ assertFileSizeAllowed: vi.fn() }))
-vi.mock('@/lib/documents/document-dispatch', () => ({
-  uploadDocument: vi.fn(async () => ({ documentId: 'd', jobId: null, status: 'uploaded', filename: 'x' })),
+vi.mock('@/lib/documents/shelf-upload', () => ({
+  uploadDocument: vi.fn(async () => ({ documentId: 'd', status: 'uploaded', filename: 'x' })),
 }))
 vi.mock('@/lib/projects/folder-service', () => ({
   createProjectFolder: vi.fn(),
@@ -60,11 +55,12 @@ import { folderReadOnlyError } from '@/lib/authz/folder-access-rule'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { MailImport } from '@/lib/db/schema/mail-imports'
 import { resolveShelfFolderPath } from '@/lib/documents/folder-path'
-import { findLiveDocumentByFilename, findProjectCollectionsHoldingFilename } from '@/lib/documents/repository'
-import { uploadDocument } from '@/lib/documents/document-dispatch'
+import { findLiveDocumentByFilename } from '@/lib/documents/repository'
+import { uploadDocument } from '@/lib/documents/shelf-upload'
 import { assertUploadTypeAllowed } from '@/lib/documents/upload-type'
 import { assertFileSizeAllowed } from '@/lib/storage/upload-limit'
 import { FOLDER_NAME_TAKEN } from '@/lib/documents/shelf-folders'
+import type { MailInFlight } from '@/lib/jobs-queue/types'
 import { createProjectFolder, ensureProjectFolderPaths } from '@/lib/projects/folder-service'
 import { ScreenedUploadError } from '@/lib/upload-screening/service'
 import { AttachmentUnreadableError, readArchiveAttachment, type ArchiveMail } from './archive-client'
@@ -79,7 +75,8 @@ import {
   type FilingContext,
 } from './filing'
 import { markInflight } from './repository'
-import { appendArchiveEntry, type ArchiveAttachmentOutcome } from '@/lib/mail-thread/archive'
+import { appendArchiveEntry } from '@/lib/mail-thread/archive'
+import type { ArchiveAttachmentOutcome } from '@/lib/mail-thread/archive-entry'
 import { openUploadBatch, recordJobUploadExclusions, sealJobUploadBatch } from '@/lib/upload-batches/service'
 import { importBatchId, type ImportBatch } from './upload-batch'
 
@@ -127,20 +124,21 @@ async function context(
   overrides: Partial<MailImport> = {},
   deadline?: number,
   uploadBatch: ImportBatch = batch(),
+  inFlight: MailInFlight | null = null,
 ): Promise<FilingContext> {
   return filingContext({
     session,
     mailImport: { ...mailImport, ...overrides },
-    archive: { key: 'k', url: 'u', size: 10 },
+    archive: { organizationId: 'org_1', parts: ['part-1'], partSize: 10, size: 10 },
     archiveFolderId: 'folder_archive',
     request: new Request('http://bff-jobs.internal'),
     deadline,
+    inFlight,
     uploadBatch,
     locale: 'de',
   })
 }
 
-/** What the mail's entry was told about its attachments (D36). */
 function entryOutcomes(call = 0): readonly ArchiveAttachmentOutcome[] {
   return vi.mocked(appendArchiveEntry).mock.calls[call][2].outcomes
 }
@@ -149,13 +147,9 @@ function uploadedNames(): string[] {
   return vi.mocked(uploadDocument).mock.calls.map(([, input]) => input.file.name)
 }
 
-/** Documents of the project by name: the collection that holds each, and the folder it is filed in. */
 function projectHolds(byName: Record<string, { collection: string; folderId: string }[]>): void {
-  vi.mocked(findProjectCollectionsHoldingFilename).mockImplementation(async (_org, _project, name) =>
-    (byName[name] ?? []).map((held) => held.collection),
-  )
-  vi.mocked(findLiveDocumentByFilename).mockImplementation(async (_org, collection, name) => {
-    const held = (byName[name] ?? []).find((entry) => entry.collection === collection)
+  vi.mocked(findLiveDocumentByFilename).mockImplementation(async (_org, place, name) => {
+    const held = (byName[name] ?? []).find((entry) => entry.folderId === place.folderId)
     return held ? ({ folderId: held.folderId } as never) : null
   })
 }
@@ -164,7 +158,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   batchStore.clear()
   batchStore.set(BATCH_0, { sealed: false, documents: 0 })
-  // Back to the factory's upload, so a queued refusal a failed test left unread cannot leak into the next.
   vi.mocked(uploadDocument).mockReset()
   projectHolds({})
   vi.mocked(createProjectFolder).mockResolvedValue({ ok: true, folder: { id: 'folder_mail', name: LEAF } } as never)
@@ -180,17 +173,16 @@ describe('fileMail', () => {
     )
     expect(createProjectFolder).toHaveBeenCalledWith({ projectId: 'p1', parentId: 'folder:Posteingang/Behörde', name: LEAF }, session)
     expect(markInflight).toHaveBeenCalledWith('org_1', 'imp_1', 7, 'folder_mail')
-    // D33: the mail's text is an entry of a Verlauf now, never a `.md` note beside its attachments.
     expect(uploadedNames()).toEqual([`${LEAF} – Plan.pdf`])
     expect(uploadedNames().some((name) => name.endsWith('.md'))).toBe(false)
-    expect(vi.mocked(uploadDocument).mock.calls[0][1]).toMatchObject({ folderId: 'folder_mail', priority: 'bulk' })
+    expect(vi.mocked(uploadDocument).mock.calls[0][1]).toMatchObject({ folderId: 'folder_mail', priority: 'bulk', arrivedAs: 'Plan.pdf' })
     expect(readArchiveAttachment).toHaveBeenCalledTimes(1)
     expect(result).toMatchObject({ filesFiled: 1, filesSkipped: 1, skipped: [{ file: 'Fwd', reason: 'embedded_message' }] })
   })
 
   it('files the text after the attachments, telling the entry what became of each one but the inline picture (D36)', async () => {
     vi.mocked(resolveShelfFolderPath).mockResolvedValueOnce(`E-Mail-Import/Büro/Posteingang/Behörde/${LEAF}`)
-    vi.mocked(uploadDocument).mockResolvedValueOnce({ documentId: 'doc_plan', jobId: null, status: 'uploaded', filename: 'x' } as never)
+    vi.mocked(uploadDocument).mockResolvedValueOnce({ documentId: 'doc_plan', status: 'uploaded', filename: 'x' } as never)
 
     await fileMail(await context(), mail)
 
@@ -203,7 +195,6 @@ describe('fileMail', () => {
       { index: 0, filename: 'Plan.pdf', filed: true, documentId: 'doc_plan', documentName: `${LEAF} – Plan.pdf`, folderId: 'folder_mail' },
       { index: 2, filename: 'Fwd', filed: false, reason: 'embedded_message' },
     ])
-    // The entry is written after the last attachment was uploaded.
     expect(vi.mocked(appendArchiveEntry).mock.invocationCallOrder[0]).toBeGreaterThan(
       vi.mocked(uploadDocument).mock.invocationCallOrder.at(-1)!,
     )
@@ -239,7 +230,6 @@ describe('fileMail', () => {
       folder: null,
       outcomes: [{ index: 1, filename: 'Fwd', filed: false, reason: 'embedded_message' }],
     })
-    // The import's list still names the mail by its date and sender.
     expect(result.skipped).toEqual([{ mail: LEAF, file: 'Fwd', reason: 'embedded_message' }])
   })
 
@@ -284,7 +274,7 @@ describe('fileMail', () => {
     expect(vi.mocked(uploadDocument).mock.calls[0][1].folderId).toBe('folder_earlier')
   })
 
-  it('numbers a file whose name another folder of the project already has, and reuses it in its own folder', async () => {
+  it('files a name another folder of the project has under that very name, and reuses it in its own folder', async () => {
     const two: ArchiveMail = {
       ...mail,
       attachments: [
@@ -298,10 +288,23 @@ describe('fileMail', () => {
     })
 
     await fileMail(await context(), two)
-    expect(uploadedNames()).toEqual([`${LEAF} – Plan (2).pdf`, `${LEAF} – Schnitt.pdf`])
+    expect(uploadedNames()).toEqual([`${LEAF} – Plan.pdf`, `${LEAF} – Schnitt.pdf`])
   })
 
-  it('probes a name across every collection of the project, so a restricted folder’s document is numbered past, not superseded', async () => {
+  it('numbers the second of two attachments whose names differ only in case, as the folder holds one of them', async () => {
+    const twins: ArchiveMail = {
+      ...mail,
+      attachments: [
+        { index: 0, filename: 'Plan.pdf', content_type: 'application/pdf', size: 3, inline: false, embedded_message: false },
+        { index: 1, filename: 'PLAN.pdf', content_type: 'application/pdf', size: 3, inline: false, embedded_message: false },
+      ],
+    }
+
+    await fileMail(await context(), twins)
+    expect(uploadedNames()).toEqual([`${LEAF} – Plan.pdf`, `${LEAF} – PLAN (2).pdf`])
+  })
+
+  it('probes the mail’s own folder only: a document of that name in a restricted folder elsewhere is another document', async () => {
     const two: ArchiveMail = {
       ...mail,
       attachments: [
@@ -310,9 +313,7 @@ describe('fileMail', () => {
       ],
     }
     projectHolds({
-      // Filed in a folder with its own access list, which keeps its own collection (ADR-0087).
       [`${LEAF} – Plan.pdf`]: [{ collection: 'collection_p1_restricted', folderId: 'folder_vertraulich' }],
-      // The same name in two collections: no folder of this mail holds it alone.
       [`${LEAF} – Schnitt.pdf`]: [
         { collection: 'collection_p1', folderId: 'folder_other' },
         { collection: 'collection_p1_restricted', folderId: 'folder_mail' },
@@ -320,8 +321,8 @@ describe('fileMail', () => {
     })
 
     await fileMail(await context(), two)
-    expect(uploadedNames()).toEqual([`${LEAF} – Plan (2).pdf`, `${LEAF} – Schnitt (2).pdf`])
-    expect(findProjectCollectionsHoldingFilename).toHaveBeenCalledWith('org_1', 'p1', `${LEAF} – Plan.pdf`)
+    expect(uploadedNames()).toEqual([`${LEAF} – Plan.pdf`, `${LEAF} – Schnitt.pdf`])
+    expect(findLiveDocumentByFilename).toHaveBeenCalledWith('org_1', { folderId: 'folder_mail' }, `${LEAF} – Plan.pdf`)
   })
 
   it('files a retry into a restricted mail folder under the same name, its own collection holding it', async () => {
@@ -370,6 +371,20 @@ describe('fileMail', () => {
     vi.mocked(assertUploadTypeAllowed).mockReset()
   })
 
+  it('skips an attachment the mail holds empty as empty, without reading it or failing the mail', async () => {
+    const empty: ArchiveMail = {
+      ...mail,
+      attachments: [{ index: 0, filename: 'Plan.pdf', content_type: 'application/pdf', size: 0, inline: false, embedded_message: false }],
+    }
+
+    const result = await fileMail(await context(), empty)
+
+    expect(readArchiveAttachment).not.toHaveBeenCalled()
+    expect(uploadDocument).not.toHaveBeenCalled()
+    expect(result.skipped).toEqual([{ mail: LEAF, file: 'Plan.pdf', reason: 'empty' }])
+    expect(entryOutcomes()).toContainEqual({ index: 0, filename: 'Plan.pdf', filed: false, reason: 'empty' })
+  })
+
   it('skips an attachment over the organization’s file limit, before or during the upload, without failing the mail', async () => {
     vi.mocked(assertFileSizeAllowed).mockRejectedValueOnce(new FileTooLargeError({ fileSize: 3, maxSizeBytes: 1 }))
     const before = await fileMail(await context(), mail)
@@ -393,7 +408,6 @@ describe('fileMail', () => {
     await fileMail(await context(), twins)
     expect(uploadedNames()).toEqual([`${LEAF} – scan.pdf`, `${LEAF} – scan (2).pdf`])
 
-    // A retry of the mail, both already in its folder, arrives at the same two names.
     vi.mocked(uploadDocument).mockClear()
     const inEarlier = [{ collection: 'collection_p1', folderId: 'folder_earlier' }]
     projectHolds({ [`${LEAF} – scan.pdf`]: inEarlier, [`${LEAF} – scan (2).pdf`]: inEarlier })
@@ -421,11 +435,8 @@ describe('fileMail', () => {
       skipped: [{ mail: LEAF, file: 'Vertrag.pdf', reason: 'screened' }],
     })
     expect(uploadedNames()).toEqual([`${LEAF} – Vertrag.pdf`, `${LEAF} – Plan.pdf`])
-    // The stop travels with the mail: nothing is counted until the mail is
-    // done, so a retried mail does not count it twice.
     expect(result.nameStops).toEqual([[{ term: 'Vertrag', segment: `${LEAF} – Vertrag.pdf`, kind: 'file' }]])
     expect(recordJobUploadExclusions).not.toHaveBeenCalled()
-    // The Verlauf's section counts it and never names it (`not_filed`, `screened`).
     expect(entryOutcomes()[0]).toEqual({ index: 0, filename: 'Vertrag.pdf', filed: false, reason: 'screened' })
   })
 
@@ -469,26 +480,20 @@ describe('fileMail', () => {
     const held = { id: 'doc_held', folderId: 'folder_earlier', authoredBy: 'user', screeningOutcome: null, contentHash: 'h1', screenedHash: null }
 
     async function retry(existing: Record<string, unknown>) {
-      // The project-wide probe finds the one holder, the mail's own folder's collection.
-      vi.mocked(findProjectCollectionsHoldingFilename).mockImplementation(async (_org, _project, name) =>
-        name === PLAN ? ['proj_p1'] : [],
-      )
-      vi.mocked(findLiveDocumentByFilename).mockImplementation(async (_org, _collection, name) =>
+      vi.mocked(findLiveDocumentByFilename).mockImplementation(async (_org, _place, name) =>
         name === PLAN ? (existing as never) : null,
       )
-      // What `assertMayReplaceHeld` answers a re-upload onto a quarantined file.
       vi.mocked(uploadDocument).mockImplementation(async (_session, input) => {
         if (input.file.name === PLAN && existing.status === 'quarantined') {
           throw new ConflictError('waiting in quarantine', { reason: 'quarantined' })
         }
-        return { documentId: 'd', jobId: null, status: 'uploaded', filename: input.file.name } as never
+        return { documentId: 'd', status: 'uploaded', filename: input.file.name } as never
       })
       vi.mocked(resolveShelfFolderPath).mockResolvedValue(`E-Mail-Import/Büro/${LEAF}`)
       return fileMail(await context({ inflightPosition: 7, inflightFolderId: 'folder_earlier' }), mail)
     }
 
     afterEach(() => {
-      vi.mocked(findProjectCollectionsHoldingFilename).mockImplementation(async () => [])
       vi.mocked(findLiveDocumentByFilename).mockReset()
       vi.mocked(uploadDocument).mockReset()
       vi.mocked(resolveShelfFolderPath).mockReset()
@@ -499,7 +504,6 @@ describe('fileMail', () => {
 
       expect(uploadedNames()).toEqual([])
       expect(result).toMatchObject({ filesFiled: 1, filesSkipped: 1, skipped: [{ file: 'Fwd', reason: 'embedded_message' }] })
-      // The entry names the document the first run filed (the note used to list it).
       expect(entryOutcomes()[0]).toEqual({
         index: 0,
         filename: 'Plan.pdf',
@@ -531,6 +535,52 @@ describe('fileMail', () => {
     expect(markInflight).toHaveBeenCalledWith('org_1', 'imp_1', 7, 'folder_mail')
     expect(uploadDocument).not.toHaveBeenCalled()
     expect(appendArchiveEntry).not.toHaveBeenCalled()
+  })
+
+  it('goes on after the files an earlier slice settled, reading none of them again', async () => {
+    vi.mocked(resolveShelfFolderPath).mockResolvedValue(`E-Mail-Import/Büro/${LEAF}`)
+    const plan = { content_type: 'application/pdf', size: 3, inline: false, embedded_message: false }
+    const many: ArchiveMail = {
+      ...mail,
+      attachments: [
+        { index: 0, filename: 'defekt.pdf', ...plan },
+        { index: 1, filename: 'scan.pdf', ...plan },
+        { index: 2, filename: 'scan.pdf', ...plan },
+      ],
+    }
+    vi.mocked(readArchiveAttachment).mockRejectedValueOnce(new AttachmentUnreadableError())
+    vi.mocked(uploadDocument).mockImplementationOnce(async () => {
+      vi.spyOn(Date, 'now').mockReturnValue(Number.MAX_SAFE_INTEGER)
+      return { documentId: 'doc_first', status: 'uploaded', filename: 'x' }
+    })
+    const first = await context({}, Date.now() + 120_000)
+    await expect(fileMail(first, many)).rejects.toBeInstanceOf(SliceBudgetSpentError)
+    vi.mocked(Date.now).mockRestore()
+    expect(uploadedNames()).toEqual([`${LEAF} – scan.pdf`])
+
+    vi.mocked(readArchiveAttachment).mockClear()
+    vi.mocked(uploadDocument).mockClear().mockResolvedValueOnce({ documentId: 'doc_second', status: 'uploaded', filename: 'x' })
+    const next = await context({ inflightPosition: 7, inflightFolderId: 'folder_mail' }, undefined, batch(), first.inFlight)
+    const result = await fileMail(next, many)
+
+    expect(vi.mocked(readArchiveAttachment).mock.calls.map(([, , index]) => index)).toEqual([2])
+    expect(uploadedNames()).toEqual([`${LEAF} – scan (2).pdf`])
+    expect(result).toMatchObject({ filesFiled: 2, filesSkipped: 1, skipped: [{ file: 'defekt.pdf', reason: 'unreadable' }] })
+    expect(entryOutcomes()).toMatchObject([
+      { index: 0, filed: false },
+      { index: 1, filed: true, documentId: 'doc_first', documentName: `${LEAF} – scan.pdf` },
+      { index: 2, filed: true, documentId: 'doc_second' },
+    ])
+    vi.mocked(resolveShelfFolderPath).mockReset()
+  })
+
+  it('files every attachment again when the folder of the earlier slice is gone', async () => {
+    vi.mocked(resolveShelfFolderPath).mockResolvedValueOnce(null)
+    const settled = { index: 0, filed: true as const, filename: 'x', documentId: 'doc_first', folderId: 'folder_earlier' }
+    const inFlight = { position: 7, folderId: 'folder_earlier', attachments: [settled] }
+
+    await fileMail(await context({ inflightPosition: 7, inflightFolderId: 'folder_earlier' }, undefined, batch(), inFlight), mail)
+    expect(uploadedNames()).toEqual([`${LEAF} – Plan.pdf`])
   })
 
   it('files nothing into a folder when the import moved on under the slice', async () => {
@@ -577,7 +627,7 @@ describe('fileMail, upload batch', () => {
   })
 
   it('does not count a file whose bytes were already there', async () => {
-    vi.mocked(uploadDocument).mockResolvedValueOnce({ documentId: 'd', jobId: null, status: 'uploaded', filename: 'x', unchanged: true })
+    vi.mocked(uploadDocument).mockResolvedValueOnce({ documentId: 'd', status: 'uploaded', filename: 'x', unchanged: true })
     const filing = await context()
     await fileMail(filing, mail)
 

@@ -33,8 +33,6 @@ function binding(overrides: Partial<DocumentRoleBinding> = {}): DocumentRoleBind
     documentId: 'doc-1',
     role: 'site_plan',
     scopeInstanceId: null,
-    confidence: 'declared',
-    source: 'user',
     createdBy: 'user-1',
     createdAt: new Date('2026-01-01T00:00:00Z'),
     filename: 'Lageplan.pdf',
@@ -67,16 +65,15 @@ describe('loadDocumentRolesPromptSection', () => {
     expect(listProjectDocumentRoles).toHaveBeenCalledWith('proj-1', { unfiledOnly: true, documents: { kind: 'screened-only' } })
   })
 
-  it('drops the whole block when folder access cannot be decided', async () => {
+  it('fails when folder access cannot be decided, and asks for no document', async () => {
     vi.mocked(getRestrictedFolderIds).mockRejectedValue(new Error('db down'))
     vi.mocked(listProjectDocumentRoles).mockResolvedValue([binding({ filename: 'Honorarnote.pdf' })])
 
-    expect(await loadDocumentRolesPromptSection('proj-1', 'org-1')).toBe('')
+    await expect(loadDocumentRolesPromptSection('proj-1', 'org-1')).rejects.toThrow('db down')
     expect(listProjectDocumentRoles).not.toHaveBeenCalled()
   })
 })
 
-/** A stored profile with the given facts, each confirmed. */
 function profileWith(facts: Record<string, string | number | boolean>): ProjectProfile {
   const meta = { confidence: 'confirmed' as const, source: 'onboarding' as const, updatedAt: '2026-01-01T00:00:00.000Z' }
   return {
@@ -87,10 +84,6 @@ function profileWith(facts: Record<string, string | number | boolean>): ProjectP
   }
 }
 
-/**
- * `development_plan` is recommended for the project (B2 = ja); `bestandsplan` and
- * `foto_bestand` are recommended for building bldg1 (C2 = bestand), named Hoftrakt.
- */
 const RECOMMENDING_PROFILE = profileWith({
   development_plan: true,
   'construction_status@bldg1': 'existing',

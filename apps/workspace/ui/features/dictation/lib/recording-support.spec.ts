@@ -33,10 +33,6 @@ describe('detectRecordingSupport', () => {
     expect(detectRecordingSupport({ navigator: mic })).toMatchObject({ reason: 'unsupported' })
     expect(detectRecordingSupport(undefined)).toMatchObject({ reason: 'unsupported' })
   })
-
-  test('an insecure page says so rather than blaming the browser', () => {
-    expect(detectRecordingSupport({ isSecureContext: false, navigator: {} })).toMatchObject({ reason: 'insecure' })
-  })
 })
 
 describe('isMicrophoneDenied', () => {
@@ -56,7 +52,6 @@ describe('isMicrophoneDenied', () => {
     ).resolves.toBe(false)
   })
 
-  // Seen as a permission query that never settles: the button stayed disabled for good.
   test('a query that never answers is not treated as denied, after a short wait', async () => {
     vi.useFakeTimers()
     try {

@@ -1,0 +1,19 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    When you compare two versions of a drawing set with many pages, the comparison now counts every page and shows up
+    to 200 of them, starting with those that still need you. Until now it stopped after 48 pages, older versions could
+    show no changes at all, and points you set on a later page had no effect.
+  - >
+    Open notes on a drawing now move on to its new version even when the comparison of the two breaks off or the file
+    of the older version is missing.
+  - >
+    A link to a change in a drawing now opens that change.
+  - >
+    The history of a document with more than 500 versions now shows the newest ones. Until now it showed only the
+    oldest.
+  - >
+    A text from the office library keeps its licence, and with it the limit on how much of it may be quoted, when the
+    licence cannot be read for a moment.

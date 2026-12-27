@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-09-01
 improvements:
   - >
     Comparison and data tables in chat answers now use normal text size

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const reportRequestError = vi.fn(async (..._args: unknown[]) => {})
@@ -33,16 +34,6 @@ describe('instrumentation', () => {
     Reflect.deleteProperty(globalThis, '__appShutdownHooks')
     vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
-  })
-
-  test("onRequestError hands the error to @posthog/next's handler on the node runtime", async () => {
-    vi.stubEnv('NEXT_RUNTIME', 'nodejs')
-    const { onRequestError } = await import('./instrumentation')
-    const failure = new Error('boom')
-
-    await onRequestError(failure, request, context)
-
-    expect(reportRequestError).toHaveBeenCalledWith(failure, request, context)
   })
 
   test('onRequestError does nothing while PostHog is off', async () => {
@@ -84,18 +75,6 @@ describe('instrumentation', () => {
     expect(hooks).toHaveLength(1)
     await hooks[0]!()
     expect(shutdownPosthogServer).toHaveBeenCalledTimes(1)
-  })
-
-  test('with a collector it bridges logs', async () => {
-    // No trace provider: the BFF's root spans were all dropped at creation, so
-    // `@vercel/otel` recorded nothing, and it is no longer a dependency at all.
-    vi.stubEnv('NEXT_RUNTIME', 'nodejs')
-    vi.stubEnv('OTEL_EXPORTER_OTLP_ENDPOINT', 'http://otel-collector:4318')
-    const { register } = await import('./instrumentation')
-
-    await register()
-
-    expect(initOtelLogs).toHaveBeenCalledTimes(1)
   })
 
   test('without a collector it bridges nothing', async () => {

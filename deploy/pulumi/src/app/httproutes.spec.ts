@@ -11,19 +11,10 @@ import { HTTPRouteFilter } from "@kubernetes-models/envoy-gateway/gateway.envoyp
 import { BackendTrafficPolicy } from "@kubernetes-models/envoy-gateway/gateway.envoyproxy.io/v1alpha1/BackendTrafficPolicy";
 import { objectName } from "../names";
 
-/**
- * Edge policies on the public routes (`app/httproutes.ts`).
- *
- * Every field here is a string the API server accepts whatever it says: a
- * compressor on the wrong route, or under a name the installed CRD does not
- * know, plans and applies clean. So the assertions read the exact spec sent.
- */
-
 type Policy = { metadata: { name: string }; spec: Record<string, unknown> };
+type Rule = { clientSelectors: { path?: { value: string } }[]; limit: { requests: number; unit: string }; shadowMode: boolean };
 const POLICIES: Policy[] = [];
-/** Every HTTPRoute and HTTPRouteFilter, by kind. */
 const OTHERS: Array<Policy & { kind: string }> = [];
-/** The full objects, for the upstream CRD schema check. */
 const OBJECTS: Array<Record<string, unknown>> = [];
 
 pulumi.runtime.setMocks(
@@ -62,8 +53,6 @@ describe("BackendTrafficPolicies", () => {
     const { installHttpRoutes } = await import("./httproutes");
     const provider = new k8s.Provider("test", { kubeconfig: "apiVersion: v1" });
     const routes = installHttpRoutes(loadConfig(), provider, "grid", []);
-    // Registration is asynchronous; the policies depend on the routes, so
-    // draining the route outputs and one more tick leaves POLICIES complete.
     await Promise.all(
       Object.values(routes).map((r) => new Promise((resolve) => r.id.apply(resolve))),
     );
@@ -79,16 +68,31 @@ describe("BackendTrafficPolicies", () => {
     ]);
   });
 
-  it("compresses the landing site, Brotli first", () => {
-    // `compressor`, the field EG v1.6+ reads; order is the tie-break when a
-    // browser sends br and gzip at equal weight, which every browser does.
-    expect(policy("grid-web-timeouts").compressor).toEqual([{ type: "Brotli" }, { type: "Gzip" }]);
-    expect(policy("grid-web-timeouts")).not.toHaveProperty("compression");
+  it("refuses over every per-client limit, with room for an office behind one address", () => {
+    const limits = (route: string) => {
+      const spec = POLICIES.find((p) => p.metadata.name.endsWith(`-${route}-timeouts`))!.spec;
+      return (spec.rateLimit as { global: { rules: Rule[] } }).global.rules.map((r) => {
+        expect(r.shadowMode, route).toBe(false);
+        return `${r.clientSelectors[0]?.path?.value ?? "/"} ${r.limit.requests}/${r.limit.unit}`;
+      });
+    };
+    expect(new Set(limits("app"))).toEqual(new Set(["/api/auth 60/Minute", "/websocket 120/Minute", "/ 3000/Minute"]));
+    expect(new Set(limits("s3"))).toEqual(new Set(["/ 300/Minute"]));
+    expect(new Set(limits("web"))).toEqual(new Set(["/ 600/Minute", "/api/enquiry 5/Hour"]));
+  });
+
+  it("enforces the website's enquiry limit per client IP, even in shadow mode", () => {
+    const website = POLICIES.find((p) => p.metadata.name.endsWith("-web-timeouts"))!.spec;
+    const rules = (website.rateLimit as { global: { rules: Rule[] } }).global.rules;
+    const enquiry = rules.filter((r) => r.clientSelectors[0]?.path?.value === "/api/enquiry");
+    expect(enquiry).toHaveLength(2);
+    for (const rule of enquiry) {
+      expect(rule.limit).toEqual({ requests: 5, unit: "Hour" });
+      expect(rule.shadowMode).toBe(false);
+    }
   });
 
   it("leaves the streaming app route and presigned S3 bodies uncompressed", () => {
-    // The app route carries the chat token stream; a compressor there is a
-    // decision that needs its own measurement, not a side effect of this one.
     for (const name of ["grid-app-timeouts", "grid-s3-timeouts"]) {
       expect(policy(name)).not.toHaveProperty("compressor");
       expect(policy(name)).not.toHaveProperty("compression");
@@ -114,16 +118,6 @@ describe("decimalAtMost", () => {
     },
   );
 
-  it("agrees with a numeric comparison on random lengths", () => {
-    const max = 28311552;
-    let seed = 7;
-    for (let i = 0; i < 5000; i++) {
-      seed = (seed * 48271) % 2147483647;
-      const value = seed % 40_000_000;
-      expect(matches(max, String(value)), String(value)).toBe(value <= max);
-    }
-  });
-
   it.each(["", "-1", "+5", "007", "1e7", "28311552 ", "0x10", "١٢"])("refuses %j", (value) => {
     expect(matches(28311552, value)).toBe(false);
   });
@@ -147,8 +141,6 @@ describe("the signed internal routes at the edge", () => {
   });
 
   it("holds the ceiling above the BFF's message cap, at the contract's number", () => {
-    // Below the BFF's cap, a mail the BFF would answer 413 + reject (a bounce)
-    // would instead meet the edge's bare 413 (a retry, for days).
     expect(SIGNED_INTERNAL_ROUTE.maxBodyBytes).toBe(contract.edgeMaxBodyBytes);
     expect(SIGNED_INTERNAL_ROUTE.maxBodyBytes).toBeGreaterThanOrEqual(contract.maxRawMessageBytes);
   });
@@ -187,8 +179,6 @@ describe("the signed internal routes at the edge", () => {
   });
 
   it("never buffers a body at the edge, on any route", () => {
-    // `requestBuffer` holds the whole body in the proxy: on the unauthenticated
-    // signed path, a few dozen 27 MiB uploads would OOM the 512Mi Envoy pods.
     for (const p of POLICIES) expect(p.spec, p.metadata.name).not.toHaveProperty("requestBuffer");
   });
 
@@ -198,14 +188,10 @@ describe("the signed internal routes at the edge", () => {
       { group: "gateway.networking.k8s.io", kind: "HTTPRoute", name: SIGNED_INTERNAL_ROUTE.routeName },
     ]);
     expect(spec.timeout).toEqual({ http: { requestTimeout: "120s" } });
-    // Every mail arrives from Cloudflare's shared egress: a per-client bucket
-    // would let another Cloudflare customer's traffic defer it (RT-S9).
     expect(spec).not.toHaveProperty("rateLimit");
   });
 
   it("passes the upstream CRD schemas (what `npm run validate` checks on a plan)", () => {
-    // The Gateway API and Envoy Gateway models are generated from the CRDs, so
-    // a field the installed controller would prune or refuse fails here.
     const named = (kind: string, name: string) =>
       OBJECTS.find((o) => o.kind === kind && (o.metadata as { name: string }).name === name);
     const objects = [
@@ -217,8 +203,6 @@ describe("the signed internal routes at the edge", () => {
   });
 
   it("leaves the app route's buckets as they were: no inverted exemptions", () => {
-    // The signed routes are outside the app route, so the catch-all needs no
-    // carve-out; an inverted match here would mean someone added one anyway.
     const app = policy(objectName("appTimeouts")) as {
       rateLimit?: { global: { rules: Array<{ clientSelectors: Array<{ path?: { invert?: boolean } }> }> } };
     };

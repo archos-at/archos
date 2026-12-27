@@ -1,0 +1,69 @@
+{
+  "about": "The signed release every build of the Archicad connection makes (apps/archicad-addon/tools/release.py), read by the workspace (apps/workspace/bff/cad/release.ts), the connector (apps/cad-connector) and the machine's updater. `release.json` is the envelope; its payload is the manifest's UTF-8 JSON bytes, and the signature is ECDSA P-256 over SHA-256 of exactly those bytes in IEEE P1363 form (r||s, 64 bytes). Every `file` is a bare name in the folder of release.json. `keys` are the pinned public keys by keyId: a key is rotated by adding one, and nothing else is ever trusted.",
+  "schema": 1,
+  "keys": {
+    "cad-release-1": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEvwTlfWWC9sjtE0zihUsY3iY3sO61\nfyNB1Nu0PYhhDu3JJTpOe0Oxkub8FwBNripTRnJg6H1I+uq4tuVYc/R5Zw==\n-----END PUBLIC KEY-----\n"
+  },
+  "kinds": [
+    "installer",
+    "connector"
+  ],
+  "systems": [
+    "windows",
+    "macos"
+  ],
+  "accepted": "A verifier accepts a manifest only if its keyId is pinned, the signature verifies over the raw payload bytes, schema is 1, version is dotted numbers, and every artifact it uses has the sha256 and byte count the manifest names once downloaded. Nothing moves a computer to a version not later than the one it runs.",
+  "connectorArchive": {
+    "about": "A zip archive. Every entry keeps its Unix mode in the upper half of its external attributes; an entry whose mode is a symbolic link holds the link's target and points inside the archive.",
+    "windows": "cad-connector/ at its root, the frozen connector folder",
+    "macos": "arm64/cad-connector/ and x86_64/cad-connector/ at its root: the computer unpacks only its own processor's"
+  },
+  "example": {
+    "about": "Signed with a key made for this example and thrown away: both suites verify it with `example.keys`, which no verifier trusts otherwise.",
+    "keys": {
+      "cad-release-example": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEybYaI+pelKFs7PShjzxqh6+Q5Y+7\nyIyIk8LgHJ55+bmV67j1oId1X6mw0pZKfkp1UsodPstTpq/4YTf6NJethQ==\n-----END PUBLIC KEY-----\n"
+    },
+    "envelope": {
+      "keyId": "cad-release-example",
+      "payload": "ewogICJzY2hlbWEiOiAxLAogICJ2ZXJzaW9uIjogIjAuMS4wLjE0OCIsCiAgImNvbW1pdCI6ICI4YWZkM2Y0YTY2YzBjN2YxZTJkM2I0YTU5Njg3Nzg2OTVhNGIzYzJkIiwKICAicHVibGlzaGVkQXQiOiAiMjAyNi0xMi0yNFQyMjowMDowMFoiLAogICJhZGRvblBpcGUiOiAxLAogICJhcnRpZmFjdHMiOiBbCiAgICB7CiAgICAgICJraW5kIjogImluc3RhbGxlciIsCiAgICAgICJzeXN0ZW0iOiAid2luZG93cyIsCiAgICAgICJmaWxlIjogIldvcmtzcGFjZS1pbi1BcmNoaWNhZC0wLjEuMC4xNDguZXhlIiwKICAgICAgInNoYTI1NiI6ICIzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmM2YzZjNmIiwKICAgICAgImJ5dGVzIjogMTg3NjU0MzIxCiAgICB9LAogICAgewogICAgICAia2luZCI6ICJjb25uZWN0b3IiLAogICAgICAic3lzdGVtIjogIndpbmRvd3MiLAogICAgICAiZmlsZSI6ICJjYWQtY29ubmVjdG9yLXdpbmRvd3MtMC4xLjAuMTQ4LnppcCIsCiAgICAgICJzaGEyNTYiOiAiYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMSIsCiAgICAgICJieXRlcyI6IDYxMjM0NTY3CiAgICB9LAogICAgewogICAgICAia2luZCI6ICJpbnN0YWxsZXIiLAogICAgICAic3lzdGVtIjogIm1hY29zIiwKICAgICAgImZpbGUiOiAiV29ya3NwYWNlLWluLUFyY2hpY2FkLTAuMS4wLjE0OC5wa2ciLAogICAgICAic2hhMjU2IjogIjVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWM1YzVjNWMiLAogICAgICAiYnl0ZXMiOiAyMTIzNDU2NzgKICAgIH0sCiAgICB7CiAgICAgICJraW5kIjogImNvbm5lY3RvciIsCiAgICAgICJzeXN0ZW0iOiAibWFjb3MiLAogICAgICAiZmlsZSI6ICJjYWQtY29ubmVjdG9yLW1hY29zLTAuMS4wLjE0OC56aXAiLAogICAgICAic2hhMjU2IjogImU3ZTdlN2U3ZTdlN2U3ZTdlN2U3ZTdlN2U3ZTdlN2U3ZTdlN2U3ZTdlN2U3ZTdlN2U3ZTdlN2U3ZTdlN2U3ZTciLAogICAgICAiYnl0ZXMiOiA5ODc2NTQzMgogICAgfQogIF0KfQ==",
+      "signature": "SM0e5NphdquM7FvWJV50guvxBR7/qSWV6hb3ZVmPAOpb3sFMP7lJSv6gSUDtRrPiymrP9xImk7+W7K4hBKkEdg=="
+    },
+    "manifest": {
+      "schema": 1,
+      "version": "0.1.0.148",
+      "commit": "8afd3f4a66c0c7f1e2d3b4a5968778695a4b3c2d",
+      "publishedAt": "2026-12-24T22:00:00Z",
+      "addonPipe": 1,
+      "artifacts": [
+        {
+          "kind": "installer",
+          "system": "windows",
+          "file": "Workspace-in-Archicad-0.1.0.148.exe",
+          "sha256": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+          "bytes": 187654321
+        },
+        {
+          "kind": "connector",
+          "system": "windows",
+          "file": "cad-connector-windows-0.1.0.148.zip",
+          "sha256": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "bytes": 61234567
+        },
+        {
+          "kind": "installer",
+          "system": "macos",
+          "file": "Workspace-in-Archicad-0.1.0.148.pkg",
+          "sha256": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+          "bytes": 212345678
+        },
+        {
+          "kind": "connector",
+          "system": "macos",
+          "file": "cad-connector-macos-0.1.0.148.zip",
+          "sha256": "e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7",
+          "bytes": 98765432
+        }
+      ]
+    }
+  }
+}

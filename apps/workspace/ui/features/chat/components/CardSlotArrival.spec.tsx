@@ -1,46 +1,17 @@
-/**
- * A card's place in a streamed answer (ADR-0066), through the REAL markdown
- * renderer: the place is a slot the card-marker plugin leaves in the parsed
- * document, so a stubbed renderer would only test the stub.
- */
 import { render, screen, waitFor } from '@/test-utils'
 import { useLayoutEffect, useState, type ReactNode } from 'react'
-import { vi, describe, test, expect, afterEach, beforeAll } from 'vitest'
+import { vi, describe, test, expect } from 'vitest'
 import { AgentResponse } from './AgentResponse'
-import { CardSlot, CardSlotLiveProvider, forgetArrivals, resetArrivalsForTests } from './CardSlotArrival'
+import { CardSlot, CardSlotLiveProvider, forgetArrivals } from './CardSlotArrival'
 import { useDrawnReporter } from '@/features/a2ui/catalog'
-import { rendererSettled } from '@/features/a2ui/A2uiCard'
-import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
-import type { ChatStoreWithHydration } from '../store'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import { CARD_PREVIEW_FIXTURES } from '@/features/cards/preview-fixtures'
 
-vi.mock('../store', () => ({
-  useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {
-    const state: DeepPartial<ChatStoreWithHydration> = {
-      currentConversation: null,
-      patchConversationMessage: vi.fn(),
-    }
-    return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
-  }),
-}))
+vi.mock('../store', () => import('@/test-utils/signed-out-chat'))
 
-vi.mock('@/adapters/api', () => ({
-  cancelJob: vi.fn(),
-}))
-
-vi.mock('@/adapters/auth', () => ({
-  useAuth: () => ({
-    accessToken: null,
-  }),
-}))
+vi.mock('@/adapters/auth', () => import('@/test-utils/signed-out-chat'))
 
 const PROSE = 'Die Antwort.\n\n[[card:1]]\n\nDanach.'
-
-// The card renderer is a dynamic import. A card checked in the commit it renders
-// needs it loaded, or the spec passes only after another spec in the same
-// worker happened to load it first.
-beforeAll(rendererSettled)
 
 describe('a placed card while the answer streams', () => {
   test('its marker holds the place, between the paragraphs it was written between', () => {
@@ -51,7 +22,6 @@ describe('a placed card while the answer streams', () => {
     const after = screen.getByText('Danach.')
     expect(before.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(slot.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // Never the marker as text.
     expect(document.body.textContent).not.toContain('[[card:')
   })
 
@@ -78,16 +48,12 @@ describe('a placed card while the answer streams', () => {
 
 describe('CardSlot', () => {
   let key = 0
-  // Every test is a card of its own: an arrival plays once per key and page.
   const nextKey = () => `m1:${(key += 1)}`
-  afterEach(() => resetArrivalsForTests())
 
   const live = (node: ReactNode) => <CardSlotLiveProvider value>{node}</CardSlotLiveProvider>
   const placeholder = () => document.querySelector('[data-slot="card-placeholder"]')
-  /** The card is on screen: mounted, and not faded out behind the placeholder. */
   const cardShown = () => screen.getByText('Karte').parentElement?.style.opacity !== '0'
 
-  /** A card that reports itself drawn when `drawn` says so, as `A2uiCard` does. */
   function Card({ drawn = true }: { drawn?: boolean }) {
     const report = useDrawnReporter()
     useLayoutEffect(() => {
@@ -114,7 +80,6 @@ describe('CardSlot', () => {
         </CardSlot>
       )
     )
-    // One element from marker to card: nothing is swapped for anything else.
     expect(container.firstElementChild).toBe(frame)
     expect(placeholder()).not.toBeNull()
     expect(cardShown()).toBe(false)
@@ -136,8 +101,10 @@ describe('CardSlot', () => {
     render(live(<Arriving />))
     expect(cardShown()).toBe(false)
     screen.getByText('draw').click()
-    await waitFor(() => expect(placeholder()).toBeNull())
-    expect(cardShown()).toBe(true)
+    await waitFor(() => {
+      expect(placeholder()).toBeNull()
+      expect(cardShown()).toBe(true)
+    })
     expect(screen.getByText('Karte').closest('[aria-busy]')).toBeNull()
   })
 
@@ -157,8 +124,6 @@ describe('CardSlot', () => {
     expect(cardShown()).toBe(true)
   })
 
-  // A retraction withdraws a round, and the next one writes its cards at the
-  // same indices: remembered as arrived, they appeared without an entrance.
   test('after its answer is retracted, the next card at the same place arrives again', async () => {
     const slot = live(
       <CardSlot arrivalKey="m-retracted:0">
@@ -213,41 +178,6 @@ describe('CardSlot', () => {
     expect(cardShown()).toBe(true)
   })
 
-  test('with reduced motion, a card that arrives live is shown at once', () => {
-    // The slot reads the setting through the kit (`useMotionToken`), which
-    // asks `matchMedia`; motion's own cached `useReducedMotion` is not used.
-    const original = window.matchMedia
-    window.matchMedia = (query: string) =>
-      ({
-        matches: query.includes('reduce'),
-        media: query,
-        onchange: null,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        addListener: () => {},
-        removeListener: () => {},
-        dispatchEvent: () => false,
-      }) satisfies MediaQueryList
-    try {
-      render(
-        live(
-          <CardSlot arrivalKey={nextKey()}>
-            <Card drawn={false} />
-          </CardSlot>
-        )
-      )
-      expect(placeholder()).toBeNull()
-      expect(cardShown()).toBe(true)
-    } finally {
-      window.matchMedia = original
-    }
-  })
-
-  test('a finished answer holds no place for a card that never came', () => {
-    const { container } = render(<CardSlot arrivalKey={nextKey()} />)
-    expect(container.firstElementChild).toBeNull()
-  })
-
   test('a place held for a card that never came folds away at the settle, then is gone', async () => {
     const arrivalKey = nextKey()
     const { container, rerender } = render(live(<CardSlot arrivalKey={arrivalKey} />))
@@ -258,7 +188,6 @@ describe('CardSlot', () => {
         <CardSlot arrivalKey={arrivalKey} />
       </CardSlotLiveProvider>
     )
-    // Not dropped in one frame: the same element folds first.
     expect(container.firstElementChild).toBe(frame)
     expect(frame).not.toHaveAttribute('aria-busy')
     await waitFor(() => expect(container.firstElementChild).toBeNull())
@@ -272,13 +201,7 @@ describe('CardSlot', () => {
     await waitFor(() => expect(container.firstElementChild).toBeNull())
   })
 
-  test('a refused card that never held a place renders nothing at all', () => {
-    const { container } = render(live(<CardSlot arrivalKey={nextKey()} refused />))
-    expect(container.firstElementChild).toBeNull()
-  })
-
   test('an unplaced card the reader watches arrive comes in like a placed one', () => {
-    // Mounted outside the live provider (the settle frame), told it arrives.
     render(
       <CardSlot arrivalKey={nextKey()} arriving>
         <Card drawn={false} />

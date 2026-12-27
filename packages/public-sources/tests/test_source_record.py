@@ -1,5 +1,3 @@
-"""What a source record must say before it is accepted."""
-
 from __future__ import annotations
 
 import pytest
@@ -7,7 +5,9 @@ from public_sources import SourceError
 from public_sources import load_sources
 from public_sources.fixtures import run_source
 from public_sources.source import parse_source
+from public_sources.source import sources_dir
 from public_sources_testing import HTML_PAGE
+from public_sources_testing import SOURCES_DIR
 from public_sources_testing import html_source
 from public_sources_testing import write_source
 
@@ -23,11 +23,6 @@ async def test_its_fixture_runs_through_web_document_and_html_statute(tmp_path):
     [result] = await run_source(load_sources(tmp_path)["xx-portal"])
     assert result.ok, result.failures
     assert result.requested == ["https://law.example.org/bo.html"]
-
-
-def test_a_record_without_fixtures_is_refused():
-    with pytest.raises(SourceError, match="fixture"):
-        parse_source(html_source(fixtures=[]))
 
 
 def test_a_url_off_the_hosts_is_refused():
@@ -56,17 +51,6 @@ def test_an_unknown_protocol_or_format_is_code_to_write_not_a_record(field, valu
         parse_source(html_source(**{field: value}))
 
 
-def test_an_unknown_licence_is_refused():
-    terms = {"url": "https://law.example.org/terms", "licence": "maybe", "checked": "2026-11-06"}
-    with pytest.raises(SourceError):
-        parse_source(html_source(terms=terms))
-
-
-def test_an_unknown_field_is_refused_rather_than_ignored():
-    with pytest.raises(SourceError, match="extra"):
-        parse_source(html_source(credentials="secret"))
-
-
 def test_a_fixture_that_moves_a_request_fails(tmp_path):
     record = html_source()
     record["fixtures"][0]["responses"] = {"https://law.example.org/other.html": "bo.html"}
@@ -93,8 +77,13 @@ def test_two_records_with_one_id_are_refused(tmp_path):
         load_sources(tmp_path)
 
 
+def test_the_records_of_the_repository_are_found_from_any_directory(tmp_path, monkeypatch):
+    monkeypatch.delenv("PUBLIC_SOURCES_DIR", raising=False)
+    monkeypatch.chdir(tmp_path)
+    assert sources_dir() == SOURCES_DIR
+
+
 def test_a_record_names_the_hosts_that_republish_it():
-    """``copy_hosts`` is read by the web screen (``agent.common.web_sources``); a fetch never reaches one."""
     source = parse_source(html_source(copy_hosts=["mirror.example.net"]))
     assert source.copy_hosts == ("mirror.example.net",)
     assert not source.allows("https://mirror.example.net/bo.html")

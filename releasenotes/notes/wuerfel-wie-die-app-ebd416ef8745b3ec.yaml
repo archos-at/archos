@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-15
+fixes:
+  - >
+    The view cube in 3D labels its faces in the app's own lettering and darkens
+    under the pointer the way every other button does.

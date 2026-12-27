@@ -1,8 +1,7 @@
-"""The validated input the ifc_measure tool takes, and the checks that refuse a call before it reaches the engine."""
-
 from typing import Any
 
 from pydantic import BaseModel
+from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import field_validator
 from pydantic import model_validator
@@ -27,19 +26,18 @@ from agent.tools.bim.measure_vocab import _record_misses
 
 
 class IfcMeasureInput(BaseModel):
-    """The arguments of one ``ifc_measure`` call, as the model sees them."""
+    model_config = ConfigDict(
+        json_schema_extra={"description": "The arguments of one ``ifc_measure`` call, as the model sees them."}
+    )
 
     operation: _literal(OPERATIONS) = Field(
-        description=(
-            "WHICH question to ask. The only required argument — every other field is scoped by this "
-            "one. On a model you have not looked at yet, 'briefing'."
-        )
+        description="Which question to ask; every other field is scoped by it. 'briefing' first on a new model."
     )
     global_id: str | list[str] = Field(
         default="",
         description=(
-            "The element's IFC GlobalId, from 'find_elements', 'element' or an ifc_query result in THIS "
-            "turn; an invented id is refused. Usually ONE id. "
+            "The element's IFC GlobalId, from 'find_elements', 'element' or a bim-model-query result in this "
+            "turn; an invented id is refused. Usually one id. "
             "A list (or one comma-separated string) where the question is about a set: 'measure' over "
             f"an already-known selection (at most {MAX_BATCH}, each element keeping its own answer, "
             "tolerance and refusal), 'view' to mark several at once, 'fire' with kind='compartmentArea' "
@@ -51,10 +49,10 @@ class IfcMeasureInput(BaseModel):
     other_global_id: str | list[str] = Field(
         default="",
         description=(
-            "The SECOND element, and it means a different thing per operation. 'distance' and "
+            "The second element, and it means a different thing per operation. 'distance' and "
             "'clearance': the element to measure against. 'overhang': the element whose outer face is "
-            "the REFERENCE plane, while global_id is the projecting one (get it from "
-            "relations/hostedIn on the window). 'light_incidence': the elements EXCLUDED from the test "
+            "the reference plane, while global_id is the projecting one (get it from "
+            "relations/hostedIn on the window). 'light_incidence': the elements excluded from the test "
             "— a list, or several ids separated by commas. Unused by every other operation."
         ),
     )
@@ -67,7 +65,7 @@ class IfcMeasureInput(BaseModel):
     measure: _literal(MEASURES) | None = Field(
         default=None,
         description=(
-            f"'measure' (one element) and 'survey' (a whole selection) — WHICH quantity:\n{_enum_lines(MEASURES)}"
+            f"'measure' (one element) and 'survey' (a whole selection) — which quantity:\n{_enum_lines(MEASURES)}"
         ),
     )
     mode: _literal(DISTANCE_MODES, VIEW_MODES) | None = Field(
@@ -76,7 +74,7 @@ class IfcMeasureInput(BaseModel):
             "Two vocabularies on one field, scoped by operation.\n"
             "  'distance' (default 'min'):\n"
             f"{_enum_lines(DISTANCE_MODES, indent='    ')}\n"
-            "  NONE of those four is a clear dimension: use operation='clearance' for the smallest "
+            "  none of those four is a clear dimension: use operation='clearance' for the smallest "
             "surface-to-surface gap.\n"
             "  'view' (default 'highlight'):\n"
             f"{_enum_lines(VIEW_MODES, indent='    ')}\n"
@@ -86,32 +84,31 @@ class IfcMeasureInput(BaseModel):
     ifc_type: str = Field(
         default="",
         description=(
-            "'find_elements', 'survey' and 'draw' — the IFC CLASS, e.g. IfcSpace, IfcWindow, IfcDoor. "
+            "'find_elements', 'survey' and 'draw' — the IFC class, e.g. IfcSpace, IfcWindow, IfcDoor. "
             "The spatial role goes in 'kind' instead."
         ),
     )
     name_contains: str = Field(
         default="",
         description=(
-            "'find_elements' and 'survey' — a substring of the element's name. Take it from the "
-            "briefing or from an earlier result; an invented fragment matches nothing."
+            "'find_elements' and 'survey' — a substring of the element's name, from the briefing or an earlier result."
         ),
     )
     storey: str = Field(
         default="",
         description=(
-            "'find_elements', 'survey', 'draw' and 'view' — the storey name EXACTLY as the briefing spells it."
+            "'find_elements', 'survey', 'draw' and 'view' — the storey name exactly as the briefing spells it."
         ),
     )
     kind: _literal(KINDS, FIRE_ASPECTS, ENVELOPE_ASPECTS, PROFILE_KINDS) | None = Field(
         default=None,
         description=(
             "Three vocabularies on one field, scoped by operation.\n"
-            "  'find_elements' and 'survey' — the spatial ROLE, not the IFC type (a room is 'space'): "
+            "  'find_elements' and 'survey' — the spatial role, not the IFC type (a room is 'space'): "
             f"{', '.join(KINDS)}.\n"
-            "  'fire' — which OIB 2 (Brandschutz) geometry, default 'escape_level':\n"
+            "  'fire' — which OIB 2 (fire safety) geometry, default 'escape_level':\n"
             f"{_enum_lines(FIRE_ASPECTS, indent='    ')}\n"
-            "  'envelope' — which OIB 6 (Wärmeschutz) geometry of the WHOLE building, default "
+            "  'envelope' — which OIB 6 (thermal protection) geometry of the whole building, default "
             "'thermalEnvelope':\n"
             f"{_enum_lines(ENVELOPE_ASPECTS, indent='    ')}\n"
             "  'element_profile' — 'expensive' to include escape route, reachability, turning circle "
@@ -121,7 +118,7 @@ class IfcMeasureInput(BaseModel):
     )
     room_kind: _literal(ROOM_KINDS) | None = Field(
         default=None,
-        description=("'room_inventory' only — which SUSPECTED use to group the rooms by."),
+        description=("'room_inventory' only — which suspected use to group the rooms by."),
     )
     model_name: str = Field(
         default="",
@@ -134,16 +131,13 @@ class IfcMeasureInput(BaseModel):
         default=0,
         description=("How many rows: 'find_elements' up to 500, 'survey' up to 50. 0 leaves the server's default."),
     )
-    # `None`, not `0.0`: „not given" must stay distinguishable from „zero
-    # degrees". The bounds are the tool's own, so the schema refuses what the
-    # engine would.
     angle_deg: float | None = Field(
         default=None,
         gt=0.0,
         lt=90.0,
         description=(
-            "'light_incidence' only — the Lichteinfallswinkel in degrees, strictly between 0 and 90. "
-            "It is a fact about the BESTIMMUNG, not the model (OIB 3: 45, with swivel_deg 30), so the "
+            "'light_incidence' only — the light-incidence angle in degrees, strictly between 0 and 90. "
+            "It is a fact about the provision, not the model (OIB 3: 45, with swivel_deg 30), so the "
             "tool refuses without it rather than defaulting."
         ),
     )
@@ -152,14 +146,14 @@ class IfcMeasureInput(BaseModel):
         ge=0.0,
         lt=90.0,
         description=(
-            "'light_incidence' only — the lateral Verschwenkung in degrees, from 0 to under 90. From "
-            "the Bestimmung as well (OIB 3: 30)."
+            "'light_incidence' only — the lateral swivel in degrees, from 0 to under 90. From "
+            "the provision as well (OIB 3: 30)."
         ),
     )
     when: str = Field(
         default="",
         description=(
-            "'sun_position' only — an ISO 8601 instant WITH a time zone, e.g. "
+            "'sun_position' only — an ISO 8601 instant with a time zone, e.g. "
             "'2026-06-21T12:00:00+02:00' or '2026-06-21T10:00:00Z'. A timestamp without a zone is "
             "refused rather than read as UTC."
         ),
@@ -168,15 +162,6 @@ class IfcMeasureInput(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _fold_case(cls, data: Any) -> Any:
-        """Case-fold what the tool has always case-folded, and keep the ledger.
-
-        A ``Literal`` is case-sensitive; ``kind='Compactness'`` has always been
-        answered, so the canonical spelling is substituted before the enum
-        runs. Whatever is still unknown afterwards is left for the ``Literal``
-        to refuse — after :func:`record_gap` has written down what was wanted,
-        because the refusal never reaches the tool body and the backlog would
-        otherwise go quiet exactly as refusals got cheaper.
-        """
         if not isinstance(data, dict):
             return data
         data = dict(data)
@@ -196,29 +181,11 @@ class IfcMeasureInput(BaseModel):
     @field_validator("global_id", "other_global_id", mode="after")
     @classmethod
     def _ids_on_one_line(cls, value: str | list[str]) -> str:
-        """A real array where the wire can carry one, a comma string underneath.
-
-        The engine's `highlight`, `only` and `exclude` have always been arrays,
-        and this field was narrower than they were: a caller who had a list had
-        to know to join it. `list[str]` is expressible in the wire schema — it
-        is an ordinary `type: array` and needs no `anyOf` gymnastics — so it is
-        offered, and the comma-separated string every existing caller and the
-        whole description already use is normalised onto it rather than
-        deprecated. Both reach the call builders as the one shape they parse.
-        """
         parts = value if isinstance(value, list) else str(value).split(",")
         return ",".join(str(part).strip() for part in parts if str(part).strip())
 
     @model_validator(mode="after")
     def _a_batch_fits_in_one_call(self) -> IfcMeasureInput:
-        """The engine's own ceiling, applied before the model is downloaded.
-
-        `measure` over more than :data:`MAX_BATCH` ids is refused by the engine
-        — but only after the file has been resolved, fetched and tessellated,
-        which is seconds and one of five turns spent to be told to count. Every
-        other operation that takes a list has no such ceiling, so none is
-        invented for them here.
-        """
         if self.operation == "measure":
             count = len([part for part in str(self.global_id).split(",") if part])
             if count > MAX_BATCH:

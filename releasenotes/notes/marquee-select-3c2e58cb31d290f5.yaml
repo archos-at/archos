@@ -1,0 +1,4 @@
+# area: bim
+# date: 2026-12-15
+features:
+  - Command-drag or Ctrl-drag in the model viewer draws a box and adds every component wholly inside it to the selection.

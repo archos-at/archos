@@ -1,12 +1,5 @@
-/**
- * The backend's archive reader, as the filing job calls it (ADR-0085).
- *
- * The backend reads; it decides nothing. What comes back is parsed here, at the
- * boundary, because the job trusts it for folder names, filenames and the
- * position it saves as its cursor.
- */
-
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { z } from 'zod'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { internalServiceHeaders } from '@/lib/internal-auth'
@@ -24,7 +17,6 @@ const attachmentSchema = z.object({
 })
 
 const messageSchema = z.discriminatedUnion('kind', [
-  // A damaged item of a readable archive; `detail` says what libpff refused.
   z.object({
     kind: z.literal('unreadable'),
     position: z.number().int().nonnegative(),
@@ -46,18 +38,10 @@ const messageSchema = z.discriminatedUnion('kind', [
     sender: addressSchema.nullable(),
     to: z.array(addressSchema),
     cc: z.array(addressSchema),
-    /** Sent items only: received mail never shows its Bcc. Never rendered, never indexed. */
     bcc: z.array(addressSchema).default([]),
     sent_at: z.string().nullable(),
     received_at: z.string().nullable(),
     message_id: z.string().nullable(),
-    /**
-     * The thread properties (D4, D12), each as the archive stores it: In-Reply-To
-     * and References as header text (`parseInReplyTo`, `parseReferences`), and the
-     * Outlook conversation index base64, as an inbound `Thread-Index` header
-     * carries it (`threadIndexGuid`). `./archive.ts` in `lib/mail-thread` matches
-     * the mail to its E-Mail-Verlauf with them.
-     */
     in_reply_to: z.string().nullable().default(null),
     references: z.string().nullable().default(null),
     conversation_index: z.string().nullable().default(null),
@@ -78,12 +62,12 @@ export type ArchiveAttachment = z.infer<typeof attachmentSchema>
 export type ArchivePage = z.infer<typeof pageSchema>
 
 export interface ArchiveRef {
-  key: string
-  url: string
+  organizationId: string
+  parts: string[]
+  partSize: number
   size: number
 }
 
-/** The file is not an archive the backend can read. Retrying will not change that. */
 export class UnreadableArchiveError extends Error {
   constructor(detail: string) {
     super(`The archive could not be read: ${detail}`)
@@ -91,7 +75,13 @@ export class UnreadableArchiveError extends Error {
   }
 }
 
-/** One attachment is damaged. The mail is still filed without it. */
+export class ArchiveMissingError extends Error {
+  constructor() {
+    super('A part of the archive is missing from storage')
+    this.name = 'ArchiveMissingError'
+  }
+}
+
 export class AttachmentUnreadableError extends Error {
   constructor() {
     super('The attachment could not be read from the archive')
@@ -99,7 +89,6 @@ export class AttachmentUnreadableError extends Error {
   }
 }
 
-/** The backend refused one attachment as too large. The mail is still filed without it. */
 export class AttachmentTooLargeError extends Error {
   constructor() {
     super('The attachment is too large to import')
@@ -108,17 +97,21 @@ export class AttachmentTooLargeError extends Error {
 }
 
 export async function readArchivePage(archive: ArchiveRef, start: number, limit: number): Promise<ArchivePage> {
-  const response = await post('/v1/mail-archive/messages', { archive, start, limit })
+  const response = await post('/v1/mail-archive/messages', { archive: onWire(archive), start, limit })
   return pageSchema.parse(await response.json())
 }
 
 export async function readArchiveAttachment(archive: ArchiveRef, position: number, index: number): Promise<Uint8Array> {
-  const response = await post('/v1/mail-archive/attachment', { archive, position, index })
+  const response = await post('/v1/mail-archive/attachment', { archive: onWire(archive), position, index })
   return new Uint8Array(await response.arrayBuffer())
 }
 
+function onWire(archive: ArchiveRef) {
+  return { organization_id: archive.organizationId, parts: archive.parts, part_size: archive.partSize, size: archive.size }
+}
+
 async function post(path: string, body: unknown): Promise<Response> {
-  const response = await fetch(`${getBackendUrl()}${path}`, {
+  const response = await agentHostFetch(`${getBackendUrl()}${path}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -130,10 +123,9 @@ async function post(path: string, body: unknown): Promise<Response> {
   if (response.ok) return response
   const detail = await response.text().catch(() => '')
   if (response.status === 422) throw new UnreadableArchiveError(detailOf(detail))
+  if (response.status === 410) throw new ArchiveMissingError()
   if (response.status === 413) throw new AttachmentTooLargeError()
   if (response.status === 409) throw new AttachmentUnreadableError()
-  // Anything else (a 502 from the store, a 503 while the backend restarts) is
-  // worth another attempt: the job's own retry takes it.
   throw new Error(`the archive reader answered ${response.status} on ${path}: ${detailOf(detail)}`)
 }
 

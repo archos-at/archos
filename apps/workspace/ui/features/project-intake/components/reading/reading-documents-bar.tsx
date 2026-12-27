@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { useRef } from 'react'
-import { FolderUp, RefreshCw, Upload } from 'lucide-react'
+import { FolderUp, Info, RefreshCw, Upload } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import {
@@ -11,39 +11,28 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Progress } from '@/components/ui/progress'
-import { useCoarsePointer } from '@/features/documents/hooks/use-coarse-pointer'
+import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
 import { ProjectUppyUpload } from '@/features/documents/components/project-uppy-upload'
 import { useTranslations } from '@/i18n'
 import { intakeReadingStepCopy } from '@/i18n/namespaces/intake-reading-step'
 import { usePressed } from '../../hooks/use-pressed'
+import { ProgressCount } from '../progress-count'
 import type { ReadingDocuments } from './reading-milestones'
 
-/** What the person may do about the documents from here; absent, the link is not drawn. */
 export interface DocumentTools {
-  /** Read what is not read yet (new documents, or the rest a reading left). */
   reread?: { busy: boolean; onReread: () => void | Promise<void> }
 }
 
-/** Adding documents to the project, through its own upload. */
 export interface AddDocumentsProps {
-  projectId: string
   uploading: boolean
   onFiles: (files: File[]) => void
 }
 
-/**
- * „Dokumente hinzufügen": a quiet link with the project's own upload behind
- * it, files or a whole folder. The upload control is drawn hidden; the link's
- * menu opens its pickers, so there is one upload and no second button.
- */
 export function AddDocuments({
-  projectId,
   uploading,
   onFiles,
   className,
 }: AddDocumentsProps & {
-  /** The link's look where it sits (the footer's aside); a quiet inline link by default. */
   className?: string
 }): JSX.Element {
   const t = useTranslations(intakeReadingStepCopy)
@@ -54,10 +43,10 @@ export function AddDocuments({
     <>
       <span className="hidden">
         <ProjectUppyUpload
-          projectId={projectId}
           onUpload={onFiles}
           isUploading={uploading}
           allowFolders
+          projectFolder
           pickFilesRef={pickFiles}
           pickFolderRef={pickFolder}
         />
@@ -98,41 +87,32 @@ export function AddDocuments({
   )
 }
 
-/**
- * The documents under the heading: a determinate bar, „9 von 23 gelesen",
- * and, once the reading is over, one quiet line under it with what is left
- * unread and the way to read it now.
- */
 export function ReadingDocumentsBar({
   documents,
+  filedUnread,
   showUnread,
   tools,
 }: {
   documents: ReadingDocuments
-  /**
-   * Say what is left unread. Not while a reading runs (it is reading it), and
-   * not after a failed one, whose unread count still holds what it opened.
-   */
+  filedUnread: number
   showUnread: boolean
   tools: DocumentTools
 }): JSX.Element {
   const t = useTranslations(intakeReadingStepCopy)
   const [rereading, reread] = usePressed()
   const { read, total, unread } = documents
-  const share = total === null ? (read > 0 ? 100 : 0) : total > 0 ? Math.round((read / total) * 100) : 0
-  const label = total === null ? t('documents.read', { count: read }) : t('documents.of', { read, total })
+  const readable = total ?? read + unread
   return (
     <div data-testid="reading-documents">
-      <div className="flex items-center gap-3.5">
-        <Progress
-          value={share}
-          className="bg-border h-1.5 flex-1"
-          aria-label={total === null ? label : t('documents.aria', { read, total })}
-        />
-        <span className="text-muted-foreground shrink-0 text-[13px] tabular-nums">{label}</span>
-      </div>
+      <ProgressCount
+        eyebrow={t('documents.eyebrow')}
+        done={read}
+        total={total}
+        of={total === null ? undefined : t('documents.total', { total })}
+        label={total === null ? t('documents.read', { count: read }) : t('documents.aria', { read, total })}
+      />
       {showUnread && unread > 0 && (
-        <p className="text-muted-foreground mt-1.5 text-[13px]" data-testid="reading-unread">
+        <p className="text-muted-foreground mt-3 text-[13px]" data-testid="reading-unread">
           {t('documents.unread', { count: unread })}
           {tools.reread && (
             <>
@@ -152,6 +132,12 @@ export function ReadingDocumentsBar({
               </BusyButton>
             </>
           )}
+        </p>
+      )}
+      {filedUnread > 0 && (
+        <p className="text-muted-foreground mt-3 flex gap-2.5 text-pretty text-[13px] leading-snug" data-testid="reading-filed-unread">
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {t('documents.filedUnread', { filed: readable + filedUnread, readable, count: filedUnread })}
         </p>
       )}
     </div>

@@ -1,25 +1,11 @@
 'use client'
 
-/**
- * Step 1's „Projekt" card: what the create dialog took, to check at a glance.
- * Name, the address with the Gemeinde and Bundesland the geocoder named, the
- * status with its Zeitraum, and the short description. „Bearbeiten" opens the
- * address and the description in a sheet, so the card stays a card.
- *
- * Each value is edited where it lives. The address and the description are
- * profile facts, so „Ändern" writes them as the person's answers through the
- * review's decisions (`onDecide`, `patchProjectProfile`), the same door the
- * Rückfragen use; a hit chosen from the address search brings its Bundesland
- * and Land along. Name, status and period belong to the project and its
- * lifecycle (ADR-0098), so they link to the overview, where renaming, closing
- * and the Beginn already are.
- */
-
 import { useMemo, useState, type FormEvent, type JSX } from 'react'
 import Link from 'next/link'
 import { Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 import { AddressField, type AddressValue } from '@/components/projects/address-field'
+import { SiteMark, SiteNotes } from '@/components/projects/site-check'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
@@ -33,7 +19,11 @@ import { MAX_INTAKE_DESCRIPTION_LENGTH, type IntakeDecision, type IntakeView } f
 import type { ProjectBasics } from '@/lib/projects/participants-client'
 import { createSameAddressClient, type SameAddressClient } from '@/lib/projects/same-address-client'
 import type { ProjectRecordView } from '@/lib/projects/project-record-types'
+import { createSiteResolutionClient, type SiteResolutionClient } from '@/lib/site-resolution/client'
 import { ADDRESS_KEY, FEDERAL_STATE_KEY, COUNTRY_KEY, DESCRIPTION_KEY, dialogFacts } from './dialog-facts'
+import { ProcedureRows } from './procedure-rows'
+import { saveFacts, type SaveOutcome } from './save-facts'
+import { useRegisterSite } from './use-register-site'
 import { FactRow, StepCard } from './step-card'
 
 export interface DialogFactsSectionProps {
@@ -44,9 +34,11 @@ export interface DialogFactsSectionProps {
   canDecide: boolean
   busy: boolean
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
+  onRecordChanged?: () => void
+  onRefresh?: () => Promise<void>
+  siteClient?: SiteResolutionClient
 }
 
-/** The decisions an edit makes: only what changed, a chosen hit with its Bundesland and Land. Pure. */
 export function factDecisions(
   before: { address: string | null; description: string | null },
   after: { address: AddressValue; description: string }
@@ -68,7 +60,6 @@ export function factDecisions(
   return decisions
 }
 
-/** The address search's same-address notice, without this project itself. */
 function sameAddressExcept(projectId: string): SameAddressClient {
   const real = createSameAddressClient()
   return {
@@ -79,12 +70,27 @@ function sameAddressExcept(projectId: string): SameAddressClient {
   }
 }
 
-export function DialogFactsSection({ view, projectId, project, peopleRecord, canDecide, busy, onDecide }: DialogFactsSectionProps): JSX.Element {
+export function DialogFactsSection({
+  view,
+  projectId,
+  project,
+  peopleRecord,
+  canDecide,
+  busy,
+  onDecide,
+  onRecordChanged = () => undefined,
+  onRefresh = async () => undefined,
+  siteClient: givenSiteClient,
+}: DialogFactsSectionProps): JSX.Element {
   const t = useTranslations(intakeProjectStepCopy)
   const facts = dialogFacts(view)
+  const [siteClient] = useState(() => givenSiteClient ?? createSiteResolutionClient())
+  const registerSite = useRegisterSite(
+    siteClient,
+    facts.address && facts.registerAddressId ? { label: facts.address, addressId: facts.registerAddressId, referenceDate: facts.registerDate } : null
+  )
   const [editing, setEditing] = useState(false)
   const status = useStatusText(view, project, peopleRecord)
-  // Wien is its own Bundesland: „Wien · Wien“ says nothing twice.
   const place = [...new Set([facts.municipality, facts.federalState].filter(Boolean))].join(' · ')
 
   return (
@@ -108,7 +114,23 @@ export function DialogFactsSection({ view, projectId, project, peopleRecord, can
           {project?.name ?? '–'}
         </FactRow>
         <FactRow label={t('facts.address')} data-testid="project-step-address">
-          {facts.address ?? <span className="text-muted-foreground">{t('facts.addressMissing')}</span>}
+          {facts.address ? (
+            <span className="inline-flex items-center gap-1.5">
+              {facts.address}
+              {facts.addressCheck && (
+                <SiteMark
+                  check={facts.addressCheck}
+                  site={registerSite}
+                  referenceDate={facts.registerDate}
+                  place={place}
+                  descriptionId={`${projectId}-address-check`}
+                  testId="project-step-address-check"
+                />
+              )}
+            </span>
+          ) : (
+            <span className="text-muted-foreground">{t('facts.addressMissing')}</span>
+          )}
           {place && (
             <span className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-1.5 text-xs" data-testid="project-step-place">
               {place}
@@ -119,10 +141,21 @@ export function DialogFactsSection({ view, projectId, project, peopleRecord, can
               )}
             </span>
           )}
+          {facts.addressCheck && <SiteNotes check={facts.addressCheck} site={registerSite} referenceDate={facts.registerDate} />}
         </FactRow>
         <FactRow label={t('facts.status')} data-testid="project-step-status">
           {status}
         </FactRow>
+        <ProcedureRows
+          view={view}
+          projectId={projectId}
+          project={project}
+          peopleRecord={peopleRecord}
+          canDecide={canDecide}
+          busy={busy}
+          onDecide={onDecide}
+          onRecordChanged={onRecordChanged}
+        />
         <FactRow label={t('facts.description')} data-testid="project-step-description">
           {facts.description ?? <span className="text-muted-foreground">{t('facts.descriptionMissing')}</span>}
         </FactRow>
@@ -141,6 +174,8 @@ export function DialogFactsSection({ view, projectId, project, peopleRecord, can
               description={facts.description}
               busy={busy}
               onDecide={onDecide}
+              onRefresh={onRefresh}
+              siteClient={siteClient}
               onDone={() => setEditing(false)}
             />
           )}
@@ -156,7 +191,6 @@ export function DialogFactsSection({ view, projectId, project, peopleRecord, can
   )
 }
 
-/** „Aktiv · seit März 2026", „Fertiggestellt, wird nach der Prüfung abgeschlossen · März 2024 – Juni 2026". */
 function useStatusText(view: IntakeView, project: ProjectBasics | null, peopleRecord: ProjectRecordView | null): string {
   const t = useTranslations(intakeProjectStepCopy)
   const { span } = useProjectRecordFormat()
@@ -173,6 +207,8 @@ function FactsForm({
   description,
   busy,
   onDecide,
+  onRefresh,
+  siteClient,
   onDone,
 }: {
   projectId: string
@@ -180,11 +216,13 @@ function FactsForm({
   description: string | null
   busy: boolean
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
+  onRefresh: () => Promise<void>
+  siteClient: SiteResolutionClient
   onDone: () => void
 }): JSX.Element {
   const t = useTranslations(intakeProjectStepCopy)
   const sameAddress = useMemo(() => sameAddressExcept(projectId), [projectId])
-  const [addressValue, setAddressValue] = useState<AddressValue>({ text: address ?? '', place: null })
+  const [addressValue, setAddressValue] = useState<AddressValue>({ text: address ?? '', place: null, site: null })
   const [text, setText] = useState(description ?? '')
   const [saving, setSaving] = useState(false)
 
@@ -192,18 +230,29 @@ function FactsForm({
     event.preventDefault()
     if (saving || busy) return
     const decisions = factDecisions({ address, description }, { address: addressValue, description: text })
-    if (decisions.length === 0) return onDone()
+    const emptied = (address && !addressValue.text.trim()) || (description && !text.trim())
+    const sayKept = () => emptied && toast.info(t('facts.emptiedKept'))
+    if (decisions.length === 0 && !addressValue.site) {
+      sayKept()
+      return onDone()
+    }
     setSaving(true)
-    const ok = await onDecide(decisions)
-    setSaving(false)
-    if (!ok) return void toast.error(t('facts.saveFailed'))
+    let outcome: SaveOutcome = 'failed'
+    try {
+      outcome = await saveFacts({ projectId, before: { address }, address: addressValue, decisions, siteClient, onDecide, onRefresh })
+    } finally {
+      setSaving(false)
+    }
+    if (outcome === 'failed') return void toast.error(t('facts.saveFailed'))
+    if (outcome === 'partial') return void toast.error(t('facts.addressOnlySaved'))
     toast.success(t('facts.saved'))
+    sayKept()
     onDone()
   }
 
   return (
     <form className="space-y-4" onSubmit={(event) => void submit(event)} aria-label={t('facts.label')} data-testid="project-step-facts-form">
-      <AddressField value={addressValue} onChange={setAddressValue} disabled={saving} sameAddressClient={sameAddress} />
+      <AddressField value={addressValue} onChange={setAddressValue} disabled={saving} sameAddressClient={sameAddress} siteClient={siteClient} />
       <Field>
         <FieldLabel htmlFor="project-step-description-input">{t('facts.descriptionLabel')}</FieldLabel>
         <Textarea

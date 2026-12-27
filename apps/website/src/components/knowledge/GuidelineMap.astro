@@ -1,0 +1,282 @@
+---
+import copy from '../../i18n/figures/guideline-map';
+import { STATE_SLUGS, statePath, type StateSlug } from '../../i18n/knowledge-paths';
+import { localePath, type Locale } from '../../i18n/paths';
+import { format } from '../../i18n/ui';
+import { GUIDELINES_AS_OF, GUIDELINES_OVERVIEW, PARTS, STATE_GUIDELINES, editionsIn, guidelinesOf, latestChange } from '../../lib/guideline-editions';
+import { MAP_FRAME, borderPathData, hatchPattern, labelOf, outlinePathData, statePathData, type Point } from '../../lib/region-map';
+
+interface Props {
+  locale: Locale;
+  /** The state the map marks; without it every state is a link and the table of editions stands beside it */
+  focus?: StateSlug;
+  label: string;
+}
+
+const { locale, focus, label } = Astro.props;
+const c = copy[locale];
+const date = (iso: string, options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat(locale === 'de' ? 'de-AT' : 'en-GB', { ...options, timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
+const longDay = (iso: string) => date(iso, { day: 'numeric', month: 'long', year: 'numeric' });
+const day = (iso: string) => date(iso, locale === 'de' ? { day: '2-digit', month: '2-digit', year: 'numeric' } : { dateStyle: 'medium' });
+const nameOf = (slug: StateSlug) => guidelinesOf(slug).name[locale];
+
+const shown = focus ? (['guidelines1to5'] as const) : PARTS;
+const editions = [...new Set(shown.flatMap(editionsIn))];
+const latest = Object.fromEntries(PARTS.map((part) => [part, latestChange(part)])) as Record<(typeof PARTS)[number], ReturnType<typeof latestChange>>;
+const listed = (slugs: StateSlug[]) => slugs.map(nameOf).join(` ${c.and} `);
+
+const order = [...STATE_SLUGS].sort((a, b) => Number(labelOf(a).callout) - Number(labelOf(b).callout));
+const leaderEnd = ({ at, anchor }: { at: Point; anchor: Point }): string => {
+  const [dx, dy] = [anchor[0] - at[0], anchor[1] - at[1]];
+  const room = Math.abs(dy) > Math.abs(dx) ? 90 : 130;
+  const gap = Math.min(room / Math.hypot(dx, dy), 0.8);
+  return `M${anchor.join(' ')}L${Math.round(at[0] + dx * gap)} ${Math.round(at[1] + dy * gap)}`;
+};
+const viewBox = `${MAP_FRAME.x} ${MAP_FRAME.y} ${MAP_FRAME.width} ${MAP_FRAME.height}`;
+---
+
+<div class:list={['ui-container', 'gm-room', focus && 'gm-focused']}>
+  <div class="gm" data-reveal="draw">
+    {!focus && (
+      <fieldset class="gm-switch">
+        <legend class="gm-hidden">{c.question}</legend>
+        {PARTS.map((part, i) => (
+          <label>
+            <input class="gm-hidden" type="radio" name="gm-part" value={part} checked={i === 0} />
+            <span>{c.parts[part]}</span>
+          </label>
+        ))}
+      </fieldset>
+    )}
+
+    <svg class="gm-map" viewBox={viewBox} role="group" aria-label={label}>
+      <defs set:html={editions.map((edition) => hatchPattern(`gm-hatch-${edition}`, edition, 1, { line: 'gm-hatch', dot: 'gm-dot' })).join('') + (focus ? hatchPattern('gm-hatch-marked', guidelinesOf(focus).guidelines1to5.edition, 1, { line: 'gm-hatch-marked', dot: 'gm-dot-marked' }) : '')} />
+
+      <g class="gm-lines">
+        {!focus && PARTS.map((part) => (
+          <g data-part={part}>
+            {STATE_SLUGS.map((slug) => (
+              <path class="gm-sheet" fill-rule="evenodd" fill={`url(#gm-hatch-${guidelinesOf(slug)[part].edition})`} d={statePathData(slug)} />
+            ))}
+          </g>
+        ))}
+        {focus && <path class="gm-sheet" fill-rule="evenodd" fill="url(#gm-hatch-marked)" d={statePathData(focus)} />}
+        <path class="gm-border" d={borderPathData('state')} />
+        <path class="gm-nation" d={borderPathData('national')} />
+        {!focus && PARTS.map((part) => (
+          <g data-part={part}>
+            {latest[part].states.map((slug) => <path class="gm-marked" d={outlinePathData(slug)} />)}
+          </g>
+        ))}
+        {focus && <path class="gm-marked gm-marked-focus" d={outlinePathData(focus)} />}
+      </g>
+
+      <g class="gm-names">
+        {order.map((slug) => {
+          const spot = labelOf(slug);
+          const [, y] = spot.at;
+          const state = guidelinesOf(slug);
+          const names = (dy: string) => [
+            <text class="gm-name gm-long" x={spot.at[0]} y={y} dy={dy}>{state.name[locale]}</text>,
+            <text class="gm-name gm-short" x={spot.at[0]} y={y} dy={dy}>{c.short[slug]}</text>,
+          ];
+          const callout = spot.callout && [
+            <path class="gm-leader" d={leaderEnd(spot)} />,
+            <circle class="gm-pin" cx={spot.anchor[0]} cy={spot.anchor[1]} r="9" />,
+          ];
+          if (slug === focus) return <g class="gm-here">{callout}{names('0.32em')}</g>;
+          return (
+            <a class="gm-state" href={statePath(locale, slug)}>
+              <title>{format(c.areaLabel, { state: state.name[locale], first: String(state.guidelines1to5.edition), sixth: String(state.guideline6.edition) })}</title>
+              <path class="gm-area" fill-rule="evenodd" d={statePathData(slug)} />
+              {callout}
+              {spot.callout && <circle class="gm-target" cx={spot.at[0]} cy={spot.at[1]} />}
+              {focus ? names('0.32em') : names('-0.3em')}
+              {!focus && PARTS.map((part) => (
+                <text class:list={['gm-figure', latest[part].states.includes(slug) && 'gm-latest']} data-part={part} x={spot.at[0]} y={y} dy="0.82em">{state[part].edition}</text>
+              ))}
+            </a>
+          );
+        })}
+      </g>
+    </svg>
+
+    {!focus && (
+      <div class="gm-legend">
+        {PARTS.map((part) => (
+          <div data-part={part}>
+            <ul>
+              {editionsIn(part).map((edition) => (
+                <li>
+                  <svg class="gm-swatch" viewBox="0 0 96 60" aria-hidden="true">
+                    <rect x="1" y="1" width="94" height="58" fill={`url(#gm-hatch-${edition})`} />
+                    <rect class="gm-swatch-edge" x="1" y="1" width="94" height="58" />
+                  </svg>
+                  {format(c.edition, { year: String(edition) })}
+                </li>
+              ))}
+            </ul>
+            <p class="gm-latest-note">{format(c.latest, { states: listed(latest[part].states), date: longDay(latest[part].since) })}</p>
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+
+  {focus && (
+    <p class="gm-all"><a class="ui-link" href={`${localePath('buildingLaw', locale)}#oib`}>{c.allStates}</a></p>
+  )}
+
+  {!focus && (
+    <div class="gm-list">
+      <table class="gm-table">
+        <caption class="gm-hidden">{c.caption}</caption>
+        <thead role="rowgroup">
+          <tr role="row">
+            {Object.values(c.columns).map((column) => <th role="columnheader" scope="col">{column}</th>)}
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {STATE_GUIDELINES.map((state) => (
+            <tr role="row">
+              <th role="rowheader" scope="row"><a class="ui-link" href={statePath(locale, state.slug)}>{state.name[locale]}</a></th>
+              {PARTS.map((part) => (
+                <td role="cell" data-label={c.columns[part]}>
+                  <span class="gm-year">{state[part].edition}</span>
+                  <span class:list={['gm-since', latest[part].states.includes(state.slug) && 'gm-latest']}>{format(c.since, { date: day(state[part].since) })}</span>
+                  <a class="gm-gazette" href={state[part].gazetteUrl} rel="noopener">{state[part].gazette}</a>
+                </td>
+              ))}
+              <td role="cell" class="gm-ordinance"><a class="ui-link" href={state.ordinance.url} rel="noopener" lang="de">{state.ordinance.title}</a></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p class="gm-asof">
+        {format(c.asOf, { date: longDay(GUIDELINES_AS_OF) })}{' '}
+        <a class="ui-link" href={GUIDELINES_OVERVIEW} rel="noopener">{c.overview}</a>
+      </p>
+    </div>
+  )}
+</div>
+
+<style>
+  .gm { container-type: inline-size; }
+  .gm-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .gm-switch { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-8); margin: 0 0 var(--space-6); padding: 0; border: 0; }
+  .gm-switch label { position: relative; padding-block: var(--space-2); cursor: pointer; font: var(--text-heading-3); color: var(--line-strong); transition: color var(--duration-quick) var(--ease-settle); }
+  .gm-switch label:has(:checked) { color: var(--ink); }
+  .gm-switch span { display: inline-block; padding-block: var(--space-2); background: linear-gradient(currentColor 0 0) 0 100% / 0 var(--stroke-strong) no-repeat; }
+  .gm-switch :checked + span { background-size: 100% var(--stroke-strong); }
+  .gm-switch :focus-visible + span { box-shadow: var(--focus-ring); }
+
+  .gm-map { display: block; width: 100%; height: auto; overflow: visible; }
+  .gm-map :global(.gm-hatch) { fill: none; stroke: var(--line-strong); stroke-width: 1.6; }
+  .gm-map :global(.gm-hatch-marked) { fill: none; stroke: var(--markup); stroke-width: 2; }
+  .gm-map :global(.gm-dot) { fill: var(--line-strong); }
+  .gm-map :global(.gm-dot-marked) { fill: var(--markup); }
+  .gm-sheet { stroke: none; }
+  .gm-border, .gm-nation, .gm-marked, .gm-leader, .gm-area { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .gm-border { stroke: var(--ink); stroke-width: 1; }
+  .gm-nation { stroke: var(--ink); stroke-width: 2.5; }
+  .gm-marked { stroke: var(--markup); stroke-width: 2.5; }
+  .gm-marked-focus { stroke-width: 3; }
+  .gm-leader { stroke: var(--ink); stroke-width: 1; }
+  .gm-pin { fill: var(--ink); }
+  .gm-focused .gm-border { stroke: var(--line-strong); }
+  .gm-focused .gm-leader { stroke: var(--line-strong); }
+  .gm-focused .gm-pin { fill: var(--line-strong); }
+  .gm-here .gm-leader { stroke: var(--markup); }
+  .gm-here .gm-pin { fill: var(--markup); }
+  .gm-map .gm-here .gm-name { fill: var(--ink); font-weight: 600; font-size: calc(var(--gm-name) * 1.5); }
+  .gm-focused .gm-state:hover .gm-pin { fill: var(--ink); }
+
+  .gm-area { fill: transparent; stroke: transparent; stroke-width: 3; }
+  .gm-target { fill: transparent; r: 140px; }
+  .gm-state { cursor: pointer; }
+  .gm-state:hover .gm-area, .gm-state:focus-visible .gm-area { stroke: var(--ink); }
+  .gm-state:focus-visible { outline: none; }
+  .gm-state:focus-visible .gm-figure, .gm-state:focus-visible .gm-name { text-decoration: underline; }
+  .gm-state:hover .gm-name { fill: var(--ink); }
+
+  .gm-map text { text-anchor: middle; paint-order: stroke; stroke: var(--surface); stroke-width: 0.34em; stroke-linejoin: round; }
+  .gm-map { --gm-name: 80px; }
+  .gm-name { fill: var(--ink-muted); font-size: var(--gm-name); letter-spacing: 0.01em; }
+  .gm-figure { fill: var(--ink); font-size: 94px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .gm-figure.gm-latest { fill: var(--markup); }
+  .gm-long { display: none; }
+
+  .gm [data-part] { transition: opacity var(--duration-base) var(--ease-settle), visibility 0s; }
+  .gm:has([value='guidelines1to5']:checked) [data-part='guideline6'],
+  .gm:has([value='guideline6']:checked) [data-part='guidelines1to5'] { opacity: 0; visibility: hidden; transition-delay: 0s, var(--duration-base); }
+
+  .gm-legend { display: grid; margin-top: var(--space-6); font: var(--text-small); }
+  .gm-legend > * { grid-area: 1 / 1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-4) var(--space-8); }
+  .gm-legend ul { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin: 0; padding: 0; list-style: none; }
+  .gm-legend li { display: flex; align-items: center; gap: var(--space-2); }
+  .gm-swatch { width: var(--space-8); height: var(--space-6); flex: none; }
+  .gm-swatch-edge { fill: none; stroke: var(--ink); stroke-width: 2; }
+  .gm-latest-note { margin: 0; color: var(--markup); }
+
+  .gm-all { margin: var(--space-4) 0 0; font: var(--text-small); }
+
+  .gm-list { container-type: inline-size; margin-top: var(--space-16); }
+  .gm-table { width: 100%; border-collapse: collapse; text-align: left; font: var(--text-body); }
+  .gm-table thead th { padding: 0 var(--space-4) var(--space-3) 0; border-bottom: var(--stroke-hairline) solid var(--ink); font: var(--text-small); color: var(--ink-muted); text-align: left; vertical-align: bottom; }
+  .gm-table tbody th, .gm-table tbody td { padding: var(--space-4) var(--space-4) var(--space-4) 0; border-bottom: var(--stroke-hairline) solid var(--line); vertical-align: baseline; }
+  .gm-table tbody th { font: var(--text-heading-3); }
+  .gm-year { font: var(--text-heading-3); font-variant-numeric: tabular-nums; margin-right: var(--space-3); }
+  .gm-since { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .gm-since.gm-latest { color: var(--markup); }
+  .gm-gazette { display: block; width: fit-content; font: var(--text-small); color: var(--ink-muted); text-decoration: underline; text-underline-offset: var(--space-1); text-decoration-color: var(--line-strong); }
+  .gm-gazette:hover { color: var(--ink); }
+  .gm-ordinance { font: var(--text-small); }
+  .gm-asof { margin: var(--space-6) 0 0; max-width: 760px; font: var(--text-small); color: var(--ink-muted); }
+
+  @container (max-width: 759px) {
+    .gm-table, .gm-table tbody { display: block; }
+    .gm-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .gm-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-4); padding-block: var(--space-4); border-bottom: var(--stroke-hairline) solid var(--line); }
+    .gm-table tbody tr:first-child { border-top: var(--stroke-hairline) solid var(--ink); }
+    .gm-table tbody th, .gm-table tbody td { display: block; padding: var(--space-2) 0 0; border: 0; }
+    .gm-table tbody th, .gm-ordinance { grid-column: 1 / -1; }
+    .gm-table tbody th { padding-top: 0; }
+    .gm-table tbody th a { display: inline-flex; align-items: center; min-height: 44px; }
+    .gm-table td[data-label]::before { content: attr(data-label); display: block; font: var(--text-caption); color: var(--ink-muted); }
+    .gm-year { display: block; margin: var(--space-1) 0 0; }
+    .gm-since { display: block; white-space: normal; }
+    .gm-gazette { padding-block: var(--space-1); }
+  }
+
+  @container (min-width: 500px) {
+    .gm-map { --gm-name: 58px; }
+    .gm-figure { font-size: 80px; }
+    .gm-target { r: 96px; }
+  }
+  @container (min-width: 700px) {
+    .gm-long { display: inline; }
+    .gm-short { display: none; }
+    .gm-map { --gm-name: 42px; }
+    .gm-figure { font-size: 74px; }
+    .gm-target { r: 72px; }
+    .gm-switch label { font: var(--text-heading-1); }
+  }
+  @container (min-width: 1000px) {
+    .gm-map { --gm-name: 33px; }
+    .gm-figure { font-size: 66px; }
+    .gm-target { r: 54px; }
+  }
+
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .gm-lines { animation: gm-draw var(--duration-reveal) var(--ease-draft) backwards; }
+    .gm-names { animation: gm-appear var(--duration-slow) var(--ease-settle) var(--duration-slow) backwards; }
+    .gm.is-pending .gm-lines, .gm.is-pending .gm-names, .gm.is-instant .gm-lines, .gm.is-instant .gm-names { animation: none; }
+    .gm.is-pending { opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .gm [data-part], .gm-switch label { transition: none; }
+  }
+  @keyframes gm-draw { from { clip-path: inset(-5% 100% -5% -5%); } to { clip-path: inset(-5%); } }
+  @keyframes gm-appear { from { opacity: 0; } }
+</style>

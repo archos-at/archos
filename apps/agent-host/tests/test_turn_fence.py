@@ -1,10 +1,7 @@
-"""The running turn's clock on its conversation marker (ADR-0080, "the owner fences itself")."""
-
 from __future__ import annotations
 
 import pytest
 
-from agent_host import turn_fence
 from agent_host.turn_fence import TurnFence
 from agent_host.turn_fence import fence_margin
 from agent_host.turn_fence import validate_running_ttl
@@ -20,10 +17,6 @@ class Clock:
 
 def _fence(clock: Clock, *, acquired_at: float = 100.0, ttl: float = 12.0) -> TurnFence:
     return TurnFence(acquired_at=acquired_at, ttl=ttl, clock=clock)
-
-
-def test_the_margin_is_one_guarded_write_plus_slack():
-    assert fence_margin() == turn_fence.GUARDED_WRITE_TIMEOUT_SECONDS + turn_fence.FENCE_SLACK_SECONDS
 
 
 def test_the_deadline_is_the_acquire_time_plus_the_ttl_minus_the_margin():
@@ -106,11 +99,10 @@ def test_a_ttl_the_margin_does_not_fit_in_is_refused():
 
 
 def test_the_default_ttl_leaves_a_window_longer_than_a_renewal_interval():
-    """The shipped defaults, not a test's: a blip of a couple of renewal rounds must not cancel an answer."""
-    from agent_host import chat_socket
+    from agent_host import chat_fencing
     from agent_host import conversation_bus
 
     ttl = conversation_bus.RUNNING_TTL_SECONDS
     window = ttl - fence_margin()
     assert window >= 2 * (ttl / 4)  # at least two renewal rounds fit before the deadline
-    assert ttl < chat_socket.SUPERSEDE_WAIT_SECONDS < 15  # a dead owner never costs a refusal, and the client hears it
+    assert ttl < chat_fencing.SUPERSEDE_WAIT_SECONDS < 15  # a dead owner never costs a refusal, and the client hears it

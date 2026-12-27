@@ -1,12 +1,3 @@
-"""Tests for agent_host.context_envelope (signed X-Grid-Request-Context envelope enforcement).
-
-Follows the same raw-ASGI-middleware testing pattern as test_auth.py
-(TestAuthMiddleware*): call the middleware's __call__ directly with a
-hand-built ASGI scope and record what it sends, rather than going through a
-full FastAPI TestClient — this middleware, like AuthMiddleware, never
-buffers a response body and is trivially exercised without HTTP plumbing.
-"""
-
 from __future__ import annotations
 
 import base64
@@ -17,7 +8,10 @@ import os
 from unittest.mock import AsyncMock
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
+from agent_host.auth import AuthMiddleware
 from agent_host.context_envelope import ENVELOPE_EXEMPT_HTTP_PATH_PREFIXES
 from agent_host.context_envelope import ENVELOPE_EXEMPT_WEBSOCKET_PATH_PREFIXES
 from agent_host.context_envelope import RequestContextEnvelopeMiddleware
@@ -33,9 +27,9 @@ def _sign(raw_json: str, secret: str) -> str:
 def _envelope_headers(payload: dict, secret: str | None = SECRET) -> list[tuple[bytes, bytes]]:
     raw = json.dumps(payload)
     header = base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii").rstrip("=")
-    headers = [(b"x-grid-request-context", header.encode())]
+    headers = [(b"x-request-context", header.encode())]
     if secret:
-        headers.append((b"x-grid-request-context-sig", _sign(raw, secret).encode()))
+        headers.append((b"x-request-context-sig", _sign(raw, secret).encode()))
     return headers
 
 
@@ -78,30 +72,6 @@ def _clear_internal_token(monkeypatch):
     monkeypatch.delenv("INTERNAL_API_TOKEN", raising=False)
 
 
-class TestPathMatching:
-    def test_exact_match(self):
-        assert _path_matches("/v1/data_sources", ENVELOPE_EXEMPT_HTTP_PATH_PREFIXES)
-
-    def test_sub_path_match(self):
-        assert _path_matches("/v1/collections/proj_abc/documents", ENVELOPE_EXEMPT_HTTP_PATH_PREFIXES)
-
-    def test_unrelated_path_not_prefix_polluted(self):
-        # "/v1/collections-admin" must NOT match the "/v1/collections" prefix.
-        assert not _path_matches("/v1/collections-admin", ENVELOPE_EXEMPT_HTTP_PATH_PREFIXES)
-
-    def test_job_submit_is_not_covered_by_the_agent_listing(self):
-        assert not _path_matches("/v1/jobs/async/submit", ENVELOPE_EXEMPT_HTTP_PATH_PREFIXES)
-
-    def test_job_reads_and_controls_authorize_by_themselves(self):
-        # Without an envelope they let a caller reach only its own jobs (ADR-0084),
-        # so a frontend from before it keeps working while a rollout runs both.
-        for path in ("/v1/jobs/async/jobs", "/v1/jobs/async/job/abc", "/v1/jobs/async/job/abc/cancel"):
-            assert _path_matches(path, ENVELOPE_EXEMPT_HTTP_PATH_PREFIXES), path
-
-    def test_websocket_has_no_exemption(self):
-        assert not _path_matches("/websocket", ENVELOPE_EXEMPT_WEBSOCKET_PATH_PREFIXES)
-
-
 class TestDisabledWhenAuthNotRequired:
     @pytest.mark.asyncio
     async def test_passes_through_when_require_auth_false(self, capture_asgi):
@@ -114,6 +84,91 @@ class TestDisabledWhenAuthNotRequired:
         assert calls == ["/v1/jobs/async/submit"]
 
 
+VERIFIED = {"type": "jwt", "sub": "user-1"}
+
+
+class _OneToken:
+    def can_handle(self, token: str) -> bool:
+        return True
+
+    async def validate(self, token: str) -> tuple[dict | None, str | None]:
+        return (dict(VERIFIED), None) if token == "good" else (None, "invalid_token")
+
+
+def _client(*, require_auth: bool) -> TestClient:
+    app = FastAPI()
+
+    @app.api_route("/{path:path}", methods=["GET", "POST"])
+    async def anything(path: str) -> dict[str, str]:
+        return {"path": path}
+
+    app.add_middleware(RequestContextEnvelopeMiddleware, require_auth=require_auth)
+    app.add_middleware(AuthMiddleware, validators=[_OneToken()])
+    return TestClient(app)
+
+
+def _envelope_as_text() -> dict[str, str]:
+    payload = {"projectCollectionName": "proj_alpha"}
+    return {name.decode(): value.decode() for name, value in _envelope_headers(payload)}
+
+
+UNPROVEN = [
+    {},
+    {"authorization": "Bearer forged"},
+    {"cookie": "idToken=forged"},
+    {"x-internal-token": "guess"},
+    {"x-request-context": "e30", "x-request-context-sig": "0" * 64},
+    {"x-admin-token": "anything"},
+]
+
+
+class TestProof:
+    @pytest.fixture(autouse=True)
+    def tokens(self, monkeypatch):
+        monkeypatch.setenv("INTERNAL_API_TOKEN", SECRET)
+        monkeypatch.setenv("FILES_CALLBACK_TOKEN", "files-callback")
+
+    @pytest.mark.parametrize("headers", UNPROVEN)
+    @pytest.mark.parametrize(
+        "path", ["/v1/documents/job-1/status", "/v1/collections", "/v1/admin/oib/reingest", "/healthz", "/docs"]
+    )
+    def test_no_proof_is_refused(self, path, headers):
+        response = _client(require_auth=True).get(path, headers=headers)
+
+        assert response.status_code == 401
+        assert response.json()["error"] == "authentication_required"
+
+    @pytest.mark.parametrize(
+        "headers",
+        [
+            {"authorization": "Bearer good"},
+            {"cookie": "idToken=good"},
+            _envelope_as_text(),
+            {"x-internal-token": SECRET},
+        ],
+    )
+    def test_each_proof_passes(self, headers):
+        assert _client(require_auth=True).get("/v1/documents/job-1/status", headers=headers).status_code == 200
+
+    @pytest.mark.parametrize("path", ["/v1/documents/learned", "/v1/renditions/dxf"])
+    def test_the_file_service_token_passes_on_its_own_routes(self, path):
+        headers = {"x-internal-token": "files-callback"}
+
+        assert _client(require_auth=True).post(path, headers=headers).status_code == 200
+
+    def test_the_file_service_token_opens_nothing_else(self):
+        headers = {"x-internal-token": "files-callback"}
+
+        assert _client(require_auth=True).get("/v1/collections", headers=headers).status_code == 401
+
+    def test_health_stays_open(self):
+        assert _client(require_auth=True).get("/health").status_code == 200
+
+    @pytest.mark.parametrize("headers", UNPROVEN)
+    def test_nothing_is_refused_when_auth_is_not_required(self, headers):
+        assert _client(require_auth=False).get("/v1/collections", headers=headers).status_code == 200
+
+
 class TestExemptPaths:
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -123,8 +178,9 @@ class TestExemptPaths:
             "/v1/collections/s_abc/documents",
             "/v1/documents/job-1/status",
             "/v1/data_sources",
-            "/v1/jobs/async/agents",
             "/v1/drafts/s_abc",
+            "/v1/jobs/async/job/abc",
+            "/v1/jobs/async/job/abc/cancel",
         ],
     )
     async def test_exempt_path_passes_without_envelope(self, capture_asgi, path):
@@ -149,15 +205,10 @@ class TestExemptPaths:
 
 
 class TestDenyByDefault:
-    """Every workflow endpoint the agent runtime mounts, and any path nobody listed."""
-
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
         "path",
         [
-            # The agent runtime's default workflow routes — these ran full agent turns for a
-            # signed-in member with no envelope, reached through the BFF's v1
-            # proxy with nothing but a cookie.
             "/chat",
             "/chat/stream",
             "/v1/chat",
@@ -169,8 +220,8 @@ class TestDenyByDefault:
             "/generate/stream",
             "/v1/jobs/async/submit",
             "/v1/internal/skills/submit",
-            # A path a future release adds is closed until someone decides.
             "/v1/some/new/workflow",
+            "/v1/collections-admin",
             "/v1/admin/oib/sync",
         ],
     )
@@ -187,62 +238,8 @@ class TestDenyByDefault:
         assert calls == []
         assert messages[0]["status"] == 403
 
-    @pytest.mark.asyncio
-    async def test_jwt_with_valid_envelope_reaches_chat_completions(self, monkeypatch, capture_asgi):
-        monkeypatch.setenv("INTERNAL_API_TOKEN", SECRET)
-        app, calls = capture_asgi
-        mw = RequestContextEnvelopeMiddleware(app, require_auth=True)
-        scope = _http_scope(
-            "/v1/chat/completions",
-            user={"type": "jwt", "sub": "user-1"},
-            extra_headers=_envelope_headers({"organizationId": "org_1"}),
-        )
-
-        await mw(scope, AsyncMock(), AsyncMock())
-
-        assert calls == ["/v1/chat/completions"]
-
-    @pytest.mark.asyncio
-    async def test_internal_caller_still_exempt_on_a_workflow_path(self, capture_asgi):
-        app, calls = capture_asgi
-        mw = RequestContextEnvelopeMiddleware(app, require_auth=True)
-
-        await mw(_http_scope("/v1/chat/completions", user={"type": "internal"}), AsyncMock(), AsyncMock())
-
-        assert calls == ["/v1/chat/completions"]
-
 
 class TestExemptions:
-    @pytest.mark.asyncio
-    async def test_anonymous_caller_exempt(self, capture_asgi):
-        app, calls = capture_asgi
-        mw = RequestContextEnvelopeMiddleware(app, require_auth=True)
-        scope = _http_scope("/v1/jobs/async/submit", user={"type": "anonymous"})
-
-        await mw(scope, AsyncMock(), AsyncMock())
-
-        assert calls == ["/v1/jobs/async/submit"]
-
-    @pytest.mark.asyncio
-    async def test_internal_caller_exempt(self, capture_asgi):
-        app, calls = capture_asgi
-        mw = RequestContextEnvelopeMiddleware(app, require_auth=True)
-        scope = _http_scope("/v1/internal/skills/submit", user={"type": "internal"})
-
-        await mw(scope, AsyncMock(), AsyncMock())
-
-        assert calls == ["/v1/internal/skills/submit"]
-
-    @pytest.mark.asyncio
-    async def test_unverified_jwt_caller_exempt(self, capture_asgi):
-        app, calls = capture_asgi
-        mw = RequestContextEnvelopeMiddleware(app, require_auth=True)
-        scope = _http_scope("/v1/jobs/async/submit", user={"type": "unverified_jwt"})
-
-        await mw(scope, AsyncMock(), AsyncMock())
-
-        assert calls == ["/v1/jobs/async/submit"]
-
     @pytest.mark.asyncio
     async def test_valid_internal_token_call_exempt_even_with_jwt_type(self, monkeypatch, capture_asgi):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "internal-secret")
@@ -252,21 +249,6 @@ class TestExemptions:
             "/v1/jobs/async/submit",
             user={"type": "jwt"},
             extra_headers=[(b"x-internal-token", b"internal-secret")],
-        )
-
-        await mw(scope, AsyncMock(), AsyncMock())
-
-        assert calls == ["/v1/jobs/async/submit"]
-
-    @pytest.mark.asyncio
-    async def test_internal_token_header_name_also_exempts(self, monkeypatch, capture_asgi):
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "internal-secret")
-        app, calls = capture_asgi
-        mw = RequestContextEnvelopeMiddleware(app, require_auth=True)
-        scope = _http_scope(
-            "/v1/jobs/async/submit",
-            user={"type": "jwt"},
-            extra_headers=[(b"x-grid-internal-token", b"internal-secret")],
         )
 
         await mw(scope, AsyncMock(), AsyncMock())
@@ -314,7 +296,7 @@ class TestHttpEnforcement:
         assert messages[0]["status"] == 403
         body = json.loads(messages[1]["body"].decode())
         assert body["error"] == "context_envelope_required"
-        assert body["detail"] == "missing or invalid X-Grid-Request-Context envelope"
+        assert body["detail"] == "missing or invalid X-Request-Context envelope"
 
     @pytest.mark.asyncio
     async def test_authenticated_jwt_with_valid_envelope_allowed(self, monkeypatch, capture_asgi):
@@ -343,7 +325,6 @@ class TestHttpEnforcement:
             messages.append(msg)
 
         headers = _envelope_headers({"organizationId": "org_1"})
-        # Tamper the signature (last header appended by _envelope_headers).
         name, sig = headers[-1]
         tampered = (b"0" if sig[:1] != b"0" else b"1") + sig[1:]
         headers[-1] = (name, tampered)
@@ -356,9 +337,7 @@ class TestHttpEnforcement:
         assert messages[0]["status"] == 403
 
     @pytest.mark.asyncio
-    async def test_dev_mode_no_secret_still_requires_envelope_presence(self, capture_asgi):
-        # INTERNAL_API_TOKEN unset (autouse fixture clears it): signature
-        # verification is skipped, but presence is still enforced.
+    async def test_without_a_secret_an_envelope_is_refused(self, capture_asgi):
         assert not os.environ.get("INTERNAL_API_TOKEN")
         app, calls = capture_asgi
         mw = RequestContextEnvelopeMiddleware(app, require_auth=True)
@@ -367,127 +346,71 @@ class TestHttpEnforcement:
         async def send(msg):
             messages.append(msg)
 
-        scope = _http_scope("/v1/jobs/async/submit", user={"type": "jwt"})
-        await mw(scope, AsyncMock(), send)
-
-        assert calls == []
-        assert messages[0]["status"] == 403
-
-    @pytest.mark.asyncio
-    async def test_dev_mode_no_secret_accepts_unsigned_envelope(self, capture_asgi):
-        assert not os.environ.get("INTERNAL_API_TOKEN")
-        app, calls = capture_asgi
-        mw = RequestContextEnvelopeMiddleware(app, require_auth=True)
-
         scope = _http_scope(
             "/v1/jobs/async/submit",
             user={"type": "jwt"},
             extra_headers=_envelope_headers({"organizationId": "org_1"}, secret=None),
         )
+        await mw(scope, AsyncMock(), send)
 
-        await mw(scope, AsyncMock(), AsyncMock())
-
-        assert calls == ["/v1/jobs/async/submit"]
+        assert calls == []
+        assert messages[0]["status"] == 403
 
 
 class TestWebSocketEnforcement:
     @pytest.mark.asyncio
-    async def test_jwt_caller_without_envelope_closes_with_policy_violation(self, monkeypatch, capture_asgi):
-        from unittest.mock import AsyncMock as AM
-        from unittest.mock import MagicMock
-
-        app, calls = capture_asgi
-        mock_v = MagicMock()
-        mock_v.can_handle.return_value = True
-        mock_v.validate = AM(return_value=({"type": "jwt", "sub": "user-1"}, None))
-        mw = RequestContextEnvelopeMiddleware(app, require_auth=True, validators=[mock_v])
-
-        async def receive():
-            return {"type": "websocket.connect"}
-
-        sent: list[dict] = []
-
-        async def send(msg):
-            sent.append(msg)
-
-        scope = _ws_scope("/websocket", extra_headers=[(b"authorization", b"Bearer good")])
-
-        await mw(scope, receive, send)
-
-        assert calls == []
-        assert sent == [{"type": "websocket.close", "code": 1008}]
-
-    @pytest.mark.asyncio
-    async def test_jwt_caller_with_valid_envelope_passes_through(self, monkeypatch, capture_asgi):
-        from unittest.mock import AsyncMock as AM
-        from unittest.mock import MagicMock
-
+    @pytest.mark.parametrize(
+        "headers",
+        [
+            [],
+            [(b"authorization", b"Bearer valid-or-expired-or-forged")],
+            [(b"x-internal-token", b"wrong-token")],
+            _envelope_headers({"organizationId": "org_1"}, secret="another-secret"),  # noqa: S106 - test value
+        ],
+        ids=["nothing", "a user token alone", "a wrong internal token", "a forged envelope"],
+    )
+    async def test_a_socket_without_the_service_s_own_proof_is_closed(self, monkeypatch, capture_asgi, headers):
         monkeypatch.setenv("INTERNAL_API_TOKEN", SECRET)
         app, calls = capture_asgi
-        mock_v = MagicMock()
-        mock_v.can_handle.return_value = True
-        mock_v.validate = AM(return_value=({"type": "jwt", "sub": "user-1"}, None))
-        mw = RequestContextEnvelopeMiddleware(app, require_auth=True, validators=[mock_v])
-
-        headers = [(b"authorization", b"Bearer good"), *_envelope_headers({"organizationId": "org_1"})]
-        scope = _ws_scope("/websocket", extra_headers=headers)
-
-        await mw(scope, AsyncMock(), AsyncMock())
-
-        assert calls == ["/websocket"]
-
-    @pytest.mark.asyncio
-    async def test_non_jwt_websocket_caller_exempt(self, capture_asgi):
-        app, calls = capture_asgi
-        mw = RequestContextEnvelopeMiddleware(app, require_auth=True, validators=[])
-        scope = _ws_scope("/websocket")
-
-        await mw(scope, AsyncMock(), AsyncMock())
-
-        # No auth header -> detect_internal_caller() -> type "internal" -> exempt.
-        assert calls == ["/websocket"]
-
-    @pytest.mark.asyncio
-    async def test_any_websocket_path_requires_the_envelope_for_a_jwt_caller(self, capture_asgi):
-        from unittest.mock import AsyncMock as AM
-        from unittest.mock import MagicMock
-
-        app, calls = capture_asgi
-        mock_v = MagicMock()
-        mock_v.can_handle.return_value = True
-        mock_v.validate = AM(return_value=({"type": "jwt", "sub": "user-1"}, None))
-        mw = RequestContextEnvelopeMiddleware(app, require_auth=True, validators=[mock_v])
+        mw = RequestContextEnvelopeMiddleware(app, require_auth=True)
+        sent: list[dict] = []
 
         async def receive():
             return {"type": "websocket.connect"}
 
-        sent: list[dict] = []
-
         async def send(msg):
             sent.append(msg)
 
-        scope = _ws_scope("/some/other/ws/path", extra_headers=[(b"authorization", b"Bearer good")])
-        await mw(scope, receive, send)
+        await mw(_ws_scope("/websocket", extra_headers=headers), receive, send)
 
         assert calls == []
         assert sent == [{"type": "websocket.close", "code": 1008}]
 
     @pytest.mark.asyncio
-    async def test_non_jwt_caller_on_another_websocket_path_passes_through(self, capture_asgi):
+    @pytest.mark.parametrize(
+        "headers",
+        [_envelope_headers({"organizationId": "org_1"}), [(b"x-internal-token", SECRET.encode())]],
+        ids=["a signed envelope", "the internal token"],
+    )
+    async def test_the_service_s_own_proof_opens_it_even_without_a_user_token(self, monkeypatch, capture_asgi, headers):
+        monkeypatch.setenv("INTERNAL_API_TOKEN", SECRET)
         app, calls = capture_asgi
+
         mw = RequestContextEnvelopeMiddleware(app, require_auth=True)
-        scope = _ws_scope("/some/other/ws/path")
+        await mw(_ws_scope("/websocket", extra_headers=headers), AsyncMock(), AsyncMock())
 
-        await mw(scope, AsyncMock(), AsyncMock())
+        assert calls == ["/websocket"]
 
-        assert calls == ["/some/other/ws/path"]
+    @pytest.mark.asyncio
+    async def test_where_nobody_signs_in_a_socket_needs_no_proof(self, capture_asgi):
+        app, calls = capture_asgi
+
+        await RequestContextEnvelopeMiddleware(app)(_ws_scope("/websocket"), AsyncMock(), AsyncMock())
+
+        assert calls == ["/websocket"]
 
 
 class TestNatRouteCoverage:
-    """Every path the agent runtime's front end mounts a workflow on stays enforced, read from
-    the agent runtime's own endpoint config so a path a runtime release adds (1.9 added
-    `routes/v1_chat_completions.py`) is checked without anyone listing it."""
-
     def test_no_nat_workflow_path_is_exempt(self):
         from nat.front_ends.fastapi.fastapi_front_end_config import FastApiFrontEndConfig
 

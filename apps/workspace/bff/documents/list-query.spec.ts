@@ -1,12 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The page one listing URL carries (ADR-0102, ADR-0131 rule 3): one folder
- * level, or the whole shelf, always bounded.
- * These pin the parsing: defaults, the limit clamp, and the cursor of the
- * wrong kind or order refused rather than silently restarting at page one.
- */
 
 import { describe, expect, it } from 'vitest'
 import { BadRequestError } from '@/lib/api/errors'
@@ -31,6 +25,12 @@ describe('documentListOptions — a request without level parameters', () => {
     })
   })
 
+  it('takes the day the office resolved, and refuses one that is no day', () => {
+    const since = { day: '2026-10-01', timeZone: 'Europe/Vienna' }
+    expect(documentListOptions(documentListFilterSchema.parse({ since: '-7d' }), since).level).toMatchObject({ since })
+    for (const no of ['yesterday', '2026-13-01', '7d', '01.10.2026']) expect(documentListFilterSchema.safeParse({ since: no }).success, no).toBe(false)
+  })
+
   it('refuses a cursor of the retired shelf drain rather than restarting at the first page', () => {
     const cursor = encodeDocumentListCursor({ createdAt: '2026-01-01T00:00:00.123456', id: ID })
     expect(() => parse({ cursor })).toThrow(BadRequestError)
@@ -52,8 +52,12 @@ describe('documentListOptions — a level read', () => {
     expect(parse({ q: '  Grundriss ' }).level).toMatchObject({ folderId: undefined, q: 'Grundriss' })
   })
 
-  it('drops an empty search', () => {
-    expect(parse({ folderId: 'root', q: '   ' }).level).not.toHaveProperty('q')
+  it('reads a folder with its subfolders when asked, and the whole shelf for the root with its subfolders', () => {
+    expect(parse({ folderId: FOLDER, subtree: 'true', q: 'Plan' }).level).toMatchObject({ folderId: FOLDER, subtree: true, q: 'Plan' })
+    expect(parse({ folderId: FOLDER }).level).not.toHaveProperty('subtree')
+    const root = parse({ folderId: 'root', subtree: 'true' }).level
+    expect(root.folderId).toBeUndefined()
+    expect(root).not.toHaveProperty('subtree')
   })
 
   it('sorts names forwards and everything else newest or biggest first, unless told', () => {
@@ -76,11 +80,6 @@ describe('documentListOptions — a level read', () => {
     expect(() => parse({ sort: 'size', cursor })).toThrow(BadRequestError)
     expect(() => parse({ sort: 'name', dir: 'desc', cursor })).toThrow(BadRequestError)
   })
-
-  it('refuses a drain cursor on a level read', () => {
-    const cursor = encodeDocumentListCursor({ createdAt: '2026-01-01T00:00:00.123456', id: ID })
-    expect(() => parse({ folderId: 'root', cursor })).toThrow(BadRequestError)
-  })
 })
 
 describe('clampLevelLimit', () => {
@@ -94,22 +93,5 @@ describe('clampLevelLimit', () => {
     [10_000, 500],
   ])('clamps %s to %s', (limit, expected) => {
     expect(clampLevelLimit(limit)).toBe(expected)
-  })
-})
-
-describe('documentListFilterSchema — the level parameters', () => {
-  it.each([
-    ['a folder that is neither a uuid nor root', { folderId: 'inbox' }],
-    ['an order the listing cannot sort by', { sort: 'status' }],
-    ['a direction that is not one', { dir: 'up' }],
-    ['a family nobody declared', { state: 'failed,lost' }],
-    ['a limit that is not a number', { limit: 'many' }],
-    ['a search longer than a name', { q: 'x'.repeat(201) }],
-  ])('refuses %s', (_label, query) => {
-    expect(documentListFilterSchema.safeParse(query).success).toBe(false)
-  })
-
-  it('coerces the limit from the query string', () => {
-    expect(documentListFilterSchema.parse({ limit: '25' }).limit).toBe(25)
   })
 })

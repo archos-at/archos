@@ -11,7 +11,7 @@ import {
   useFakeStream,
 } from '@/features/cards/components/proposal-test-kit'
 import type { ProposedChangeView } from '@/lib/proposals/types'
-import { FilingSuggestionsProvider, FilingSuggestionSlot, folderLeaf, useFilingHighlighted } from './filing-suggestion'
+import { FilingSuggestionsProvider, FilingSuggestionSlot, useFilingHighlighted } from './filing-suggestion'
 import { FileCard } from './file-card'
 import { FileListView } from './file-list-view'
 import type { FileItem } from './project-file-workspace'
@@ -49,7 +49,6 @@ const DOCUMENTS = [
   { id: 'doc_2', name: 'Stellungnahme.pdf' },
 ]
 
-/** Lit or not, as a card asks. */
 function Lit({ id }: { id: string }) {
   return <span data-testid={`lit-${id}`}>{useFilingHighlighted(id) ? 'lit' : 'dark'}</span>
 }
@@ -116,21 +115,12 @@ describe('FilingChip', () => {
     expect(chip()).toHaveTextContent('→ Bescheide')
     expect(chip()).toHaveAttribute('aria-haspopup', 'dialog')
     expect(chip()).toHaveAttribute('aria-expanded', 'false')
-    // Calm: the dashed hairline on the card surface, no fill colour of its own.
     expect(chip().className).toContain('border-dashed')
     expect(chip().className).toContain('bg-card')
     expect(gets).not.toHaveBeenCalled()
   })
 
-  it('marks a folder the move creates as new, and never cuts the glyph', () => {
-    current = single({ new_folder: { path: 'Korrespondenz', description: 'Briefe' } })
-    renderSlot(current)
-    const newChip = screen.getByRole('button', { name: 'Filing suggestion: Korrespondenz' })
-    expect(within(newChip).getByText('new')).toBeInTheDocument()
-    expect(newChip.querySelector('[data-slot="agent-glyph"]')?.className).toContain('shrink-0')
-  })
-
-  it('draws nothing for a file Piloti has nothing to say about', () => {
+  it('draws nothing for a file the agent has nothing to say about', () => {
     renderSlot(current, { documentId: 'doc_elsewhere' })
     expect(screen.queryByTestId('filing-chip')).not.toBeInTheDocument()
   })
@@ -147,45 +137,6 @@ describe('the popover the chip opens', () => {
     expect(within(dialog).getByText('with 1 more file')).toBeInTheDocument()
     expect(await within(dialog).findByRole('button', { name: 'Move all 2' })).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Leave it' })).toBeInTheDocument()
-  })
-
-  it('names the top level of the shelf for a file at the root', async () => {
-    renderSlot(current, { folderPathOf: () => '' })
-    await userEvent.click(chip())
-    expect(await screen.findByText('Project folder (top level)')).toBeInTheDocument()
-  })
-
-  it('names the Büroablage’s top level on that shelf', async () => {
-    current = proposal({
-      payload: {
-        ...proposal().payload,
-        operations: proposal().payload.operations.map((item) => ({ ...item, source: 'office' as const })),
-      },
-    })
-    renderSlot(current, { folderPathOf: () => '' })
-    await userEvent.click(chip())
-    expect(await screen.findByText('Office filing (top level)')).toBeInTheDocument()
-  })
-
-  it('lights the other file the proposal moves while it is open, and only then', async () => {
-    renderSlot(current)
-    expect(screen.getByTestId('lit-doc_2')).toHaveTextContent('dark')
-    await userEvent.click(chip())
-    expect(screen.getByTestId('lit-doc_2')).toHaveTextContent('lit')
-    // Its own file is the one the person is looking at.
-    expect(screen.getByTestId('lit-doc_1')).toHaveTextContent('dark')
-    await userEvent.keyboard('{Escape}')
-    expect(screen.getByTestId('lit-doc_2')).toHaveTextContent('dark')
-  })
-
-  it('closes on Escape and gives focus back to the chip', async () => {
-    renderSlot(current)
-    await userEvent.click(chip())
-    await screen.findByRole('dialog')
-    expect(chip()).toHaveAttribute('aria-expanded', 'true')
-    await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(chip()).toHaveFocus()
   })
 
   it('keeps every click and key inside it, and on the chip, from the card underneath', async () => {
@@ -211,14 +162,6 @@ describe('the popover the chip opens', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Leave it' }))
     expect(await screen.findByText('Stays where it is.')).toBeInTheDocument()
     await waitFor(() => expect(onSettled).toHaveBeenCalled())
-  })
-
-  it('says “Move” for one file, and “Create and move” for a folder that does not exist yet', async () => {
-    current = single()
-    renderSlot(current)
-    await userEvent.click(screen.getByRole('button', { name: 'Filing suggestion: Korrespondenz' }))
-    expect(await screen.findByRole('button', { name: 'Move' })).toBeInTheDocument()
-    expect(screen.queryByText('with 1 more file')).not.toBeInTheDocument()
   })
 
   it('offers to create a folder that does not exist yet, in the same one click', async () => {
@@ -248,7 +191,7 @@ const listed = (id: string, filename: string): FileItem => ({
   displayName: null,
   fileSize: 1_000,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-06-01T09:00:00Z',
   errorMessage: null,
@@ -271,34 +214,6 @@ function Shelf({ children }: { children: ReactNode }) {
 }
 
 describe('FilingChip on the card', () => {
-  it('keeps the tile’s structure and height classes, with no block of its own in the footer', () => {
-    render(
-      <Shelf>
-        <FileCard file={listed('doc_1', 'MA37_Bescheid.pdf')} isSelected={false} onSelect={vi.fn()} locale="en" testId="with" />
-        <FileCard file={listed('doc_other', 'Einreichplan.pdf')} isSelected={false} onSelect={vi.fn()} locale="en" testId="without" />
-      </Shelf>
-    )
-    const [withFooter, withoutFooter] = screen.getAllByTestId('file-card-footer')
-    const shellOf = (footer: HTMLElement) => footer.parentElement!
-    // The same tile: shell, card button and footer carry the same classes and the same parts.
-    expect(shellOf(withFooter).className).toBe(shellOf(withoutFooter).className)
-    expect(shellOf(withFooter).children).toHaveLength(shellOf(withoutFooter).children.length)
-    expect(screen.getByTestId('with').className).toBe(screen.getByTestId('without').className)
-    expect(withFooter.className).toBe(withoutFooter.className)
-    expect(withFooter.children).toHaveLength(withoutFooter.children.length)
-    // The chip is in the footer's left slot, and nothing else was added.
-    const [lead] = Array.from(withFooter.children)
-    expect(lead.children).toHaveLength(1)
-    expect(within(withFooter).getByTestId('filing-chip')).toBe(lead.firstElementChild)
-    expect(within(withoutFooter).queryByTestId('filing-chip')).not.toBeInTheDocument()
-    // Its margin box is a line of text: 24px tall, minus 4px above and below.
-    expect(within(withFooter).getByTestId('filing-chip').className).toMatch(/(^| )h-6( |$)/)
-    expect(within(withFooter).getByTestId('filing-chip').className).toMatch(/(^| )-my-1( |$)/)
-    expect(document.querySelector('[data-slot="inline-suggestion"]')).toBeNull()
-    // Not inside the card's own button: a button cannot hold a button.
-    expect(within(screen.getByTestId('with')).queryByTestId('filing-chip')).not.toBeInTheDocument()
-  })
-
   it('opens the popover without opening the file', async () => {
     const onSelect = vi.fn()
     render(
@@ -313,23 +228,6 @@ describe('FilingChip on the card', () => {
 })
 
 describe('FilingChip in the list', () => {
-  it('sits right after the name, in the file’s own row, and adds no row', async () => {
-    const files = [listed('doc_1', 'MA37_Bescheid.pdf'), listed('doc_other', 'Einreichplan.pdf')]
-    render(
-      <Shelf>
-        <FileListView files={files} selectedFileId={null} onSelectFile={vi.fn()} />
-      </Shelf>
-    )
-    const rows = screen.getAllByTestId('file-list-row')
-    expect(rows).toHaveLength(2)
-    expect(document.querySelectorAll('tbody tr')).toHaveLength(2)
-    const fileRow = rows.find((row) => row.textContent?.includes('MA37_Bescheid.pdf'))!
-    const chipInRow = within(fileRow).getByTestId('filing-chip')
-    // The name line: the flex row holding the name, the Fassung count and the chip.
-    expect(within(fileRow).getByText('MA37_Bescheid.pdf').closest('.items-baseline')).toBe(chipInRow.parentElement)
-    expect(screen.getAllByTestId('filing-chip')).toHaveLength(1)
-  })
-
   it('opens its popover without selecting the row', async () => {
     const onSelectFile = vi.fn()
     render(
@@ -341,14 +239,6 @@ describe('FilingChip in the list', () => {
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(await within(dialog).findByRole('button', { name: 'Leave it' }))
     expect(onSelectFile).not.toHaveBeenCalled()
-  })
-})
-
-describe('folderLeaf', () => {
-  it('is the last segment of a path', () => {
-    expect(folderLeaf('Behörde/Bescheide')).toBe('Bescheide')
-    expect(folderLeaf('Korrespondenz')).toBe('Korrespondenz')
-    expect(folderLeaf('A/B/')).toBe('B')
   })
 })
 

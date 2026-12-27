@@ -99,12 +99,6 @@ describe('buildPlacementTree', () => {
     expect(floorPlans?.placedBelow).toBe(2)
   })
 
-  it('omits folders with nothing placed below them', () => {
-    const tree = buildPlacementTree(input(), NO_CHANGES)
-    expect(tree.folders.map((node) => node.path)).not.toContain('03 Leer')
-    expect(findFolder(tree.folders, '01 Entwurf/Grundrisse/EG')).toBeDefined()
-  })
-
   it('puts a file with no target in the root group', () => {
     const tree = buildPlacementTree(input(), NO_CHANGES)
     expect(tree.stays.map((file) => file.id)).toEqual(['d4', 'd5'])
@@ -195,7 +189,7 @@ describe('exclusions', () => {
     const data = input({
       documents: [doc('d1'), doc('d2')],
       placements: [],
-      newFolders: [proposal('Neu/Unter', ['d1', 'd2'])],
+      newFolders: [proposal('Neu', ['d1', 'd2'])],
     })
     const state: PlacementState = { ...NO_CHANGES, excludedNewFolders: new Set(['Neu']) }
     const tree = buildPlacementTree(data, state)

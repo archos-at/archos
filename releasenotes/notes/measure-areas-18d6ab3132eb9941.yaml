@@ -1,0 +1,5 @@
+# area: bim
+# date: 2026-12-16
+features:
+  - |
+    Messen in the model viewer chains points like the drawing view's tape, and a click on the first point closes the chain into an area in square metres. In the Grundriss lines read as plan dimensions, since every point takes the first one's height.

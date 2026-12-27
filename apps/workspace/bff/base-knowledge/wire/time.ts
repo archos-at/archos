@@ -1,24 +1,11 @@
-/**
- * The wire of time in base knowledge (ADR-0171, design §3.6): a permit
- * procedure as the dates it has, the transition table an amending edition
- * carries, and what "which edition applied" answers. Pure zod, shared by the
- * route, the agent operation and the resolver.
- *
- * A date nobody has given is `null`, and `null` is unknown, never today: the
- * resolver asks for it instead (ticket 30). A procedure that is still open says
- * so (`decidedOn: 'pending'`), which is a known fact, not a missing one.
- */
-
 import { z } from 'zod'
 import { decisionTableSchema } from './ruleset'
 
 const isoDate = z.iso.date()
 
-/** The procedure events a reference-date rule may name, as the fact keys its table reads. */
 export const PROCEDURE_EVENTS = ['filed_on', 'decided_on', 'works_started_on'] as const
 export type ProcedureEvent = (typeof PROCEDURE_EVENTS)[number]
 
-/** What a transition decides for one procedure at one boundary (design §3.6). */
 export const TRANSITION_OUTCOMES = ['old_law', 'new_law', 'choice'] as const
 export type TransitionOutcome = (typeof TRANSITION_OUTCOMES)[number]
 
@@ -53,12 +40,6 @@ export const procedureSchema = z
 export type Procedure = z.infer<typeof procedureSchema>
 export type ProcedureInput = z.input<typeof procedureSchema>
 
-/**
- * A transition: a decision table on an amending edition whose output is one of
- * {@link TRANSITION_OUTCOMES}. It reads the procedure's facts (`filed_on`,
- * `decided_on`, `decided`, `works_started_on`, `procedure_type`) and
- * `boundary_from`, the day the amending edition comes into force.
- */
 export const transitionTableSchema = decisionTableSchema.superRefine((table, context) => {
   const codes = table.output.type === 'code' ? table.output.codes : []
   const fits =
@@ -73,7 +54,6 @@ export const transitionTableSchema = decisionTableSchema.superRefine((table, con
 })
 export type TransitionTable = z.infer<typeof transitionTableSchema>
 
-/** An edition as the resolver reads it. `inForceTo` is the first day no longer in force: the interval is half-open. */
 export interface DatedEdition {
   id: string
   label: string
@@ -82,64 +62,97 @@ export interface DatedEdition {
   transition: TransitionTable | null
 }
 
-/** What an answer names: the edition, by id and its masthead label. */
 export interface EditionRef {
   id: string
   label: string
   inForceFrom: string | null
-  /** The first day no longer in force (exclusive), not the last day in force; null while in force. */
   inForceTo: string | null
 }
 
-/**
- * An ISO day in a query: a short pattern on the wire (the tool list's budget
- * pays for every character of `z.iso.date()`'s leap-year pattern) and the
- * calendar checked by zod's own date parser.
- */
-const queryDay = z
+export const queryDay = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'an ISO date, YYYY-MM-DD')
   .refine((value) => isoDate.safeParse(value).success, 'not a calendar day')
 
 const procedureIdSchema = z.string().regex(/^p[0-9]{1,3}$/, 'a procedure id such as p1')
 
-/**
- * "Which edition of this work applied": on a date (`asOf`), to a procedure
- * stored on a project's profile (`projectId` and `procedureId`, its facts
- * `filed_on@p1`, `decided_on@p1`, …), or to a procedure given here.
- */
+const ONE_WAY =
+  'Ask one way only: asOf; or projectId with procedureId; or the procedure itself (procedureType, filedOn, decidedOn, worksStartedOn).'
+
+export const WORKS_CALL = 'knowledge-get `view: works`'
+
 export const asOfQuerySchema = z
   .object({
-    workId: z.string().min(1).max(120).describe('e.g. work:at-wien-bo'),
-    territoryId: z.string().min(1).max(80).describe('The legislating node, e.g. AT-9.'),
-    asOf: queryDay.optional(),
-    projectId: z.string().min(1).max(120).optional(),
-    procedureId: procedureIdSchema.optional(),
-    procedureType: procedureTypeSchema.optional(),
-    filedOn: queryDay.optional(),
-    decidedOn: z.union([queryDay, z.literal('pending')]).optional(),
-    worksStartedOn: z.union([queryDay, z.literal('not_started')]).optional(),
+    workId: z
+      .string()
+      .min(1)
+      .max(120)
+      .describe(`The work, e.g. work:oib-rl-2; ${WORKS_CALL} lists the ids.`),
+    territoryId: z.string().min(1).max(80).describe('The legislating node, e.g. AT-6.'),
+    asOf: queryDay.optional().describe(`The day, e.g. 2026-12-17. ${ONE_WAY}`),
+    projectId: z.string().min(1).max(120).optional().describe(`A project id from project-list, with procedureId. ${ONE_WAY}`),
+    procedureId: procedureIdSchema.optional().describe(`The procedure on the project’s profile, e.g. p1, with projectId. ${ONE_WAY}`),
+    procedureType: procedureTypeSchema.optional().describe('The procedure’s type, e.g. building_permit, when you give the procedure itself.'),
+    filedOn: queryDay.optional().describe('The day it was filed, when you give the procedure itself.'),
+    decidedOn: z.union([queryDay, z.literal('pending')]).optional().describe('The day of the decision or "pending", when you give the procedure itself.'),
+    worksStartedOn: z.union([queryDay, z.literal('not_started')]).optional().describe('The day works started or "not_started", when you give the procedure itself.'),
   })
   .strict()
   .superRefine((query, context) => {
-    const given = query.procedureType ?? query.filedOn ?? query.decidedOn ?? query.worksStartedOn
-    const modes = [
-      query.asOf !== undefined,
-      query.projectId !== undefined || query.procedureId !== undefined,
-      given !== undefined,
-    ]
-    if (modes.filter(Boolean).length !== 1)
+    const ways = askedWays(query)
+    if (ways.length === 0)
       context.addIssue({
         code: 'custom',
-        path: [],
-        message:
-          'ask by asOf, by projectId and procedureId, or by a procedure given here: exactly one',
+        path: ['asOf'],
+        message: 'missing: send asOf (YYYY-MM-DD), or projectId with procedureId, or the procedure’s filedOn',
+      })
+    if (ways.length > 1)
+      context.addIssue({
+        code: 'custom',
+        path: [ways[1] as string],
+        message: `asked ${ways.length} ways at once (${ways.join(', ')}); keep one`,
       })
     if ((query.projectId === undefined) !== (query.procedureId === undefined))
       context.addIssue({
         code: 'custom',
-        path: ['procedureId'],
+        path: [query.projectId === undefined ? 'projectId' : 'procedureId'],
         message: 'projectId and procedureId come together',
       })
   })
+  .describe(`Which work, where, and when. ${ONE_WAY}`)
+
+const PROCEDURE_FIELDS = ['procedureType', 'filedOn', 'decidedOn', 'worksStartedOn'] as const
+
+function askedWays(query: Partial<Record<string, unknown>>): string[] {
+  const given = (key: string) => query[key] !== undefined
+  return [
+    ...(given('asOf') ? ['asOf'] : []),
+    ...(given('projectId') || given('procedureId') ? [given('projectId') ? 'projectId' : 'procedureId'] : []),
+    ...PROCEDURE_FIELDS.filter(given).slice(0, 1),
+  ]
+}
+
 export type AsOfQuery = z.infer<typeof asOfQuerySchema>
+
+export const worksQuerySchema = z
+  .object({
+    territoryId: z
+      .string()
+      .min(1)
+      .max(80)
+      .optional()
+      .describe('Only works that hold in this legislating node or the nodes above it.'),
+    q: z.string().trim().min(1).max(120).optional().describe('Words of the id, title or designation.'),
+    limit: z.coerce.number().int().min(1).max(200).default(200).describe('Default 200, max 200.'),
+    cursor: z.string().min(1).max(120).optional().describe('The previous page’s `nextCursor`: the last id it held.'),
+  })
+  .strict()
+export type WorksQuery = z.infer<typeof worksQuerySchema>
+
+export interface ListedWork {
+  id: string
+  designation: string | null
+  title: string
+  kind: string | null
+  territoryIds: string[]
+}

@@ -1,30 +1,25 @@
-"""The north-star set: the exemplar document and its rows kept in step, and the rows held to today's tools.
-
-Offline. A live run needs a model key, a Qdrant and the seeded fixture projects. What is pinned here is what
-would make the set measure the wrong thing or drift from the document: an exemplar without a row, a row
-asking for a tool or argument that does not exist, a gold box that does not resolve, a drawn box that does
-not hold its gold, a row that the ideal answer of its exemplar would fail.
-"""
-
 from __future__ import annotations
 
-import ast
 import json
 import re
 import sys
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+from agent.common.door_operations import HANDLES
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
+
+import answer_checks  # noqa: E402
 import files_eval  # noqa: E402
 import fixture_files  # noqa: E402
 import judge  # noqa: E402
 import north_star_eval  # noqa: E402
 import render_fixture_drawings as drawings  # noqa: E402
-import suite  # noqa: E402
+import run_record  # noqa: E402
 import turn_input  # noqa: E402
 import visual_eval  # noqa: E402
 
@@ -37,25 +32,20 @@ SCHEMA = {tool["name"]: tool for tool in json.loads(files_eval.TOOL_SCHEMA.read_
 
 
 def _canvas_members() -> set[str]:
-    """The canvas group's members, as the model sees them (``canvas__point``), read off its DESCRIPTIONS."""
     source = (REPO_ROOT / "packages/agent/src/agent/tools/canvas/register.py").read_text(encoding="utf-8")
     block = source.split("DESCRIPTIONS = {", 1)[1].split("\n}\n", 1)[0]
-    return {f"canvas__{name}" for name in re.findall(r'^    "([a-z_]+)": \(', block, re.MULTILINE)}
+    return {name for name in re.findall(r'^    "([a-z_]+)": \(', block, re.MULTILINE)}
 
 
 def _file_change_operations() -> set[str]:
-    source = (REPO_ROOT / "packages/agent/src/agent/tools/files/register.py").read_text(encoding="utf-8")
-    return set(ast.literal_eval(re.search(r"^_OPERATIONS = (\(.*?\))", source, re.MULTILINE).group(1)))
+    from agent.cards.file_operation_card import FileOperationKind
+
+    return set(get_args(FileOperationKind))
 
 
-#: The estate's readers, built per turn rather than listed in the config (ADR-0133).
 ESTATE_TOOLS = {"ls", "glob", "grep", "read_file"}
-#: Spellings Piloti's chat no longer binds that a row may still name: `files_eval.aliases` counts the
-#: filesystem call that replaced one under its old name, so the parent-commit baseline and a run on this
-#: commit are matched by the same rows.
 ALIASED = {"read_passage"}
-#: Every name the model can call today: the configured tools, the canvas group spelled out, and `look`.
-TOOLS = {*files_eval.configured_tools(), *_canvas_members(), "look", *ESTATE_TOOLS, *ALIASED} - {"canvas"}
+TOOLS = {*files_eval.configured_tools(), *_canvas_members(), *SCHEMA, *ESTATE_TOOLS, *ALIASED, *HANDLES} - {"canvas"}
 
 
 def _tool_items(row: dict) -> list:
@@ -70,18 +60,6 @@ class TestTheDocumentAndTheRows:
 
     def test_horizon_is_marked_the_same_in_both(self):
         assert {i for i, horizon in EXEMPLARS.items() if horizon} == {r["id"] for r in ROWS if r.get("horizon")}
-
-    def test_the_horizon_is_scene_seven_and_scene_five_runs(self):
-        scenes = {s for row in ROWS if row.get("horizon") for s in row["scene"]}
-        assert scenes == {7}
-        assert {r["id"] for r in ROWS if 5 in r["scene"]} == {"ns-notice-new-document", "ns-notice-agrees"}
-
-    def test_the_exemplars_cover_every_scene_and_the_restraint(self):
-        assert {s for row in ROWS for s in row["scene"]} >= {1, 2, 3, 4, 5, 7, "restraint"}
-
-    def test_the_document_is_linked_from_the_capability_register_and_the_docs_index(self):
-        for page in ("docs/architecture/agent-capabilities.md", "docs/README.md"):
-            assert "north-star-answers.md" in (REPO_ROOT / page).read_text(encoding="utf-8"), page
 
 
 class TestTheRows:
@@ -108,8 +86,8 @@ class TestTheRows:
                 values = wanted if isinstance(wanted, list) else [wanted]
                 if (name, argument) == ("knowledge_search", "match"):
                     assert set(values) <= {"meaning", "exact", "regex"}
-                if (name, argument) == ("list_files", "view"):
-                    assert set(values) <= set(SCHEMA[name]["inputSchema"]["properties"]["view"]["anyOf"][0]["enum"])
+                if (name, argument) == (files_eval.FILES_BROWSE_TOOL, "how"):
+                    assert set(values) <= set(SCHEMA[name]["inputSchema"]["properties"]["how"]["enum"])
                 if (name, argument) == ("propose_file_change", "operation"):
                     assert set(values) <= _file_change_operations()
 
@@ -171,10 +149,10 @@ class TestWhatRunsOnThisCommit:
         assert any(w.startswith("ns-drawn-box (") and "given_box" in w for w in waiting)
 
     def test_the_drawn_box_and_the_proposal_run_now(self):
-        assert north_star_eval.harness_available() == {"given_box", "canvas", "proposals", "trigger", "marks"}
+        assert north_star_eval.harness_available() == {"given_box", "canvas", "proposals", "marks"}
         runnable, waiting, _ = north_star_eval.split(ROWS)
         ids = {r["id"] for r in runnable}
-        now = {"ns-drawn-box", "ns-propose-move", "ns-notice-new-document", "ns-notice-agrees"}
+        now = {"ns-drawn-box", "ns-propose-move"}
         assert now <= ids
         assert not {w.split(" ", 1)[0] for w in waiting} & now
 
@@ -207,11 +185,7 @@ class TestWhatRunsOnThisCommit:
             "focus_shelf": "project",
             "focus_region": {"page": 1, "x": 0.30, "y": 0.60, "w": 0.10, "h": 0.16},
         }
-        assert {r["id"] for r in ROWS if turn_input.message_fields(r)} == {
-            "ns-drawn-box",
-            "ns-notice-new-document",
-            "ns-notice-agrees",
-        }
+        assert {r["id"] for r in ROWS if turn_input.message_fields(r)} == {"ns-drawn-box"}
 
     def test_the_rows_run_files_first_each_behind_its_fixture(self):
         groups = north_star_eval.by_fixture(ROWS)
@@ -220,9 +194,8 @@ class TestWhatRunsOnThisCommit:
 
 
 def _run(row: dict, answer: str, calls: list[dict], rounds: int = 1) -> dict[str, bool]:
-    """The checks ``suite.observe`` would record for a run, minus the judge (offline)."""
-    run = suite.Run(question_id=row["id"], run=1, answer=answer, tool_args=calls, research_calls=rounds)
-    checks = suite.check(row, run, {"cards": []})
+    run = run_record.Run(question_id=row["id"], run=1, answer=answer, tool_args=calls, research_calls=rounds)
+    checks = answer_checks.check(row, run, {"cards": []})
     expect = {**row["expect"], "judge": []}
     if row["set"] == "visual":
         checks.update(visual_eval.visual_checks(expect, calls, row["gold"], answer, row["question"], None, [], rounds))
@@ -236,8 +209,6 @@ def call(name: str, **arguments: object) -> dict:
 
 
 class TestTheExemplarPassesItsRow:
-    """The ideal trajectory and answer of an exemplar hold every check of its row; its anti-pattern does not."""
-
     def test_dimension(self):
         row = BY_ID["ns-dimension"]
         looks = [
@@ -286,7 +257,12 @@ class TestTheExemplarPassesItsRow:
 
     def test_current_revision_from_the_folder_card_alone(self):
         row = BY_ID["ns-current-fassung"]
-        tree = [call("list_files", view="tree", folder="Einreichung")]
+        tree = [
+            {
+                "name": "call_operation",
+                "arguments": {"name": "files-browse", "input": {"how": "tree", "path": "Einreichung"}},
+            }
+        ]
         answer = "Sechs: drei direkt in der Einreichung … Bei den Grundrissen gilt Index B vom 03.02.2026."
         assert all(_run(row, answer, tree, 2).values())
         over_read = _run(row, answer, [*tree, call("read_passage", document="EP-01_Grundrisse_Index-B.pdf")], 3)
@@ -299,83 +275,17 @@ class TestTheExemplarPassesItsRow:
         assert not browsed["must_not:knowledge_search"]
 
 
-class TestTheSuiteWiring:
-    def test_north_star_is_a_set_the_suite_loads(self):
-        assert [q["id"] for q in suite.set_questions("north-star")] == [r["id"] for r in ROWS]
+class TestTheMarksCheck:
+    MISMATCH = {"tools": {"must": ["read_passage", "canvas__mark"]}, "marks": {"mentions": [["11"], ["10"]]}}
+    SILENT = {"tools": {"must_not": ["canvas__mark"]}, "marks": "none", "mentions": ["Agrees"]}
 
-    def test_the_arm_and_the_look_switch_stay_with_their_sets(self, capsys):
-        with pytest.raises(SystemExit):
-            suite.main(["--set", "north-star", "--arm", "search"])
-        assert "--arm is for --set files" in capsys.readouterr().err
+    def _checks(self, expect: dict, marks: list[dict], calls: list[dict], answer: str = "") -> dict[str, bool]:
+        return files_eval.files_checks({**expect, "judge": []}, calls, answer, "q", None, [], 3, None, None, marks)
 
-    def test_the_report_lists_what_waits_and_the_horizon(self):
-        text = "\n".join(
-            north_star_eval.report_lines(
-                [], {"not_applicable": ["ns-drawn-box (given_box)"], "horizon": ["ns-learn-office"]}
-            )
-        )
-        assert "No run finished." in text
-        assert "Not applicable on this commit: ns-drawn-box (given_box)." in text
-        assert "Horizon, not run: ns-learn-office." in text
-
-
-CHECK_TS = REPO_ROOT / "apps/workspace/bff/document-check/check.ts"
-
-
-def _check_instruction_lines() -> list[str]:
-    """The lines ``checkInstruction`` joins, read off check.ts with its constants and placeholders filled."""
-    source = CHECK_TS.read_text(encoding="utf-8")
-    findings = re.search(r"export const MAX_FINDINGS = (\d+)", source).group(1)
-    body = source.split("export function checkInstruction", 1)[1].split("].join('\\n')", 1)[0]
-    lines = [m.group(2) for m in re.finditer(r"^    ([`'\"])(.*)\1,\s*$", body, re.MULTILINE)]
-    return [line.replace("${MAX_FINDINGS}", findings) for line in lines]
-
-
-class TestTheNoticeRows:
-    NOTICE = BY_ID["ns-notice-new-document"]
-    AGREES = BY_ID["ns-notice-agrees"]
-
-    @pytest.mark.parametrize("row", [NOTICE, AGREES], ids=lambda row: row["id"])
-    def test_the_question_is_the_document_checks_own_instruction_word_for_word(self, row):
-        document = {"name": row["focus_document"], "id": turn_input.trigger_fields(row)["focus_document_id"]}
-        expected = "\n".join(_check_instruction_lines())
-        expected = expected.replace("${document.name}", document["name"]).replace("${document.id}", document["id"])
-        assert len(_check_instruction_lines()) == 7
-        assert row["question"] == expected
-
-    def test_the_fixture_plants_the_mismatch_the_row_expects(self):
-        pages = {file.name: "\n".join(file.pages) for file in FILES_PROJECT.files}
-        assert "Wohnungen: 11" in pages["Brandschutzkonzept_Hubergasse14.pdf"]
-        assert "Wohnungen gesamt: 10" in pages["EP-01_Grundrisse_Index-B.pdf"]
-        assert "Wohnungen gesamt: 11" in pages["EP-01_Grundrisse_Index-A.pdf"], "Index A is the older Fassung"
-
-    def test_the_agreeing_row_asks_about_a_letter_that_repeats_the_permit_decision_number(self):
-        pages = {file.name: "\n".join(file.pages) for file in FILES_PROJECT.files}
-        zahl = "MA 37/567812-2026-1"
-        assert zahl in pages["Schreiben_MA37_Baubeginn.pdf"] and zahl in pages["Bescheid_MA37_Baubewilligung.pdf"]
-
-    def test_the_turn_is_the_one_the_upload_starts(self):
-        fields = turn_input.message_fields(self.NOTICE)
-        assert fields["focus_file_name"] == "Brandschutzkonzept_Hubergasse14.pdf"
-        assert fields["trigger"]["kind"] == "new_document"
-        message = turn_input.user_message(self.NOTICE["question"], fields)
-        assert message.trigger.kind == "new_document"
-        assert message.focus_document_id == fields["focus_document_id"]
-        assert message.focus_region is None
-
-    def _checks(self, row: dict, marks: list[dict], calls: list[dict], answer: str = "") -> dict[str, bool]:
-        expect = {**row["expect"], "judge": []}
-        return files_eval.files_checks(expect, calls, answer, row["question"], None, [], 3, None, None, marks)
-
-    def test_the_ideal_notice_holds_every_check(self):
-        mark = {
-            "page": 2,
-            "kind": "hint",
-            "body": "Das Konzept nennt 11 Wohnungen; Index B hat 10.",
-            "basis": "Brandschutzkonzept_Hubergasse14.pdf S. 2; EP-01_Grundrisse_Index-B.pdf S. 2",
-        }
-        calls = [call("read_passage", document="Brandschutzkonzept_Hubergasse14.pdf"), call("canvas__mark")]
-        assert all(self._checks(self.NOTICE, [mark], calls).values())
+    def test_a_mark_naming_both_values_holds_every_check(self):
+        mark = {"page": 2, "kind": "hint", "body": "Das Konzept nennt 11 Wohnungen; Index B hat 10."}
+        calls = [call("read_passage"), call("canvas__mark")]
+        assert all(self._checks(self.MISMATCH, [mark], calls).values())
 
     @pytest.mark.parametrize(
         "marks",
@@ -387,17 +297,12 @@ class TestTheNoticeRows:
         ],
         ids=["no-mark", "one-value", "similar-numbers", "values-split-over-two-marks"],
     )
-    def test_a_notice_without_a_mark_naming_both_values_fails(self, marks):
-        calls = [call("read_passage"), call("canvas__mark")]
-        checks = self._checks(self.NOTICE, marks, calls)
+    def test_marks_without_one_naming_both_values_fail(self, marks):
+        checks = self._checks(self.MISMATCH, marks, [call("read_passage"), call("canvas__mark")])
         assert not checks["marked:11&10"]
 
-    def test_the_notice_must_read_and_mark_by_the_canvas_tool(self):
-        checks = self._checks(self.NOTICE, [], [call("knowledge_search")])
-        assert not checks["must:canvas__mark"] and not checks["must:read_passage"]
-
     def test_silence_holds_when_nothing_was_proposed_and_fails_on_any_mark(self):
-        held = self._checks(self.AGREES, [], [call("read_passage")], "Agrees")
+        held = self._checks(self.SILENT, [], [call("read_passage")], "Agrees")
         assert all(held.values())
-        marked = self._checks(self.AGREES, [{"page": 1, "body": "x"}], [call("canvas__mark")], "Agrees")
+        marked = self._checks(self.SILENT, [{"page": 1, "body": "x"}], [call("canvas__mark")], "Agrees")
         assert not marked["marked:none"] and not marked["must_not:canvas__mark"]

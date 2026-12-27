@@ -1,14 +1,9 @@
-/**
- * Right-click on empty canvas in the file listing: New folder / Upload, then
- * View and Sort — the Finder/Explorer empty-space menu, mapped onto operations
- * this workspace already has.
- */
-
-import { FolderPlus, FolderUp, Upload } from 'lucide-react'
+import { FolderPlus, FolderUp, NotebookText, Upload } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
-import type { FileSort, FileSortKey } from '../lib/file-sort'
+import { defaultDirectionFor, type FileSort, type FileSortKey } from '../lib/file-sort'
 
 export interface ListingActionLabels {
+  newPage: string
   newFolder: string
   uploadFiles: string
   uploadFolder: string
@@ -17,13 +12,17 @@ export interface ListingActionLabels {
   sortName: string
   sortStatus: string
   sortSize: string
+  sortType: string
   sortAdded: string
+  sortEdited: string
 }
 
 export interface ListingActionEntriesInput {
   labels: ListingActionLabels
   view: 'cards' | 'list'
   sort: FileSort
+  isCreatingPage?: boolean
+  onNewPage?: () => void
   onNewFolder?: () => void
   onUploadFiles?: () => void
   onUploadFolder?: () => void
@@ -31,17 +30,21 @@ export interface ListingActionEntriesInput {
   onSortChange?: (sort: FileSort) => void
 }
 
-const SORT_KEYS: { key: FileSortKey; labelKey: keyof Pick<ListingActionLabels, 'sortName' | 'sortStatus' | 'sortSize' | 'sortAdded'> }[] = [
+const SORT_KEYS: { key: FileSortKey; labelKey: keyof Pick<ListingActionLabels, 'sortName' | 'sortStatus' | 'sortSize' | 'sortAdded' | 'sortEdited' | 'sortType'> }[] = [
+  { key: 'edited', labelKey: 'sortEdited' },
+  { key: 'added', labelKey: 'sortAdded' },
   { key: 'name', labelKey: 'sortName' },
+  { key: 'type', labelKey: 'sortType' },
   { key: 'status', labelKey: 'sortStatus' },
   { key: 'size', labelKey: 'sortSize' },
-  { key: 'added', labelKey: 'sortAdded' },
 ]
 
 export function listingActionEntries({
   labels,
   view,
   sort,
+  isCreatingPage = false,
+  onNewPage,
   onNewFolder,
   onUploadFiles,
   onUploadFolder,
@@ -50,6 +53,18 @@ export function listingActionEntries({
 }: ListingActionEntriesInput): ActionMenuEntry[] {
   const entries: ActionMenuEntry[] = []
 
+  if (onNewPage) {
+    entries.push({
+      type: 'item',
+      id: 'new-page',
+      label: labels.newPage,
+      icon: NotebookText,
+      disabled: isCreatingPage,
+      onSelect: onNewPage,
+      testId: 'listing-new-page',
+      attr: 'listing-new-page',
+    })
+  }
   if (onNewFolder) {
     entries.push({
       type: 'item',
@@ -106,7 +121,7 @@ export function listingActionEntries({
         if (!key) return
         onSortChange({
           key,
-          direction: key === 'name' ? 'asc' : 'desc',
+          direction: defaultDirectionFor(key),
         })
       },
       items: SORT_KEYS.map((row) => ({

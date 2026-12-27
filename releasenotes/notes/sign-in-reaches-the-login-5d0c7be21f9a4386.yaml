@@ -1,0 +1,11 @@
+---
+# area: administration
+# date: 2026-12-22
+fixes:
+  - >
+    Signing in from the website opens the login page straight away again. It
+    could stay on an empty page and make a sign-in in another tab fail with
+    "Your sign-in expired".
+  - >
+    The page that says a sign-in expired now leads on to the workspace once you
+    are signed in, instead of staying on the error.

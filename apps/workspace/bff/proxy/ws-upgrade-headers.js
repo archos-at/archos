@@ -1,22 +1,12 @@
 /**
  * The headers a client may NOT hand the backend through the WebSocket proxy.
  *
- * `server.js` forwards the upgrade request's headers to the Python backend and
- * then SETS the `x-grid-*` context headers from `/api/auth/websocket-scope`. It
- * set each one only when the scope response had the field, and deleted none,
- * so a header the client sent itself went through whenever the scope had no
- * value to overwrite it with. The backend reads them as decisions the BFF made:
- * `x-grid-model-overrides` (which model every agent group runs on, at the
- * organization's expense), `x-grid-budget` (how much is left), and
- * `x-grid-disabled-sources` (the sources the organization switched off). A
- * cookie-authenticated client outside a browser could pick all three.
- *
- * So the proxy removes every inbound `x-grid-*` header before it writes its
- * own, and `authorization` too: the backend's identity is the session the BFF
- * resolved for the scope, and a caller-chosen bearer beside that cookie would
- * make the two disagree. `x-internal-token` goes with them for the same reason
- * `x-grid-internal-token` does: no browser-facing request carries the service
- * secret. The Python readers prefer the signed envelope as well
+ * The backend reads the context headers as decisions the BFF made (models,
+ * budget, disabled sources), so the proxy removes every inbound `x-grid-*`
+ * header and every name in `SERVICE_HEADERS` before it writes its own, and
+ * `authorization` and `x-internal-token` too: the backend's identity is the
+ * session the BFF resolved, and no browser-facing request carries the service
+ * secret. The Python readers also prefer the signed envelope
  * (`get_signed_request_context`), so neither layer trusts the other to hold.
  *
  * CommonJS and import-free because `server.js` requires it at startup; the
@@ -25,13 +15,12 @@
 
 const CLIENT_CONTEXT_HEADER_PREFIX = 'x-grid-'
 const CLIENT_CREDENTIAL_HEADERS = new Set(['authorization', 'x-internal-token'])
+const TURN_DOOR_HEADERS = new Set(['x-turn-door', 'x-turn-session-source'])
 
 /**
- * The same context headers under their names without the product's (`x-budget`
- * for `x-grid-budget`), which the backend reads beside the old ones from this
- * release (`agent_host.legacy_headers`). Named one by one: `x-` alone is every
- * proxy's prefix. `tests/test_legacy_headers.py` holds this list and the
- * backend's equal.
+ * The context headers the backend reads, named one by one: `x-` alone is every
+ * proxy's prefix. `tests/test_ws_proxy_strip_list.py` holds this list to the
+ * header names the backend reads.
  */
 const SERVICE_HEADERS = new Set([
   'x-answer-message-id',
@@ -65,7 +54,12 @@ function stripClientContextHeaders(headers) {
   const removed = []
   for (const name of Object.keys(headers)) {
     const lower = name.toLowerCase()
-    if (lower.startsWith(CLIENT_CONTEXT_HEADER_PREFIX) || SERVICE_HEADERS.has(lower) || CLIENT_CREDENTIAL_HEADERS.has(lower)) {
+    if (
+      lower.startsWith(CLIENT_CONTEXT_HEADER_PREFIX) ||
+      SERVICE_HEADERS.has(lower) ||
+      CLIENT_CREDENTIAL_HEADERS.has(lower) ||
+      TURN_DOOR_HEADERS.has(lower)
+    ) {
       delete headers[name]
       removed.push(lower)
     }
@@ -73,7 +67,6 @@ function stripClientContextHeaders(headers) {
   return removed
 }
 
-// websockets 15's parser limits each line to 8192 bytes, not the decoded text.
 const WS_HEADER_LINE_MAX_BYTES = 8192
 
 /**
@@ -84,7 +77,6 @@ function findOversizedWsHeader(headers) {
   for (const [name, value] of Object.entries(headers)) {
     if (value === undefined) continue
     const values = Array.isArray(value) ? value : [value]
-    // Node combines cookie arrays into one line.
     const lines = name.toLowerCase() === 'cookie' ? [values.join('; ')] : values
     for (const line of lines) {
       const bytes = Buffer.byteLength(`${name}: ${line}\r\n`, 'utf8')

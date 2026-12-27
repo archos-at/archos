@@ -1,30 +1,14 @@
 'use client'
 
-/**
- * The margin of a Fundstelle excerpt: which document and which place `[N]`
- * is, and the way into it.
- *
- * An answer quotes a passage as a plain blockquote that ends in its citation
- * (`> „…" [3]`); the renderer draws it as an excerpt and asks the surface for
- * its source (`ExcerptSourceProvider`). The answer already resolved `[3]` for
- * its chip, so this reads the same `CitationScope` the chip reads, and opens
- * the document the way the chip's peek does: resolved first
- * (`resolveCitationTarget`), offered only when there is something to open, and
- * in the app at the cited page (`SourceDocumentDialog`). One click here where
- * the chip takes two, because an excerpt is the one place the reader has
- * already decided they want the source.
- */
-
 import { useState, type FC } from 'react'
+import { WhileOpen } from '@/components/ui/while-open'
 import { ExcerptMargin, OpenPassageButton } from '@/shared/components/MarkdownRenderer/answer-atoms'
 import type { ExcerptSourceProps } from '@/shared/components/MarkdownRenderer/answer-block-context'
 import type { CitationRef } from '../lib/citations'
-import { citedFileName, resolveCitationTarget } from '../lib/citations/target'
-import { useChatStore } from '../store'
-import { CitationOpenButton, LocusLine } from './CitationPeek'
+import { CitationOpenButton, LocusLine } from './citation-card'
 import { useCitationScope } from './CitationScope'
 import { SourceDocumentDialog } from './source-preview/source-document-dialog'
-import { useSourcePreviewIndex } from './source-preview/use-source-preview-index'
+import { useCitationTarget } from './source-preview/use-citation-target'
 
 export const CitationExcerptSource: FC<ExcerptSourceProps> = ({ number, stamp }) => {
   const scope = useCitationScope()
@@ -33,12 +17,6 @@ export const CitationExcerptSource: FC<ExcerptSourceProps> = ({ number, stamp })
   return <ResolvedExcerptSource citation={atQuote(ref, stamp)} verified={stamp?.status === 'verbatim'} />
 }
 
-/**
- * The citation opened at the quoted sentence: where the server found the
- * wording (its page), with the wording itself as the passage the viewer marks.
- * Only for a quote the server verified; any other opens at the citation's own
- * locus, as the chip does.
- */
 function atQuote(citation: CitationRef, stamp: ExcerptSourceProps['stamp']): CitationRef {
   if (!stamp || stamp.status !== 'verbatim') return citation
   const base = citation.locus ?? { key: `quote:${stamp.page ?? ''}`, isCited: true }
@@ -56,15 +34,7 @@ function atQuote(citation: CitationRef, stamp: ExcerptSourceProps['stamp']): Cit
 
 const ResolvedExcerptSource: FC<{ citation: CitationRef; verified: boolean }> = ({ citation, verified }) => {
   const [open, setOpen] = useState(false)
-  const projectId = useChatStore((s) => s.projectId)
-  const conversationId = useChatStore((s) => s.currentConversation?.id ?? null)
-  const url = citation.document.url
-  const previewIndex = useSourcePreviewIndex(projectId, conversationId, !url, citedFileName(citation.document))
-  const target = resolveCitationTarget(citation.document, {
-    locus: citation.locus,
-    storedDocuments: previewIndex?.storedDocuments,
-    baseCorpusFiles: previewIndex?.baseCorpusFiles,
-  })
+  const { target } = useCitationTarget(citation)
   const openable = target.kind === 'document' || target.kind === 'ris'
   return (
     <>
@@ -75,9 +45,6 @@ const ResolvedExcerptSource: FC<{ citation: CitationRef; verified: boolean }> = 
           !openable ? undefined : verified ? (
             <OpenPassageButton onOpen={() => setOpen(true)} />
           ) : (
-            // Alone on its row in the margin, so the overhang has nothing to
-            // overlap: it keeps the margin's height on a phone, the way the
-            // verified-quote button beside it does.
             <CitationOpenButton
               tint={citation.document.tint}
               onOpen={() => setOpen(true)}
@@ -86,7 +53,9 @@ const ResolvedExcerptSource: FC<{ citation: CitationRef; verified: boolean }> = 
           )
         }
       />
-      {open && <SourceDocumentDialog citation={citation} onClose={() => setOpen(false)} />}
+      <WhileOpen value={open}>
+        {(_, stands) => <SourceDocumentDialog open={stands} citation={citation} onClose={() => setOpen(false)} />}
+      </WhileOpen>
     </>
   )
 }

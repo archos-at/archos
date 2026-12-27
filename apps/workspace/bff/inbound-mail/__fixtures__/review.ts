@@ -1,10 +1,3 @@
-/**
- * Rows of a held mail as the review service reads them, for the specs of the
- * decision, the candidates and the service. Each builder answers a mail that
- * keeps every rule of migration 0196 for its state; a spec overrides only the
- * fact its case is about.
- */
-
 import type { InboundMailPartRow, InboundMailRow } from '@/lib/db/schema/inbound-mail'
 
 export const PROJECT_ID = '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
@@ -14,11 +7,13 @@ export const FILE_PART_ID = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d'
 export const THREAD_ID = '4e5f6a7b-8c9d-4e0f-8a1b-2c3d4e5f6a7b'
 export const FOLDER_ID = '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e'
 export const DOCUMENT_ID = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'
+export const RAW_FILE_ID = '5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d'
+export const READ_FILE_ID = '6b7c8d9e-0f1a-4b2c-8d3e-4f5a6b7c8d9e'
+export const ATTACHMENT_FILE_ID = '7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f'
 export const PERSON = 'user_01JCX0R4D8M2W6YB3N5Q7T9V1A'
 
 const AT = new Date('2026-10-21T08:14:00.000Z')
 
-/** A `member_verified` mail addressed to the project, waiting, with a reference match on {@link THREAD_ID}. */
 export function heldMail(overrides: Partial<InboundMailRow> = {}): InboundMailRow {
   return {
     id: MAIL_ID,
@@ -29,9 +24,8 @@ export function heldMail(overrides: Partial<InboundMailRow> = {}): InboundMailRo
     deliveryKey: 'a'.repeat(64),
     envelopeFrom: 'p.weber@statik-weber.at',
     rawSizeBytes: 4096,
-    stagingBucket: 'tenant-org-1',
-    rawStorageKey: `org/org_1/project/${PROJECT_ID}/_inbound-mail/${MAIL_ID}/raw.eml`,
-    readStorageKey: `org/org_1/project/${PROJECT_ID}/_inbound-mail/${MAIL_ID}/read.json`,
+    rawFileId: RAW_FILE_ID,
+    readFileId: READ_FILE_ID,
     rawScanStatus: 'clean',
     rawScanEngine: 'ClamAV 1.5.4/28157',
     rawScanSignature: null,
@@ -48,7 +42,6 @@ export function heldMail(overrides: Partial<InboundMailRow> = {}): InboundMailRo
     subject: 'AW: Statik Einreichung',
     participants: [],
     participantDomains: ['statik-weber.at'],
-    // Its one recipient is the project's own address, which is not counted.
     recipientCount: 0,
     senderTrust: 'member_verified',
     senderUserId: PERSON,
@@ -85,7 +78,6 @@ export function heldMail(overrides: Partial<InboundMailRow> = {}): InboundMailRo
   }
 }
 
-/** The mail's text part, waiting. */
 export function textPart(overrides: Partial<InboundMailPartRow> = {}): InboundMailPartRow {
   return {
     id: TEXT_PART_ID,
@@ -98,7 +90,7 @@ export function textPart(overrides: Partial<InboundMailPartRow> = {}): InboundMa
     contentType: 'text/plain',
     sizeBytes: 812,
     sha256: 'b'.repeat(64),
-    storageKey: null,
+    fileId: null,
     state: 'waiting',
     scanStatus: 'not_applicable',
     scanEngine: null,
@@ -127,7 +119,6 @@ export function textPart(overrides: Partial<InboundMailPartRow> = {}): InboundMa
   }
 }
 
-/** One clean PDF attachment, waiting. */
 export function filePart(overrides: Partial<InboundMailPartRow> = {}): InboundMailPartRow {
   return textPart({
     id: FILE_PART_ID,
@@ -137,7 +128,7 @@ export function filePart(overrides: Partial<InboundMailPartRow> = {}): InboundMa
     contentType: 'application/pdf',
     sizeBytes: 482113,
     sha256: 'c'.repeat(64),
-    storageKey: `org/org_1/project/${PROJECT_ID}/_inbound-mail/${MAIL_ID}/1`,
+    fileId: ATTACHMENT_FILE_ID,
     scanStatus: 'clean',
     scanEngine: 'ClamAV 1.5.4/28157',
     scannedAt: AT,

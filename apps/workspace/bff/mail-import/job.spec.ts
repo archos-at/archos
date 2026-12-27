@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/db/tenant-context', () => ({
   withTenant: vi.fn(async (_scope: unknown, fn: () => unknown) => await fn()),
   withPlatformAccess: vi.fn(async (_reason: string, fn: () => unknown) => await fn()),
@@ -16,7 +15,7 @@ vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
 vi.mock('@/lib/jobs-queue/repository', () => ({ findOpenJobId: vi.fn() }))
 vi.mock('@/lib/jobs-queue/enqueue', () => ({ enqueueJob: vi.fn(async () => ({ jobId: 'job_next' })) }))
 vi.mock('@/lib/auth/pinned-session', () => ({
-  resolvePinnedRequesterSession: vi.fn(async () => ({
+  resolvePinnedRequesterSessionStrict: vi.fn(async () => ({
     userId: 'user_anna',
     email: '',
     organizationMembershipId: 'om_1',
@@ -29,8 +28,11 @@ vi.mock('@/lib/projects/folder-service', () => ({
   findRootProjectFolderByName: vi.fn(async () => null),
   getOrCreateProjectFolderByName: vi.fn(async () => ({ id: 'folder_root', name: 'E-Mail-Import' })),
 }))
-vi.mock('./staging', () => ({ archiveUrlForBackend: vi.fn(async () => 'http://seaweedfs/presigned') }))
-vi.mock('./service', () => ({ discardStaging: vi.fn() }))
+vi.mock('./service', () => ({
+  discardStaging: vi.fn(),
+  heldParts: (ids: readonly (string | null)[]) => ids.filter((id) => id !== null),
+  missingParts: (_sizeBytes: number, ids: readonly (string | null)[]) => (ids.length > 0 ? [] : [1]),
+}))
 vi.mock('./archive-client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./archive-client')>()
   return { ...actual, readArchivePage: vi.fn() }
@@ -91,12 +93,13 @@ import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { requireFolderWrite } from '@/lib/authz/folder-access'
 import { folderReadOnlyError } from '@/lib/authz/folder-access-rule'
 import { findRootProjectFolderByName } from '@/lib/projects/folder-service'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import { resolveShelfFolderPath } from '@/lib/documents/folder-path'
 import { requireShelfWrite } from '@/lib/documents/shelf-authz'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { findOpenJobId } from '@/lib/jobs-queue/repository'
-import { readArchivePage, UnreadableArchiveError, type ArchivePage } from './archive-client'
+import { mailImportPayloadSchema } from '@/lib/jobs-queue/types'
+import { ArchiveMissingError, readArchivePage, UnreadableArchiveError, type ArchivePage } from './archive-client'
 import { renderPendingThreads } from '@/lib/mail-thread/archive'
 import { ARCHIVE_THREAD_RENDER_EFFECTS } from '@/lib/inbound-mail/batch-effects'
 import { openUploadBatch, sealJobUploadBatch } from '@/lib/upload-batches/service'
@@ -127,9 +130,7 @@ function row(overrides: Partial<MailImport> = {}): MailImport {
     filename: 'Büro 2019.pst',
     sizeBytes: 1000,
     status: 'importing',
-    stagingBucket: 'b',
-    stagingKey: 'k',
-    uploadId: null,
+    partFileIds: ['part-1', 'part-2'],
     stagingDeletedAt: null,
     rootFolderId: 'folder_archive',
     totalItems: 2,
@@ -198,12 +199,17 @@ describe('runMailImportSlice', () => {
 
     const result = await runMailImportSlice(session, payload, 'org_1')
 
+    expect(vi.mocked(readArchivePage).mock.calls[0][0]).toEqual({
+      organizationId: 'org_1',
+      parts: ['part-1', 'part-2'],
+      partSize: 32 * 1024 * 1024,
+      size: 1000,
+    })
     expect(result.done).toBe(true)
     expect(fileMail).toHaveBeenCalledOnce()
     expect(repository.advanceMailImport).toHaveBeenNthCalledWith(1, 'org_1', payload.importId, 0, expect.objectContaining({
       to: 1, mailsFiled: 1, filesFiled: 2, filesSkipped: 1, threadsCreated: 1, threadsAppended: 0, alreadyInProject: 0,
     }))
-    // A contact is counted, not sampled: a calendar walked first would fill every sample.
     expect(repository.advanceMailImport).toHaveBeenNthCalledWith(2, 'org_1', payload.importId, 1, expect.objectContaining({
       to: 2, itemsSkipped: 1,
       skippedSamples: [{ mail: 'm', file: 'x.exe', reason: 'type' }],
@@ -237,7 +243,6 @@ describe('runMailImportSlice', () => {
     expect((await runMailImportSlice(session, payload, 'org_1')).done).toBe(true)
     expect(repository.advanceMailImport).toHaveBeenCalledOnce()
     expect(emitInboxItems).not.toHaveBeenCalled()
-    // The other slice counted this mail's name stops; this one does not again.
     expect(recordNameStops).not.toHaveBeenCalled()
   })
 
@@ -270,6 +275,29 @@ describe('runMailImportSlice', () => {
     expect(emitInboxItems).toHaveBeenCalledWith([expect.objectContaining({ type: 'mail_import.failed' })])
   })
 
+  it('ends the import as archive_missing when the copy job found its archive gone, before reading or making a folder', async () => {
+    vi.mocked(repository.findMailImport).mockResolvedValueOnce(row({ partFileIds: [], rootFolderId: null }))
+
+    expect((await runMailImportSlice(session, payload, 'org_1')).done).toBe(true)
+    expect(readArchivePage).not.toHaveBeenCalled()
+    expect(createFolderWithFreeName).not.toHaveBeenCalled()
+    expect(repository.updateMailImport).toHaveBeenCalledWith('org_1', payload.importId, ['queued', 'importing'], expect.objectContaining({
+      status: 'failed', errorCode: 'archive_missing', lastError: expect.stringMatching(/imported again/),
+    }))
+    expect(emitInboxItems).toHaveBeenCalledWith([expect.objectContaining({ type: 'mail_import.failed' })])
+  })
+
+  it('ends the import as archive_missing when the file service no longer holds a part, without retrying', async () => {
+    vi.mocked(repository.findMailImport).mockResolvedValueOnce(row())
+    vi.mocked(readArchivePage).mockRejectedValueOnce(new ArchiveMissingError())
+
+    expect((await runMailImportSlice(session, payload, 'org_1')).done).toBe(true)
+    expect(enqueueJob).not.toHaveBeenCalled()
+    expect(repository.updateMailImport).toHaveBeenCalledWith('org_1', payload.importId, ['queued', 'importing'], expect.objectContaining({
+      status: 'failed', errorCode: 'archive_missing',
+    }))
+  })
+
   it('ends the import when the quota is full', async () => {
     vi.mocked(repository.findMailImport).mockResolvedValueOnce(row())
     vi.mocked(readArchivePage).mockResolvedValueOnce(page([mail], null, 1))
@@ -294,7 +322,6 @@ describe('runMailImportSlice', () => {
     })
     const queued = vi.mocked(enqueueJob).mock.calls[0][0]
     expect(queued).toMatchObject({ kind: 'mail_import', organizationId: 'org_1', payload })
-    // The second failure in a row waits the second backoff, five minutes.
     expect(queued.notBefore!.getTime()).toBeGreaterThanOrEqual(before + 5 * 60_000)
     expect(emitInboxItems).not.toHaveBeenCalled()
     vi.mocked(repository.findMailImport).mockReset()
@@ -337,6 +364,31 @@ describe('runMailImportSlice', () => {
     expect(repository.advanceMailImport).not.toHaveBeenCalled()
   })
 
+  it('hands what a half-filed mail has settled to its next slice, and forgets it once the mail is filed', async () => {
+    const inFlight = {
+      position: 0,
+      folderId: 'folder_mail',
+      attachments: [{ index: 0, filed: false as const, reason: 'unreadable' as const }],
+    }
+    vi.mocked(repository.findMailImport).mockResolvedValueOnce(row()).mockResolvedValueOnce(row())
+    vi.mocked(readArchivePage).mockResolvedValueOnce(page([mail], null, 1))
+    vi.mocked(fileMail).mockImplementationOnce(async (context) => {
+      context.inFlight = inFlight
+      throw new SliceBudgetSpentError()
+    })
+
+    const first = await runMailImportSlice(session, payload, 'org_1')
+    expect(mailImportPayloadSchema.parse(JSON.parse(JSON.stringify(first.payload))).inFlight).toEqual(inFlight)
+
+    vi.mocked(readArchivePage).mockResolvedValueOnce(page([mail, { ...mail, position: 1 }], null))
+    vi.mocked(fileMail).mockImplementationOnce(async (context) => {
+      expect(context.inFlight).toEqual(inFlight)
+      return { folderName: 'm', filesFiled: 0, filesSkipped: 1, skipped: [], nameStops: [], threadsCreated: 0, threadsAppended: 0, alreadyInProject: 0 }
+    })
+    vi.mocked(fileMail).mockRejectedValueOnce(new SliceBudgetSpentError())
+    expect(await runMailImportSlice(session, first.payload, 'org_1')).toMatchObject({ done: false, payload: { inFlight: undefined } })
+  })
+
   it('ends a slice quietly when the import moved on under it', async () => {
     vi.mocked(repository.findMailImport).mockResolvedValueOnce(row())
     vi.mocked(readArchivePage).mockResolvedValueOnce(page([mail], null, 1))
@@ -377,7 +429,6 @@ describe('runMailImportSlice', () => {
     await runMailImportSlice(session, payload, 'org_1')
     expect(repository.updateMailImport).toHaveBeenCalledWith('org_1', payload.importId, ['queued'], { status: 'importing' })
     expect(repository.updateMailImport).toHaveBeenCalledWith('org_1', payload.importId, ['importing'], { rootFolderId: 'folder_archive' })
-    // A root that did not exist is judged at the project root, then once more as the folder that now exists.
     expect(requireFolderWrite).toHaveBeenCalledWith(session, payload.projectId, [null])
     expect(requireFolderWrite).toHaveBeenCalledWith(session, payload.projectId, ['folder_root'])
   })
@@ -436,7 +487,6 @@ describe('runMailImportSlice, E-Mail-Verläufe (D33)', () => {
     expect(renderedAt).toBeGreaterThan(vi.mocked(fileMail).mock.invocationCallOrder[1])
     const completedAt = vi.mocked(repository.updateMailImport).mock.calls.findIndex(([, , , patch]) => patch.status === 'completed')
     expect(vi.mocked(repository.updateMailImport).mock.invocationCallOrder[completedAt]).toBeGreaterThan(renderedAt)
-    // The Verläufe' words are the starter's locale.
     expect(vi.mocked(filingContext).mock.calls[0][0]).toMatchObject({ locale: 'en' })
   })
 
@@ -538,7 +588,6 @@ describe('runMailImportSlice, E-Mail-Verläufe (D33)', () => {
     expect(openUploadBatch).toHaveBeenCalledWith(session, expect.objectContaining({ id: threads0, effects: ARCHIVE_THREAD_RENDER_EFFECTS }))
     expect(openUploadBatch).toHaveBeenCalledTimes(2)
     expect(batchStore.get(threads0)).toEqual({ sealed: true, documents: 0 })
-    // The files batch is never the quiet one.
     expect(vi.mocked(openUploadBatch).mock.calls.find(([, input]) => input.id === importBatchId(row().id, 0))?.[1]).not.toHaveProperty('effects')
   })
 })
@@ -647,7 +696,7 @@ describe('runMailImportSlice, upload batch', () => {
 describe('sweepStaleMailImports', () => {
   it('aborts an unfinished upload, requeues an import without a job, and leaves one with a job', async () => {
     vi.mocked(repository.listStaleOpenImports).mockResolvedValueOnce([
-      row({ id: 'a', status: 'uploading', uploadId: 'u1' }),
+      row({ id: 'a', status: 'uploading' }),
       row({ id: 'b', status: 'importing' }),
       row({ id: 'c', status: 'queued' }),
     ])
@@ -667,7 +716,7 @@ describe('sweepStaleMailImports', () => {
       row({ id: 'left', status: 'importing' }),
     ])
     vi.mocked(findOpenJobId).mockResolvedValue(null)
-    vi.mocked(resolvePinnedRequesterSession)
+    vi.mocked(resolvePinnedRequesterSessionStrict)
       .mockResolvedValueOnce({ userId: 'user_anna' } as never)
       .mockResolvedValueOnce(null)
 

@@ -1,40 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { captureDownloads } from '@/test-utils/downloads'
-import { downloadFetched, fileNameFromDisposition, startBrowserDownload } from './browser-download'
-
-describe('startBrowserDownload', () => {
-  afterEach(() => {
-    document.body.replaceChildren()
-  })
-
-  test('clicks a temporary attachment link and leaves the page in place', () => {
-    const click = vi.fn()
-    const created: HTMLAnchorElement[] = []
-    const original = document.createElement.bind(document)
-    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
-      const element = original(tagName)
-      if (tagName === 'a') {
-        created.push(element as HTMLAnchorElement)
-        element.click = click
-      }
-      return element
-    })
-
-    startBrowserDownload('https://files.example/plan.pdf?sig=1', 'Einreichplan.pdf')
-
-    expect(created).toHaveLength(1)
-    expect(created[0].href).toBe('https://files.example/plan.pdf?sig=1')
-    expect(created[0].download).toBe('Einreichplan.pdf')
-    expect(created[0].target).toBe('_blank')
-    expect(click).toHaveBeenCalledTimes(1)
-    expect(document.body.contains(created[0])).toBe(false)
-  })
-
-  test('does nothing with an empty url', () => {
-    startBrowserDownload('')
-    expect(document.body.childElementCount).toBe(0)
-  })
-})
+import { downloadFetched, fileNameFromDisposition, saveBlob } from './browser-download'
 
 describe('fileNameFromDisposition', () => {
   test('reads the UTF-8 name first, then the ASCII one, then the fallback', () => {
@@ -46,8 +12,28 @@ describe('fileNameFromDisposition', () => {
   })
 })
 
+describe('saveBlob', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  test('keeps the blob’s address until the browser has had time to read it, then frees it', () => {
+    vi.useFakeTimers()
+    const downloads = captureDownloads()
+    const revokeObjectURL = vi.fn()
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:file'), revokeObjectURL })
+
+    saveBlob(new Blob(['x']), 'rooms.csv')
+    expect(downloads).toEqual([{ href: 'blob:file', download: 'rooms.csv' }])
+    vi.advanceTimersByTime(10_000)
+    expect(revokeObjectURL).not.toHaveBeenCalled()
+    vi.runAllTimers()
+    expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:file')
+  })
+})
+
 describe('downloadFetched', () => {
-  // The link-clicking spec above stubs `createElement` for its own test.
   beforeEach(() => vi.restoreAllMocks())
   afterEach(() => {
     vi.unstubAllGlobals()

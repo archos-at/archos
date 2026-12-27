@@ -1,22 +1,15 @@
-# Website tier (apps/website: the public website) and the riso art kit
-# (packages/brand/art/riso, whose committed outputs are the app's vignettes).
-#
-# Included by the root Taskfile.yml with `flatten: true`: task names stay literal
-# (`website:check`). Shared vars (UI, WEBSITE, PY, ...) and env live in the root file.
-
 version: '3'
 
 tasks:
-  # ── website (apps/website — the public website, on the design system) ──
-
   website:install:
     desc: Install the website dependencies
     dir: '{{.WEBSITE}}'
     cmds:
       - bun install --frozen-lockfile
+      - task: release:artifacts
 
   website:check:
-    desc: Astro typecheck, the brand copies and the brand rules (scripts/check_brand_rules.mjs) for the website
+    desc: Astro typecheck, the brand copies and the brand rules (ci/checks/check_brand_rules.mjs) for the website
     dir: '{{.WEBSITE}}'
     cmds:
       - bun run check
@@ -34,14 +27,12 @@ tasks:
       - task: website:check
       - task: website:test
       - task: website:build
-      # The brand rules' own tests, then the rules once more over the fresh build:
-      # the AI-tag rule reads the built pages.
-      - node --test scripts/check_brand_rules.test.mjs
-      - bun scripts/check_brand_rules.mjs --require-build
+      - node --test ci/checks/check_brand_rules.test.mjs scripts/browser/chromium.test.mjs
+      - bun ci/checks/check_brand_rules.mjs --require-build
       - task: website:routes
       - task: website:a11y
-      # The riso kit's fast gate (the app's vignettes against their source); it borrows this install's sharp.
       - task: art:check
+      - node --test packages/document-design/test/print.test.mjs
 
   website:routes:
     desc: After a build, every old address answers its route fate (301 in one hop to a 200 page, or 410), and every page's JSON-LD holds
@@ -49,6 +40,12 @@ tasks:
     cmds:
       - bun run check:routes
       - bun run check:structured-data
+
+  website:index:
+    desc: 'List every address of the live site for IndexNow (Bing and the answer engines that read it); send them after a deploy with: task website:index -- --apply'
+    dir: '{{.WEBSITE}}'
+    cmds:
+      - node scripts/submit-to-search.mjs {{.CLI_ARGS}}
 
   website:test:
     desc: The website's unit tests (runtime specs and src/**/*.test.ts)
@@ -60,7 +57,7 @@ tasks:
     desc: axe-core WCAG 2.2 AA over every built page, DE and EN (needs a build and Playwright's Chromium)
     dir: '{{.WEBSITE}}'
     cmds:
-      - bunx playwright install chromium
+      - bunx playwright install chromium || node ../../scripts/browser/chromium.mjs
       - bun run check:a11y
 
   website:capture:
@@ -68,12 +65,6 @@ tasks:
     dir: '{{.WEBSITE}}'
     cmds:
       - bun run capture {{.CLI_ARGS}}
-
-  # ── riso art (packages/brand/art/riso — procedural prints) ──────────────
-  # The raw commands are `node art/riso/<script>.mjs` in packages/brand; every
-  # task below is one of them. They borrow apps/website's sharp, so run
-  # website:install first. The workflow and the series rules are in
-  # packages/brand/art/riso/README.md.
 
   art:setup:
     desc: Clone the pinned riso-windowseat kit into the user cache and find a browser (idempotent)
@@ -92,6 +83,11 @@ tasks:
     dir: packages/brand
     cmds:
       - node art/riso/export.mjs {{.CLI_ARGS}}
+
+  art:engrave:
+    desc: 'Draw the website footer picture again, or a proof of it: task art:engrave -- [--proof file.png] [--width 1440]'
+    cmds:
+      - uv run packages/brand/art/engraving/viaduct.py {{.CLI_ARGS}}
 
   art:verify:
     desc: The kit's determinism check on every riso job, in both engines (minutes; not in art:check)

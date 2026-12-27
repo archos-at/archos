@@ -1,19 +1,11 @@
+import { onAPage } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
- */
-/**
- * A mark's date and its Zuständige, driven through the TYPED CLIENT and the
- * real route, service and inbox emitters (ADR-0055). The document reader, the
- * repository and the inbox's writes are faked.
- *
- * What is pinned: the row that asks a Zuständige says by when; moving or
- * clearing the date tells the Zuständige who stays, in that same row; a date
- * that comes with a new Zuständige is that one's assignment, told once; and
- * nobody hears their own change.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@/lib/bim/model-queries', () => ({ findBimModelByDocument: vi.fn().mockResolvedValue(null) }))
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn().mockResolvedValue({
     userId: 'user_me',
@@ -71,6 +63,7 @@ import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 
 import { POST as create } from './route'
 import { PATCH as patch } from './[annotationId]/route'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 
@@ -97,12 +90,15 @@ const run = async (path: string, init?: RequestInit) => {
 const DOC = {
   id: 'doc_1',
   organizationId: 'org_1',
+  filename: 'Plan.pdf',
   scope: 'project',
   projectId: 'proj_1',
   publishedVersionId: 'ver_2',
 } as Partial<Document> as Document
 
 const MARK: AnnotationRecord = {
+  ...noRoundFacts(),
+  ...onAPage(),
   id: 'ann_1',
   organizationId: 'org_1',
   documentId: 'doc_1',
@@ -114,10 +110,17 @@ const MARK: AnnotationRecord = {
   y: 0.5,
   w: null,
   h: null,
+  points: null,
+  reading: null,
   kind: 'defect',
   body: 'Tür T30 fehlt im Fluchtweg',
   mentions: [],
   basis: null,
+  finding: null,
+  findingGroupId: null,
+  findingSubject: null,
+  setAsideReason: null,
+  setAsideNote: null,
   authorKind: 'person',
   status: 'open',
   assigneeUserId: 'user_anna',
@@ -170,6 +173,14 @@ describe('a mark’s date and its Zuständige', () => {
     ])
   })
 
+  it('reads the assignee "me" as the person who sets or changes the mark', async () => {
+    await createAnnotation('doc_1', { page: 1, shape: 'point', x: 0.5, y: 0.5, kind: 'defect', body: 'Brüstung', assigneeUserId: 'me' }, { run })
+    expect(vi.mocked(insertDocumentAnnotations).mock.calls[0]?.[0].marks[0]).toMatchObject({ assigneeUserId: 'user_me' })
+
+    await updateAnnotation('doc_1', 'ann_1', { assigneeUserId: 'me' }, { run })
+    expect(vi.mocked(updateDocumentAnnotation).mock.calls[0]?.[4]).toMatchObject({ assigneeUserId: 'user_me' })
+  })
+
   it('tells the Zuständige who stays that the date moved, in the row they have for the mark', async () => {
     await updateAnnotation('doc_1', 'ann_1', { dueOn: '2026-10-31' }, { run })
 
@@ -197,6 +208,16 @@ describe('a mark’s date and its Zuständige', () => {
     expect(sent.map((row) => [row.recipientUserId, row.payload?.variant, row.payload?.dueOn])).toEqual([
       ['user_ben', 'person', '2026-10-31'],
     ])
+  })
+
+  it('gives a change a comparison wrote neither a Zuständige nor a date, so no reminder ever names its number', async () => {
+    vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...MARK, kind: 'change', number: 1_000_001, assigneeUserId: null, dueOn: null })
+
+    await expect(updateAnnotation('doc_1', 'ann_1', { dueOn: '2026-10-31' }, { run })).rejects.toMatchObject({ status: 422 })
+    await expect(updateAnnotation('doc_1', 'ann_1', { assigneeUserId: 'user_ben' }, { run })).rejects.toMatchObject({ status: 422 })
+
+    expect(updateDocumentAnnotation).not.toHaveBeenCalled()
+    expect(await rows()).toEqual([])
   })
 
   it('tells nobody about a date on a mark without a Zuständige, or the Zuständige’s own change', async () => {

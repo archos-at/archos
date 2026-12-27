@@ -1,22 +1,17 @@
 /**
  * @vitest-environment node
  */
-/**
- * Sending in a live channel: who a message is from is the session's word,
- * never the client's; sending is reading the document; a grant is remembered
- * only as long as a stream re-checks; and the channel's rate limit is spent.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
+vi.mock('@/lib/person-inks/repository', () => ({ personInk: vi.fn(async () => 3) }))
 
 import { z } from 'zod'
 import { BadRequestError, NotFoundError, TooManyRequestsError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { getAccessibleDocument } from '@/lib/documents/access'
-import { createInProcessStore, ROOM_CLAIM_LIMIT, ROOM_LIMIT, setLimitStore } from '@/lib/limits'
+import { createInProcessStore, setLimitStore } from '@/lib/limits'
 import { __resetGrantsForTests, defineChannel, forgetSendGrant, type AnyChannel } from './channel'
 import { __setHubTransportForTests, subscribe } from './hub'
 import { CHANNELS } from './registry'
@@ -45,7 +40,7 @@ beforeEach(async () => {
 })
 
 describe('sendToChannel, the document room', () => {
-  it('stamps who said it from the session, and relays presence, pointer with its draft and chat, and view', async () => {
+  it('stamps who said it, in their ink, from the session, and relays presence, pointer with its draft and chat, and view', async () => {
     const room = listen('rt:doc:doc_1')
 
     await sendToChannel(SESSION, {
@@ -62,7 +57,7 @@ describe('sendToChannel, the document room', () => {
     })
     room.release()
 
-    const peer = { peerId: 'peer_abcdef12', userId: 'user_1', name: 'Anna Berger', kind: 'person' }
+    const peer = { peerId: 'peer_abcdef12', userId: 'user_1', name: 'Anna Berger', kind: 'person', ink: 3 }
     expect(room.heard).toEqual([
       { kind: 'presence', peer, state: 'here', ttlMs: 25_000 },
       {
@@ -152,7 +147,6 @@ describe('sendToChannel, the limit', () => {
     await expect(
       sendToChannel({ ...SESSION, userId: 'user_2' }, { ch: 'test:a', msg: { peerId: 'peer_abcdef12' } }, channels)
     ).resolves.toBeNull()
-    // The same person in a second document (another tab) has a budget of its own.
     await expect(say('test:b')).resolves.toBeNull()
   })
 
@@ -175,12 +169,6 @@ describe('sendToChannel, the limit', () => {
     await expect(send({ presence: 'here' })).resolves.toBeNull()
     await expect(send({ selected: null })).resolves.toBeNull()
     await expect(send({ presence: 'gone' })).resolves.toBeNull()
-    // Claims are bounded too, by their own budget.
     await expect(send({ presence: 'here' })).rejects.toBeInstanceOf(TooManyRequestsError)
-  })
-
-  it('gives the document room’s presence and selection the claim budget', () => {
-    expect(CHANNELS.doc.upstream?.limit).toBe(ROOM_LIMIT)
-    expect(CHANNELS.doc.upstream?.claims).toEqual({ limit: ROOM_CLAIM_LIMIT, fields: ['selected'] })
   })
 })

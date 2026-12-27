@@ -1,11 +1,3 @@
-"""The title block (Plankopf) as evidence for Fassungen: the record, the comparison, and the judge's use of it.
-
-Two documents with the same ``document_number`` are Fassungen of one document
-whatever their file names share, and the Index (else the date) printed on the
-sheet says which is newer, whatever the names say. The model is asked only when
-the title blocks leave it open. Nothing asserts a model's prose.
-"""
-
 from __future__ import annotations
 
 import json
@@ -28,6 +20,8 @@ from agent.knowledge.title_block import newest_first
 from agent.knowledge.title_block import normalise_date
 from agent.knowledge.title_block import normalise_revision
 from agent.knowledge.title_block import normalise_revision_facts
+from agent.knowledge.title_block import reads_as_date
+from agent.knowledge.title_block import revision_index_in
 from agent.knowledge.title_block import same_document
 from agent.knowledge.title_block import title_block_label
 
@@ -101,9 +95,6 @@ class TestTheRecord:
     def test_a_page_that_is_not_a_page_number_is_dropped(self, page):
         assert "page" not in normalise_revision_facts({"revision": "B", "page": page})
 
-    def test_a_value_is_capped(self):
-        assert len(normalise_revision_facts({"title": "x" * 500})["title"]) == 200
-
     def test_a_title_alone_does_not_say_which_document_or_state(self):
         assert identifies_document({"title": "Grundriss", "scale": "1:100"}) is False
         assert identifies_document({"revision": "B"}) is True
@@ -144,11 +135,8 @@ class TestWhichIsLater:
             ({"revision": "C"}, {"revision": "C"}, 0),
             ({"revision": "10"}, {"revision": "9"}, 1),
             ({"revision": "Z"}, {"revision": "A"}, 1),
-            # The Index decides before the date does.
             ({"revision": "C", "revision_date": "2026-01-01"}, {"revision": "B", "revision_date": "2026-06-01"}, 1),
-            # Same Index: the date decides.
             ({"revision": "B", "revision_date": "2026-09-01"}, {"revision": "B", "revision_date": "2026-06-01"}, 1),
-            # No Index at all: the date decides.
             ({"revision_date": "2026-06-01"}, {"revision_date": "2026-09-01"}, -1),
             ({"revision_date": "2026-06-01"}, {"revision_date": "2026-06-01"}, 0),
         ],
@@ -239,15 +227,9 @@ class TestTheTitleBlocksDecide:
         assert "Stand 01.09.2026 statt 01.06.2026" in verdict.reason
 
     def test_the_title_block_beats_the_file_names(self):
-        # The names say the new file is Index B and the candidate Index C; the sheets say the opposite.
         new = _doc("Grundriss_Index_B.pdf", facts=_facts(revision="C"), revision="Index B", series_key="grundriss")
         older = _doc("Grundriss_Index_C.pdf", facts=_facts(revision="B"), revision="Index C", series_key="grundriss")
         assert settle_by_title_block(new, [older])[1].of == "Grundriss_Index_C.pdf"
-
-    def test_a_candidate_that_is_the_later_state_suggests_nothing(self):
-        new = _doc("neu.pdf", facts=_facts(revision="B"))
-        later = _doc("spaeter.pdf", facts=_facts(revision="C"))
-        assert settle_by_title_block(new, [later]) == (True, None)
 
     def test_the_same_state_twice_is_a_copy_and_suggests_nothing(self):
         new = _doc("kopie.pdf", facts=_facts(revision="B"))
@@ -277,11 +259,6 @@ class TestTheJudge:
 
         assert verdict is not None and verdict.basis == "title_block"
         llm.invoke.assert_not_called()
-
-    def test_they_decide_without_any_model_at_all(self):
-        new = _doc("Neu.pdf", facts=_facts(revision="C"))
-        verdict = judge_revision(new, [_doc("Alt.pdf", facts=_facts(revision="B"))], None)
-        assert verdict is not None and verdict.of == "Alt.pdf"
 
     def test_a_later_candidate_is_not_asked_about_either(self):
         llm = self._llm(json.dumps({"of": "spaeter.pdf", "confidence": 0.99, "reason": "x"}))
@@ -314,3 +291,19 @@ class TestTheJudge:
         assert parse_revision_verdict(reply("zzz.pdf"), new, candidates).basis == "title_block"
         assert parse_revision_verdict(reply("A_Index_B.pdf"), new, candidates).basis == "name"
         assert parse_revision_verdict(reply("q.pdf"), new, candidates).basis == "content"
+
+
+@pytest.mark.parametrize(
+    ("text", "index"),
+    [("Index C", "C"), ("Rev. 3", "3"), ("idx: B", "B"), ("Indexplan", None), ("C", None), ("1,20", None)],
+)
+def test_a_printed_revision_index_is_read_only_after_its_label(text, index):
+    assert revision_index_in(text) == index
+
+
+@pytest.mark.parametrize(
+    ("text", "is_date"),
+    [("03.12.2026", True), ("2026-12-03", True), ("Stand 03.12.2026", True), ("1.20", False), ("32.13.2026", False)],
+)
+def test_a_printed_date_is_a_whole_date_and_a_measure_is_not(text, is_date):
+    assert reads_as_date(text) is is_date

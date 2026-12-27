@@ -1,10 +1,4 @@
-/**
- * The bin client (ADR-0088): a project's deleted folders and binned documents,
- * restoring one, purging one now, and the organization's setting for content
- * derived from deleted folders. The listing's shape is the route's own
- * (`@/lib/projects/folder-bin-wire`).
- */
-
+import { changeDocuments } from '@/lib/documents/document-changes'
 import { z } from 'zod'
 import {
   BIN_PAGE_MAX,
@@ -44,52 +38,45 @@ export type DeletedFolderContentPolicy = (typeof DELETED_FOLDER_CONTENT_POLICIES
 
 const PolicySchema = z.object({ policy: z.enum(DELETED_FOLDER_CONTENT_POLICIES) })
 
-/** A refusal, with the machine-readable reason when the server gave one. */
 export class FolderBinRequestError extends ApiRequestError {
   constructor(
     message: string,
     status: number,
-    readonly reason: string | null
+    readonly reason: string | null,
+    readonly folderName: string | null = null
   ) {
     super(message, status)
   }
 }
 
 async function request<T>(url: string, init: RequestInit, schema: z.ZodType<T>): Promise<T> {
-  const response = await fetch(url, init)
+  const response = await (init.method === 'GET' ? fetch(url, init) : changeDocuments(url, init))
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null)
-    const record = (body ?? {}) as { error?: unknown; details?: { reason?: unknown } }
+    const record = (body ?? {}) as { error?: unknown; details?: { reason?: unknown; folderName?: unknown } }
     const message = typeof record.error === 'string' ? record.error : `Request failed: ${response.status}`
     const reason = typeof record.details?.reason === 'string' ? record.details.reason : null
-    throw new FolderBinRequestError(message, response.status, reason)
+    const folderName = typeof record.details?.folderName === 'string' ? record.details.folderName : null
+    throw new FolderBinRequestError(message, response.status, reason, folderName)
   }
   return schema.parse(await response.json())
 }
 
-const project = (projectId: string): string => `/api/projects/${encodeURIComponent(projectId)}`
-
-/** One page of the bin, as large as the route serves; `cursor` continues after the page before. */
-export function listFolderBin(projectId: string, cursor?: string): Promise<FolderBinListing> {
+export function listFolderBin(binPath: string, cursor?: string): Promise<FolderBinListing> {
   const query = new URLSearchParams({ limit: String(BIN_PAGE_MAX), ...(cursor ? { cursor } : {}) })
-  return request(`${project(projectId)}/bin?${query.toString()}`, { method: 'GET' }, binListingSchema)
+  return request(`${binPath}?${query.toString()}`, { method: 'GET' }, binListingSchema)
 }
 
-/** Take a document that went to the bin on its own back out, to the folder it came from. */
 export function restoreDocument(documentId: string): Promise<DocumentRestoreResult> {
   return request(`/api/documents/${encodeURIComponent(documentId)}/restore`, { method: 'POST' }, documentRestoreResultSchema)
 }
 
-export function restoreFolder(projectId: string, folderId: string): Promise<RestoreFolderResult> {
-  return request(`${project(projectId)}/bin/${encodeURIComponent(folderId)}/restore`, { method: 'POST' }, RestoreSchema)
+export function restoreFolder(binPath: string, folderId: string): Promise<RestoreFolderResult> {
+  return request(`${binPath}/${encodeURIComponent(folderId)}/restore`, { method: 'POST' }, RestoreSchema)
 }
 
-export function purgeFolderNow(projectId: string, folderId: string): Promise<z.infer<typeof PurgeSchema>> {
-  return request(`${project(projectId)}/bin/${encodeURIComponent(folderId)}`, { method: 'DELETE' }, PurgeSchema)
-}
-
-export async function getDeletedFolderContentPolicy(): Promise<DeletedFolderContentPolicy> {
-  return (await request('/api/organization/deleted-folder-content', { method: 'GET' }, PolicySchema)).policy
+export function purgeFolderNow(binPath: string, folderId: string): Promise<z.infer<typeof PurgeSchema>> {
+  return request(`${binPath}/${encodeURIComponent(folderId)}`, { method: 'DELETE' }, PurgeSchema)
 }
 
 export async function saveDeletedFolderContentPolicy(policy: DeletedFolderContentPolicy): Promise<DeletedFolderContentPolicy> {

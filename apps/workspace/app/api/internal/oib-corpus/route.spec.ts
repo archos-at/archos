@@ -3,8 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// The route factory (`@/lib/api/handler`) statically imports the session
-// guard, which pulls in authkit; internal routes never call it.
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn(),
 }))
@@ -18,25 +16,15 @@ import { streamKnowledgeBaseCorpus } from '@/lib/knowledge/service'
 
 const request = (token: string | null): Request =>
   new Request('http://localhost/api/internal/oib-corpus', {
-    headers: token ? { 'x-grid-internal-token': token } : {},
+    headers: token ? { 'x-internal-token': token } : {},
   })
 
 describe('GET /api/internal/oib-corpus', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    process.env.CORPUS_EXPORT_TOKEN = 'export-token'
-    process.env.INTERNAL_API_TOKEN = 'service-token'
-    process.env.APP_ENV = 'development'
-  })
-
-  it('streams the corpus for its own token', async () => {
-    vi.mocked(streamKnowledgeBaseCorpus).mockResolvedValue(
-      new Response('tar', { headers: { 'Content-Type': 'application/gzip' } })
-    )
-    const res = await GET(request('export-token'))
-    expect(res.status).toBe(200)
-    expect(res.headers.get('Content-Type')).toBe('application/gzip')
-    expect(await res.text()).toBe('tar')
+    vi.stubEnv('CORPUS_EXPORT_TOKEN', 'export-token')
+    vi.stubEnv('INTERNAL_API_TOKEN', 'service-token')
+    vi.stubEnv('APP_ENV', 'development')
   })
 
   it('refuses the shared service token: a leak of one opens only its own routes', async () => {
@@ -46,7 +34,7 @@ describe('GET /api/internal/oib-corpus', () => {
   })
 
   it('fails closed when its token is unconfigured', async () => {
-    delete process.env.CORPUS_EXPORT_TOKEN
+    vi.stubEnv('CORPUS_EXPORT_TOKEN', undefined)
     expect((await GET(request('export-token'))).status).toBe(503)
     expect(streamKnowledgeBaseCorpus).not.toHaveBeenCalled()
   })

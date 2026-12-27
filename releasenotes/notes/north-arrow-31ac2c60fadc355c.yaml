@@ -1,0 +1,4 @@
+# area: bim
+# date: 2026-12-16
+features:
+  - The Grundriss of a model shows a north arrow that points to true north when the file states it.

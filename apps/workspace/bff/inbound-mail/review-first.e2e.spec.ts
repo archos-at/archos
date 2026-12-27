@@ -6,8 +6,7 @@
  * Postgres with migrations 0196 and 0197 through the restricted runtime role
  * (`scripts/rls-test-db.sh`):
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/inbound-mail/review-first.e2e.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/inbound-mail/review-first.e2e.spec.ts
  *
  * The owner's sentence is now: a project writer's own signed mail is filed
  * directly, as them; everything else waits for a person, and a mail that
@@ -17,7 +16,7 @@
  * repository and the real sender's filing and filing jobs:
  *
  * 1. A member WITHOUT write rights, signed for real: it waits (`office_member`),
- *    zero documents, no object outside its own `_inbound-mail/<mail>/`, no job
+ *    zero documents, no file outside its own project’s home, no job
  *    that files.
  * 2. The filing job, run before anyone decided, files nothing.
  * 3. Once a person decides to file its attachment, exactly that file becomes a
@@ -41,38 +40,41 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const store = vi.hoisted(() => ({
   objects: new Map<string, Uint8Array>(),
   writes: [] as string[],
   erased: [] as string[],
   dns: null as unknown,
-  /** Whether the member holds `project:documents:write` (WorkOS, mocked). */
   memberWrites: false,
 }))
 
 vi.mock('./staging', () => ({
   RAW_MESSAGE_CONTENT_TYPE: 'message/rfc822',
-  readStagedObject: vi.fn(async (_bucket: string, key: string) => {
-    const bytes = store.objects.get(key)
-    if (!bytes) throw new Error(`no object ${key}`)
+  readStagedObject: vi.fn(async (_organizationId: string, fileId: string) => {
+    const bytes = store.objects.get(fileId)
+    if (!bytes) throw new Error(`no file ${fileId}`)
     return bytes
   }),
-  putStagedObject: vi.fn(async (_bucket: string, key: string, body: Uint8Array) => {
-    store.writes.push(key)
-    store.objects.set(key, body)
-  }),
-  eraseStagedObjects: vi.fn(async (_bucket: string, keys: readonly string[]) => {
-    for (const key of keys) {
-      store.erased.push(key)
-      store.objects.delete(key)
+  readStagedObjectIfHeld: vi.fn(
+    async (_organizationId: string, fileId: string) => store.objects.get(fileId) ?? null
+  ),
+  putStagedObject: vi.fn(
+    async (
+      staged: { organizationId: string; projectId: string; fileId: string },
+      body: Uint8Array
+    ) => {
+      store.writes.push(`${staged.organizationId}/${staged.projectId}`)
+      store.objects.set(staged.fileId, body)
+    }
+  ),
+  eraseStagedObjects: vi.fn(async (_organizationId: string, fileIds: readonly string[]) => {
+    for (const fileId of fileIds) {
+      store.erased.push(fileId)
+      store.objects.delete(fileId)
     }
     return []
   }),
-  stagedObjectUrlForBackend: vi.fn(
-    async (_bucket: string, key: string) => `http://store.test/${key}`
-  ),
 }))
 vi.mock('@/lib/malware-scan/client', () => ({
   scanForMalware: vi.fn(async () => ({
@@ -105,7 +107,6 @@ vi.mock('@/lib/documents/accepted-types', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/documents/accepted-types')>()),
   acceptedTypesForOrganization: vi.fn(async () => ['.pdf', '.docx', '.txt', '.md']),
 }))
-// The receive job asks the strict form (a failed read is a fault, `receive-faults.ts`); both answer the same here.
 vi.mock('@/lib/sharing/directory', () => {
   const loadOrganizationDirectory = vi.fn()
   return { loadOrganizationDirectory, loadOrganizationDirectoryStrict: loadOrganizationDirectory }
@@ -154,7 +155,7 @@ vi.mock('./quiet-batch', () => ({
 vi.mock('@/lib/inbox/service', () => ({
   resolveInboxItemsAnchoredOn: vi.fn(async () => undefined),
 }))
-vi.mock('@/lib/documents/document-dispatch', () => ({ uploadDocument: vi.fn() }))
+vi.mock('@/lib/documents/shelf-upload', () => ({ uploadDocument: vi.fn() }))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now().toString(36)
@@ -165,6 +166,13 @@ const TOKEN = (STAMP + 'rvfst')
   .replace(/[^a-z2-7]/g, 'a')
   .padEnd(12, 'q')
   .slice(-12)
+
+describe('the suite is not silently skipped in CI', () => {
+  it('has a database to run against', () => {
+    if (!process.env.RLS_SUITE_REQUIRED) return
+    expect(url, 'TEST_DATABASE_URL is unset while RLS_SUITE_REQUIRED is set').toBeTruthy()
+  })
+})
 
 describe.skipIf(!url)('review first: nothing is filed without a person’s decision, the verified writer’s own included', () => {
   let db: ReturnType<typeof import('@/lib/db').getDb>
@@ -208,7 +216,7 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
     ).map((row) => row.kind)
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     vi.stubEnv('INBOUND_MAIL_DOMAIN', 'example.org')
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
@@ -258,7 +266,6 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
         VALUES (${ORG}, ${projectId}::uuid, ${TOKEN}, 'wohnbau', ${MEMBER_ID}) RETURNING id`)
     )[0]!.id
 
-    // A perfect mail: the member's, signed for real, to the project, with a PDF.
     const raw = await hostile.sign(
       hostile.message(
         hostile.multipart('mixed', [
@@ -274,19 +281,17 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
     mailId = await stage(raw)
   })
 
-  /** Stage a raw message as the webhook does (`received`, its bytes in the store); its id. */
   async function stage(raw: string): Promise<string> {
     const id = crypto.randomUUID()
     delivery += 1
-    const rawKey = `org/${ORG}/project/${projectId}/_inbound-mail/${id}/raw.eml`
-    store.objects.set(rawKey, hostile.bytes(raw))
+    const rawFile = crypto.randomUUID()
+    store.objects.set(rawFile, hostile.bytes(raw))
     await rows(sql`
-      INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, delivery_key, envelope_from, raw_size_bytes, staging_bucket, raw_storage_key, expires_at)
-      VALUES (${id}::uuid, ${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'received', ${String(delivery).padStart(64, 'e')}, ${MEMBER_EMAIL}, ${raw.length}, 'org-test-bucket', ${rawKey}, now() + interval '30 days')`)
+      INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, delivery_key, envelope_from, raw_size_bytes, raw_file_id, expires_at)
+      VALUES (${id}::uuid, ${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'received', ${String(delivery).padStart(64, 'e')}, ${MEMBER_EMAIL}, ${raw.length}, ${rawFile}::uuid, now() + interval '30 days')`)
     return id
   }
 
-  /** A signed mail of the member's with one PDF; `headers` as `hostile.message` takes them. */
   async function memberMail(file: string, headers: Record<string, string | null>, signed = true): Promise<string> {
     const raw = hostile.message(
       hostile.multipart('mixed', [hostile.BODY, hostile.attachment(file, 'application/pdf', hostile.pdf(file))]),
@@ -329,9 +334,7 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
     expect(await documentCount()).toBe(0)
     expect(store.writes.length).toBeGreaterThan(0)
     expect(
-      store.writes.every((key) =>
-        key.startsWith(`org/${ORG}/project/${projectId}/_inbound-mail/${mailId}/`)
-      )
+      store.writes.every((home) => home === `${ORG}/${projectId}`)
     ).toBe(true)
     expect(await jobKinds()).not.toContain('inbound_mail_file')
     expect(await jobKinds()).not.toContain('inbound_mail_follow')
@@ -340,7 +343,7 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
 
   it('2. files nothing when the filing job runs before anyone decided', async () => {
     const { runInboundMailFiling } = await import('./file-job')
-    const { uploadDocument } = await import('@/lib/documents/document-dispatch')
+    const { uploadDocument } = await import('@/lib/documents/shelf-upload')
     const requester = {
       userId: MEMBER_ID,
       email: MEMBER_EMAIL,
@@ -360,17 +363,17 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
   it('3. files exactly what the person decided, as that person, and the text becomes nothing', async () => {
     const repository = await import('./repository')
     const { runInboundMailFiling } = await import('./file-job')
-    const { uploadDocument } = await import('@/lib/documents/document-dispatch')
+    const { uploadDocument } = await import('@/lib/documents/shelf-upload')
     vi.mocked(uploadDocument).mockImplementation(async (asWho, input) => {
       const [row] = Array.from(
         await db.execute(sql`
-          INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-          VALUES (${asWho.organizationId}, ${asWho.userId}, ${input.file.name}, ${`k/${STAMP}/upload`}, ${`coll_review_first_${STAMP}`}, 'completed', 'project', ${input.projectId}::uuid, ${input.folderId}::uuid)
+          INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+          VALUES (${asWho.organizationId}, ${asWho.userId}, ${input.file.name}, gen_random_uuid(), ${`coll_review_first_${STAMP}`}, 'completed', 'project', ${input.projectId}::uuid, ${input.folderId}::uuid)
           RETURNING id`)
       ) as Array<{ id: string }>
       await db.execute(sql`
-        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
-        VALUES (${asWho.organizationId}, ${row!.id}::uuid, ${input.projectId}::uuid, 1, 'superseded', ${`k/${STAMP}/upload/v1`}, ${asWho.userId}, ${asWho.userId}, now())`)
+        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
+        VALUES (${asWho.organizationId}, ${row!.id}::uuid, ${input.projectId}::uuid, 1, 'superseded', gen_random_uuid(), ${asWho.userId}, ${asWho.userId}, now())`)
       return { documentId: row!.id, jobId: 'job', status: 'pending', filename: input.file.name }
     })
 
@@ -416,7 +419,7 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
       role: 'member',
       permissions: [],
     }
-    await inTenant(() => runInboundMailFiling(session, { projectId, mailIds: [mailId], requester }))
+    await inTenant(() => runInboundMailFiling(session, { projectId, mailIds: [mailId], decisionIds: [decisionId], requester }))
 
     expect(uploadDocument).toHaveBeenCalledOnce()
     const [asWho, input] = vi.mocked(uploadDocument).mock.calls[0]!
@@ -425,14 +428,13 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
     expect(await documentCount()).toBe(1)
     expect(
       await rows(
-        sql`SELECT kind, state, storage_key IS NULL AS erased FROM inbound_mail_parts WHERE mail_id = ${mailId}::uuid ORDER BY position`
+        sql`SELECT kind, state, file_id IS NULL AS erased FROM inbound_mail_parts WHERE mail_id = ${mailId}::uuid ORDER BY position`
       )
     ).toEqual([
       { kind: 'message', state: 'dismissed', erased: true },
       { kind: 'attachment', state: 'filed', erased: true },
     ])
-    expect(store.erased).toContain(file.storageKey)
-    // What the filing then says it became (`filedAs`): the Fassung of the document it made, read per project.
+    expect(store.erased).toContain(file.fileId)
     const filedPart = (await inTenant(() => repository.findMailParts([mailId]))).find((part) => part.kind === 'attachment')
     expect(filedPart?.documentVersionId).toEqual(expect.any(String))
     const versionId = filedPart?.documentVersionId as string
@@ -451,13 +453,12 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
     const { runInboundMailSenderFile, SENDER_FILE_MAX_WAITS } = await import('./sender-file-job')
     const { runInboundMailFiling } = await import('./file-job')
     const { resolvePinnedRequesterSessionStrict } = await import('@/lib/auth/pinned-session')
-    const { uploadDocument } = await import('@/lib/documents/document-dispatch')
+    const { uploadDocument } = await import('@/lib/documents/shelf-upload')
     vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(session)
     vi.mocked(uploadDocument).mockClear()
     store.memberWrites = true
-    // The text the reader could not read waits for its sender (a flagged part is never filed without a click); the attachment goes.
     const { readMail } = await import('./read-client')
-    const read = await readMail('unused')
+    const read = await readMail({ organizationId: ORG, fileId: 'unused' })
     vi.mocked(readMail).mockResolvedValueOnce({ ...read, unreadable: true, unreadableReasons: ['failed'] })
     const direct = await stage(await memberMail('S-102_A.pdf', { 'Message-ID': '<m4@buero-muster.at>' }))
     const before = await documentCount()
@@ -465,7 +466,6 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
     await receive(direct)
     expect(await classOf(direct)).toEqual({ status: 'waiting', sender_trust: 'member_verified', sender_class: 'verified_writer' })
     expect(await jobKinds()).toContain('inbound_mail_sender_file')
-    // The agent's suggestion, as the suggest job would store it: the attachment's confident place.
     await rows(sql`
       UPDATE inbound_mail_parts SET suggestion = ${JSON.stringify({ folderId, folderPath: 'Statik', newFolder: false, documentType: null, reason: 'Statik' })}::jsonb
        WHERE mail_id = ${direct}::uuid AND kind = 'attachment'`)

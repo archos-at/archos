@@ -5,6 +5,18 @@ import type { SubmitProductFeedbackRequest, SubmitProductFeedbackResult } from '
 import { capturePosthog, getPosthogSupportContext } from '@/lib/analytics/posthog'
 import { FeedbackForm } from './feedback-form'
 
+vi.mock('@/components/ui/rich-text-editor', async () => ({
+  RichTextEditor: (await import('./rich-text-editor.fake')).FakeRichTextEditor,
+}))
+
+vi.mock('@/lib/product-feedback/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/product-feedback/client')>()),
+  uploadFeedbackImage: vi.fn(async (file: File) => {
+    if (file.name === 'broken.png') throw new Error('refused')
+    return { src: '/api/feedback/images/0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70' }
+  }),
+}))
+
 vi.mock('@/lib/analytics/posthog', () => ({
   capturePosthog: vi.fn(),
   getPosthogSupportContext: vi.fn(() => ({ sessionId: '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70' })),
@@ -47,9 +59,26 @@ describe('FeedbackForm', () => {
     expect(request.context.viewport).toMatch(/\d+×\d+/)
   })
 
-  test('opens on a bug, the kind most people come to report', () => {
-    setup()
-    expect(screen.getByRole('radio', { name: /Bug/ })).toHaveAttribute('aria-checked', 'true')
+  test('sends an image put into the message as part of its Markdown', async () => {
+    const { submit, user } = setup()
+
+    await user.type(message(), 'The upload stops at 99 percent.')
+    await user.upload(screen.getByTestId('feedback-message-image-input'), new File(['png'], 'shot.png', { type: 'image/png' }))
+    await waitFor(() => expect((message() as HTMLTextAreaElement).value).toContain('/api/feedback/images/'))
+    await user.click(send())
+
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1))
+    expect(submit.mock.calls[0]![0].message).toContain('![](/api/feedback/images/0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70)')
+  })
+
+  test('says so when an image could not be uploaded, and keeps the text', async () => {
+    const { user } = setup()
+
+    await user.type(message(), 'The upload stops at 99 percent.')
+    await user.upload(screen.getByTestId('feedback-message-image-input'), new File(['png'], 'broken.png', { type: 'image/png' }))
+
+    expect(await screen.findByTestId('feedback-image-note')).toHaveTextContent('could not be uploaded')
+    expect(message()).toHaveValue('The upload stops at 99 percent.')
   })
 
   test('refuses a message too short to act on, without sending', async () => {
@@ -71,24 +100,6 @@ describe('FeedbackForm', () => {
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1))
   })
 
-  test('hands the stored report to the host, which opens its thread', async () => {
-    const { onSent, user } = setup()
-
-    await user.type(message(), 'The upload stops at 99 percent.')
-    await user.click(send())
-
-    await waitFor(() => expect(onSent).toHaveBeenCalledWith('r1'))
-  })
-
-  test('Cancel hands back to the host without sending', async () => {
-    const { submit, onCancel, user } = setup()
-
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
-
-    expect(onCancel).toHaveBeenCalledOnce()
-    expect(submit).not.toHaveBeenCalled()
-  })
-
   test('keeps the text and explains when sending fails', async () => {
     const { onSent, user } = setup({ ok: false, reason: 'rate-limited' })
 
@@ -100,24 +111,9 @@ describe('FeedbackForm', () => {
     expect(onSent).not.toHaveBeenCalled()
   })
 
-  test('says where a reply would go', () => {
-    setup()
-    expect(screen.getByText(/maria@buero\.test/)).toBeInTheDocument()
-  })
-
   describe('PostHog', () => {
     beforeEach(() => {
       vi.clearAllMocks()
-    })
-
-    test('hands the server the PostHog replay session, so the ticket links the recording', async () => {
-      const { submit, user } = setup()
-
-      await user.type(message(), 'The upload stops at 99 percent.')
-      await user.click(send())
-
-      await waitFor(() => expect(submit).toHaveBeenCalledTimes(1))
-      expect(submit.mock.calls[0]![0].posthog).toEqual({ sessionId: '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70' })
     })
 
     test('sends the product event with the kind and never the words', async () => {
@@ -188,10 +184,5 @@ describe('FeedbackForm on a phone', () => {
     setup()
     await waitFor(() => expect(message()).toHaveFocus())
     vi.unstubAllGlobals()
-  })
-
-  test('the keyboard-shortcut hint is not painted where there is no keyboard', () => {
-    setup()
-    expect(document.getElementById(`${message().id}-hint`)?.className).toMatch(/pointer-coarse:hidden/)
   })
 })

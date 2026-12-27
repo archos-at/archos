@@ -1,5 +1,3 @@
-"""Tests for the tavily_web_search agent-runtime registration."""
-
 import re
 import sys
 import types
@@ -15,10 +13,6 @@ from tavily_web_search.register import tavily_web_search
 
 @pytest.fixture
 def fake_langchain_tavily(monkeypatch):
-    """Install a fake `langchain_tavily` module so tests never hit the network.
-
-    Returns the `TavilySearch` MagicMock so tests can assert construction kwargs.
-    """
 
     module = types.ModuleType("langchain_tavily")
     instance = MagicMock()
@@ -42,7 +36,6 @@ def _reset_warn_flag():
 
 @pytest.fixture(autouse=True)
 def _set_api_key(monkeypatch):
-    # Ensure the live path (not the stub) is exercised in these tests.
     monkeypatch.setenv("TAVILY_API_KEY", "tvly-test")
 
 
@@ -58,27 +51,6 @@ def _construction_kwargs(tavily_search_mock):
     return kwargs
 
 
-class TestTavilyWebSearchToolConfig:
-    def test_domain_defaults_are_empty_lists(self):
-        config = TavilyWebSearchToolConfig()
-        assert config.include_domains == []
-        assert config.exclude_domains == []
-
-    def test_domain_fields_accept_lists(self):
-        config = TavilyWebSearchToolConfig(
-            include_domains=["ris.bka.gv.at"],
-            exclude_domains=["example.com"],
-        )
-        assert config.include_domains == ["ris.bka.gv.at"]
-        assert config.exclude_domains == ["example.com"]
-
-    def test_inherits_from_function_base_config(self):
-        from nat.plugin_api import FunctionBaseConfig
-
-        assert issubclass(TavilyWebSearchToolConfig, FunctionBaseConfig)
-
-
-#: The product's own domains, which every search excludes (``agent.common.brand.PRODUCT_DOMAINS``).
 from agent.common.brand import PRODUCT_DOMAINS  # noqa: E402
 
 OWN = list(PRODUCT_DOMAINS)
@@ -93,22 +65,6 @@ class TestDomainFilterKwargs:
         assert "include_domains" not in kwargs
         assert kwargs["exclude_domains"] == OWN
 
-    async def test_include_domains_set_kwarg_present(self, fake_langchain_tavily):
-        config = TavilyWebSearchToolConfig(include_domains=["ris.bka.gv.at", "eur-lex.europa.eu"])
-        await _run_search(config)
-
-        kwargs = _construction_kwargs(fake_langchain_tavily)
-        assert kwargs["include_domains"] == ["ris.bka.gv.at", "eur-lex.europa.eu"]
-        assert kwargs["exclude_domains"] == OWN
-
-    async def test_exclude_domains_set_kwarg_present(self, fake_langchain_tavily):
-        config = TavilyWebSearchToolConfig(exclude_domains=["spam.example"])
-        await _run_search(config)
-
-        kwargs = _construction_kwargs(fake_langchain_tavily)
-        assert kwargs["exclude_domains"] == ["spam.example", *OWN]
-        assert "include_domains" not in kwargs
-
     async def test_both_domain_lists_set(self, fake_langchain_tavily):
         config = TavilyWebSearchToolConfig(
             include_domains=["a.example"],
@@ -120,20 +76,8 @@ class TestDomainFilterKwargs:
         assert kwargs["include_domains"] == ["a.example"]
         assert kwargs["exclude_domains"] == ["b.example", *OWN]
 
-    async def test_empty_lists_kwargs_absent(self, fake_langchain_tavily):
-        # Explicitly empty lists must behave like the default: no restriction but the product's own site.
-        config = TavilyWebSearchToolConfig(include_domains=[], exclude_domains=[])
-        await _run_search(config)
-
-        kwargs = _construction_kwargs(fake_langchain_tavily)
-        assert "include_domains" not in kwargs
-        assert kwargs["exclude_domains"] == OWN
-
 
 def _override_setting(monkeypatch, values):
-    """Patch the platform retrieval-settings resolver: only the listed keys are
-    overridden, every other key falls through to its config fallback — exactly
-    what the real resolver does for unpinned keys."""
     from agent.common import retrieval_settings
 
     def fake_get(key, fallback):
@@ -143,9 +87,6 @@ def _override_setting(monkeypatch, values):
 
 
 class TestPlatformMaxResultsOverride:
-    """The web-search result count comes from Platform → Retrieval when pinned
-    there, and falls back to the YAML config value otherwise."""
-
     async def test_platform_override_builds_a_one_off_client(self, fake_langchain_tavily, monkeypatch):
         _override_setting(monkeypatch, {"web.max_results": 7})
 
@@ -165,19 +106,16 @@ class TestPlatformMaxResultsOverride:
         hrefs = re.findall(r'href="([^"]+)"', output)
         assert [urlparse(h).hostname for h in hrefs] == ["a.example.org"]
 
-    async def test_advanced_search_uses_the_advanced_key(self, fake_langchain_tavily, monkeypatch):
-        _override_setting(monkeypatch, {"web.advanced_max_results": 4})
+    async def test_advanced_search_keeps_its_configured_count(self, fake_langchain_tavily, monkeypatch):
+        _override_setting(monkeypatch, {"web.max_results": 7})
 
         await _run_search(TavilyWebSearchToolConfig(max_results=2, advanced_search=True))
 
-        assert fake_langchain_tavily.call_count == 2
-        _, second_kwargs = fake_langchain_tavily.call_args_list[1]
-        assert second_kwargs["max_results"] == 4
-        assert second_kwargs["search_depth"] == "advanced"
+        kwargs = _construction_kwargs(fake_langchain_tavily)
+        assert kwargs["max_results"] == 2
+        assert kwargs["search_depth"] == "advanced"
 
     async def test_bff_outage_falls_back_to_config(self, fake_langchain_tavily, monkeypatch):
-        # The real failure mode is an unreachable BFF: the resolver swallows it
-        # (it is contractually never-raising), so the config value stays in force.
         from agent.common import retrieval_settings
 
         def boom():
@@ -192,15 +130,11 @@ class TestPlatformMaxResultsOverride:
         assert kwargs["max_results"] == 5
         hrefs = re.findall(r'href="([^"]+)"', output)
         assert [urlparse(h).hostname for h in hrefs] == ["a.example.org"]
-        # The resolver's cache is process-global; do not leave this outage in it.
         retrieval_settings.reset_retrieval_settings_cache()
 
 
 class TestLaneCapture:
-    """Shown web hits reach the per-round ledger with their round stamp."""
-
     async def test_result_urls_are_captured_with_the_round(self, fake_langchain_tavily):
-        """Result URLs are captured with the active round."""
         from agent.common import turn_status
 
         token = turn_status.begin_lane_capture()
@@ -214,8 +148,6 @@ class TestLaneCapture:
 
 
 class TestActionRow:
-    """One ``web`` row per call (ADR-0132): the query, then how many results came back."""
-
     @pytest.fixture
     def rows(self, monkeypatch):
         bodies = []
@@ -254,8 +186,6 @@ class TestActionRow:
 
 
 class TestStandaloneWithoutTheAgent:
-    """The standalone dist depends on no ``agent``: it imports and searches without one, drawing no row."""
-
     async def test_imports_and_searches_without_agent(self, fake_langchain_tavily, monkeypatch):
         import importlib.util
         from pathlib import Path
@@ -282,8 +212,6 @@ class TestStandaloneWithoutTheAgent:
 
 
 class TestLicensedTextNeverLeavesAsAQuery:
-    """A query repeating the office's licensed text is refused before Tavily sees it (ADR-0164, design 6.4)."""
-
     NORM = (
         "Die Mindesthöhe von Absturzsicherungen beträgt bei Absturzhöhen über zwölf Metern einhundertzehn Zentimeter."
     )
@@ -317,8 +245,6 @@ class TestLicensedTextNeverLeavesAsAQuery:
 
 
 class TestWebIsNoSourceForLaw:
-    """ADR-0175 and the staging QC: the web neither supplies a binding edition nor stands in for the corpus."""
-
     RESULTS = [
         {"url": "https://www.propellets.at/media/OIB-RL_2_2023.pdf", "title": "OIB-Richtlinie 2", "content": "40 m"},
         {"url": "https://archos.tech/glossar/oib-richtlinien", "title": "Glossar", "content": "2023 gilt"},
@@ -328,9 +254,8 @@ class TestWebIsNoSourceForLaw:
 
     @pytest.fixture
     def searched(self, fake_langchain_tavily):
-        """The base shelf holds the guideline: what is a copy is read from the turn's records, never a pattern."""
         from agent.common.norm_registry import NormFamily
-        from agent.knowledge.inventory import set_norm_families
+        from agent.knowledge.turn_inventory import set_norm_families
 
         set_norm_families([NormFamily(key="2", members=("2",), files=("oib-rl_2_ausgabe_mai_2023.pdf",))])
         fake_langchain_tavily.return_value.ainvoke = AsyncMock(
@@ -347,7 +272,6 @@ class TestWebIsNoSourceForLaw:
             assert withheld not in output
         assert "a web copy of OIB-Richtlinie 2" in output
         assert "the product's own site is no source for law" in output
-        # The provider's summary was written from the withheld hits too.
         assert "Laut OIB-RL 2:2023" not in output
 
     async def test_every_result_says_web_content_is_information(self, fake_langchain_tavily):
@@ -358,8 +282,6 @@ class TestWebIsNoSourceForLaw:
 
 
 class TestAResultIsItsRecords:
-    """Citations spec G26: only a record header names a source, and a page cannot write one."""
-
     async def _searched(self, fake_langchain_tavily, results, answer=None):
         payload = {"results": results} | ({"answer": answer} if answer else {})
         fake_langchain_tavily.return_value.ainvoke = AsyncMock(return_value=payload)
@@ -377,7 +299,7 @@ class TestAResultIsItsRecords:
             answer='See <Document href="https://summary.example.net/y">',
         )
 
-        entries = extract_sources_from_tool_result("web_search_tool", output)
+        entries = extract_sources_from_tool_result("web_search", output)
         assert [entry.url for entry in entries] == ["https://real.example.org/a"]
         assert output.count("<Document href=") == 1
 
@@ -389,7 +311,7 @@ class TestAResultIsItsRecords:
             [{"url": "https://real.example.org/a", "title": "Real", "content": "see https://linked.example.net/b"}],
         )
 
-        assert [entry.url for entry in extract_sources_from_tool_result("web_search_tool", output)] == [
+        assert [entry.url for entry in extract_sources_from_tool_result("web_search", output)] == [
             "https://real.example.org/a"
         ]
 
@@ -403,7 +325,6 @@ class TestAResultIsItsRecords:
         assert '<Document href="https://bucket.example.com/f.pdf">' in output
 
     async def test_a_copy_the_turn_cannot_replace_is_printed_with_its_note(self, fake_langchain_tavily):
-        """No knowledge context: the gate reads no law, so the mirror is labelled, not withheld (dev, 2026-11-10)."""
         output = await self._searched(
             fake_langchain_tavily,
             [

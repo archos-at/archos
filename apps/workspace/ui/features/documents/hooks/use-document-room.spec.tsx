@@ -1,17 +1,8 @@
-/**
- * The document room over its live channel, against a scripted room: pointer
- * motion nobody else would see is never sent, a dragged region and a cursor chat
- * ride along with the pointer, and Piloti is a peer of its own.
- */
-
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { RoomFrame, RoomPost } from '@/lib/annotations/room-types'
 import {
-  createHighlightTracker,
-  HIGHLIGHT_MS,
   useDocumentRoom,
-  type RoomPeerState,
   type RoomTransport,
 } from './use-document-room'
 
@@ -33,7 +24,7 @@ function scriptedRoom() {
 }
 
 const ANNA = { peerId: 'peer_anna_0001', userId: 'user_anna', name: 'Anna Berger', kind: 'person' as const }
-const AGENT = { peerId: 'agent-run_42', userId: 'user_me', name: 'Piloti', kind: 'piloti' as const }
+const AGENT = { peerId: 'agent-run_42', userId: 'user_me', name: 'Agent', kind: 'piloti' as const }
 
 const pointerPosts = (posts: RoomPost[]) => posts.filter((post) => post.cursor !== undefined || post.viewport)
 
@@ -46,7 +37,6 @@ describe('useDocumentRoom', () => {
     expect(result.current.self).toEqual({ userId: 'user_me', name: 'Miriam Hofer', kind: 'person' })
     expect(room.posts.filter((post) => post.presence === 'here')).toHaveLength(1)
 
-    // Piloti in the room is not company for the pointer: it reads the server's snapshot.
     room.send({ kind: 'event', event: { kind: 'presence', peer: AGENT, state: 'here', ttlMs: 25_000 } })
     await waitFor(() => expect(result.current.peers.get()).toHaveLength(1))
 
@@ -83,7 +73,6 @@ describe('useDocumentRoom', () => {
     act(() => result.current.sendCursor({ page: 1, x: 0.5, y: 0.5 }, 'region'))
     act(() => result.current.sendChat('  Hier fehlt die Kote  '))
 
-    // The last pointer post: the answer to Anna's claim may land after it, a random moment later.
     await waitFor(() =>
       expect(pointerPosts(room.posts).filter((post) => post.cursor !== undefined).at(-1)).toEqual({
         peerId: result.current.peerId,
@@ -124,7 +113,7 @@ describe('useDocumentRoom', () => {
     )
   })
 
-  it('shows Piloti as a peer: pointing with a label, saying what it does, highlighting, and leaving', async () => {
+  it('shows the agent as a peer: pointing with a label, saying what it does, highlighting, and leaving', async () => {
     const room = scriptedRoom()
     const { result } = renderHook(() => useDocumentRoom('doc_1', { enabled: true, transport: room.transport }))
     const box = { page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 }
@@ -144,23 +133,12 @@ describe('useDocumentRoom', () => {
         }),
       ])
     )
-    // Piloti is not a stranger to answer: it does not listen.
     expect(room.posts.filter((post) => post.presence === 'here')).toHaveLength(1)
 
     room.send({ kind: 'event', event: { kind: 'activity', peer: AGENT, state: 'idle' } })
     await waitFor(() => expect(result.current.peers.get()[0]?.activity).toBeNull())
     room.send({ kind: 'event', event: { kind: 'presence', peer: AGENT, state: 'gone', ttlMs: 25_000 } })
     await waitFor(() => expect(result.current.peers.get()).toEqual([]))
-  })
-
-  it('knows which Anmerkung a colleague has selected', async () => {
-    const room = scriptedRoom()
-    const { result } = renderHook(() => useDocumentRoom('doc_1', { enabled: true, transport: room.transport }))
-    room.send({ kind: 'event', event: { kind: 'viewport', peer: ANNA, viewport: { page: 2, y: 0.5 } } })
-    room.send({ kind: 'event', event: { kind: 'viewport', peer: ANNA, selected: 'ann_3' } })
-    await waitFor(() =>
-      expect(result.current.peers.get()[0]).toMatchObject({ viewport: { page: 2, y: 0.5 }, selected: 'ann_3' })
-    )
   })
 
   it('hears changes to the Anmerkungen, and forgets everyone when the room is revoked', async () => {
@@ -201,66 +179,7 @@ describe('useDocumentRoom after it closed', () => {
     expect(room.posts.at(-1)).toMatchObject({ presence: 'gone' })
     const said = room.posts.length
 
-    // `CursorChat`'s linger clears the line after the review closed.
     sendChat(null)
     expect(room.posts).toHaveLength(said)
-  })
-})
-
-describe('the room as a store', () => {
-  const JAKOB = { peerId: 'peer_jakob_0001', userId: 'user_jakob', name: 'Jakob Huber', kind: 'person' as const }
-
-  it('keeps the object of a peer that did not move, so a page that reads only it is not redrawn', async () => {
-    const room = scriptedRoom()
-    const { result } = renderHook(() => useDocumentRoom('doc_1', { enabled: true, transport: room.transport }))
-    room.send({ kind: 'event', event: { kind: 'cursor', peer: ANNA, cursor: { page: 1, x: 0.1, y: 0.1 } } })
-    room.send({ kind: 'event', event: { kind: 'cursor', peer: JAKOB, cursor: { page: 2, x: 0.5, y: 0.5 } } })
-    await waitFor(() => expect(result.current.peers.get()).toHaveLength(2))
-    const jakob = result.current.peers.get().find((state) => state.peer.peerId === JAKOB.peerId)
-
-    room.send({ kind: 'event', event: { kind: 'cursor', peer: ANNA, cursor: { page: 1, x: 0.2, y: 0.1 } } })
-    await waitFor(() =>
-      expect(result.current.peers.get().find((state) => state.peer.peerId === ANNA.peerId)?.cursor?.x).toBe(0.2)
-    )
-    expect(result.current.peers.get().find((state) => state.peer.peerId === JAKOB.peerId)).toBe(jakob)
-  })
-})
-
-describe('createHighlightTracker', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  const piloti = (box: { page: number; x: number; y: number; w: number; h: number }): RoomPeerState => ({
-    peer: AGENT,
-    expiresAt: Date.now() + 25_000,
-    cursor: null,
-    movedAt: null,
-    tool: 'select',
-    viewport: null,
-    draft: null,
-    chat: null,
-    label: null,
-    selected: null,
-    activity: null,
-    highlight: { box, label: 'Breite', expiresAt: Date.now() + 60_000 },
-  })
-
-  it('shows a box Piloti points out once for the room, for its time, however often the room is read', () => {
-    vi.useFakeTimers()
-    const tracker = createHighlightTracker()
-    const box = { page: 1, x: 0.1, y: 0.1, w: 0.2, h: 0.2 }
-    const read = [piloti(box)]
-    tracker.update(read)
-    const shown = tracker.store.get()
-    expect(shown).toHaveLength(1)
-    // Every pointer frame reads the room again: nothing new, nothing redrawn, no second timer.
-    for (let frame = 0; frame < 50; frame += 1) tracker.update(read)
-    expect(tracker.store.get()).toBe(shown)
-    expect(vi.getTimerCount()).toBe(1)
-
-    vi.advanceTimersByTime(HIGHLIGHT_MS + 1)
-    expect(tracker.store.get()).toEqual([])
-    tracker.stop()
   })
 })

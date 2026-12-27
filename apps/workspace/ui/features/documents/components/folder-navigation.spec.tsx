@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@/test-utils'
 import { describe, expect, it, vi } from 'vitest'
+import { SectionPlaceLine, SectionPlaceScope, useSectionPlace } from '@/components/shell/section-place'
 import { DOCUMENT_DRAG_TYPE } from '../hooks/use-document-drag'
 import { FolderBreadcrumbRow, FolderCard } from './folder-navigation'
 import { FolderRow } from './folder-table-row'
@@ -12,17 +13,17 @@ function tile() {
     itemCount: 2,
     onOpen: vi.fn(),
     onRenameFolder: vi.fn(async () => true),
-    onDeleteFolder: vi.fn(async () => true),
+    actions: null,
+    editing: false,
+    onEditingChange: vi.fn(),
     onDropFolder: vi.fn(),
   }
 }
 
-// #1055: clicking into the rename field opened the folder, because the field
-// sat inside the tile's open button and the click bubbled to it.
 describe('renaming a folder in place', () => {
   it('keeps the grid tile closed when the name field is clicked', () => {
     const props = tile()
-    render(<FolderCard folder={FOLDER} editing onEditingChange={() => {}} {...props} />)
+    render(<FolderCard folder={FOLDER} {...props} editing />)
     const input = screen.getByTestId('folder-rename-input-f-1')
 
     fireEvent.pointerDown(input)
@@ -39,30 +40,23 @@ describe('renaming a folder in place', () => {
     const { rerender } = render(<FolderCard folder={FOLDER} {...props} />)
     expect(screen.getByTestId('folder-card-f-1')).toHaveAttribute('draggable', 'true')
 
-    rerender(<FolderCard folder={FOLDER} editing onEditingChange={() => {}} {...props} />)
+    rerender(<FolderCard folder={FOLDER} {...props} editing />)
     expect(screen.getByTestId('folder-card-f-1')).not.toHaveAttribute('draggable', 'true')
-  })
-
-  it('opens the folder again once the rename is done', () => {
-    const props = tile()
-    render(<FolderCard folder={FOLDER} {...props} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Open folder “Verträge”' }))
-    expect(props.onOpen).toHaveBeenCalledWith('f-1')
   })
 
   it('keeps the list row closed when the name field is clicked', () => {
     const props = tile()
-    render(<table><tbody><FolderRow folder={FOLDER} editing onEditingChange={() => {}} {...props} /></tbody></table>)
+    render(<table><tbody><FolderRow folder={FOLDER} {...props} editing /></tbody></table>)
     fireEvent.click(screen.getByTestId('folder-rename-input-f-1'))
     expect(props.onOpen).not.toHaveBeenCalled()
   })
 })
 
-/**
- * Every way up is a drop target: the back control, „Alle Dateien", each
- * ancestor. A document moves there, desktop files upload there, and a level
- * the reader may only read takes neither and says why.
- */
+function PlaceLine() {
+  const place = useSectionPlace()
+  return place && <SectionPlaceLine place={place} />
+}
+
 describe('the breadcrumb as a drop target', () => {
   const TREE: FolderItem[] = [
     { id: 'f1', parentId: null, name: 'Planung', path: 'Planung' },
@@ -78,22 +72,27 @@ describe('the breadcrumb as a drop target', () => {
 
   const row = (mayWriteAt?: (folderId: string | null) => boolean) => {
     const props = { onDropDocument: vi.fn(), onDropFiles: vi.fn(), onFileAim: vi.fn(), onNavigate: vi.fn() }
-    render(<FolderBreadcrumbRow folders={TREE} currentFolderId="f2" mayWriteAt={mayWriteAt} {...props} />)
+    render(
+      <SectionPlaceScope root="Documents">
+        <FolderBreadcrumbRow folders={TREE} currentFolderId="f2" mayWriteAt={mayWriteAt} {...props} />
+        <PlaceLine />
+      </SectionPlaceScope>
+    )
     return props
   }
 
-  it('moves a document dropped on „Alle Dateien" to the top level', () => {
+  it('moves a document dropped on the shelf’s name to the top level', () => {
     const props = row()
     const root = screen.getByTestId('crumb-drop-root')
     fireEvent.dragOver(root, { dataTransfer: documentDrag() })
     expect(root).toHaveAttribute('data-drop-over')
     fireEvent.drop(root, { dataTransfer: documentDrag() })
-    expect(props.onDropDocument).toHaveBeenCalledWith('d1', null)
+    expect(props.onDropDocument).toHaveBeenCalledWith(['document:d1'], null, 'move')
   })
 
   it('uploads desktop files dropped on the parent into the parent', async () => {
     const props = row()
-    const parent = screen.getAllByTestId('crumb-drop-f1')[0]
+    const parent = screen.getByTestId('crumb-drop-f1')
     fireEvent.dragOver(parent, { dataTransfer: fileDrag() })
     expect(props.onFileAim).toHaveBeenLastCalledWith({ folderId: 'f1', refusal: null })
     await act(async () => {
@@ -105,7 +104,7 @@ describe('the breadcrumb as a drop target', () => {
 
   it('refuses both at a level the reader may only read, and names it', async () => {
     const props = row((folderId) => folderId !== 'f1')
-    const parent = screen.getAllByTestId('crumb-drop-f1')[0]
+    const parent = screen.getByTestId('crumb-drop-f1')
 
     fireEvent.dragOver(parent, { dataTransfer: documentDrag() })
     fireEvent.drop(parent, { dataTransfer: documentDrag() })

@@ -1,50 +1,40 @@
-/**
- * The sweep that reads back ingests nobody is waiting on.
- *
- * The backend writes no result into Postgres: a row leaves `pending` when the
- * reconcile asks the backend (`reconcile-status.ts`). It asks on a read, which
- * comes from an open tab; on the worker's settle push (`settle-push.ts`), which
- * is best effort; and for the 25 newest open upload batches of the last week,
- * on the upload sweep. Before the push existed, a document outside the other
- * two (filed through a folder or sync, a batch older than the window or behind
- * 25 newer open ones, an office that went home) stayed `pending` until somebody
- * next opened its shelf: 6 hours in one office on 2026-11-02, days in another
- * on 2026-10-28; a lost push leaves one there still. This is the clock behind
- * them, run
- * every minute by the `reconcile-background-work` Hatchet task (`bff/scheduling/sweeps.ts`).
- *
- * Safe from several replicas at once: a status write is guarded by the status it
- * read, and a settled row is never selected again.
- */
-
 import 'server-only'
-import { withTenant } from '@/lib/db/tenant-context'
-import { reconcileDocumentStatuses } from './reconcile-status'
-import { listStalePendingDocuments } from './repository'
+import { withSystemReader } from '@/lib/db/tenant-context'
+import { declareDocuments } from '@/lib/files/declaration'
+import { reconcileWithFiles } from './reconcile-status'
+import { listUnsettledDocuments } from './repository/ingest-state'
 
-/** A dispatch must be this old before the sweep asks: an open tab's own polling comes first. */
 export const STALE_PENDING_AFTER_MINUTES = 5
-/** Rows one sweep reads back. Bounded: it is housekeeping on a one-minute cron. */
 export const STALE_PENDING_BATCH = 200
+
+export function leftToTheSweep(documentId: string): (error: unknown) => void {
+  return (error) =>
+    console.error(`[documents] ${documentId} is stored and was not declared; the sweep of unsettled documents declares it`, error)
+}
 
 export interface StalePendingSweepResult {
   checked: number
   organizations: number
+  declaredAgain: number
   errors: number
 }
 
 export async function reconcileStalePending(now: Date = new Date()): Promise<StalePendingSweepResult> {
   const before = new Date(now.getTime() - STALE_PENDING_AFTER_MINUTES * 60_000)
-  const rows = await listStalePendingDocuments(before, STALE_PENDING_BATCH)
-  const byOrganization = new Map<string, typeof rows>()
-  for (const row of rows) byOrganization.set(row.organizationId, [...(byOrganization.get(row.organizationId) ?? []), row])
+  const rows = await listUnsettledDocuments(before, STALE_PENDING_BATCH)
+  const byOrganization = new Map<string, string[]>()
+  for (const row of rows) byOrganization.set(row.organizationId, [...(byOrganization.get(row.organizationId) ?? []), row.id])
 
-  const result: StalePendingSweepResult = { checked: rows.length, organizations: byOrganization.size, errors: 0 }
-  for (const [organizationId, group] of byOrganization) {
+  const result: StalePendingSweepResult = { checked: rows.length, organizations: byOrganization.size, declaredAgain: 0, errors: 0 }
+  for (const [organizationId, ids] of byOrganization) {
     try {
-      await withTenant({ organizationId }, () => reconcileDocumentStatuses(group, organizationId, 'sweep'))
+      await withSystemReader(organizationId, 'ingestion-recovery', async () => {
+        const { told } = await reconcileWithFiles(organizationId, ids, 'sweep')
+        const unknown = ids.filter((id) => !told.has(id))
+        if (unknown.length > 0) result.declaredAgain += (await declareDocuments(organizationId, unknown, { priority: 'bulk' })).length
+      })
     } catch (error) {
-      console.error('[documents] could not read back pending ingests of', organizationId, error)
+      console.error('[documents] could not read back unsettled documents of', organizationId, error)
       result.errors += 1
     }
   }

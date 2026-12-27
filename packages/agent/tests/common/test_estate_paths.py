@@ -1,5 +1,3 @@
-"""The paths Piloti reads the office's documents by (ADR-0133, agent-filesystem.md §1)."""
-
 from __future__ import annotations
 
 import pytest
@@ -14,12 +12,11 @@ from agent.common.estate_paths import is_draft_path
 from agent.common.estate_paths import leaf_for
 from agent.common.estate_paths import mount_of_path
 from agent.common.estate_paths import parse_estate_path
-from agent.common.estate_paths import reaches_drafts_only
+from agent.common.estate_paths import reaches_agent_files_only
 
 
 class TestTheLeaf:
     def test_a_pdf_is_served_as_its_text(self) -> None:
-        """A `.pdf` path that returns text becomes a base64 file block in the stock tool (prototype p2)."""
         assert leaf_for("Brandschutzkonzept.pdf") == "Brandschutzkonzept.pdf.md"
 
     def test_a_text_file_keeps_its_name(self) -> None:
@@ -28,6 +25,9 @@ class TestTheLeaf:
 
     def test_an_agent_filed_document_shows_no_agent_directory(self) -> None:
         assert leaf_for("piloti/Aktenvermerk.pdf") == "Aktenvermerk.pdf.md"
+
+    def test_a_document_under_the_new_namespace_shows_no_agent_directory(self) -> None:
+        assert leaf_for("generated/Aktenvermerk.pdf") == "Aktenvermerk.pdf.md"
 
     def test_the_name_is_nfc(self) -> None:
         decomposed = "Pläne.pdf"
@@ -95,16 +95,18 @@ class TestMounts:
         assert call_mount("ls", {"path": "/"}) == "estate"
         assert call_mount("write_file", {"file_path": "/project/x.md"}) == "drafts"
         assert call_mount("knowledge_search", {"query": "x"}) is None
+        assert call_mount("read_file", {"file_path": "/large_tool_results/call_1"}) == "results"
+        assert call_mount("grep", {"pattern": "x", "path": "/conversation_history/"}) == "history"
 
-    def test_only_a_drafts_call_stays_in_the_drafts(self) -> None:
-        assert reaches_drafts_only("ls", {"path": "/drafts/"})
-        assert not reaches_drafts_only("ls", {"path": "/project/"})
-        assert not reaches_drafts_only("read_file", None)
+    def test_only_a_call_into_the_agents_own_files_stays_there(self) -> None:
+        assert reaches_agent_files_only("ls", {"path": "/drafts/"})
+        assert reaches_agent_files_only("read_file", {"file_path": "/large_tool_results/call_1"})
+        assert reaches_agent_files_only("read_file", {"file_path": "/conversation_history/thread.md"})
+        assert not reaches_agent_files_only("ls", {"path": "/project/"})
+        assert not reaches_agent_files_only("read_file", None)
 
 
 class TestTheRowsPlace:
-    """A Herleitung row names a place and the folder inside it, never a path (ADR-0132, ADR-0133)."""
-
     @pytest.mark.parametrize(
         ("path", "place"),
         [
@@ -125,13 +127,11 @@ class TestTheRowsPlace:
 
     @pytest.mark.parametrize("path", ["/nirgends/", "../project/", "project/x", "/drafts/", "/drafts/../project/"])
     def test_a_path_that_names_no_place_gives_the_row_nothing_to_print(self, path) -> None:
-        """The row then reads „… einen Ordner“, never „drafts › .. › project“."""
         assert action_place(path) == {}
 
     def test_the_document_a_read_asked_for_is_its_leaf_without_the_text_suffix(self) -> None:
         assert asked_document("/project/Personal/Vertrag.pdf.md") == "Vertrag.pdf"
         assert asked_document("/project/Notiz.txt") == "Notiz.txt"
-        # A stem without an extension is a file served as its text: the row names it without the suffix.
         assert asked_document("/project/Notiz.md") == "Notiz"
         assert asked_document("/project/Plan.pdf") == "Plan.pdf"
         assert asked_document("/project/Gutachten/") == ""

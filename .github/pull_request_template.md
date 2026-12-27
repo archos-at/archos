@@ -8,7 +8,7 @@
 
 - [ ] I ran the relevant local checks or explained why they are not applicable.
 - [ ] I added or updated tests for behavior changes.
-- [ ] I updated documentation for user-facing or contributor-facing changes.
+- [ ] What I learned is a name, a type, a test or a check, not a new page.
 - [ ] I confirmed this PR does not include secrets, credentials, or internal-only data.
 
 #### Where should reviewers start?

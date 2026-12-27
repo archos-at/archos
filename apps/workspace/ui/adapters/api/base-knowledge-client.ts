@@ -1,44 +1,91 @@
-/**
- * Base knowledge API client (ADR-0163): the office's standards, commentaries
- * and directives (`/api/base-knowledge`), and the office shelf documents one
- * can be recorded from. Same-origin BFF routes; the shapes are the service's
- * own wire types (`lib/base-knowledge/wire`). A non-OK answer throws
- * {@link ApiRequestError} with the HTTP status.
- */
-
 import type {
   BaseKnowledgeEntry,
+  BaseKnowledgeFolder,
+  BaseKnowledgeFolders,
   BaseKnowledgeList,
+  BaseKnowledgeUnlisting,
+  BulkEntriesBody,
+  BulkEntriesResult,
   ConfirmEntryBody,
+  CreateFolderBody,
   LicenceEntryBody,
+  ListEntriesQuery,
+  NormRecognition,
+  RecognizeBody,
   RecordCheckBody,
+  SettleProposalsBody,
+  SettleProposalsResult,
+  UpdateEntryBody,
 } from '@/lib/base-knowledge/wire'
-import { ApiRequestError } from './api-error'
+import { MAX_ENTRY_PAGE } from '@/lib/base-knowledge/wire'
+import { changeDocuments } from '@/lib/documents/document-changes'
+import { refusalOf } from './api-error'
 
-export type { BaseKnowledgeEntry, BaseKnowledgeList }
+export type { BaseKnowledgeEntry, BaseKnowledgeFolder, BaseKnowledgeFolders, BaseKnowledgeList, BulkEntriesResult, NormRecognition, SettleProposalsResult }
 
 const ENDPOINT = '/api/base-knowledge'
 const jsonHeaders: HeadersInit = { 'Content-Type': 'application/json' }
 
 async function json<T>(response: Response, what: string): Promise<T> {
-  if (!response.ok) throw new ApiRequestError(`Failed to ${what}: ${response.status}`, response.status)
+  if (!response.ok) throw await refusalOf(response, `Failed to ${what}`)
   return (await response.json()) as T
 }
 
-export const listBaseKnowledge = async (): Promise<BaseKnowledgeList> =>
-  json(await fetch(`${ENDPOINT}?limit=200`), 'load base knowledge')
+export type EntryQuery = Partial<Pick<ListEntriesQuery, 'q' | 'kind' | 'attention' | 'folderId' | 'cursor' | 'limit'>>
 
-export const proposeBaseKnowledge = async (documentId: string): Promise<BaseKnowledgeEntry> =>
+export const listBaseKnowledge = async (query: EntryQuery = {}): Promise<BaseKnowledgeList> => {
+  const params = new URLSearchParams({ limit: String(query.limit ?? 50) })
+  for (const key of ['q', 'kind', 'attention', 'folderId', 'cursor'] as const) {
+    const value = query[key]
+    if (value) params.set(key, value)
+  }
+  return json(await fetch(`${ENDPOINT}?${params}`), 'load base knowledge')
+}
+
+export const getBaseKnowledgeEntry = async (entryId: string): Promise<BaseKnowledgeEntry> =>
+  json(await fetch(`${ENDPOINT}/${encodeURIComponent(entryId)}`), 'load the entry')
+
+export const renameBaseKnowledgeFolder = async (folderId: string, name: string): Promise<void> => {
+  await json(
+    await changeDocuments(`/api/office-shelf/folders/${encodeURIComponent(folderId)}`, { method: 'PATCH', headers: jsonHeaders, body: JSON.stringify({ name }) }),
+    'rename the folder',
+  )
+}
+
+export const deleteBaseKnowledgeFolder = async (folderId: string): Promise<void> => {
+  await json(await changeDocuments(`/api/office-shelf/folders/${encodeURIComponent(folderId)}`, { method: 'DELETE' }), 'delete the folder')
+}
+
+export const listBaseKnowledgeFolders = async (): Promise<BaseKnowledgeFolders> => {
+  const first = await json<BaseKnowledgeFolders>(await fetch(`${ENDPOINT}/folders`), 'load base-knowledge folders')
+  const folders = [...first.folders]
+  for (let cursor = first.nextCursor; cursor; ) {
+    const page = await json<BaseKnowledgeFolders>(
+      await fetch(`${ENDPOINT}/folders?cursor=${encodeURIComponent(cursor)}`),
+      'load base-knowledge folders',
+    )
+    folders.push(...page.folders)
+    cursor = page.nextCursor
+  }
+  return { rootId: first.rootId, folders, nextCursor: null }
+}
+
+export const createBaseKnowledgeFolder = async (body: CreateFolderBody): Promise<BaseKnowledgeFolder> =>
+  json(await fetch(`${ENDPOINT}/folders`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) }), 'create a folder')
+
+export const bulkBaseKnowledge = async (body: BulkEntriesBody): Promise<BulkEntriesResult> =>
+  json(await changeDocuments(`${ENDPOINT}/bulk`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) }), 'change entries')
+
+export const updateBaseKnowledge = async (entryId: string, body: UpdateEntryBody): Promise<BaseKnowledgeEntry> =>
   json(
-    await fetch(ENDPOINT, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ documentId }) }),
-    'propose base knowledge',
+    await changeDocuments(`${ENDPOINT}/${encodeURIComponent(entryId)}`, { method: 'PATCH', headers: jsonHeaders, body: JSON.stringify(body) }),
+    'update base knowledge',
   )
 
-/** Upload a file as base knowledge: stored and proposed, its text held until confirmed. */
-export const uploadBaseKnowledge = async (file: File): Promise<BaseKnowledgeEntry> => {
+export const addBaseKnowledgeEdition = async (entryId: string, file: File): Promise<BaseKnowledgeEntry> => {
   const form = new FormData()
   form.append('file', file)
-  return json(await fetch(`${ENDPOINT}/upload`, { method: 'POST', body: form }), 'upload base knowledge')
+  return json(await changeDocuments(`${ENDPOINT}/${encodeURIComponent(entryId)}/editions`, { method: 'POST', body: form }), 'add an edition')
 }
 
 export const confirmBaseKnowledge = async (entryId: string, body: ConfirmEntryBody): Promise<BaseKnowledgeEntry> =>
@@ -72,20 +119,64 @@ export const recordBaseKnowledgeCheck = async (entryId: string, body: RecordChec
   )
 
 export const removeBaseKnowledge = async (entryId: string): Promise<void> => {
-  await json(await fetch(`${ENDPOINT}/${encodeURIComponent(entryId)}`, { method: 'DELETE' }), 'remove base knowledge')
+  await json<unknown>(await changeDocuments(`${ENDPOINT}/${encodeURIComponent(entryId)}`, { method: 'DELETE' }), 'remove base knowledge')
 }
 
-/** An office shelf document a person can record as base knowledge. */
+export const recognizeNorms = async (body: RecognizeBody): Promise<NormRecognition> =>
+  json(await fetch(`${ENDPOINT}/recognize`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) }), 'recognise norms')
+
+type NormsSettledListener = (result: SettleProposalsResult) => void
+const normsSettledListeners = new Set<NormsSettledListener>()
+
+export function onNormsSettled(listener: NormsSettledListener): () => void {
+  normsSettledListeners.add(listener)
+  return () => normsSettledListeners.delete(listener)
+}
+
+export const settleNorms = async (body: SettleProposalsBody): Promise<SettleProposalsResult> => {
+  const result: SettleProposalsResult = await json(
+    await changeDocuments(`${ENDPOINT}/settle`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) }),
+    'settle norms',
+  )
+  for (const listener of normsSettledListeners) listener(result)
+  return result
+}
+
+export const unlistBaseKnowledge = async (entryId: string): Promise<BaseKnowledgeUnlisting> =>
+  json(await changeDocuments(`${ENDPOINT}/${encodeURIComponent(entryId)}/unlist`, { method: 'POST' }), 'take it off the norms')
+
+export const relistBaseKnowledge = async (entryId: string, folderId: string | null): Promise<BaseKnowledgeEntry> =>
+  json(
+    await changeDocuments(`${ENDPOINT}/${encodeURIComponent(entryId)}/relist`, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ folderId }) }),
+    'keep it as a standard again',
+  )
+
 export interface ShelfCandidate {
   id: string
   name: string
 }
 
-/** The office shelf's documents, whole shelf, newest first (one page of 200). */
-export const listShelfCandidates = async (): Promise<ShelfCandidate[]> => {
-  const body = await json<{ documents: { id: string; filename: string; displayName?: string | null }[] }>(
-    await fetch('/api/documents?scope=office_shelf&limit=200'),
-    'load the office shelf',
-  )
-  return body.documents.map((document) => ({ id: document.id, name: document.displayName ?? document.filename }))
+async function listRecordedDocumentIds(): Promise<ReadonlySet<string>> {
+  const recorded = new Set<string>()
+  let cursor: string | undefined
+  do {
+    const page = await listBaseKnowledge({ limit: MAX_ENTRY_PAGE, cursor })
+    for (const entry of page.entries) recorded.add(entry.documentId)
+    cursor = page.nextCursor ?? undefined
+  } while (cursor)
+  return recorded
+}
+
+export const listShelfCandidates = async (q = ''): Promise<ShelfCandidate[]> => {
+  const query = new URLSearchParams({ scope: 'office_shelf', includeStandards: 'true', limit: '200' })
+  if (q.trim()) query.set('q', q.trim())
+  const [body, recorded] = await Promise.all([
+    fetch(`/api/documents?${query.toString()}`).then((response) =>
+      json<{ documents: { id: string; filename: string; displayName?: string | null }[] }>(response, 'load the office shelf'),
+    ),
+    listRecordedDocumentIds(),
+  ])
+  return body.documents
+    .filter((document) => !recorded.has(document.id))
+    .map((document) => ({ id: document.id, name: document.displayName ?? document.filename }))
 }

@@ -1,33 +1,5 @@
 'use client'
 
-/**
- * What you get when you click something.
- *
- * The whole of the metadata story in this redesign, and it only exists once
- * there is a selection. That is the trade: the reader gets the entire viewport
- * for the building, and the moment they point at a wall they get a card about
- * that wall — rather than a permanent column of tables that was mostly empty
- * and always in the way.
- *
- * ## What it leads with
- *
- * A name, what kind of thing it is, and which floor it is on. Those three
- * answer "what did I just click", which is the only question a click has
- * asked. Everything a schema knows — GlobalId, PredefinedType, every property
- * set the exporter wrote — is real and occasionally decisive, so it is kept;
- * it is just folded away, because leading with `IfcWallStandardCase` and a
- * 22-character GlobalId is how the old page managed to make a building look
- * like a debugging console.
- *
- * ## Why "Ask Piloti" is the footer
- *
- * The card can only report what the exporter wrote. The question a reader
- * actually has — does this wall satisfy OIB 2, what does the Bauordnung say
- * about this opening — is not in the IFC, and the assistant is the surface
- * that can answer it. The GlobalId rides along in the question so the agent
- * queries THIS element rather than one it guesses from a description.
- */
-
 import type { JSX } from 'react'
 import Link from 'next/link'
 import { EyeOff, MessageSquarePlus, Scan } from 'lucide-react'
@@ -37,13 +9,15 @@ import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { elementQuestionHref } from '../lib/element-question'
 import { formatPropertyValue } from '../lib/format-value'
+import { formatQuantity, isBaseQuantities, isNamedQuantity } from '../lib/quantity-display'
+import type { BimUnits } from '@/lib/bim/types'
 import { humaniseIfcType } from '../lib/stage-model'
+import { elementName } from '../lib/model-menu'
 import type { BimElementDetail } from '../hooks/use-bim-model'
 import { CopyableValue } from '@/components/ui/copyable-value'
 import {
   ViewerField,
   ViewerFieldGroup,
-  ViewerPanel,
   ViewerSheet,
   type ViewerSheetCollapse,
 } from './viewer'
@@ -52,50 +26,14 @@ export interface ModelInspectorProps {
   element: BimElementDetail | null
   isLoading: boolean
   error: string | null
-  /**
-   * The project whose chat "Piloti dazu fragen" opens, or `null` in the Archiv.
-   *
-   * The question is asked IN a conversation, and a conversation belongs to a
-   * project — so without one there is nowhere to send it and the button is not
-   * offered. Everything else this panel shows is a property of the element and
-   * is unaffected.
-   */
   projectId: string | null
   modelFilename: string | null
+  units?: BimUnits | null
   onClose: () => void
-  /**
-   * Take this component out of the way, or look at nothing but it.
-   *
-   * On the card rather than in the dock because both act on THIS element, and
-   * a dock button whose meaning depends on an invisible selection is a control
-   * that does something different every time it is pressed. Omitted by
-   * surfaces that have nowhere to put the building back.
-   */
   onHide?: () => void
   onIsolate?: () => void
-  /**
-   * Whether THIS element is the one currently isolated.
-   *
-   * Isolate is a toggle, and a toggle that looks identical in both of its
-   * states is a control the reader cannot read: everything else had just
-   * vanished from the viewport and the button that did it sat there looking
-   * exactly as it had before the press, as if nothing had been registered.
-   * Filled ink and `aria-pressed`, the same as every other toggle in the
-   * viewer's chrome — which is also what says the press that took the
-   * building away is the press that brings it back.
-   */
   isolated?: boolean
-  /**
-   * Draw as a phone sheet instead of the desktop card.
-   *
-   * `bottom` is a portrait phone: a sheet with a peek size, so the card the
-   * click asked for never takes the building away. `side` is a phone on its
-   * side, where the same content is a narrow panel. Absent is the desktop card.
-   * The content is identical in all three — only the container changes, which
-   * is why this is a prop on the inspector and not a second inspector.
-   */
-  sheet?: { placement: 'bottom' | 'side'; collapse: ViewerSheetCollapse }
-  className?: string
+  sheet: { placement: 'bottom' | 'side'; collapse: ViewerSheetCollapse }
 }
 
 export function ModelInspector({
@@ -104,35 +42,18 @@ export function ModelInspector({
   error,
   projectId,
   modelFilename,
+  units,
   onClose,
   onHide,
   onIsolate,
   isolated = false,
   sheet,
-  className,
 }: ModelInspectorProps): JSX.Element {
   const t = useTranslations(bimCopy)
   const { locale } = useLocale()
 
-  // The heading has to say something before the fetch lands, and it must not
-  // say the WRONG thing: "Bauteil" while loading, never a stale name from the
-  // element the reader clicked a second ago.
-  /**
-   * Three states, not two.
-   *
-   * The query answers a GlobalId this model does not contain with `200
-   * {element: null}` — the normal outcome for a link written against another
-   * revision, or for a link whose model could not be matched. That is not the
-   * same fact as "not fetched yet", and rendering it as one left a card
-   * permanently headed "Wird geladen…" whose body read "Wählen Sie ein
-   * Bauteil" — inside a card that only exists because something IS selected.
-   */
   const missing = !isLoading && !error && !element
-  const title =
-    element?.name?.trim() ||
-    (element
-      ? humaniseIfcType(element.ifcType)
-      : t(missing ? 'element.notFound' : 'stage.selection.loading'))
+  const title = element ? elementName(element) : t(missing ? 'element.notFound' : 'stage.selection.loading')
 
   const subtitle = element
     ? [humaniseIfcType(element.ifcType), element.storeyName].filter(Boolean).join(' · ')
@@ -157,9 +78,9 @@ export function ModelInspector({
           {onIsolate && (
             <Button
               aria-pressed={isolated}
-              variant={isolated ? 'default' : 'ghost'}
+              variant="ghost"
               size="sm"
-              className="flex-1 justify-start gap-2"
+              className="aria-pressed:bg-accent aria-pressed:text-foreground flex-1 justify-start gap-2"
               onClick={onIsolate}
             >
               <Scan className="size-4" aria-hidden="true" />
@@ -235,12 +156,10 @@ export function ModelInspector({
             exporter modelled the thing go below it.
           */}
           {Object.entries(element.quantities).map(([setName, quantities]) => (
-            <ViewerFieldGroup key={setName} label={setName}>
+            <ViewerFieldGroup key={setName} label={isBaseQuantities(setName) ? t('properties.quantities') : setName}>
               {Object.entries(quantities).map(([name, value]) => (
-                <ViewerField key={name} label={name}>
-                  <span className="tabular-nums">
-                    {(Math.round(value * 1000) / 1000).toLocaleString(locale)}
-                  </span>
+                <ViewerField key={name} label={isNamedQuantity(name) ? t(`takeoff.quantityName.${name}`) : name}>
+                  <span className="tabular-nums">{formatQuantity(name, value, units, locale)}</span>
                 </ViewerField>
               ))}
             </ViewerFieldGroup>
@@ -256,45 +175,21 @@ export function ModelInspector({
     </>
   )
 
-  if (sheet) {
-    return (
-      <ViewerSheet
-        placement={sheet.placement}
-        collapse={sheet.collapse}
-        title={title}
-        subtitle={subtitle}
-        closeLabel={t('stage.selection.close')}
-        onClose={onClose}
-        className={className}
-        footer={footer}
-      >
-        {body}
-      </ViewerSheet>
-    )
-  }
   return (
-    <ViewerPanel
+    <ViewerSheet
+      placement={sheet.placement}
+      collapse={sheet.collapse}
       title={title}
       subtitle={subtitle}
       closeLabel={t('stage.selection.close')}
       onClose={onClose}
-      className={className}
       footer={footer}
     >
       {body}
-    </ViewerPanel>
+    </ViewerSheet>
   )
 }
 
-/**
- * Everything the schema knows, folded away.
- *
- * A native `<details>`, not a Radix collapsible: it is disclosure and nothing
- * else, it is keyboard- and screen-reader-operable with no code, and it
- * survives a print or a find-in-page. The one thing added is that it stays
- * shut by default, which is the entire point of the redesign expressed in one
- * attribute.
- */
 function ModelInspectorDetails({
   element,
   locale,
@@ -309,30 +204,14 @@ function ModelInspectorDetails({
 
   return (
     <details className="border-border mt-3 border-t pt-2">
-      {/*
-        `pointer-coarse:min-h-11`: an 11 px line of text was the entire hit
-        area, and behind it sit the GlobalId, the classifications and every
-        property set — everything this card deliberately folds away. On a phone
-        that is a door the size of its own label.
-
-        Grown with padding rather than `min-h` and a flex centre: changing a
-        `<summary>`'s display has a history of costing it its toggle in Safari,
-        and padding needs no display change at all.
-      */}
-      <summary className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 pointer-coarse:min-h-11 pointer-coarse:py-3.5 duration-quick cursor-pointer rounded text-xs font-medium outline-none transition-colors ease-out marker:content-none focus-visible:ring-2">
+      {/* Centred by padding: a <summary> with another display loses its toggle in Safari. */}
+      <summary className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 pointer-coarse:min-h-11 pointer-coarse:py-3.5 duration-quick cursor-pointer rounded text-xs font-medium transition-colors ease-out marker:content-none focus-visible:ring-2">
         {label}
       </summary>
 
       <div className="mt-2">
         <ViewerFieldGroup label={t('properties.identity')}>
           <ViewerField label={t('properties.globalId')}>
-            {/*
-              Wrapped AND copyable. At 393 px a 22-character id used to end in
-              an ellipsis whose full text lived in a `title`, which a finger
-              cannot raise. The id is what an architect pastes into a BCF topic
-              or a mail to the structural engineer, so the useful act is a tap
-              that copies it, not a longer label.
-            */}
             <CopyableValue value={element.globalId} className="font-mono" />
           </ViewerField>
           {element.predefinedType && (

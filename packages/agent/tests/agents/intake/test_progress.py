@@ -1,10 +1,3 @@
-"""The run's live progress (``op: progress``): the setup page counts the documents while Piloti reads.
-
-``finish`` alone left „23 Dokumente gelesen" at the last reading's number until
-the end. The middleware now reports after every tool call, and only when the
-read log has a file it has not reported yet.
-"""
-
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -12,9 +5,9 @@ from types import SimpleNamespace
 from agent_testing.intake import JOB
 from langchain_core.messages import ToolMessage
 
+from agent.agents.intake.progress import report_progress
 from agent.agents.intake.reading import IntakeToolMiddleware
-from agent.agents.intake.tools import IntakeSession
-from agent.agents.intake.tools import report_progress
+from agent.agents.intake.session import IntakeSession
 
 
 def _request(name: str) -> SimpleNamespace:

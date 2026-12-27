@@ -1,0 +1,19 @@
+---
+# area: projects
+# date: 2026-12-12
+features:
+  - >
+    Each project now keeps its Parteien: who the office mails with, each in
+    one role (Bauherr, Tragwerksplanung, Prüfingenieur, TGA,
+    Bauphysik/Brandschutz, Vermessung, Behörde, Ausführende Firma, Intern,
+    or a role the office adds).
+  - >
+    A waiting mail names its sender's party, and for a sender nobody has
+    assigned yet it asks "Wer ist das?": one click answers it for that
+    address or its whole domain (never a public one such as gmx.de). Every
+    later mail from there is then known without asking.
+  - >
+    In a Verlauf's "E-Mails" tab each e-mail names its writer's party, and the
+    Verlauf carries one uniform name: the party on the other side, the day of
+    its first e-mail and its name, such as "Statik – 14.10.2026 – Träger DG
+    Lastannahme".

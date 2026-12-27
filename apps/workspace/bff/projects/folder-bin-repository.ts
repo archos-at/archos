@@ -1,20 +1,5 @@
-/**
- * The SQL behind the Papierkorb (migration 0115): moving a folder's subtree to
- * the bin and back, its listing, the purge marker, and the search for what
- * was derived from a folder. Its queue row is `folder-bin-queue.ts`.
- *
- * Repository rules: organization in every WHERE (or a project already proven
- * to be the organization's), lists bounded or paged to the end. A function
- * that runs inside a caller's transaction takes its executor.
- *
- * Project folders only. `project_folders` also holds the Archiv's folders
- * (migration 0102), which have no Papierkorb: every read here names a project,
- * and a folder is found only on the project shelf (`scope = 'project'`), so an
- * Archiv folder id is simply not found.
- */
-
 import 'server-only'
-import { and, asc, eq, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbExecutor } from '@/lib/db/executor'
 import { executeRows } from '@/lib/db/execute-rows'
@@ -22,53 +7,64 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { DELETION_LIFECYCLE } from '@/lib/db/schema/deletion-queue'
 import { documents, type Document } from '@/lib/db/schema/documents'
 import { projectFolders } from '@/lib/db/schema/project-folders'
-import { projects } from '@/lib/db/schema/projects'
-import { statusesAccepting } from '@/lib/documents/reading-lifecycle'
+import { isPageRow } from '@/lib/pages/page-rows'
+import { binShelfOf, shelfDocumentsOf, shelfFoldersOf, shelfOwnerUserId, shelfProjectId, type DocumentShelf } from '@/lib/documents/shelf'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
 
 export * from './folder-bin-queue'
 
-/**
- * The ids of the documents filed in any of `folderIds`, inside the caller's
- * transaction. Bounded by the caller: it asks only about a subtree whose
- * documents it is about to bin anyway.
- */
-export async function listDocumentIdsInFolders(tx: DbExecutor, projectId: string, folderIds: readonly string[]): Promise<string[]> {
+const BIN_SCOPES = ['project', 'office_shelf', 'personal'] as const
+
+function shelfFolderSql(shelf: DocumentShelf, organizationId: string, alias: 'f' | 's'): SQL {
+  const column = (name: string) => sql.raw(`${alias}.${name}`)
+  switch (shelf.kind) {
+    case 'project':
+      return sql`${column('organization_id')} = ${organizationId} AND ${column('project_id')} = ${shelf.projectId}::uuid`
+    case 'office_shelf':
+      return sql`${column('organization_id')} = ${organizationId} AND ${column('scope')} = 'office_shelf'`
+    case 'personal':
+      return sql`${column('organization_id')} = ${organizationId} AND ${column('scope')} = 'personal' AND ${column('owner_user_id')} = ${shelf.userId}`
+  }
+}
+
+export async function listDocumentIdsInFolders(
+  tx: DbExecutor,
+  shelf: DocumentShelf,
+  organizationId: string,
+  folderIds: readonly string[]
+): Promise<string[]> {
   if (folderIds.length === 0) return []
   const rows = await tx
     .select({ id: documents.id })
     .from(documents)
-    .where(and(eq(documents.projectId, projectId), inArray(documents.folderId, [...folderIds])))
+    .where(and(shelfDocumentsOf(shelf, organizationId), inArray(documents.folderId, [...folderIds])))
   return rows.map((row) => row.id)
 }
 
-/**
- * Take the project's bin lock until the transaction ends. Inserts and moves of
- * documents and folders into a folder of the project take it SHARED in their
- * trigger (`refuse_write_into_deleted_folder`), so once this returns no
- * write into the subtree is in flight, and none starts before the commit.
- */
-export async function takeBinLock(tx: DbExecutor, projectId: string): Promise<void> {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(folder_bin_lock_key(${projectId}::uuid))`)
+export async function takeBinLock(tx: DbExecutor, shelf: DocumentShelf, organizationId: string): Promise<void> {
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(shelf_bin_lock_key(${shelf.kind}, ${organizationId}, ${shelfProjectId(shelf)}::uuid, ${shelfOwnerUserId(shelf)}::text))`
+  )
 }
 
-/** A PROJECT folder row in any state, with what the bin reads of it. */
-export type BinFolderRow = Pick<
+type StoredBinFolderRow = Pick<
   typeof projectFolders.$inferSelect,
-  'id' | 'parentId' | 'name' | 'path' | 'accessMode' | 'deletedAt' | 'deletedBy' | 'binRootId' | 'purgedAt'
-> & { projectId: string }
+  'id' | 'organizationId' | 'scope' | 'projectId' | 'ownerUserId' | 'parentId' | 'name' | 'path' | 'accessMode' | 'deletedAt' | 'deletedBy' | 'binRootId' | 'purgedAt'
+>
 
-type StoredBinFolderRow = Omit<BinFolderRow, 'projectId'> & { projectId: string | null }
+export type BinFolderRow = StoredBinFolderRow & { shelf: DocumentShelf }
 
-/** A row read on the project shelf, as a project folder; null for one with no project (never, by the CHECK). */
-function asProjectFolder(row: StoredBinFolderRow | undefined): BinFolderRow | null {
-  if (!row || row.projectId === null) return null
-  return { ...row, projectId: row.projectId }
+function asBinFolder(row: StoredBinFolderRow | undefined): BinFolderRow | null {
+  const shelf = row ? binShelfOf(row) : null
+  return row && shelf ? { ...row, shelf } : null
 }
 
 const binFolderColumns = {
   id: projectFolders.id,
+  organizationId: projectFolders.organizationId,
+  scope: projectFolders.scope,
   projectId: projectFolders.projectId,
+  ownerUserId: projectFolders.ownerUserId,
   parentId: projectFolders.parentId,
   name: projectFolders.name,
   path: projectFolders.path,
@@ -79,31 +75,20 @@ const binFolderColumns = {
   purgedAt: projectFolders.purgedAt,
 }
 
-/** One folder of an organization's project, living or deleted; null when it is not there. */
 export async function findFolderInOrg(
   executor: DbExecutor,
+  shelf: DocumentShelf,
   organizationId: string,
-  projectId: string,
   folderId: string
 ): Promise<BinFolderRow | null> {
   const [row] = await executor
     .select(binFolderColumns)
     .from(projectFolders)
-    .innerJoin(projects, eq(projects.id, projectFolders.projectId))
-    .where(
-      and(
-        eq(projectFolders.id, folderId),
-        eq(projectFolders.projectId, projectId),
-        eq(projectFolders.organizationId, organizationId),
-        eq(projectFolders.scope, 'project'),
-        eq(projects.organizationId, organizationId)
-      )
-    )
+    .where(and(eq(projectFolders.id, folderId), shelfFoldersOf(shelf, organizationId)))
     .limit(1)
-  return asProjectFolder(row)
+  return asBinFolder(row)
 }
 
-/** One folder of the organization by id alone, its project proven the organization's by the join. */
 export async function findFolderByIdInOrg(
   executor: DbExecutor,
   organizationId: string,
@@ -112,41 +97,38 @@ export async function findFolderByIdInOrg(
   const [row] = await executor
     .select(binFolderColumns)
     .from(projectFolders)
-    .innerJoin(projects, eq(projects.id, projectFolders.projectId))
     .where(
       and(
         eq(projectFolders.id, folderId),
         eq(projectFolders.organizationId, organizationId),
-        eq(projectFolders.scope, 'project'),
-        eq(projects.organizationId, organizationId)
+        inArray(projectFolders.scope, [...BIN_SCOPES])
       )
     )
     .limit(1)
-  return asProjectFolder(row)
+  return asBinFolder(row)
 }
 
-/**
- * Every folder of a bin entry, purged ones included: what a retry of a
- * purged folder still reaches. A tombstone older than 0114 has no entry and is
- * its own.
- */
 export async function listEntryFolderIds(executor: DbExecutor, root: BinFolderRow): Promise<string[]> {
   if (root.binRootId !== root.id) return [root.id]
   const rows = await executor
     .select({ id: projectFolders.id })
     .from(projectFolders)
-    .where(and(eq(projectFolders.projectId, root.projectId), eq(projectFolders.binRootId, root.id)))
+    .where(and(shelfFoldersOf(root.shelf, root.organizationId), eq(projectFolders.binRootId, root.id)))
     .limit(10_000)
   return rows.map((row) => row.id)
 }
 
-/** A living folder and every living folder below it, by id. */
-export async function listLivingSubtree(executor: DbExecutor, projectId: string, rootId: string): Promise<string[]> {
+export async function listLivingSubtree(
+  executor: DbExecutor,
+  shelf: DocumentShelf,
+  organizationId: string,
+  rootId: string
+): Promise<string[]> {
   const rows = executeRows<{ id: string }>(
     await executor.execute(sql`
       WITH RECURSIVE subtree AS (
         SELECT f.id FROM project_folders f
-        WHERE f.id = ${rootId}::uuid AND f.project_id = ${projectId}::uuid AND f.deleted_at IS NULL
+        WHERE f.id = ${rootId}::uuid AND ${shelfFolderSql(shelf, organizationId, 'f')} AND f.deleted_at IS NULL
         UNION
         SELECT c.id FROM project_folders c JOIN subtree s ON c.parent_id = s.id
         WHERE c.deleted_at IS NULL
@@ -157,175 +139,90 @@ export async function listLivingSubtree(executor: DbExecutor, projectId: string,
   return rows.map((row) => String(row.id))
 }
 
-/** Put these folders in the bin, as one entry named by `rootId`. */
 export async function markFoldersBinned(
   tx: DbExecutor,
-  projectId: string,
-  folderIds: readonly string[],
-  rootId: string,
-  deletedBy: string,
-  at: Date
+  shelf: DocumentShelf,
+  organizationId: string,
+  binned: { folderIds: readonly string[]; rootId: string; deletedBy: string; at: Date }
 ): Promise<void> {
-  if (folderIds.length === 0) return
+  if (binned.folderIds.length === 0) return
   await tx
     .update(projectFolders)
-    .set({ deletedAt: at, deletedBy, binRootId: rootId, updatedAt: at })
+    .set({ deletedAt: binned.at, deletedBy: binned.deletedBy, binRootId: binned.rootId, updatedAt: binned.at })
     .where(
-      and(eq(projectFolders.projectId, projectId), inArray(projectFolders.id, [...folderIds]), isNull(projectFolders.deletedAt))
+      and(
+        shelfFoldersOf(shelf, organizationId),
+        inArray(projectFolders.id, [...binned.folderIds]),
+        isNull(projectFolders.deletedAt)
+      )
     )
 }
 
-/** Take the folders of one bin entry out of the bin, by id; the caller holds the bin lock. */
-export async function unbinFolders(tx: DbExecutor, projectId: string, rootId: string, at: Date): Promise<string[]> {
+export async function unbinFolders(
+  tx: DbExecutor,
+  shelf: DocumentShelf,
+  organizationId: string,
+  rootId: string,
+  at: Date
+): Promise<string[]> {
   const rows = await tx
     .update(projectFolders)
     .set({ deletedAt: null, deletedBy: null, binRootId: null, updatedAt: at })
-    .where(and(eq(projectFolders.projectId, projectId), eq(projectFolders.binRootId, rootId), isNull(projectFolders.purgedAt)))
+    .where(and(shelfFoldersOf(shelf, organizationId), eq(projectFolders.binRootId, rootId), isNull(projectFolders.purgedAt)))
     .returning({ id: projectFolders.id })
   return rows.map((row) => row.id)
 }
 
-/**
- * Mark the documents of restored folders `processing`, owned by the restore's
- * job: in the transaction that takes them out of the bin, so a restore never
- * leaves a document that reads indexed while its chunks are gone (they were
- * purged when the folder went to the bin). The job re-ingests them; a row it
- * never reaches is one the stuck-processing sweep finds, because its job is
- * gone or dead.
- *
- * Not every row: a quarantined file waits on a reviewer and was never
- * indexed, an upload still writing its bytes finishes on its own, and a
- * machine's document with no published version owns no chunks to restore.
- * The previous ingest's job id goes; the restore's goes in its place.
- */
-export async function markDocumentsRestoring(
-  tx: DbExecutor,
-  organizationId: string,
-  projectId: string,
-  folderIds: readonly string[],
-  jobId: string,
-  at: Date
-): Promise<number> {
-  if (folderIds.length === 0) return 0
-  const rows = await tx
-    .update(documents)
-    .set({
-      status: 'processing',
-      errorMessage: null,
-      metadata: sql`(coalesce(${documents.metadata}, '{}'::jsonb) - 'ingestJobId') || ${JSON.stringify({ bffJobId: jobId })}::text::jsonb`,
-      updatedAt: at,
-    })
-    .where(
-      and(
-        eq(documents.organizationId, organizationId),
-        eq(documents.projectId, projectId),
-        inArray(documents.folderId, [...folderIds]),
-        inArray(documents.status, statusesAccepting('process')),
-        or(eq(documents.authoredBy, 'user'), isNotNull(documents.publishedVersionId))
-      )
-    )
-    .returning({ id: documents.id })
-  return rows.length
-}
-
-/**
- * One page of the documents a restore job still owns, by id after `afterId`:
- * `processing` and stamped with the job's id, in a folder that is not (again)
- * in the bin. A row the job has dispatched has moved on and drops out.
- */
-export async function listRestoringDocumentPage(
-  organizationId: string,
-  projectId: string,
-  jobId: string,
-  afterId: string | null,
-  limit: number
-): Promise<Document[]> {
-  const db = getDb()
-  return withTenant({ organizationId }, () =>
-    db
-      .select({ document: documents })
-      .from(documents)
-      .innerJoin(projectFolders, eq(projectFolders.id, documents.folderId))
-      .where(
-        and(
-          eq(documents.organizationId, organizationId),
-          eq(documents.projectId, projectId),
-          eq(documents.status, 'processing'),
-          sql`${documents.metadata}->>'bffJobId' = ${jobId}`,
-          isNull(projectFolders.deletedAt),
-          ...(afterId ? [gt(documents.id, afterId)] : [])
-        )
-      )
-      .orderBy(asc(documents.id))
-      .limit(limit)
-  ).then((rows) => rows.map((row) => row.document))
-}
-
-/** Re-home a restored folder (its parent gone, or its path stale) and rewrite every path below it. */
 export async function rehomeFolder(
   tx: DbExecutor,
-  projectId: string,
-  folderId: string,
-  parentId: string | null,
-  oldPath: string,
-  newPath: string,
-  at: Date
+  root: BinFolderRow,
+  home: { parentId: string | null; newPath: string; at: Date }
 ): Promise<void> {
+  const { shelf, organizationId } = root
   await tx
     .update(projectFolders)
-    .set({ parentId, path: newPath, updatedAt: at })
-    .where(and(eq(projectFolders.id, folderId), eq(projectFolders.projectId, projectId)))
-  if (oldPath === newPath) return
-  const escaped = oldPath.replace(/([\\%_])/g, '\\$1')
+    .set({ parentId: home.parentId, path: home.newPath, updatedAt: home.at })
+    .where(and(eq(projectFolders.id, root.id), shelfFoldersOf(shelf, organizationId)))
+  if (root.path === home.newPath) return
+  const escaped = root.path.replace(/([\\%_])/g, '\\$1')
   await tx.execute(sql`
-    UPDATE project_folders
-    SET path = ${newPath} || substring(path from ${oldPath.length + 1}), updated_at = ${at.toISOString()}::timestamptz
-    WHERE project_id = ${projectId}::uuid AND deleted_at IS NULL AND path LIKE ${`${escaped}/%`}
+    UPDATE project_folders f
+    SET path = ${home.newPath} || substring(f.path from char_length(${root.path}::text) + 1), updated_at = ${home.at.toISOString()}::timestamptz
+    WHERE ${shelfFolderSql(shelf, organizationId, 'f')} AND f.deleted_at IS NULL AND f.path LIKE ${`${escaped}/%`}
   `)
 }
 
-/** Mark every folder of a bin entry purged: from now on permanent tombstones. The last step of a purge. */
-export async function markFoldersPurged(
-  executor: DbExecutor,
-  projectId: string,
-  rootId: string,
-  at: Date
-): Promise<number> {
+export async function markFoldersPurged(executor: DbExecutor, root: BinFolderRow, at: Date): Promise<number> {
   const rows = await executor
     .update(projectFolders)
     .set({ purgedAt: at, updatedAt: at })
-    .where(and(eq(projectFolders.projectId, projectId), eq(projectFolders.binRootId, rootId), isNull(projectFolders.purgedAt)))
+    .where(
+      and(shelfFoldersOf(root.shelf, root.organizationId), eq(projectFolders.binRootId, root.id), isNull(projectFolders.purgedAt))
+    )
     .returning({ id: projectFolders.id })
   return rows.length
 }
 
-/** Documents of one page, by id. */
 const DOCUMENT_PAGE = 500
 
-/**
- * Every document filed in these folders, read in pages by id to the end: the
- * bin's chunk purge, a restore's re-ingest and the purge itself must each see
- * all of them.
- */
 export async function listDocumentsInFolders(
   organizationId: string,
-  projectId: string,
+  shelf: DocumentShelf,
   folderIds: readonly string[]
 ): Promise<Document[]> {
   const found: Document[] = []
   let afterId: string | null = null
   for (;;) {
-    const page: Document[] = await listDocumentPageInFolders(organizationId, projectId, folderIds, afterId, DOCUMENT_PAGE)
+    const page: Document[] = await listDocumentPageInFolders(organizationId, shelf, folderIds, afterId, DOCUMENT_PAGE)
     found.push(...page)
     if (page.length < DOCUMENT_PAGE) return found
     afterId = page[page.length - 1].id
   }
 }
 
-/** One page of the documents filed in these folders, by id after `afterId`: what a sliced job reads. */
-export async function listDocumentPageInFolders(
+async function listDocumentPageInFolders(
   organizationId: string,
-  projectId: string,
+  shelf: DocumentShelf,
   folderIds: readonly string[],
   afterId: string | null,
   limit: number
@@ -338,8 +235,7 @@ export async function listDocumentPageInFolders(
       .from(documents)
       .where(
         and(
-          eq(documents.organizationId, organizationId),
-          eq(documents.projectId, projectId),
+          shelfDocumentsOf(shelf, organizationId),
           inArray(documents.folderId, [...folderIds]),
           ...(afterId ? [gt(documents.id, afterId)] : [])
         )
@@ -349,18 +245,6 @@ export async function listDocumentPageInFolders(
   )
 }
 
-/** Point a document at the collection a restore puts it in. */
-export async function setDocumentCollection(organizationId: string, documentId: string, collectionName: string): Promise<void> {
-  const db = getDb()
-  await withTenant({ organizationId }, () =>
-    db
-      .update(documents)
-      .set({ collectionName, updatedAt: new Date() })
-      .where(and(eq(documents.id, documentId), eq(documents.organizationId, organizationId)))
-  )
-}
-
-/** One entry of a project's Papierkorb, as the listing reads it. */
 export interface BinEntryRow {
   folderId: string
   name: string
@@ -369,21 +253,18 @@ export interface BinEntryRow {
   deletedBy: string | null
   purgeAfter: Date
   status: string
+  purgeStarted: boolean
   documents: number
   folders: number
-  /** The document of a single-document entry, when this reader may see it. */
-  document: { id: string; name: string } | null
+  document: { id: string; name: string; isPage: boolean } | null
+  subpages: number
 }
 
-/** The statuses of a row still in work, as a SQL list: constants of the declaration, never input. */
 const LIVE_STATUS_LIST = `(${DELETION_LIFECYCLE.liveStates.map((status) => `'${status}'`).join(', ')})`
 
-/** The `to_char` pattern of {@link BinEntryCursor.deletedAt}. */
 const BIN_CURSOR_TIMESTAMP_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS.US'
 
-/** Where a bin page starts: the last entry of the page before, in `deleted_at DESC, id DESC` order. */
 export interface BinEntryCursor {
-  /** `YYYY-MM-DDTHH:MM:SS.ffffff`, UTC, as `to_char` wrote it. */
   deletedAt: string
   folderId: string
 }
@@ -393,16 +274,9 @@ export interface BinEntryPage {
   nextCursor: BinEntryCursor | null
 }
 
-/**
- * One page of the project's bin entries, newest first: each deleted folder's
- * root, with what it holds as the reader may count it. A held file of somebody
- * else is not in the number (ADR-0086): a count that moves when a colleague's
- * upload lands in a binned folder says it is there. An entry made for one
- * document names it, through the same visibility.
- */
 export async function listBinEntries(
   organizationId: string,
-  projectId: string,
+  shelf: DocumentShelf,
   reader: DocumentReader,
   page: { limit: number; cursor?: BinEntryCursor }
 ): Promise<BinEntryPage> {
@@ -411,15 +285,18 @@ export async function listBinEntries(
   const after = page.cursor
     ? sql`AND (f.deleted_at, f.id) < ((${page.cursor.deletedAt}::timestamp AT TIME ZONE 'UTC'), ${page.cursor.folderId}::uuid)`
     : sql``
+  const ofDocument = (column: SQL) => sql`(SELECT ${column} FROM ${documents}
+               WHERE ${documents.organizationId} = ${organizationId}
+                 AND ${documents.id}::text = q.payload->>'documentId'
+                 AND ${visible})`
   const rows = await withTenant({ organizationId }, () =>
     db.execute(sql`
       SELECT f.id AS folder_id, f.name, f.path, f.deleted_at, f.deleted_by,
              to_char(f.deleted_at AT TIME ZONE 'UTC', ${BIN_CURSOR_TIMESTAMP_FORMAT}) AS deleted_cursor,
-             q.purge_after, q.status, q.payload->>'documentId' AS document_id,
-             (SELECT coalesce(${documents.displayName}, ${documents.filename}) FROM ${documents}
-               WHERE ${documents.organizationId} = ${organizationId}
-                 AND ${documents.id}::text = q.payload->>'documentId'
-                 AND ${visible}) AS document_name,
+             q.purge_after, q.status, q.claimed_at IS NOT NULL AS purge_started, q.payload->>'documentId' AS document_id,
+             coalesce((q.payload->'subpages'->>'pages')::int, 0) AS subpages,
+             ${ofDocument(sql`coalesce(${documents.displayName}, ${documents.filename})`)} AS document_name,
+             ${ofDocument(isPageRow())} AS document_is_page,
              (SELECT count(*) FROM project_folders s
                WHERE s.bin_root_id = f.id AND s.purged_at IS NULL) AS folders,
              (SELECT count(*) FROM ${documents}
@@ -427,12 +304,11 @@ export async function listBinEntries(
                  AND ${documents.folderId} IN (SELECT s.id FROM project_folders s WHERE s.bin_root_id = f.id)
                  AND ${visible}) AS documents
       FROM project_folders f
-      JOIN projects p ON p.id = f.project_id AND p.organization_id = ${organizationId}
       JOIN deletion_queue q
         ON q.entity_type = 'folder' AND q.entity_id = f.id::text
        AND q.organization_id = ${organizationId}
        AND q.status IN ${sql.raw(LIVE_STATUS_LIST)}
-      WHERE f.project_id = ${projectId}::uuid
+      WHERE ${shelfFolderSql(shelf, organizationId, 'f')}
         AND f.bin_root_id = f.id
         AND f.deleted_at IS NOT NULL
         AND f.purged_at IS NULL
@@ -454,23 +330,61 @@ export async function listBinEntries(
       deletedBy: row.deleted_by === null ? null : String(row.deleted_by),
       purgeAfter: new Date(String(row.purge_after)),
       status: String(row.status),
+      purgeStarted: row.purge_started === true,
       documents: Number(row.documents),
       folders: Number(row.folders),
       document:
         row.document_id && row.document_name !== null && row.document_name !== undefined
-          ? { id: String(row.document_id), name: String(row.document_name) }
+          ? { id: String(row.document_id), name: String(row.document_name), isPage: row.document_is_page === true }
           : null,
+      subpages: Number(row.subpages),
     })),
     nextCursor: more && last ? { deletedAt: String(last.deleted_cursor), folderId: String(last.folder_id) } : null,
   }
 }
 
-/** A living folder of the project, for a restore that keeps its parent. */
-export async function findLivingFolder(tx: DbExecutor, projectId: string, folderId: string): Promise<BinFolderRow | null> {
+export async function findLivingFolder(
+  tx: DbExecutor,
+  shelf: DocumentShelf,
+  organizationId: string,
+  folderId: string
+): Promise<BinFolderRow | null> {
   const [row] = await tx
     .select(binFolderColumns)
     .from(projectFolders)
-    .where(and(eq(projectFolders.id, folderId), eq(projectFolders.projectId, projectId), isNull(projectFolders.deletedAt)))
+    .where(and(eq(projectFolders.id, folderId), shelfFoldersOf(shelf, organizationId), isNull(projectFolders.deletedAt)))
     .limit(1)
-  return asProjectFolder(row)
+  return asBinFolder(row)
+}
+
+export interface BinEntryRoot {
+  folderId: string
+  status: string
+  purgeStarted: boolean
+  documentId: string | null
+}
+
+export async function listBinEntryRoots(organizationId: string, shelf: DocumentShelf, limit: number): Promise<BinEntryRoot[]> {
+  const rows = await withTenant({ organizationId }, () =>
+    getDb().execute(sql`
+      SELECT f.id AS folder_id, q.status, q.claimed_at IS NOT NULL AS purge_started, q.payload->>'documentId' AS document_id
+      FROM project_folders f
+      JOIN deletion_queue q
+        ON q.entity_type = 'folder' AND q.entity_id = f.id::text
+       AND q.organization_id = ${organizationId}
+       AND q.status IN ${sql.raw(LIVE_STATUS_LIST)}
+      WHERE ${shelfFolderSql(shelf, organizationId, 'f')}
+        AND f.bin_root_id = f.id
+        AND f.deleted_at IS NOT NULL
+        AND f.purged_at IS NULL
+      ORDER BY f.deleted_at DESC, f.id DESC
+      LIMIT ${limit}
+    `)
+  )
+  return executeRows<Record<string, unknown>>(rows).map((row) => ({
+    folderId: String(row.folder_id),
+    status: String(row.status),
+    purgeStarted: row.purge_started === true,
+    documentId: row.document_id === null || row.document_id === undefined ? null : String(row.document_id),
+  }))
 }

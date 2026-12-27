@@ -83,12 +83,6 @@
       "@/types/*": [
         "./types/*"
       ],
-      "@/utils": [
-        "./utils"
-      ],
-      "@/utils/*": [
-        "./utils/*"
-      ],
       "@/test-utils": [
         "./tests/test-utils"
       ],
@@ -116,6 +110,7 @@
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
+    "app/.well-known/**/*.ts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     "purger/**/*.js",

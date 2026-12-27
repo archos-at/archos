@@ -1,5 +1,3 @@
-"""Where an upload belongs (`/v1/filing-fit`): metadata in, checked moves out, silence by default."""
-
 import json
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
@@ -12,7 +10,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport
 from httpx import AsyncClient
 
-from agent_host.routes.filing_fit import MAIL_INSTRUCTIONS
+from agent_host.routes.filing_fit import MAIL_SYSTEM_PROMPT
 from agent_host.routes.filing_fit import MAX_SCORED_FOLDERS
 from agent_host.routes.filing_fit import SORT_INSTRUCTIONS
 from agent_host.routes.filing_fit import SYSTEM_PROMPT
@@ -186,8 +184,6 @@ SORT_ANSWER = json.dumps(
 
 
 class _Answer:
-    """What ``decide_many`` hands back per state: ``choice("folder")`` gives the distribution."""
-
     def __init__(self, distribution: dict[str, float]):
         self._distribution = distribution
 
@@ -197,7 +193,6 @@ class _Answer:
 
 @pytest.fixture
 def decided(monkeypatch):
-    """A decide_many that answers every state with one distribution and records what it was asked."""
     calls: list[dict] = []
     distribution = {"f0": 0.9, "f2": 0.4, "none": 0.1}
 
@@ -238,7 +233,6 @@ async def test_sort_attaches_the_probability_of_each_moves_folder(app, decided):
 @pytest.mark.asyncio
 async def test_a_failed_score_keeps_every_move_unscored(app, monkeypatch):
     async def broken(states, *_args, **_kwargs):
-        # How `decide_many` fails: one None per call it could not make, never a raise.
         return [None] * len(states)
 
     monkeypatch.setattr("agent.common.decisions.decide_many", broken)
@@ -270,8 +264,6 @@ async def test_too_many_folders_to_offer_are_not_scored(monkeypatch):
     assert scores == [None]
     spy.assert_not_awaited()
 
-
-# ── basis: mail (ADR-0137, D21): a held mail's attachments, placed from metadata only ──
 
 MAIL_BODY = {
     "basis": "mail",
@@ -326,7 +318,6 @@ def test_the_model_reads_the_mail_the_types_and_the_text_to_place():
     assert '"subject": "AW: Einreichung Stellplatznachweis ███"' in content
     assert '"sender_domain": "wien.gv.at"' in content
     types = content.split("TYPES", 1)[1].split("TEXT", 1)[0]
-    # Each type with its criterion: a bare list read a Nachweis as „Sonstiges“ (D14's run of 20 mails).
     assert '"Bescheid"' in types
     assert "Nachweis" in types
     assert '{"id": "t1", "type": "correspondence"}' in content
@@ -363,6 +354,7 @@ def test_the_mail_generation_names_its_surface_and_ids_only():
     assert metadata["surface"] == "inbound_mail"
     assert metadata["basis"] == "mail"
     assert metadata["batch_id"] == "mail-1"
+    assert metadata["mail_id"] == "mail-1"
     assert metadata["text_placed"] is True
     assert metadata["sender_class"] == "verified_writer"
     assert "subject" not in metadata and "sender_domain" not in metadata
@@ -372,16 +364,16 @@ def test_the_mail_generation_names_its_surface_and_ids_only():
 @pytest.mark.asyncio
 async def test_a_mail_is_placed_in_one_bulk_call_with_the_mail_instructions(app, monkeypatch):
     from agent.common import provider_limiter
-    from agent_host.routes import filing_fit
+    from agent_host.routes import _llm_call
 
     classes = []
-    real = filing_fit.limited_async_http_client
+    real = _llm_call.limited_async_http_client
 
     def recording(*args, cls, **kwargs):
         classes.append(cls)
         return real(*args, cls=cls, **kwargs)
 
-    monkeypatch.setattr(filing_fit, "limited_async_http_client", recording)
+    monkeypatch.setattr(_llm_call, "limited_async_http_client", recording)
     answer = json.dumps({"moves": [{"id": "a1", "folder": "Bescheide", "type": "Bescheid", "reason": "Ein Bescheid."}]})
     fake, post = _client_returning(answer)
     body = (await _judge(app, fake, MAIL_BODY)).json()
@@ -397,8 +389,34 @@ async def test_a_mail_is_placed_in_one_bulk_call_with_the_mail_instructions(app,
         }
     ]
     assert post.await_count == 1
-    assert post.call_args.kwargs["json"]["messages"][0]["content"] == SYSTEM_PROMPT + "\n" + MAIL_INSTRUCTIONS
+    assert post.call_args.kwargs["json"]["messages"][0]["content"] == MAIL_SYSTEM_PROMPT
     assert classes == [provider_limiter.BULK]
+
+
+def test_a_mail_attachment_is_not_shown_in_the_shelf_root():
+    content = build_user_content(_mail_request())
+    assert '"folder"' not in content.split("DOCUMENTS", 1)[1]
+    assert '{"id": "a2", "file": "Lageplan.dwg"}' in content
+
+
+@pytest.mark.asyncio
+async def test_a_mail_generation_is_in_the_mails_session_and_an_upload_in_none(app, monkeypatch):
+    from contextlib import asynccontextmanager
+
+    from agent_host.routes import _llm_call
+
+    sessions = []
+
+    @asynccontextmanager
+    async def recording(feature, *, model, messages, session_id=None, metadata=None):
+        sessions.append((session_id, (metadata or {}).get("mail_id")))
+        yield MagicMock(trace_id="t" * 32)
+
+    monkeypatch.setattr(_llm_call, "observed_generation", recording)
+    fake, _post = _client_returning(json.dumps({"moves": []}))
+    await _judge(app, fake, MAIL_BODY)
+    await _judge(app, fake, BODY)
+    assert sessions == [("mail-1", "mail-1"), (None, None)]
 
 
 @pytest.mark.asyncio

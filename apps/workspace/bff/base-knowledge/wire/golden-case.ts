@@ -1,45 +1,28 @@
-/**
- * A golden case (migration 0228, ADR-0165 amendment, design §4.4): one question
- * of a country's quality bar, with what a right answer says and what it must
- * not do. A platform record like any other: proposed, reviewed claim by claim
- * and published per country. Country-neutral: a field names what it is for,
- * and every word of a country's law or language is a value in the record.
- *
- * Also the wire of a golden run: what one scored case and one run read as.
- * Pure zod and types, shared by the routes, the agent operations and the scorer.
- */
-
 import { z } from 'zod'
 import { SOURCE_KINDS } from '@/shared/vocabularies.generated'
 import { EDITION_ROLES } from './vocab'
 
-/**
- * Where an expected value was taken from: the country's `records` (an edition's
- * dates, a relation's route), the `text` of a held edition, or `unconfirmed`,
- * which a reviewer still has to confirm against the source. An unconfirmed
- * expectation is scored and shown, and never decides whether a case passed.
- */
-export const GOLDEN_GROUNDINGS = ['records', 'text', 'unconfirmed'] as const
+export const GOLDEN_GROUNDINGS = ['records', 'text', 'project', 'conversation', 'unconfirmed'] as const
 export type GoldenGrounding = (typeof GOLDEN_GROUNDINGS)[number]
 
-/** The confidence an answer states about itself. */
 export const ANSWER_CONFIDENCE_LEVELS = ['low', 'medium', 'high'] as const
 export type AnswerConfidenceLevel = (typeof ANSWER_CONFIDENCE_LEVELS)[number]
 
-/** Whether a must-not applies whatever the records say, only once the site's records are released, or only before. */
 export const GOLDEN_RECORD_STATES = ['any', 'released', 'unreleased'] as const
 
-/** The text a phrase rule reads: the answer, or the reason the answer gives for its confidence. */
 export const GOLDEN_PHRASE_TARGETS = ['answer', 'confidence_reason'] as const
 
 const phrase = z.string().trim().min(1).max(160)
 const phrases = z.array(phrase).min(1).max(12)
 const ruleId = z.string().trim().regex(/^[a-z0-9][a-z0-9-]{0,59}$/, 'lower-case words and dashes, e.g. "web-copy-cited"')
-const grounding = z.enum(GOLDEN_GROUNDINGS).describe('records, text, or unconfirmed: a reviewer still confirms it against the source.')
+const grounding = z
+  .enum(GOLDEN_GROUNDINGS)
+  .describe('records, text, project (a file of the case’s project), conversation (said in an earlier turn), or unconfirmed: a reviewer still confirms it.')
 
 const expectedValue = z.object({
   label: z.string().trim().min(1).max(120).describe('What the value is, e.g. "longest escape route to the stair".'),
   anyOf: phrases.describe('The value as an answer may write it; one of them must appear in the answer.'),
+  after: phrases.optional().describe('Owner labels; counts only within 60 characters after one.'),
   grounding,
 })
 
@@ -60,10 +43,49 @@ const mustNot = z.discriminatedUnion('kind', [
   }),
 ])
 
-/** A golden case's own fields, on the schemas the platform wire uses for a territory id and a record key. */
+function expectedSchema(recordKey: z.ZodType<string>) {
+  return z.object({
+    values: z.array(expectedValue).max(12).default([]),
+    edition: z
+      .object({
+        editionKey: recordKey.describe('The edition a right answer rests on, proposed here or already published.'),
+        anyOf: phrases.describe('How an answer names that edition, e.g. its label.'),
+        role: z.enum(EDITION_ROLES).nullable().default(null).describe('What the edition is to the site, when the case states it.'),
+        grounding,
+      })
+      .nullable()
+      .default(null),
+    citations: z
+      .array(
+        z.object({
+          designation: phrase.describe('The instrument as its citation names it.'),
+          alsoKnownAs: z.array(phrase).max(8).default([]).describe('Other names a source may carry for it.'),
+          locus: phrase.nullable().default(null).describe('The clause, section or paragraph, as the citation writes it.'),
+          grounding,
+        }),
+      )
+      .max(6)
+      .default([]),
+  })
+}
+
+const share = z.number().min(0).max(1)
+
+export const goldenFocusSchema = z
+  .object({ file: z.string().trim().min(1).max(300), page: z.number().int().min(1), box: z.array(share).length(4) })
+  .strict()
+  .refine(({ box: [x = 0, y = 0, w = 0, h = 0] }) => w > 0 && h > 0 && x + w <= 1 && y + h <= 1, 'The box has no area or lies past the page.')
+export type GoldenFocus = z.infer<typeof goldenFocusSchema>
+
+const question = z.string().trim().min(1).max(1000)
+const mustNots = z.array(mustNot).max(12).default([])
+
+export const MAX_GOLDEN_FOLLOW_UPS = 11
+
 export function goldenCaseFields(territoryId: z.ZodType<string>, recordKey: z.ZodType<string>) {
+  const expected = expectedSchema(recordKey)
   return {
-    question: z.string().trim().min(1).max(1000).describe('The question as a person asks it.'),
+    question: question.describe('The question as a person asks it.'),
     language: z.string().trim().regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, 'a BCP 47 tag such as de-AT').describe('The language of the question and of every expected phrase.'),
     context: z
       .object({
@@ -73,33 +95,33 @@ export function goldenCaseFields(territoryId: z.ZodType<string>, recordKey: z.Zo
           .default({})
           .describe('The project facts the question needs, by fact key (fact_definitions).'),
         referenceDate: z.iso.date().nullable().default(null).describe('The day the answer is about, e.g. a filing day; null: today.'),
+        projectName: z
+          .string()
+          .trim()
+          .min(1)
+          .max(200)
+          .nullable()
+          .default(null)
+          .describe('Asked in the project of this name in the run’s organization, which gives the site and facts.'),
         note: z.string().trim().min(1).max(500).nullable().default(null).describe('What else the scenario needs that a run cannot state, e.g. an office document.'),
+        focus: goldenFocusSchema
+          .optional()
+          .describe('A place framed on a plan of the project, asked about in the first turn: its file, page and box [x, y, w, h] in shares of the page.'),
       })
-      .default({ territoryId: null, facts: {}, referenceDate: null, note: null }),
-    expected: z.object({
-      values: z.array(expectedValue).max(12).default([]),
-      edition: z
-        .object({
-          editionKey: recordKey.describe('The edition a right answer rests on, proposed here or already published.'),
-          anyOf: phrases.describe('How an answer names that edition, e.g. its label.'),
-          role: z.enum(EDITION_ROLES).nullable().default(null).describe('What the edition is to the site, when the case states it.'),
-          grounding,
-        })
-        .nullable()
-        .default(null),
-      citations: z
-        .array(
-          z.object({
-            designation: phrase.describe('The instrument as its citation names it.'),
-            alsoKnownAs: z.array(phrase).max(8).default([]).describe('Other names a source may carry for it.'),
-            locus: phrase.nullable().default(null).describe('The clause, section or paragraph, as the citation writes it.'),
-            grounding,
-          }),
-        )
-        .max(6)
-        .default([]),
-    }),
-    mustNot: z.array(mustNot).max(12).default([]),
+      .default({ territoryId: null, facts: {}, referenceDate: null, projectName: null, note: null }),
+    expected,
+    mustNot: mustNots.describe('Held in every turn of the case.'),
+    followUps: z
+      .array(
+        z.object({
+          question,
+          expected: expected.default({ values: [], edition: null, citations: [] }),
+          mustNot: mustNots,
+        }),
+      )
+      .max(MAX_GOLDEN_FOLLOW_UPS)
+      .default([])
+      .describe('Later turns of the same conversation, each asked once the answer before it settled.'),
     tags: z.array(z.string().trim().regex(/^[a-z0-9][a-z0-9:_-]{0,39}$/)).max(20).default([]),
   }
 }
@@ -108,8 +130,8 @@ type Fields = ReturnType<typeof goldenCaseFields>
 export type GoldenCaseContext = z.infer<Fields['context']>
 export type GoldenCaseExpected = z.infer<Fields['expected']>
 export type GoldenCaseMustNot = z.infer<typeof mustNot>
+export type GoldenFollowUp = z.infer<Fields['followUps']>[number]
 
-/** A golden case as the scorer and a run read it. */
 export interface GoldenCase {
   key: string
   question: string
@@ -117,10 +139,10 @@ export interface GoldenCase {
   context: GoldenCaseContext
   expected: GoldenCaseExpected
   mustNot: GoldenCaseMustNot[]
+  followUps: GoldenFollowUp[]
   tags: string[]
 }
 
-/** One source an answer cites, as the scorer reads it. */
 export interface GoldenAnswerSource {
   name: string
   kind?: (typeof SOURCE_KINDS)[number]
@@ -129,12 +151,10 @@ export interface GoldenAnswerSource {
   documentId?: string
 }
 
-/** An answer as the scorer reads it: what the reader got, never how the turn found it. */
 export interface GoldenAnswer {
   text: string
   confidence: { level: AnswerConfidenceLevel; reason?: string } | null
   sources: GoldenAnswerSource[]
-  /** Whether the site's records are published (the gate is a coverage level above `none`). */
   recordsReleased: boolean
 }
 
@@ -142,23 +162,18 @@ export const GOLDEN_CHECK_KINDS = ['value', 'edition', 'citation', 'must_not'] a
 
 export interface GoldenCheck {
   kind: (typeof GOLDEN_CHECK_KINDS)[number]
-  /** The value's label, the edition key, the citation's designation, or the must-not's id. */
   id: string
   passed: boolean
-  /** False for an unconfirmed expectation: shown, and never decides the case. */
   decides: boolean
   detail: string
+  turn?: number
 }
 
-/**
- * The Langfuse scores one scored case carries, by name (declared in
- * `agent.observability.golden_scores`). A score is absent where the case
- * states nothing it could be measured against.
- */
 export type GoldenScores = Partial<Record<(typeof GOLDEN_SCORE_NAMES)[number], number | boolean>>
 
 export const GOLDEN_SCORE_NAMES = [
   'golden-case-passed',
+  'golden-turn-passed',
   'golden-expected-values',
   'golden-must-not-violations',
   'golden-seconds',
@@ -166,20 +181,31 @@ export const GOLDEN_SCORE_NAMES = [
   'claim-citation-resolves',
 ] as const
 
-/** One case of a run, scored: what `knowledge_golden_run_cases.result` holds. */
+export const GOLDEN_MEASURES = ['rounds', 'inputTokens', 'secondsToFirstWord'] as const
+
+export type GoldenUnmeasured = Partial<Record<(typeof GOLDEN_MEASURES)[number], string>>
+
+export interface GoldenTurnResult extends Omit<GoldenCaseResult, 'turns'> {
+  turn: number
+  askId: string
+  passed: boolean
+  unverified: boolean
+}
+
 export interface GoldenCaseResult {
   checks: GoldenCheck[]
   scores: GoldenScores
-  /** Expectations a reviewer has not confirmed yet. */
   unconfirmed: number
-  /** Nothing decided the case (every expectation unconfirmed, no must-not): it is neither passed nor failed. */
   unverified?: boolean
   confidence: AnswerConfidenceLevel | null
-  /** Server seconds from the ask to its answer. */
   seconds: number | null
-  /** What the turn cost, from the usage ledger; null when the ledger holds no row for it. */
   costUsd: number | null
   traceId: string | null
+  rounds?: number | null
+  inputTokens?: number | null
+  secondsToFirstWord?: number | null
+  unmeasured?: GoldenUnmeasured
+  turns?: GoldenTurnResult[]
 }
 
 export const goldenRunBodySchema = z.object({
@@ -203,6 +229,8 @@ export interface GoldenRunCaseView {
   key: string
   recordId: string
   question: string
+  turnCount: number
+  turns: GoldenTurnResult[]
   state: 'pending' | 'asked' | 'settled'
   passed: boolean | null
   failure: string | null
@@ -214,16 +242,21 @@ export interface GoldenRunView {
   runId: string
   countryId: string
   changeRequestId: string | null
-  /** The country's newest stable release the answers were given on. */
   releaseSeq: number | null
   startedAt: string
   finishedAt: string | null
-  /** Cases by state, and how many passed; `unconfirmed` counts expectations no reviewer confirmed. */
   summary: { cases: number; pending: number; asked: number; settled: number; passed: number; failed: number; unverified: number; unanswered: number; unconfirmed: number }
-  /** Median over the settled cases; null while none has one. */
   medianSeconds: number | null
   medianCostUsd: number | null
-  /** The Langfuse dataset run the scores are on; null where Langfuse is not configured. */
   datasetRun: string | null
   cases: GoldenRunCaseView[]
+}
+
+export interface GoldenRunOutcome {
+  startedAt: string
+  finishedAt: string | null
+  inPreview: boolean
+  cases: number
+  settled: number
+  passed: number
 }

@@ -1,142 +1,80 @@
 'use client'
 
-/**
- * AnswerActions — getting the answer out of Piloti.
- *
- * Two ways out, and only two — the clipboard and the file:
- *
- *   ❞  Antwort mit Quellenangaben       → the prose with its sources written
- *                                        out (clipboard, rich + markdown)
- *   ⧉  Antwort kopieren                 → the prose alone, when the turn
- *                                        resolved no sources to write out
- *   ⤓  Als Word-Dokument               → the export route's .docx, cards and all
- *
- * The copy puts the answer on the clipboard in two flavors at once
- * (`clipboard-rich`): rendered HTML, so Word, Outlook and Notion paste real
- * tables and emphasis, and the markdown source as the plain-text fallback. The
- * internal `[[card:N]]` placement markers are stripped — they mean nothing
- * outside the app. The download hands over the server-built document, which
- * carries what no clipboard copy can: the question, the resolved citations,
- * the cards as tables and the confidence note.
- *
- * EXACTLY ONE of the two copies is rendered, and one of them always is: an
- * answer that finished can always be put on the clipboard. Which one is a fact
- * about the turn's SOURCES and nothing else — with resolved citations the copy
- * writes them out, without them it hands over the prose, because a button that
- * would copy an empty "Quellen" heading is a dead button and this row is not the
- * place to promise provenance an answer does not have.
- *
- * The download is a THIRD thing and never stands in for either. It was once
- * treated as one — the plain copy was withheld from any turn that had an export
- * — which left every uncited answer in a real conversation with a .docx
- * download as its only way out, because a persisted turn always has an export.
- * A Rückfrage, a conversational reply, an answer whose citations were all
- * dropped: none of them could be copied. Downloading a Word document is not
- * copying a sentence into an e-mail.
- *
- * ── Weight ───────────────────────────────────────────────────────────────────
- * This sits in the answer's meta row, beside the feedback thumbs, so it
- * borrows their language exactly: 24px ghost icon buttons, muted ink at rest,
- * full contrast on hover/focus, no band and no divider of its own. Confirmation
- * is the Check-swap `CopyCitation` already uses — no toast on success, and the
- * error path is that component's `toast.error`, not a new mechanism.
- *
- * Each glyph carries a tooltip with the same words as its `aria-label`. Two
- * unlabelled 14px icons in a row read as one control with two states, so the
- * quote mark on the first is the difference made visible: the sources come
- * along.
- */
-
-import { useCallback, useMemo, useState, useSyncExternalStore, type FC } from 'react'
-import { BookMarked, Check, Copy, FileDown, Share } from 'lucide-react'
+import { useMemo, useRef, useState, useSyncExternalStore, type FC } from 'react'
+import { Copy, Info, MapPin, MoreHorizontal, Share } from 'lucide-react'
 import { toast } from 'sonner'
-import { AnimatePresence, motion, useIconSwapTransition } from '@/components/motion'
+import { ReceiptGlyph, ReceiptWord } from '@/components/motion/swap'
+import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
+import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
+import { useAnswerFooter } from './agent-response/footer-context'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { PRESSABLE } from '@/components/ui/press'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useTransientFlag } from '@/hooks/use-transient-flag'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
 import { copyMarkdownToClipboard } from '@/shared/utils/clipboard-rich'
-import { downloadFetched } from '@/lib/browser-download'
-import { capturePosthog } from '@/lib/analytics/posthog'
 import { useAnswerData } from '@/shared/components/MarkdownRenderer/answer-block-context'
 import type { StripOptions } from '@/lib/text/answer-directives'
+import { viewCardLabels } from '@/lib/text/card-markers'
 import {
   answerMarkdown,
   answerMarkdownWithSources,
   hasCopyableSources,
+  type AnswerSourceLabels,
 } from '../lib/answer-markdown'
-import type { CitedDocument } from '../lib/citations'
+import { useCitationStyles } from '../hooks/use-citation-styles'
+import { answerDocuments, type CitationRef, type CitedDocument } from '../lib/citations'
 import { answerShareUrl, canShareNatively, shareAnswer } from '../lib/share-answer'
+import {
+  CitationFormatItems,
+  COPY_ICON_CLASSES,
+  CopiedAnnouncement,
+  CopyIconAction,
+  useCopyCitations,
+} from './CopyCitation'
+import { answerDocumentOf } from '@/shared/cards/answer-places'
+import type { AnswerCard } from '@/shared/cards/schemas'
+import { useAnswerAsAnnotation, useWordsAnswered } from '../hooks/use-answer-as-annotation'
+import { useKeepAnswer } from '../hooks/use-keep-answer'
+import { isConversationOnServer } from '../conversation-on-server'
+import { questionOf } from '../lib/question-of'
+import { KeepAnswerButton, PickPageForAnswer } from './KeepAnswerButton'
 
 export interface AnswerActionsProps {
-  /**
-   * The answer markdown exactly as the agent wrote it — its own written sources
-   * section included. This is what "Antwort kopieren" hands over.
-   */
   content: string
-  /**
-   * The same answer with its written sources section already lifted out
-   * (`splitAnswerBody`). The resolved-citations copy appends its own list, so
-   * pasting it must not state the sources twice.
-   */
   body: string
-  /**
-   * The turn's citation model, derived ONCE by the answer and passed in. The
-   * resolved sources list is a projection of it — never a second parse of the
-   * markdown.
-   */
+  /** The short answer shown above the text. */
+  lead?: string
   documents: CitedDocument[]
-  /**
-   * Where the .docx export lives:
-   * `/api/conversations/{conversationId}/messages/{messageId}/export`. Both
-   * halves are required — a local-only turn that has neither gets no download
-   * button rather than a dead one (the diagram-filing rule).
-   */
+  cards?: readonly (AnswerCard | undefined)[]
   conversationId?: string | null
   messageId?: string
-  className?: string
-  /**
-   * The answer is still arriving: the actions hold their place in the row,
-   * invisible and inert, and fade in when it settles (`AgentResponse`).
-   */
+  projectId?: string | null
   pending?: boolean
 }
 
-/** Which button is currently showing its Check. */
 type Copied = 'plain' | 'withSources' | null
 
-/**
- * The buttons. Same 24px glyph and muted ink as the feedback thumbs next to
- * them — a footnote affordance that does not compete with the answer above it.
- *
- * On a finger they GROW to 44px instead of borrowing a catchment
- * (`touch-target`): the buttons sit two pixels apart, so two overhanging
- * catchments overlap and the later one takes the tap of the earlier. A copy
- * that opens a share sheet is a confidently wrong target.
- */
-const actionButton = cn(
-  'inline-flex size-6 items-center justify-center rounded-control pointer-coarse:size-11',
-  // The shared press: its transition list carries the hover background too,
-  // which this list used to leave out, so the fill snapped in under an
-  // easing colour.
+const wordButton = cn(
+  'inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-control px-1.5 text-xs font-medium pointer-coarse:h-11 pointer-coarse:px-3',
   'text-muted-foreground',
   PRESSABLE,
-  'hover:bg-accent hover:text-foreground',
+  'hover:bg-hover hover:text-foreground',
   FOCUS_RING
 )
 
 const noopSubscribe = (): (() => void) => () => {}
 
-/**
- * Whether the share sheet is the right way out: the browser has one AND a
- * finger is driving. On a desktop the copy and the Word export are the way out,
- * and a share sheet there is a menu of apps nobody pastes an answer into.
- * Decided after hydration (the server has no `navigator`).
- */
 function useNativeShare(): boolean {
   const hasShare = useSyncExternalStore(noopSubscribe, () => canShareNatively(), () => false)
   const touch = useMediaQuery('(pointer: coarse)')
@@ -146,95 +84,67 @@ function useNativeShare(): boolean {
 export const AnswerActions: FC<AnswerActionsProps> = ({
   content,
   body,
+  lead,
   documents,
+  cards,
   conversationId,
   messageId,
-  className,
+  projectId = null,
   pending = false,
 }) => {
   const t = useTranslations(chatCopy)
-  const swap = useIconSwapTransition()
-  // Which copy showed its check, for as long as the receipt stands. The flag
-  // owns the clock: a second press restarts it, and an unmount clears it.
+  const phone = useMediaQuery(PHONE_QUERY)
+  const footer = useAnswerFooter()
   const [copiedOn, raiseCopied] = useTransientFlag()
   const [copiedWhich, setCopiedWhich] = useState<Copied>(null)
   const copied = copiedOn ? copiedWhich : null
-  // A pasted answer carries the project's values, never the `:project[…]` handle.
   const { project } = useAnswerData()
   const strip = useMemo(
     (): StripOptions => ({ projectValue: (key) => (project ? project(key).text : null) }),
     [project]
   )
-  const [exporting, setExporting] = useState(false)
+  const cardLabel = useMemo(() => viewCardLabels(cards), [cards])
 
-  const copy = useCallback(
-    async (text: string, which: Exclude<Copied, null>): Promise<void> => {
-      if (!text.trim()) return
-      try {
-        // Both flavors: rendered HTML for Word/Outlook/Notion, the markdown
-        // source as the plain-text fallback — see `clipboard-rich`.
-        await copyMarkdownToClipboard(text)
-        setCopiedWhich(which)
-        raiseCopied()
-      } catch {
-        // Clipboard unavailable or blocked (insecure context, denied permission).
-        toast.error(t('answerActions.copyFailed'))
-      }
-    },
-    [t, raiseCopied]
+  const copy = async (text: string, which: Exclude<Copied, null>): Promise<void> => {
+    if (!text.trim()) return
+    try {
+      await copyMarkdownToClipboard(text)
+      setCopiedWhich(which)
+      raiseCopied()
+    } catch {
+      toast.error(t('answerActions.copyFailed'))
+    }
+  }
+
+  const styles = useCitationStyles()
+  const sourceLabels = useMemo(
+    (): AnswerSourceLabels => ({
+      heading: t('answerActions.sourcesHeading'),
+      untitled: t('answerActions.untitledSource'),
+      styles,
+    }),
+    [t, styles]
   )
 
-  /**
-   * The .docx the export route builds for this answer — question, citations,
-   * cards and confidence included, which no clipboard copy carries. Fetched
-   * rather than navigated to (`downloadFetched`), so a failure (a turn the
-   * server never persisted, access lost meanwhile) is a toast instead of a
-   * JSON error filling a tab.
-   */
-  const handleDownloadDocx = useCallback(async (): Promise<void> => {
-    if (!conversationId || !messageId || exporting) return
-    setExporting(true)
-    const result = await downloadFetched(
-      `/api/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/export`,
-      'piloti.docx'
-    )
-    setExporting(false)
-    if (!result.saved) {
-      toast.error(t('answerActions.downloadFailed'))
-      return
-    }
-    // The kind and the format, never the file name (it carries the question).
-    capturePosthog('report_exported', { kind: 'answer', format: 'docx' })
-  }, [conversationId, messageId, exporting, t])
+  const handleCopyAnswer = (): void => {
+    void copy(answerMarkdown(content, strip, cardLabel, { documents, labels: sourceLabels }), 'plain')
+  }
 
-  const handleCopyAnswer = useCallback((): void => {
-    void copy(answerMarkdown(content, strip), 'plain')
-  }, [copy, content, strip])
-
-  const handleCopyWithSources = useCallback((): void => {
+  const handleCopyWithSources = (): void => {
     void copy(
-      answerMarkdownWithSources(body, documents, {
-        heading: t('answerActions.sourcesHeading'),
-        page: (page) => t('answerSources.page', { page }),
-        pages: (pages) => t('answerSources.pages', { pages: pages.join(', ') }),
-        untitled: t('answerActions.untitledSource'),
-      }, strip),
+      answerMarkdownWithSources(body, documents, sourceLabels, strip, cardLabel),
       'withSources'
     )
-  }, [copy, body, documents, t, strip])
+  }
 
   const withSources = hasCopyableSources(documents)
+  const citationRefs: CitationRef[] = answerDocuments(documents).map((document) => ({ document }))
   const nativeShare = useNativeShare()
 
-  const handleShare = useCallback(async (): Promise<void> => {
+  const handleShare = async (): Promise<void> => {
     const text = withSources
-      ? answerMarkdownWithSources(body, documents, {
-          heading: t('answerActions.sourcesHeading'),
-          page: (page) => t('answerSources.page', { page }),
-          pages: (pages) => t('answerSources.pages', { pages: pages.join(', ') }),
-          untitled: t('answerActions.untitledSource'),
-        }, strip)
-      : answerMarkdown(content, strip)
+      ? answerMarkdownWithSources(body, documents, sourceLabels, strip, cardLabel)
+      : answerMarkdown(content, strip, cardLabel, { documents, labels: sourceLabels })
     if (!text.trim()) return
     const outcome = await shareAnswer(
       {
@@ -250,120 +160,174 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
     } else if (outcome === 'failed') {
       toast.error(t('answerActions.copyFailed'))
     }
-  }, [withSources, body, documents, content, strip, t, conversationId, raiseCopied])
-  const canExport = Boolean(conversationId && messageId)
-  // The two copies are exclusive and exhaustive: sources decide WHICH, never
-  // whether. The export is orthogonal and cannot stand in for either.
+  }
+  const answerDocumentId = useMemo(() => answerDocumentOf(cards), [cards])
+  const asAnnotation = useAnswerAsAnnotation({ conversationId, messageId, documentId: answerDocumentId, projectId, words: useWordsAnswered(messageId) })
+  const asAnnotationLabel =
+    asAnnotation.setAs === null ? t('answerActions.asAnnotation') : t('answerActions.asAnnotationIsSet', { number: asAnnotation.setAs })
+  const more = useRef<HTMLButtonElement>(null)
+  const keep = useKeepAnswer({
+    messageId: content.trim() ? messageId : undefined,
+    projectId,
+    answer: () => ({
+      question: messageId ? questionOf(messageId) : null,
+      lead,
+      body,
+      cards,
+      documents,
+      sourceLabels,
+      strip,
+      place: { conversationId: conversationId && isConversationOnServer(conversationId) ? conversationId : null, projectId },
+    }),
+  })
   const showPlainCopy = !withSources
   const copyLabel = copied === 'plain' ? t('answerActions.copied') : t('answerActions.copy')
-  const copyWithSourcesLabel =
-    copied === 'withSources' ? t('answerActions.copied') : t('answerActions.copyWithSources')
-  const downloadLabel = t('answerActions.downloadDocx')
+  const citations = useCopyCitations(citationRefs)
+  const menuCopied = copied !== null || citations.copied
+  const copyMenuLabel = menuCopied ? t('answerActions.copied') : t('answerActions.copyMenu')
+
+  const copyGlyph = <Copy className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
+
+  const moreEntries: ActionMenuEntry[] = []
+  if (phone) {
+    if (nativeShare) {
+      moreEntries.push({ type: 'item', id: 'share', label: t('answerActions.share'), icon: Share, onSelect: () => void handleShare(), testId: 'answer-share', attr: 'answer-share' })
+    }
+    if (keep.offered) moreEntries.push(...keep.entries)
+    if (asAnnotation.offered) {
+      moreEntries.push({ type: 'item', id: 'annotation', label: asAnnotationLabel, icon: MapPin, disabled: asAnnotation.busy, movesFocus: true, onSelect: () => void asAnnotation.open(), testId: 'answer-as-annotation', attr: 'answer-as-annotation' })
+    }
+    if (footer?.details) {
+      moreEntries.push({ type: 'item', id: 'details', label: t('answerDetails.trigger'), icon: Info, movesFocus: true, onSelect: () => footer.send({ type: 'open', panel: 'details' }), testId: 'answer-details-open', attr: 'answer-details-trigger' })
+    }
+  }
 
   return (
     <div
       className={cn(
-        'flex items-center gap-0.5 transition-opacity duration-base ease-out motion-reduce:transition-none',
-        pending && 'opacity-0',
-        className
+        'phone:gap-0 flex flex-wrap items-center justify-end gap-0.5 transition-opacity duration-base ease-out motion-reduce:transition-none',
+        pending && 'opacity-0'
       )}
-      // Held in the row while the answer arrives, so it takes its width from
-      // the first frame; nothing to see, reach or press until it is complete.
       inert={pending}
       aria-hidden={pending || undefined}
+      data-testid="answer-actions"
     >
       {showPlainCopy && (
-        <Tooltip>
-          <TooltipTrigger asChild>
+        <CopyIconAction
+          copied={copied === 'plain'}
+          icon={copyGlyph}
+          label={t('answerActions.copy')}
+          copiedLabel={t('answerActions.copied')}
+        >
+          {(face) => (
             <button data-attr="chat-copy-answer"
               type="button"
               onClick={handleCopyAnswer}
               aria-label={copyLabel}
-              className={actionButton}
+              className={COPY_ICON_CLASSES}
             >
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.span
-                  key={copied === 'plain' ? 'check' : 'copy'}
-                  initial={{ opacity: 0, scale: 0.6 }}
-                  animate={{ opacity: 1, scale: 1, transition: swap.enter }}
-                  exit={{ opacity: 0, scale: 0.6, transition: swap.exit }}
-                  className="inline-flex"
-                  aria-hidden="true"
-                >
-                  {copied === 'plain' ? (
-                    <Check className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
-                  ) : (
-                    <Copy className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
-                  )}
-                </motion.span>
-              </AnimatePresence>
+              {face}
             </button>
-          </TooltipTrigger>
-          <TooltipContent>{copyLabel}</TooltipContent>
-        </Tooltip>
+          )}
+        </CopyIconAction>
       )}
       {withSources && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button data-attr="chat-copy-with-sources"
-              type="button"
-              onClick={handleCopyWithSources}
-              aria-label={copyWithSourcesLabel}
-              className={actionButton}
-            >
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.span
-                  key={copied === 'withSources' ? 'check' : 'copy'}
-                  initial={{ opacity: 0, scale: 0.6 }}
-                  animate={{ opacity: 1, scale: 1, transition: swap.enter }}
-                  exit={{ opacity: 0, scale: 0.6, transition: swap.exit }}
-                  className="inline-flex"
-                  aria-hidden="true"
+        <DropdownMenu>
+          <CopyIconAction
+            copied={menuCopied}
+            icon={copyGlyph}
+            label={t('answerActions.copyMenu')}
+            copiedLabel={t('answerActions.copied')}
+          >
+            {(face) => (
+              <DropdownMenuTrigger asChild>
+                <button
+                  data-attr="chat-copy-menu"
+                  type="button"
+                  aria-label={copyMenuLabel}
+                  className={COPY_ICON_CLASSES}
                 >
-                  {copied === 'withSources' ? (
-                    <Check className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
-                  ) : (
-                    <BookMarked className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
-                  )}
-                </motion.span>
-              </AnimatePresence>
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>{copyWithSourcesLabel}</TooltipContent>
-        </Tooltip>
+                  {face}
+                </button>
+              </DropdownMenuTrigger>
+            )}
+          </CopyIconAction>
+          <DropdownMenuContent align="end" className="w-64">
+            <DropdownMenuItem data-attr="chat-copy-with-sources" onSelect={handleCopyWithSources}>
+              {t('answerActions.copyMenuWithSources')}
+            </DropdownMenuItem>
+            <DropdownMenuItem data-attr="chat-copy-answer" onSelect={handleCopyAnswer}>
+              {t('answerActions.copyMenuPlain')}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <CitationFormatItems onPick={(format) => void citations.copy(format)} />
+          </DropdownMenuContent>
+          <CopiedAnnouncement copied={menuCopied} />
+        </DropdownMenu>
       )}
-      {nativeShare && (
-        // The phone's way out: the system share sheet, with the answer as text
-        // and the thread's address when it has one. Present only where there is
-        // a sheet and a finger; the copy beside it stays the way out everywhere
-        // else, and the fallback when the sheet refuses.
+      {!phone && keep.offered && <KeepAnswerButton keep={keep} projectId={projectId} iconClassName={COPY_ICON_CLASSES} />}
+      {!phone && nativeShare && (
         <button data-attr="answer-share"
           type="button"
           onClick={() => void handleShare()}
           aria-label={t('answerActions.share')}
           data-testid="answer-share"
-          className={actionButton}
+          className={COPY_ICON_CLASSES}
         >
           <Share className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
         </button>
       )}
-      {canExport && (
+      {!phone && asAnnotation.offered && (
         <Tooltip>
           <TooltipTrigger asChild>
-            <button data-attr="chat-download-docx"
+            <button
+              data-attr="answer-as-annotation"
+              data-testid="answer-as-annotation"
               type="button"
-              onClick={() => void handleDownloadDocx()}
-              disabled={exporting}
-              aria-busy={exporting || undefined}
-              aria-label={downloadLabel}
-              className={cn(actionButton, exporting && 'cursor-progress opacity-50')}
+              onClick={() => void asAnnotation.open()}
+              disabled={asAnnotation.busy}
+              aria-busy={asAnnotation.busy || undefined}
+              className={cn(wordButton, asAnnotation.busy && 'cursor-progress opacity-50')}
             >
-              <FileDown className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
+              <ReceiptGlyph done={asAnnotation.setAs !== null} checkClassName="size-3.5">
+                <MapPin className="size-3.5" aria-hidden="true" />
+              </ReceiptGlyph>
+              <ReceiptWord
+                done={asAnnotation.setAs !== null}
+                word={t('answerActions.asAnnotation')}
+                doneWord={t('answerActions.asAnnotationIsSet', { number: asAnnotation.setAs ?? 1 })}
+              />
             </button>
           </TooltipTrigger>
-          <TooltipContent>{downloadLabel}</TooltipContent>
+          <TooltipContent className="max-w-56">{t('answerActions.asAnnotationHint')}</TooltipContent>
         </Tooltip>
       )}
+      {moreEntries.length > 0 && (
+        <ActionMenu
+          mode="dropdown"
+          entries={moreEntries}
+          trigger={
+            <button
+              ref={more}
+              data-attr="answer-more"
+              data-testid="answer-more"
+              type="button"
+              aria-label={t(footer?.details?.needsAttention ? 'answerActions.moreAttention' : 'answerActions.more')}
+              className={cn(COPY_ICON_CLASSES, 'relative')}
+            >
+              <MoreHorizontal className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
+              {footer?.details?.needsAttention && (
+                <span
+                  aria-hidden="true"
+                  data-testid="answer-more-attention"
+                  className="text-feedback-warning absolute top-2.5 right-2.5 size-1.5 rounded-full bg-current"
+                />
+              )}
+            </button>
+          }
+        />
+      )}
+      {phone && keep.offered && <PickPageForAnswer keep={keep} nearProjectId={projectId} opener={more} />}
     </div>
   )
 }

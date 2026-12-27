@@ -1,12 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * Asking Piloti through the real SDK on the 2026-07-28 era: progress while the
- * door waits, the tasks extension (SEP-2663) over the stored ask, and every
- * other call still one JSON body. The routes are the dispatcher's mock; the
- * catalog, exposure, policy, server and handler are the real ones.
- */
 import { webcrypto } from 'node:crypto'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -14,19 +8,26 @@ vi.mock('./dispatch', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./dispatch')>()),
   callOperation: vi.fn(),
 }))
+vi.mock('@/lib/auth/pinned-session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/auth/pinned-session')>()),
+  MEMBERSHIP_RETRY_MS: 1,
+  membershipNow: vi.fn(async () => 'member'),
+}))
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
 import type { AskState, AskView } from '@/lib/agent-asks/ask-wire'
-import { TASKS_EXTENSION } from './ask-calls'
+import { membershipNow } from '@/lib/auth/pinned-session'
+import { TASKS_EXTENSION, askCreateInputOf } from './ask-calls'
 import { AI_GENERATED_META } from './ai-generated-meta'
 import { callOperation, validateOperationInput } from './dispatch'
+import { MAX_LISTENED_TASKS } from './door/task-listen'
 import { createAgentDoorHandler } from './mcp-server'
 import type { AgentPrincipal } from './principal'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const session = {
   userId: 'user_1',
-  email: 'a@piloti.test',
+  email: 'a@example.test',
   name: null,
   accessToken: '',
   organizationId: 'org_1',
@@ -35,13 +36,12 @@ const session = {
   permissions: [],
   featureFlags: null,
 }
-const outside: AgentPrincipal = { actor: 'external_agent', clientId: 'c', scopes: [], session }
-const piloti: AgentPrincipal = { actor: 'piloti', clientId: null, scopes: [], session }
+const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', clientId: 'c', scopes: [], session }
+const inProduct: AgentPrincipal = { actor: 'piloti', credential: 'turn', clientId: null, scopes: [], session }
 
 const ASK_ID = '0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11'
 
 beforeAll(() => {
-  // The shared setup file swaps `crypto` for a stub with no randomUUID.
   Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true })
 })
 
@@ -64,15 +64,12 @@ function view(state: AskState, extra: Partial<AskView> = {}): AskView {
   }
 }
 
-/** The ask's routes: `create` answers `working`, each `get` the next state in `gets`. */
 function askRoutes(gets: AskState[], create: AskState = 'working') {
   const queue = [...gets]
   vi.mocked(callOperation).mockImplementation(async (op, input) => {
-    // The dispatcher refuses an input its operation cannot take before the route runs.
     validateOperationInput(op, input)
     if (op.name === 'agent-ask-create') return { status: 202, ok: true, body: view(create) }
     if (op.name === 'agent-ask-get') {
-      // A read that does not end the ask takes its time, as the route's wait does.
       await new Promise((resolve) => setTimeout(resolve, 5))
       return { status: 200, ok: true, body: view(queue.shift() ?? 'completed') }
     }
@@ -90,11 +87,10 @@ const handler = createAgentDoorHandler(() => undefined)
 
 const TASKS = { extensions: { [TASKS_EXTENSION]: {} } }
 
-/** One 2026-07-28 request: the envelope in `_meta`, and the standard headers SEP-2243 asks for. */
 async function modern(
   method: string,
   params: Record<string, unknown>,
-  options: { name?: string; capabilities?: object; meta?: object; principal?: AgentPrincipal; mode?: 'search' | 'tools' } = {},
+  options: { name?: string; capabilities?: object; meta?: object; principal?: AgentPrincipal } = {},
 ) {
   const headers: Record<string, string> = {
     'content-type': 'application/json',
@@ -110,19 +106,18 @@ async function modern(
     ...options.meta,
   }
   const response = await handler.fetch(
-    new Request('https://app.piloti.test/api/mcp', {
+    new Request('https://app.example.test/api/mcp', {
       method: 'POST',
       headers,
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { ...params, _meta } }),
     }),
-    { authInfo: { token: '', clientId: 'c', scopes: [], extra: { principal: options.principal ?? outside, mode: options.mode ?? 'search' } } },
+    { authInfo: { token: '', clientId: 'c', scopes: [], extra: { principal: options.principal ?? outside } } },
   )
-  return { type: response.headers.get('content-type') ?? '', messages: messagesOf(await response.text()) }
+  return { status: response.status, type: response.headers.get('content-type') ?? '', messages: messagesOf(await response.text()) }
 }
 
 type Message = { method?: string; params?: Record<string, unknown>; result?: Record<string, unknown>; error?: { code: number; message: string } }
 
-/** The JSON-RPC messages of a body: one JSON object, or the `data:` lines of an SSE stream. */
 function messagesOf(raw: string): Message[] {
   const data = raw.split('\n').filter((line) => line.startsWith('data:'))
   return data.length ? data.map((line) => JSON.parse(line.slice(5)) as Message) : [JSON.parse(raw) as Message]
@@ -132,10 +127,16 @@ const last = (messages: Message[]) => messages[messages.length - 1]
 
 const askCall = (input: Record<string, unknown> = { body: { question: 'Wie hoch darf die Attika sein?' } }) => ({
   name: 'call-operation',
-  arguments: { name: 'agent-ask-create', input },
+  arguments: { name: 'agent-ask', input: { act: 'ask', ...input } },
 })
 
-describe('progress while Piloti answers', () => {
+interface ToolText {
+  content: { text: string }[]
+  isError?: boolean
+  _meta?: Record<string, unknown>
+}
+
+describe('progress while the agent answers', () => {
   it('streams progress against the wait budget, then the answer, when the call carries a progress token', async () => {
     const { type, messages } = await modern('tools/call', askCall(), { name: 'call-operation', meta: { progressToken: 'p1' } })
     expect(type).toMatch(/^text\/event-stream/)
@@ -145,15 +146,31 @@ describe('progress while Piloti answers', () => {
     const values = progress.map((params) => params?.progress as number)
     expect(values).toEqual([...values].sort((a, b) => a - b))
     expect(new Set(values).size).toBe(values.length)
-    const result = last(messages).result as { structuredContent: AskView; isError?: boolean }
+    const result = last(messages).result as unknown as ToolText
     expect(result.isError).toBeUndefined()
-    expect(result.structuredContent).toMatchObject({ id: ASK_ID, state: 'completed' })
-    // The ask is started without the route's own wait; the door waits, in reads short enough to report between.
+    expect(result).not.toHaveProperty('structuredContent')
+    expect(result.content[0].text).toContain(`id: ${ASK_ID}`)
+    expect(result.content[0].text).toContain('state: completed')
     expect(calls('agent-ask-create')[0][1]).toMatchObject({ body: { waitSeconds: 0 } })
     for (const [, input] of calls('agent-ask-get')) {
       expect(input).toMatchObject({ params: { id: ASK_ID } })
       expect((input.query as { waitSeconds: number }).waitSeconds).toBeLessThanOrEqual(5)
     }
+  })
+
+  it('streams progress for the merged agent-ask too, its act asked or left out', async () => {
+    for (const input of [{ act: 'ask', body: { question: 'Q' } }, { body: { question: 'Q' } }]) {
+      const { messages } = await modern(
+        'tools/call',
+        { name: 'call-operation', arguments: { name: 'agent-ask', input } },
+        { name: 'call-operation', meta: { progressToken: 'p' } },
+      )
+      expect(messages.some((message) => message.method === 'notifications/progress')).toBe(true)
+    }
+    expect(calls('agent-ask-create').map(([, input]) => input.body)).toEqual([
+      { question: 'Q', waitSeconds: 0 },
+      { question: 'Q', waitSeconds: 0 },
+    ])
   })
 
   it('reports against the waitSeconds the caller asked for', async () => {
@@ -162,17 +179,6 @@ describe('progress while Piloti answers', () => {
       meta: { progressToken: 7 },
     })
     expect(messages.find((message) => message.method === 'notifications/progress')?.params).toMatchObject({ progressToken: 7, total: 12 })
-  })
-
-  it('streams progress in tools mode too', async () => {
-    const { type, messages } = await modern(
-      'tools/call',
-      { name: 'agent-ask-create', arguments: { body: { question: 'Q' } } },
-      { name: 'agent-ask-create', mode: 'tools', meta: { progressToken: 'p' } },
-    )
-    expect(type).toMatch(/^text\/event-stream/)
-    expect(messages.some((message) => message.method === 'notifications/progress')).toBe(true)
-    expect((last(messages).result as { structuredContent: AskView }).structuredContent.state).toBe('completed')
   })
 
   it('without a progress token is today’s single call: one JSON body, the route’s own wait', async () => {
@@ -192,9 +198,15 @@ describe('progress while Piloti answers', () => {
     const result = last(messages).result as { isError: boolean; content: { text: string }[] }
     expect(result.isError).toBe(true)
     expect(result.content[0].text).toMatch(/question/)
-    // Handed to today's call with the input as given (no `waitSeconds: 0` of the door's own), and refused there.
     expect(calls('agent-ask-create').map(([, input]) => input)).toEqual([{ body: { question: '' } }])
     expect(calls('agent-ask-get')).toHaveLength(0)
+  })
+})
+
+describe('a later page of an answer', () => {
+  it('is left to call-operation, which pages it, instead of being taken for a field of the question', () => {
+    expect(askCreateInputOf('agent-ask', { question: 'Wie breit?', idempotencyKey: 'k-1' })).not.toBeNull()
+    expect(askCreateInputOf('agent-ask', { question: 'Wie breit?', idempotencyKey: 'k-1', answerPage: 2 })).toBeNull()
   })
 })
 
@@ -203,11 +215,10 @@ describe('every other call answers one JSON body', () => {
     ['server/discover', {}, undefined],
     ['tools/list', {}, undefined],
     ['tools/call', { name: 'call-operation', arguments: { name: 'project-list', input: {} } }, 'call-operation'],
-    ['tools/call', { name: 'search-operations', arguments: { query: 'ask Piloti' } }, 'search-operations'],
+    ['tools/call', { name: 'search-operations', arguments: { query: 'ask the agent' } }, 'search-operations'],
     ['resources/list', {}, undefined],
     ['prompts/list', {}, undefined],
   ])('%s %j', async (method, params, name) => {
-    // A progress token alone does not stream a call whose wait is not ours.
     const { type, messages } = await modern(method, params, { name, meta: { progressToken: 'p' } })
     expect(type).toMatch(/^application\/json/)
     expect(messages).toHaveLength(1)
@@ -216,13 +227,12 @@ describe('every other call answers one JSON body', () => {
 })
 
 describe('the tasks extension (SEP-2663)', () => {
-  it('is advertised on the 2026-07-28 era to an agent that may ask Piloti, and to nobody else', async () => {
+  it('is advertised on the 2026-07-28 era to an agent that may ask the in-product agent, and to nobody else', async () => {
     const offered = await modern('server/discover', {})
-    // MCP Apps is echoed only to a client that declared it renders them (`mcp-apps.ts`); this one declared nothing.
-    expect((last(offered.messages).result as { capabilities: { extensions?: object } }).capabilities.extensions).toEqual({
+    expect((last(offered.messages).result as { capabilities: { extensions?: object } }).capabilities.extensions).toMatchObject({
       [TASKS_EXTENSION]: {},
     })
-    const own = await modern('server/discover', {}, { principal: piloti })
+    const own = await modern('server/discover', {}, { principal: inProduct })
     expect((last(own.messages).result as { capabilities: { extensions?: object } }).capabilities.extensions).toBeUndefined()
   })
 
@@ -245,9 +255,9 @@ describe('the tasks extension (SEP-2663)', () => {
   it('answers an ask that ended at once as the call it was, not as a task', async () => {
     askRoutes([], 'rejected')
     const { messages } = await modern('tools/call', askCall(), { name: 'call-operation', capabilities: TASKS })
-    const result = last(messages).result as { resultType: string; structuredContent: AskView }
+    const result = last(messages).result as unknown as ToolText & { resultType: string }
     expect(result.resultType).toBe('complete')
-    expect(result.structuredContent.state).toBe('rejected')
+    expect(result.content[0].text).toContain('state: rejected')
   })
 
   it('reads a working ask as a working task, and a finished one with the tool result inline', async () => {
@@ -256,10 +266,10 @@ describe('the tasks extension (SEP-2663)', () => {
     expect(last(working.messages).result).toMatchObject({ resultType: 'complete', taskId: ASK_ID, status: 'working', pollIntervalMs: 10_000 })
     expect(last(working.messages).result).not.toHaveProperty('result')
     const done = await modern('tasks/get', { taskId: ASK_ID }, { name: ASK_ID, capabilities: TASKS })
-    const task = last(done.messages).result as { status: string; result: { content: unknown[]; structuredContent: AskView } }
+    const task = last(done.messages).result as { status: string; result: ToolText }
     expect(task.status).toBe('completed')
-    expect(task.result.structuredContent.answer?.text).toBe('Höchstens 1,20 m.')
-    expect(calls('agent-ask-get')[0][1]).toEqual({ params: { id: ASK_ID } })
+    expect(task.result.content[0].text).toContain('Höchstens 1,20 m.')
+    expect(calls('agent-ask-get')[0][1]).toEqual({ params: { id: ASK_ID }, query: { waitSeconds: 0 } })
   })
 
   it('reads a canceled ask as a cancelled task', async () => {
@@ -291,26 +301,127 @@ describe('the tasks extension (SEP-2663)', () => {
     expect(last(ended.messages).error).toBeUndefined()
   })
 
-  it('acknowledges tasks/update: an ask never waits for input', async () => {
-    const { messages } = await modern('tasks/update', { taskId: ASK_ID, inputResponses: {} }, { name: ASK_ID, capabilities: TASKS })
+  it('is not served to the in-product agent’s own client, whose writes are proposals', async () => {
+    const { messages } = await modern('tasks/get', { taskId: ASK_ID }, { name: ASK_ID, capabilities: TASKS, principal: inProduct })
+    expect(last(messages).error?.code).toBe(-32601)
+  })
+})
+
+describe('listening to a task (notifications/tasks)', () => {
+  const listenFor = (taskIds: unknown[], capabilities: object = TASKS) =>
+    modern('subscriptions/listen', { notifications: { taskIds } }, { capabilities })
+
+  it('acknowledges the ask, pushes its state now and on each change, and closes once it ended', async () => {
+    askRoutes(['working', 'completed'])
+    const { type, messages } = await listenFor([ASK_ID])
+    expect(type).toMatch(/^text\/event-stream/)
+    expect(messages[0]).toMatchObject({
+      method: 'notifications/subscriptions/acknowledged',
+      params: { notifications: { taskIds: [ASK_ID] }, _meta: { 'io.modelcontextprotocol/subscriptionId': 1 } },
+    })
+    const pushed = messages.filter((m) => m.method === 'notifications/tasks').map((m) => m.params as { status: string; result?: ToolText })
+    expect(pushed.map((task) => task.status)).toEqual(['working', 'completed'])
+    expect(pushed[1].result?.content[0].text).toContain('Höchstens 1,20 m.')
+    expect(last(messages).result).toMatchObject({ resultType: 'complete', _meta: { 'io.modelcontextprotocol/subscriptionId': 1 } })
+    expect(calls('agent-ask-get').map(([, input]) => input.query)).toEqual([{ waitSeconds: 0 }, { waitSeconds: 15 }])
+  })
+
+  it('drops an id that names no ask of this person’s from the acknowledgement and closes', async () => {
+    vi.mocked(callOperation).mockResolvedValue({ status: 404, ok: false, body: { error: 'Ask not found', code: 'NOT_FOUND' } })
+    const { messages } = await listenFor([ASK_ID, 'not-an-ask'])
+    expect(messages[0].params).toMatchObject({ notifications: { taskIds: [] } })
+    expect(messages.filter((m) => m.method === 'notifications/tasks')).toHaveLength(0)
     expect(last(messages).result).toMatchObject({ resultType: 'complete' })
   })
 
-  it('is not served to Piloti’s own client, whose writes are proposals', async () => {
-    const { messages } = await modern('tasks/get', { taskId: ASK_ID }, { name: ASK_ID, capabilities: TASKS, principal: piloti })
-    expect(last(messages).error?.code).toBe(-32601)
+  it('ends without a result when a read fails, so the client listens again instead of taking the ask for ended', async () => {
+    let reads = 0
+    vi.mocked(callOperation).mockImplementation(async (op) => {
+      if (op.name !== 'agent-ask-get') return { status: 200, ok: true, body: {} }
+      reads += 1
+      return reads === 1 ? { status: 200, ok: true, body: view('working') } : { status: 500, ok: false, body: { error: 'database unavailable' } }
+    })
+    const { messages } = await listenFor([ASK_ID])
+    expect(messages.filter((m) => m.method === 'notifications/tasks').map((m) => (m.params as { status: string }).status)).toEqual(['working'])
+    expect(messages.some((m) => m.result !== undefined)).toBe(false)
+  })
+
+  it('ends as soon as the read of one ask fails, although another still runs', async () => {
+    const other = '1d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c22'
+    let reads = 0
+    vi.mocked(callOperation).mockImplementation(async (_op, input) => {
+      const id = (input.params as { id: string }).id
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      if (id === ASK_ID && ++reads === 2) return { status: 503, ok: false, body: { error: 'database unavailable' } }
+      return { status: 200, ok: true, body: { ...view('working'), id } }
+    })
+    const { messages } = await listenFor([ASK_ID, other])
+    expect(messages.some((m) => m.result !== undefined)).toBe(false)
+  })
+
+  it('delivers nothing more once the person has left the office', async () => {
+    askRoutes(['working', 'completed'])
+    vi.mocked(membershipNow).mockResolvedValueOnce('left')
+    const { messages } = await listenFor([ASK_ID])
+    expect(messages.filter((m) => m.method === 'notifications/tasks').map((m) => (m.params as { status: string }).status)).toEqual(['working'])
+  })
+
+  it('delivers the end only once the person is known to be a member again', async () => {
+    askRoutes(['working', 'completed'])
+    vi.mocked(membershipNow).mockResolvedValueOnce('unknown').mockResolvedValueOnce('left')
+    const refused = await listenFor([ASK_ID])
+    expect(refused.messages.filter((m) => m.method === 'notifications/tasks')).toHaveLength(1)
+    askRoutes(['working', 'completed'])
+    vi.mocked(membershipNow).mockResolvedValueOnce('unknown')
+    const { messages } = await listenFor([ASK_ID])
+    expect(messages.filter((m) => m.method === 'notifications/tasks').map((m) => (m.params as { status: string }).status)).toEqual(['working', 'completed'])
+  })
+
+  it('answers a JSON-RPC error, not a bare 500, when the first read fails', async () => {
+    vi.mocked(callOperation).mockResolvedValue({ status: 500, ok: false, body: { error: 'database unavailable' } })
+    const { messages } = await listenFor([ASK_ID])
+    expect(last(messages).error?.code).toBe(-32603)
+  })
+
+  it('answers -32021 to a client that does not declare the tasks extension', async () => {
+    const { status, messages } = await listenFor([ASK_ID], {})
+    expect(status).toBe(400)
+    expect(last(messages).error?.code).toBe(-32021)
+    expect(calls('agent-ask-get')).toHaveLength(0)
+  })
+
+  it(`refuses more than ${MAX_LISTENED_TASKS} task ids in one listen`, async () => {
+    const { messages } = await listenFor(Array.from({ length: MAX_LISTENED_TASKS + 1 }, () => ASK_ID))
+    expect(last(messages).error?.code).toBe(-32602)
+  })
+})
+
+describe('the 2026-07-28 list results', () => {
+  it('carries cache hints: the person’s surface and guide for minutes, private', async () => {
+    const discover = last((await modern('server/discover', {})).messages).result
+    expect(discover).toMatchObject({ ttlMs: 600_000, cacheScope: 'private' })
+    const tools = last((await modern('tools/list', {})).messages).result
+    expect(tools).toMatchObject({ ttlMs: 600_000, cacheScope: 'private' })
+    const guide = last((await modern('resources/read', { uri: 'workspace://guide' }, { name: 'workspace://guide' })).messages).result
+    expect(guide).toMatchObject({ ttlMs: 600_000, cacheScope: 'private' })
+  })
+
+  it('lists the tools in the same order every time', async () => {
+    const names = async () =>
+      ((last((await modern('tools/list', {})).messages).result as { tools: { name: string }[] }).tools).map((tool) => tool.name)
+    expect(await names()).toEqual(await names())
   })
 })
 
 describe('the 2025-era path', () => {
   it('ignores a progress token and answers today’s single JSON call', async () => {
     const response = await handler.fetch(
-      new Request('https://app.piloti.test/api/mcp', {
+      new Request('https://app.example.test/api/mcp', {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json', 'mcp-protocol-version': '2025-11-25' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { ...askCall(), _meta: { progressToken: 'p' } } }),
       }),
-      { authInfo: { token: '', clientId: 'c', scopes: [], extra: { principal: outside, mode: 'search' } } },
+      { authInfo: { token: '', clientId: 'c', scopes: [], extra: { principal: outside } } },
     )
     expect(response.headers.get('content-type')).toMatch(/^application\/json/)
     expect(calls('agent-ask-create')).toHaveLength(1)
@@ -319,17 +430,11 @@ describe('the 2025-era path', () => {
   })
 })
 
-/**
- * Art. 50(2) AI Act: an answer a model wrote for this call is marked on the
- * wire, in `_meta`, whichever path the door answers it by. The positive
- * control is the ask that has no answer yet: same operation, no mark, so a
- * mark on every result would fail here.
- */
 describe('the AI mark on an answer', () => {
   it('marks the answer streamed after progress', async () => {
     const { messages } = await modern('tools/call', askCall(), { name: 'call-operation', meta: { progressToken: 'p1' } })
-    const result = last(messages).result as { _meta?: Record<string, unknown>; structuredContent: AskView }
-    expect(result.structuredContent.state).toBe('completed')
+    const result = last(messages).result as unknown as ToolText
+    expect(result.content[0].text).toContain('state: completed')
     expect(result._meta).toMatchObject(AI_GENERATED_META)
   })
 
@@ -343,8 +448,8 @@ describe('the AI mark on an answer', () => {
   it('does not mark an ask that has no answer yet, nor a plain read', async () => {
     askRoutes([], 'working')
     const pending = await modern('tools/call', askCall(), { name: 'call-operation' })
-    const result = last(pending.messages).result as { _meta?: Record<string, unknown>; structuredContent: AskView }
-    expect(result.structuredContent.state).toBe('working')
+    const result = last(pending.messages).result as unknown as ToolText
+    expect(result.content[0].text).toMatch(/^Started: .*[\s\S]*^Follow it: read-operation/m)
     expect(result._meta?.aiGenerated).toBeUndefined()
 
     const read = await modern('tools/call', { name: 'call-operation', arguments: { name: 'project-list', input: {} } }, { name: 'call-operation' })

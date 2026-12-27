@@ -1,15 +1,5 @@
 'use client'
 
-/**
- * Dev preview for the usage-analytics opt-out card on the profile page: the
- * REAL `UsageAnalyticsSettings`, marked available. No PostHog runs here, so the
- * switch only moves its own state; what it calls on the SDK is pinned by the
- * component spec. 404s outside development (see `../layout.tsx`).
- *
- *   /dev/usage-analytics            German (the product's primary language)
- *   /dev/usage-analytics?lang=en    English
- */
-
 import { Suspense, type JSX } from 'react'
 import { useSearchParams } from 'next/navigation'
 
@@ -29,7 +19,7 @@ function Preview(): JSX.Element {
   const locale: Locale = lang === 'en' ? 'en' : 'de'
 
   return (
-    <I18nProvider initialLocale={locale} fixedLocale>
+    <I18nProvider initialLocale={locale}>
       <main className="min-h-dvh bg-background px-4 py-10" data-testid="usage-analytics-preview">
         <h1 className="mx-auto mb-6 max-w-2xl font-mono text-xs text-muted-foreground">
           /dev/usage-analytics — Nutzungsanalyse ({locale})

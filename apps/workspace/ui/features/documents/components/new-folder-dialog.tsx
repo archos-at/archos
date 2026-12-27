@@ -1,10 +1,5 @@
 'use client'
 
-/**
- * Name a new folder. Used by the breadcrumb popover's sibling — the right-click
- * "New folder" / "New folder inside" path, which has no popover anchor.
- */
-
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { Folder } from 'lucide-react'
@@ -26,11 +21,19 @@ export interface NewFolderDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCreate: (name: string) => Promise<boolean>
+  label?: string
+  initialName?: string
 }
 
-export function NewFolderDialog({ open, onOpenChange, onCreate }: NewFolderDialogProps): JSX.Element {
+export function NewFolderDialog({ open, onOpenChange, onCreate, label, initialName = '' }: NewFolderDialogProps): JSX.Element {
   const t = useTranslations(filesCopy)
-  const [name, setName] = useState('')
+  const action = label ?? t('folders.newFolder')
+  const [name, setName] = useState(initialName)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setName(initialName)
+  }
   const [isCreating, setIsCreating] = useState(false)
 
   const commit = async (): Promise<void> => {
@@ -39,17 +42,14 @@ export function NewFolderDialog({ open, onOpenChange, onCreate }: NewFolderDialo
     setIsCreating(true)
     const ok = await onCreate(trimmed)
     setIsCreating(false)
-    if (ok) {
-      setName('')
-      onOpenChange(false)
-    }
+    if (ok) onOpenChange(false)
   }
 
   return (
     <Dialog open={open} onOpenChange={(next) => (isCreating ? undefined : onOpenChange(next))}>
       <DialogContent className="max-w-sm" showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle>{t('folders.newFolder')}</DialogTitle>
+          <DialogTitle>{action}</DialogTitle>
         </DialogHeader>
         <InputGroup>
           <InputGroupAddon align="start" className="left-2">
@@ -80,7 +80,7 @@ export function NewFolderDialog({ open, onOpenChange, onCreate }: NewFolderDialo
             {t('rename.cancel')}
           </Button>
           <Button type="button" onClick={() => void commit()} disabled={isCreating || name.trim() === ''}>
-            {t('folders.newFolder')}
+            {action}
           </Button>
         </DialogFooter>
       </DialogContent>

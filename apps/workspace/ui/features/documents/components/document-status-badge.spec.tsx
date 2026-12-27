@@ -1,18 +1,38 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@/test-utils'
 import { DocumentStatusBadge } from './document-status'
 
-describe('DocumentStatusBadge queue position', () => {
-  it("says how many of the office's uploads are ahead while the document waits", () => {
-    render(<DocumentStatusBadge status="pending" queueAhead={3} />)
-    expect(screen.getByText('Waiting · 3 files ahead')).toBeInTheDocument()
+describe('DocumentStatusBadge in flight', () => {
+  it('says the document waits its turn while the service has it queued', () => {
+    render(<DocumentStatusBadge status="pending" inFlight={{ stage: 'queued' }} />)
+    expect(screen.getByText('Waiting')).toBeInTheDocument()
   })
 
-  it('keeps the status word when nothing is ahead, or the document has settled', () => {
-    const { rerender } = render(<DocumentStatusBadge status="pending" queueAhead={0} />)
-    expect(screen.queryByText(/ahead/)).toBeNull()
-    rerender(<DocumentStatusBadge status="completed" queueAhead={3} />)
-    expect(screen.queryByText(/ahead/)).toBeNull()
+  it('says what the service waits for and when it tries again', () => {
+    render(
+      <DocumentStatusBadge
+        status="processing"
+        inFlight={{ stage: 'waiting', waitingFor: 'provider_busy', retryAt: '2026-12-08T10:15:00Z' }}
+      />
+    )
+    const badge = screen.getByText('Waiting · Reading service busy').closest('[data-slot="badge"]')
+    expect(badge).toHaveAttribute('title', expect.stringContaining('Tries again at'))
+  })
+
+  it('says the document is being read while the service reads it', () => {
+    render(<DocumentStatusBadge status="pending" inFlight={{ stage: 'reading', findable: false }} />)
+    expect(screen.getByText('Reading')).toBeInTheDocument()
+  })
+
+  it('says search finds the document already while its drawings are still being read', () => {
+    render(<DocumentStatusBadge status="processing" inFlight={{ stage: 'reading', findable: true }} />)
+    const badge = screen.getByText('Searchable').closest('[data-slot="badge"]')
+    expect(badge).toHaveAttribute('title', 'Searchable · Can be searched and opened; drawings are still being read')
+  })
+
+  it('keeps the settled word once the document has settled', () => {
+    render(<DocumentStatusBadge status="completed" inFlight={{ stage: 'queued' }} />)
+    expect(screen.queryByText('Waiting')).toBeNull()
   })
 })
 
@@ -23,24 +43,15 @@ describe('DocumentStatusBadge state', () => {
     expect(badge).toHaveAttribute('data-variant', 'info')
   })
 
-  it('keeps a failed read failed', () => {
-    render(<DocumentStatusBadge status="failed" />)
-    expect(screen.getByText('Failed').closest('[data-slot="badge"]')).toHaveAttribute('data-variant', 'destructive')
-  })
-
-  it('carries a glyph per state, so states that share a colour still look different', () => {
-    const { rerender, container } = render(<DocumentStatusBadge status="processing" />)
-    expect(container.querySelector('[data-mark="reading"]')).not.toBeNull()
-    rerender(<DocumentStatusBadge status="pending" queueAhead={2} />)
-    expect(container.querySelector('[data-mark="queued"]')).not.toBeNull()
-    rerender(<DocumentStatusBadge status="stored" />)
-    expect(container.querySelector('[data-mark="stored"]')).not.toBeNull()
-  })
-
-  it('draws a failed read in the tinted error, the material of every other status', () => {
-    render(<DocumentStatusBadge status="failed" />)
-    const badge = screen.getByText('Failed').closest('[data-slot="badge"]')
-    expect(badge).toHaveClass('bg-danger-subtle')
-    expect(badge).not.toHaveClass('bg-destructive')
+  it('never shows the wire word of an undeclared status', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      render(<DocumentStatusBadge status="quasi-ready" />)
+      expect(screen.getByText('Unknown')).toBeInTheDocument()
+      expect(screen.queryByText('quasi-ready')).toBeNull()
+      expect(warn).toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
+    }
   })
 })

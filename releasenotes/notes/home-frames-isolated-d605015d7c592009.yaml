@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-15
+features:
+  - |
+    In the IFC viewer, Einpassen frames only what is isolated while something is, so the camera no longer stays on the whole building.
+    Isolating every search hit also zooms to them.

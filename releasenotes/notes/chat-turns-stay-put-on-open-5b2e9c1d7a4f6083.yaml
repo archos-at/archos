@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-11-25
+fixes:
+  - >
+    Opening a chat, or sending the first message on a computer, no longer
+    nudges the messages down a few pixels once the chat bar has loaded.

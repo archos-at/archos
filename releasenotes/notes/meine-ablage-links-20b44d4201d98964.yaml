@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-08
+fixes:
+  - >
+    A link to a file in „Meine Ablage“ that {productName} hands to another
+    assistant now opens it in „Meine Ablage“, not on the office shelf, where it
+    could not be found.

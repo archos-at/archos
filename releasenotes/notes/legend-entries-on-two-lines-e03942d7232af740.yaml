@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-03
+fixes:
+  - |
+    A room named on two legend lines, such as German and English, now gets both, and every room pointing to the same entry gets the same name.

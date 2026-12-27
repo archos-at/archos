@@ -1,28 +1,3 @@
-/**
- * The E-Mail-Eingang as a person (or an agent acting as one) reads and decides
- * it (ADR-0137, DECISION §6 "Decide", §7). The routes under
- * `/api/projects/[id]/inbound-mails` are thin adapters over this module.
- *
- * What it guarantees:
- *
- * - **Who.** Every function asks `access.ts` first: the office's
- *   `inbound-mail` entitlement and `project:documents:write` (C1); a refusal is
- *   a 404. Filing asks write on every target folder too (C2).
- * - **What a reader is shown.** Metadata, masked: the subject runs through the
- *   office's content check (`maskText`) for every reader, the text only through
- *   {@link getInboundMailText}, masked the same way, and candidates are the
- *   viewer's (`candidates.ts`). No bytes leave except through the two content
- *   functions, and those only after a clean scan (RT-S3).
- * - **What a decision is.** Rows in `inbound_mail_decisions`, written with the
- *   claims and the filing job in one transaction, compare-and-set against the
- *   mail the person read (`ifMatch`, C3). The request files nothing: the job
- *   does, as the person, from those rows (`file-job.ts`). It answers 202.
- * - **How it reached us.** `via` is read from the call, never from the body:
- *   the app, an outside agent acting as the person, or an agent's card the
- *   person accepted (`actingProposalId`). A card carries no acknowledgement
- *   and no release (RT-S5).
- */
-
 import 'server-only'
 import { v5 as uuidv5 } from 'uuid'
 import { actingProposalId, actingReaderIsAgent, currentActingSession } from '@/lib/agent-api/acting-session'
@@ -30,22 +5,21 @@ import { captureServer } from '@/lib/analytics/posthog-server'
 import { BadRequestError, NotFoundError } from '@/lib/api/errors'
 import { recordAuditEventAfterCommit } from '@/lib/audit/after-commit'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import type { InboundMailPartRow, InboundMailRow } from '@/lib/db/schema/inbound-mail'
+import type { InboundMailPartRow, InboundMailRow, NewInboundMailDecisionRow } from '@/lib/db/schema/inbound-mail'
 import { acceptedTypesForOrganization } from '@/lib/documents/accepted-types'
 import { contentDisposition } from '@/lib/documents/content-disposition'
 import { decodeDocumentListCursor, encodeDocumentListCursor } from '@/lib/documents/list-cursor'
 import { requesterOf } from '@/lib/jobs-queue/types'
 import { publishProjectChanged } from '@/lib/realtime/door-events'
-import { maskText } from '@/lib/upload-screening/content-screen'
+import { maskText, type ContentScreenRules } from '@/lib/upload-screening/content-screen'
 import { screenUploadName } from '@/lib/upload-screening/name-screen'
 import { gatePolicy } from '@/lib/upload-screening/service'
 import { requireMailReviewer } from './access'
-import { announceDecided, settleFilingFailed, settleHeld, settleProjectNotices } from './announce'
+import { announceDecided, announceWaiting, settleFilingFailed, settleHeld, settleProjectNotices } from './announce'
 import { auditDecisions } from './audit'
 import { partStatesOf } from './notice-repository'
 import { candidatesFor } from './candidates'
-import { mailIfMatch, planMailDecision, refusal, requireDecisionRights, type DecisionContext } from './decision'
-import { forwardedOrigin } from './forwarded'
+import { mailIfMatch, planMailDecision, refusal, requireDecisionRights, requireThreadsHoldBatch, type DecisionContext } from './decision'
 import { INBOUND_MAIL_RESTORE_DAYS } from './inbound-mail-vocabulary'
 import type { DismissInboundMailsBody, FileInboundMailsBody, InboundMailDecisionResultView, InboundMailListQuery, InboundMailListView, InboundMailTextView, InboundMailView } from './inbound-mail-wire'
 import { scanForStorage } from './malware-scan'
@@ -54,25 +28,19 @@ import { dismissMails, findCandidateDocuments, findLiveFolders, findMailParts, f
 import { onlySenderReleases } from './sender-class'
 import { senderFactsOf, senderRiskLevel } from './sender-risk'
 import { readStagedObject } from './staging'
+import { forwardedAuthor } from './subject'
 import { scoreMailDecision } from './suggest-scores'
 import { threadGroupsOf } from './thread-groups'
 import { groupParts, loadMailViews, mailViews, masked, maskRulesFor, summaryView } from './mail-views'
 
-/** How long a claim on a part holds before the sweep hands it back (D8: the proposals' apply claim, reused). */
 export const FILING_CLAIM_MS = 5 * 60 * 1000
 
 const DAY_MS = 86_400_000
 
-/** The job id of the filing job one request queues: uuid5 of its first decision, so a retried enqueue is no second job. */
 export function filingJobId(firstDecisionId: string): string {
   return uuidv5(`grid:inbound-mail:file:${firstDecisionId}`, uuidv5.URL)
 }
 
-/**
- * How the decision in flight reached us (`inbound_mail_decisions.via`), from
- * the call itself: an agent's card the person accepted, an outside agent acting
- * as the person, or the app. Never from the body, which an agent writes.
- */
 export function decisionActor(session: AuthorizedSession): DecisionActor {
   const proposalId = actingProposalId()
   if (proposalId) return { decidedBy: session.userId, via: 'agent_proposal', proposalId }
@@ -80,11 +48,6 @@ export function decisionActor(session: AuthorizedSession): DecisionActor {
   return { decidedBy: session.userId, via: 'app', proposalId: null }
 }
 
-// ---------------------------------------------------------------------------
-// Reads
-// ---------------------------------------------------------------------------
-
-/** One page of the project's E-Mail-Eingang (`inbound-mail-list`): waiting or handled mail, newest first. */
 export async function listInboundMails(
   session: AuthorizedSession,
   projectId: string,
@@ -98,7 +61,7 @@ export async function listInboundMails(
   const page = rows.slice(0, query.limit)
   const loaded = await loadMailViews(session, projectId, page.map((row) => row.mail), closed)
   const now = Date.now()
-  const items = loaded.map((entry) => ({ entry, summary: summaryView(entry.mail, entry.parts, entry.view, now) }))
+  const items = loaded.map((entry) => ({ entry, summary: summaryView(entry.mail, entry.parts, entry.view, now, entry.vias) }))
   const last = page.at(-1)
   return {
     items: items.map((item) => item.summary),
@@ -111,42 +74,30 @@ export async function listInboundMails(
   }
 }
 
-/** A mail of the project the reviewer may read, or 404. */
-async function requireMail(projectId: string, mailId: string): Promise<InboundMailRow> {
+export async function requireMail(projectId: string, mailId: string): Promise<InboundMailRow> {
   const mail = await findProjectMail(projectId, mailId)
   if (!mail) throw new NotFoundError('Mail not found')
   return mail
 }
 
-/** One held mail (`inbound-mail-get`): headers, labels, parts and the viewer's candidates. Never its text. */
 export async function getInboundMail(session: AuthorizedSession, projectId: string, mailId: string): Promise<InboundMailView> {
   const { closed } = await requireMailReviewer(session, projectId)
-  const [view] = await mailViews(session, projectId, [await requireMail(projectId, mailId)], closed)
+  const [view] = await mailViews(session, projectId, [await requireMail(projectId, mailId)], closed, { senderMemory: true })
   return view as InboundMailView
 }
 
-/**
- * The text of a held mail (`inbound-mail-text-get`, D7): the sender's own text
- * and the quoted blocks, every finding of the office's content check masked,
- * for every reader. Not offered to the agent (the exposure config); outside agents
- * and people read it masked.
- */
 export async function getInboundMailText(session: AuthorizedSession, projectId: string, mailId: string): Promise<InboundMailTextView> {
   await requireMailReviewer(session, projectId)
   const mail = await requireMail(projectId, mailId)
-  if (mail.status !== 'waiting' || !mail.readStorageKey) {
+  if (mail.status !== 'waiting' || !mail.readFileId) {
     if (mail.status !== 'waiting') throw refusal('gone', 'The text of a handled mail is in its mail thread, if it was filed', { mailId })
     return { ownText: '', ownTextTruncated: false, quoted: [], calendar: [], masked: false, unreadable: true, forwardedFrom: null }
   }
-  const read = mailReadSchema.parse(JSON.parse(new TextDecoder().decode(await readStagedObject(mail.stagingBucket, mail.readStorageKey))))
+  const read = mailReadSchema.parse(JSON.parse(new TextDecoder().decode(await readStagedObject(mail.organizationId, mail.readFileId))))
   const rules = await maskRulesFor(session.organizationId, projectId)
   const own = maskText(read.ownText, rules)
   const quoted = read.quoted.map((block) => ({ header: maskText(block.header, rules), text: maskText(block.text, rules) }))
   const anyMasked = own.findings.length > 0 || quoted.some((block) => block.header.findings.length + block.text.findings.length > 0)
-  // Read off the masked quotes, so the name shown is masked as the text it came from.
-  const forwardedFrom = forwardedOrigin(masked(mail.subject, rules), {
-    quoted: quoted.map((block) => ({ header: block.header.text, text: block.text.text })),
-  })
   return {
     ownText: own.text,
     ownTextTruncated: read.ownTextTruncated,
@@ -161,14 +112,17 @@ export async function getInboundMailText(session: AuthorizedSession, projectId: 
     })),
     masked: anyMasked,
     unreadable: read.unreadable,
-    forwardedFrom,
+    forwardedFrom: forwardedFromOf(mail, rules),
   }
 }
 
-/** The media types a held attachment is served as; anything else is `application/octet-stream`. */
+function forwardedFromOf(mail: InboundMailRow, rules: ContentScreenRules | null): InboundMailTextView['forwardedFrom'] {
+  const author = forwardedAuthor(mail)
+  return author && { name: masked(author.name, rules), address: masked(author.address, rules) }
+}
+
 const SERVED_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp'])
 
-/** The headers every held byte is served with: never sniffed, never run, never cached, always a download. */
 export function heldBytesHeaders(contentType: string, filename: string): Record<string, string> {
   return {
     'Content-Type': contentType,
@@ -179,12 +133,6 @@ export function heldBytesHeaders(contentType: string, filename: string): Record<
   }
 }
 
-/**
- * The bytes of one held attachment (`inbound-mail-part-content-get`), for the
- * person's preview and download: only after a clean scan (409
- * `scan_not_clean` otherwise, RT-S3), served so a browser never runs them, and
- * audited (`inbound_mail.part_read`). Not offered to the agent.
- */
 export async function readInboundMailPart(
   session: AuthorizedSession,
   projectId: string,
@@ -195,13 +143,13 @@ export async function readInboundMailPart(
   const mail = await requireMail(projectId, mailId)
   const part = (await findMailParts([mail.id])).find((candidate) => candidate.id === partId && candidate.kind === 'attachment')
   if (!part) throw new NotFoundError('Part not found')
+  if (part.state === 'filed') throw refusal('gone', 'This attachment is filed; open its document instead', { partId })
   if (part.scanStatus !== 'clean') throw refusal('scan_not_clean', 'This attachment has no clean scan', { partId })
-  if (!part.storageKey) throw refusal('gone', 'The bytes of this attachment are no longer held', { partId })
-  // Kept past its erasure only for a legal hold: evidence for people, never bytes for an agent.
+  if (!part.fileId) throw refusal('gone', 'The bytes of this attachment are no longer held', { partId })
   if (actingReaderIsAgent() && (part.erasureDeferredAt || mail.erasureDeferredAt)) {
     throw refusal('legal_hold', 'This attachment is kept under a legal hold and is not sent to an agent', { partId })
   }
-  const bytes = await readStagedObject(mail.stagingBucket, part.storageKey)
+  const bytes = await readStagedObject(mail.organizationId, part.fileId)
   recordAuditEventAfterCommit({
     action: 'inbound_mail.part_read',
     organizationId: session.organizationId,
@@ -215,18 +163,11 @@ export async function readInboundMailPart(
   return new Response(new Blob([new Uint8Array(bytes)]), { status: 200, headers: heldBytesHeaders(type, part.filename ?? `attachment-${part.position}`) })
 }
 
-/**
- * The original `.eml` of a held mail (`inbound-mail-original-get`), scanned
- * whole on this request (`ScanMail`), served only on a clean answer (409
- * `original_not_clean` otherwise) and audited (`inbound_mail.original_read`).
- * Evidence: no agent door offers it (withheld, `evidence`). The copy warns
- * that a mail program loads remote images.
- */
 export async function readInboundMailOriginal(session: AuthorizedSession, projectId: string, mailId: string): Promise<Response> {
   await requireMailReviewer(session, projectId)
   const mail = await requireMail(projectId, mailId)
-  if (!mail.rawStorageKey) throw refusal('gone', 'The original of this mail is no longer held here', { mailId })
-  const bytes = await readStagedObject(mail.stagingBucket, mail.rawStorageKey)
+  if (!mail.rawFileId) throw refusal('gone', 'The original of this mail is no longer held here', { mailId })
+  const bytes = await readStagedObject(mail.organizationId, mail.rawFileId)
   const scan = await scanForStorage(bytes)
   recordAuditEventAfterCommit({
     action: 'inbound_mail.original_read',
@@ -247,17 +188,6 @@ export async function readInboundMailOriginal(session: AuthorizedSession, projec
   return new Response(new Blob([new Uint8Array(bytes)]), { status: 200, headers: heldBytesHeaders('message/rfc822', `mail-${mail.id}.eml`) })
 }
 
-// ---------------------------------------------------------------------------
-// Decisions
-// ---------------------------------------------------------------------------
-
-/**
- * After a decision committed: the trail, the live hint, the notices. The
- * project's `waiting` and `expiring` rows settle once nothing they count waits
- * (`settleProjectNotices`, by what the project holds, not by this mail, which
- * may not be the row's anchor), and a failed filing of these mails is no
- * longer anyone's to do: they were just decided again.
- */
 async function afterDecisions(
   session: AuthorizedSession,
   projectId: string,
@@ -271,11 +201,6 @@ async function afterDecisions(
   await settleHeld(session.organizationId, mailIds)
 }
 
-/**
- * Tell each dismissed mail's member sender its outcome (D9), when this
- * dismissal ended it: nothing of it waits or is being filed any more. A mail
- * part of which was filed before reads as filed.
- */
 async function tellDismissed(session: AuthorizedSession, mails: readonly InboundMailRow[], written: DecisionsWritten): Promise<void> {
   const decided = mails.filter((mail) => written.decisions.some((row) => row.mailId === mail.id))
   const states = await partStatesOf(decided.map((mail) => mail.id))
@@ -295,7 +220,6 @@ async function tellDismissed(session: AuthorizedSession, mails: readonly Inbound
   }
 }
 
-/** The rows a request's decisions are checked against, loaded once (`DecisionContext`). */
 export async function decisionContext(
   session: AuthorizedSession,
   projectId: string,
@@ -307,7 +231,10 @@ export async function decisionContext(
     ...mail.parts.map((part) => part.folderId),
     mail.message?.thread.action === 'create' ? mail.message.thread.folderId : null,
   ])
-  const threadIds = body.mails.flatMap((mail) => (mail.message?.thread.action === 'append' ? [mail.message.thread.mailThreadId] : []))
+  const threadIds = [
+    ...body.mails.flatMap((mail) => (mail.message?.thread.action === 'append' ? [mail.message.thread.mailThreadId] : [])),
+    ...mails.flatMap((mail) => mail.threadMatch.slice(0, 1).map((match) => match.threadId)),
+  ]
   const revisionIds = body.mails.flatMap((mail) => mail.parts.flatMap((part) => (part.revisionOf ? [part.revisionOf] : [])))
   const [acceptedTypes, policy, candidates, folders, threads, documents] = await Promise.all([
     acceptedTypesForOrganization(session.organizationId),
@@ -331,7 +258,6 @@ export async function decisionContext(
   }
 }
 
-/** The PostHog bucket of how long a mail waited, never the exact time. */
 export function hoursWaitingBucket(receivedAt: Date | string, now: number): string {
   const hours = (now - new Date(receivedAt).getTime()) / 3_600_000
   if (hours < 1) return 'lt_1h'
@@ -340,13 +266,16 @@ export function hoursWaitingBucket(receivedAt: Date | string, now: number): stri
   return 'gte_7d'
 }
 
-/**
- * Decide up to 20 mails (`inbound-mail-file`, D26): file the named parts,
- * dismiss every other waiting part. Checks every rule of C2 for every mail
- * before anything is written, then writes the decisions, the claims and the
- * filing job in one transaction (C3), and answers 202 with the mails as they
- * stand now. The filing job files each part as this person.
- */
+/** The text decisions whose filer chose „Nicht automatisch“, for the filing job that would start the follow. */
+export function unfollowedTexts(
+  body: FileInboundMailsBody,
+  files: ReadonlyArray<Pick<NewInboundMailDecisionRow, 'id' | 'partId'>>,
+): { noFollow?: string[] } {
+  const texts = new Set(body.mails.flatMap((mail) => (mail.message?.follow === false ? [mail.message.partId] : [])))
+  const ids = files.flatMap((row) => (row.id && texts.has(row.partId) ? [row.id] : []))
+  return ids.length > 0 ? { noFollow: ids } : {}
+}
+
 export async function fileInboundMails(
   session: AuthorizedSession,
   projectId: string,
@@ -360,6 +289,7 @@ export async function fileInboundMails(
   const plans = body.mails.map((decision, index) =>
     planMailDecision(mails[index] as InboundMailRow, byMail.get(decision.mailId) ?? [], decision, context),
   )
+  requireThreadsHoldBatch(plans, context.threads)
   await requireDecisionRights(session, projectId, plans)
 
   const files = plans.flatMap((plan) => plan.files)
@@ -372,6 +302,8 @@ export async function fileInboundMails(
         payload: {
           projectId,
           mailIds: plans.filter((plan) => plan.files.length > 0).map((plan) => plan.mailId),
+          decisionIds: files.flatMap((row) => (row.id ? [row.id] : [])),
+          ...unfollowedTexts(body, files),
           requester: requesterOf(session),
         },
       }
@@ -400,7 +332,6 @@ export async function fileInboundMails(
   for (const plan of plans) {
     const mail = mails.find((candidate) => candidate.id === plan.mailId)
     const message = plan.files.find((row) => row.threadAction)
-    // Scored against the parts as they were before this decision (D21, §10).
     const suggestionFollowed = mail
       ? scoreMailDecision({
           organizationId: session.organizationId,
@@ -410,6 +341,7 @@ export async function fileInboundMails(
           decision: body.mails.find((decision) => decision.mailId === plan.mailId) ?? null,
           via: context.actor.via,
           folderPathOf,
+          threadOf: (threadId) => context.threads.get(threadId) ?? null,
         })
       : 'no_suggestion'
     captureServer({
@@ -422,33 +354,38 @@ export async function fileInboundMails(
         suggestion_followed: suggestionFollowed,
         thread_action: message?.threadAction ?? null,
         hours_waiting_bucket: mail ? hoursWaitingBucket(mail.receivedAt, now) : null,
-        // Whether filing a mail posing as someone ever happens (it should not: the detail makes it a stop).
         risk_level: mail ? senderRiskLevel(senderFactsOf(mail)) : null,
         via: context.actor.via,
       },
     })
   }
   await afterDecisions(session, projectId, written, body.mails.map((mail) => mail.mailId))
+  const nothingFiled = new Set(plans.filter((plan) => plan.files.length === 0).map((plan) => plan.mailId))
+  await tellDismissed(session, mails.filter((mail) => nothingFiled.has(mail.id)), written)
   const fresh = await Promise.all(body.mails.map((decision) => requireMail(projectId, decision.mailId)))
   return { mails: await mailViews(session, projectId, fresh, closed), filingJobId: jobId }
 }
 
-/**
- * Dismiss every waiting part of these mails (`inbound-mail-dismiss`),
- * restorable for seven days. Possible in a closed project. A mail with nothing
- * waiting is left as it is, so dismissing twice changes nothing.
- */
-export async function dismissInboundMails(
-  session: AuthorizedSession,
-  projectId: string,
-  body: DismissInboundMailsBody,
-): Promise<{ mails: InboundMailView[] }> {
+export interface MailsDismissed {
+  mails: InboundMailRow[]
+  written: DecisionsWritten
+  closed: boolean
+}
+
+export async function dismissAsDecided(session: AuthorizedSession, projectId: string, mailIds: readonly string[]): Promise<MailsDismissed> {
   const { closed } = await requireMailReviewer(session, projectId)
-  const mails = await Promise.all(body.mailIds.map((mailId) => requireMail(projectId, mailId)))
-  // The parts before the dismissal: each suggestion they carried is scored as not followed.
-  const before = groupParts(await findMailParts(body.mailIds))
+  const mails = await Promise.all(mailIds.map((mailId) => requireMail(projectId, mailId)))
+  const before = groupParts(await findMailParts(mailIds))
   const actor = decisionActor(session)
-  const written = await dismissMails(projectId, body.mailIds, actor)
+  let written: DecisionsWritten
+  try {
+    written = await dismissMails(projectId, mailIds, actor)
+  } catch (error) {
+    if (error instanceof PartNotWaitingError) {
+      throw refusal('part_not_waiting', 'A part is no longer waiting; read the mail again', { mailId: error.mailId })
+    }
+    throw error
+  }
   for (const mail of mails) {
     const dismissed = written.decisions.filter((row) => row.mailId === mail.id).length
     if (dismissed === 0) continue
@@ -460,6 +397,7 @@ export async function dismissInboundMails(
       decision: null,
       via: actor.via,
       folderPathOf: () => null,
+      threadOf: () => null,
     })
     captureServer({
       event: 'inbound_mail_decided',
@@ -475,19 +413,21 @@ export async function dismissInboundMails(
       },
     })
   }
-  await afterDecisions(session, projectId, written, body.mailIds)
+  await afterDecisions(session, projectId, written, mailIds)
+  return { mails, written, closed }
+}
+
+export async function dismissInboundMails(
+  session: AuthorizedSession,
+  projectId: string,
+  body: DismissInboundMailsBody,
+): Promise<{ mails: InboundMailView[] }> {
+  const { mails, written, closed } = await dismissAsDecided(session, projectId, body.mailIds)
   await tellDismissed(session, mails, written)
   const fresh = await Promise.all(body.mailIds.map((mailId) => requireMail(projectId, mailId)))
   return { mails: await mailViews(session, projectId, fresh, closed) }
 }
 
-/**
- * Restore a mail's dismissed or expired parts within their seven days
- * (`inbound-mail-restore`, D8): they wait again, and an expired mail waits at
- * least seven more days. Idempotent: a second call finds nothing to restore and
- * answers the mail as it is. Refused (`not_restorable`) when nothing of the
- * mail can come back and nothing waits.
- */
 export async function restoreInboundMail(session: AuthorizedSession, projectId: string, mailId: string): Promise<InboundMailView> {
   const { closed } = await requireMailReviewer(session, projectId)
   const mail = await requireMail(projectId, mailId)
@@ -505,10 +445,23 @@ export async function restoreInboundMail(session: AuthorizedSession, projectId: 
   if (written.decisions.length === 0 && !(await hasOpenParts(mailId))) {
     throw refusal('not_restorable', 'Nothing of this mail can be restored any more', { mailId })
   }
+  const restored = await requireMail(projectId, mailId)
   if (written.decisions.length > 0) {
     publishProjectChanged(session.organizationId, projectId)
     await auditDecisions(written.decisions)
+    await settleProjectNotices(session.organizationId, projectId)
+    if (restored.senderTrust) {
+      await announceWaiting({
+        organizationId: session.organizationId,
+        projectId,
+        mailId,
+        senderTrust: restored.senderTrust,
+        senderUserId: restored.senderUserId,
+        senderFlags: restored.senderFlags,
+        automatic: restored.automatic,
+      })
+    }
   }
-  const [view] = await mailViews(session, projectId, [await requireMail(projectId, mailId)], closed)
+  const [view] = await mailViews(session, projectId, [restored], closed)
   return view as InboundMailView
 }

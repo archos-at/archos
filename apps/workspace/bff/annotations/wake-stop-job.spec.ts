@@ -1,13 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The `piloti_wake_stop` job (ADR-0106): a person took the mark back, so the
- * turn its wake started is stopped. Pinned here: it sends `cancel_turn`
- * for the wake's id in the thread of the person whose act woke Piloti, over a
- * socket whose signed envelope names that thread; a turn that already ended is
- * left alone; and a stop that landed nowhere throws, so the queue retries it.
- */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -52,19 +45,18 @@ afterEach(() => {
 })
 
 describe('runAgentWakeStop', () => {
-  it('stops the wake’s turn: cancel_turn for the wake id, in the thread of the person whose act woke Piloti', async () => {
+  it('stops the wake’s turn: cancel_turn for the wake id, in the thread of the person whose act woke the agent', async () => {
     await runAgentWakeStop('org_1', PAYLOAD, NOT_LAST)
 
     expect(cancelHeadlessTurn).toHaveBeenCalledTimes(1)
     const request = sentRequest()
     expect(request).toMatchObject({ url: 'ws://aiq-agent:8000/websocket', conversationId: THREAD, turnId: WAKE_ID })
     expect(request.headers['x-chat-mode']).toBe('headless')
-    expect(request.headers['x-aiq-mode']).toBe('headless')
-    expect(request.headers['x-user-id']).toBe('user_anna')
+    expect(request.headers['x-organization-id']).toBe('org_1')
     expect(request.headers).not.toHaveProperty('authorization')
   })
 
-  it('signs an envelope that names the organization, the person and the thread, and builds no turn context', async () => {
+  it('signs a headless envelope that names the organization, the person and the thread, and builds no turn context', async () => {
     await runAgentWakeStop('org_1', PAYLOAD, NOT_LAST)
 
     const { headers } = sentRequest()
@@ -73,7 +65,7 @@ describe('runAgentWakeStop', () => {
       headers['x-request-context-sig'],
       SECRET
     )
-    expect(envelope).toMatchObject({ organizationId: 'org_1', userId: 'user_anna', conversationId: THREAD })
+    expect(envelope).toMatchObject({ organizationId: 'org_1', userId: 'user_anna', conversationId: THREAD, contextKind: 'headless' })
   })
 
   it('leaves a turn that already ended alone, and sends nothing', async () => {
@@ -87,6 +79,14 @@ describe('runAgentWakeStop', () => {
 
   it('still stops the turn of a wake whose row is gone with a deleted mark', async () => {
     vi.mocked(findWake).mockResolvedValue(null)
+
+    await runAgentWakeStop('org_1', PAYLOAD, NOT_LAST)
+
+    expect(cancelHeadlessTurn).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops the turn of a wake that was taken back while it was starting', async () => {
+    vi.mocked(findWake).mockResolvedValue(wake('suppressed'))
 
     await runAgentWakeStop('org_1', PAYLOAD, NOT_LAST)
 

@@ -1,19 +1,9 @@
 /**
  * @vitest-environment node
  */
-/**
- * An agent asks Piloti (ADR-0124). Pinned here: the switch; the thread (a new
- * private one, or one an earlier ask of the same person started, never another
- * conversation); the question written under the ask's id; the headless turn
- * with the `agent_consult` trigger, `if_idle` and the signed envelope; every way
- * an ask ends without a turn; the wait for the turn's outcome; the answer read by
- * the id the agent derives; only the asker reads or stops an ask; and how a
- * turn's outcome ends its ask.
- */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/conversations/repository', () => ({
   deleteConversationInOrg: vi.fn(),
@@ -25,12 +15,15 @@ vi.mock('@/lib/conversations/repository', () => ({
 vi.mock('@/lib/db/tenant-context', () => ({
   withPlatformAccess: vi.fn((_why: string, fn: () => unknown) => fn()),
   withTenant: vi.fn((_scope: unknown, fn: () => unknown) => fn()),
+  withSystemReader: vi.fn((_organizationId: string, _reader: string, fn: () => unknown) => fn()),
 }))
 vi.mock('./repository', () => ({
   deleteAskQuestion: vi.fn(),
   endAsk: vi.fn(),
   findAsk: vi.fn(),
   findAskById: vi.fn(),
+  findAsksOpenBefore: vi.fn(async () => []),
+  OPEN_ASKS_PAGE: 200,
   hasAskedInConversation: vi.fn(),
   insertAsk: vi.fn(),
   listAskDocuments: vi.fn(async () => []),
@@ -41,14 +34,14 @@ vi.mock('@/lib/citations/style', () => ({ citationStylesFor: vi.fn(async () => n
 vi.mock('@/lib/turns/headless-turn', () => ({
   runHeadlessTurn: vi.fn(),
   cancelHeadlessTurn: vi.fn(),
-  chatSocketUrl: vi.fn(() => 'ws://aiq-agent:8000/websocket'),
+  chatSocketUrl: vi.fn(() => 'ws://agent.example.test:8000/websocket'),
 }))
 vi.mock('@/lib/turns/turn-context', async () => {
   const actual = await vi.importActual<typeof import('@/lib/turns/turn-context')>('@/lib/turns/turn-context')
   return { ...actual, resolveTurnContext: vi.fn() }
 })
 
-import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import {
@@ -60,16 +53,19 @@ import {
 } from '@/lib/conversations/repository'
 import type { Conversation } from '@/lib/db/schema/conversations'
 import type { Message } from '@/lib/db/schema/messages'
+import { withSystemReader } from '@/lib/db/tenant-context'
 import type { AgentAskRow } from '@/lib/db/schema/piloti-asks'
 import { findProjectProfile } from '@/lib/projects/repository'
 import { verifyRequestContextEnvelope } from '@/lib/request-context'
 import { cancelHeadlessTurn, chatSocketUrl, runHeadlessTurn, type HeadlessTurnRequest } from '@/lib/turns/headless-turn'
 import { resolveTurnContext, TurnBudgetExhaustedError } from '@/lib/turns/turn-context'
+import { runAsActingSession } from '@/lib/agent-api/acting-session'
 import {
   deleteAskQuestion,
   endAsk,
   findAsk,
   findAskById,
+  findAsksOpenBefore,
   hasAskedInConversation,
   insertAsk,
   markAskWorking,
@@ -81,7 +77,10 @@ import {
   askMaxSeconds,
   askAgent,
   cancelAsk,
+  endLostAsks,
   getAsk,
+  LOST_ASKS_PER_SWEEP,
+  lostAskEnd,
   recordAskOutcome,
 } from './service'
 import { CHAT_TURN_DEADLINE_SECONDS, DEFAULT_ASK_MAX_SECONDS } from './ask-wire'
@@ -102,7 +101,7 @@ const SESSION: AuthorizedSession = {
   organizationMembershipId: 'om_1',
   role: 'member',
   permissions: [],
-  featureFlags: ['piloti-ask'],
+  featureFlags: ['agent-requests'],
 }
 
 let row: AgentAskRow
@@ -127,8 +126,8 @@ const turnRequest = (): HeadlessTurnRequest => vi.mocked(runHeadlessTurn).mock.c
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.INTERNAL_API_TOKEN = SECRET
-  process.env.REQUIRE_AUTH = 'true'
+  vi.stubEnv('INTERNAL_API_TOKEN', SECRET)
+  vi.stubEnv('REQUIRE_AUTH', 'true')
   row = askRow()
   vi.mocked(insertAsk).mockImplementation(async (values) => {
     row = askRow({ ...values })
@@ -159,17 +158,16 @@ beforeEach(() => {
     memoryReflectionEnabled: false,
   }))
   vi.mocked(runHeadlessTurn).mockResolvedValue({ kind: 'started' })
-  vi.mocked(chatSocketUrl).mockReturnValue('ws://aiq-agent:8000/websocket')
+  vi.mocked(chatSocketUrl).mockReturnValue('ws://agent.example.test:8000/websocket')
 })
 
 afterEach(() => {
-  delete process.env.INTERNAL_API_TOKEN
-  delete process.env.REQUIRE_AUTH
+  vi.stubEnv('INTERNAL_API_TOKEN', undefined)
+  vi.stubEnv('REQUIRE_AUTH', undefined)
 })
 
 describe('askAnswerMessageId', () => {
   it('is the id the agent gives its answer (agent.turn.response.answer_message_id)', () => {
-    // Computed by the Python function for the same pair.
     expect(askAnswerMessageId(THREAD, '22222222-2222-4222-8222-222222222222')).toBe('e007c373-c4c5-504d-9558-2d975bb207d1')
   })
 })
@@ -186,9 +184,22 @@ describe('askAgent', () => {
     await askAgent(SESSION, { question: 'Welche Fluchtweglänge gilt?', projectId: PROJECT }, { waitMs: 0 })
     expect(requireProjectAccess).toHaveBeenCalledWith(SESSION, PROJECT, ['project:chat', 'project:edit'])
     const created = vi.mocked(insertConversation).mock.calls[0]?.[0]
-    expect(created).toMatchObject({ organizationId: ORG, createdBy: USER, projectId: PROJECT, title: 'Welche Fluchtweglänge gilt?' })
+    expect(created).toMatchObject({ organizationId: ORG, createdBy: USER, projectId: PROJECT, title: 'Welche Fluchtweglänge gilt?', startedByAgent: true })
     expect(created?.id).toMatch(/^s_[0-9a-f]{8}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{12}$/)
     expect(created?.visibility).toBeUndefined()
+  })
+
+  it('starts a conversation without a project on the person’s personal side, unless personal is false', async () => {
+    await askAgent(SESSION, { question: 'Was gilt zur OIB 2?' }, { waitMs: 0 })
+    expect(vi.mocked(insertConversation).mock.calls[0]?.[0]).toMatchObject({ projectId: null, startedInPersonal: true })
+
+    await askAgent(SESSION, { question: 'Was gilt zur OIB 2?', personal: false }, { waitMs: 0 })
+    expect(vi.mocked(insertConversation).mock.calls[1]?.[0]).toMatchObject({ projectId: null, startedInPersonal: false })
+  })
+
+  it('never starts a project’s conversation on the personal side, whatever personal says', async () => {
+    await askAgent(SESSION, { question: 'Welche Fluchtweglänge gilt?', projectId: PROJECT, personal: true }, { waitMs: 0 })
+    expect(vi.mocked(insertConversation).mock.calls[0]?.[0]).toMatchObject({ projectId: PROJECT, startedInPersonal: false })
   })
 
   it('writes the question as the person’s message under the ask’s id, which is the turn’s id', async () => {
@@ -210,7 +221,6 @@ describe('askAgent', () => {
     })
     expect(request.requires).toEqual(ASK_REQUIRES)
     expect(request.headers['x-chat-mode']).toBe('headless')
-    expect(request.headers['x-aiq-mode']).toBe('headless')
     const context = verifyRequestContextEnvelope(
       request.headers['x-request-context'],
       request.headers['x-request-context-sig'],
@@ -219,12 +229,26 @@ describe('askAgent', () => {
     expect(context).toMatchObject({ userId: USER, organizationId: ORG, conversationId: row.conversationId })
   })
 
-  it('waits for the turn’s outcome and answers with Piloti’s message', async () => {
+  it('names the agent door the ask came through, so the turn’s answer_finished is filed under it', async () => {
+    await runAsActingSession(
+      SESSION,
+      () => askAgent(SESSION, { question: 'Welche Fluchtweglänge gilt?' }, { waitMs: 0 }),
+      'agent',
+      { door: 'a2a', sessionSource: 'script' },
+    )
+    expect(turnRequest().headers).toMatchObject({ 'x-turn-door': 'a2a', 'x-turn-session-source': 'script' })
+  })
+
+  it('names no door for an ask started outside one (the golden run)', async () => {
+    await askAgent(SESSION, { question: 'Welche Fluchtweglänge gilt?' }, { waitMs: 0 })
+    expect(Object.keys(turnRequest().headers)).not.toContain('x-turn-door')
+  })
+
+  it('waits for the turn’s outcome and answers with the agent’s message', async () => {
     vi.mocked(findAsk).mockImplementation(async () => {
       if (row.state === 'working') row = { ...row, state: 'completed', endedAt: new Date() }
       return row
     })
-    // The ask's id is minted inside, so the answer's id is derived from the row as it is read.
     vi.mocked(findMessageInConversation).mockImplementation(async (conversationId, id) =>
       id === askAnswerMessageId(conversationId, row.id) ? ({ id, content: 'Höchstens 40 m.' } as Message) : null,
     )
@@ -232,6 +256,24 @@ describe('askAgent', () => {
     expect(view.state).toBe('completed')
     expect(view.answer).toEqual({ messageId: askAnswerMessageId(row.conversationId, row.id), text: 'Höchstens 40 m.' })
     expect(view.pollAfterSeconds).toBeNull()
+  })
+
+  it('answers with the ask’s id, stops the turn and shows no answer when the project closed to the asker meanwhile', async () => {
+    vi.mocked(findConversationInOrg).mockResolvedValue({ id: row.conversationId, projectId: PROJECT } as Conversation)
+    vi.mocked(requireProjectAccess).mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new NotFoundError('Project not found'))
+    vi.mocked(cancelHeadlessTurn).mockResolvedValue({ kind: 'stopped' } as never)
+    const view = await askAgent(SESSION, { question: 'Welche Fluchtweglänge gilt?', projectId: PROJECT }, { waitMs: 0 })
+    expect(view).toMatchObject({ id: row.id, state: 'working', answer: null, reason: expect.stringContaining('no longer see') })
+    expect(cancelHeadlessTurn).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets a started turn go on when the permissions could not be read', async () => {
+    vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: PROJECT }))
+    vi.mocked(requireProjectAccess).mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new ServiceUnavailableError())
+    const view = await askAgent(SESSION, { question: 'Welche Fluchtweglänge gilt?', projectId: PROJECT }, { waitMs: 0 })
+    expect(view).toMatchObject({ id: row.id, state: 'working', answer: null, reason: expect.stringContaining('agent-ask-get') })
+    expect(requireProjectAccess).toHaveBeenLastCalledWith(SESSION, PROJECT, 'project:view', { unavailableWhenUnread: true })
+    expect(cancelHeadlessTurn).not.toHaveBeenCalled()
   })
 
   it('adds the sources and confidence the answer stored, read from its message', async () => {
@@ -245,7 +287,7 @@ describe('askAgent', () => {
             createdAt: new Date(),
             metadata: {
               citations: { v: 1, sources: [{ file_name: 'Konzept.pdf', document_id: 'c:Konzept.pdf', page: 2, is_cited: true }] },
-              provenance: { answerConfidence: 'medium' },
+              stages: { confidence: { answerConfidence: 'medium', confidenceCheck: { status: 'judged', level: 'medium', findings: [] } } },
             },
           } as Message)
         : null,
@@ -280,17 +322,6 @@ describe('askAgent', () => {
     expect(findProjectProfile).toHaveBeenCalledWith(PROJECT, ORG)
   })
 
-  it('names the busy thread and the way out in the reason the agent reads', async () => {
-    vi.mocked(runHeadlessTurn).mockResolvedValue({ kind: 'busy' })
-    const view = await askAgent(SESSION, { question: 'Und danach?', waitSeconds: 0 })
-    expect(view.reason).toMatch(/never interrupts a running turn.*agent-ask-get.*conversationId/)
-  })
-
-  it('leaves the turn’s start to the chat path’s own time bound', async () => {
-    await askAgent(SESSION, { question: 'Welche Fluchtweglänge gilt?', waitSeconds: 0 })
-    expect(turnRequest().timeoutMs).toBeUndefined()
-  })
-
   it('answers working past the wait, with when to poll', async () => {
     const view = await askAgent(SESSION, { question: 'Lang?' }, { waitMs: 0 })
     expect(view.state).toBe('working')
@@ -304,7 +335,6 @@ describe('askAgent', () => {
     expect(view.state).toBe('rejected')
     expect(view.reason).toMatch(/^budget: The organization LLM budget is exhausted/)
     expect(runHeadlessTurn).not.toHaveBeenCalled()
-    // The thread this ask opened holds nothing anyone will answer: it goes, the ask row with it.
     expect(deleteConversationInOrg).toHaveBeenCalledWith(row.conversationId, ORG)
   })
 
@@ -372,7 +402,6 @@ describe('askAgent', () => {
       let reads = 0
       vi.mocked(findAsk).mockImplementation(async () => {
         reads += 1
-        // Read 1 is the start's re-read, read 2 the one after `working`; read 3 is the first poll.
         if (reads >= 3 && row.state === 'working') row = { ...row, state: 'completed', endedAt: new Date() }
         return row
       })
@@ -419,6 +448,14 @@ describe('askAgent', () => {
     expect(insertAsk).not.toHaveBeenCalled()
   })
 
+  it('tells the caller to omit conversationId when no ask started the conversation', async () => {
+    vi.mocked(findConversationInOrg).mockResolvedValue(conversation())
+    vi.mocked(hasAskedInConversation).mockResolvedValue(false)
+    await expect(askAgent(SESSION, { question: 'Und?', conversationId: THREAD })).rejects.toThrow(
+      /Omit conversationId to start one/,
+    )
+  })
+
   it('refuses to move a continued conversation to another project', async () => {
     vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: null }))
     vi.mocked(hasAskedInConversation).mockResolvedValue(true)
@@ -429,11 +466,6 @@ describe('askAgent', () => {
 })
 
 describe('getAsk and cancelAsk', () => {
-  it('answers 404 for an id of another shape, without a lookup', async () => {
-    await expect(getAsk(SESSION, 'not-an-id')).rejects.toBeInstanceOf(NotFoundError)
-    expect(findAsk).not.toHaveBeenCalled()
-  })
-
   it('reads only the asker’s own ask', async () => {
     row = askRow({ requestedBy: 'user_bernd' })
     await expect(getAsk(SESSION, row.id)).rejects.toBeInstanceOf(NotFoundError)
@@ -441,12 +473,20 @@ describe('getAsk and cancelAsk', () => {
     expect(cancelHeadlessTurn).not.toHaveBeenCalled()
   })
 
+  it('keeps an answer from its asker once they may no longer see the project', async () => {
+    row = askRow({ state: 'completed', endedAt: new Date() })
+    vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: PROJECT }))
+    vi.mocked(requireProjectAccess).mockRejectedValueOnce(new NotFoundError())
+    await expect(getAsk(SESSION, row.id)).rejects.toBeInstanceOf(NotFoundError)
+    expect(requireProjectAccess).toHaveBeenLastCalledWith(SESSION, PROJECT, 'project:view', { unavailableWhenUnread: true })
+  })
+
   it('refuses to stop an ask that has ended (A2A TaskNotCancelableError)', async () => {
     row = askRow({ state: 'completed', endedAt: new Date() })
     await expect(cancelAsk(SESSION, row.id)).rejects.toBeInstanceOf(ConflictError)
   })
 
-  it('stops the turn as the asker, and ends an ask whose turn is not running', async () => {
+  it('stops the turn as the asker, signed headless as the wake stop is, and ends an ask whose turn is not running', async () => {
     row = askRow({ state: 'working' })
     vi.mocked(cancelHeadlessTurn).mockResolvedValue({ kind: 'not_running' })
     const view = await cancelAsk(SESSION, row.id)
@@ -455,9 +495,17 @@ describe('getAsk and cancelAsk', () => {
     const headers = request?.headers ?? {}
     expect(
       verifyRequestContextEnvelope(headers['x-request-context'], headers['x-request-context-sig'], SECRET),
-    ).toMatchObject({ userId: USER, conversationId: THREAD })
+    ).toMatchObject({ userId: USER, conversationId: THREAD, contextKind: 'headless' })
     expect(endAsk).toHaveBeenCalledWith(ORG, row.id, { state: 'canceled' })
     expect(view.state).toBe('canceled')
+  })
+
+  it('confirms the stop to an asker who may no longer see the project', async () => {
+    row = askRow({ state: 'working' })
+    vi.mocked(cancelHeadlessTurn).mockResolvedValue({ kind: 'not_running' })
+    vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: PROJECT }))
+    vi.mocked(requireProjectAccess).mockRejectedValueOnce(new NotFoundError())
+    expect(await cancelAsk(SESSION, row.id)).toMatchObject({ state: 'canceled', answer: null, question: null })
   })
 
   it('ends a submitted ask before it sends the stop, so a start under way sends no turn', async () => {
@@ -519,7 +567,6 @@ describe('getAsk and cancelAsk', () => {
   })
 
   it('leaves an ask alone while its turn may still answer, up to the chat turn deadline', async () => {
-    // The old bound (30 minutes) ended an ask whose turn the socket lets run 45.
     row = askRow({ state: 'working', createdAt: new Date(Date.now() - (CHAT_TURN_DEADLINE_SECONDS - 60) * 1_000) })
     expect((await getAsk(SESSION, row.id)).state).toBe('working')
     expect(endAsk).not.toHaveBeenCalled()
@@ -529,6 +576,37 @@ describe('getAsk and cancelAsk', () => {
     expect(askMaxSeconds({ AGENT_ASK_MAX_SECONDS: '600' })).toBe(600)
     expect(askMaxSeconds({ AGENT_ASK_MAX_SECONDS: 'x' })).toBe(DEFAULT_ASK_MAX_SECONDS)
     expect(askMaxSeconds({})).toBe(DEFAULT_ASK_MAX_SECONDS)
+  })
+})
+
+describe('endLostAsks (the agent-ask-expiry sweep)', () => {
+  it('ends, in its own organization, every ask still open past the age a read would end it at, with the same reason', async () => {
+    const now = new Date('2026-11-12T14:20:00Z')
+    const lost = [
+      { id: '33333333-3333-4333-8333-333333333333', organizationId: ORG },
+      { id: '55555555-5555-4555-8555-555555555555', organizationId: 'org_2' },
+    ]
+    vi.mocked(findAsksOpenBefore).mockResolvedValue(lost)
+    vi.mocked(endAsk).mockImplementation(async (organizationId, id) => askRow({ id, organizationId, state: 'failed' }))
+
+    expect(await endLostAsks(now)).toBe(2)
+
+    expect(findAsksOpenBefore).toHaveBeenCalledWith(new Date(now.getTime() - askMaxSeconds() * 1_000), LOST_ASKS_PER_SWEEP)
+    expect(vi.mocked(endAsk).mock.calls).toEqual([
+      [ORG, lost[0].id, lostAskEnd()],
+      ['org_2', lost[1].id, lostAskEnd()],
+    ])
+    expect(lostAskEnd()).toEqual({ state: 'failed', reason: `${PRODUCT_NAME} did not report the end of its turn within 47 minutes. Ask again.` })
+    expect(vi.mocked(withSystemReader).mock.calls.map(([organizationId, reader]) => [organizationId, reader])).toEqual([
+      [ORG, 'agent-host'],
+      ['org_2', 'agent-host'],
+    ])
+  })
+
+  it('counts only the asks it ended: an outcome that landed meanwhile stands', async () => {
+    vi.mocked(findAsksOpenBefore).mockResolvedValue([{ id: row.id, organizationId: ORG }])
+    vi.mocked(endAsk).mockResolvedValue(null)
+    expect(await endLostAsks()).toBe(0)
   })
 })
 
@@ -549,6 +627,7 @@ describe('recordAskOutcome', () => {
     vi.mocked(findAskById).mockResolvedValue(askRow({ state: 'working' }))
     expect(await recordAskOutcome(outcome)).toBe(true)
     expect(endAsk).toHaveBeenCalledWith(ORG, outcome.turnId, { state: 'completed' })
+    expect(withSystemReader).toHaveBeenCalledWith(ORG, 'agent-host', expect.any(Function))
   })
 
   it.each([

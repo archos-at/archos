@@ -1,11 +1,3 @@
-/**
- * The rail of „Im Büro behandelt": what it says while searching, when nothing
- * was found, when the search failed and when the document is still being
- * screened; the answer in one line; the places in the order the reader asks
- * about them (this project, the other projects, the Büroablage); that no score
- * is shown; that the arrow keys walk the passages; and what opening one hands
- * the stage.
- */
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
 
@@ -102,20 +94,19 @@ const renderPanel = (load: SimilarPassagesLoader, props: Partial<Parameters<type
 beforeEach(() => vi.clearAllMocks())
 
 describe('SimilarPassagesPanel', () => {
-  it('says it is searching, then answers in one line and lists the places, the Büroablage last', async () => {
+  it('says it is searching, then answers in one line and lists the places, the Bürobibliothek last', async () => {
     let resolve: (response: SimilarPassagesResponse) => void = () => {}
     renderPanel(() => new Promise((done) => (resolve = done)))
 
     expect(screen.getByText(`${PRODUCT_NAME} is checking your projects…`)).toBeTruthy()
     resolve(RESPONSE)
 
-    expect(await screen.findByTestId('similar-headline')).toHaveTextContent('Found in 2 projects and the Büroablage')
+    expect(await screen.findByTestId('similar-headline')).toHaveTextContent('Found in 2 projects and the Office library')
     const groups = await screen.findAllByRole('heading', { level: 3 })
-    // The server ranks the Büroablage second; the reader asks about projects first.
     expect(groups.map((heading) => heading.textContent)).toEqual([
       expect.stringContaining('Wohnhaus Mödling'),
       expect.stringContaining('Schule Baden'),
-      'Büroablage',
+      'Office library',
     ])
     expect(within(groups[0]!).getByText('This project')).toBeTruthy()
     expect(within(groups[1]!).getByText('closed')).toBeTruthy()
@@ -124,7 +115,6 @@ describe('SimilarPassagesPanel', () => {
     expect(screen.getByText('Protokoll_v1.pdf')).toBeTruthy()
     expect(screen.getByText('p. 3')).toBeTruthy()
     expect(screen.getByText('„Außentreppe in Stahlbeton“')).toBeTruthy()
-    // The order is the relevance: no percentage reaches the reader.
     expect(screen.getByTestId('similar-passages').textContent).not.toMatch(/\d+\s?%/)
     expect(screen.getByRole('button', { name: 'Open Brandschutzkonzept, page 3' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Open Musterdetail.pdf' })).toBeTruthy()
@@ -137,9 +127,21 @@ describe('SimilarPassagesPanel', () => {
     })
   })
 
-  it('says when only the Büroablage holds it', async () => {
+  it('says when only the Bürobibliothek holds it', async () => {
     renderPanel(answering({ ...RESPONSE, groups: RESPONSE.groups.filter((group) => group.kind === 'office_shelf') }))
-    expect(await screen.findByTestId('similar-headline')).toHaveTextContent('Found in the Büroablage')
+    expect(await screen.findByTestId('similar-headline')).toHaveTextContent('Found in the Office library')
+  })
+
+  it.each([
+    [[], 'Found in My files'],
+    [['office_shelf'], 'Found in My files and 1 other place'],
+    [['office_shelf', 'project'], 'Found in My files and 2 other places'],
+  ] as const)('puts the person’s own files first and says where else it stands (%j)', async (others, headline) => {
+    const own = { ...RESPONSE.groups[0], kind: 'personal' as const, project: null }
+    const groups = [...RESPONSE.groups.filter((group) => (others as readonly string[]).includes(group.kind)), own]
+    renderPanel(answering({ ...RESPONSE, groups }))
+    expect(await screen.findByTestId('similar-headline')).toHaveTextContent(new RegExp(`^${headline}$`))
+    expect(document.querySelector('[data-similar-group]')).toHaveTextContent('My files')
   })
 
   it('hands the stage the passage to open: its document, page, words and where it is', async () => {
@@ -196,7 +198,7 @@ describe('SimilarPassagesPanel', () => {
   it('says what was searched when nothing came back', async () => {
     renderPanel(answering({ origin: 'embedded', projectsSearched: 2, groups: [] }))
     expect(await screen.findByText('Not handled in your office yet')).toBeTruthy()
-    expect(screen.getByText('Checked this project, 2 other projects and the Büroablage.')).toBeTruthy()
+    expect(screen.getByText('Checked this project, 2 other projects and the Office library.')).toBeTruthy()
     expect(screen.queryByTestId('similar-headline')).toBeNull()
   })
 

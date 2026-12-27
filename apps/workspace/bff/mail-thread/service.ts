@@ -1,20 +1,4 @@
 import 'server-only'
-/**
- * Reading the project's E-Mail-Verläufe (ADR-0137, DECISION §7):
- * `mail-thread-list` and `mail-thread-get`. A thread is a document, and it is
- * exactly as readable as that document (D9, RT-S13): screened, not in the bin,
- * in a folder the reader may open. A thread the reader may not read is not
- * found.
- *
- * What a thread view names is the reader's too: each entry's attachments are
- * listed by position (D36), but a document in a folder the reader may not
- * open is listed without its name or ids, and one that was not filed without
- * its name, so the count of what came with a message stays true and nothing
- * restricted is named. The waiting count is for
- * people who may file mail (`project:documents:write`), and null for everyone
- * else. The original `.eml` of an entry is downloaded through its own route
- * (`…/entries/[entryId]/original`), never through these views.
- */
 
 import { BadRequestError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -23,6 +7,11 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import type { MailThreadFollowRow } from '@/lib/db/schema/mail-thread'
 import { decodeDocumentListCursor, encodeDocumentListCursor } from '@/lib/documents/list-cursor'
 import { managesProject, requireInboundMailEnabled } from '@/lib/inbound-mail/access'
+import { officeTimeZone } from '@/lib/organizations/time-zone'
+import { loadPartyBook, partyLabelView } from '@/lib/project-parties/party-book'
+import { counterpartOfThread, filedSenderAddress, filedWriterAddress, partyOfSender, threadPartyName, type PartyBook, type ThreadMail } from '@/lib/project-parties/resolve'
+import { findThreadTopicLinks } from '@/lib/project-topics/repository'
+import type { TopicLabelView } from '@/lib/project-topics/project-topics-wire'
 import { followView } from './follows'
 import type {
   MailThreadAttachmentView,
@@ -33,7 +22,7 @@ import type {
   MailThreadView,
 } from './mail-thread-wire'
 import {
-  countWaitingForThread,
+  findWaitingForThread,
   entryAttachments,
   findActiveFollows,
   findThreadEntries,
@@ -44,7 +33,6 @@ import {
   type ThreadRow,
 } from './repository'
 
-/** The caller may read the project's threads: the office's `inbound-mail` entitlement and `project:view`. */
 async function requireThreadReader(session: AuthorizedSession, projectId: string): Promise<string[]> {
   requireInboundMailEnabled(session)
   await requireProjectAccess(session, projectId, 'project:view')
@@ -64,16 +52,6 @@ function summaryView(thread: ThreadRow, follows: readonly MailThreadFollowRow[],
   }
 }
 
-/**
- * The attachments of one entry as this reader may see them (D36). Pure: an
- * attachment filed into a folder the reader may not open keeps its position
- * and disposition and loses its name and ids (`visible: false`). One that was
- * not filed (waiting, dismissed, infected, name-stopped, never staged) keeps
- * its reason and never its name: that name became no document anyone may
- * read, and before filing only a reviewer reads it, so a thread reader, the agent
- * or an outside agent learns none (RT-S13; the rendered Verlauf prints none
- * either).
- */
 export function attachmentViews(attachments: readonly EntryAttachment[], hiddenFolders: ReadonlySet<string>): MailThreadAttachmentView[] {
   return attachments.map((attachment) => {
     const filed = attachment.disposition !== 'not_filed'
@@ -87,12 +65,29 @@ export function attachmentViews(attachments: readonly EntryAttachment[], hiddenF
       ...(attachment.notFiledReason ? { notFiledReason: attachment.notFiledReason } : {}),
       ...(attachment.documentId ? { documentId: attachment.documentId } : {}),
       ...(attachment.documentVersionId ? { documentVersionId: attachment.documentVersionId } : {}),
+      ...(filed && attachment.document ? { folderPath: attachment.document.folderPath } : {}),
       visible: true,
     }
   })
 }
 
-function entryView(row: EntryRow, attachments: MailThreadAttachmentView[]): MailThreadEntryView {
+function threadMailOf({ entry }: EntryRow): ThreadMail {
+  return {
+    senderAddress: filedSenderAddress(entry),
+    fromOffice: entry.senderTrust === 'member_verified' && !entry.authorAddress && !entry.authorName,
+    recipients: entry.participants.filter((participant) => participant.role === 'to' || participant.role === 'cc').map((participant) => participant.address),
+    sentAt: new Date(entry.sentAt),
+  }
+}
+
+function entryPartyOf(entry: EntryRow['entry'], book: PartyBook): MailThreadEntryView['party'] {
+  const resolved = partyOfSender(filedWriterAddress(entry), book)
+  return resolved.kind === 'party' ? partyLabelView(resolved.party) : null
+}
+
+const topicLabel = (topic: TopicLabelView): TopicLabelView => ({ id: topic.id, name: topic.name })
+
+function entryView(row: EntryRow, attachments: MailThreadAttachmentView[], book: PartyBook, topics: readonly TopicLabelView[]): MailThreadEntryView {
   const { entry } = row
   return {
     id: entry.id,
@@ -102,12 +97,13 @@ function entryView(row: EntryRow, attachments: MailThreadAttachmentView[]): Mail
     senderDomain: entry.senderDomain,
     signerDomain: entry.signerDomain,
     senderTrust: entry.senderTrust,
-    // The heading names the original's author; the trust and this line are about who forwarded it.
     forwardedBy: entry.authorName || entry.authorAddress ? { name: entry.senderName, domain: entry.signerDomain ?? entry.senderDomain } : null,
     sentAt: new Date(entry.sentAt).toISOString(),
     receivedAt: new Date(entry.receivedAt).toISOString(),
     firstVersion: row.firstVersion,
-    original: entry.originalStorageKey ? { scanStatus: entry.originalScanStatus ?? 'pending' } : null,
+    party: entryPartyOf(entry, book),
+    topics: topics.map(topicLabel),
+    original: entry.originalFileId ? { scanStatus: entry.originalScanStatus ?? 'pending' } : null,
     attachments,
     filedBy: entry.filedBy,
     filedVia: entry.filedVia,
@@ -116,7 +112,6 @@ function entryView(row: EntryRow, attachments: MailThreadAttachmentView[]): Mail
 }
 
 
-/** One page of the project's threads the reader may read (`mail-thread-list`), newest first. */
 export async function listMailThreads(
   session: AuthorizedSession,
   projectId: string,
@@ -140,23 +135,43 @@ export async function listMailThreads(
   }
 }
 
-/** One thread with its messages, their attachments and its follows (`mail-thread-get`). */
+async function waitingOf(mayFile: boolean, projectId: string, threadId: string): Promise<Pick<MailThreadView, 'waitingCount' | 'waitingReasons'>> {
+  if (!mayFile) return { waitingCount: null, waitingReasons: [] }
+  const waiting = await findWaitingForThread(projectId, threadId)
+  return { waitingCount: waiting.count, waitingReasons: waiting.reasons }
+}
+
 export async function getMailThread(session: AuthorizedSession, projectId: string, threadId: string): Promise<MailThreadView> {
   const hidden = await requireThreadReader(session, projectId)
   const thread = await findVisibleThread(projectId, threadId, hidden)
   if (!thread) throw new NotFoundError('Mail thread not found')
-  const [entries, follows, mayFile, managesFollows] = await Promise.all([
+  const [entries, follows, mayFile, managesFollows, book, timeZone] = await Promise.all([
     findThreadEntries(thread.id),
     findActiveFollows([thread.id]),
     projectMayWriteDocuments(session, projectId),
     managesProject(session, projectId),
+    loadPartyBook(session.organizationId, projectId),
+    officeTimeZone(session.organizationId),
   ])
-  const attachments = await entryAttachments(entries.map((row) => row.entry))
+  const [attachments, topics] = await Promise.all([
+    entryAttachments(entries.map((row) => row.entry)),
+    findThreadTopicLinks(
+      session.organizationId,
+      thread.id,
+      entries.map((row) => row.entry.id),
+    ),
+  ])
   const hiddenSet = new Set(hidden)
+  const mails = entries.map(threadMailOf)
+  const counterpart = counterpartOfThread(mails, book)
+  const matter = topics.thread[0]?.name ?? thread.name
   return {
     ...summaryView(thread, follows, session.userId),
+    counterpart: counterpart ? partyLabelView(counterpart) : null,
+    partyName: threadPartyName({ mails, matter, locale: thread.locale, timeZone }, book),
+    topics: topics.thread.map(topicLabel),
+    canEditTopics: mayFile,
     participantDomains: thread.participantDomains,
-    continuesThreadId: thread.continuesThreadId,
     entries: entries.map((row) =>
       entryView(
         row,
@@ -164,10 +179,12 @@ export async function getMailThread(session: AuthorizedSession, projectId: strin
           attachments.filter((attachment) => attachment.entryId === row.entry.id),
           hiddenSet,
         ),
+        book,
+        topics.entries.get(row.entry.id) ?? [],
       ),
     ),
     follows: follows.map(followView),
     managesFollows,
-    waitingCount: mayFile ? await countWaitingForThread(projectId, thread.id) : null,
+    ...(await waitingOf(mayFile, projectId, thread.id)),
   }
 }

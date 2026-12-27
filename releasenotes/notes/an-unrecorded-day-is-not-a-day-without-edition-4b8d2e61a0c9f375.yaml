@@ -1,0 +1,13 @@
+---
+# area: building-law
+# date: 2026-12-19
+fixes:
+  - >
+    Right after an update, ARCHOS could answer that no edition of an
+    OIB-Richtlinie bound in a Land on a past day, and leave a Land out,
+    although the binding data held the edition. It now reads the binding
+    data of the running version only.
+  - >
+    Where the binding data holds no record for a Land on a day, ARCHOS says
+    the data holds none instead of saying that no edition bound, and names
+    each Land it has no record for.

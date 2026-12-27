@@ -1,0 +1,13 @@
+---
+# area: documents
+# date: 2026-12-22
+improvements:
+  - >
+    A new plan opened while it is still being read now asks whether it is a
+    new revision as soon as it has been read, without a reload.
+  - >
+    The plan says when it is being read and compared, and when nothing changed
+    against the earlier revision or not everything could be compared.
+  - >
+    A comparison that broke off says so, and can be started again from the list
+    of changes.

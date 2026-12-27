@@ -10,14 +10,12 @@
  * row-level security, and only on its own tenant's project. Runs under
  * `task db:test:rls`:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/project-profile/profile-bindings.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/project-profile/profile-bindings.integration.spec.ts
  */
 
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_profilebind_${Date.now()}`
@@ -34,7 +32,6 @@ describe.skipIf(!url)('profile saves and building bindings against Postgres', ()
   const inTenant = <T>(run: () => Promise<T>, organizationId = ORG): Promise<T> =>
     withTenant({ organizationId, userId: USER }, run)
 
-  /** A profile naming exactly these buildings. */
   function profileWith(ids: string[]) {
     const facts: Record<string, unknown> = {}
     for (const id of ids) {
@@ -70,7 +67,7 @@ describe.skipIf(!url)('profile saves and building bindings against Postgres', ()
   }
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     db = (await import('@/lib/db')).getDb()
@@ -91,8 +88,8 @@ describe.skipIf(!url)('profile saves and building bindings against Postgres', ()
         const [doc] = Array.from(
           await db.execute<{ id: string }>(sql`
             INSERT INTO documents
-              (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
-            VALUES (${ORG}, ${USER}, ${`plan-${index}.pdf`}, ${`k/profilebind/${index}`}, 'coll_profilebind',
+              (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
+            VALUES (${ORG}, ${USER}, ${`plan-${index}.pdf`}, gen_random_uuid(), 'coll_profilebind',
                     'completed', 'project', ${projectId}::uuid)
             RETURNING id
           `)
@@ -124,7 +121,6 @@ describe.skipIf(!url)('profile saves and building bindings against Postgres', ()
     )
     expect(own).not.toBeNull()
 
-    // The same id from another tenant: no row, so no lock and no profile.
     const foreign = await inTenant(
       () => db.transaction((tx) => projects.lockProjectProfile(tx, projectId)),
       OTHER_ORG

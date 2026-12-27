@@ -1,73 +1,39 @@
 'use client'
 
-/**
- * The controls of the Dateien header: view, Offene Punkte, E-Mail-Eingang, Papierkorb, filter, search, upload.
- *
- * ONE ROW ON A PHONE. The header used to stack four rows (view and filter,
- * search, upload) and put about 270px of controls between the title and the
- * first document. Search and filter are what is reached for, so they are the
- * row; the view choice, the Papierkorb and whatever a shelf adds fold into one
- * ⋯; and Hochladen leaves the header for the foot of the screen, where the
- * thumb is (the workspace's floating upload). A wide screen keeps the row it
- * always had.
- *
- * The workspace and the `/dev/files-header` preview both render this, so the
- * preview measures the real header and not a lookalike.
- */
-
-import type { JSX, ReactNode } from 'react'
+import type { JSX, ReactNode, Ref } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
-import { LayoutGrid, List, ListTodo, Mail, MoreHorizontal, Trash2 } from 'lucide-react'
+import { MoreHorizontal, PanelLeftClose, PanelLeftOpen, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { CountPill } from '@/components/ui/count-pill'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { SectionLevelTools, useSectionToolTier } from '@/components/shell/project-section-frame'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
 import type { FileView } from '../hooks/use-view-preference'
-import { FileSearchField } from './file-search-bar'
+import { FileSearchField, TOOL_ROW_SEARCH_CLASS } from './file-search-bar'
+import type { FileFilterMenuProps } from './file-filter-menu'
 
 export interface FilesHeaderControlsProps {
-  /** The narrow layout: search and filter on one row, the rest behind ⋯. */
   phone: boolean
   view: FileView
   onViewChange: (view: FileView) => void
-  /** Where the Papierkorb is; absent where the shelf has none. */
   binHref?: string
-  /** Where the shelf's Offene Punkte are, the open Anmerkungen of all its documents; absent where it has none. */
-  openPointsHref?: string
-  /**
-   * The project's E-Mail-Eingang (ADR-0137) and how many mails wait in it for
-   * this reader; absent where the reader may not decide held mail. The count
-   * is a muted pill: the Postfach's ink pill is the one that asks for
-   * attention, and two of them would make neither mean anything.
-   */
-  inboundMail?: { href: string; waiting: number | null }
-  /** The filter menu, told whether the row has room for its word. */
-  renderFilter: (compact: boolean) => ReactNode
+  renderFilter: (anchored?: FileFilterMenuProps['anchored']) => ReactNode
+  filterCount?: number
   search: {
     value: string
     onChange: (value: string) => void
     onSubmit: () => void
     onClear: () => void
-    /** Enter opens the shelf's search rather than the listing's: the placeholder says so where there is room. */
-    opensSearch?: boolean
+    placeholder?: string
+    within?: ReactNode
   }
-  /**
-   * The upload control for the WIDE row. Absent on a phone, where the same
-   * control floats at the foot of the screen instead.
-   */
-  upload?: ReactNode
-  /** More for the phone's ⋯, after the view choice and the Papierkorb. */
-  moreEntries?: readonly ActionMenuEntry[]
-  /** The level's own tools for the phone's ⋯, first (iOS Files' order): „Auswählen“, „Ordner anlegen“. */
+  add?: ReactNode
+  tree?: { shown: boolean; onShownChange: (next: boolean) => void }
   levelEntries?: readonly ActionMenuEntry[]
-  /**
-   * The shelf's advanced actions (sort the root into folders). On a phone they
-   * follow `moreEntries` in the ⋯; on a wide screen they get a ⋯ of their own.
-   */
+  moreRef?: Ref<HTMLButtonElement>
   advancedEntries?: readonly ActionMenuEntry[]
 }
 
@@ -76,17 +42,18 @@ export function FilesHeaderControls({
   view,
   onViewChange,
   binHref,
-  openPointsHref,
-  inboundMail,
   renderFilter,
+  filterCount = 0,
   search,
-  upload,
-  moreEntries,
+  add,
+  tree,
   levelEntries,
+  moreRef,
   advancedEntries,
 }: FilesHeaderControlsProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const tier = useSectionToolTier()
+  const [filterOpen, setFilterOpen] = useState(false)
   const choose = (value: string): void => {
     if (value === 'cards' || value === 'list') onViewChange(value)
   }
@@ -99,36 +66,6 @@ export function FilesHeaderControls({
       { value: 'list', label: t('workspace.view.list'), testId: 'files-view-list' },
     ],
   }
-  const viewToggle = (
-    <ToggleGroup
-      type="single"
-      value={view}
-      onValueChange={choose}
-      segmented
-      size="icon-sm" /* 28px squares on the track's 2px: 32px, the search field's and Hochladen's height */
-      aria-label={t('workspace.view.label')}
-    >
-      <ToggleGroupItem value="cards" aria-label={t('workspace.view.cards')} title={t('workspace.view.cards')}>
-        <LayoutGrid />
-      </ToggleGroupItem>
-      <ToggleGroupItem value="list" aria-label={t('workspace.view.list')} title={t('workspace.view.list')}>
-        <List />
-      </ToggleGroupItem>
-    </ToggleGroup>
-  )
-  const moreMenu = (entries: readonly ActionMenuEntry[], testId: string): JSX.Element => (
-    <ActionMenu
-      mode="dropdown"
-      entries={[...entries]}
-      trigger={
-        // Tonal: it opens a menu of actions, and a bare glyph beside the tonal filter read as a label.
-        <Button type="button" variant="secondary" size="icon" aria-label={t('workspace.more')} data-testid={testId}>
-          <MoreHorizontal aria-hidden />
-        </Button>
-      }
-    />
-  )
-  // As tall as its neighbours: the wide row's buttons are `sm`, the phone's filter and ⋯ are `icon` (the default height).
   const searchField = (className: string): JSX.Element => (
     <FileSearchField
       className={className}
@@ -137,7 +74,7 @@ export function FilesHeaderControls({
       onChange={search.onChange}
       onSubmit={search.onSubmit}
       onClear={search.onClear}
-      placeholder={search.opensSearch && !phone ? t('browser.searchPlaceholderEverything') : t('browser.searchPlaceholder')}
+      placeholder={!phone && search.placeholder ? search.placeholder : t('browser.searchPlaceholder')}
       searchLabel={t('browser.searchLabel')}
       resetLabel={t('browser.resetSearch')}
     />
@@ -147,33 +84,6 @@ export function FilesHeaderControls({
     const entries: ActionMenuEntry[] = [
       ...(levelEntries && levelEntries.length > 0 ? [...levelEntries, { type: 'separator' as const }] : []),
       viewChoice,
-      ...(openPointsHref
-        ? [
-            { type: 'separator' as const },
-            {
-              type: 'item' as const,
-              id: 'open-points',
-              label: t('openPoints.open'),
-              icon: ListTodo,
-              href: openPointsHref,
-              testId: 'files-open-points',
-            },
-          ]
-        : []),
-      ...(inboundMail
-        ? [
-            { type: 'separator' as const },
-            {
-              type: 'item' as const,
-              id: 'inbound-mail',
-              label: t('inboundMail.open'),
-              hint: inboundMail.waiting ? t('inboundMail.waitingLine', { count: inboundMail.waiting }) : undefined,
-              icon: Mail,
-              href: inboundMail.href,
-              testId: 'files-inbound-mail',
-            },
-          ]
-        : []),
       ...(binHref
         ? [
             { type: 'separator' as const },
@@ -184,89 +94,94 @@ export function FilesHeaderControls({
               icon: Trash2,
               href: binHref,
               testId: 'files-open-bin',
+              attr: 'bin-open',
             },
           ]
         : []),
-      ...(moreEntries && moreEntries.length > 0 ? [{ type: 'separator' as const }, ...moreEntries] : []),
       ...(advancedEntries && advancedEntries.length > 0 ? [{ type: 'separator' as const }, ...advancedEntries] : []),
     ]
     return (
-      <div className="flex min-w-0 items-center gap-2" data-testid="files-controls">
-        {searchField('flex-1')}
-        {renderFilter(true)}
-        {moreMenu(entries, 'files-more')}
+      <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="files-controls">
+        {searchField('min-w-0 flex-1')}
+        {renderFilter()}
+        <ActionMenu
+          mode="dropdown"
+          entries={entries}
+          trigger={
+            <Button ref={moreRef} type="button" variant="secondary" size="icon" aria-label={t('workspace.more')} data-testid="files-more">
+              <MoreHorizontal aria-hidden />
+            </Button>
+          }
+        />
+        {search.within && <div className="basis-full">{search.within}</div>}
       </div>
     )
   }
 
-  // In the section's frame: one row on the title's left edge that never wraps. What finds (the search, flexing, the
-  // filter, the view) on the left; what acts on the level (Auswählen, Ordner anlegen, Hochladen, ⋯) on the right. A
-  // tier gives way in steps (`SectionToolTier`): „Ordner anlegen“ into Hochladen's menu, then the view into the ⋯.
-  if (tier !== null) {
-    const narrow = tier === 'narrow'
-    const more: ActionMenuEntry[] = [
-      ...(narrow ? [viewChoice] : []),
-      ...(advancedEntries && advancedEntries.length > 0 ? [...(narrow ? [{ type: 'separator' as const }] : []), ...advancedEntries] : []),
-    ]
-    return (
-      <div className={cn('flex min-w-0 flex-1 items-center [&_[data-slot=button]]:text-sm', narrow ? 'gap-2' : 'gap-3')} data-testid="files-controls">
-        {searchField('min-w-40 max-w-[28rem] flex-1')}
-        {renderFilter(narrow)}
-        {!narrow && viewToggle}
-        <div className={cn('ml-auto flex shrink-0 items-center', narrow ? 'gap-2' : 'gap-3')}>
-          <SectionLevelTools />
-          {upload}
-          {more.length > 0 && moreMenu(more, 'files-advanced')}
-        </div>
-      </div>
-    )
-  }
-
+  const narrow = tier === 'narrow'
+  const more: ActionMenuEntry[] = [
+    { type: 'label', label: t('workspace.view.label') },
+    viewChoice,
+    ...(tree
+      ? [
+          {
+            type: 'item' as const,
+            id: 'folder-tree',
+            label: t(tree.shown ? 'folders.treeHide' : 'folders.treeShow'),
+            icon: tree.shown ? PanelLeftClose : PanelLeftOpen,
+            onSelect: () => tree.onShownChange(!tree.shown),
+            testId: 'folder-tree-toggle',
+            attr: 'files-tree-column',
+          },
+        ]
+      : []),
+    { type: 'separator' },
+    {
+      type: 'item',
+      id: 'filter',
+      label: t('filters.menuItem'),
+      hint: filterCount > 0 ? t('filters.labelActive', { count: filterCount }) : undefined,
+      icon: SlidersHorizontal,
+      onSelect: () => setFilterOpen(true),
+      testId: 'files-filter-open',
+    },
+    ...(advancedEntries && advancedEntries.length > 0 ? [{ type: 'separator' as const }, ...advancedEntries] : []),
+  ]
+  const moreTrigger = (
+    <ActionMenu
+      mode="dropdown"
+      entries={more}
+      trigger={
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon"
+          className="relative"
+          aria-label={filterCount > 0 ? t('filters.moreActive', { count: filterCount }) : t('workspace.more')}
+          data-testid="files-more"
+        >
+          <MoreHorizontal aria-hidden />
+          {filterCount > 0 && <CountPill tone="attention" aria-hidden className="absolute -right-1.5 -top-1.5" count={filterCount} />}
+        </Button>
+      }
+    />
+  )
   return (
-    // At the tabs' 14px, as the tabs row's tools below: one press size for the head of the page.
-    <div className="flex min-w-0 flex-wrap items-center justify-end gap-3 [&_[data-slot=button]]:text-sm" data-testid="files-controls">
-      {viewToggle}
-      {/* The open Anmerkungen of every document, for the Jour fixe: a page of its own, as the Papierkorb is. */}
-      {openPointsHref && (
-        <Button asChild variant="ghost" size="sm">
-          <Link href={openPointsHref} data-testid="files-open-points">
-            <ListTodo />
-            {t('openPoints.open')}
-          </Link>
-        </Button>
-      )}
-      {/* Mail sent to the project's address, waiting until a person files it (ADR-0137). */}
-      {inboundMail && (
-        <Button asChild variant="ghost" size="sm">
-          <Link
-            href={inboundMail.href}
-            data-testid="files-inbound-mail"
-          >
-            <Mail />
-            {t('inboundMail.open')}
-            {/* The name is the content, the visible words first (WCAG 2.5.3, label in name): an aria-label over
-                „E-Mail-Eingang“ and the pill's figure never matched the text a speech user reads off the screen. */}
-            {inboundMail.waiting ? (
-              <>
-                <CountPill count={inboundMail.waiting} tone="muted" aria-hidden />
-                <span className="sr-only"> {t('inboundMail.waitingAria', { count: inboundMail.waiting })}</span>
-              </>
-            ) : null}
-          </Link>
-        </Button>
-      )}
-      {/* The Papierkorb: deleted folders, restorable until their purge (ADR-0088). */}
-      {binHref && (
-        <Button asChild variant="ghost" size="icon" aria-label={t('workspace.openBin')} title={t('workspace.openBin')}>
-          <Link href={binHref} data-testid="files-open-bin">
-            <Trash2 />
-          </Link>
-        </Button>
-      )}
-      {renderFilter(false)}
-      {searchField('w-full sm:w-64 lg:w-72')}
-      {upload}
-      {advancedEntries && advancedEntries.length > 0 && moreMenu(advancedEntries, 'files-advanced')}
+    <div className={cn('flex min-w-0 flex-1 items-center [&_[data-slot=button]]:text-sm', narrow ? 'gap-2' : 'gap-3')} data-testid="files-controls">
+      {searchField(TOOL_ROW_SEARCH_CLASS)}
+      {search.within}
+      <div className={cn('ml-auto flex shrink-0 items-center', narrow ? 'gap-2' : 'gap-3')}>
+        <SectionLevelTools />
+        {binHref && (
+          <Button asChild variant="secondary" size="icon" aria-label={t('workspace.openBin')} title={t('workspace.openBin')}>
+            <Link href={binHref} scroll={false} data-testid="files-open-bin" data-attr="bin-open">
+              <Trash2 />
+            </Link>
+          </Button>
+        )}
+        {add}
+        {renderFilter({ anchor: moreTrigger, open: filterOpen, onOpenChange: setFilterOpen })}
+      </div>
     </div>
   )
 }

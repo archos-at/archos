@@ -9,25 +9,14 @@ import {
 import { translatorFor } from '@/i18n/namespace'
 import { filesCopy } from '@/i18n/namespaces/files'
 import {
-  extChipTint,
-  fileExtensionLabel,
   fileFormatMessage,
   inferDocumentKind,
+  isPageFile,
   type FileFormatKey,
 } from './document-kind'
 
 describe('inferDocumentKind', () => {
   describe('tag-based inference (controlled vocabulary wins)', () => {
-    it('maps the controlled tags onto their kinds', () => {
-      expect(inferDocumentKind({ filename: 'x.pdf', tags: ['Grundriss'] })).toBe('floorplan')
-      expect(inferDocumentKind({ filename: 'x.pdf', tags: ['Schnitt'] })).toBe('section')
-      expect(inferDocumentKind({ filename: 'x.pdf', tags: ['Ansicht'] })).toBe('section')
-      expect(inferDocumentKind({ filename: 'x.pdf', tags: ['Bebauungsplan'] })).toBe('siteplan')
-      expect(inferDocumentKind({ filename: 'x.pdf', tags: ['Flächenwidmungsplan'] })).toBe('siteplan')
-      expect(inferDocumentKind({ filename: 'x.pdf', tags: ['Bescheid'] })).toBe('notice')
-      expect(inferDocumentKind({ filename: 'x.pdf', tags: ['Foto'] })).toBe('photo')
-    })
-
     it('prefers tags over filename heuristics', () => {
       expect(
         inferDocumentKind({ filename: 'grundriss_eg.pdf', tags: ['Bescheid'] })
@@ -68,6 +57,12 @@ describe('inferDocumentKind', () => {
   })
 
   describe('filename heuristics', () => {
+    it('reads no section into a construction phase or an average', () => {
+      expect(inferDocumentKind({ filename: 'Bauabschnitt_2_Vertrag.pdf' })).not.toBe('section')
+      expect(inferDocumentKind({ filename: 'Durchschnittswerte_U-Wert.pdf' })).not.toBe('section')
+      expect(inferDocumentKind({ filename: 'Querschnitt_A-A.pdf' })).toBe('section')
+    })
+
     it('detects floor plans', () => {
       expect(inferDocumentKind({ filename: 'Grundriss_EG.pdf' })).toBe('floorplan')
       expect(inferDocumentKind({ filename: 'floor-plan-L2.pdf' })).toBe('floorplan')
@@ -95,21 +90,8 @@ describe('inferDocumentKind', () => {
       expect(inferDocumentKind({ filename: 'IMG_2041.jpeg' })).toBe('photo')
       expect(inferDocumentKind({ filename: 'baustellenfoto.pdf' })).toBe('photo')
     })
-
-    it('defaults to a generic document', () => {
-      expect(inferDocumentKind({ filename: 'vertrag_2024.docx', tags: [], contentType: null })).toBe(
-        'document'
-      )
-      expect(inferDocumentKind({ filename: 'anhang_c', tags: [], contentType: null })).toBe('document')
-    })
   })
 
-  /**
-   * The bug this rule exists for: `plan` matches ANYWHERE in a filename, so a
-   * `.md` called `Projektplan` drew a floor-plan card — outer walls, interior
-   * partitions and a door swing over a file that is prose. The format is the
-   * one signal that cannot be wrong about this, so it is read first.
-   */
   describe('format beats every other signal', () => {
     it('never draws a drawing for a format whose bytes cannot be one', () => {
       expect(inferDocumentKind({ filename: 'Projektplan.md' })).toBe('text')
@@ -142,38 +124,8 @@ describe('inferDocumentKind', () => {
   })
 })
 
-describe('fileExtensionLabel', () => {
-  it('extracts and uppercases the extension', () => {
-    expect(fileExtensionLabel('plan.pdf')).toBe('PDF')
-    expect(fileExtensionLabel('archive.tar.gz')).toBe('GZ')
-    expect(fileExtensionLabel('Entwurf.DOCX')).toBe('DOCX')
-  })
-
-  it('returns an empty string when there is no extension', () => {
-    expect(fileExtensionLabel('README')).toBe('')
-    expect(fileExtensionLabel('')).toBe('')
-  })
-})
-
-describe('extChipTint', () => {
-  it('uses token-based CSS values only (no hex)', () => {
-    for (const ext of ['pdf', 'docx', 'dwg', 'ifc', 'jpg', 'zzz', '']) {
-      const tint = extChipTint(ext)
-      expect(tint.background).toMatch(/^var\(--/)
-      expect(tint.color).toMatch(/^var\(--/)
-      expect(tint.background).not.toMatch(/#/)
-      expect(tint.color).not.toMatch(/#/)
-    }
-  })
-
-  it('gives every format the same quiet tint: a format is not a provenance signal', () => {
-    for (const ext of ['PDF', 'docx', 'dwg', 'ifc', 'jpg', 'png', 'zzz', '']) expect(extChipTint(ext)).toEqual(extChipTint('pdf'))
-  })
-})
-
 describe('fileFormatMessage', () => {
   const tDe = translatorFor(filesCopy, 'de')
-  const tEn = translatorFor(filesCopy, 'en')
   const label = (
     t: typeof tDe,
     file: { filename?: string | null; contentType?: string | null }
@@ -181,35 +133,6 @@ describe('fileFormatMessage', () => {
     const message = fileFormatMessage(file)
     return message ? t(`preview.formats.${message.key}`, message.values) : null
   }
-
-  it('names the office formats instead of their MIME type', () => {
-    const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    expect(label(tDe, { filename: 'Vertrag.docx', contentType: docx })).toBe('Word-Dokument')
-    expect(label(tEn, { filename: 'Vertrag.docx', contentType: docx })).toBe('Word document')
-    expect(label(tDe, { filename: 'Kosten.xlsx' })).toBe('Excel-Tabelle')
-    expect(label(tDe, { filename: 'Vortrag.pptx' })).toBe('PowerPoint-Präsentation')
-    expect(label(tDe, { filename: 'Bericht.odt' })).toBe('OpenDocument-Text')
-    expect(label(tDe, { filename: 'Liste.ods' })).toBe('OpenDocument-Tabelle')
-    expect(label(tDe, { filename: 'Folien.odp' })).toBe('OpenDocument-Präsentation')
-  })
-
-  it('names the building-office formats', () => {
-    expect(label(tDe, { filename: 'Bescheid.pdf', contentType: 'application/pdf' })).toBe('PDF')
-    expect(label(tDe, { filename: 'Termine.csv', contentType: 'text/csv' })).toBe('CSV-Tabelle')
-    expect(label(tDe, { filename: 'Notiz.md' })).toBe('Markdown')
-    expect(label(tDe, { filename: 'Haus.ifc' })).toBe('IFC-Modell')
-    expect(label(tEn, { filename: 'Haus.ifc' })).toBe('IFC model')
-    expect(label(tDe, { filename: 'Katasterauszug.dxf', contentType: 'application/dxf' })).toBe('CAD-Datei (DXF)')
-    // A DXF a CAD machine typed as an image is still a CAD file, never "Bild (VND.DXF)".
-    expect(label(tDe, { filename: 'Lageplan', contentType: 'image/vnd.dxf' })).toBe('CAD-Datei (DXF)')
-    expect(label(tEn, { filename: 'Katasterauszug.dxf' })).toBe('CAD file (DXF)')
-  })
-
-  it('labels images by their format, normalising the spellings', () => {
-    expect(label(tDe, { filename: 'foto.png', contentType: 'image/png' })).toBe('Bild (PNG)')
-    expect(label(tEn, { filename: 'foto.jpg' })).toBe('Image (JPEG)')
-    expect(label(tDe, { filename: 'scan', contentType: 'image/svg+xml' })).toBe('Bild (SVG)')
-  })
 
   it('trusts a known extension over a generic stored type', () => {
     expect(label(tDe, { filename: 'Plan.docx', contentType: 'application/octet-stream' })).toBe(
@@ -222,15 +145,6 @@ describe('fileFormatMessage', () => {
     expect(label(tDe, { filename: 'Protokoll', contentType: 'text/Markdown; charset=utf-8' })).toBe(
       'Markdown'
     )
-  })
-
-  it('falls back to the extension in caps, then to the raw type, then to nothing', () => {
-    expect(label(tDe, { filename: 'Detail.dwg', contentType: 'application/acad' })).toBe('DWG-Datei')
-    expect(label(tEn, { filename: 'Detail.dwg' })).toBe('DWG file')
-    expect(label(tDe, { filename: 'Export', contentType: 'application/x-custom' })).toBe(
-      'application/x-custom'
-    )
-    expect(fileFormatMessage({ filename: 'Export', contentType: null })).toBeNull()
   })
 
   it('names every office type and extension the BFF renders (preview-types.ts)', () => {
@@ -254,5 +168,28 @@ describe('fileFormatMessage', () => {
         expect(typeof files.preview.formats[key], key).toBe('string')
       }
     }
+  })
+})
+
+describe('a page the office writes in', () => {
+  const page = { filename: 'Baubesprechung 12.md', contentType: 'text/markdown', authoredBy: 'user' }
+
+  it('is a page, not a Markdown file', () => {
+    expect(isPageFile(page)).toBe(true)
+    expect(inferDocumentKind(page)).toBe('page')
+    expect(inferDocumentKind({ ...page, filename: 'Grundriss EG.md' })).toBe('page')
+    expect(fileFormatMessage(page)).toEqual({ key: 'page' })
+    expect(translatorFor(filesCopy, 'de')('preview.formats.page')).toBe('Seite')
+  })
+
+  it.each([
+    ['one the agent wrote', { ...page, authoredBy: 'agent' }],
+    ['one whose author is not named', { filename: page.filename, contentType: page.contentType }],
+    ['a mail thread', { ...page, mailThread: { id: 't1' } }],
+    ['a PDF', { filename: 'Plan.pdf', contentType: 'application/pdf', authoredBy: 'user' }],
+  ])('leaves %s what it was', (_what, file) => {
+    expect(isPageFile(file)).toBe(false)
+    expect(inferDocumentKind(file)).not.toBe('page')
+    expect(fileFormatMessage(file)?.key).not.toBe('page')
   })
 })

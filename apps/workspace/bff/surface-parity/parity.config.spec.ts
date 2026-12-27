@@ -1,27 +1,13 @@
-// @disk-inputs: ui/features/chat/components/ViewerActionRow.tsx, ui/features/chat/components/reasoning/LookStepRow.tsx, ui/features/chat/lib/canvas-bridge.ts, ui/features/documents/components/document-revisions.tsx, ui/features/documents/components/file-preview-pane.tsx, ui/features/documents/components/review/composer.tsx, ui/features/documents/components/review/cursor-chat.tsx, ui/features/documents/components/review/document-review.tsx, ui/features/documents/components/review/mark-row.tsx, ui/features/documents/components/review/review-export-menu.tsx, ui/features/documents/components/review/review-page-layer.tsx, ui/features/documents/components/review/review-panel.tsx, ui/features/documents/components/review/thread-card.tsx, ui/features/documents/hooks/use-canvas-ask.ts, ui/features/documents/lib/review-focus.ts, ui/features/cards/components/CanvasActivityCard.tsx, ui/features/cards/components/RevisionCompareCard.tsx, ui/features/knowledge/components/page-place-button.tsx, ui/features/search/components/composer-search-picker.tsx, tests/fixtures/surface-parity.json
+// @disk-inputs: tests/fixtures/surface-parity.json, ui/features/bim/components/model-marks-panel.tsx, ui/features/cards/components/CalibrationProposalPreview.tsx, ui/features/cards/components/CanvasActivityCard.tsx, ui/features/cards/components/ProposalReceipt.tsx, ui/features/cards/components/RevisionCompareCard.tsx, ui/features/chat/components/AnswerExcerptAsk.tsx, ui/features/chat/components/ViewerActionRow.tsx, ui/features/chat/components/reasoning/LookStepRow.tsx, ui/features/chat/lib/canvas-bridge.ts, ui/features/chat/view-ask.tsx, ui/features/documents/components/document-revisions.tsx, ui/features/documents/components/document-view/document-view.tsx, ui/features/documents/components/review/composer.tsx, ui/features/documents/components/review/cursor-chat.tsx, ui/features/documents/components/review/document-review.tsx, ui/features/documents/components/review/mark-row.tsx, ui/features/documents/components/review/measure/count-findings.tsx, ui/features/documents/components/review/measure/measure-layer.tsx, ui/features/documents/components/review/measure/scale-control.tsx, ui/features/documents/components/review/photos/photo-button.tsx, ui/features/documents/components/review/review-export-menu.tsx, ui/features/documents/components/review/review-page-layer.tsx, ui/features/documents/components/review/review-panel.tsx, ui/features/documents/components/review/thread-card.tsx, ui/features/documents/components/review/thread-card/site-photo-lines.tsx, ui/features/documents/components/revision-compare/recheck-list.tsx, ui/features/documents/hooks/use-canvas-ask.ts, ui/features/documents/lib/review-focus.ts, ui/features/knowledge/components/page-place-button.tsx, ui/features/search/components/composer-search-picker.tsx
 /**
  * @vitest-environment node
  */
-/**
- * `parity.config.ts` lists every capability of the review canvas with its form
- * on the canvas and in the chat (ADR-0128). These cases hold it against the
- * code: an entry for every annotation op and every canvas operation of the
- * catalog, a mirror or a reason on each side, components that exist, cards the
- * generated schema holds, and no gap that has since been closed.
- *
- * Python reads `tests/fixtures/surface-parity.json`
- * (`packages/agent/tests/tools/test_surface_parity.py`: every tool of the canvas
- * group and `look` has an entry). A changed entry fails here until it is
- * regenerated:
- *
- *   UPDATE_FIXTURES=1 bunx vitest run bff/surface-parity/parity.config.spec.ts
- */
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { expectGenerated } from '@/test-utils/generated-file'
 
-vi.mock('server-only', () => ({}))
 
 import { BACKEND_OPERATIONS } from '@/lib/agent-api/backend-operations'
 import { AGENT_OPERATIONS } from '@/lib/agent-api/catalog'
@@ -46,7 +32,6 @@ const sides = entries.flatMap(([name, entry]) => [
 const kindOf = (form: SurfaceForm): 'exempt' | 'gap' | 'rendering' =>
   'exempt' in form ? 'exempt' : 'gap' in form ? 'gap' : 'rendering'
 
-/** The `type` literal of each member of the generated card union. */
 function cardTypes(): Set<string> {
   const types = new Set<string>()
   for (const option of answerCardSchema.options) {
@@ -92,7 +77,7 @@ describe('the surface parity registry', () => {
       const label = `${name}.${side}`
       if ('exempt' in form) expect(form.exempt.length, label).toBeGreaterThan(30)
       else if ('gap' in form) {
-        expect(form.gap.slice, label).toMatch(/^V\d+/)
+        expect(form.gap.slice, label).toMatch(/^(V\d+|[a-z][a-z-]* slice \d+$)/)
         expect(form.gap.reason.length, label).toBeGreaterThan(30)
       } else expect(Object.values(form).filter(Boolean).length, `${label} names no component, card or step`).toBeGreaterThan(0)
     }
@@ -120,14 +105,12 @@ describe('the surface parity registry', () => {
     }
   })
 
-  it('is what tests/fixtures/surface-parity.json says (UPDATE_FIXTURES=1 rewrites it)', () => {
+  it('is what tests/fixtures/surface-parity.json says (`task generate` rewrites it)', () => {
     const rendered = render()
-    if (process.env.UPDATE_FIXTURES === '1') writeFileSync(FIXTURE, rendered)
-    expect(readFileSync(FIXTURE, 'utf8')).toBe(rendered)
+    expectGenerated(FIXTURE, rendered)
   })
 })
 
-/** The registry as JSON for Python: tool, op, operations and what each side is. */
 function render(): string {
   const side = (form: SurfaceForm) => {
     if ('exempt' in form) return { kind: 'exempt', reason: form.exempt }
@@ -150,7 +133,7 @@ function render(): string {
   const fixture = {
     comment:
       'Where each canvas capability is shown: apps/workspace/bff/surface-parity/parity.config.ts, written by ' +
-      'parity.config.spec.ts (UPDATE_FIXTURES=1). `tool` is the name the model binds (`canvas__mark`, `look`).',
+      'parity.config.spec.ts (`task generate`). `tool` is the name the model binds (`annotation_list`, `call_operation`, `look`).',
     capabilities,
   }
   return `${JSON.stringify(fixture, null, 1)}\n`

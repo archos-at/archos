@@ -1,9 +1,4 @@
-/**
- * The thread holds at most one unresolved connection error: a second
- * `connection.failed` or `connection.lost` takes the place of the first, and
- * a socket that opens again clears the one there is. Every other error kind
- * is appended as before.
- */
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '../store'
 import type { ChatMessage, Conversation } from '../types'
@@ -20,7 +15,6 @@ vi.mock('@/adapters/api/conversations-client', () => ({
     get: vi.fn().mockResolvedValue(undefined),
     create: vi.fn().mockResolvedValue(undefined),
     createMessage: vi.fn().mockResolvedValue(undefined),
-    createMessages: vi.fn().mockResolvedValue(undefined),
     listMessages: vi.fn().mockResolvedValue([]),
   },
 }))

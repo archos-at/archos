@@ -1,0 +1,44 @@
+{
+ "name": "g05-door-swing-added",
+ "source": "generator",
+ "labelled": "written",
+ "pages": 1,
+ "null": false,
+ "what": "The Büro door, drawn without a leaf, got its leaf and swing",
+ "changes": [
+  {
+   "id": "c1",
+   "page": 1,
+   "kind": "added",
+   "guard": null,
+   "what": "Türanschlag Büro ergänzt",
+   "before": null,
+   "after": [
+    0.44025,
+    0.52824,
+    0.02193,
+    0.03102
+   ],
+   "title_block": false
+  }
+ ],
+ "marks": [
+  {
+   "id": "a1",
+   "page": 1,
+   "box": [
+    0.4393,
+    0.5269,
+    0.0238,
+    0.0337
+   ],
+   "text": "Tür Büro: Anschlag einzeichnen",
+   "verdict": "done"
+  }
+ ],
+ "page_mm": [
+  420.0,
+  297.0
+ ],
+ "notes": []
+}

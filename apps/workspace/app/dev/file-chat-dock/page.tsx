@@ -1,20 +1,9 @@
 'use client'
 
-/**
- * The asked file as a floating frame beside chat — Figma-quiet, same
- * hairline + shadow-xs language as the thread toolbar.
- *
- * Below `md`, and on a phone on its side, there is no dock: the peek never
- * renders on a phone (`file-preview-host.tsx`), and a 320px frame squeezed
- * beside a 33px chat was a state no reader ever sees. What a phone shows when
- * the reader taps the file pill is the full-screen reader, so that is what
- * this preview shows there.
- */
-
 import type { JSX } from 'react'
 import { Maximize2, X } from 'lucide-react'
 import { I18nProvider } from '@/i18n'
-import { FilePreviewPane } from '@/features/documents/components/file-preview-pane'
+import { DocumentView } from '@/features/documents/components/document-view/document-view'
 import type { FileItem } from '@/features/documents/components/project-file-workspace'
 
 const FILE: FileItem = {
@@ -23,7 +12,7 @@ const FILE: FileItem = {
   displayName: null,
   fileSize: 2_458_112,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-04-02T09:00:00.000Z',
   errorMessage: null,
@@ -38,18 +27,18 @@ const FILE: FileItem = {
 
 export default function FileChatDockPreviewPage(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <div className="bg-background relative flex h-[100dvh]" data-testid="file-chat-dock">
         <section className="flex min-w-0 flex-1 flex-col">
           <div className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-0.5 rounded-lg border border-base bg-card/70 p-0.5 shadow-xs backdrop-blur">
             <span className="text-muted-foreground px-2 py-1 text-[12px] font-medium">Seestadt Baufeld</span>
           </div>
           <div className="text-muted-foreground flex flex-1 items-center justify-center px-8 text-center text-[13.5px] leading-relaxed">
-            Frage zu Brandschutzplan_EG.pdf…
+            Frage stellen …
           </div>
           <div className="px-4 pb-4">
             <div className="border-base text-muted-foreground rounded-lg border bg-card/70 px-3 py-2 text-[13px] shadow-xs">
-              Frage zu Brandschutzplan_EG.pdf…
+              Frage stellen …
             </div>
           </div>
         </section>
@@ -66,10 +55,10 @@ export default function FileChatDockPreviewPage(): JSX.Element {
               <X className="size-3.5" />
             </span>
           </div>
-          <FilePreviewPane file={FILE} projectId="proj-1" projectName="Seestadt Baufeld" presentation="peek" />
+          <DocumentView file={FILE} projectId="proj-1" projectName="Seestadt Baufeld" placement="beside" />
         </aside>
         <div className="fixed inset-0 z-20 md:hidden" data-testid="file-chat-dock-phone">
-          <FilePreviewPane file={FILE} projectId="proj-1" projectName="Seestadt Baufeld" presentation="modal" onClose={() => {}} />
+          <DocumentView file={FILE} projectId="proj-1" projectName="Seestadt Baufeld" placement="page" onClose={() => {}} />
         </div>
       </div>
     </I18nProvider>

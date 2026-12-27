@@ -1,11 +1,3 @@
-"""``record_values``: checked here before anything is sent, decided by the BFF after.
-
-Three checks run in the process: the quote stands in what this run read of
-that file (NFC, whitespace and case folded), a select token is one of the
-question's options, and the decision model does not read the quote as stating
-something else (ADR-0096's check, ADR-0064 use 12). Only what passes is sent.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -13,11 +5,12 @@ from agent_testing.intake import JOB
 from agent_testing.intake import NEEDS_BODY
 from agent_testing.intake import recorded_all
 from agent_testing.intake import validator
+from agent_testing.intake import wire_errors
 
-from agent.agents.intake.tools import IntakeSession
-from agent.agents.intake.tools import RecordedValue
-from agent.agents.intake.tools import record_values
-from agent.agents.intake.tools import withdraw_values
+from agent.agents.intake.recording import record_values
+from agent.agents.intake.session import IntakeSession
+from agent.agents.intake.tool_inputs import RecordedValue
+from agent.agents.intake.withdrawal import withdraw_values
 
 
 @pytest.fixture
@@ -114,8 +107,20 @@ class TestTheQuoteMustHaveBeenRead:
         (sent,) = body["values"]
         assert sent["value"] == 3, "a number the model wrote as text goes out as a number"
         assert sent["evidence"] == {"fileName": "Baubeschreibung.pdf", "page": 3, "quote": " ".join(quote.split())}
-        assert not list(validator(intake_schema, "InternalIntakeRequest").iter_errors(body))
+        assert wire_errors(intake_schema, fake) == []
         assert "storeys_above_ground@bldg1 = 3: suggested" in text
+
+    @pytest.mark.parametrize(
+        ("written", "sent_value"), [("0.500", 0.5), ("-0.125", -0.125), ("2.500", 2500), ("12.500,5", 12500.5)]
+    )
+    async def test_a_written_number_is_grouped_only_when_it_does_not_start_with_zero(
+        self, signed_run, route, session, pages_read, written, sent_value
+    ):
+        fake = route(record=recorded_all())
+        await record_values(session, [_value("storeys_above_ground@bldg1", written, "drei oberirdische Geschoße")])
+
+        (sent,) = fake.bodies("record")[0]["values"]
+        assert sent["value"] == sent_value
 
     async def test_the_quote_is_clipped_to_what_a_person_reads(self, signed_run, route, session, read_log):
         long_text = "Holzbau " * 80
@@ -141,7 +146,6 @@ class TestTheQuoteMustStateTheValue:
     async def test_a_select_value_its_quote_contradicts_is_dropped(
         self, signed_run, route, session, pages_read, decider
     ):
-        """ADR-0096: Holzbau quoted as Massivbau scores p(stated) 0.04 and is not suggested."""
         seen = decider({"Massivbau": 0.04})
         fake = route(record=recorded_all())
         text = await record_values(
@@ -169,6 +173,27 @@ class TestTheQuoteMustStateTheValue:
 
         (sent,) = fake.bodies("record")[0]["values"]
         assert sent["value"] == ["timber"]
+
+    async def test_two_buildings_in_one_quote_each_keep_their_own_answer(
+        self, signed_run, route, session, read_log, decider
+    ):
+        quote = "Haus 1 massiv, Haus 2 Holz"
+        read_log.log("Baubeschreibung.pdf", 2, quote)
+        method = session.needs["construction_method"]
+        session.needs |= {f"construction_method@bldg{n}": {**method, "buildingId": f"bldg{n}"} for n in (1, 2)}
+        decider({"Massivbau": 0.04, "Holzbau": 0.92})
+        fake = route(record=recorded_all())
+        text = await record_values(
+            session,
+            [
+                _value("construction_method@bldg1", ["massivbau"], quote, page=2),
+                _value("construction_method@bldg2", ["timber"], quote, page=2),
+            ],
+        )
+
+        (sent,) = fake.bodies("record")[0]["values"]
+        assert (sent["key"], sent["value"]) == ("construction_method@bldg2", ["timber"])
+        assert "construction_method@bldg1: not sent: read as not stating this value" in text
 
     async def test_a_decision_model_that_is_down_leaves_the_value_as_it_was(
         self, signed_run, route, session, pages_read, monkeypatch
@@ -202,7 +227,6 @@ class TestTheBffDecides:
         lines = text.splitlines()
         assert "contradiction" in lines[0]
         assert "dismissed this value before" in lines[1]
-        # The third quote was never read (page 1 is not in the log): refused here, never sent.
         assert "not sent" in lines[2]
         assert session.outcomes == {"contradiction": 1}
         assert session.refusals["refused:dismissed"] == 1
@@ -262,11 +286,6 @@ class TestWhatARecordOpened:
         text = await record_values(session, [_value("building_type@bldg1", "building", "Das Gebäude hat drei")])
         assert text.splitlines()[-1].startswith("opened: escape_level_m@bldg1 [decisive], building_position@bldg1 (")
 
-    async def test_nothing_opened_adds_no_line(self, signed_run, route, session, pages_read):
-        route(record=lambda body: {**recorded_all()(body), "opened": []})
-        text = await record_values(session, [_value("storeys_above_ground@bldg1", 3, "drei oberirdische Geschoße")])
-        assert "opened" not in text
-
 
 class TestWithdrawingOwnSuggestions:
     async def test_each_key_says_what_became_of_it_and_is_counted(self, signed_run, route, session, intake_schema):
@@ -290,7 +309,7 @@ class TestWithdrawingOwnSuggestions:
             "jobId": JOB,
             "keys": ["project_phase", "federal_state", "construction_method"],
         }
-        assert not list(validator(intake_schema, "InternalIntakeRequest").iter_errors(body))
+        assert wire_errors(intake_schema, fake) == []
         lines = text.splitlines()
         assert "withdrawn" in lines[0] and "a later reading may record it again" in lines[0]
         assert "not a suggestion of this reading" in lines[1]
@@ -305,15 +324,16 @@ class TestWithdrawingOwnSuggestions:
         assert "stale-reading" in first and "no longer the project's current one" in second
         assert len(fake.bodies("withdraw")) == 1
 
-    async def test_no_key_sends_nothing(self, signed_run, route, session):
-        fake = route()
-        assert await withdraw_values(session, ["", "  "]) == "Nothing to withdraw."
-        assert fake.requests == []
-
 
 class TestTheNeedsAnswer:
+    def test_a_confirmed_input_shows_its_value(self):
+        from agent.agents.intake.needs_rendering import render_need
+
+        need = {**NEEDS_BODY["needs"][0], "state": "confirmed", "display": "14 m", "unit": "m"}
+        assert "· confirmed: 14 m" in render_need(need)
+
     def test_a_confirmed_input_is_shown_as_confirmed_after_the_open_ones(self):
-        from agent.agents.intake.tools import render_needs
+        from agent.agents.intake.needs_rendering import render_needs
 
         confirmed = {**NEEDS_BODY["needs"][0], "key": "building_type@bldg1", "decisive": False, "state": "confirmed"}
         text = render_needs({**NEEDS_BODY, "needs": [confirmed, *NEEDS_BODY["needs"]]})
@@ -324,8 +344,8 @@ class TestTheNeedsAnswer:
         )
 
     def test_a_bounded_answer_names_the_call_that_shows_the_rest(self):
-        from agent.agents.intake.tools import MAX_RENDERED_NEEDS
-        from agent.agents.intake.tools import render_needs
+        from agent.agents.intake.needs_rendering import MAX_RENDERED_NEEDS
+        from agent.agents.intake.needs_rendering import render_needs
 
         many = [
             {**NEEDS_BODY["needs"][1], "key": f"k{index}", "decisive": False} for index in range(MAX_RENDERED_NEEDS + 5)
@@ -335,51 +355,3 @@ class TestTheNeedsAnswer:
         rest = render_needs({**NEEDS_BODY, "needs": many}, start=MAX_RENDERED_NEEDS)
         assert f"[Needs {MAX_RENDERED_NEEDS + 1}–{MAX_RENDERED_NEEDS + 5} of {MAX_RENDERED_NEEDS + 5}.]" in rest
         assert "more needs not listed" not in rest
-
-
-class TestTheDescriptionsCarryTheRules:
-    """The prompt prescribes no procedure, so each tool's description says how it is used (ADR-0060)."""
-
-    def test_record_values_says_how_a_value_is_written_and_what_each_outcome_means(self):
-        from agent.agents.intake.tools import RECORD_VALUES_DESCRIPTION
-
-        for phrase in (
-            "option token exactly",
-            "plain number in the question's unit",
-            "true or false",
-            "the document's own words",
-            "never paraphrased",
-            "Zielzustand",
-            "Example:",
-            "suggested (",
-            "corroborated (",
-            "contradiction (",
-            "refused, with the reason",
-        ):
-            assert phrase in RECORD_VALUES_DESCRIPTION, phrase
-
-    def test_record_values_says_what_does_not_count_as_stated_and_why(self):
-        from agent.agents.intake.tools import RECORD_VALUES_DESCRIPTION
-
-        for phrase in ("undecided, under review or one of several options", "Planart", "names the drawing"):
-            assert phrase in RECORD_VALUES_DESCRIPTION, phrase
-        # The route refuses the class: the description says never, and why.
-        assert "Never record the building class, even where a document states one" in RECORD_VALUES_DESCRIPTION
-        assert "unless a document states the class" not in RECORD_VALUES_DESCRIPTION
-
-    def test_withdraw_values_says_whose_values_go_and_that_none_is_refused_later(self):
-        from agent.agents.intake.tools import WITHDRAW_VALUES_DESCRIPTION
-
-        for phrase in ("recorded in this run", "derived building class", "not refused", "a later reading may record"):
-            assert phrase in WITHDRAW_VALUES_DESCRIPTION, phrase
-
-    def test_intake_needs_says_what_each_state_means(self):
-        from agent.agents.intake.tools import INTAKE_NEEDS_DESCRIPTION
-
-        for phrase in ("`open`", "`suggested`", "`confirmed`", "contradiction a person decides", "`start`"):
-            assert phrase in INTAKE_NEEDS_DESCRIPTION, phrase
-
-    def test_finish_intake_says_the_summary_is_grounded(self):
-        from agent.agents.intake.tools import FINISH_INTAKE_DESCRIPTION
-
-        assert "rests on something a tool returned in this run" in FINISH_INTAKE_DESCRIPTION

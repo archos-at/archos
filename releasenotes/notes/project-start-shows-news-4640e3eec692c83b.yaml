@@ -1,0 +1,12 @@
+---
+# area: projects
+# date: 2026-12-22
+improvements:
+  - >
+    Search in the files finds „Bodengutachten 3“ when the file is called
+    Bodengutachten_3.pdf, a move from the menu can be undone, and Escape closes
+    an open document.
+fixes:
+  - >
+    Words typed right after starting a new chat were lost, and recent chats
+    were missing when a project was opened on its files. Both work now.

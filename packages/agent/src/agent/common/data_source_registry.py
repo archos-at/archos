@@ -1,35 +1,3 @@
-"""Config-driven data source registry.
-
-Data source display metadata and tool→source mappings are loaded from
-a ``data_source_registry`` function in the YAML config.  Each source
-entry declares its display name, description, and which agent-runtime functions
-or function groups belong to it.
-
-Individual functions are matched by exact name.  Function groups are
-matched by prefix using the agent runtime's group separators (``__`` and legacy ``.``).
-The register function auto-detects which refs are groups by checking
-the builder at startup.
-
-Example YAML::
-
-    functions:
-      data_sources:
-        _type: data_source_registry
-        sources:
-          - id: web_search
-            name: "Web Search"
-            description: "Search the web for real-time information."
-            tools:
-              - web_search_tool
-              - advanced_web_search_tool
-          - id: eci
-            name: "Enterprise Search"
-            description: "Search Confluence, Google Drive, and more."
-            requires_auth: true
-            tools:
-              - eci
-"""
-
 import logging
 from dataclasses import dataclass
 from typing import Any
@@ -37,6 +5,9 @@ from typing import Any
 from pydantic import BaseModel
 from pydantic import Field
 
+from agent.common.tool_declaration import Source
+from agent.common.tool_declaration import declared_tools
+from agent.common.tool_declaration import qualified_tool_name
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionGroup
 from nat.plugin_api import FunctionInfo
@@ -50,37 +21,30 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class DataSourceMeta:
-    """Metadata for a registered data source."""
-
     id: str
     name: str
     description: str
     default_enabled: bool = True
     requires_auth: bool = False
+    always_on: bool = False
 
 
-# ── Global state ──
 _registry: dict[str, DataSourceMeta] = {}
 _tool_source_map: dict[str, str] = {}  # exact tool name → source ID
 _group_source_map: dict[str, str] = {}  # group prefix → source ID
-# Combined (group refs + exact refs) pre-sorted longest-first for prefix
-# matching. Exact refs participate in prefix matching too so that MCP-style
-# child tools (``foo__bar``) resolve to their parent source even when the
-# ref was declared without being marked as a function group — matches the
-# behavior the agent runtime's auto-detection would give in production but is robust
-# to tests and configs that forget to pass ``group_names``.
 _sorted_prefix_refs: list[tuple[str, str]] = []
 
 
-# ── Config models ──
 class DataSourceEntry(BaseModel):
-    """A single data source with its display metadata and tool references."""
-
     id: str = Field(..., description="Source ID used in API and filtering (e.g. 'web_search')")
     name: str = Field(..., description="Display name shown in the UI")
     description: str = Field(default="", description="Human-readable description")
     default_enabled: bool = Field(default=True, description="Whether enabled by default")
     requires_auth: bool = Field(default=False, description="Whether the source requires user authentication")
+    always_on: bool = Field(
+        default=False,
+        description="On in every conversation: a source selection that leaves it out never switches it off",
+    )
     tools: list[FunctionRef] = Field(
         default_factory=list,
         description="NAT functions or function groups that belong to this data source",
@@ -88,8 +52,6 @@ class DataSourceEntry(BaseModel):
 
 
 class DataSourceRegistryConfig(FunctionBaseConfig, name="data_source_registry"):
-    """Config-driven data source registry with agent-runtime function references."""
-
     sources: list[DataSourceEntry] = Field(
         default_factory=list,
         description="List of data source definitions",
@@ -97,14 +59,6 @@ class DataSourceRegistryConfig(FunctionBaseConfig, name="data_source_registry"):
 
 
 def _populate(sources: list[dict], group_names: set[str] | None = None) -> None:
-    """Shared logic for populating the registry and maps.
-
-    Used by both the agent-runtime register function and the test helper.
-
-    Args:
-        sources: List of dicts with keys: id, name, description, tools.
-        group_names: Ref names to treat as function groups (prefix matching).
-    """
     group_names = group_names or set()
     tool_map: dict[str, str] = {}
     group_map: dict[str, str] = {}
@@ -117,6 +71,7 @@ def _populate(sources: list[dict], group_names: set[str] | None = None) -> None:
             description=entry.get("description", ""),
             default_enabled=entry.get("default_enabled", True),
             requires_auth=entry.get("requires_auth", False),
+            always_on=entry.get("always_on", False),
         )
         for ref_name in entry.get("tools", []):
             if ref_name in group_names:
@@ -128,14 +83,43 @@ def _populate(sources: list[dict], group_names: set[str] | None = None) -> None:
     set_group_source_map(group_map)
 
 
+def _declared_by_source() -> dict[str, list[str]]:
+    declared: dict[str, list[str]] = {}
+    for declaration in declared_tools():
+        if declaration.built_by_nat and isinstance(declaration.evidence, Source):
+            _add(declared, declaration.evidence.source, declaration.name)
+        _add_members(declared, declaration)
+    return declared
+
+
+def _add(declared: dict[str, list[str]], source: str, name: str) -> None:
+    named = declared.setdefault(source, [])
+    if name not in named:
+        named.append(name)
+
+
+def _add_members(declared: dict[str, list[str]], declaration: Any) -> None:
+    for member in declaration.members if declaration.built_by_nat else ():
+        if member.evidence is not None:
+            _add(declared, member.evidence.source, member.name)
+
+
+def with_declared_tools(entries: list[dict]) -> list[dict]:
+    declared = _declared_by_source()
+    unknown = sorted(set(declared) - {entry["id"] for entry in entries})
+    if unknown:
+        raise ValueError(f"Tools are declared as evidence of sources the config does not define: {unknown}")
+    listed = sorted(
+        {tool for entry in entries for tool in entry.get("tools", [])}
+        & {tool for tools in declared.values() for tool in tools}
+    )
+    if listed:
+        raise ValueError(f"{listed} declare their source beside their code: drop them from `data_sources` tools")
+    return [{**entry, "tools": [*entry.get("tools", []), *declared.get(entry["id"], [])]} for entry in entries]
+
+
 @register_function(config_type=DataSourceRegistryConfig)
 async def data_source_registry_fn(config: DataSourceRegistryConfig, builder: Any):
-    """Populate the global registry and tool/group maps from YAML config.
-
-    Auto-detects whether each tool ref is a function group (prefix match)
-    or individual function (exact match) by checking the builder.
-    """
-    # builder._function_groups is a dict of registered function groups
     function_groups = set(getattr(builder, "_function_groups", {}))
 
     entries = [
@@ -145,11 +129,12 @@ async def data_source_registry_fn(config: DataSourceRegistryConfig, builder: Any
             "description": entry.description,
             "default_enabled": entry.default_enabled,
             "requires_auth": entry.requires_auth,
+            "always_on": entry.always_on,
             "tools": [str(ref) for ref in entry.tools],
         }
         for entry in config.sources
     ]
-    _populate(entries, group_names=function_groups)
+    _populate(with_declared_tools(entries), group_names=function_groups)
 
     logger.info(
         "Loaded %d data source(s): %d tool(s), %d group(s)",
@@ -158,23 +143,15 @@ async def data_source_registry_fn(config: DataSourceRegistryConfig, builder: Any
         len(_group_source_map),
     )
 
-    # The agent runtime requires yielding a FunctionInfo; this is a config-only function
     async def _noop(query: str) -> str:
-        """Data source registry (config-only, not a tool)."""
         return "This is a config-only function."
 
     yield FunctionInfo.from_fn(_noop, description="Data source registry (config-only)")
 
 
-# ── Lookup helpers ──
 def get_all_tool_refs() -> list[str]:
-    """Return all tool refs (individual names + group names) from the registry.
-
-    Used by agents that inherit tools automatically when their ``tools``
-    config list is empty.
-    """
     refs: set[str] = set()
-    refs.update(_tool_source_map.keys())
+    refs.update(qualified_tool_name(name) for name in _tool_source_map)
     refs.update(_group_source_map.keys())
     return sorted(refs)
 
@@ -188,17 +165,10 @@ def get_source(source_id: str) -> DataSourceMeta | None:
 
 
 def get_source_id_for_tool(tool_name: str) -> str | None:
-    """Look up source ID for a tool.
-
-    Tries exact match first (individual functions), then prefix match
-    against any registered ref (group or exact) using the agent runtime's function
-    group separators (``__`` and legacy ``.``). Prefix candidates are
-    matched longest-first for deterministic results with overlapping
-    refs.
-    """
     source_id = _tool_source_map.get(tool_name)
     if source_id is not None:
         return source_id
+    tool_name = qualified_tool_name(tool_name)
 
     for ref_name, source_id in _sorted_prefix_refs:
         if any(tool_name.startswith(ref_name + sep) for sep in _GROUP_SEPARATORS):
@@ -208,11 +178,6 @@ def get_source_id_for_tool(tool_name: str) -> str | None:
 
 
 def _rebuild_prefix_index() -> None:
-    """Rebuild the combined prefix-match index from the tool/group maps.
-
-    Group refs win over exact refs with the same name (they were explicitly
-    declared as groups); otherwise longer refs win over shorter ones.
-    """
     global _sorted_prefix_refs
     combined: dict[str, str] = dict(_tool_source_map)
     combined.update(_group_source_map)  # group refs take precedence on tie
@@ -220,33 +185,22 @@ def _rebuild_prefix_index() -> None:
 
 
 def set_tool_source_map(mapping: dict[str, str]) -> None:
-    """Set the exact tool→source mapping."""
     global _tool_source_map
     _tool_source_map = mapping
     _rebuild_prefix_index()
 
 
 def set_group_source_map(mapping: dict[str, str]) -> None:
-    """Set the group prefix→source mapping."""
     global _group_source_map
     _group_source_map = mapping
     _rebuild_prefix_index()
 
 
-# ── Test helpers ──
 def populate_from_config(sources: list[dict], group_names: set[str] | None = None) -> None:
-    """Populate registry and maps directly (for testing without agent-runtime startup).
-
-    Args:
-        sources: List of dicts with keys: id, name, description, tools (list of str).
-        group_names: Set of tool ref names that should be treated as function groups
-                     (prefix matching). If None, all refs are treated as exact matches.
-    """
     _populate(sources, group_names=group_names)
 
 
 def reset_registry() -> None:
-    """Reset for testing."""
     _registry.clear()
     global _tool_source_map, _group_source_map, _sorted_prefix_refs
     _tool_source_map = {}

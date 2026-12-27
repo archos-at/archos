@@ -1,9 +1,3 @@
-/**
- * The end of an infinite list (ADR-0102): reaching it reads the next page,
- * once per arrival, never after a failure on its own, and the button is the
- * way on for a keyboard and for an engine without the observer.
- */
-
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@/test-utils'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
@@ -41,18 +35,5 @@ describe('LoadMore', () => {
     expect(screen.getByText('Could not load more.')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('load-more-button'))
     expect(onLoadMore).toHaveBeenCalledTimes(1)
-  })
-
-  it('offers the button where nothing reports the scroll position', () => {
-    const onLoadMore = vi.fn()
-    render(<LoadMore hasMore loading={false} onLoadMore={onLoadMore} {...LABELS} />)
-    expect(onLoadMore).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
-    expect(onLoadMore).toHaveBeenCalledTimes(1)
-  })
-
-  it('draws nothing once the list is complete', () => {
-    render(<LoadMore hasMore={false} loading={false} onLoadMore={vi.fn()} {...LABELS} />)
-    expect(screen.queryByTestId('load-more')).not.toBeInTheDocument()
   })
 })

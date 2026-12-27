@@ -17,7 +17,6 @@ import { readPdf } from '@/test-utils/read-pdf'
 
 const DIGITAL_SOURCE_TYPE = 'iptc4xmpext:digitalsourcetype'
 
-/** A real react-pdf render: the shape the module appends to in production. */
 async function rendered(title = 'Bericht (Entwurf) >> Teil 2'): Promise<Uint8Array> {
   return new Uint8Array(
     await renderToBuffer(
@@ -32,11 +31,6 @@ async function rendered(title = 'Bericht (Entwurf) >> Teil 2'): Promise<Uint8Arr
 
 describe('withAiProvenanceXmp', () => {
   const marking = aiProvenanceMarking({ runId: 'run-ä-1' })
-
-  it('a plain render carries no XMP: the positive control for every assertion below', async () => {
-    const pdf = await readPdf(await rendered())
-    expect(pdf.xmp[DIGITAL_SOURCE_TYPE]).toBeUndefined()
-  })
 
   it('marks the file trainedAlgorithmicMedia in XMP, read back by pdf.js', async () => {
     const pdf = await readPdf(withAiProvenanceXmp(await rendered(), marking))

@@ -1,10 +1,3 @@
-"""Tests for at-rest encryption of DB-claimed job payloads (security).
-
-The queue row persists the run_agent_job payload (which carries the user auth
-token) durably in Postgres, so with a KEK set it must be AES-256-GCM encrypted
-and round-trip exactly; without a KEK it falls back to plaintext (dev).
-"""
-
 from __future__ import annotations
 
 import base64
@@ -17,11 +10,10 @@ from agent_host.jobs import payload_crypto
 _PAYLOAD = {"auth_token": "secret-bearer", "input_text": "hi", "usage_context": {"organization_id": "org"}}
 
 
-def test_plaintext_roundtrip_without_kek(monkeypatch):
+def test_nothing_is_written_without_a_key(monkeypatch):
     monkeypatch.delenv("JOB_PAYLOAD_KEK", raising=False)
-    stored = payload_crypto.serialize(_PAYLOAD)
-    assert stored.startswith("json:")  # not encrypted
-    assert payload_crypto.deserialize(stored) == _PAYLOAD
+    with pytest.raises(payload_crypto.PayloadKeyError):
+        payload_crypto.serialize(_PAYLOAD)
 
 
 def test_encrypted_roundtrip_with_kek(monkeypatch):
@@ -46,24 +38,7 @@ def test_invalid_kek_length_rejected(monkeypatch):
         payload_crypto.serialize(_PAYLOAD)
 
 
-def test_legacy_raw_json_still_readable(monkeypatch):
-    monkeypatch.delenv("JOB_PAYLOAD_KEK", raising=False)
-    # A row written before the wrapper existed is bare JSON.
-    assert payload_crypto.deserialize('{"input_text": "x"}') == {"input_text": "x"}
-
-
-def test_wrapped_plaintext_rejected_with_kek(monkeypatch):
-    # A dev-format (json:) row under a KEK deployment: pre-KEK legacy or a
-    # DB-write attacker's forgery — either way it must never execute.
-    monkeypatch.delenv("JOB_PAYLOAD_KEK", raising=False)
-    stored = payload_crypto.serialize(_PAYLOAD)
-    assert stored.startswith("json:")
-    monkeypatch.setenv("JOB_PAYLOAD_KEK", base64.b64encode(os.urandom(32)).decode())
+@pytest.mark.parametrize("stored", ['{"input_text": "x"}', "json:eyJpbnB1dF90ZXh0IjogIngifQ=="])
+def test_a_payload_that_is_not_encrypted_is_refused(stored):
     with pytest.raises(payload_crypto.PayloadKeyError):
         payload_crypto.deserialize(stored)
-
-
-def test_legacy_raw_json_rejected_with_kek(monkeypatch):
-    monkeypatch.setenv("JOB_PAYLOAD_KEK", base64.b64encode(os.urandom(32)).decode())
-    with pytest.raises(payload_crypto.PayloadKeyError):
-        payload_crypto.deserialize('{"input_text": "x"}')

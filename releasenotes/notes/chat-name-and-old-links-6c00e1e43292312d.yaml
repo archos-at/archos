@@ -1,0 +1,10 @@
+---
+# area: answers
+# date: 2026-12-22
+fixes:
+  - >
+    A name you give a chat before its first answer is finished now stays,
+    also when you rename it in another window.
+  - >
+    A link to an older chat opens it again in projects with more than 200
+    chats.

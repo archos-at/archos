@@ -1,0 +1,19 @@
+---
+# area: bim
+# date: 2026-12-24
+improvements:
+  - >
+    The Archicad palette now leads from the open model to "What goes into the project": the model in your profile,
+    with the computer, the switch that stops the copying and a way to all its versions. The connect dialog names
+    that place.
+  - >
+    The office's list of copied models shows a model that reaches several projects once, with each project under it.
+    It says that a model is linked to a project, not that it belongs to it.
+fixes:
+  - >
+    A version Archicad sends now appears in the project's upload history as the upload of the person whose Archicad
+    sent it, so the history no longer says "No uploads yet" beside that version.
+  - >
+    A model whose reading never started no longer shows "Being read" for ever: after a while it says the reading
+    could not be started and offers to read it again, and a folder no longer says a document is unread while it is
+    being read.

@@ -1,23 +1,13 @@
-/**
- * Opt-in integration test: what a legal hold covers, and that the database
- * refuses to delete a covered row (migration 0093), against a REAL Postgres
- * with every migration applied, as the restricted runtime role.
- *
- * The unit suites double `isCoveredByActiveHold` and prove the delete paths
- * ask before they erase. Only this can prove the answer: the predicate is a
- * plpgsql function (`legal_hold_blocks`) that joins documents,
- * conversations and holds, and it runs under row-level security.
- *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/compliance/legal-hold.integration.spec.ts
- *
- * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
- */
-
+// @vitest-environment node
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AuthorizedSession } from '@/lib/auth/types'
+import type { DeletionEntityType } from '@/lib/db/schema/deletion-queue'
 
-vi.mock('server-only', () => ({}))
+
+vi.mock('@/lib/authz/project-membership', () => ({
+  resolveSubjectMembership: async (_organizationId: string, userId: string) => (userId === MEMBER ? { userId } : null),
+}))
 
 const url = process.env.TEST_DATABASE_URL
 
@@ -26,6 +16,8 @@ const ORG = `org_hold_${STAMP}`
 const OTHER_ORG = `org_hold_other_${STAMP}`
 const USER = `user_hold_${STAMP}`
 const COLLEAGUE = `user_hold_colleague_${STAMP}`
+const MEMBER = `user_hold_member_${STAMP}`
+const FOLDER = '0a0a0a0a-0000-4000-8000-0000000000f1'
 
 const PROJECT = '0a0a0a0a-0000-4000-8000-000000000001'
 const OTHER_PROJECT = '0a0a0a0a-0000-4000-8000-000000000002'
@@ -62,7 +54,7 @@ describe.skipIf(!url)('legal holds against live Postgres (migration 0093)', () =
   }
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     withPlatformAccess = context.withPlatformAccess
@@ -83,14 +75,17 @@ describe.skipIf(!url)('legal holds against live Postgres (migration 0093)', () =
           (${OTHER_PROJECT}, ${ORG}, 'Free', ${USER}, ${'proj_' + OTHER_PROJECT})
       `)
       await db.execute(sql`
-        insert into conversations (id, organization_id, created_by, project_id)
-        values (${CHAT}, ${ORG}, ${USER}, ${PROJECT})
+        insert into conversations (id, organization_id, created_by, project_id, visibility)
+        values (${CHAT}, ${ORG}, ${USER}, ${PROJECT}, 'private')
       `)
       await db.execute(sql`
-        insert into documents (id, organization_id, project_id, scope, conversation_id, filename, storage_key, collection_name, created_by) values
-          (${PROJECT_DOC}, ${ORG}, ${PROJECT}, 'project', null, 'plan.pdf', 'k/plan.pdf', ${'proj_' + PROJECT}, ${USER}),
-          (${OTHER_DOC}, ${ORG}, ${OTHER_PROJECT}, 'project', null, 'frei.pdf', 'k/frei.pdf', ${'proj_' + OTHER_PROJECT}, ${COLLEAGUE}),
-          (${SESSION_DOC}, ${ORG}, null, 'session', ${CHAT}, 'anhang.pdf', 'k/anhang.pdf', ${CHAT}, ${COLLEAGUE})
+        insert into project_folders (id, organization_id, project_id, name, path) values (${FOLDER}, ${ORG}, ${PROJECT}, 'Akt', 'Akt')
+      `)
+      await db.execute(sql`
+        insert into documents (id, organization_id, project_id, scope, conversation_id, filename, file_id, collection_name, created_by) values
+          (${PROJECT_DOC}, ${ORG}, ${PROJECT}, 'project', null, 'plan.pdf', gen_random_uuid(), ${'proj_' + PROJECT}, ${USER}),
+          (${OTHER_DOC}, ${ORG}, ${OTHER_PROJECT}, 'project', null, 'frei.pdf', gen_random_uuid(), ${'proj_' + OTHER_PROJECT}, ${COLLEAGUE}),
+          (${SESSION_DOC}, ${ORG}, null, 'session', ${CHAT}, 'anhang.pdf', gen_random_uuid(), ${CHAT}, ${COLLEAGUE})
       `)
     })
   })
@@ -163,9 +158,54 @@ describe.skipIf(!url)('legal holds against live Postgres (migration 0093)', () =
 
     expect(await covered('document', OTHER_DOC)).toBe(true)
     expect(await covered('document', SESSION_DOC)).toBe(true)
-    // The chat is USER's, but erasing it erases COLLEAGUE's attachment.
     expect(await covered('conversation', CHAT)).toBe(true)
     expect(await covered('document', PROJECT_DOC)).toBe(false)
+  })
+
+  describe('placing one', () => {
+    const place = async (entityType: DeletionEntityType, entityId: string, organizationId = ORG) => {
+      const { createHold } = await import('./service')
+      const officer = { organizationId, userId: MEMBER, email: null } as unknown as AuthorizedSession
+      return withTenant({ organizationId, userId: MEMBER }, () =>
+        createHold(officer, { entityType, entityId, reason: 'dispute' }, new Request('https://app.example/api/holds')),
+      )
+    }
+
+    it('takes what the organization has, also a private chat of somebody else and a person who has left', async () => {
+      for (const [type, id] of [
+        ['project', PROJECT],
+        ['document', PROJECT_DOC],
+        ['folder', FOLDER],
+        ['conversation', CHAT],
+        ['user', MEMBER],
+        ['user', COLLEAGUE],
+        ['organization', ORG],
+      ] as const) {
+        expect((await place(type, id)).entityId, type).toBe(id)
+      }
+    })
+
+    it('holds a document whose id was typed in capitals', async () => {
+      await place('document', PROJECT_DOC.toUpperCase())
+      expect(await covered('document', PROJECT_DOC)).toBe(true)
+    })
+
+    it('refuses an id that names nothing of this kind in this organization', async () => {
+      for (const [type, id] of [
+        ['project', PROJECT_DOC],
+        ['document', 'plan.pdf'],
+        ['document', PROJECT],
+        ['folder', PROJECT],
+        ['conversation', 's_nobody'],
+        ['user', 'user_nobody'],
+        ['organization', OTHER_ORG],
+      ] as const) {
+        await expect(place(type, id), `${type} ${id}`).rejects.toMatchObject({ status: 400 })
+      }
+      await expect(place('project', PROJECT, OTHER_ORG)).rejects.toMatchObject({ status: 400 })
+      const [left] = await inOrg(() => db.execute(sql`select count(*)::int as n from legal_holds where organization_id = ${ORG}`))
+      expect(Number(left?.n)).toBe(0)
+    })
   })
 
   it('an organization hold covers everything in it; a released one covers nothing', async () => {
@@ -176,6 +216,30 @@ describe.skipIf(!url)('legal holds against live Postgres (migration 0093)', () =
     await inOrg(() => db.execute(sql`update legal_holds set released_at = now() where organization_id = ${ORG}`))
     expect(await covered('document', OTHER_DOC)).toBe(false)
     expect(await covered('conversation', CHAT)).toBe(false)
+  })
+
+  it('covers a private chat in a project for whoever asks, a colleague who cannot read it too (0322)', async () => {
+    const asColleague = <T>(fn: () => PromiseLike<T>) => withTenant({ organizationId: ORG, userId: COLLEAGUE }, fn)
+    expect([...(await asColleague(() => db.execute(sql`select id from conversations where id = ${CHAT}`)))]).toEqual([])
+
+    await hold('project', PROJECT)
+    expect(await asColleague(() => isCoveredByActiveHold(ORG, 'conversation', CHAT))).toBe(true)
+
+    await withPlatformAccess('test: clear holds', () => db.execute(sql`delete from legal_holds where organization_id = ${ORG}`))
+    await hold('user', USER)
+    expect(await asColleague(() => isCoveredByActiveHold(ORG, 'project', PROJECT))).toBe(true)
+    expect(await asColleague(() => isCoveredByActiveHold(ORG, 'conversation', CHAT))).toBe(true)
+  })
+
+  it('refuses a tenant that asks about another organization’s holds', async () => {
+    await hold('organization', ORG)
+    const refusal = await withTenant({ organizationId: OTHER_ORG, userId: USER }, () =>
+      db.execute(sql`select legal_hold_blocks('organization', ${ORG}, ${ORG}) as held`),
+    ).then(
+      () => null,
+      (error: unknown) => rootCause(error),
+    )
+    expect(refusal?.message).toMatch(/a legal hold of .* is asked from/)
   })
 
   it("never lets another organization's hold cover this one's rows", async () => {
@@ -211,9 +275,6 @@ describe.skipIf(!url)('legal holds against live Postgres (migration 0093)', () =
   it("refuses a cascade that would take a held attachment with its chat's project", async () => {
     await hold('document', SESSION_DOC)
 
-    // The purger's last step, as the platform role: the project row cascades
-    // into the chat and from there into the attachment, and the attachment's
-    // trigger stops the whole statement.
     const refusal = await withPlatformAccess('test: purge a project', () =>
       db.execute(sql`delete from projects where id = ${PROJECT}`),
     ).then(

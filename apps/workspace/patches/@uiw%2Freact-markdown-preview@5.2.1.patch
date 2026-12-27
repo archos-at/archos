@@ -1,0 +1,12 @@
+diff --git a/package.json b/package.json
+index b2625ad44736b87ee2808330f0bad079fd732cde..059a2d80a1ae48217cc8d748ceddd1c8de272661 100644
+--- a/package.json
++++ b/package.json
+@@ -1,6 +1,7 @@
+ {
+   "name": "@uiw/react-markdown-preview",
+   "version": "5.2.1",
++  "type": "module",
+   "description": "React component preview markdown text in web browser. The minimal amount of CSS to replicate the GitHub Markdown style.",
+   "homepage": "https://uiwjs.github.io/react-markdown-preview",
+   "funding": "https://jaywcjlove.github.io/#/sponsor",

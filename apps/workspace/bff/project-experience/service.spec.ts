@@ -3,14 +3,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// The authorization decision is the boundary under test: the spec asserts it is
-// asked for `project:memory:write` (or the `project:edit` umbrella), and that a refusal stops the extraction.
 vi.mock('@/lib/authz/projects', () => ({
   requireProjectAccess: vi.fn().mockResolvedValue(undefined),
 }))
 
-// The office's „Sensible Daten" policy (ADR-0086): here it masks one name, so a
-// spec sees that the quote stored in the profile went through it.
 vi.mock('@/lib/upload-screening/service', () => ({
   maskChatText: vi.fn(async (_org: string, text: string) => ({ text: text.replaceAll('Maria Huber', '[Name]') })),
 }))
@@ -19,8 +15,6 @@ vi.mock('@/lib/backend-proxy', () => ({
   getBackendUrl: vi.fn().mockReturnValue('http://backend:8000'),
 }))
 
-// The project and profile repository: the reads the service makes and the one
-// profile write `persistProfile` makes. The patch engine itself runs for real.
 vi.mock('@/lib/projects/repository', () => ({
   findProjectInOrg: vi.fn(),
   findProjectProfileInOrg: vi.fn(),
@@ -28,11 +22,12 @@ vi.mock('@/lib/projects/repository', () => ({
   updateProjectProfileIfVersion: vi.fn(),
 }))
 
-// Project memory: the service's own reads and writes, at the service boundary.
 vi.mock('@/lib/projects/memory-service', () => ({
   listProjectMemory: vi.fn().mockResolvedValue([]),
   createProjectMemoryItemForProject: vi.fn().mockResolvedValue({ id: 'item-1' }),
 }))
+
+vi.mock('@/lib/project-decisions/shared-log', () => ({ sharedDecisions: vi.fn().mockResolvedValue([]) }))
 
 vi.mock('@/lib/cache', () => ({
   getCached: vi.fn(),
@@ -43,12 +38,13 @@ vi.mock('@/lib/document-roles/repository', () => ({
   deleteBindingsOutsideBuildings: vi.fn().mockResolvedValue(0),
 }))
 
-// Which files every member may open and a model may read is the SQL's subject
-// (readable-files.integration.spec.ts); here, the names it answered.
 vi.mock('./readable-files', () => ({
   extractableFileNames: vi.fn(),
 }))
 
+import { FINGERPRINT_KEYS } from '@/lib/cross-project/fingerprint'
+import { intakeFact } from '@/lib/project-intake/fact-keys'
+import { sharedDecisions } from '@/lib/project-decisions/shared-log'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { projectClosedError } from '@/lib/projects/project-status'
 import { createProjectMemoryItemForProject, listProjectMemory } from '@/lib/projects/memory-service'
@@ -67,7 +63,6 @@ const session = { userId: 'user-1', organizationId: 'org-1' } as never
 
 const emptyProfile = { facts: {}, goals: {}, unknowns: [], assumptions: {} }
 
-/** A profile with one confirmed fact per key, as the intake wizard leaves it. */
 const confirmed = (...keys: string[]) => ({
   facts: Object.fromEntries(
     keys.map((key) => [key, { value: 'x', confidence: 'confirmed', source: 'onboarding', updatedAt: '2026-01-01T00:00:00.000Z' }])
@@ -79,7 +74,6 @@ const confirmed = (...keys: string[]) => ({
 
 const evidence = (quote: string, page = '2') => ({ fileName: 'Baubeschreibung.pdf', page, quote })
 
-/** The files every member may open, as `extractableFileNames` answers for the project. */
 const OPEN_FILES = ['Baubeschreibung.pdf', 'Bescheid.pdf']
 
 function backendAnswer(overrides: Partial<ExperienceResponse> = {}): ExperienceResponse {
@@ -101,13 +95,11 @@ function answerWith(body: unknown, status = 200) {
   )
 }
 
-/** The request body the BFF sent, checked against the wire schema. */
 function sentRequest() {
   const init = mockFetch.mock.calls[0]?.[1]
   return experienceRequestSchema.parse(JSON.parse(String(init?.body)))
 }
 
-/** The assumptions the profile write carried. */
 function writtenAssumptions(): Record<string, unknown> {
   const values = vi.mocked(updateProjectProfileIfVersion).mock.calls[0]?.[3]
   return { ...values?.profile.assumptions }
@@ -131,7 +123,6 @@ function givenProfile(profile: unknown) {
 describe('extractProjectExperience', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    // The extractor is service-token guarded; without a token nothing is sent.
     vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
     vi.stubGlobal('fetch', mockFetch)
     mockFetch.mockReset()
@@ -165,14 +156,13 @@ describe('extractProjectExperience', () => {
           { key: 'federal_state', value: 'lower_austria', evidence: [evidence('Niederösterreich')] },
           { key: 'building_class', value: '4', evidence: [evidence('Gebäudeklasse 4', '3')] },
           { key: 'construction_method', value: ['timber', 'reinforced_concrete'], evidence: [evidence('Holz-Stahlbeton')] },
-          { key: 'oib_edition', value: '2019', evidence: [evidence('OIB-RL 2019')] },
         ],
       })
     )
 
     const result = await extractProjectExperience(session, PROJECT_ID)
 
-    expect(result).toEqual({ suggested: 4, drafted: 0, documentsRead: ['Baubeschreibung.pdf'], error: null })
+    expect(result).toEqual({ suggested: 3, drafted: 0, documentsRead: ['Baubeschreibung.pdf'], error: null })
     expect(writtenAssumptions()).toEqual({
       federal_state: {
         value: 'lower_austria',
@@ -182,7 +172,7 @@ describe('extractProjectExperience', () => {
         updatedAt: expect.any(String),
         evidence: [expect.objectContaining({ kind: 'document' })],
       },
-      building_class: {
+      'building_class@bldg1': {
         value: 4,
         status: 'unconfirmed',
         reason: 'Baubeschreibung.pdf, S. 3: „Gebäudeklasse 4"',
@@ -190,7 +180,7 @@ describe('extractProjectExperience', () => {
         updatedAt: expect.any(String),
         evidence: [expect.objectContaining({ kind: 'document' })],
       },
-      construction_method: {
+      'construction_method@bldg1': {
         value: ['timber', 'reinforced_concrete'],
         status: 'unconfirmed',
         reason: 'Baubeschreibung.pdf, S. 2: „Holz-Stahlbeton"',
@@ -198,15 +188,45 @@ describe('extractProjectExperience', () => {
         updatedAt: expect.any(String),
         evidence: [expect.objectContaining({ kind: 'document' })],
       },
-      oib_edition: {
-        value: '2019',
-        status: 'unconfirmed',
-        reason: 'Baubeschreibung.pdf, S. 2: „OIB-RL 2019"',
-        source: 'agent_suggested',
-        updatedAt: expect.any(String),
-        evidence: [expect.objectContaining({ kind: 'document' })],
-      },
     })
+  })
+
+  it('asks only for facts the intake defines, each under the name the intake gives it', async () => {
+    answerWith(backendAnswer())
+
+    await extractProjectExperience(session, PROJECT_ID)
+
+    expect(Object.keys(sentRequest().vocabulary).sort()).toEqual([...FINGERPRINT_KEYS].sort())
+    for (const key of Object.keys(sentRequest().vocabulary)) expect(() => intakeFact(key)).not.toThrow()
+  })
+
+  it('places a fact of a building on the one building, and on none when the project has several', async () => {
+    const named = (id: string) => [`building_name@${id}`, { value: id, confidence: 'confirmed', source: 'user_confirmed', updatedAt: '' }]
+    givenProfile({ ...emptyProfile, facts: Object.fromEntries([named('bldg1'), named('bldg2')]) })
+    answerWith(
+      backendAnswer({
+        fingerprint: [
+          { key: 'work_type', value: ['new_build'], evidence: [evidence('Neubau')] },
+          { key: 'uses', value: ['residential'], evidence: [evidence('Wohnhaus')] },
+        ],
+      })
+    )
+
+    const result = await extractProjectExperience(session, PROJECT_ID)
+
+    expect(result.suggested).toBe(1)
+    expect(Object.keys(writtenAssumptions())).toEqual(['work_type'])
+  })
+
+  it('leaves a suggestion the intake already holds for that building as it is', async () => {
+    const derived = { value: 3, status: 'unconfirmed', reason: 'abgeleitet', source: 'agent_suggested', updatedAt: '' }
+    givenProfile({ ...emptyProfile, assumptions: { 'building_class@bldg1': derived } })
+    answerWith(backendAnswer({ fingerprint: [{ key: 'building_class', value: '4', evidence: [evidence('GK 4')] }] }))
+
+    const result = await extractProjectExperience(session, PROJECT_ID)
+
+    expect(result.suggested).toBe(0)
+    expect(updateProjectProfileIfVersion).not.toHaveBeenCalled()
   })
 
   it('stores the structured evidence beside the reason, one entry per quote, the page as a number', async () => {
@@ -224,7 +244,7 @@ describe('extractProjectExperience', () => {
 
     await extractProjectExperience(session, PROJECT_ID)
 
-    expect(writtenAssumptions().building_class).toMatchObject({
+    expect(writtenAssumptions()['building_class@bldg1']).toMatchObject({
       reason: 'Baubeschreibung.pdf, S. 3: „Gebäudeklasse 4"',
       evidence: [
         { kind: 'document', fileName: 'Baubeschreibung.pdf', page: 3, quote: 'Gebäudeklasse 4' },
@@ -242,7 +262,7 @@ describe('extractProjectExperience', () => {
 
     await extractProjectExperience(session, PROJECT_ID)
 
-    expect(writtenAssumptions().building_class).toMatchObject({
+    expect(writtenAssumptions()['building_class@bldg1']).toMatchObject({
       evidence: [{ quote: 'Bauwerberin [Name], GK 4' }],
     })
   })
@@ -257,12 +277,12 @@ describe('extractProjectExperience', () => {
     await extractProjectExperience(session, PROJECT_ID)
 
     expect(writtenAssumptions()).toMatchObject({
-      building_class: { reason: 'Baubeschreibung.pdf, S. 2: „Bauwerberin [Name], GK 4"' },
+      'building_class@bldg1': { reason: 'Baubeschreibung.pdf, S. 2: „Bauwerberin [Name], GK 4"' },
     })
   })
 
   it('asks for a key whose fact holds no value, and suggests it', async () => {
-    givenProfile({ ...emptyProfile, facts: { construction_method: { value: null, confidence: 'confirmed', source: 'onboarding', updatedAt: '' } } })
+    givenProfile({ ...emptyProfile, facts: { 'construction_method@bldg1': { value: null, confidence: 'confirmed', source: 'onboarding', updatedAt: '' } } })
     answerWith(backendAnswer({ fingerprint: [{ key: 'construction_method', value: ['timber'], evidence: [evidence('Holzbau')] }] }))
 
     const result = await extractProjectExperience(session, PROJECT_ID)
@@ -287,7 +307,7 @@ describe('extractProjectExperience', () => {
 
     expect(sentRequest().knownFacts.sort()).toEqual(['construction_method', 'federal_state'])
     expect(result.suggested).toBe(1)
-    expect(Object.keys(writtenAssumptions())).toEqual(['building_class'])
+    expect(Object.keys(writtenAssumptions())).toEqual(['building_class@bldg1'])
   })
 
   it('drops a value outside the vocabulary or without evidence, and keeps the rest of the patch', async () => {
@@ -314,19 +334,16 @@ describe('extractProjectExperience', () => {
           {
             kind: 'decision',
             content: 'Fluchttreppe außen in Stahl statt eines zweiten Stiegenhauses.',
-            outcome: 'accepted',
             evidence: [{ fileName: 'Bescheid.pdf', page: '3', quote: 'Außenstiege' }],
           },
           {
             kind: 'constraint',
             content: 'Brandsperre je Geschoß aus 1 mm Stahlblech.',
-            outcome: 'condition',
             evidence: [{ fileName: 'Bescheid.pdf', page: '', quote: 'Brandsperre' }],
           },
           {
             kind: 'decision',
             content: 'Ohne Beleg, daher nicht gespeichert.',
-            outcome: 'unknown',
             evidence: [],
           },
         ],
@@ -353,17 +370,18 @@ describe('extractProjectExperience', () => {
     }))
   })
 
-  it('sends the active decisions cut to 300 characters, and only decisions and constraints', async () => {
+  it('sends the decision log and the noted decisions and constraints, cut to 300 characters', async () => {
     vi.mocked(listProjectMemory).mockResolvedValue([
       makeMemoryItem({ kind: 'decision', content: 'd'.repeat(400) }),
       makeMemoryItem({ kind: 'derived_fact', content: 'Keine Entscheidung' }),
     ])
+    vi.mocked(sharedDecisions).mockResolvedValueOnce([{ statement: 'Fassade in Lärche', appliesTo: null }] as never)
     answerWith(backendAnswer())
 
     await extractProjectExperience(session, PROJECT_ID)
 
     const request = sentRequest()
-    expect(request.knownDecisions).toEqual(['d'.repeat(300)])
+    expect(request.knownDecisions).toEqual(['Fassade in Lärche', 'd'.repeat(300)])
     expect(request.collection).toBe('proj_col')
     expect(request.organizationId).toBe('org-1')
     expect(mockFetch.mock.calls[0]?.[0]).toBe('http://backend:8000/v1/internal/project-experience')
@@ -429,13 +447,11 @@ describe('extractProjectExperience', () => {
             {
               kind: 'decision',
               content: 'Honorar der Statikerin pauschal vereinbart.',
-              outcome: 'accepted',
               evidence: [{ ...restricted, quote: 'pauschal' }],
             },
             {
               kind: 'constraint',
               content: 'Brandsperre je Geschoß aus 1 mm Stahlblech.',
-              outcome: 'condition',
               evidence: [{ ...restricted, quote: 'Brandsperre' }, { fileName: 'Bescheid.pdf', page: '3', quote: 'Brandsperre' }],
             },
           ],

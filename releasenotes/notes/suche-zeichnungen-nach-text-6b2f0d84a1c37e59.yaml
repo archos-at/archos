@@ -1,0 +1,8 @@
+---
+# area: search
+# date: 2026-12-17
+fixes:
+  - >
+    In the search results, drawing passages such as cover images now come after
+    text and table passages that score about as well. A question about a drawing
+    still finds it first, and no passage is left out.

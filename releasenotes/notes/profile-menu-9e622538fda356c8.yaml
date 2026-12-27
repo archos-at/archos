@@ -1,0 +1,12 @@
+---
+# area: general
+# date: 2026-12-25
+improvements:
+  - >
+    The menu behind your name is tidier: design and language change right
+    there with one press, the menu stays open while you compare, and the page
+    you are on is marked.
+fixes:
+  - >
+    Menus and selection lists no longer draw a thick frame around the row your
+    mouse points at. The frame now shows only when you use the keyboard.

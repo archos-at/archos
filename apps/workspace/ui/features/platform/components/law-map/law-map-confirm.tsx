@@ -1,15 +1,5 @@
 'use client'
 
-/**
- * The yes or no under an opened row: one review verdict on every claim the
- * unit holds, sent through the existing review route (`POST …/review`) in
- * calls of at most 500. Four eyes is the server's: an author of any revision
- * in the request has their verdicts refused unless the deployment runs one
- * operator alone, and that refusal reads "waits for a second person". A page
- * or text nobody fetched is shown here, and only its records carry the
- * reviewer's source check.
- */
-
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -20,24 +10,16 @@ import { useTranslations } from '@/i18n'
 import { lawMapCopy } from '@/i18n/namespaces/law-map'
 import { verdictCalls, type ReviewUnit } from '@/lib/base-knowledge/platform/law-map-review'
 import type { CaptureView } from '@/lib/base-knowledge/platform/wire'
+import { refusal } from '../change-request-release'
 
 const BASE = '/api/platform/knowledge/change-requests'
 
-async function refusal(response: Response): Promise<string> {
-  const body = (await response.json().catch(() => null)) as { error?: string } | null
-  return body?.error ?? String(response.status)
-}
-
 export interface ConfirmContext {
   requestId: string
-  /** Verdicts are taken here while the request is submitted. */
   open: boolean
   canReview: boolean
-  /** The viewer wrote a revision anywhere in the request: the server refuses their verdicts unless one operator runs alone. */
   authored: boolean
-  /** The request's captures by id: whether a cited page was fetched, for the entries a confirmation covers. */
   captures: ReadonlyMap<string, CaptureView>
-  /** Read the request again; `advance` also opens what comes next. */
   onDone: (advance: boolean) => void
 }
 
@@ -71,14 +53,13 @@ export function ConfirmBar({ unit, context, yes }: { unit: ReviewUnit; context: 
     try {
       const calls = verdictCalls(unit, decision, { note, sourceChecked: checked })
       for (const call of calls) {
-        const response = await fetch(`${BASE}/${context.requestId}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(call) })
-        if (response.status === 409 && context.authored && saved === 0) {
+        const response = await fetch(`${BASE}/${context.requestId}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(call) }).catch(() => null)
+        if (response?.status === 409 && context.authored && saved === 0) {
           setWaits(true)
           return
         }
-        if (!response.ok) {
-          toast.error(t(saved > 0 ? 'partlySaved' : 'failed', { reason: await refusal(response) }))
-          // A refusal may mean the request moved on (approved, rejected): read it again either way.
+        if (!response?.ok) {
+          toast.error(response ? t(saved > 0 ? 'partlySaved' : 'failed', { reason: await refusal(response) }) : t('noAnswer'))
           context.onDone(false)
           return
         }
@@ -126,7 +107,7 @@ export function ConfirmBar({ unit, context, yes }: { unit: ReviewUnit; context: 
         <div className="flex flex-col gap-2">
           <Textarea value={wrong} onChange={(event) => setWrong(event.target.value)} placeholder={t('wrongPlaceholder')} aria-label={t('wrongPlaceholder')} rows={2} />
           <div className="flex flex-wrap items-center gap-3">
-            <Button size="sm" variant="outline" disabled={busy || wrong.trim().length === 0} onClick={() => void send('rejected', wrong.trim())}>
+            <Button size="sm" variant="secondary" disabled={busy || wrong.trim().length === 0} onClick={() => void send('rejected', wrong.trim())}>
               {t('sendBack')}
             </Button>
             <Button size="sm" variant="link" disabled={busy} onClick={() => setWrong(null)}>

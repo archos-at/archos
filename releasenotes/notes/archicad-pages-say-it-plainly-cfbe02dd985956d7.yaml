@@ -1,0 +1,16 @@
+---
+# area: bim
+# date: 2026-12-24
+improvements:
+  - >
+    The page that sets up ARCHOS in Archicad now always says that your questions go to providers of artificial
+    intelligence, also outside the EU, even once Archicad is connected.
+  - >
+    Ending a computer's connection now says which change no longer happens, and that whoever works at that computer
+    afterwards connects it with their own account.
+fixes:
+  - >
+    The first screen of a preview installer no longer reads as if your Archicad would stop saving: it says that
+    Archicad keeps saving as before and that the preview shows up in Archicad's demo mode.
+  - >
+    The office's Archicad page no longer calls Enzyme APD, who make Tapir, the developers of Archicad.

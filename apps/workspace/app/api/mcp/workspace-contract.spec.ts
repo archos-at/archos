@@ -1,39 +1,22 @@
 // @vitest-environment node
 // @disk-inputs: tests/fixtures/workspace_mcp_requests.json, tests/fixtures/workspace_mcp_responses.json
-/**
- * The contract between Piloti's Python agent and its own MCP server (ADR-0122).
- *
- * `tests/fixtures/workspace_mcp_requests.json` is written by the Python test
- * `packages/agent/tests/tools/workspace/test_workspace_mcp_contract.py` from the real
- * request builder of `client.py`. Every request in it is replayed here against the
- * REAL `POST` handler of `/api/mcp` (real SDK, real principal, real envelope
- * verification). Only these seams are replaced: the token, a freshly SIGNED
- * envelope, the pinned session lookup, the catalog (the small fake one), and the
- * two things a call would reach into (`callOperation`, `proposeOperation`).
- *
- * What the route really answered is written to `workspace_mcp_responses.json`,
- * which the Python test feeds back through the real response parser. Rewrites the
- * responses fixture when `UPDATE_FIXTURES=1`, otherwise compares.
- */
 
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { webcrypto } from 'node:crypto'
 import { resolve } from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expectGenerated } from '@/test-utils/generated-file'
 
 vi.mock('@/lib/agent-api/catalog', async () => {
-  const { FAKE_OPERATIONS } = await import('@/lib/agent-api/test-operations')
-  return {
-    AGENT_OPERATIONS: FAKE_OPERATIONS,
-    findOperation: (name: string) => FAKE_OPERATIONS.find((op) => op.name === name),
-  }
+  const { FAKE_OPERATIONS, fakeCatalog } = await import('@/lib/agent-api/test-operations')
+  return fakeCatalog(FAKE_OPERATIONS)
 })
 vi.mock('@/lib/agent-api/exposure.config', async (importOriginal) =>
   (await import('@/lib/agent-api/test-operations')).withFakeExposure(
     await importOriginal<typeof import('@/lib/agent-api/exposure.config')>(),
   ),
 )
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: vi.fn() }))
 vi.mock('@/lib/agent-api/telemetry', () => ({
   recordOperationCalled: vi.fn(),
@@ -41,7 +24,6 @@ vi.mock('@/lib/agent-api/telemetry', () => ({
 }))
 vi.mock('@/lib/agent-api/operation-proposals', () => ({ proposeOperation: vi.fn() }))
 vi.mock('@/lib/agent-api/conversation-audience', async (importOriginal) => ({
-  // The real judge and refusals; who reads the conversation and the record are the database's.
   ...(await importOriginal<typeof import('@/lib/agent-api/conversation-audience')>()),
   conversationAudienceOf: vi.fn(),
   ownRestrictingFolders: vi.fn(async () => []),
@@ -55,8 +37,8 @@ vi.mock('@/lib/agent-api/dispatch', async (importOriginal) => ({
 import { conversationAudienceOf, recordWorkspaceHandOut } from '@/lib/agent-api/conversation-audience'
 import { callOperation } from '@/lib/agent-api/dispatch'
 import { proposeOperation } from '@/lib/agent-api/operation-proposals'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
-import { signRequestContextEnvelope } from '@/lib/request-context'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
+import { hmacHex } from '@/lib/turns/turn-headers.js'
 import { POST } from './route'
 
 const SECRET = 'internal-token-for-tests' // pragma: allowlist secret
@@ -86,7 +68,7 @@ const fixture = JSON.parse(readFileSync(REQUESTS, 'utf8')) as RequestsFixture
 
 const session = {
   userId: 'user_1',
-  email: 'a@piloti.test',
+  email: 'a@example.test',
   name: null,
   accessToken: '',
   organizationId: 'org_1',
@@ -96,18 +78,16 @@ const session = {
   featureFlags: null,
 }
 
-/** The envelope the fixture names, with a current `issuedAt`, signed with `secret`. */
 function envelopeSignedWith(secret: string): { header: string; signature: string } {
   const json = JSON.stringify({ ...fixture.envelopePayload, issuedAt: Date.now() })
   return {
     header: Buffer.from(json, 'utf8').toString('base64url'),
-    signature: signRequestContextEnvelope(json, secret),
+    signature: hmacHex(json, secret),
   }
 }
 
 type Tamper = (headers: Record<string, string>) => void
 
-/** The recorded request with the placeholders filled in, as the BFF would receive it. */
 function replay(recorded: RecordedRequest, tamper?: Tamper): Request {
   const { header, signature } = envelopeSignedWith(SECRET)
   const swaps: Record<string, string> = {
@@ -119,7 +99,7 @@ function replay(recorded: RecordedRequest, tamper?: Tamper): Request {
     Object.entries(recorded.headers).map(([name, value]) => [name, swaps[value] ?? value])
   )
   tamper?.(headers)
-  return new Request(`https://app.piloti.test${recorded.path}`, {
+  return new Request(`https://app.example.test${recorded.path}`, {
     method: recorded.method,
     headers,
     body: JSON.stringify(recorded.body),
@@ -132,16 +112,14 @@ const recorded = (name: string): RecordedRequest => {
   return found
 }
 
-/** What the Python client reads: status, content type, and the raw body. */
 async function captured(response: Response): Promise<RecordedResponse> {
   return {
     status: response.status,
-    contentType: response.headers.get('content-type') ?? '',
+    contentType: (response.headers.get('content-type') ?? '').split(';')[0]!,
     body: await response.text(),
   }
 }
 
-/** The JSON-RPC message of a captured answer, JSON or SSE. */
 function messageOf<T>(answer: RecordedResponse): T {
   const data = answer.body.split('\n').find((line) => line.startsWith('data:'))
   return JSON.parse(data ? data.slice('data:'.length) : answer.body) as T
@@ -158,22 +136,21 @@ type ToolResult = {
 const answers: Record<string, RecordedResponse> = {}
 
 beforeAll(() => {
-  // The shared setup file swaps `crypto` for a stub with no randomUUID, which the SDK uses.
   vi.stubGlobal('crypto', webcrypto)
 })
 
-/** Who reads the conversation: the requester alone, or someone else too. */
 const audienceOf = (solo: boolean) => ({
-  row: { exists: true, projectId: null, createdBy: 'user_1', visibility: 'private' as const, grantees: solo ? [] : ['user_2'] },
+  row: { exists: true, projectId: null, createdBy: 'user_1', visibility: 'private' as const, grantees: solo ? [] : ['user_2'], version: solo ? 1 : 2 },
   solo,
-  key: solo ? 'private|user_1' : 'private|user_1|user_2',
+  version: solo ? 1 : 2,
+  workspaceRead: solo ? ('all' as const) : ('document+projectFacts' as const),
 })
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.INTERNAL_API_TOKEN = SECRET
-  process.env.MCP_RESOURCE_URL = 'https://app.piloti.test/api/mcp'
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(session)
+  vi.stubEnv('INTERNAL_API_TOKEN', SECRET)
+  vi.stubEnv('MCP_RESOURCE_URL', 'https://app.example.test/api/mcp')
+  vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(session)
   vi.mocked(callOperation).mockResolvedValue({
     ok: true,
     status: 200,
@@ -262,7 +239,7 @@ describe('what client.py sends, replayed against the real route', () => {
       userId: 'user_1',
       organizationId: 'org_1',
     })
-    expect(vi.mocked(resolvePinnedRequesterSession)).toHaveBeenCalledWith({
+    expect(vi.mocked(resolvePinnedRequesterSessionStrict)).toHaveBeenCalledWith({
       userId: 'user_1',
       email: null,
       organizationId: 'org_1',
@@ -274,7 +251,7 @@ describe('what client.py sends, replayed against the real route', () => {
     expect(vi.mocked(recordWorkspaceHandOut)).toHaveBeenCalledTimes(1)
     const [principal] = vi.mocked(recordWorkspaceHandOut).mock.calls[0]
     expect(principal).toMatchObject({
-      actor: 'piloti',
+      actor: 'agent',
       conversationId: 'conv_1',
       answerMessageId: recorded('call_read').headers['x-answer-message-id'],
     })
@@ -289,7 +266,7 @@ describe('what client.py sends, replayed against the real route', () => {
     answers.refused_shared_conversation = answer
     const result = messageOf<ToolResult>(answer).result
     expect(result.isError).toBe(true)
-    expect(result.content[0].text).toMatch(/^This conversation is shared/)
+    expect(result.content[0].text).toMatch(/^Not allowed: This conversation is shared/)
     expect(vi.mocked(callOperation)).not.toHaveBeenCalled()
     expect(vi.mocked(recordWorkspaceHandOut)).not.toHaveBeenCalled()
   })
@@ -306,7 +283,7 @@ describe('what client.py sends, replayed against the real route', () => {
     answers.unknown_operation = answer
     const result = messageOf<ToolResult>(answer).result
     expect(result.isError).toBe(true)
-    expect(result.content[0].text).toMatch(/^Unknown operation "nope"/)
+    expect(result.content[0].text).toMatch(/^Not found: no operation is called "nope"/)
   })
 })
 
@@ -315,7 +292,6 @@ describe('what the route says to a request the client cannot make valid', () => 
     answers[name] = answer
     expect(answer.status).toBe(status)
     const body = JSON.parse(answer.body) as { error: string }
-    // The client relays `error` as a string: `_http_refusal` reads `payload["error"]`.
     expect(typeof body.error).toBe('string')
     expect(body.error.length).toBeGreaterThan(0)
   }
@@ -330,7 +306,7 @@ describe('what the route says to a request the client cannot make valid', () => 
       )
     )
     expectRefusal('refused_no_envelope', answer, 401)
-    expect(vi.mocked(resolvePinnedRequesterSession)).not.toHaveBeenCalled()
+    expect(vi.mocked(resolvePinnedRequesterSessionStrict)).not.toHaveBeenCalled()
   })
 
   it('refuses an envelope signed with another key', async () => {
@@ -363,11 +339,10 @@ describe('the responses fixture', () => {
   it('is what the route answered', () => {
     const generated = {
       comment:
-        'Written by workspace-contract.spec.ts from the real route; read by test_workspace_mcp_contract.py. Regenerate with UPDATE_FIXTURES=1.',
+        'Written by workspace-contract.spec.ts from the real route; read by test_workspace_mcp_contract.py. Regenerate with `task generate`.',
       responses: Object.fromEntries(Object.entries(answers).sort(([a], [b]) => a.localeCompare(b))),
     }
     const text = JSON.stringify(generated, null, 2) + '\n'
-    if (process.env.UPDATE_FIXTURES === '1') writeFileSync(RESPONSES, text, 'utf8')
-    expect(JSON.parse(readFileSync(RESPONSES, 'utf8'))).toEqual(generated)
+    expectGenerated(RESPONSES, text)
   })
 })

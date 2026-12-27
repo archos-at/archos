@@ -1,21 +1,12 @@
 /**
  * @vitest-environment node
  */
-/**
- * The fingerprint the closing debrief asks for is the one the reference ranking
- * reads, in the shape the intake wizard really stores: a building's answers
- * under its instance (`construction_method@bldg1`), several buildings read as all of them.
- * Each case builds its profile with `buildIntakeProfile`, the producer, so a
- * hand-written profile in a shape production never stores cannot pass here.
- * Whether a fact applies, and whether the wizard can write it, is read off the
- * intake definition.
- */
 
 import { describe, expect, it } from 'vitest'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { buildIntakeProfile } from '@/lib/project-profile/intake-profile'
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
-import { FINGERPRINT_KEYS, factLabel, fingerprintLabels, fingerprintOf, type FingerprintFact } from './fingerprint'
+import { FINGERPRINT_KEYS, fingerprintOf, type FingerprintFact } from './fingerprint'
 
 type Answers = Record<string, ProjectPrimitiveValue>
 
@@ -89,9 +80,9 @@ describe('fingerprintOf', () => {
     expect(facts.construction_method.editable).toBe(true)
   })
 
-  it('reads a class set on the project, as an accepted proposal writes it', () => {
+  it('reads a class set on a building, as an accepted proposal writes it', () => {
     const profile = built({ A2_land: 'vienna', 'C1@bldg1': 'building' })
-    profile.facts.building_class = { value: 'GK4', confidence: 'confirmed', source: 'user_confirmed', updatedAt: '' }
+    profile.facts['building_class@bldg1'] = { value: 'GK4', confidence: 'confirmed', source: 'user_confirmed', updatedAt: '' }
 
     expect(byKey(fingerprintOf(profile)).building_class.value).toBe('GK 4')
   })
@@ -99,14 +90,13 @@ describe('fingerprintOf', () => {
   it('reads „noch offen" as open, and a project without a profile as entirely open', () => {
     expect(byKey(fingerprintOf(built({ 'C1@bldg1': 'building', 'C10@bldg1': ['open'] }))).construction_method.value).toBeNull()
     expect(fingerprintOf(null).every((fact) => fact.value === null && fact.applies)).toBe(true)
-    expect(fingerprintLabels(null)).toEqual([])
   })
 })
 
 describe('a value only the documents suggest', () => {
   const withSuggestion = () => {
     const profile = built({ A2_country: 'at', A2_land: 'lower_austria' })
-    profile.assumptions.building_class = {
+    profile.assumptions['building_class@bldg1'] = {
       value: 4,
       status: 'unconfirmed',
       reason: 'Baubeschreibung.pdf, S. 2: „Gebäudeklasse 4"',
@@ -120,15 +110,5 @@ describe('a value only the documents suggest', () => {
     const facts = byKey(fingerprintOf(withSuggestion()))
     expect(facts.building_class).toMatchObject({ value: 'GK 4', suggested: true })
     expect(facts.federal_state).toMatchObject({ value: 'Niederösterreich', suggested: false })
-  })
-
-  it('is marked in the one-line summary the agent’s catalog prints', () => {
-    expect(fingerprintLabels(withSuggestion())).toEqual(['Niederösterreich', 'GK 4 (aus den Unterlagen, unbestätigt)'])
-  })
-})
-
-describe('factLabel', () => {
-  it('shows a token no option names as it is', () => {
-    expect(factLabel('federal_state', 'atlantis')).toBe('atlantis')
   })
 })

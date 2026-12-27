@@ -8,7 +8,7 @@
  *        [--scenario <name>] [--error preack|steps|prose|finish]
  *        [--drop <ms>] [--reload <ms>] [--switch <ms>] [--stop <ms>]
  *        [--toggle open@<ms>,close@<ms>]
- *        [--reduced-motion] [--color-scheme dark|light] [--browser chromium|webkit]
+ *        [--reduced-motion] [--color-scheme dark|light] [--browser chromium|webkit] [--max-cls <n>]
  *
  * Opens the page in headless Chromium at 390x844 (CPU throttled 4x over CDP,
  * the phone case) and at 1280x800 (unthrottled), waits for the turn to settle
@@ -28,7 +28,7 @@
  *   shiftsMoved    the largest moves of elements on screen before and after ({t, v, node, dy, dh})
  *   shiftsEdge     count and largest sources that ENTERED or LEFT the viewport. Their dy/dh are of
  *                  the visible part only, so an answer rising 1,400 px from below the fold reads as
- *                  `dy +228`: look at `reading` for how far things really went (gotchas.md)
+ *                  `dy +228`: look at `reading` for how far things really went
  *   reading        the reader's line: `firstProseMaxDelta` and `lastLineMaxDelta` (px, the largest
  *                  frame-to-frame jump of the answer's first prose block / of the last visible line
  *                  while on screen, the reader's own scrolling excluded), `worst` {t, which, delta},
@@ -63,17 +63,16 @@
  *
  * The page is development only, so this measures `next dev`: several times
  * the production cost, and the React dev build. Compare runs on the same
- * server (before against after), never a dev number with a production one
- * (docs/contributing/gotchas.md).
+ * server (before against after), never a dev number with a production one.
  *
- * Chromium comes from PLAYWRIGHT_BROWSERS_PATH (default /opt/pw-browsers) or
- * CHROMIUM_PATH; nothing here downloads a browser.
+ * scripts/browser/chromium.mjs finds the browser; nothing here downloads one.
  */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { chromium, webkit } from 'playwright-core'
+import { webkit } from 'playwright-core'
+import { launchChromium } from './capture-browser.mjs'
 
 const args = process.argv.slice(2)
 const arg = (name, fallback) => {
@@ -91,6 +90,7 @@ const auditAnimations = args.includes('--animations')
 const reducedMotion = args.includes('--reduced-motion')
 const colorScheme = arg('color-scheme', 'light')
 const browserName = arg('browser', 'chromium')
+const maxCls = arg('max-cls', undefined) === undefined ? null : Number(arg('max-cls'))
 /** The page's own parameters, passed through as given. */
 const PAGE_PARAMS = ['scenario', 'error', 'drop', 'reload', 'switch', 'stop', 'toggle']
 const pageQuery = () => {
@@ -107,16 +107,6 @@ const VIEWPORTS = {
   desktop: { width: 1280, height: 800, cpuThrottle: 1 },
 }
 const viewports = viewportArg === 'both' ? ['phone', 'desktop'] : [viewportArg]
-
-/** A Chromium binary already on disk: CHROMIUM_PATH, then the Playwright browsers directory. */
-const findChromium = () => {
-  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH
-  const root = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers'
-  if (!existsSync(root)) return undefined
-  const dir = readdirSync(root).find((name) => /^chromium-\d+$/.test(name))
-  const candidate = dir ? join(root, dir, 'chrome-linux', 'chrome') : undefined
-  return candidate && existsSync(candidate) ? candidate : undefined
-}
 
 /** A WebKit build in the Playwright browsers directory, or undefined: nothing here downloads one. */
 const findWebkit = () => {
@@ -188,6 +178,7 @@ const summarize = (probe) => {
     clsBeforeSettle: round3(probe.clsBeforeSettle),
     clsAfterSettle: round3(probe.clsAfterSettle),
     caretShift: round3(probe.caretShift ?? 0),
+    composerHeights: probe.composerHeights ?? [],
     shiftsMoved: top(
       probe.shifts.flatMap((shift) =>
         shift.moved.map((source) => ({ t: shift.t, v: round3(shift.value), after: shift.afterSettle, ...source }))
@@ -265,9 +256,6 @@ const recordAnimations = async (cdp) => {
       return 'gone'
     }
   }
-  // What the animation moves. A CSS transition is named after its property; a
-  // Web Animation (motion.dev's WAAPI path) or a CSS animation is asked for its
-  // keyframes, which is how the reduced-motion audit tells a fade from a move.
   const properties = async (animation) => {
     if (animation.type === 'CSSTransition') return animation.name || '?'
     try {
@@ -286,10 +274,6 @@ const recordAnimations = async (cdp) => {
       return '?'
     }
   }
-  // A turn starts thousands of animations (a caret, shimmers, every chip).
-  // Resolving the element of each one is two CDP round trips and flooded the
-  // session until the run timed out, so only the first few elements per
-  // distinct timing are named; the rest are counted.
   const named = new Map()
   cdp.on('Animation.animationStarted', async ({ animation }) => {
     const source = animation.source ?? {}
@@ -351,7 +335,6 @@ const printAnimations = (started) => {
     const flag = miss || offDuration || offEasing ? '!' : ' '
     if (miss) misses += 1
     const loop = animation.iterations === null || animation.iterations === Infinity ? ' infinite' : ''
-    // A spring's `linear(…)` lists dozens of stops; its head is enough to recognise it.
     const easing = animation.easing.length > 48 ? `${animation.easing.slice(0, 45)}…` : animation.easing
     console.log(
       `  ${flag} ${animation.type} ${animation.name} [${animation.properties}] ${animation.duration}ms${offDuration ? '(off-token)' : ''} ${easing}${offEasing ? '(off-token)' : ''}${loop}${miss ? ` (reduced motion: ${miss})` : ''} ×${animation.count} ${animation.node}`
@@ -367,15 +350,12 @@ const measure = async (browser, viewportName) => {
     reducedMotion: reducedMotion ? 'reduce' : 'no-preference',
     colorScheme,
   })
-  // The dev server's HMR socket, passed through except for its close: a dev
-  // server restarting mid-turn must not reload the page being measured.
   await context.routeWebSocket(/\/_next\//, (ws) => {
     ws.connectToServer().onClose(() => {})
   })
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
-  // CDP is Chromium's: WebKit runs unthrottled and without the animation audit.
   const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null
   if (cdp && viewport.cpuThrottle > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: viewport.cpuThrottle })
   const animations = cdp && auditAnimations ? await recordAnimations(cdp) : null
@@ -385,7 +365,6 @@ const measure = async (browser, viewportName) => {
     const deadline = Date.now() + TIMEOUT_MS
     let scrolled = reader !== 'scroll'
     for (;;) {
-      // `--reload` navigates mid-run: an evaluate that loses its page is asked again.
       const state = await page
         .evaluate(() => {
           const probe = window.__streamSocket
@@ -440,22 +419,27 @@ const launch = async () => {
     }
     return webkit.launch({ headless: true })
   }
-  const executablePath = findChromium()
-  return chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) })
+  return launchChromium()
 }
 
 const main = async () => {
   const browser = await launch()
+  const over = []
   try {
     for (let run = 0; run < runs; run++) {
       for (const viewportName of viewports) {
         const { result, animations } = await measureWithRetry(browser, viewportName)
         console.log(JSON.stringify({ run: run + 1, ...result }))
         if (animations) printAnimations(animations)
+        if (maxCls !== null && result.cls > maxCls) over.push(`${viewportName} run ${run + 1}: cls ${result.cls}`)
       }
     }
   } finally {
     await browser.close()
+  }
+  if (over.length > 0) {
+    console.error(`layout shift over --max-cls ${maxCls}: ${over.join('; ')}`)
+    process.exit(1)
   }
 }
 

@@ -1,9 +1,3 @@
-/**
- * The wizard's role field uploads straight to `/api/documents/upload`, so it
- * owes the same name screen the Files page applies before a byte leaves the
- * browser (ADR-0086): a file the office's policy holds back is not sent, and
- * the reader is told which and why.
- */
 import { fireEvent, render, screen, waitFor } from '@/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
@@ -17,13 +11,11 @@ import { DocumentRoleField } from './document-role-field'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }))
 
-// The drop zone is `useFileDragDrop`'s, which reads the app's upload config.
 vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({
     fileUpload: {
       acceptedTypes: '.pdf',
       acceptedMimeTypes: ['application/pdf'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -75,9 +67,52 @@ describe('DocumentRoleField upload', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
     const uploads = fetchSpy.mock.calls.filter(([url]) => url === '/api/documents/upload')
     expect(uploads).toHaveLength(1)
-    const sent = (uploads[0] as unknown as [string, { body: FormData }])[1].body.get('file') as File
+    const body = (uploads[0] as unknown as [string, { body: FormData }])[1].body
+    const sent = body.get('file') as File
     expect(sent.name).toBe('Lageplan.pdf')
+    expect(body.get('onConflict')).toBeNull()
     expect(String(vi.mocked(toast.error).mock.calls[0][0])).toContain('Honorarnote.pdf')
+  })
+
+  it('asks before it touches a document of the same name, and files the answer, keeping both by default', async () => {
+    const sent: Array<string | null> = []
+    const fetchSpy = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url !== '/api/documents/upload') return new Response(JSON.stringify({ replaced: [] }), { status: 200 })
+      const onConflict = (init?.body as FormData).get('onConflict') as string | null
+      sent.push(onConflict)
+      if (!onConflict) {
+        return new Response(
+          JSON.stringify({
+            error: 'taken',
+            code: 'CONFLICT',
+            details: {
+              reason: 'name_conflict',
+              name: 'Lageplan.pdf',
+              folderId: null,
+              existingDocumentId: 'doc-held',
+              existingName: 'Lageplan.pdf',
+              suggestedName: 'Lageplan 2.pdf',
+            },
+          }),
+          { status: 409 }
+        )
+      }
+      return new Response(JSON.stringify({ documentId: 'doc-2' }), { status: 201 })
+    })
+    vi.stubGlobal('fetch', fetchSpy)
+
+    const { container } = render(<DocumentRoleField projectId="proj-1" role="site_plan" />)
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(['plan'], 'Lageplan.pdf', { type: 'application/pdf' })] } })
+
+    const dialog = await screen.findByTestId('name-conflict-dialog')
+    expect(dialog).toHaveTextContent('Comes in as “Lageplan 2.pdf”.')
+    fireEvent.click(screen.getByTestId('name-conflict-confirm'))
+
+    await waitFor(() => expect(sent).toEqual([null, 'keep_both']))
+    await waitFor(() =>
+      expect(fetchSpy.mock.calls.some(([url]) => String(url).includes('/document-roles'))).toBe(true)
+    )
   })
 
   it('sends nothing while the office policy cannot be read, and says so', async () => {
@@ -134,7 +169,6 @@ describe('DocumentRoleField upload', () => {
       expectedCount: 3,
       excluded: [{ term: 'Honorar', count: 1 }],
     })
-    // Opened before the first file went.
     expect(calls.findIndex(([url]) => url === '/api/upload-batches')).toBeLessThan(
       calls.findIndex(([url]) => url === '/api/documents/upload')
     )
@@ -226,5 +260,40 @@ describe('DocumentRoleField upload', () => {
 
       expect(screen.getByTestId('document-role-drop')).toHaveTextContent('Wait until the current upload is finished.')
     })
+  })
+})
+
+describe('DocumentRoleField, several files into one role', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('stays busy until the last file is filed', async () => {
+    let uploads = 0
+    const fetchSpy = vi.fn(async (url: string) => {
+      if (url !== '/api/documents/upload') return new Response(JSON.stringify({ replaced: [] }), { status: 200 })
+      uploads += 1
+      if (uploads > 1) return new Promise<Response>(() => undefined)
+      return new Response(JSON.stringify({ documentId: 'doc-1' }), { status: 201 })
+    })
+    vi.stubGlobal('fetch', fetchSpy)
+
+    const { container } = render(<DocumentRoleField projectId="proj-1" role="existing_photos" />)
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, {
+      target: { files: [new File(['a'], 'a.pdf', { type: 'application/pdf' }), new File(['b'], 'b.pdf', { type: 'application/pdf' })] },
+    })
+
+    await waitFor(() => expect(uploads).toBe(2))
+    expect(screen.getByRole('button', { name: 'Upload file' })).toBeDisabled()
+  })
+
+  it('screens by the list of this project', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })))
+    const { container } = render(<DocumentRoleField projectId="proj-1" role="site_plan" />)
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(['plan'], 'Lageplan.pdf', { type: 'application/pdf' })] } })
+    await waitFor(() => expect(loadUploadScreeningPolicy).toHaveBeenCalledWith('proj-1'))
   })
 })

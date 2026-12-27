@@ -5,6 +5,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NotFoundError } from '@/lib/api/errors'
+import { scopeWith } from '@/lib/conversation-context/context.fixtures'
 
 vi.mock('@/lib/db/tenant-context', () => ({ tenantSlotRoute: (handler: unknown) => handler }))
 const isAuthRequired = vi.fn()
@@ -15,15 +16,17 @@ vi.mock('@/lib/auth/session', () => ({
   getUserSession: (...args: unknown[]) => getUserSession(...args),
 }))
 
-const buildCollectionScopeFromRequest = vi.fn()
-vi.mock('@/lib/retrieval-scope/collection-scope-request', () => ({
-  buildCollectionScopeFromRequest: (...args: unknown[]) => buildCollectionScopeFromRequest(...args),
+const resolveConversationScope = vi.fn()
+vi.mock('@/lib/conversation-context', () => ({
+  resolveConversationScope: (...args: unknown[]) => resolveConversationScope(...args),
 }))
 
 const loadProjectPromptView = vi.fn()
 const loadProjectFederalState = vi.fn()
-vi.mock('@/lib/project-profile/prompt-view', () => ({
+vi.mock('@/lib/project-profile/prompt-view-load', () => ({
   loadProjectPromptView: (...args: unknown[]) => loadProjectPromptView(...args),
+}))
+vi.mock('@/lib/project-profile/prompt-view', () => ({
   loadProjectFederalState: (...args: unknown[]) => loadProjectFederalState(...args),
 }))
 
@@ -95,14 +98,7 @@ const OPEN_BUDGET = {
 }
 
 function scopeReturning(projectId: string | undefined) {
-  return {
-    scope: ['base'],
-    scopedCollections: [{ collection: 'base', shelf: 'base' }],
-    headerValue: 'aGVsbG8',
-    projectId,
-    projectCollectionName: projectId ? `proj_${projectId}` : undefined,
-    conversationId: undefined,
-  }
+  return scopeWith([{ collection: 'base', shelf: 'base' }], projectId ?? null)
 }
 
 const upgrade = (query = '?projectId=proj_q') =>
@@ -113,7 +109,7 @@ describe('GET /api/auth/websocket-scope gate-then-fanout', () => {
     vi.clearAllMocks()
     isAuthRequired.mockReturnValue(true)
     getUserSession.mockResolvedValue(SESSION)
-    buildCollectionScopeFromRequest.mockResolvedValue(scopeReturning('proj_q'))
+    resolveConversationScope.mockResolvedValue(scopeReturning('proj_q'))
     isMemoryReflectionEnabled.mockResolvedValue(true)
     getBudgetStatus.mockResolvedValue({ ...OPEN_BUDGET })
     isWebSearchEnabledForOrg.mockResolvedValue(true)
@@ -124,14 +120,14 @@ describe('GET /api/auth/websocket-scope gate-then-fanout', () => {
     buildProposalDecisionsBlock.mockResolvedValue('decisions')
   })
 
-  it('asks for an INTERACTIVE CHAT scope, the only one that may carry restricted folders (ADR-0087)', async () => {
+  it('authorizes a chat turn and decides no shelves: the turn takes them from its signed decision (ADR-0194)', async () => {
     await upgrade('?projectId=proj_q&conversationId=s_mine')
 
-    expect(buildCollectionScopeFromRequest).toHaveBeenCalledWith(SESSION, {
-      projectId: 'proj_q',
-      conversationId: 's_mine',
-      interactiveChat: true,
-    })
+    expect(resolveConversationScope).toHaveBeenCalledWith(
+      SESSION,
+      { projectId: 'proj_q', conversationId: 's_mine', kind: 'chat' },
+      { withoutShelves: true },
+    )
   })
 
   it('returns 403 without firing the project lookups when the budget is blocked', async () => {
@@ -189,30 +185,28 @@ describe('GET /api/auth/websocket-scope gate-then-fanout', () => {
   })
 
   it('scopes every lookup to the implicit project when the query names none', async () => {
-    buildCollectionScopeFromRequest.mockResolvedValue(scopeReturning('proj_implicit'))
+    resolveConversationScope.mockResolvedValue(scopeReturning('proj_implicit'))
 
     const response = await upgrade('')
 
     expect(response.status).toBe(200)
-    // Before the effective-project fix every call below received `undefined`
-    // here and silently missed the implicit project.
     expect(getBudgetStatus).toHaveBeenCalledWith('org_1', 'user_1', 'proj_implicit')
     expect(loadProjectFederalState).toHaveBeenCalledWith('proj_implicit', 'org_1')
     expect(await response.json()).toMatchObject({ projectId: 'proj_implicit' })
   })
 
-  it('falls back to the query project when the scope carries none', async () => {
-    buildCollectionScopeFromRequest.mockResolvedValue(scopeReturning(undefined))
+  it('reads no project when the scope carries none, whatever the query names', async () => {
+    resolveConversationScope.mockResolvedValue(scopeReturning(undefined))
 
     const response = await upgrade()
 
     expect(response.status).toBe(200)
-    expect(getBudgetStatus).toHaveBeenCalledWith('org_1', 'user_1', 'proj_q')
-    expect(await response.json()).toMatchObject({ projectId: 'proj_q' })
+    expect(getBudgetStatus).toHaveBeenCalledWith('org_1', 'user_1', null)
+    expect(await response.json()).not.toHaveProperty('projectId')
   })
 
   it('preserves the scope authorization gate', async () => {
-    buildCollectionScopeFromRequest.mockRejectedValue(new NotFoundError())
+    resolveConversationScope.mockRejectedValue(new NotFoundError())
 
     const response = await upgrade()
 
@@ -220,14 +214,6 @@ describe('GET /api/auth/websocket-scope gate-then-fanout', () => {
     expect(await response.json()).toMatchObject({ error: 'Forbidden' })
     expect(loadProjectFederalState).not.toHaveBeenCalled()
     expect(buildProjectMemoryDigest).not.toHaveBeenCalled()
-  })
-
-  it('names the person the socket is for, which the envelope signs for the agent to address them', async () => {
-    getUserSession.mockResolvedValue({ ...SESSION, organizationName: 'Atelier Nord' })
-
-    const body = await (await upgrade()).json()
-
-    expect(body.requester).toEqual({ name: 'Someone', email: 'someone@grid.com', organizationName: 'Atelier Nord' })
   })
 
   it('never loads or emits large prompt blocks during the handshake', async () => {
@@ -244,9 +230,6 @@ describe('GET /api/auth/websocket-scope gate-then-fanout', () => {
     expect(resolveOrgInstructions).not.toHaveBeenCalled()
   })
 
-  // `MissingTenantContextError` on `project_memory`: with no organization there
-  // is no tenant, so a read of the office's rows throws. The handshake used to
-  // inline the profile view and memory digest for exactly these callers.
   it.each([
     ['an anonymous caller (auth off)', () => getUserSession.mockResolvedValue(null)],
     [

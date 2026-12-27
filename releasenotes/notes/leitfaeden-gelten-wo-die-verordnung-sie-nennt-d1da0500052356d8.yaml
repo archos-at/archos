@@ -1,0 +1,14 @@
+---
+# area: building-law
+# date: 2026-12-17
+fixes:
+  - >
+    ARCHOS now treats an OIB-Leitfaden as binding where the Land's own
+    ordinance names it, as the Steiermark's does, and names the provision that
+    says so. Until now a Leitfaden counted as interpretation everywhere.
+operators:
+  - >
+    After this deploy, propose, review and publish Austria's change request for
+    the companion OIB documents: the Begriffsbestimmungen, the Zitierte Normen
+    and the Leitfäden each Land's ordinance names, 65 relations. It also moves
+    OIB-RL 6 in Niederösterreich to its 2025 edition from 2026-12-18.

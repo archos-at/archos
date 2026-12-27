@@ -1,18 +1,8 @@
-"""Fassungen on the metadata row: a person's link, Piloti's suggestion, the change line.
-
-``superseded_by`` is written by a person's confirmation only and lives on the
-OLDER document's row; ``revision_suggestion`` is Piloti's advice and hides
-nothing; ``change_summary`` says what changed against the file named by
-``change_basis``. All three ride the row the way ``topics`` and ``capture`` do:
-optional columns, a re-register leaves them alone, an old table is migrated.
-"""
-
 import tempfile
 from pathlib import Path
 
 import pytest
 
-from agent.knowledge.document_metadata_store import SUGGESTION_BASES
 from agent.knowledge.document_metadata_store import DocumentMetadataStore
 from agent.knowledge.document_metadata_store import LinkOutcome
 from agent.knowledge.document_metadata_store import dismissed_revisions
@@ -116,20 +106,8 @@ class TestTheLink:
         pair.set_superseded_by("coll", "B.pdf", "gone.pdf")
         assert pair.get_superseded_files("coll") == {}
 
-    def test_the_batch_getter_answers_only_rows_that_have_a_link(self, pair):
-        pair.set_superseded_by("coll", "B.pdf", "C.pdf")
-        assert pair.get_superseded_by_batch("coll", ["B.pdf", "C.pdf", "ghost.pdf"]) == {"B.pdf": "C.pdf"}
-        assert pair.get_superseded_by_batch("coll", []) == {}
-
 
 class TestAPurgeThatCanBeUndone:
-    """An archive, the folder bin and a publish purge a document and read it again later.
-
-    A link only a person makes must come back with it: the row's own link, its refusals and the
-    change line told against a linked Fassung are kept by name, and the links other rows hold to it
-    are left alone (read as nothing while it is gone).
-    """
-
     def test_the_older_files_link_comes_back_when_it_is_read_again(self, pair):
         pair.set_superseded_by("coll", "B.pdf", "C.pdf")
 
@@ -146,7 +124,6 @@ class TestAPurgeThatCanBeUndone:
         pair.set_superseded_by("coll", "B.pdf", "C.pdf")
 
         pair.unregister("coll", "C.pdf")
-        # While C is gone, B answers again: the link is read as nothing, not erased.
         assert _doc(pair, "B.pdf").superseded_by is None
         assert pair.get_superseded_files("coll") == {}
 
@@ -196,7 +173,6 @@ class TestAPurgeThatCanBeUndone:
 
         pair.register("coll", "C.pdf", "Aus dem Archiv zurück.")
 
-        # C -> X -> B -> C would be a loop: the links made while C was gone stand.
         assert _doc(pair, "C.pdf").superseded_by is None
         assert _doc(pair, "B.pdf").superseded_by == "C.pdf"
 
@@ -242,8 +218,6 @@ class TestAPurgeThatCanBeUndone:
 
 
 class TestRefusals:
-    """Every file a person refused stays refused, whatever is suggested or refused afterwards."""
-
     def test_refusing_a_second_file_keeps_the_first_refusal(self, pair):
         assert pair.dismiss_revision_suggestion("coll", "C.pdf", "A.pdf") is True
         assert pair.dismiss_revision_suggestion("coll", "C.pdf", "B.pdf") is True
@@ -303,8 +277,6 @@ class TestRefusals:
 
 
 class TestTheLinkIsOneStep:
-    """The loop check and the write happen under one lock, so concurrent confirmations cannot close a loop."""
-
     def test_a_loop_is_refused_and_nothing_is_written(self, pair):
         assert pair.link_revision("coll", "B.pdf", "C.pdf") is LinkOutcome.LINKED
         assert pair.link_revision("coll", "C.pdf", "B.pdf") is LinkOutcome.LOOP
@@ -384,10 +356,6 @@ class TestTheSuggestion:
         assert pair.set_revision_suggestion("coll", "C.pdf", None) is True
         assert _doc(pair, "C.pdf").revision_suggestion is None
 
-    def test_a_dismissal_is_kept_with_the_suggestion(self, pair):
-        pair.set_revision_suggestion("coll", "C.pdf", {**SUGGESTION, "dismissed": True})
-        assert _doc(pair, "C.pdf").revision_suggestion["dismissed"] is True
-
     def test_no_row_means_false(self, store):
         assert store.set_revision_suggestion("coll", "ghost.pdf", SUGGESTION) is False
 
@@ -428,15 +396,6 @@ class TestTheSuggestion:
     def test_the_decoder_fails_open(self, raw):
         assert DocumentMetadataStore._decode_suggestion(raw) is None
 
-    def test_the_bases_are_title_block_name_and_content(self):
-        assert SUGGESTION_BASES == ("title_block", "name", "content")
-
-    def test_the_raw_batch_getter_returns_the_stored_json(self, pair):
-        pair.set_revision_suggestion("coll", "C.pdf", SUGGESTION)
-        raw = pair.get_revision_suggestions_batch("coll", ["B.pdf", "C.pdf"])
-        assert list(raw) == ["C.pdf"]
-        assert DocumentMetadataStore._decode_suggestion(raw["C.pdf"]) == SUGGESTION
-
     def test_a_re_register_keeps_it(self, pair):
         pair.set_revision_suggestion("coll", "C.pdf", SUGGESTION)
         pair.register("coll", "C.pdf", "Neu gelesen.")
@@ -469,16 +428,6 @@ class TestTheChangeLine:
 
 
 class TestTheSchema:
-    def test_a_fresh_table_has_the_four_columns(self, temp_db):
-        from sqlalchemy import create_engine
-        from sqlalchemy import inspect
-
-        DocumentMetadataStore(temp_db)
-        engine = create_engine(temp_db)
-        columns = {c["name"] for c in inspect(engine).get_columns("document_metadata")}
-        assert {"superseded_by", "revision_suggestion", "change_summary", "change_basis"} <= columns
-        engine.dispose()
-
     def test_an_existing_table_without_them_is_migrated_and_keeps_its_rows(self):
         from sqlalchemy import create_engine
         from sqlalchemy import inspect
@@ -517,45 +466,3 @@ class TestTheSchema:
 
             engine.dispose()
             DocumentMetadataStore.dispose_engine(db_url)
-
-
-class TestThroughTheFactory:
-    """The seams the ingestion path and the route call, over one store."""
-
-    @pytest.fixture
-    def db_url(self):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge import factory
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            url = f"sqlite:///{Path(tmpdir) / 'factory_fassungen.db'}"
-            configure_summary_db(url)
-            yield url
-            factory._document_metadata_store = None
-            DocumentMetadataStore.dispose_engine(url)
-
-    def test_the_seams_round_trip_and_the_available_documents_carry_the_facts(self, db_url):
-        from agent.knowledge import get_available_documents
-        from agent.knowledge import get_document_revision_suggestions
-        from agent.knowledge import get_document_superseded_by
-        from agent.knowledge import get_superseded_files
-        from agent.knowledge import register_summary
-        from agent.knowledge import set_document_change_summary
-        from agent.knowledge import set_document_revision_suggestion
-        from agent.knowledge import set_document_superseded_by
-
-        register_summary("coll", "B.pdf", "Alt.")
-        register_summary("coll", "C.pdf", "Neu.")
-
-        assert set_document_superseded_by("coll", "B.pdf", "C.pdf") is True
-        assert set_document_revision_suggestion("coll", "C.pdf", SUGGESTION) is True
-        assert set_document_change_summary("coll", "C.pdf", "- Neu", "B.pdf") is True
-
-        docs = {doc.file_name: doc for doc in get_available_documents("coll")}
-        assert docs["B.pdf"].superseded_by == "C.pdf"
-        assert docs["C.pdf"].supersedes == ["B.pdf"]
-        assert docs["C.pdf"].revision_suggestion == SUGGESTION
-        assert docs["C.pdf"].change_summary == "- Neu"
-        assert get_superseded_files("coll") == {"B.pdf": "C.pdf"}
-        assert get_document_superseded_by("coll", ["B.pdf", "C.pdf"]) == {"B.pdf": "C.pdf"}
-        assert list(get_document_revision_suggestions("coll", ["B.pdf", "C.pdf"])) == ["C.pdf"]

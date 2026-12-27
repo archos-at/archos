@@ -1,26 +1,7 @@
-/**
- * The review rail at phone width (ledger 40).
- *
- * The rail — „Fassungen und Freigabe" plus everything ingestion derived — is a
- * 280px column beside the document on a wide container and a stacked block
- * under it on a narrow one, and the whole flip is expressed in Tailwind
- * container-query classes. Nothing had ever opened it at 400px, for a reason
- * this file also fixes: the section renders only when the surface passes
- * `lifecyclePermissions`, and neither the dialog mount nor any preview did.
- *
- * jsdom has no layout engine and no container queries, so what is asserted here
- * is the CLASS SET — the same way `file-preview-pane.spec.tsx` asserts the
- * summary's `line-clamp-5`. That is a weaker claim than "it looks right", and
- * it is the half a unit test can hold: the rendered proof is a capture at
- * 390×844 of `/dev/file-preview?variant=review`, attached to the PR that
- * changes it. Each guards the other — the classes catch a silent deletion, the
- * shot catches a class set that is present and wrong.
- */
-
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
-import { FilePreviewPane } from './file-preview-pane'
-import { DocumentReviewControls } from './document-review-controls'
+import { render, screen } from '@testing-library/react'
+import { DocumentView } from './document-view/document-view'
+import { openDetails } from './document-view/document-view.fixtures'
 import type { DocumentVersionListResponse } from '@/lib/documents/lifecycle-types'
 
 vi.mock('next/navigation', () => ({
@@ -35,7 +16,7 @@ const file = {
   displayName: null,
   fileSize: 1_048_576,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   errorMessage: null,
@@ -88,7 +69,7 @@ const renderPane = () => {
     })
   )
   return render(
-    <FilePreviewPane
+    <DocumentView placement="page"
       file={file}
       projectId="proj-1"
       projectName="Wohnbau Nord"
@@ -99,109 +80,13 @@ const renderPane = () => {
   )
 }
 
-describe('the review rail is a column on a wide container and a stacked block on a phone', () => {
-  it('mounts at all when the surface passes lifecycle permissions', async () => {
+describe('the revisions sit in Details, which open on the reader’s word', () => {
+  it('mounts them once Details open, when the surface passes lifecycle permissions', async () => {
     renderPane()
-    // The whole of ADR-0054's reader-facing half hangs off this one condition.
+    expect(screen.queryByTestId('document-revisions')).toBeNull()
+
+    openDetails()
+
     expect(await screen.findByTestId('document-revisions')).toBeInTheDocument()
-  })
-
-  it('the rail is full width by default and only becomes a 280px column at @2xl', async () => {
-    const { container } = renderPane()
-    await screen.findByTestId('document-revisions')
-
-    const rail = container.querySelector('[data-testid="document-revisions"]')
-      ?.parentElement as HTMLElement
-    expect(rail).toBeTruthy()
-    const cls = rail.className
-    // Stacked (the default, which is what a phone gets): full width, and part
-    // of the body's single scroll.
-    expect(cls).toContain('w-full')
-    // Split (@2xl and up only): a fixed column with its own scroll. The stage's
-    // desk continued (paper on a desk: its groups are the sheets on it), so no
-    // line draws its edge at either width.
-    expect(cls).toContain('@2xl:w-[280px]')
-    expect(cls).toContain('@2xl:shrink-0')
-    expect(cls).toContain('@2xl:overflow-y-auto')
-    expect(cls).toContain('bg-desk')
-    expect(cls).not.toMatch(/\bborder-[tl]\b/)
-    // The stacking is a container query, so the flip follows the PANE's width
-    // rather than the viewport's — the pane is also 320px wide as a chat peek.
-    expect(container.querySelector('.\\@container')).toBeTruthy()
-  })
-
-  it('the body stacks vertically and only becomes a row at @2xl', async () => {
-    const { container } = renderPane()
-    await screen.findByTestId('document-revisions')
-
-    const rail = container.querySelector('[data-testid="document-revisions"]')
-      ?.parentElement as HTMLElement
-    const body = rail.parentElement as HTMLElement
-    expect(body.className).toContain('flex-col')
-    expect(body.className).toContain('@2xl:flex-row')
-    // Stacked, ONE scroll for the whole body; split, one per column.
-    expect(body.className).toContain('overflow-y-auto')
-    expect(body.className).toContain('@2xl:overflow-hidden')
-  })
-
-  it('the header carries no type chip, so nothing runs under the header controls', async () => {
-    const { container } = renderPane()
-    await screen.findByTestId('document-revisions')
-    // At 390px „Grundriss" ran out of the name column and under the Download button; the chip is gone since
-    // 2026-11 (the rail's reading says the type), and the name still truncates in its column.
-    const nameColumn = container.querySelector('h3')?.parentElement as HTMLElement
-    expect(within(nameColumn).queryByText('Grundriss')).toBeNull()
-    expect(container.querySelector('.truncate')).toBeTruthy()
-  })
-})
-
-describe('the review controls wrap, and the comment box takes the whole width', () => {
-  const version = listing.versions[0]!
-  const viewer = {
-    permissions: ['project:view', 'project:edit', 'project:documents:write'] as const,
-    userId: 'u-1',
-  }
-
-  it('the decisions wrap into rows rather than a squeezed line', () => {
-    const { container } = render(
-      <DocumentReviewControls
-        version={version}
-        lifecycle="active"
-        viewer={viewer}
-        onAct={() => undefined}
-      />
-    )
-    const row = container.querySelector('[data-testid="document-review-controls"] > div')
-    expect(row?.className).toContain('flex-wrap')
-    // Two decisions and the ⋯ that holds the other two („Piloti überarbeiten
-    // lassen", „Ablehnen"): four equal buttons stacked four high in a 248px
-    // rail. „Archivieren" left this row long ago: it is item-level and a
-    // one-way door, so it has its own set-apart block with its consequences.
-    expect(screen.getAllByRole('button').map((button) => button.getAttribute('data-testid'))).toEqual([
-      'document-lifecycle-approve',
-      'document-lifecycle-request_changes',
-      'document-review-more',
-    ])
-  })
-
-  it('the comment box is a full-width block under the controls, not beside them', async () => {
-    render(
-      <DocumentReviewControls
-        version={version}
-        lifecycle="active"
-        viewer={viewer}
-        onAct={() => undefined}
-      />
-    )
-    screen.getByTestId('document-lifecycle-request_changes').click()
-    const box = await waitFor(() => screen.getByTestId('document-review-comment'))
-    // A sibling of the button row inside the same `space-y-2` column: the box
-    // owns the width, so on a phone the reviewer types into a full-width field
-    // rather than into whatever is left beside five buttons.
-    expect(box.parentElement?.className).toContain('space-y-2')
-    expect(box.className).not.toContain('absolute')
-    expect(box.className).not.toContain('fixed')
-    const textarea = screen.getByRole('textbox')
-    expect(textarea.className).toContain('w-full')
   })
 })

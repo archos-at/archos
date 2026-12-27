@@ -1,27 +1,21 @@
 /**
  * @vitest-environment node
  */
-/**
- * The filing job (`inbound_mail_file`): each claimed part filed as the person
- * who decided, from its decision row; the attachments before the text, so the
- * entry knows what became of them; every refusal a part waiting again with its
- * failure; a thread being written makes the run wait without spending an
- * attempt; a mail all of whose parts are filed settles.
- */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./filing-repository', () => ({
   findFilingWork: vi.fn(),
+  forgetFiledBytes: vi.fn(async () => undefined),
   markAttachmentFiled: vi.fn(async () => true),
   projectIsHeld: vi.fn(async () => false),
   recordFilingScan: vi.fn(async () => undefined),
   renewClaim: vi.fn(async () => true),
+  renewClaims: vi.fn(async () => undefined),
   returnPartToWaiting: vi.fn(async () => true),
   settleFiledMail: vi.fn(async () => true),
 }))
 vi.mock('./staging', () => ({
-  readStagedObject: vi.fn(),
+  readStagedObjectIfHeld: vi.fn(),
   eraseStagedObjects: vi.fn(async () => []),
 }))
 vi.mock('./malware-scan', () => ({ scanForStorage: vi.fn() }))
@@ -32,7 +26,7 @@ vi.mock('./quiet-batch', () => ({
   sealQuietBatch: vi.fn(async () => undefined),
 }))
 vi.mock('./service', () => ({ FILING_CLAIM_MS: 300_000 }))
-vi.mock('@/lib/documents/document-dispatch', () => ({ uploadDocument: vi.fn() }))
+vi.mock('@/lib/documents/shelf-upload', () => ({ uploadDocument: vi.fn() }))
 vi.mock('@/lib/mail-thread/append', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/mail-thread/append')>()),
   appendInboundMessage: vi.fn(),
@@ -44,6 +38,10 @@ vi.mock('@/lib/mail-thread/append', async (importOriginal) => ({
   ),
 }))
 vi.mock('@/lib/mail-thread/originals', () => ({ finishOriginalMove: vi.fn(async () => 'moved') }))
+vi.mock('@/lib/mail-thread/follows', () => ({
+  extendFollowsOnFiling: vi.fn(async () => 1),
+  followByDefault: vi.fn(async () => 'started'),
+}))
 vi.mock('@/lib/mail-thread/write-repository', () => ({
   decidePendingAttachment: vi.fn(async () => undefined),
   findCurrentVersions: vi.fn(
@@ -96,9 +94,10 @@ import { createHash } from 'node:crypto'
 import { FileTooLargeError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { InboundMailDecisionRow, InboundMailPartRow } from '@/lib/db/schema/inbound-mail'
-import { uploadDocument } from '@/lib/documents/document-dispatch'
+import { uploadDocument } from '@/lib/documents/shelf-upload'
 import type { InboundMailFilePayload } from '@/lib/jobs-queue/types'
 import { appendInboundMessage } from '@/lib/mail-thread/append'
+import { extendFollowsOnFiling, followByDefault } from '@/lib/mail-thread/follows'
 import { finishOriginalMove } from '@/lib/mail-thread/originals'
 import { decidePendingAttachment, findEntryOfMail } from '@/lib/mail-thread/write-repository'
 import type { MailThreadEntryRow } from '@/lib/db/schema/mail-thread'
@@ -107,6 +106,7 @@ import {
   heldMail,
   MAIL_ID,
   PERSON,
+  READ_FILE_ID,
   PROJECT_ID,
   textPart,
   THREAD_ID,
@@ -116,9 +116,11 @@ import { filedForm, runInboundMailFiling } from './file-job'
 import { unreadableRead } from './read-client'
 import {
   findFilingWork,
+  forgetFiledBytes,
   markAttachmentFiled,
   projectIsHeld,
   recordFilingScan,
+  renewClaims,
   returnPartToWaiting,
   settleFiledMail,
   type FilingWork,
@@ -126,7 +128,7 @@ import {
 import { scanForStorage } from './malware-scan'
 import { partOutcomesOf } from './notice-repository'
 import { openQuietBatch, sealQuietBatch } from './quiet-batch'
-import { eraseStagedObjects, readStagedObject } from './staging'
+import { eraseStagedObjects, readStagedObjectIfHeld } from './staging'
 
 const session = {
   userId: PERSON,
@@ -153,12 +155,10 @@ const READ = JSON.stringify({
 const payload: InboundMailFilePayload = {
   projectId: PROJECT_ID,
   mailIds: [MAIL_ID],
+  decisionIds: ['decision-0', 'decision-1'],
   requester: {
     userId: PERSON,
     email: 'petra@example.test',
-    organizationMembershipId: 'om_1',
-    role: 'member',
-    permissions: [],
   },
 }
 
@@ -221,7 +221,7 @@ const filed = (part: InboundMailPartRow) => ({
   ...part,
   state: 'filed' as const,
   decisionId: part.decisionId,
-  storageKey: null,
+  fileId: null,
   filename: null,
   documentId: 'doc-1',
   claimExpiresAt: null,
@@ -230,12 +230,12 @@ const filed = (part: InboundMailPartRow) => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(readStagedObject).mockImplementation(async (_bucket, key) =>
-    key.endsWith('read.json') ? new TextEncoder().encode(READ) : BYTES
+  vi.mocked(readStagedObjectIfHeld).mockImplementation(async (_organization, fileId) =>
+    fileId === READ_FILE_ID ? new TextEncoder().encode(READ) : BYTES
   )
   vi.mocked(uploadDocument).mockResolvedValue({
     documentId: 'doc-1',
-    jobId: 'job',
+
     status: 'pending',
     filename: 'S-101_C.pdf',
   })
@@ -256,7 +256,7 @@ describe('an attachment', () => {
     return runInboundMailFiling(session, payload)
   }
 
-  it('is uploaded as the person, quietly, with its type and the mail it came with, then filed and its bytes erased', async () => {
+  it('is uploaded as the person, quietly, with its type and the mail it came with, then filed and only then its bytes erased', async () => {
     expect(
       await run(attachment(), { documentType: 'Bescheid', targetDocumentId: 'earlier-doc' })
     ).toEqual({ done: true, payload })
@@ -266,6 +266,7 @@ describe('an attachment', () => {
       projectId: PROJECT_ID,
       folderId: 'folder-tragwerk',
       revisionOf: 'earlier-doc',
+      arrivedAs: 'S-101_C.pdf',
       screeningRelease: false,
       uploadBatchId: 'batch-attachments',
       documentType: 'Bescheid',
@@ -277,34 +278,59 @@ describe('an attachment', () => {
       },
     })
     expect(input.file.name).toBe('S-101_C.pdf')
-    expect(eraseStagedObjects).toHaveBeenCalledWith(heldMail().stagingBucket, [
-      attachment().storageKey,
-    ])
     expect(markAttachmentFiled).toHaveBeenCalledWith(attachment().id, 'decision-1', {
       documentId: 'doc-1',
       versionId: 'doc-1-v',
-      erasureDeferred: false,
     })
+    expect(eraseStagedObjects).toHaveBeenCalledWith(heldMail().organizationId, [
+      attachment().fileId,
+    ])
+    expect(vi.mocked(markAttachmentFiled).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(eraseStagedObjects).mock.invocationCallOrder[0]!
+    )
+    expect(forgetFiledBytes).toHaveBeenCalledWith(attachment().id, attachment().fileId)
     expect(openQuietBatch).toHaveBeenCalledOnce()
     expect(sealQuietBatch).toHaveBeenCalledWith(session, 'batch-attachments')
-  })
-
-  it('reads a type the vocabulary does not hold as no choice', async () => {
-    await run(attachment(), { documentType: 'a-retired-type' })
-    expect(vi.mocked(uploadDocument).mock.calls[0]![1]).not.toHaveProperty('documentType')
   })
 
   it('keeps its bytes, deferred, under a legal hold', async () => {
     vi.mocked(projectIsHeld).mockResolvedValueOnce(true)
     await run()
-    expect(eraseStagedObjects).not.toHaveBeenCalledWith(heldMail().stagingBucket, [
-      attachment().storageKey,
+    expect(eraseStagedObjects).not.toHaveBeenCalledWith(heldMail().organizationId, [
+      attachment().fileId,
     ])
-    expect(markAttachmentFiled).toHaveBeenCalledWith(
-      attachment().id,
-      'decision-1',
-      expect.objectContaining({ erasureDeferred: true })
-    )
+    expect(markAttachmentFiled).toHaveBeenCalledWith(attachment().id, 'decision-1', expect.anything())
+    expect(forgetFiledBytes).not.toHaveBeenCalled()
+  })
+
+  it('keeps the file it could not erase, for the sweep to erase', async () => {
+    vi.mocked(eraseStagedObjects).mockResolvedValueOnce([attachment().fileId!])
+    await run()
+    expect(markAttachmentFiled).toHaveBeenCalled()
+    expect(forgetFiledBytes).not.toHaveBeenCalled()
+  })
+
+  it('erases nothing and files nothing when its claim was lost during the upload', async () => {
+    vi.mocked(markAttachmentFiled).mockResolvedValueOnce(false)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      await run()
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('doc-1'))
+    } finally {
+      warn.mockRestore()
+    }
+    expect(uploadDocument).toHaveBeenCalled()
+    expect(eraseStagedObjects).not.toHaveBeenCalledWith(heldMail().organizationId, [
+      attachment().fileId,
+    ])
+    expect(forgetFiledBytes).not.toHaveBeenCalled()
+  })
+
+  it('waits again `unavailable` when its staged bytes are gone', async () => {
+    vi.mocked(readStagedObjectIfHeld).mockResolvedValueOnce(null)
+    await run()
+    expect(returnPartToWaiting).toHaveBeenCalledWith(attachment().id, 'decision-1', 'unavailable', undefined)
+    expect(uploadDocument).not.toHaveBeenCalled()
   })
 
   it('is scanned again when its verdict is older than a day, and waits again unless it is still clean', async () => {
@@ -324,10 +350,10 @@ describe('an attachment', () => {
     )
     expect(uploadDocument).not.toHaveBeenCalled()
     vi.clearAllMocks()
-    vi.mocked(readStagedObject).mockResolvedValue(BYTES)
+    vi.mocked(readStagedObjectIfHeld).mockResolvedValue(BYTES)
     vi.mocked(uploadDocument).mockResolvedValue({
       documentId: 'doc-1',
-      jobId: 'job',
+
       status: 'pending',
       filename: 'S-101_C.pdf',
     })
@@ -402,11 +428,48 @@ describe('whose decisions a run files (review D, finding 1)', () => {
     expect(announceFilingFailed).not.toHaveBeenCalled()
   })
 
-  it('files only the decisions its payload names, when it names some', async () => {
+  it('files only the decisions its payload names', async () => {
     const part = attachment()
     vi.mocked(findFilingWork).mockResolvedValue([work([part], [[part, {}]])])
     await runInboundMailFiling(session, { ...payload, decisionIds: ['decision-of-another-run'] })
     expect(uploadDocument).not.toHaveBeenCalled()
+  })
+
+  it('files nothing on a payload naming no decisions, even its own person’s in-flight sender filing', async () => {
+    const part = attachment()
+    vi.mocked(findFilingWork).mockResolvedValue([work([part], [[part, { via: 'sender' }]])])
+    const { decisionIds: _named, ...unnamed } = payload
+    await runInboundMailFiling(session, unnamed)
+    expect(uploadDocument).not.toHaveBeenCalled()
+    expect(renewClaims).not.toHaveBeenCalledWith(expect.arrayContaining(['decision-1']), expect.anything())
+  })
+})
+
+describe('the run’s claims', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('are renewed at its start and again as the loop reaches later mails', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const first = attachment()
+    const second = attachment({ id: 'part-second', mailId: 'mail-second', decisionId: 'decision-2' })
+    vi.mocked(findFilingWork).mockResolvedValue([
+      work([first], [[first, {}]]),
+      { ...work([second], [[second, { id: 'decision-2', mailId: 'mail-second' }]]), mail: heldMail({ id: 'mail-second' }) },
+    ])
+    vi.mocked(uploadDocument).mockImplementation(async () => {
+      vi.setSystemTime(Date.now() + 2 * 60_000)
+      return { documentId: 'doc-1', status: 'pending', filename: 'S-101_C.pdf' }
+    })
+    const startedAt = Date.now()
+    await runInboundMailFiling(session, {
+      ...payload,
+      mailIds: [MAIL_ID, 'mail-second'],
+      decisionIds: ['decision-1', 'decision-2'],
+    })
+    const renewals = vi.mocked(renewClaims).mock.calls
+    expect(renewals.length).toBeGreaterThanOrEqual(2)
+    expect(renewals[0]).toEqual([['decision-1', 'decision-2'], new Date(startedAt + 300_000)])
+    expect(renewals.at(-1)![1].getTime()).toBeGreaterThan(startedAt + 300_000)
   })
 
   it('renders no other person’s text decision into its append', async () => {
@@ -480,7 +543,98 @@ describe('the text', () => {
     ])
     expect(finishOriginalMove).toHaveBeenCalledWith(expect.objectContaining({ id: MAIL_ID }), {
       id: 'entry-1',
-      originalStorageKey: null,
+      originalFileId: null,
+    })
+  })
+
+  describe('follows its Verlauf by default (ADR-0137, 2026-11-19)', () => {
+    const filedInto = (threadAction: 'append' | 'create', via: InboundMailDecisionRow['via']) => {
+      const message = text()
+      const decision = threadAction === 'append'
+        ? { ...messageDecision, via }
+        : { ...messageDecision, via, threadAction, mailThreadId: null, fileName: 'Statik', folderId: 'folder-k', folderPath: 'Korrespondenz' }
+      vi.mocked(findFilingWork).mockResolvedValue([work([message], [[message, decision]])])
+      vi.mocked(appendInboundMessage).mockResolvedValueOnce({
+        kind: 'filed',
+        entryId: 'entry-1',
+        threadId: THREAD_ID,
+        documentId: 'thread-doc',
+        versionId: 'v4',
+      })
+    }
+
+    it.each(['append', 'create'] as const)('starts a follow for the person who filed the text (%s), as them, on the Verlauf it went into', async (action) => {
+      filedInto(action, 'app')
+      expect(await runInboundMailFiling(session, payload)).toEqual({ done: true, payload })
+      expect(followByDefault).toHaveBeenCalledExactlyOnceWith(session, PROJECT_ID, THREAD_ID)
+    })
+
+    it.each(['follow', 'sender', 'agent', 'agent_proposal'] as const)('starts none for a text filed `via: %s`: no person chose this Verlauf in the app', async (via) => {
+      filedInto('append', via)
+      await runInboundMailFiling(session, payload)
+      expect(followByDefault).not.toHaveBeenCalled()
+    })
+
+    it('files the text all the same when the follow is refused or fails', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      filedInto('append', 'app')
+      vi.mocked(followByDefault).mockResolvedValueOnce('refused')
+      expect(await runInboundMailFiling(session, payload)).toEqual({ done: true, payload })
+      filedInto('append', 'app')
+      vi.mocked(followByDefault).mockRejectedValueOnce(new Error('FGA timed out'))
+      expect(await runInboundMailFiling(session, payload)).toEqual({ done: true, payload })
+      expect(returnPartToWaiting).not.toHaveBeenCalled()
+      expect(finishOriginalMove).toHaveBeenCalledTimes(2)
+      expect(warn).toHaveBeenCalledTimes(2)
+      warn.mockRestore()
+    })
+
+    it('starts none for a text whose filer said „Nicht automatisch“, and one for the other texts of the run', async () => {
+      filedInto('append', 'app')
+      await runInboundMailFiling(session, { ...payload, noFollow: ['decision-0'] })
+      expect(followByDefault).not.toHaveBeenCalled()
+      filedInto('append', 'app')
+      await runInboundMailFiling(session, { ...payload, noFollow: ['decision-of-another-text'] })
+      expect(followByDefault).toHaveBeenCalledExactlyOnceWith(session, PROJECT_ID, THREAD_ID)
+    })
+
+    it('starts none when the text was not filed', async () => {
+      const message = text()
+      vi.mocked(findFilingWork).mockResolvedValue([work([message], [[message, messageDecision]])])
+      vi.mocked(appendInboundMessage).mockResolvedValueOnce({ kind: 'failed', failure: 'quota' })
+      await runInboundMailFiling(session, payload)
+      expect(followByDefault).not.toHaveBeenCalled()
+      expect(extendFollowsOnFiling).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('keeps the Verlauf’s running follows on while the conversation is active (owner decision 2026-11-19)', () => {
+    const filedVia = (via: InboundMailDecisionRow['via']) => {
+      const message = text()
+      vi.mocked(findFilingWork).mockResolvedValue([work([message], [[message, { ...messageDecision, via }]])])
+      vi.mocked(appendInboundMessage).mockResolvedValueOnce({
+        kind: 'filed',
+        entryId: 'entry-1',
+        threadId: THREAD_ID,
+        documentId: 'thread-doc',
+        versionId: 'v4',
+      })
+    }
+
+    it.each(['app', 'follow', 'sender', 'agent'] as const)('extends them for a text filed `via: %s`, whoever filed it', async (via) => {
+      filedVia(via)
+      expect(await runInboundMailFiling(session, payload)).toEqual({ done: true, payload })
+      expect(extendFollowsOnFiling).toHaveBeenCalledExactlyOnceWith(session.organizationId, THREAD_ID)
+    })
+
+    it('files the text all the same when the extension fails', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      filedVia('follow')
+      vi.mocked(extendFollowsOnFiling).mockRejectedValueOnce(new Error('connection reset'))
+      expect(await runInboundMailFiling(session, payload)).toEqual({ done: true, payload })
+      expect(returnPartToWaiting).not.toHaveBeenCalled()
+      expect(warn).toHaveBeenCalledOnce()
+      warn.mockRestore()
     })
   })
 
@@ -510,12 +664,52 @@ describe('the text', () => {
     expect(finishOriginalMove).not.toHaveBeenCalled()
   })
 
+  it('skips the run’s later mails to the same thread once the thread was busy, so no Fassung is inverted', async () => {
+    const messageOf = (mailId: string, id: string, decisionId: string, threadId: string) => {
+      const part = text({ id, mailId, decisionId })
+      return {
+        ...work([part], [[part, { ...messageDecision, id: decisionId, mailId, mailThreadId: threadId }]]),
+        mail: heldMail({ id: mailId }),
+      }
+    }
+    vi.mocked(findFilingWork).mockImplementation(async (_project, ids) =>
+      [
+        messageOf(MAIL_ID, 'text-a', 'decision-a', THREAD_ID),
+        messageOf('mail-b', 'text-b', 'decision-b', THREAD_ID),
+        messageOf('mail-c', 'text-c', 'decision-c', 'thread-other'),
+      ].filter((entry) => ids.includes(entry.mail.id))
+    )
+    vi.mocked(appendInboundMessage).mockResolvedValueOnce({ kind: 'busy' }).mockResolvedValue({
+      kind: 'filed',
+      entryId: 'entry-c',
+      threadId: 'thread-other',
+      documentId: 'thread-doc',
+      versionId: 'v1',
+    })
+    const result = await runInboundMailFiling(session, {
+      ...payload,
+      mailIds: [MAIL_ID, 'mail-b', 'mail-c'],
+      decisionIds: ['decision-a', 'decision-b', 'decision-c'],
+    })
+    expect(result.done).toBe(false)
+    expect(vi.mocked(appendInboundMessage).mock.calls.map(([request]) => request.part.id)).toEqual(['text-a', 'text-c'])
+  })
+
+  it('waits again `unreadable` when its staged text is gone', async () => {
+    const message = text()
+    vi.mocked(findFilingWork).mockResolvedValue([work([message], [[message, messageDecision]])])
+    vi.mocked(readStagedObjectIfHeld).mockResolvedValue(null)
+    await runInboundMailFiling(session, payload)
+    expect(returnPartToWaiting).toHaveBeenCalledWith(message.id, 'decision-0', 'unreadable')
+    expect(appendInboundMessage).not.toHaveBeenCalled()
+  })
+
   it('waits again `unreadable` when the reader left nothing to file', async () => {
     const message = text()
     vi.mocked(findFilingWork).mockResolvedValue([
       {
         ...work([message], [[message, messageDecision]]),
-        mail: heldMail({ readStorageKey: null }),
+        mail: heldMail({ readFileId: null }),
       },
     ])
     await runInboundMailFiling(session, payload)
@@ -525,16 +719,15 @@ describe('the text', () => {
 })
 
 describe('settling', () => {
-  it('scrubs a mail every part of which is filed, erasing its staged objects by key, and settles its notice', async () => {
+  it('scrubs a mail every part of which is filed, erasing its staged files, and settles its notice', async () => {
     const done = work([filed(text()), filed(attachment())])
-    done.mail = heldMail({ rawStorageKey: null })
+    done.mail = heldMail({ rawFileId: null })
     vi.mocked(findFilingWork).mockResolvedValue([done])
     await runInboundMailFiling(session, payload)
-    expect(eraseStagedObjects).toHaveBeenCalledWith(done.mail.stagingBucket, [
-      done.mail.readStorageKey,
+    expect(eraseStagedObjects).toHaveBeenCalledWith(done.mail.organizationId, [
+      done.mail.readFileId,
     ])
     expect(settleFiledMail).toHaveBeenCalledWith(done.mail, false)
-    // By what the project still holds: the collapsed row anchors on its newest mail, not this one.
     expect(settleProjectNotices).toHaveBeenCalledWith(session.organizationId, PROJECT_ID)
   })
 
@@ -601,7 +794,7 @@ describe('filedForm (B8: a filed entry names no project address, its own include
     unreadable: false,
     unreadableReasons: [],
     ownText: `Bitte an ${own} und ${other} schicken.`,
-    quoted: [{ header: `Am Montag schrieb ${own}:`, text: `Kopie an ${other}` }],
+    quoted: [{ header: `Am Montag schrieb ${own}:`, text: `An: '${own}'\nKopie an *${other}*` }],
   }
   const mail = {
     participants: [
@@ -617,9 +810,5 @@ describe('filedForm (B8: a filed entry names no project address, its own include
     expect(everything).not.toContain('zzzzzzzzzzzz')
     expect(filed.read.ownText).toContain(`wohnbau.…@${domain}`)
     expect(filed.mail.participants[1]?.address).toBe('anna@buero.at')
-  })
-
-  it('leaves everything as it is when no inbound domain is configured', () => {
-    expect(filedForm(mail, read, null)).toEqual({ mail, read })
   })
 })

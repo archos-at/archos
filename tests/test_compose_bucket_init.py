@@ -1,13 +1,3 @@
-"""Both Compose files' bucket init waits for the filer and checks the bucket by its whole name.
-
-The SeaweedFS healthcheck passes before the filer has registered with the
-master, so an init that does not wait for it fails a first boot. And the
-listing is checked for the bucket's whole name: a substring match would let
-`grid-documents-old` stand in for a `grid-documents` that was never created.
-This reads the files, so it runs without Docker; the commands themselves were
-run against SeaweedFS 3.80.
-"""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -38,3 +28,29 @@ def test_the_init_checks_the_listing_for_whole_bucket_names(name):
     assert "[[:space:]]" in command[command.index("s3.bucket.list") :]
     assert "grep -q grid-documents" not in command
     assert 'grep -q "$$b"' not in command
+
+
+AGENT_TIER = ("chat", "api", "agent-worker", "folder-cards-worker")
+
+
+def _settings(service: dict) -> set[str]:
+    environment = service.get("environment") or {}
+    if isinstance(environment, dict):
+        return set(environment)
+    return {entry.split("=", 1)[0] for entry in environment}
+
+
+def test_the_agent_tier_reads_files_from_the_file_service_and_knows_no_object_store():
+    services = yaml.safe_load((COMPOSE_DIR / "docker-compose.yaml").read_text())["services"]
+
+    for name in AGENT_TIER:
+        settings = _settings(services[name])
+        assert "FILES_URL" in settings, name
+        assert not {s for s in settings if s.startswith("SEAWEED_")}, name
+
+
+def test_the_object_store_has_no_identity_for_the_agent_tier():
+    store = yaml.safe_load((COMPOSE_DIR / "docker-compose.yaml").read_text())["services"]["seaweedfs"]
+
+    assert not {s for s in _settings(store) if "READONLY" in s}
+    assert "backend-read" not in " ".join(store["command"])

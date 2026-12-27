@@ -15,23 +15,15 @@ export type SideState =
   | { status: 'not-comparable' }
   | { status: 'failed' }
 
-/**
- * Open one Fassung for drawing, and release it when the comparison closes or
- * the file changes. A load that resolves after the cleanup ran destroys its
- * own result, or a closed dialog would keep a pdf.js worker and its page cache.
- *
- * `attempt` is how a reader's „Erneut versuchen" reaches here: a new number
- * opens the file again.
- */
 export function usePageSource(file: CompareFile, loadSource: SourceLoader, attempt = 0): SideState {
-  const { id, filename } = file
+  const { id, filename, versionId } = file
   const [state, setState] = useState<SideState>({ status: 'loading' })
 
   useEffect(() => {
     let cancelled = false
     let opened: PageSource | null = null
     setState({ status: 'loading' })
-    loadSource({ id, filename })
+    loadSource({ id, filename, versionId })
       .then((source) => {
         if (cancelled) {
           source.destroy()
@@ -48,12 +40,11 @@ export function usePageSource(file: CompareFile, loadSource: SourceLoader, attem
       cancelled = true
       opened?.destroy()
     }
-  }, [id, filename, loadSource, attempt])
+  }, [id, filename, versionId, loadSource, attempt])
 
   return state
 }
 
-/** The natural size of `page` in `source`, or null while unknown or when the source has no such page. */
 export function usePageSize(source: PageSource | null, page: number): PageSize | null {
   const [sized, setSized] = useState<{ source: PageSource; page: number; size: PageSize } | null>(
     null,

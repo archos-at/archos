@@ -1,36 +1,18 @@
 'use client'
 
-/**
- * Dev preview for the org Archiv — the real {@link OfficeShelfWorkspace}, with folders,
- * over fixtures, in the raised frame the real sheet renders.
- *
- * Nothing leaves the browser: a module-scope fetch shim answers the Archiv's
- * listing and folder routes from the arrays below (and keeps creates, renames,
- * moves and deletes in memory so the whole gesture set can be exercised), 404s
- * thumbnails so the SVG sketch fallback renders, and acknowledges uploads.
- *
- * States, by query string:
- *   (none)            a manager's Archiv, three folders deep, tagged documents
- *   ?folder=<id>      inside a folder (`f-plan`, `f-plan-eg`, `f-recht`)
- *   ?state=readonly   a member without `org:office_shelf:manage`: folders, search,
- *                     filters and preview, and nothing that mutates
- *   ?state=loading    the skeleton, held there
- *   ?state=empty      a first-run Archiv
- *
- * The return trail is seeded with a project visit, so the back control shows
- * what it shows in the app — the NAME of the project the reader came out of.
- * 404s outside development.
- */
-
 import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
 import { notFound } from 'next/navigation'
-// Imported from the module, not the shell barrel: the barrel also exports the
-// server-only OrgTopbar, which would drag `@/i18n/server` into this client page.
-import { BackLink } from '@/components/shell/back-link'
+import { DevRailShell } from '../_fixtures/rail-shell'
 import { writeTrail } from '@/lib/navigation/return-trail'
 import { OfficeShelfWorkspace } from '@/features/documents/components/office-shelf-workspace'
+import { OfficeShelfPlaces, OFFICE_SHELF_FILES_HREF } from '@/features/documents/components/office-shelf-places'
 import type { FileItem, FolderItem } from '@/features/documents/file-types'
+import { OfficeShelfWithNorms } from '@/features/base-knowledge'
+import type { NormRecognition } from '@/adapters/api/base-knowledge-client'
+import type { FolderNorm, FolderNormsDecision } from '@/lib/office-shelf/folder-norms-wire'
+import { NORM_RECOGNITION } from '../_fixtures/base-knowledge'
+import { FilePreviewBridge } from '@/features/documents/components/file-preview-host'
 
 function makeFile(
   id: string,
@@ -46,7 +28,7 @@ function makeFile(
     displayName: null,
     fileSize: 2_400_000,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId,
     createdAt: '2026-06-14T09:00:00Z',
     errorMessage: null,
@@ -89,16 +71,92 @@ const FILES: FileItem[] = [
   }),
 ]
 
+const NORMS_FOLDER = 'f-recht'
+
+const NORM_FILES: FileItem[] = [
+  makeFile('n1', 'OENORM_B_1600_2017.pdf', 'Barrierefreies Bauen, Planungsgrundlagen.', ['Norm', 'Barrierefreiheit'], NORMS_FOLDER),
+  makeFile('n2', 'OIB-RL_4_2023.pdf', 'OIB-Richtlinie 4, Nutzungssicherheit und Barrierefreiheit.', ['Richtlinie'], NORMS_FOLDER),
+  makeFile('n3', 'MA37_Weisung_Dachgeschoss.pdf', 'Weisung der MA 37 zum Dachgeschoßausbau.', ['Weisung'], NORMS_FOLDER),
+]
+
+const FOLDER_NORMS: FolderNorm[] = [
+  { documentId: 'n1', fileName: 'OENORM_B_1600_2017.pdf', designation: 'ÖNORM B 1600' },
+  { documentId: 'n3', fileName: 'MA37_Weisung_Dachgeschoss.pdf', designation: null },
+]
+
+type ShelfState = { files: FileItem[]; folders: FolderItem[]; normsDecided: boolean }
+
+const isNormsVariant = (): boolean => new URLSearchParams(window.location.search).get('variant') === 'norms'
+
+function recognition(documentIds: readonly string[], files: readonly FileItem[]): NormRecognition {
+  const [template] = NORM_RECOGNITION.proposals
+  return {
+    ...NORM_RECOGNITION,
+    proposals: files
+      .filter((file) => documentIds.includes(file.id))
+      .map((file) => ({ ...template, entryId: `recognised-${file.id}`, documentId: file.id, fileName: file.filename, editionOf: null })),
+    plain: [],
+  }
+}
+
+function answerNorms(path: string, method: string, body: string, state: ShelfState): Response | null {
+  const folderNorms = /^\/api\/office-shelf\/folders\/([^/]+)\/norms$/.exec(path)
+  if (folderNorms) {
+    const folderId = decodeURIComponent(folderNorms[1])
+    const norms = folderId === NORMS_FOLDER && !state.normsDecided ? FOLDER_NORMS : []
+    if (method === 'GET') return json({ folderId, total: norms.length, norms, nextCursor: null })
+    const { action } = JSON.parse(body || '{}') as { action: FolderNormsDecision['action'] }
+    state.normsDecided = true
+    const decision: FolderNormsDecision = { action, done: action === 'record' ? norms : [], failed: [], remaining: 0 }
+    return json(decision)
+  }
+  if (path === '/api/base-knowledge/recognize') {
+    const { documentIds } = JSON.parse(body || '{}') as { documentIds: string[] }
+    return json(recognition(documentIds, state.files))
+  }
+  if (path === '/api/base-knowledge/settle') {
+    const { rows } = JSON.parse(body || '{}') as { rows: { entryId: string; notNorm?: boolean }[] }
+    return json({ results: rows.map((row) => ({ entryId: row.entryId, outcome: row.notNorm ? 'not_norm' : 'confirmed', error: null })) })
+  }
+  return null
+}
+
+const binEntry = (folderId: string, name: string, documents: number, folders: number, document: { id: string; name: string } | null) => ({
+  folderId,
+  name,
+  path: name,
+  deletedAt: '2026-11-24T09:12:00Z',
+  deletedBy: { userId: 'user-maria', name: 'Maria Huber' },
+  purgeAfter: '2026-12-08T09:12:00Z',
+  status: 'pending',
+  documents,
+  folders,
+  canRestore: true,
+  restoreBlocked: null,
+  document,
+})
+
+const OFFICE_SHELF_BIN = {
+  entries: [
+    binEntry('bin-guides', 'Leitfäden 2019', 6, 2, null),
+    binEntry('bin-doc', 'Bauordnung_Kommentar_alt.pdf', 1, 1, { id: 'doc-old', name: 'Bauordnung_Kommentar_alt.pdf' }),
+  ],
+  canPurge: true,
+  nextCursor: null,
+}
+
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
-/** The fixture routes, answered from memory. `null` hands the request on. */
-function answer(url: string, method: string, state: { files: FileItem[]; folders: FolderItem[] }): Response | null {
+function answer(url: string, method: string, body: string, state: ShelfState): Response | null {
   const path = new URL(url, window.location.origin).pathname
+  const norms = isNormsVariant() ? answerNorms(path, method, body, state) : null
+  if (norms) return norms
   if (/\/api\/documents\/.+\/thumbnail$/.test(path)) return new Response(null, { status: 404 })
   if (path === '/api/documents' && method === 'GET') {
     return json({ documents: state.files, collectionName: 'archiv_dev', canManage: true })
   }
+  if (path === '/api/office-shelf/bin' && method === 'GET') return json(OFFICE_SHELF_BIN)
   if (path === '/api/office-shelf/folders' && method === 'GET') return json({ folders: state.folders })
   if (path === '/api/office-shelf/folders' && method === 'POST') {
     const created = folder(`f-${state.folders.length + 1}`, 'Neuer Ordner', 'Neuer Ordner', null)
@@ -110,8 +168,6 @@ function answer(url: string, method: string, state: { files: FileItem[]; folders
 }
 
 if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
-  // Seed the tab's return trail at module scope — before the first render, so
-  // the back control reads it on its own first effect.
   writeTrail([
     { path: '/app/projects/p1/files', label: 'Stadthaus Wien' },
     { path: window.location.pathname },
@@ -122,15 +178,15 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
     w.__officeShelfShim = true
     const real = window.fetch.bind(window)
     const params = new URLSearchParams(window.location.search)
-    const memory = {
-      files: params.get('state') === 'empty' ? [] : FILES,
+    const memory: ShelfState = {
+      files: params.get('state') === 'empty' ? [] : isNormsVariant() ? [...FILES, ...NORM_FILES] : FILES,
       folders: params.get('state') === 'empty' ? [] : FOLDERS,
+      normsDecided: false,
     }
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-      // `?state=loading` holds the listing in flight for good: the skeleton is the evidence.
       if (params.get('state') === 'loading' && url.includes('/api/office-shelf/')) return new Promise<Response>(() => {})
-      return answer(url, init?.method ?? 'GET', memory) ?? real(input, init)
+      return answer(url, init?.method ?? 'GET', typeof init?.body === 'string' ? init.body : '', memory) ?? real(input, init)
     }
   }
 }
@@ -139,19 +195,26 @@ export default function OfficeShelfLibraryDevPage(): JSX.Element {
   if (process.env.NODE_ENV !== 'development') {
     notFound()
   }
-  // Read after mount (not during render) so the fixture is identical on server
-  // and client — the same rule the other /dev previews follow.
   const [readOnly, setReadOnly] = useState(false)
+  const [withNorms, setWithNorms] = useState(false)
   useEffect(() => {
     setReadOnly(new URLSearchParams(window.location.search).get('state') === 'readonly')
+    setWithNorms(isNormsVariant())
   }, [])
+  const places = <OfficeShelfPlaces pathname={OFFICE_SHELF_FILES_HREF} />
 
   return (
-    <main className="mx-auto flex max-w-6xl flex-col p-6">
-      <BackLink fallbackHref="/app/projects" fallbackLabel="Back to projects" />
-      <div className="shadow-xs mt-3 flex h-[820px] flex-col overflow-hidden rounded-xl border">
-        <OfficeShelfWorkspace canManage={!readOnly} />
-      </div>
-    </main>
+    <DevRailShell projectId="dev" projectName="Stadthaus Wien" pathname={OFFICE_SHELF_FILES_HREF}>
+      {/* A page beside the rail, as /app/office-shelf renders since KAN-86: no sheet, no Schließen. */}
+      <FilePreviewBridge side={undefined}>
+        <div className="@container/section h-full min-h-0">
+          {withNorms ? (
+            <OfficeShelfWithNorms canManage={!readOnly} organizationName="Atelier Nord" places={places} normsInFolders />
+          ) : (
+            <OfficeShelfWorkspace canManage={!readOnly} organizationName="Atelier Nord" places={places} />
+          )}
+        </div>
+      </FilePreviewBridge>
+    </DevRailShell>
   )
 }

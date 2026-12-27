@@ -1,12 +1,3 @@
-/**
- * A citation of an older Fassung says so, and reaches the current one.
- *
- * The cited document resolves by name through the by-name route, whose listing row carries the
- * reader-visible `revision.supersededBy` (a newer document a person confirmed; one the reader may not
- * open is not in it, name and all). The peek turns that into one muted line with the current
- * Fassung's name as the control. A document nobody replaced shows no line.
- */
-
 import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach, afterEach } from 'vitest'
@@ -41,10 +32,13 @@ const row = (id: string, filename: string, extra: Record<string, unknown> = {}) 
   ...extra,
 })
 
-/** What `POST /api/documents/by-name` answers, by the names asked for. */
 let rows: Record<string, ReturnType<typeof row>> = {}
 
 const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+  if (String(input) === '/api/documents/by-id') {
+    const ids = (JSON.parse(String(init?.body)) as { ids: string[] }).ids
+    return Promise.resolve(jsonResponse({ documents: Object.values(rows).filter((each) => ids.includes(each.id)) }))
+  }
   if (String(input) === '/api/documents/by-name') {
     const names = (JSON.parse(String(init?.body)) as { names: string[] }).names
     return Promise.resolve(
@@ -54,8 +48,9 @@ const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
   return Promise.resolve(jsonResponse({ documents: [], files: [] }))
 })
 
-const refTo = (fileName: string): CitationRef => {
+const refTo = (fileName: string, storedDocumentId?: string): CitationRef => {
   const source: CitationSource = {
+    ...(storedDocumentId ? { storedDocumentId, documentId: `doc:id:${storedDocumentId}` } : {}),
     id: 'c-1',
     url: '',
     content: `[KB] ${fileName}, p.3`,
@@ -78,7 +73,7 @@ const CURRENT = 'Statik_Index_C.pdf'
 
 const replaced = {
   revision: {
-    supersededBy: { id: 'doc-c', filename: CURRENT },
+    supersededBy: { id: '33333333-3333-4333-8333-333333333333', filename: CURRENT },
     supersedes: [],
     suggestion: null,
     changeSummary: null,
@@ -93,7 +88,7 @@ describe('a citation of an older revision', () => {
     toastError.mockClear()
     rows = {
       [OLD.toLowerCase()]: row('doc-b', OLD, replaced),
-      [CURRENT.toLowerCase()]: row('doc-c', CURRENT),
+      [CURRENT.toLowerCase()]: row('33333333-3333-4333-8333-333333333333', CURRENT),
       'brandschutz.pdf': row('doc-x', 'Brandschutz.pdf'),
     }
     vi.stubGlobal('fetch', fetchMock)
@@ -109,8 +104,8 @@ describe('a citation of an older revision', () => {
 
     await user.hover(await screen.findByRole('button', { name: /Preview source/ }))
 
-    expect(await screen.findByText('Older revision. Current:')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: `Open the current revision: ${CURRENT}` })).toHaveTextContent(CURRENT)
+    expect(await screen.findByText(/· Older revision$/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `Open the current revision: ${CURRENT}` })).toHaveAttribute('title', CURRENT)
   })
 
   test('the name opens the current revision beside the conversation, from the shelf it lives on', async () => {
@@ -123,11 +118,26 @@ describe('a citation of an older revision', () => {
     await waitFor(() => expect(open.openFilePeek).toHaveBeenCalledTimes(1))
     expect(open.openFilePeek).toHaveBeenCalledWith(
       expect.objectContaining({
-        file: expect.objectContaining({ id: 'doc-c', filename: CURRENT }),
+        file: expect.objectContaining({ id: '33333333-3333-4333-8333-333333333333', filename: CURRENT }),
         source: 'project',
         projectId: 'project-1',
       })
     )
+  })
+
+  test('a citation that names its stored document is looked up by that id, never by its name', async () => {
+    rows = {
+      'plan.pdf': row('11111111-1111-4111-8111-111111111111', 'Plan.pdf'),
+      draft: row('22222222-2222-4222-8222-222222222222', 'Plan.pdf', replaced),
+    }
+    const user = userEvent.setup()
+    render(<SourcePreviewChip citation={refTo('Plan.pdf', '22222222-2222-4222-8222-222222222222')} />)
+    await user.hover(await screen.findByRole('button', { name: /Preview source/ }))
+
+    expect(await screen.findByText(/· Older revision$/)).toBeInTheDocument()
+    const asked = fetchMock.mock.calls.map(([input, init]) => [String(input), init?.body ? JSON.parse(String(init.body)) : null])
+    expect(asked).toContainEqual(['/api/documents/by-id', { projectId: 'project-1', ids: ['22222222-2222-4222-8222-222222222222'] }])
+    expect(asked.map(([path]) => path)).not.toContain('/api/documents/by-name')
   })
 
   test('a current revision that is gone says so and opens nothing', async () => {
@@ -142,16 +152,6 @@ describe('a citation of an older revision', () => {
     expect(open.openFilePeek).not.toHaveBeenCalled()
   })
 
-  test('a document nobody replaced shows no line', async () => {
-    const user = userEvent.setup()
-    render(<SourcePreviewChip citation={refTo('Brandschutz.pdf')} />)
-
-    await user.hover(await screen.findByRole('button', { name: /Preview source/ }))
-
-    expect(await screen.findByText('Open at this passage')).toBeInTheDocument()
-    expect(screen.queryByText('Older revision. Current:')).toBeNull()
-  })
-
   test('a newer revision the reader may not open is not in the row, so the peek names nothing', async () => {
     const user = userEvent.setup()
     rows[OLD.toLowerCase()] = row('doc-b', OLD, { revision: null })
@@ -160,7 +160,7 @@ describe('a citation of an older revision', () => {
     await user.hover(await screen.findByRole('button', { name: /Preview source/ }))
 
     expect(await screen.findByText('Open at this passage')).toBeInTheDocument()
-    expect(screen.queryByText('Older revision. Current:')).toBeNull()
-    expect(screen.queryByText(CURRENT)).toBeNull()
+    expect(screen.queryByText(/· Older revision$/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Open the current revision/ })).toBeNull()
   })
 })

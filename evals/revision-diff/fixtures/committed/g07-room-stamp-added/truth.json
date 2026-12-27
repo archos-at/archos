@@ -1,0 +1,44 @@
+{
+ "name": "g07-room-stamp-added",
+ "source": "generator",
+ "labelled": "written",
+ "pages": 1,
+ "null": false,
+ "what": "A room stamp was added in the corridor",
+ "changes": [
+  {
+   "id": "c1",
+   "page": 1,
+   "kind": "added",
+   "guard": null,
+   "what": "Raumstempel 0.08 Garderobe",
+   "before": null,
+   "after": [
+    0.43115,
+    0.48477,
+    0.04079,
+    0.01899
+   ],
+   "title_block": false
+  }
+ ],
+ "marks": [
+  {
+   "id": "a1",
+   "page": 1,
+   "box": [
+    0.4262,
+    0.4848,
+    0.0428,
+    0.0186
+   ],
+   "text": "Garderobe als Raum ausweisen",
+   "verdict": "done"
+  }
+ ],
+ "page_mm": [
+  420.0,
+  297.0
+ ],
+ "notes": []
+}

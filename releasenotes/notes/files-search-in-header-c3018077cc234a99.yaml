@@ -1,4 +1,6 @@
 ---
+# area: search
+# date: 2026-08-27
 improvements:
   - >
     Typing in the search field narrows the file list as you go, and Enter

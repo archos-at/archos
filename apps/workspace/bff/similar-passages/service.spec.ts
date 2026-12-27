@@ -12,15 +12,11 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Project } from '@/lib/db/schema/projects'
 import { makeProject } from '@/test-utils/db-fixtures'
 
-vi.mock('server-only', () => ({}))
 
 const state = vi.hoisted(() => ({
   reach: [] as Project[],
-  /** Per project id, the restricted collections the reader is cleared for. */
   cleared: new Map<string, string[]>(),
-  /** What the backend was asked, per call. */
   asked: [] as string[][],
-  /** What each backend call's request context was signed for. */
   signed: [] as Array<{ collectionScope?: unknown[]; organizationId?: string }>,
 }))
 
@@ -45,7 +41,7 @@ vi.mock('@/lib/documents/access', () => ({
   })),
 }))
 vi.mock('@/lib/projects/service', () => ({ listChatProjects: vi.fn(async () => state.reach) }))
-vi.mock('@/lib/office-shelf/repository', () => ({ findOfficeShelfDocumentsByFilenames: vi.fn(async () => []) }))
+vi.mock('@/lib/documents/repository', () => ({ findDocumentsByIds: vi.fn(async () => []), findDocumentsByFilenames: vi.fn(async () => []) }))
 vi.mock('@/lib/documents/shelf-listing', () => ({ toListedDocuments: vi.fn(async () => []) }))
 vi.mock('@/lib/documents/semantic-search', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/documents/semantic-search')>()
@@ -53,6 +49,7 @@ vi.mock('@/lib/documents/semantic-search', async (importOriginal) => {
     BACKEND_SEARCH_MAX_COLLECTIONS: actual.BACKEND_SEARCH_MAX_COLLECTIONS,
     projectsWithinCollectionCap: actual.projectsWithinCollectionCap,
     joinHitsToFiles: actual.joinHitsToFiles,
+    findHitDocuments: actual.findHitDocuments,
     planProjectSearch: vi.fn(async (_session: unknown, projectId: string) => {
       const project = state.reach.find((one) => one.id === projectId)
       if (!project) throw new Error('not found')
@@ -67,7 +64,10 @@ vi.mock('@/lib/documents/semantic-search', async (importOriginal) => {
 })
 
 import { ServiceUnavailableError } from '@/lib/api/errors'
-import { findOfficeShelfDocumentsByFilenames } from '@/lib/office-shelf/repository'
+import { getAccessibleDocument } from '@/lib/documents/access'
+import { findDocumentsByFilenames, findDocumentsByIds } from '@/lib/documents/repository'
+import { toListedDocuments } from '@/lib/documents/shelf-listing'
+import type { ListedDocument } from '@/lib/documents/shelf-listing'
 import { BACKEND_SEARCH_MAX_COLLECTIONS, hydrateProjectHits } from '@/lib/documents/semantic-search'
 import { findSimilarPassages, foldDocuments } from './service'
 
@@ -97,8 +97,7 @@ beforeEach(() => {
 })
 
 describe('the backend’s collection cap', () => {
-  it('stops adding projects before the collections pass it, the reader’s own project and the Büroablage kept', async () => {
-    // 30 projects of 40 collections each would be 1 200 collections.
+  it('stops adding projects before the collections pass it, the reader’s own project and the Bürobibliothek kept', async () => {
     for (const project of state.reach) state.cleared.set(project.id, restricted(project, 39))
 
     const response = await findSimilarPassages(session, request)
@@ -108,11 +107,10 @@ describe('the backend’s collection cap', () => {
     expect(collections.length).toBeLessThanOrEqual(BACKEND_SEARCH_MAX_COLLECTIONS)
     expect(collections.slice(0, 40)).toEqual(['proj_1', ...restricted(state.reach[0], 39)])
     expect(collections).toContain('archiv_org_1')
-    // The reader's own and eleven others fit (12 × 40 = 480, plus the Büroablage); the thirteenth would pass.
     expect(response.projectsSearched).toBe(11)
   })
 
-  it('cuts the reader’s own project to the cap when it alone passes it, and still asks the Büroablage', async () => {
+  it('cuts the reader’s own project to the cap when it alone passes it, and still asks the Bürobibliothek', async () => {
     state.cleared.set('p1', restricted(state.reach[0], BACKEND_SEARCH_MAX_COLLECTIONS + 5))
 
     const response = await findSimilarPassages(session, request)
@@ -135,13 +133,13 @@ describe('the base corpus in the signed scope', () => {
   it('signs the base entry with the office’s entitled countries, so a base source is found for them', async () => {
     await findSimilarPassages(session, legal)
 
-    expect(baseEntry()).toEqual({ collection: 'oib_knowledge', shelf: 'base', countries: ['QA'] })
+    expect(baseEntry()).toEqual({ collection: 'base_corpus', shelf: 'base', countries: ['QA'] })
   })
 
   it('signs an empty country list for an office entitled to none, so another country’s base text is not read', async () => {
     await findSimilarPassages({ ...session, organizationId: 'org_2' } as AuthorizedSession, legal)
 
-    expect(baseEntry()).toEqual({ collection: 'oib_knowledge', shelf: 'base', countries: [] })
+    expect(baseEntry()).toEqual({ collection: 'base_corpus', shelf: 'base', countries: [] })
   })
 })
 
@@ -153,7 +151,6 @@ describe('projectId', () => {
     const without = await findSimilarPassages(session, legal)
     const within = await findSimilarPassages(session, { ...legal, projectId: 'p3' })
 
-    // Nine projects either way: the current one is walked first, the count is of the others.
     expect(state.asked[0].slice().sort()).toEqual(state.asked[1].slice().sort())
     expect(state.asked[1][0]).toBe('proj_3')
     expect([without.projectsSearched, within.projectsSearched]).toEqual([9, 8])
@@ -187,11 +184,83 @@ describe('a failed join to the documents', () => {
     await expect(findSimilarPassages(session, request)).rejects.toBeInstanceOf(ServiceUnavailableError)
   })
 
-  it('is the error state for the Büroablage’s hits too', async () => {
+  it('is the error state for the Bürobibliothek’s hits too', async () => {
     answering('archiv_org_1', 'musterdetail.pdf')
-    vi.mocked(findOfficeShelfDocumentsByFilenames).mockRejectedValueOnce(new Error('connection terminated'))
+    vi.mocked(findDocumentsByFilenames).mockRejectedValueOnce(new Error('connection terminated'))
 
     await expect(findSimilarPassages(session, request)).rejects.toBeInstanceOf(ServiceUnavailableError)
+  })
+})
+
+describe('a Bürobibliothek hit that names its document by id', () => {
+  const DRAFT_ID = '4f9c1d2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f'
+  const SUBMISSION_ID = '5a0d2e3f-4c5b-4d6e-9f70-8b9cad1e2f30'
+  const listed = (id: string) =>
+    ({ id, filename: 'Musterdetail.pdf', collectionName: 'archiv_org_1', authoredBy: 'user', displayName: null, contentType: 'application/pdf', revisionFacts: null, revision: null }) as unknown as ListedDocument
+
+  it('joins the passages to the document the id names, not to a same-named one in another folder', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              documents: [
+                {
+                  collection: 'archiv_org_1',
+                  file_name: 'Musterdetail.pdf',
+                  document_id: SUBMISSION_ID,
+                  passages: [{ chunk_id: 'c1', snippet: 'Attika', page_number: 2, score: 0.9 }],
+                },
+              ],
+              origin: 'point',
+            }),
+            { status: 200 }
+          )
+      )
+    )
+    vi.mocked(findDocumentsByIds).mockImplementation(async (_shelf, _organizationId, ids) => ids.map((id) => ({ id }) as never))
+    vi.mocked(toListedDocuments).mockImplementation(async (_session, rows) => rows.map((row) => listed(row.id)))
+
+    const response = await findSimilarPassages(session, request)
+
+    expect(findDocumentsByIds).toHaveBeenCalledWith({ kind: 'office_shelf' }, 'org_1', [SUBMISSION_ID], { reader: { kind: 'screened-only' } })
+    expect(findDocumentsByFilenames).not.toHaveBeenCalled()
+    expect(JSON.stringify(response)).toContain(SUBMISSION_ID)
+    expect(JSON.stringify(response)).not.toContain(DRAFT_ID)
+  })
+})
+
+describe('a hit on the reader’s own shelf', () => {
+  it('is listed as the reader, who sees the newer Fassung there that replaces it', async () => {
+    vi.mocked(getAccessibleDocument).mockResolvedValueOnce({
+      id: 'd-own',
+      collectionName: 'personal_org_1__u1',
+      filename: 'quelle.pdf',
+      projectId: null,
+      scope: 'personal',
+      status: 'completed',
+      screeningOutcome: 'clean',
+    } as never)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              documents: [{ collection: 'personal_org_1__u1', file_name: 'Skizze v1.pdf', passages: [{ chunk_id: 'c1', snippet: 'Attika', page_number: 1, score: 0.9 }] }],
+              origin: 'point',
+            }),
+            { status: 200 }
+          )
+      )
+    )
+    vi.mocked(findDocumentsByFilenames).mockResolvedValueOnce([{ id: 'v1' } as never])
+    vi.mocked(toListedDocuments).mockResolvedValue([])
+
+    await findSimilarPassages(session, request)
+
+    expect(toListedDocuments).toHaveBeenCalledWith(session, [{ id: 'v1' }], { kind: 'screened-only', userId: 'u1' })
   })
 })
 

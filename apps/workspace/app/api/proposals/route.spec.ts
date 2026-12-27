@@ -1,24 +1,9 @@
 /**
  * @vitest-environment node
  */
-/**
- * Proposals no chat made (Piloti's filing suggestions) and proposals on the
- * Büroablage (0146), driven through the TYPED CLIENT (ADR-0055):
- *
- * - `GET /api/proposals` lists a shelf's open proposals with the documents
- *   they name, resolved for the reader, and leaves out one naming a document
- *   the reader cannot open;
- * - a proposal no conversation made is read through its documents: one the
- *   reader cannot resolve is a 404;
- * - a Büroablage proposal is read by any member and decided by its curators
- *   (`org:archiv:manage`), and can only move its documents;
- * - „create this folder and move these files into it" is one confirm: the
- *   apply makes the folder with its description, then files every item.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const SESSION = vi.hoisted(() => ({
   userId: 'user_1',
@@ -44,7 +29,7 @@ vi.mock('@/lib/documents/document-edits', () => ({
 vi.mock('@/lib/documents/document-listing', () => ({
   resolveProjectDocumentsByName: vi.fn(),
 }))
-vi.mock('@/lib/office-shelf/service', () => ({ resolveOfficeShelfDocumentsByName: vi.fn() }))
+vi.mock('@/lib/office-shelf/service', () => ({ resolveOfficeShelfDocumentsByName: vi.fn(), assertMoveKeepsOutOfStandards: vi.fn(async () => undefined) }))
 vi.mock('@/lib/office-shelf/folder-service', () => ({
   listOfficeShelfFolders: vi.fn(),
   ensureOfficeShelfFolderPaths: vi.fn(),
@@ -104,7 +89,8 @@ import {
   type ProjectFolderRow,
 } from '@/lib/projects/folder-service'
 import { onProposalDecided } from '@/lib/proposals/attention'
-import { applyProposal, getProposal, listOpenProposals, ProposalRequestError } from '@/lib/proposals/client'
+import { RequestError } from '@/lib/api/json-client'
+import { applyProposal, getProposal, listOpenProposals } from '@/lib/proposals/client'
 import {
   claimProposedChange,
   deleteUndecidedProposedChange,
@@ -129,7 +115,7 @@ const ROUTES: Array<{ pattern: RegExp; method: string; handler: Handler }> = [
 ]
 
 const run = async (path: string, init?: RequestInit) => {
-  const url = new URL(path, 'https://grid.test')
+  const url = new URL(path, 'https://example.test')
   const method = init?.method ?? 'GET'
   const route = ROUTES.find((entry) => entry.pattern.test(url.pathname) && entry.method === method)
   if (!route) throw new Error(`no route for ${method} ${url.pathname}`)
@@ -177,6 +163,7 @@ const row = (id: string, extra: Partial<ProposedChangeRow> = {}): ProposedChange
   applyingBy: null,
   applyingSince: null,
   originTraceId: 'trace-filing',
+  ownShelfOf: null,
   ...extra,
 })
 
@@ -196,8 +183,10 @@ beforeEach(() => {
     [OFFICE_SHELF, row(OFFICE_SHELF, { projectId: null, scope: 'office_shelf', payload: OFFICE_SHELF_MOVE })],
   ])
   vi.mocked(findProposedChange).mockImplementation(async (_org, id) => store.get(id) ?? null)
-  vi.mocked(listShelfProposals).mockImplementation(async (_org, shelf) =>
-    [...store.values()].filter((entry) => (shelf.scope === 'project' ? entry.projectId === shelf.projectId : entry.scope === shelf.scope))
+  vi.mocked(listShelfProposals).mockImplementation(async (_org, shelves) =>
+    [...store.values()].filter((entry) =>
+      shelves.some((shelf) => (shelf.scope === 'project' ? entry.projectId === shelf.projectId : entry.scope === shelf.scope))
+    )
   )
   vi.mocked(claimProposedChange).mockImplementation(async (_org, id, userId) => {
     const current = store.get(id)
@@ -236,7 +225,7 @@ describe('GET /api/proposals', () => {
       { id: 'doc_1', name: 'MA37_Bescheid.pdf' },
       { id: 'doc_2', name: 'Stellungnahme.pdf' },
     ])
-    expect(listShelfProposals).toHaveBeenCalledWith('org_1', { scope: 'project', projectId: PROJECT }, {
+    expect(listShelfProposals).toHaveBeenCalledWith('org_1', [{ scope: 'project', projectId: PROJECT }], {
       statuses: ['proposed'],
       kind: undefined,
       after: undefined,
@@ -249,18 +238,17 @@ describe('GET /api/proposals', () => {
     expect((await listOpenProposals({ projectId: PROJECT }, run)).proposals).toEqual([])
   })
 
-  it('lists the Büroablage’s with no project, to any member, decidable by its curators only', async () => {
+  it('lists the Bürobibliothek’s with no project, to any member, decidable by its curators only', async () => {
     const forMember = await listOpenProposals({ shelf: 'office_shelf' }, run)
     expect(forMember.proposals.map((entry) => [entry.proposal.id, entry.proposal.projectId, entry.proposal.canDecide])).toEqual([
       [OFFICE_SHELF, null, false],
     ])
     expect(requireProjectAccess).not.toHaveBeenCalled()
-    SESSION.permissions = ['org:archiv:manage']
+    SESSION.permissions = ['org:office_shelf:manage']
     expect((await listOpenProposals({ shelf: 'office_shelf' }, run)).proposals[0].proposal.canDecide).toBe(true)
   })
 
-  it('refuses a query that names no shelf, or two', async () => {
-    expect((await run('/api/proposals')).status).toBe(400)
+  it('refuses a query that names two shelves, or one it does not know', async () => {
     expect((await run(`/api/proposals?projectId=${PROJECT}&shelf=archiv`)).status).toBe(400)
     expect((await run(`/api/proposals?projectId=${PROJECT}&shelf=organization`)).status).toBe(400)
     expect((await run('/api/proposals?shelf=project')).status).toBe(400)
@@ -269,7 +257,7 @@ describe('GET /api/proposals', () => {
   it('lists the organization’s shelf (0176), which has no project either', async () => {
     const res = await run('/api/proposals?shelf=organization')
     expect(res.status).toBe(200)
-    expect(listShelfProposals).toHaveBeenCalledWith('org_1', { scope: 'organization' }, expect.objectContaining({ statuses: ['proposed'] }))
+    expect(listShelfProposals).toHaveBeenCalledWith('org_1', [{ scope: 'organization' }], expect.objectContaining({ statuses: ['proposed'] }))
   })
 })
 
@@ -277,7 +265,7 @@ describe('a proposal no conversation made', () => {
   it('is read through its documents: one the reader cannot resolve is a 404', async () => {
     expect((await getProposal(FILING, run)).proposal.id).toBe(FILING)
     vi.mocked(resolveProjectDocumentsByName).mockResolvedValue([])
-    await expect(getProposal(FILING, run)).rejects.toBeInstanceOf(ProposalRequestError)
+    await expect(getProposal(FILING, run)).rejects.toBeInstanceOf(RequestError)
     await expect(getProposal(FILING, run)).rejects.toMatchObject({ status: 404 })
   })
 
@@ -303,7 +291,6 @@ describe('a proposal no conversation made', () => {
       { documentId: 'doc_1', folderId: 'f_bescheide' },
       { documentId: 'doc_2', folderId: 'f_bescheide' },
     ])
-    // The judgement's trace carries the decision, as a turn's does for a card.
     await vi.waitFor(() =>
       expect(recordDecisionScore).toHaveBeenCalledWith(expect.objectContaining({ decision: 'accepted', traceId: 'trace-filing' }))
     )
@@ -329,10 +316,10 @@ describe('a proposal no conversation made', () => {
   })
 })
 
-describe('the Büroablage', () => {
+describe('the Bürobibliothek', () => {
   it('is decided by its curators: a member gets a 403', async () => {
     await expect(applyProposal(OFFICE_SHELF, run)).rejects.toMatchObject({ status: 403 })
-    SESSION.permissions = ['org:archiv:manage']
+    SESSION.permissions = ['org:office_shelf:manage']
     const { proposal } = await applyProposal(OFFICE_SHELF, run)
     expect(proposal.status).toBe('applied')
     expect(moveDocumentToFolder).toHaveBeenCalledWith({ documentId: 'doc_n', folderId: 'f_normen' }, SESSION)

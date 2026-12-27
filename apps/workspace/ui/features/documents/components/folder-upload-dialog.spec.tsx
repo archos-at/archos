@@ -3,8 +3,15 @@ import { useMemo, useState } from 'react'
 import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { FolderUploadDialog } from './folder-upload-dialog'
-import { buildFolderUploadPlan, type RevisionChoice, type FolderUploadPlan } from '../lib/folder-upload-plan'
+import {
+  buildFolderUploadPlan,
+  type FolderUploadPlan,
+  type FolderUploadPlanInput,
+  type RevisionChoice,
+} from '../lib/folder-upload-plan'
 import type { RevisionChange } from '../lib/revision-proposals'
+import type { ConflictChoice } from '../lib/name-conflict'
+import type { ConflictChange } from '../hooks/use-upload-decision'
 import type { FileItem } from './project-file-workspace'
 import { SUGGESTED_SCREENING_POLICY } from '@/lib/upload-screening/policy'
 
@@ -23,7 +30,7 @@ function doc(filename: string, overrides: Partial<FileItem> = {}): FileItem {
     displayName: null,
     fileSize: 100,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     originPath: null,
     contentHash: null,
@@ -42,14 +49,25 @@ function doc(filename: string, overrides: Partial<FileItem> = {}): FileItem {
   }
 }
 
-/** One new file, one that already exists — the shape the question is about. */
-function mixedPlan(): FolderUploadPlan {
-  return buildFolderUploadPlan({
+const W = [{ id: 'f-w', parentId: null, name: 'W', path: 'W' }]
+
+function mixedInput(): FolderUploadPlanInput {
+  return {
     files: [pathed('W/New.pdf'), pathed('W/EG.pdf')],
-    documents: [doc('EG.pdf')],
-    folders: [],
+    documents: [doc('EG.pdf', { folderId: 'f-w' })],
+    folders: W,
     currentFolderId: null,
-  })
+  }
+}
+
+function Choosing({ input, onConfirm = vi.fn() }: { input: FolderUploadPlanInput; onConfirm?: () => void }) {
+  const [choices, setChoices] = useState<Map<File, ConflictChoice>>(new Map())
+  const plan = useMemo(() => buildFolderUploadPlan({ ...input, conflictChoices: choices }), [input, choices])
+  const change = ({ files, choice }: ConflictChange) =>
+    setChoices((previous) => new Map([...previous, ...files.map((file) => [file, choice] as const)]))
+  return (
+    <FolderUploadDialog open onOpenChange={vi.fn()} plan={plan} currentFolderName={null} onConfirm={onConfirm} onConflictChange={change} />
+  )
 }
 
 function renderDialog(plan: FolderUploadPlan | null, onConfirm = vi.fn()) {
@@ -68,73 +86,66 @@ function renderDialog(plan: FolderUploadPlan | null, onConfirm = vi.fn()) {
 describe('FolderUploadDialog', () => {
   it('says what it is doing while the plan is still being worked out', () => {
     renderDialog(null)
-    // On a 500-file drop this is seconds long. A bare spinner would leave the
-    // reader guessing whether anything is uploading yet.
     expect(screen.getByTestId('folder-upload-planning')).toBeInTheDocument()
     expect(screen.getByTestId('folder-upload-confirm')).toBeDisabled()
   })
 
-  it('offers the update, ticked, and carries the answer to the caller', async () => {
-    const { onConfirm } = renderDialog(mixedPlan())
+  it('asks about a name its folder holds with Replace chosen, and sends what the reader picks', async () => {
+    const onConfirm = vi.fn()
+    render(<Choosing input={mixedInput()} onConfirm={onConfirm} />)
 
-    const toggle = screen.getByTestId('folder-upload-include-updates')
-    // Default ON: the gesture is "bring this folder in", and defaulting to off
-    // would make the common case a silent no-op that looks like a success.
-    expect(within(toggle).getByRole('checkbox')).toBeChecked()
-    // The same-name file is a new Fassung too, and the button says so.
+    const conflicts = screen.getByTestId('folder-upload-conflicts')
+    expect(within(conflicts).getByTestId('name-conflict-replace')).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent('Upload 2 files, 1 as a new revision')
 
-    await userEvent.click(within(toggle).getByRole('checkbox'))
+    await userEvent.click(within(conflicts).getByTestId('name-conflict-skip'))
     expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
+    expect(within(conflicts).getByTestId('name-conflict-outcome')).toHaveTextContent('Is not uploaded.')
+
+    await userEvent.click(within(conflicts).getByTestId('name-conflict-keep_both'))
+    expect(within(conflicts).getByTestId('name-conflict-outcome')).toHaveTextContent('Comes in as “EG 2.pdf”.')
+    expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 2 files$/)
 
     await userEvent.click(screen.getByTestId('folder-upload-confirm'))
-    expect(onConfirm).toHaveBeenCalledWith(false)
+    expect(onConfirm).toHaveBeenCalledWith()
   })
 
-  it('relabels the rows the reader has just switched off', async () => {
-    renderDialog(mixedPlan())
+  it('relabels the rows the reader has just switched', async () => {
+    render(<Choosing input={mixedInput()} />)
     await userEvent.click(screen.getByText(/Show all/i))
     const details = screen.getByTestId('folder-upload-details')
     expect(within(details).getByText('New revision')).toBeInTheDocument()
 
-    await userEvent.click(
-      within(screen.getByTestId('folder-upload-include-updates')).getByRole('checkbox'),
-    )
-
-    // A list still labelled „Neue Fassung" under an unticked box describes an
-    // upload that is not going to happen.
+    await userEvent.click(within(screen.getByTestId('folder-upload-conflicts')).getByTestId('name-conflict-skip'))
     expect(within(details).queryByText('New revision')).not.toBeInTheDocument()
     expect(within(details).getByText('Skipped')).toBeInTheDocument()
+
+    await userEvent.click(within(screen.getByTestId('folder-upload-conflicts')).getByTestId('name-conflict-keep_both'))
+    expect(within(details).getByText('Keep both')).toBeInTheDocument()
   })
 
-  it('asks nothing when nothing already exists', () => {
-    renderDialog(
-      buildFolderUploadPlan({
-        files: [pathed('W/New.pdf')],
-        documents: [],
-        folders: [],
-        currentFolderId: null,
-      }),
+  it('lists every conflict whole, with no count of the rest, and copies every path one per line', async () => {
+    const files = Array.from({ length: 40 }, (_, i) => [
+      pathed(`Projekt/Pläne/Einreichung/Grundriss_${i}.pdf`),
+      pathed(`Projekt/Pläne/Einreichung/grundriss_${i}.PDF`),
+    ]).flat()
+    const writeText = vi.fn(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    renderDialog(buildFolderUploadPlan({ files, documents: [], folders: [], currentFolderId: null }))
+
+    const conflicts = screen.getByTestId('folder-upload-conflicts')
+    expect(within(conflicts).getAllByTestId('name-conflict-row')).toHaveLength(40)
+    expect(conflicts).not.toHaveTextContent(/\+\d/)
+    expect(conflicts.querySelector('.truncate, [class*="line-clamp"]')).toBeNull()
+    expect(within(conflicts).getAllByTestId('name-conflict-outcome')[0]).toHaveTextContent('Comes in as “grundriss_0 2.PDF”.')
+
+    await userEvent.click(within(conflicts).getByTestId('name-conflict-copy'))
+    expect(writeText).toHaveBeenCalledWith(
+      Array.from({ length: 40 }, (_, i) => `Projekt/Pläne/Einreichung/grundriss_${i}.PDF`).join('\n'),
     )
-    // Absent, not present-and-unticked: the difference between "nothing to
-    // decide" and "decided for you".
-    expect(screen.queryByTestId('folder-upload-include-updates')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('folder-upload-revisions')).not.toBeInTheDocument()
-    // One file is one file: no „Datei(en)", no „Alle 1 Dateien".
-    expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
-    expect(screen.getByText('Show the file')).toBeInTheDocument()
-  })
-
-  it('gives the dialog the focus on open, not the first box', () => {
-    renderDialog(mixedPlan())
-    // A box wearing the focus ring on open looks more decided than the rows beside it.
-    expect(screen.getByTestId('folder-upload-dialog')).toHaveFocus()
   })
 
   it('still reports a drop that has nothing left to send', () => {
-    // Every file identical to what is filed, and filed where this drop would
-    // file it. The reader wants to read "already up to date"; what they must
-    // not get is a button that would do nothing.
     const file = pathed('W/EG.pdf')
     const digest = `sha256:${'a'.repeat(64)}`
     renderDialog(
@@ -151,17 +162,12 @@ describe('FolderUploadDialog', () => {
     expect(screen.getByTestId('folder-upload-confirm')).toBeDisabled()
   })
 
-  /*
-   * A rename here makes the plan and the corpus two different words for one
-   * row. A dialog that only ever says `EG.pdf` is asking a person to approve
-   * replacing a document they cannot find in their own file list.
-   */
   it('names the document a row will replace when the project calls it something else', () => {
     renderDialog(
       buildFolderUploadPlan({
         files: [pathed('W/EG.pdf')],
-        documents: [doc('EG.pdf', { displayName: 'Erdgeschoss — Freigabe' })],
-        folders: [],
+        documents: [doc('EG.pdf', { displayName: 'Erdgeschoss — Freigabe', folderId: 'f-w' })],
+        folders: W,
         currentFolderId: null,
       }),
     )
@@ -170,24 +176,22 @@ describe('FolderUploadDialog', () => {
     expect(within(details).getByText(/Erdgeschoss — Freigabe/)).toBeInTheDocument()
   })
 
-  it('warns about a file the project already holds under another name, and sends nothing', () => {
+  it('asks about a file whose name differs only in case as about the same name', () => {
     renderDialog(
       buildFolderUploadPlan({
         files: [pathed('W/DECKBLATT.pdf')],
-        documents: [doc('Deckblatt.pdf')],
-        folders: [],
+        documents: [doc('Deckblatt.pdf', { folderId: 'f-w' })],
+        folders: W,
         currentFolderId: null,
       }),
     )
 
-    const warning = screen.getByTestId('folder-upload-duplicates')
-    expect(within(warning).getByText(/Deckblatt\.pdf/)).toBeInTheDocument()
-    // Neither an update nor a new document: uploading would add a second copy,
-    // so there is nothing to press.
-    expect(screen.getByTestId('folder-upload-confirm')).toBeDisabled()
+    const conflicts = screen.getByTestId('folder-upload-conflicts')
+    expect(within(conflicts).getByText('W/DECKBLATT.pdf')).toBeInTheDocument()
+    expect(within(conflicts).getByTestId('name-conflict-outcome')).toHaveTextContent('new revision of “Deckblatt.pdf”')
   })
 
-  it('says that unchanged documents filed elsewhere are moved', () => {
+  it('uploads a file whose name lives in another folder as a document of its own, and asks nothing', () => {
     const file = pathed('Statik/EG.pdf')
     const digest = `sha256:${'a'.repeat(64)}`
     renderDialog(
@@ -200,10 +204,9 @@ describe('FolderUploadDialog', () => {
       }),
     )
 
-    expect(screen.getByTestId('folder-upload-refiled')).toBeInTheDocument()
-    // Not one byte to send, and still work to do: a disabled button here would
-    // claim the tree is already reproduced.
-    expect(screen.getByTestId('folder-upload-confirm')).toBeEnabled()
+    expect(screen.getByTestId('folder-upload-count-new')).toHaveTextContent('1')
+    expect(screen.queryByTestId('folder-upload-conflicts')).not.toBeInTheDocument()
+    expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
   })
 })
 
@@ -230,6 +233,28 @@ describe('FolderUploadDialog — loose files', () => {
     return { onConfirm, onOpenChange }
   }
 
+  function KeepingBoth({ file, onConfirm }: { file: File; onConfirm: () => void }) {
+    const [choice, setChoice] = useState<ConflictChoice | null>(null)
+    const plan = buildFolderUploadPlan({
+      files: [file],
+      documents: [doc('EG.pdf', { displayName: 'Erdgeschoss' })],
+      folders: [],
+      currentFolderId: null,
+      ...(choice ? { conflictChoices: new Map([[file, choice]]) } : {}),
+    })
+    return (
+      <FolderUploadDialog
+        open
+        onOpenChange={vi.fn()}
+        plan={plan}
+        currentFolderName={null}
+        onConfirm={onConfirm}
+        onConflictChange={(change) => setChoice(change.choice)}
+        kind="files"
+      />
+    )
+  }
+
   it('asks one file its own question and answers yes to the update', async () => {
     const { onConfirm } = renderFiles(
       buildFolderUploadPlan({
@@ -240,18 +265,23 @@ describe('FolderUploadDialog — loose files', () => {
       }),
     )
 
-    // A new Fassung, in the same words as a file under another name (ADR-0099); never „version".
     expect(screen.getByText('New revision of “EG.pdf”?')).toBeInTheDocument()
-    // Named as the corpus names it, so the reader can find what is replaced, and
-    // pointing at where the previous one stays: „Fassungen und Freigabe".
-    expect(screen.getByText(/“Erdgeschoss” is already here under this name/)).toHaveTextContent('Revisions and approval')
+    expect(screen.getByText(/“Erdgeschoss” is already in this folder under this name/)).toHaveTextContent('Revisions and approval')
     expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent('File as a new revision')
-    // No batch furniture around one file.
-    expect(screen.queryByTestId('folder-upload-include-updates')).not.toBeInTheDocument()
+    expect(screen.getByTestId('folder-upload-keep-both')).toBeDisabled()
     expect(screen.queryByTestId('folder-upload-count-new')).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByTestId('folder-upload-confirm'))
-    expect(onConfirm).toHaveBeenCalledWith(true)
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps both under the next free name, and confirms only once the plan carries that answer', async () => {
+    const onConfirm = vi.fn()
+    render(<KeepingBoth file={loose('EG.pdf', 5)} onConfirm={onConfirm} />)
+
+    expect(screen.getByText(/“Keep both” adds it beside it as “EG 2\.pdf”/)).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('folder-upload-keep-both'))
+    expect(onConfirm).toHaveBeenCalledTimes(1)
   })
 
   it('states an identical file and offers only a way out', async () => {
@@ -274,27 +304,6 @@ describe('FolderUploadDialog — loose files', () => {
     expect(onConfirm).not.toHaveBeenCalled()
   })
 
-  it('offers the move when an identical document is filed elsewhere', () => {
-    const file = loose('EG.pdf')
-    const digest = `sha256:${'c'.repeat(64)}`
-    renderFiles(
-      buildFolderUploadPlan({
-        files: [file],
-        documents: [doc('EG.pdf', { contentHash: digest, folderId: 'f-a' })],
-        folders: [
-          { id: 'f-a', parentId: null, name: 'A', path: 'A' },
-          { id: 'f-b', parentId: null, name: 'B', path: 'B' },
-        ],
-        currentFolderId: 'f-b',
-        digests: new Map([[file, digest]]),
-      }),
-      'B',
-    )
-
-    expect(screen.getByTestId('folder-upload-refiled')).toHaveTextContent('“B”')
-    expect(screen.getByTestId('folder-upload-confirm')).toBeEnabled()
-  })
-
   it('shows several files as a batch, without a folder count', () => {
     renderFiles(
       buildFolderUploadPlan({
@@ -308,14 +317,10 @@ describe('FolderUploadDialog — loose files', () => {
     expect(screen.getByText('Upload 2 files?')).toBeInTheDocument()
     expect(screen.getByTestId('folder-upload-count-update')).toHaveTextContent('1')
     expect(screen.queryByTestId('folder-upload-count-folders')).not.toBeInTheDocument()
-    expect(screen.getByTestId('folder-upload-include-updates')).toBeInTheDocument()
+    expect(screen.getByTestId('folder-upload-conflicts')).toBeInTheDocument()
   })
 })
 
-/**
- * ADR-0086: before anything is sent, the reader sees what the office's upload
- * screening holds back and why, and can release a single file.
- */
 describe('FolderUploadDialog — upload screening', () => {
   const screened = (released: File[] = []) => {
     const contract = pathed('Akt/Verträge/Architektenvertrag.pdf')
@@ -338,6 +343,27 @@ describe('FolderUploadDialog — upload screening', () => {
     expect(within(section).getByText('Akt/Verträge/Architektenvertrag.pdf')).toBeInTheDocument()
     expect(within(section).getByText(/Vertrag/)).toBeInTheDocument()
     expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent('1')
+  })
+
+  it('lists every excluded file whole, past twenty, and copies them all one per line', async () => {
+    const files = Array.from({ length: 30 }, (_, i) => pathed(`Akt/Rechnungen/Lieferant_${i}/Rechnung_${i}.pdf`))
+    const writeText = vi.fn(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    renderDialog(
+      buildFolderUploadPlan({
+        files,
+        documents: [],
+        folders: [],
+        currentFolderId: null,
+        screening: { policy: SUGGESTED_SCREENING_POLICY, basePath: null },
+      }),
+    )
+
+    const excluded = screen.getByTestId('folder-upload-excluded')
+    expect(within(excluded).getAllByText(/^Akt\/Rechnungen\//)).toHaveLength(30)
+    expect(excluded).not.toHaveTextContent(/\+\d+$/)
+    await userEvent.click(within(excluded).getByTestId('folder-upload-excluded-copy'))
+    expect(writeText).toHaveBeenCalledWith(files.map((file) => file.webkitRelativePath).join('\n'))
   })
 
   it('releases one file when the reader ticks it', async () => {
@@ -366,22 +392,21 @@ describe('FolderUploadDialog — upload screening', () => {
   })
 })
 
-/** What the Fassung probe answers for a dropped name (`name-probe-types.ts`). */
-function offered(name: string, ids: string[], overrides: { newer?: boolean; unambiguous?: boolean } = {}) {
+function offered(name: string, ids: string[], overrides: { newer?: boolean; higherIndex?: boolean; unambiguous?: boolean } = {}) {
   return {
     name,
     candidates: ids.map((id) => ({ id, filename: `${id}.pdf`, displayName: null, label: `Index ${id.toUpperCase()}` })),
     newer: overrides.newer ?? true,
+    higherIndex: overrides.higherIndex ?? overrides.newer ?? true,
     unambiguous: overrides.unambiguous ?? ids.length === 1,
   }
 }
 
-/** Forty publisher-export sheets that each continue one document, one that is unclear, one unchanged. */
 function exportPlan(count = 40): { plan: FolderUploadPlan; files: File[] } {
   const files = Array.from({ length: count }, (_, index) =>
     pathed(`Export/${index % 2 === 0 ? 'Grundrisse' : 'Schnitte'}/Blatt_${String(index).padStart(2, '0')}_Index_C.pdf`),
   )
-  const offers = new Map(files.map((file, index) => [file.name, offered(file.name, [`b${index}`])]))
+  const offers = new Map(files.map((file, index) => [file, offered(file.name, [`b${index}`])]))
   const plan = buildFolderUploadPlan({ files, documents: [], folders: [], currentFolderId: null, revisionOffers: offers })
   return { plan, files }
 }
@@ -402,25 +427,13 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
     expect(rows).toHaveLength(40)
     expect(screen.getByTestId('folder-upload-revision-master')).toHaveAttribute('data-state', 'checked')
     expect(screen.getByTestId('folder-upload-revision-master-label')).toHaveTextContent('All 40 as new revisions')
-    // One run per folder, named once over its rows, instead of the folder prefix eating every row's width.
     const groups = within(section).getAllByRole('group')
     expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual(['Export/Grundrisse', 'Export/Schnitte'])
     expect(within(groups[0]).getAllByTestId('folder-upload-revision-row')).toHaveLength(20)
     expect(rows[0]).not.toHaveTextContent('Export/')
     expect(rows[0]).toHaveTextContent('Blatt_00_Index_C.pdf')
-    // Then where it goes, with the label of the document it continues.
     expect(rows[0]).toHaveTextContent('Revision of b0.pdf · Index B0')
     expect(screen.queryByTestId('folder-upload-revisions-unclear')).not.toBeInTheDocument()
-  })
-
-  it('says once what filing as a new Fassung does, and what unticking does', () => {
-    renderPlan(exportPlan(2).plan)
-
-    const section = screen.getByTestId('folder-upload-revisions')
-    expect(section).toHaveTextContent('The older revision stays readable')
-    expect(section).toHaveTextContent('notes what changed')
-    expect(section).toHaveTextContent('unticked files come in as separate documents')
-    expect(section).toHaveTextContent('can be undone later')
   })
 
   it('answers the master box for the whole group in one change', async () => {
@@ -430,7 +443,6 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
 
     await userEvent.click(screen.getByTestId('folder-upload-revision-master'))
 
-    // All were ticked, so the click unticks all, as one change.
     expect(onRevisionChange).toHaveBeenCalledTimes(1)
     const change = onRevisionChange.mock.calls[0][0]
     expect(change.chosen).toBe(false)
@@ -440,7 +452,7 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
   it('overrides one row, shows the master half-filled with its count, and moves the confirm label', async () => {
     const { files } = exportPlan(3)
     const onRevisionChange = vi.fn()
-    const offers = new Map(files.map((file, index) => [file.name, offered(file.name, [`b${index}`])]))
+    const offers = new Map(files.map((file, index) => [file, offered(file.name, [`b${index}`])]))
     const plan = buildFolderUploadPlan({
       files,
       documents: [],
@@ -457,7 +469,6 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
     const boxes = screen.getAllByTestId('folder-upload-revision-choice')
     expect(boxes.map((box) => box.getAttribute('data-state'))).toEqual(['checked', 'checked', 'unchecked'])
 
-    // Sorted by folder: the unticked one (in Schnitte) comes last. A tap on its name toggles it too.
     const rows = screen.getAllByTestId('folder-upload-revision-row')
     await userEvent.click(within(rows[2]).getByText(/Blatt_01/))
     expect(onRevisionChange).toHaveBeenCalledWith({ files: [files[1]], chosen: true })
@@ -470,7 +481,7 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
       documents: [],
       folders: [],
       currentFolderId: null,
-      revisionOffers: new Map(files.map((file, index) => [file.name, offered(file.name, [`b${index}`])])),
+      revisionOffers: new Map(files.map((file, index) => [file, offered(file.name, [`b${index}`])])),
       revisionChoices: new Map(files.map((file) => [file, { chosen: false }])),
     })
     renderPlan(plan)
@@ -479,24 +490,21 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
     expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 2 files$/)
   })
 
-  it('asks the same-name files and the name series in ONE block, in the same words', () => {
+  it('asks a held name in the conflicts and the name series in its own block, and counts both as revisions', () => {
     const series = pathed('W/Blatt_Index_C.pdf')
     const plan = buildFolderUploadPlan({
       files: [pathed('W/EG.pdf'), series],
-      documents: [doc('EG.pdf')],
-      folders: [],
+      documents: [doc('EG.pdf', { folderId: 'f-w' })],
+      folders: W,
       currentFolderId: null,
-      revisionOffers: new Map([[series.name, offered(series.name, ['b'])]]),
+      revisionOffers: new Map([[series, offered(series.name, ['b'])]]),
     })
     renderPlan(plan)
 
     const block = screen.getByTestId('folder-upload-revisions')
-    expect(within(block).getByText('2 new revisions')).toBeInTheDocument()
-    // Each group says why Piloti thinks so.
-    const sameName = within(block).getByTestId('folder-upload-include-updates')
-    expect(sameName).toHaveTextContent('1 file of the same name as a new revision')
-    expect(sameName).toHaveTextContent('Same name as a document here')
+    expect(within(block).getByText('1 new revision')).toBeInTheDocument()
     expect(within(block).getByTestId('folder-upload-revisions-detected')).toHaveTextContent('Name series')
+    expect(within(screen.getByTestId('folder-upload-conflicts')).getByText('W/EG.pdf')).toBeInTheDocument()
     expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent('Upload 2 files, 2 as new revisions')
   })
 
@@ -507,7 +515,7 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
       documents: [],
       folders: [],
       currentFolderId: null,
-      revisionOffers: new Map(files.map((file, index) => [file.name, offered(file.name, [`b${index}`])])),
+      revisionOffers: new Map(files.map((file, index) => [file, offered(file.name, [`b${index}`])])),
       revisionChoices: new Map([[files[1], { chosen: false }]]),
     })
     renderPlan(plan)
@@ -520,15 +528,16 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
   it('keeps the ones that need the reader apart, unticked, with a subject, and nothing preselected', () => {
     const several = pathed('Export/Schnitt_AA_Index_D.pdf')
     const older = pathed('Export/Schnitt_BB_Index_A.pdf')
+    const single = pathed('Export/Grundriss_Index_C.pdf')
     const plan = buildFolderUploadPlan({
-      files: [several, older, pathed('Export/Grundriss_Index_C.pdf')],
+      files: [several, older, single],
       documents: [],
       folders: [],
       currentFolderId: null,
       revisionOffers: new Map([
-        [several.name, offered(several.name, ['c', 'b'])],
-        [older.name, offered(older.name, ['c'], { newer: false, unambiguous: false })],
-        ['Grundriss_Index_C.pdf', offered('Grundriss_Index_C.pdf', ['g'])],
+        [several, offered(several.name, ['c', 'b'])],
+        [older, offered(older.name, ['c'], { newer: false, unambiguous: false })],
+        [single, offered(single.name, ['g'])],
       ]),
     })
     renderPlan(plan)
@@ -536,12 +545,10 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
     expect(within(screen.getByTestId('folder-upload-revisions-detected')).getAllByTestId('folder-upload-revision-row')).toHaveLength(1)
     const unclear = screen.getByTestId('folder-upload-revisions-unclear')
     expect(within(unclear).getByText('2 files need your choice')).toBeInTheDocument()
-    // The hint says what choosing does: it ticks.
     expect(unclear).toHaveTextContent('Choose a document or tick the file, and it is filed as a new revision.')
     const rows = within(unclear).getAllByTestId('folder-upload-revision-unclear-row')
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent('Several documents could be meant')
-    // Unticked, so the field shows its placeholder rather than a document that looks chosen.
     const pick = within(rows[0]).getByTestId('folder-upload-revision-pick')
     expect(pick).toHaveAttribute('data-placeholder')
     expect(pick).toHaveTextContent('Choose the document…')
@@ -552,6 +559,23 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
     }
   })
 
+  it('calls files that differ by date only possible revisions, unticked, and says why', () => {
+    const minutes = pathed('Export/Protokoll_2026-08-12.pdf')
+    const plan = buildFolderUploadPlan({
+      files: [minutes, pathed('Export/Other.pdf')],
+      documents: [],
+      folders: [],
+      currentFolderId: null,
+      revisionOffers: new Map([[minutes, offered(minutes.name, ['m'], { higherIndex: false, unambiguous: false })]]),
+    })
+    renderPlan(plan)
+
+    expect(screen.getByTestId('folder-upload-revisions')).toHaveTextContent('1 possible new revision')
+    expect(screen.queryByTestId('folder-upload-revisions-detected')).not.toBeInTheDocument()
+    expect(screen.getByTestId('folder-upload-revision-unclear-row')).toHaveTextContent('No higher index in the name than “m.pdf”')
+    expect(screen.getByTestId('folder-upload-revision-choice')).toHaveAttribute('data-state', 'unchecked')
+  })
+
   it('shows the chosen document in the field once the reader has chosen one', () => {
     const several = pathed('Export/Schnitt_AA_Index_D.pdf')
     const plan = buildFolderUploadPlan({
@@ -559,7 +583,7 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
       documents: [],
       folders: [],
       currentFolderId: null,
-      revisionOffers: new Map([[several.name, offered(several.name, ['c', 'b'])]]),
+      revisionOffers: new Map([[several, offered(several.name, ['c', 'b'])]]),
       revisionChoices: new Map([[several, { targetId: 'b', chosen: true }]]),
     })
     renderPlan(plan)
@@ -573,11 +597,11 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
     const reexport = pathed('Export/EG_Grundriss_Index_C.pdf', 100)
     const plan = buildFolderUploadPlan({
       files: [reexport],
-      documents: [doc('EG_Grundriss_Index_C.pdf', { fileSize: 100, contentHash: 'sha' })],
-      folders: [],
+      documents: [doc('EG_Grundriss_Index_C.pdf', { fileSize: 100, contentHash: 'sha', folderId: 'f-export' })],
+      folders: [{ id: 'f-export', parentId: null, name: 'Export', path: 'Export' }],
       currentFolderId: null,
       digests: new Map([[reexport, 'sha']]),
-      revisionOffers: new Map([[reexport.name, offered(reexport.name, ['b'])]]),
+      revisionOffers: new Map([[reexport, offered(reexport.name, ['b'])]]),
     })
     render(<FolderUploadDialog open onOpenChange={vi.fn()} plan={plan} currentFolderName={null} onConfirm={vi.fn()} />)
 
@@ -585,21 +609,9 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
     expect(screen.getByTestId('folder-upload-count-unchanged')).toHaveTextContent('1')
     expect(screen.getByTestId('folder-upload-action-unchanged')).toBeInTheDocument()
   })
-
-  it('cannot be answered without a handler: the boxes are disabled', () => {
-    render(<FolderUploadDialog open onOpenChange={vi.fn()} plan={exportPlan(2).plan} currentFolderName={null} onConfirm={vi.fn()} />)
-
-    expect(screen.getByTestId('folder-upload-revision-master')).toBeDisabled()
-  })
 })
 
-/**
- * One loose file that continues a document under another name: its own light
- * layout, like the same-name single file, and two named outcomes instead of a
- * master box over a list of one.
- */
 describe('FolderUploadDialog — one file that continues a document', () => {
-  /** The dialog with its answers re-planned, as `useUploadDecision` does, and what the confirm saw. */
   function Answering({
     file,
     offer,
@@ -617,7 +629,7 @@ describe('FolderUploadDialog — one file that continues a document', () => {
           documents: [],
           folders: [],
           currentFolderId: null,
-          revisionOffers: new Map([[file.name, offer]]),
+          revisionOffers: new Map([[file, offer]]),
           revisionChoices: choices,
         }),
       [file, offer, choices],
@@ -671,7 +683,6 @@ describe('FolderUploadDialog — one file that continues a document', () => {
 
     await userEvent.click(screen.getByTestId('folder-upload-sole-separate'))
 
-    // Confirming in the same tick would have applied the plan with the box still ticked.
     expect(onConfirm).toHaveBeenCalledTimes(1)
     expect(onConfirm.mock.calls[0][0].files[0].revisionOf.chosen).toBe(false)
   })
@@ -684,8 +695,18 @@ describe('FolderUploadDialog — one file that continues a document', () => {
     expect(screen.getByText('Is “EG_Index_C.pdf” a new revision?')).toBeInTheDocument()
     expect(screen.getByTestId('folder-upload-revision-pick')).toHaveTextContent('Choose the document…')
     expect(screen.getByTestId('folder-upload-sole-revision')).toBeDisabled()
-    // A document of its own needs no choice.
     expect(screen.getByTestId('folder-upload-sole-separate')).toBeEnabled()
+  })
+
+  it('leads with the separate document when only the date is newer, and says that the date does not settle it', () => {
+    const file = loose('Protokoll_2026-08-12.pdf')
+    render(<Answering file={file} offer={offered(file.name, ['c'], { higherIndex: false, unambiguous: false })} onConfirm={vi.fn()} />)
+
+    expect(screen.getByText('Is “Protokoll_2026-08-12.pdf” a new revision?')).toBeInTheDocument()
+    expect(screen.getByText(/has no higher index than “c\.pdf”/)).toBeInTheDocument()
+    expect(screen.getByTestId('folder-upload-sole-separate').className).toContain('bg-primary')
+    expect(screen.getByTestId('folder-upload-sole-revision').className).not.toContain('bg-primary')
+    expect(screen.getByTestId('folder-upload-sole-revision')).toBeEnabled()
   })
 
   it('leads with the separate document when the file is not newer than the one it would continue', () => {
@@ -695,5 +716,83 @@ describe('FolderUploadDialog — one file that continues a document', () => {
     expect(screen.getByText(/is not newer than “c\.pdf”/)).toBeInTheDocument()
     expect(screen.getByTestId('folder-upload-sole-separate').className).toContain('bg-primary')
     expect(screen.getByTestId('folder-upload-sole-revision').className).not.toContain('bg-primary')
+  })
+})
+
+describe('FolderUploadDialog — files the upload will skip', () => {
+  const refusalOf = (file: File) =>
+    file.name.endsWith('.dwg') ? { code: 'INVALID_TYPE' as const } : file.size > 1000 ? { code: 'FILE_TOO_LARGE' as const, limit: 1000 } : null
+
+  it('counts skipped files apart from the new ones and lists them with their reason before the reader confirms', () => {
+    renderDialog(
+      buildFolderUploadPlan({
+        files: [pathed('W/New.pdf'), pathed('W/CAD/a.dwg'), pathed('W/CAD/b.dwg'), pathed('W/Big.pdf', 2048)],
+        documents: [],
+        folders: [],
+        currentFolderId: null,
+        refusalOf,
+      })
+    )
+    expect(screen.getByTestId('folder-upload-count-new')).toHaveTextContent('1')
+    expect(screen.getByTestId('folder-upload-count-folders')).toHaveTextContent('1')
+    const refused = screen.getByTestId('folder-upload-refused')
+    expect(refused).toHaveTextContent('3 files will be skipped')
+    const reasons = within(refused).getAllByTestId('folder-upload-refused-reason').map((node) => node.textContent)
+    expect(reasons[0]).toBe('File type not accepted: .dwg (2)')
+    expect(reasons[1]).toMatch(/^1 file is larger than /)
+    expect(refused).toHaveTextContent('W/CAD/a.dwg')
+    const underReason = (index: number) =>
+      within(within(refused).getAllByRole('list')[index]).getAllByRole('listitem').map((row) => row.querySelector('[title]')?.getAttribute('title'))
+    expect(underReason(0)).toEqual(['W/CAD/a.dwg', 'W/CAD/b.dwg'])
+    expect(underReason(1)).toEqual(['W/Big.pdf'])
+    expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
+  })
+
+  it('names an empty file with its path and asks for it again, and uploads the rest', () => {
+    const emptyOrNot = (file: File) => (file.size === 0 ? { code: 'FILE_EMPTY' as const } : null)
+    renderDialog(
+      buildFolderUploadPlan({
+        files: [pathed('W/New.pdf'), pathed('W/Einreichung/Leer.pdf', 0)],
+        documents: [],
+        folders: [],
+        currentFolderId: null,
+        refusalOf: emptyOrNot,
+      })
+    )
+    const refused = screen.getByTestId('folder-upload-refused')
+    expect(refused).toHaveTextContent('1 file will be skipped')
+    const reasons = within(refused).getAllByTestId('folder-upload-refused-reason').map((node) => node.textContent)
+    expect(reasons).toEqual(['1 file is empty (0 bytes): upload the file again'])
+    expect(refused).toHaveTextContent('W/Einreichung/Leer.pdf')
+    expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
+  })
+
+  it('says how many files are under a folder that cannot be created, and why', () => {
+    const deep = Array.from({ length: 13 }, (_, index) => `d${index}`).join('/')
+    renderDialog(
+      buildFolderUploadPlan({
+        files: [pathed('W/New.pdf'), pathed(`${deep}/a.pdf`), pathed(`${deep}/b.pdf`), pathed('W/nul/c.pdf'), pathed(`W/${'x'.repeat(121)}/d.pdf`)],
+        documents: [],
+        folders: [],
+        currentFolderId: null,
+      })
+    )
+    const refused = screen.getByTestId('folder-upload-refused')
+    expect(refused).toHaveTextContent('4 files will be skipped')
+    const reasons = within(refused).getAllByTestId('folder-upload-refused-reason').map((node) => node.textContent)
+    expect(reasons).toEqual([
+      '2 files are more than 12 folder levels deep',
+      '1 file is in a folder with a reserved name (con, prn, aux or nul): please rename it',
+      '1 file is in a folder whose name is longer than 120 characters',
+    ])
+    expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
+  })
+
+  it('offers nothing to upload when every file would be skipped', () => {
+    renderDialog(
+      buildFolderUploadPlan({ files: [pathed('W/a.dwg')], documents: [], folders: [], currentFolderId: null, refusalOf })
+    )
+    expect(screen.getByTestId('folder-upload-count-folders')).toHaveTextContent('0')
+    expect(screen.getByTestId('folder-upload-confirm')).toBeDisabled()
   })
 })

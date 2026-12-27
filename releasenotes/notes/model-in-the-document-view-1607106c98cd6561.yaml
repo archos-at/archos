@@ -1,0 +1,16 @@
+---
+# area: bim
+# date: 2026-12-11
+features:
+  - >
+    An IFC model now opens in the same view as a plan, on the page and beside
+    the chat, down to a narrow pane: the bar carries „Messen“, „Schnitt“ and
+    „Anmerkung“, and resting on a component says what it is.
+improvements:
+  - >
+    A click on a component names it and offers „Eigenschaften“, and the rarer
+    tools („Struktur“, „Tabellen“, „Modell prüfen“, „BCF“) are rows in Details that
+    open over the building instead of on a page of their own.
+  - >
+    The selected component is drawn in a neutral ink, so it is never mistaken
+    for a colleague's annotation.

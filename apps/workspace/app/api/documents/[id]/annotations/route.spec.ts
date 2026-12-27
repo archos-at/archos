@@ -1,23 +1,11 @@
+import { onAPage, writtenHere } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
- */
-/**
- * The Anmerkungen routes and their service, driven through the TYPED CLIENT
- * (ADR-0055): the browser uses the same functions, so a path or a field the two
- * disagreed on would fail here.
- *
- * The document reader, the repository and the room are mocked; what is under
- * test is the service's rules between them: access follows the document, a
- * read-only reader gets the list without the controls, the Fassung a mark was
- * set on decides whether it is drawn, a region stays on its page, a proposal
- * becomes the office's only by a person, a status move carries its
- * bookkeeping and loses to a colleague's earlier move, only the person who set
- * a mark (or Piloti, for the person it set it for) deletes it, the person a
- * reply was posted for deletes that, and every write tells the room.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@/lib/bim/model-queries', () => ({ findBimModelByDocument: vi.fn().mockResolvedValue(null) }))
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn().mockResolvedValue({
     userId: 'user_1',
@@ -35,11 +23,12 @@ vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn() }
 vi.mock('@/lib/realtime/document-channel', () => ({ publishToDocumentRoom: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
-// Whom new marks tell, at its seam: the rest of the attention runs as it is.
 vi.mock('@/lib/annotations/attention', async (original) => ({
   ...(await original<typeof import('@/lib/annotations/attention')>()),
   onMarksSet: vi.fn(async () => undefined),
 }))
+vi.mock('@/lib/drawing-reviews/repository', () => ({ findReview: vi.fn(async () => null) }))
+vi.mock('@/lib/person-inks/repository', () => ({ assignInks: vi.fn(async (_org: string, ids: string[]) => new Map(ids.map((id, at) => [id, at + 3]))) }))
 vi.mock('@/lib/annotations/repository', () => ({
   AnnotationLimitReachedError: class AnnotationLimitReachedError extends Error {},
   ReplyLimitReachedError: class ReplyLimitReachedError extends Error {},
@@ -80,6 +69,7 @@ import { publishToDocumentRoom } from '@/lib/realtime/document-channel'
 import { userHoldsProjectPermission } from '@/lib/authz/project-membership'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
+import { findReview, type ReviewRecord } from '@/lib/drawing-reviews/repository'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { captureServer } from '@/lib/analytics/posthog-server'
@@ -88,6 +78,7 @@ import { expectRegistered } from '@/test-utils/audit'
 import { GET as list, POST as create } from './route'
 import { DELETE as remove, GET as readOne, PATCH as patch } from './[annotationId]/route'
 import { POST as reply } from './[annotationId]/replies/route'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 
@@ -121,7 +112,7 @@ const ROUTES: Array<{ pattern: RegExp; method: string; handler: Handler; params:
 ]
 
 const run = async (path: string, init?: RequestInit) => {
-  const url = new URL(path, 'https://grid.test')
+  const url = new URL(path, 'https://example.test')
   const method = init?.method ?? 'GET'
   const route = ROUTES.find((entry) => entry.pattern.test(url.pathname) && entry.method === method)
   if (!route) throw new Error(`no route for ${method} ${url.pathname}`)
@@ -135,10 +126,13 @@ const DOC = {
   organizationId: 'org_1',
   scope: 'project',
   projectId: 'proj_1',
+  filename: 'Grundriss_EG.pdf',
   publishedVersionId: 'ver_2',
 } as Partial<Document> as Document
 
 const RECORD: AnnotationRecord = {
+  ...noRoundFacts(),
+  ...onAPage(),
   id: 'ann_1',
   organizationId: 'org_1',
   documentId: 'doc_1',
@@ -150,9 +144,16 @@ const RECORD: AnnotationRecord = {
   y: 0.5,
   w: null,
   h: null,
+  points: null,
+  reading: null,
   kind: 'defect',
   body: 'Tür T30 fehlt im Fluchtweg',
   basis: null,
+  finding: null,
+  findingGroupId: null,
+  findingSubject: null,
+  setAsideReason: null,
+  setAsideNote: null,
   authorKind: 'person',
   status: 'open',
   assigneeUserId: null,
@@ -173,6 +174,8 @@ const RECORD: AnnotationRecord = {
 }
 
 const PROPOSAL: AnnotationRecord = {
+  ...noRoundFacts(),
+  ...onAPage(),
   ...RECORD,
   id: 'ann_p',
   authorKind: 'piloti',
@@ -197,6 +200,7 @@ beforeEach(() => {
   vi.mocked(deleteDocumentAnnotation).mockResolvedValue(true)
   vi.mocked(deleteAnnotationReply).mockResolvedValue(true)
   vi.mocked(insertAnnotationReply).mockResolvedValue({
+    ...writtenHere(),
     id: 'rep_1',
     organizationId: 'org_1',
     annotationId: 'ann_1',
@@ -263,10 +267,12 @@ describe('GET /api/documents/[id]/annotations', () => {
     expect(listDocumentAnnotations).not.toHaveBeenCalled()
   })
 
-  it('carries none on a chat attachment', async () => {
+  it('carries the marks on a chat attachment, which a person can mark too', async () => {
     vi.mocked(getAccessibleDocument).mockResolvedValue({ ...DOC, scope: 'session' } as Document)
 
-    await expect(listAnnotations('doc_1', run)).resolves.toEqual({ annotations: [], canAnnotate: false, pilotiWakes: false })
+    const listed = await listAnnotations('doc_1', run)
+    expect(listed.annotations).toHaveLength(1)
+    expect(listed.canAnnotate).toBe(true)
   })
 })
 
@@ -278,6 +284,21 @@ describe('GET /api/documents/[id]/annotations/[annotationId]', () => {
 
     expect(findDocumentAnnotation).toHaveBeenCalledWith('org_1', 'doc_1', 'ann_1')
     expect(mark).toMatchObject({ id: 'ann_1', number: 1, canEdit: false, createdByName: 'Anna Berger' })
+  })
+
+  it('names a guest of the review and keeps their colour, as the list does', async () => {
+    const people = [{ personId: 'guest_max', name: 'Max Ortner', external: true }]
+    vi.mocked(findReview).mockResolvedValue({ people } as unknown as ReviewRecord)
+    const byGuest = { ...RECORD, createdBy: 'guest_max' }
+    vi.mocked(findDocumentAnnotation).mockResolvedValue(byGuest)
+    vi.mocked(listDocumentAnnotations).mockResolvedValue([byGuest])
+
+    const one = await getAnnotation('doc_1', 'ann_1', run)
+    const listed = await listAnnotations('doc_1', run)
+    vi.mocked(findReview).mockResolvedValue(null)
+
+    expect(one).toMatchObject({ createdByName: 'Max Ortner', inks: { guest_max: 3 } })
+    expect(listed.annotations).toEqual([one])
   })
 
   it('is not found for a mark that is gone, so a hint about it takes it off the list', async () => {
@@ -355,6 +376,8 @@ describe('POST /api/documents/[id]/annotations', () => {
   })
 })
 
+const NOT_DONE = { doneBy: null, doneAt: null, doneHow: null, doneIn: null, sentAt: null }
+
 describe('PATCH /api/documents/[id]/annotations/[annotationId]', () => {
   it('takes a proposal over: open, accepted by the person, compared against „proposed"', async () => {
     vi.mocked(findDocumentAnnotation).mockResolvedValue(PROPOSAL)
@@ -368,6 +391,7 @@ describe('PATCH /api/documents/[id]/annotations/[annotationId]', () => {
         closedAt: null,
         acceptedBy: 'user_1',
         acceptedAt: expect.any(Date),
+        ...NOT_DONE,
       },
     }, undefined)
   })
@@ -389,7 +413,7 @@ describe('PATCH /api/documents/[id]/annotations/[annotationId]', () => {
     await updateAnnotation('doc_1', 'ann_p', { status: 'dismissed' }, { run })
 
     expect(vi.mocked(updateDocumentAnnotation).mock.calls[0][4]).toEqual({
-      transition: { status: 'dismissed', closedBy: 'user_1', closedAt: expect.any(Date) },
+      transition: { status: 'dismissed', closedBy: 'user_1', closedAt: expect.any(Date), ...NOT_DONE },
     })
   })
 
@@ -407,7 +431,7 @@ describe('PATCH /api/documents/[id]/annotations/[annotationId]', () => {
     })
     await updateAnnotation('doc_1', 'ann_1', { status: 'open' }, { run })
     expect(vi.mocked(updateDocumentAnnotation).mock.calls[1][4]).toEqual({
-      transition: { status: 'open', closedBy: null, closedAt: null },
+      transition: { status: 'open', closedBy: null, closedAt: null, ...NOT_DONE },
     })
   })
 
@@ -420,6 +444,22 @@ describe('PATCH /api/documents/[id]/annotations/[annotationId]', () => {
     expect(updateDocumentAnnotation).not.toHaveBeenCalled()
   })
 
+  it('dismisses an open one only when a BCF file rejected it, and never a finding that way', async () => {
+    const session = { userId: 'user_1', organizationId: 'org_1', featureFlags: null } as unknown as Parameters<typeof service.updateAnnotation>[0]
+    const rejected = { status: 'dismissed', expectedStatus: 'open' } as const
+    const fromFile = { kind: 'person', fromBcfFile: true } as const
+    await expect(updateAnnotation('doc_1', 'ann_1', rejected, { run })).rejects.toMatchObject({ status: 409 })
+    expect(updateDocumentAnnotation).not.toHaveBeenCalled()
+
+    await service.updateAnnotation(session, 'doc_1', 'ann_1', rejected, fromFile)
+    expect(vi.mocked(updateDocumentAnnotation).mock.calls[0][4]).toEqual({
+      transition: { status: 'dismissed', closedBy: 'user_1', closedAt: expect.any(Date), ...NOT_DONE },
+    })
+
+    vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...RECORD, finding: 'deviation' })
+    await expect(service.updateAnnotation(session, 'doc_1', 'ann_1', rejected, fromFile)).rejects.toMatchObject({ status: 409 })
+  })
+
   it('loses to a colleague who moved it first, rather than overwriting them', async () => {
     vi.mocked(updateDocumentAnnotation).mockResolvedValue(null)
 
@@ -429,9 +469,9 @@ describe('PATCH /api/documents/[id]/annotations/[annotationId]', () => {
     expect(publishToDocumentRoom).not.toHaveBeenCalled()
   })
 
-  describe("a decision on Piloti's proposed mark, in the audit trail", () => {
+  describe("a decision on the agent’s proposed mark, in the audit trail", () => {
     const decided = () =>
-      vi.mocked(recordAuditEvent).mock.calls.map(([input]) => input).filter((input) => input.action === 'piloti.mark.decided')
+      vi.mocked(recordAuditEvent).mock.calls.map(([input]) => input).filter((input) => input.action === 'agent.mark.decided')
     afterEach(() => {
       for (const [input] of vi.mocked(recordAuditEvent).mock.calls) expectRegistered(input)
     })
@@ -446,7 +486,7 @@ describe('PATCH /api/documents/[id]/annotations/[annotationId]', () => {
 
       expect(decided()).toEqual([
         {
-          action: 'piloti.mark.decided',
+          action: 'agent.mark.decided',
           organizationId: 'org_1',
           actor: { userId: 'user_1', email: 'a@example.test' },
           targetType: 'document_annotation',
@@ -468,7 +508,6 @@ describe('PATCH /api/documents/[id]/annotations/[annotationId]', () => {
       vi.mocked(updateDocumentAnnotation).mockResolvedValueOnce(null)
       await updateAnnotation('doc_1', 'ann_p', { status: 'dismissed', expectedStatus: 'proposed' }, { run }).catch(() => null)
 
-      // A person's own mark, and a reword of a proposal: no decision on Piloti's work.
       vi.mocked(findDocumentAnnotation).mockResolvedValue(RECORD)
       await updateAnnotation('doc_1', 'ann_1', { status: 'resolved' }, { run })
       vi.mocked(findDocumentAnnotation).mockResolvedValue(PROPOSAL)
@@ -494,7 +533,7 @@ describe('DELETE /api/documents/[id]/annotations/[annotationId]', () => {
     expect(publishToDocumentRoom).toHaveBeenCalledWith('doc_1', expect.objectContaining({ change: 'deleted' }))
   })
 
-  it("refuses one somebody else set, and Piloti's proposals, which are dismissed instead", async () => {
+  it("refuses one somebody else set, and the agent’s proposals, which are dismissed instead", async () => {
     for (const record of [{ ...RECORD, createdBy: 'user_2' }, PROPOSAL]) {
       vi.mocked(findDocumentAnnotation).mockResolvedValue(record)
       const error = await deleteAnnotation('doc_1', record.id, { run }).catch((caught: unknown) => caught)
@@ -506,6 +545,7 @@ describe('DELETE /api/documents/[id]/annotations/[annotationId]', () => {
 
   describe('a mark something else stands on (the undo path’s rule, for every delete)', () => {
     const answer = (patch: Partial<AnnotationRecord['replies'][number]>): AnnotationRecord['replies'][number] => ({
+      ...writtenHere(),
       id: 'rep_1',
       organizationId: 'org_1',
       annotationId: 'ann_1',
@@ -520,7 +560,7 @@ describe('DELETE /api/documents/[id]/annotations/[annotationId]', () => {
     })
     const LINK = { annotationId: 'ann_x', documentId: 'doc_2', number: 7 }
 
-    it('is still deleted while only its author and Piloti wrote in its thread', async () => {
+    it('is still deleted while only its author and the agent wrote in its thread', async () => {
       const quiet = { ...RECORD, replies: [answer({ createdBy: 'user_1' }), answer({ id: 'rep_2', authorKind: 'piloti', createdBy: 'user_2' })] }
       vi.mocked(findDocumentAnnotation).mockResolvedValue(quiet)
       vi.mocked(listDocumentAnnotations).mockResolvedValue([quiet])
@@ -534,7 +574,6 @@ describe('DELETE /api/documents/[id]/annotations/[annotationId]', () => {
       const cases: Array<[AnnotationRecord, string, 'discussed' | 'carried']> = [
         [{ ...RECORD, replies: [answer({})] }, 'mark-discussed', 'discussed'],
         [{ ...RECORD, carriedFromId: 'ann_x', carriedFrom: LINK }, 'mark-carried', 'carried'],
-        // The source on the replaced document, closed by the carry: the link back from the other end.
         [{ ...RECORD, status: 'resolved', closedBy: 'user_1', closedAt: new Date(), carriedTo: LINK }, 'mark-carried', 'carried'],
       ]
       for (const [record, reason, refused] of cases) {
@@ -556,9 +595,7 @@ describe('DELETE /api/documents/[id]/annotations/[annotationId]', () => {
     })
   })
 
-  describe("a mark Piloti set (author 'piloti')", () => {
-    // Piloti works in the asker's session, so `created_by` is the asker; `accepted_by` is the asker when the mark was
-    // born open at their request.
+  describe("a mark the agent set (author 'piloti')", () => {
     const SET_FOR_ASKER: AnnotationRecord = { ...RECORD, id: 'ann_s', authorKind: 'piloti', createdBy: 'user_1', acceptedBy: 'user_1' }
 
     it('is deleted by the person it was set for, like their own, and shown to them as deletable', async () => {
@@ -573,11 +610,8 @@ describe('DELETE /api/documents/[id]/annotations/[annotationId]', () => {
 
     it('is refused to another member, to whoever took a proposal over that was not theirs, and for an untaken proposal', async () => {
       const others: AnnotationRecord[] = [
-        // Set for user_2; user_1 is only a colleague.
         { ...SET_FOR_ASKER, createdBy: 'user_2', acceptedBy: 'user_2' },
-        // Proposed in user_2's turn, taken over by user_1: two people behind it, so it is resolved, never deleted.
         { ...SET_FOR_ASKER, createdBy: 'user_2', acceptedBy: 'user_1' },
-        // Proposed in user_1's turn and taken over by user_2.
         { ...SET_FOR_ASKER, createdBy: 'user_1', acceptedBy: 'user_2' },
         { ...PROPOSAL, createdBy: 'user_1' },
       ]
@@ -602,6 +636,7 @@ describe('deleteReply (the service; undo is its caller)', () => {
     permissions: [],
   } as unknown as Parameters<typeof deleteReply>[0]
   const reply = (patch: Partial<AnnotationRecord['replies'][number]> = {}): AnnotationRecord['replies'][number] => ({
+    ...writtenHere(),
     id: 'rep_1',
     organizationId: 'org_1',
     annotationId: 'ann_1',
@@ -617,7 +652,7 @@ describe('deleteReply (the service; undo is its caller)', () => {
   const withReplies = (...replies: AnnotationRecord['replies']) =>
     vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...RECORD, replies })
 
-  it("deletes the person's own reply and Piloti's reply posted for them, and tells the room", async () => {
+  it("deletes the person's own reply and the agent’s reply posted for them, and tells the room", async () => {
     for (const authorKind of ['piloti', 'person'] as const) {
       vi.mocked(publishToDocumentRoom).mockClear()
       withReplies(reply({ authorKind }))
@@ -652,7 +687,6 @@ describe('deleteReply (the service; undo is its caller)', () => {
     })
     expect(deleteAnnotationReply).not.toHaveBeenCalled()
 
-    // It changed between the read and the delete: the repository's compare finds no row.
     withReplies(reply())
     vi.mocked(deleteAnnotationReply).mockResolvedValueOnce(false)
     await expect(deleteReply(session, 'doc_1', 'ann_1', 'rep_1', { expectedBody: 'Auf Mittwoch gesetzt.' })).rejects.toMatchObject({
@@ -677,7 +711,6 @@ describe('POST /api/documents/[id]/annotations/[annotationId]/replies', () => {
         addressesAgent: false,
         mentions: [],
       },
-      // A reply on a person's mark that does not address Piloti wakes nothing.
       undefined
     )
     expect(publishToDocumentRoom).toHaveBeenCalledWith('doc_1', expect.objectContaining({ change: 'replied' }))
@@ -702,13 +735,12 @@ describe('what the marks tell PostHog (the one door every client passes)', () =>
         event: 'annotation_created',
         distinctId: 'user_1',
         organizationId: 'org_1',
-        properties: { document_id: 'doc_1', author_kind: 'person', kind: 'defect', status: 'open' },
+        properties: { document_id: 'doc_1', author_kind: 'person', kind: 'defect', status: 'open', anchor: 'page' },
       },
     ])
     expect(JSON.stringify(events())).not.toContain('Fluchtweg')
   })
 
-  // The service itself, as the inbox, the card and Piloti reach it: the route's own request budget is not under test.
   const session = {
     userId: 'user_1',
     organizationId: 'org_1',
@@ -743,19 +775,9 @@ describe('what the marks tell PostHog (the one door every client passes)', () =>
       ['annotation_reopened', { document_id: 'doc_1', status: 'open', was: 'resolved', by: 'person', author_kind: 'person' }],
     ])
   })
-
-  it('counts a proposal dismissed as a close of Piloti’s mark', async () => {
-    vi.mocked(findDocumentAnnotation).mockResolvedValue(PROPOSAL)
-    vi.mocked(updateDocumentAnnotation).mockResolvedValue({ ...PROPOSAL, status: 'dismissed' })
-    await service.updateAnnotation(session, 'doc_1', 'ann_p', { status: 'dismissed', expectedStatus: 'proposed' })
-
-    expect(events().map((capture) => capture.properties)).toEqual([
-      { document_id: 'doc_1', status: 'dismissed', by: 'person', author_kind: 'piloti', was: 'proposed' },
-    ])
-  })
 })
 
-describe('whom Piloti’s proposals tell', () => {
+describe('whom the agent’s proposals tell', () => {
   const session = {
     userId: 'user_1',
     organizationId: 'org_1',
@@ -770,13 +792,13 @@ describe('whom Piloti’s proposals tell', () => {
     vi.mocked(insertDocumentAnnotations).mockResolvedValue([PROPOSAL])
     vi.mocked(listDocumentAnnotations).mockResolvedValue([PROPOSAL])
 
-    await service.proposeAnnotations(session, 'doc_1', [PROPOSED])
+    await service.createAgentAnnotation(session, 'doc_1', PROPOSED, null)
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(onMarksSet).not.toHaveBeenCalled()
   })
 
-  it('tells them once a person takes it over, as Piloti’s mark set for that person, minus its Zuständige', async () => {
+  it('tells them once a person takes it over, as the agent’s mark set for that person, minus its Zuständige', async () => {
     vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...PROPOSAL, assigneeUserId: 'user_in' })
     vi.mocked(updateDocumentAnnotation).mockResolvedValue({ ...PROPOSAL, status: 'open', acceptedBy: 'user_1' })
 

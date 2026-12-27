@@ -1,12 +1,3 @@
-/**
- * A shared citation link opens ONE document.
- *
- * Every answer on screen reads the same `?cite=` parameter against its own
- * documents, so a source cited twice in a conversation resolved twice — and two
- * dialogs for one document stacked on each other is not a viewing session. The
- * same holds for closing it: the link is spent, not passed to the next answer.
- */
-
 import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect } from 'vitest'
@@ -22,7 +13,7 @@ const locus = (page: number, number: number): CitationSource => ({
   content: `[KB] ${OIB}, p.${page}`,
   citationKey: `${OIB}, p.${page}`,
   fileName: OIB,
-  collection: 'oib_knowledge',
+  collection: 'base_corpus',
   title: 'OIB-Richtlinie 2.1, Ausgabe Mai 2023',
   origin: 'kb',
   kind: 'building_law',
@@ -33,23 +24,21 @@ const locus = (page: number, number: number): CitationSource => ({
   timestamp: at,
 })
 
-// Two answers citing the same source build their OWN model from their own
-// citation payload, so the models are equivalent but not the same objects — the
-// case a reference-based comparison would wave through.
 const answered = () => buildCitationModel({ citations: [locus(5, 1), locus(18, 2)] })
 const first = answered()
 const second = answered()
 const link = encodeCitationLink({ document: first[0]!, locus: first[0]!.loci[1]! })
 
-// The viewer itself is not what this asserts — how MANY of it are mounted is.
 vi.mock('./source-preview/source-document-dialog', () => ({
   SourceDocumentDialog: ({
+    open,
     citation,
     onClose,
   }: {
+    open: boolean
     citation: { document: { id: string } }
     onClose: () => void
-  }) => (
+  }) => open && (
     <div data-testid="document-dialog">
       {citation.document.id}
       <button type="button" onClick={onClose}>
@@ -100,6 +89,22 @@ describe('an answer arriving on a shared citation link', () => {
     expect(screen.queryByTestId('document-dialog')).toBeNull()
   })
 
+  test('following the link again after leaving the page opens the source again', async () => {
+    const answer = (
+      <AnswerCitations documents={first} anchorPrefix="src-m1-">
+        <p>Erste Antwort</p>
+      </AnswerCitations>
+    )
+    const visit = render(answer)
+    await userEvent.click(screen.getByRole('button', { name: 'schließen' }))
+    visit.unmount()
+    await Promise.resolve()
+
+    render(answer)
+
+    expect(screen.getByTestId('document-dialog')).toBeInTheDocument()
+  })
+
   test('an answer that does not hold the linked document opens nothing', () => {
     const other = buildCitationModel({
       citations: [{ ...locus(1, 1), fileName: 'Andere.pdf', citationKey: 'Andere.pdf, p.1' }],
@@ -112,5 +117,23 @@ describe('an answer arriving on a shared citation link', () => {
     )
 
     expect(screen.queryByTestId('document-dialog')).toBeNull()
+  })
+})
+
+describe('a link the answer wrote to a file it made', () => {
+  test('downloads the conversation’s draft instead of opening a page that does not exist', async () => {
+    const { MarkdownRenderer } = await import('@/shared/components/MarkdownRenderer')
+    const { useChatStore } = await import('../store')
+    useChatStore.setState({ currentConversation: { id: 's_1' } as never })
+    render(
+      <AnswerCitations documents={[]} anchorPrefix="src-d-">
+        <MarkdownRenderer content="Hier ist die Datei: [Regenbogen.pdf](/drafts/Regenbogen.pdf)" />
+      </AnswerCitations>,
+    )
+    const link = screen.getByRole('link', { name: 'Regenbogen.pdf' })
+    expect(link).toHaveAttribute('href', '/api/conversations/s_1/draft/download?path=%2Fdrafts%2FRegenbogen.pdf')
+    expect(link).toHaveAttribute('download')
+    expect(link).toHaveAttribute('data-testid', 'draft-file-reference')
+    expect(link.querySelector('svg')).not.toBeNull()
   })
 })

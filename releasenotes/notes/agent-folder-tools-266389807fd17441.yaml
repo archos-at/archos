@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    An agent you connect to ARCHOS now finds every folder task in two tools:
+    folder-list shows a project's or the Bürobibliothek's folders or bin, and
+    folder-change creates, renames, moves, deletes, restores or purges a folder.
+    The sixteen folder tools it used before still work.

@@ -1,21 +1,13 @@
 /**
  * @vitest-environment node
  */
-/**
- * The hub: one subscription per topic however many listen, none left after the
- * last leaves, a message delivered once on the replica that published it
- * although the shared transport echoes it back, and what another replica
- * published delivered to the right topic only.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 import type { EventTransport } from '@/lib/events/bus'
-import { __setHubTransportForTests, hubStats, publish, subscribe } from './hub'
+import { RESUBSCRIBE_FIRST_MS, __setHubTransportForTests, hubStats, publish, subscribe } from './hub'
 
-/** A shared transport that echoes every publish to its own subscribers, as Redis does, and counts SUBSCRIBEs. */
 function echoingTransport() {
   const handlers = new Map<string, Set<(payload: string) => void>>()
   const published: string[] = []
@@ -129,6 +121,31 @@ describe('the hub', () => {
     releaseBad()
     release()
     expect(hubStats()).toEqual({ topics: 0, listeners: 0 })
+    warn.mockRestore()
+  })
+
+  it('subscribes again after a failure, so the replica hears the others once Dragonfly is back', async () => {
+    vi.useFakeTimers()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { transport, calls } = echoingTransport()
+    let failures = 1
+    await __setHubTransportForTests({
+      ...transport,
+      subscribe: async (...args) => {
+        if (failures-- > 0) throw new Error('timeout')
+        return transport.subscribe(...args)
+      },
+    })
+    const heard: unknown[] = []
+    const release = subscribe('rt:doc:a', (payload) => heard.push(payload))
+    await vi.advanceTimersByTimeAsync(RESUBSCRIBE_FIRST_MS)
+    await transport.publish('rt:doc:a', JSON.stringify({ origin: 'another-replica', payload: { kind: 'cursor' } }))
+    release()
+    await vi.advanceTimersByTimeAsync(0)
+    vi.useRealTimers()
+
+    expect(heard).toEqual([{ kind: 'cursor' }])
+    expect(calls).toEqual(['SUBSCRIBE rt:doc:a', 'UNSUBSCRIBE rt:doc:a'])
     warn.mockRestore()
   })
 

@@ -1,9 +1,10 @@
 /**
  * @vitest-environment node
  *
- * The agent's two questions about restricted folders (ADR-0087, ADR-0088):
- * which candidates a turn may draw on, and the admission that records a use.
- * The rule itself is `restricted-use.spec.ts` and, against Postgres,
+ * The agent's admission of a tool round's restricted collections (ADR-0087,
+ * ADR-0088). Which ones a turn may draw on is its signed decision now
+ * (ADR-0194), so the route only admits. The rule itself is
+ * `restricted-use.spec.ts` and, against Postgres,
  * `restricted-use.integration.spec.ts`; here, that the route asks it in the
  * stated organization, answers in the agent's shape, and holds its bounds.
  */
@@ -12,23 +13,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn() }))
 vi.mock('@/lib/db/tenant-context', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/db/tenant-context')>()),
-  withTenant: vi.fn((_scope: unknown, run: () => Promise<unknown>) => run()),
+  withSystemReader: vi.fn((_organizationId: string, _reader: string, run: () => Promise<unknown>) => run()),
 }))
 vi.mock('@/lib/conversations/restricted-use', () => ({
   ADMISSION_MAX_COLLECTIONS: 20,
   admitRestrictedUse: vi.fn(),
-  drawableRestrictedCollections: vi.fn(),
-  markTurnAnswer: vi.fn(),
-  recordedRestrictedFolders: vi.fn(),
 }))
+vi.mock('@/lib/conversations/personal-shelf-use', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/conversations/personal-shelf-use')>()),
+  admitPersonalShelf: vi.fn(),
+}))
+vi.mock('@/lib/conversation-context', () => ({ decisionFromRequest: vi.fn(() => null) }))
 
-import {
-  admitRestrictedUse,
-  drawableRestrictedCollections,
-  markTurnAnswer,
-  recordedRestrictedFolders,
-} from '@/lib/conversations/restricted-use'
-import { withTenant } from '@/lib/db/tenant-context'
+import { admitRestrictedUse } from '@/lib/conversations/restricted-use'
+import { admitPersonalShelf } from '@/lib/conversations/personal-shelf-use'
+import { decisionFromRequest } from '@/lib/conversation-context'
+import { withSystemReader } from '@/lib/db/tenant-context'
+import { buildRequestContextEnvelopeHeaders, type RequestContextInput } from '@/lib/request-context'
 import { POST } from './route'
 
 const TOKEN = 'a-real-secret-token'
@@ -36,12 +37,27 @@ const CONVERSATION_ID = 's_7d1e2c3b_0000_4000_8000_00000000000c'
 const ORG_ID = 'org_1'
 const ASKER = 'user_me'
 const CONTRACTS = 'proj_abc_r0123456789ab'
+const OWN_SHELF = 'personal_org_1__user_me'
 
-const ask = (body: unknown, token: string = TOKEN, id: string = CONVERSATION_ID) =>
+const signedHeaders = (envelope: RequestContextInput, secret: string = TOKEN) =>
+  buildRequestContextEnvelopeHeaders(
+    {
+      organizationId: ORG_ID, userId: ASKER, projectId: 'proj-1', conversationId: CONVERSATION_ID,
+      issuedAt: Date.now(), contextTransport: 'bff', ...envelope,
+    },
+    secret
+  )
+
+const ask = (
+  body: unknown,
+  token: string = TOKEN,
+  id: string = CONVERSATION_ID,
+  envelope: Record<string, string> | null = signedHeaders({})
+) =>
   POST(
-    new Request(`https://grid.test/api/internal/conversations/${id}/restricted-use`, {
+    new Request(`https://example.test/api/internal/conversations/${id}/restricted-use`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-grid-internal-token': token },
+      headers: { 'content-type': 'application/json', 'x-internal-token': token, ...envelope },
       body: JSON.stringify(body),
     }),
     { params: Promise.resolve({ id }) }
@@ -58,8 +74,8 @@ const REQUEST = {
 
 beforeEach(() => {
   vi.stubEnv('INTERNAL_API_TOKEN', TOKEN)
-  vi.mocked(drawableRestrictedCollections).mockResolvedValue([CONTRACTS])
-  vi.mocked(recordedRestrictedFolders).mockResolvedValue(['folder-vertraege'])
+  vi.mocked(admitRestrictedUse).mockResolvedValue({ admitted: [CONTRACTS], refused: [], recorded: ['folder-vertraege'] })
+  vi.mocked(admitPersonalShelf).mockResolvedValue([])
 })
 
 afterEach(() => {
@@ -68,76 +84,67 @@ afterEach(() => {
 })
 
 describe('POST /api/internal/conversations/[id]/restricted-use', () => {
-  it('answers a turn start with what may be drawn on and the folders already recorded, in the stated organization', async () => {
-    const response = await ask({ organizationId: ORG_ID, userId: ASKER, projectId: 'proj-1', candidates: [CONTRACTS] })
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({
-      drawable: [CONTRACTS],
-      admitted: [],
-      refused: [],
-      recorded: ['folder-vertraege'],
-    })
-    expect(withTenant).toHaveBeenCalledWith({ organizationId: ORG_ID }, expect.any(Function))
-    expect(drawableRestrictedCollections).toHaveBeenCalledWith(REQUEST, [CONTRACTS])
-    expect(recordedRestrictedFolders).toHaveBeenCalledWith(CONVERSATION_ID, ORG_ID)
-    expect(admitRestrictedUse).not.toHaveBeenCalled()
-  })
-
-  it('admits a tool round’s collections and hands back the admission', async () => {
-    vi.mocked(admitRestrictedUse).mockResolvedValue({
-      admitted: [CONTRACTS],
-      refused: [],
-      recorded: ['folder-vertraege'],
-    })
-
+  it('admits a tool round’s collections in the stated organization and hands back the admission', async () => {
     const response = await ask({ organizationId: ORG_ID, userId: ASKER, projectId: 'proj-1', admit: [CONTRACTS] })
 
-    expect(await response.json()).toEqual({
-      drawable: [CONTRACTS],
-      admitted: [CONTRACTS],
-      refused: [],
-      recorded: ['folder-vertraege'],
-    })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ admitted: [CONTRACTS], refused: [], recorded: ['folder-vertraege'] })
+    expect(withSystemReader).toHaveBeenCalledWith(ORG_ID, 'agent-host', expect.any(Function))
     expect(admitRestrictedUse).toHaveBeenCalledWith(REQUEST, [CONTRACTS])
   })
 
-  /**
-   * The answer id is the server's key for the mark (ADR-0093): the turn start
-   * marks it when an earlier turn drew on a restricted folder, the admission in
-   * the transaction that records the folder. Both before the model reads.
-   */
-  it('hands the answer the turn writes to the mark, at turn start and at admission', async () => {
-    vi.mocked(admitRestrictedUse).mockResolvedValue({ admitted: [CONTRACTS], refused: [], recorded: [] })
-    const withAnswer = { ...REQUEST, answerMessageId: ANSWER_ID }
+  it('admits the asker’s own shelf apart from the folders, under the turn’s signed decision (ADR-0193)', async () => {
+    const decision = { conversationId: CONVERSATION_ID } as never
+    vi.mocked(decisionFromRequest).mockReturnValueOnce(decision)
+    vi.mocked(admitPersonalShelf).mockResolvedValueOnce([OWN_SHELF])
 
-    await ask({ organizationId: ORG_ID, userId: ASKER, projectId: 'proj-1', candidates: [CONTRACTS], answerMessageId: ANSWER_ID })
-    expect(markTurnAnswer).toHaveBeenCalledWith(withAnswer)
+    const response = await ask({ organizationId: ORG_ID, userId: ASKER, admit: [CONTRACTS, OWN_SHELF] })
 
-    await ask({ organizationId: ORG_ID, userId: ASKER, projectId: 'proj-1', admit: [CONTRACTS], answerMessageId: ANSWER_ID })
-    expect(admitRestrictedUse).toHaveBeenCalledWith(withAnswer, [CONTRACTS])
+    expect(await response.json()).toEqual({ admitted: [CONTRACTS, OWN_SHELF], refused: [], recorded: ['folder-vertraege'] })
+    expect(admitRestrictedUse).toHaveBeenCalledWith({ ...REQUEST, projectId: null }, [CONTRACTS])
+    expect(admitPersonalShelf).toHaveBeenCalledWith({ ...REQUEST, projectId: null }, [OWN_SHELF], decision)
   })
 
-  it('refuses an answer id that is not one the agent mints', async () => {
-    const response = await ask({ organizationId: ORG_ID, userId: ASKER, admit: [CONTRACTS], answerMessageId: 'not-a-uuid' })
-    expect(response.status).toBe(400)
+  it('refuses the own shelf the admission did not admit, and never asks the folder rule about it', async () => {
+    const response = await ask({ organizationId: ORG_ID, userId: ASKER, admit: [OWN_SHELF] })
+
+    expect(await response.json()).toEqual({ admitted: [], refused: [OWN_SHELF], recorded: [] })
     expect(admitRestrictedUse).not.toHaveBeenCalled()
   })
 
-  it('refuses a caller without the internal token, and asks nothing', async () => {
-    const response = await ask({ organizationId: ORG_ID, userId: ASKER, candidates: [CONTRACTS] }, 'wrong-token')
-    expect(response.status).toBe(403)
-    expect(drawableRestrictedCollections).not.toHaveBeenCalled()
+  it('hands the answer the turn writes to the admission', async () => {
+    await ask({ organizationId: ORG_ID, userId: ASKER, projectId: 'proj-1', admit: [CONTRACTS], answerMessageId: ANSWER_ID })
+    expect(admitRestrictedUse).toHaveBeenCalledWith({ ...REQUEST, answerMessageId: ANSWER_ID }, [CONTRACTS])
   })
 
   it('refuses an asker it was not told, and an id too long to record', async () => {
-    expect((await ask({ organizationId: ORG_ID, candidates: [CONTRACTS] })).status).toBe(400)
-    expect((await ask({ organizationId: ORG_ID, userId: ASKER }, TOKEN, 's_'.padEnd(129, 'x'))).status).toBe(400)
+    expect((await ask({ organizationId: ORG_ID, admit: [CONTRACTS] })).status).toBe(400)
+    const longId = 's_'.padEnd(129, 'x')
+    expect((await ask({ organizationId: ORG_ID, userId: ASKER, admit: [CONTRACTS] }, TOKEN, longId, signedHeaders({ conversationId: longId }))).status).toBe(400)
     expect(admitRestrictedUse).not.toHaveBeenCalled()
   })
 
   it('bounds how many collections one call may name', async () => {
     const many = Array.from({ length: 21 }, (_, i) => `proj_abc_r${String(i).padStart(12, '0')}`)
     expect((await ask({ organizationId: ORG_ID, userId: ASKER, admit: many })).status).toBe(400)
+  })
+
+  it('refuses a call without a verified envelope (401), whatever the body names', async () => {
+    const body = { organizationId: ORG_ID, userId: ASKER, admit: [CONTRACTS] }
+    expect((await ask(body, TOKEN, CONVERSATION_ID, null)).status).toBe(401)
+    expect((await ask(body, TOKEN, CONVERSATION_ID, signedHeaders({}, 'another-secret'))).status).toBe(401)
+    expect(admitRestrictedUse).not.toHaveBeenCalled()
+  })
+
+  it("refuses another office, person, project or conversation than the envelope's (400), and asks nothing", async () => {
+    const asked = [
+      await ask({ organizationId: 'org_other', userId: ASKER, admit: [CONTRACTS] }),
+      await ask({ organizationId: ORG_ID, userId: 'user_other', admit: [CONTRACTS] }),
+      await ask({ organizationId: ORG_ID, userId: ASKER, projectId: 'proj-other', admit: [CONTRACTS] }),
+      await ask({ organizationId: ORG_ID, userId: ASKER, admit: [CONTRACTS] }, TOKEN, 's_other_conversation'),
+    ]
+    expect(asked.map((response) => response.status)).toEqual([400, 400, 400, 400])
+    expect(admitRestrictedUse).not.toHaveBeenCalled()
+    expect(withSystemReader).not.toHaveBeenCalled()
   })
 })

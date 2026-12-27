@@ -1,18 +1,11 @@
 /**
  * How the WebSocket proxy in `server.js` reports a spliced socket going away.
  *
- * `backendProxy.ws()` splices the browser socket to the aiq-agent socket. Once
- * the 101 is written, a socket error on either side is almost always one peer
- * leaving: the tab closed, a phone radio dropped, uvicorn's keepalive gave up
- * (close code 1011), a pod rolled. Node reports those as `write EPIPE` or
- * `read ECONNRESET`, and at ERROR each one filed a GitHub issue (#588, #775,
- * #784) for an outcome the chat client already recovers from by reconnecting
- * and sending `attach{turn_id, after_seq}` for every open turn.
- *
- * So after the upgrade those codes log at WARN with the side and the age of
- * the connection, and the first close logs at INFO naming the side that closed,
- * which is what tells "the browser left" from "the backend hung up". Anything
- * else stays ERROR.
+ * After the 101, a socket error with one of the codes of a peer leaving (tab
+ * closed, radio dropped, keepalive gave up, pod rolled) logs at WARN with the
+ * side and the age of the connection, because the chat client recovers by
+ * reconnecting. The first close logs at INFO naming the side that closed.
+ * Anything else stays ERROR.
  *
  * http-proxy also routes an upstream socket error through the `ws()` callback
  * (`onOutgoingError` in `passes/ws-incoming.js`), the same callback that
@@ -24,13 +17,6 @@
  * production image copies it in by path (`deploy/Dockerfile`).
  */
 
-// Socket-level failures reaching the aiq-agent Service BEFORE the upgrade.
-// Every one means "the backend was not there for this attempt", which during a
-// rolling deploy, a node drain or a pod restart is the expected state for a few
-// seconds: the client reconnects and the next upgrade lands on a ready pod.
-// Logged at WARN so the err2issue exporter (ADR-0031) leaves them alone; volume
-// in the dashboard is what tells a rollout from an outage. Classified on
-// `err.code`, the structured field Node guarantees, never on the message.
 const TRANSIENT_UPSTREAM_CODES = new Set([
   'ECONNREFUSED', // no ready endpoint behind the Service (rollout, restart)
   'ECONNRESET', // the pod went away mid-handshake
@@ -43,7 +29,6 @@ const TRANSIENT_UPSTREAM_CODES = new Set([
   'EPIPE',
 ])
 
-// A peer leaving an ALREADY-SPLICED socket.
 const TEARDOWN_CODES = new Set([
   'EPIPE', // we wrote after the peer closed
   'ECONNRESET', // the peer reset (tab killed, radio lost, pod gone)
@@ -55,8 +40,6 @@ const TEARDOWN_CODES = new Set([
 const isTransientUpstreamFailure = (err) => TRANSIENT_UPSTREAM_CODES.has(err?.code)
 const isTeardownError = (err) => TEARDOWN_CODES.has(err?.code)
 
-// Client sockets whose upgrade completed. A WeakSet so a socket is never kept
-// alive by being in it.
 const spliced = new WeakSet()
 
 const seconds = (ms) => (ms / 1000).toFixed(1)
@@ -75,9 +58,6 @@ function watchSplicedSockets(client, upstream, { logger = console, now = Date.no
   spliced.add(client)
   const openedAt = now()
   const age = () => seconds(now() - openedAt)
-  // The side that failed or closed FIRST. An error counts: http-proxy destroys
-  // the client synchronously on an upstream error, so the client's 'close'
-  // would otherwise arrive first and take the blame.
   let firstSide = null
   let closeLogged = false
 
@@ -95,8 +75,6 @@ function watchSplicedSockets(client, upstream, { logger = console, now = Date.no
       closeLogged = true
       logger.info('[WebSocket] closed by %s after %ss', firstSide, age())
     }
-    // The pipe ends the other side on a clean 'end' but not on an error, so a
-    // reset on one side would leave the other open and idle until keepalive.
     if (hadError) other.destroy()
     else other.end()
   }

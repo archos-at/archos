@@ -1,11 +1,3 @@
-"""`read_passage` says which mail a document came with, and reads a Verlauf's message as mail (ADR-0137).
-
-An attachment a person filed from a mail is read like any file; the result opens with one line naming
-the message that brought it, in the words of its Verlauf: the signing domain for a verified sender,
-„Domain nicht bestätigt“ for every other one. A passage of the Verlauf itself carries its format on a
-``Format:`` line and is placed in the mail lane, Projektwissen in colour, never building law.
-"""
-
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -108,9 +100,9 @@ class TestAnAttachmentSaysWhichMailBroughtIt:
 
         first = out.splitlines()[0]
         assert first == (
-            "Berechnung.pdf kam mit der E-Mail vom 04.05.2026 08:30 von Ing. Paul Gruber (verkehrsplanung-gruber.at)."
+            '"Berechnung.pdf" kam mit der E-Mail vom 04.05.2026 08:30 von Ing. Paul Gruber (verkehrsplanung-gruber.at).'
         )
-        assert out.index(first) < out.index("Citation:")
+        assert out.index(first) < out.index("\n[1] ")
 
     async def test_an_unconfirmed_sender_is_never_the_domains_owner(self, store):
         out = await _read(document="Bescheid_Kopie.pdf", clause="1")
@@ -137,8 +129,8 @@ class TestAVerlaufPassageIsMail:
         finally:
             end_grounding_capture(token)
 
-        assert "Format: mail — E-Mail" in out
-        assert f"Punkt: {HEADING}" in out
+        assert ", mail\n" in out
+        assert f'\n[1] "{HEADING}"' in out
         assert "kam mit der E-Mail" not in out, "a Verlauf IS the mails; it came with none"
         (entry,) = entries
         wire = source_entry_to_wire(entry)

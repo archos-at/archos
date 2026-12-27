@@ -1,22 +1,15 @@
 import type { en } from '../en'
 
-/** Keyboard shortcuts: command palette, cheatsheet, and the profile toggle. */
 export const shortcuts: typeof en.shortcuts = {
   palette: {
-    title: 'Befehlspalette',
-    description: 'Projekt oder Aktion suchen und direkt dorthin springen.',
-    placeholder: 'Befehl eingeben oder suchen…',
-    empty: 'Keine Ergebnisse gefunden.',
-    groups: {
-      projects: 'Projekte',
-      currentProject: 'Aktuelles Projekt',
-      general: 'Allgemein',
-    },
-    /** The intake wizard section (labelled "Einrichtung" in the product). */
-    intake: 'Einrichtung',
+    title: 'Suche',
+    description: 'Dateien, Chats und Projekte im ganzen Büro finden und öffnen.',
+    placeholder: 'Dateien, Chats und Projekte finden …',
+    general: 'Allgemein',
+    goTo: 'Wechseln zu',
     toggleTheme: 'Design umschalten',
     hints: {
-      move: 'bewegen',
+      move: 'wählen',
       open: 'öffnen',
       close: 'schließen',
       all: 'alle Treffer',
@@ -26,7 +19,6 @@ export const shortcuts: typeof en.shortcuts = {
     title: 'Tastaturkürzel',
     description: '{productName} bedienen, ohne die Tastatur zu verlassen.',
     thenSeparator: 'dann',
-    /** The control key as a German keyboard prints it; `⌘` on a Mac. */
     controlKey: 'Strg',
     orSeparator: 'oder',
     groups: {
@@ -34,14 +26,15 @@ export const shortcuts: typeof en.shortcuts = {
       navigation: 'Wechseln zu',
       chat: 'Chat',
       search: 'Suche',
-      review: 'Prüfansicht',
+      files: 'Dateien',
+      model: 'Modell',
+      review: 'Im Dokument',
       inbox: 'Postfach',
       inboundMail: 'E-Mail-Eingang',
     },
-    /** Shown under the navigation group, which mixes scoped and global jumps. */
     projectScopeNote: 'Bereichs-Kürzel öffnen den Bereich des Projekts, in dem Sie gerade sind.',
     items: {
-      palette: 'Befehlspalette öffnen',
+      palette: 'Suche öffnen',
       cheatsheet: 'Diese Übersicht anzeigen',
       dismiss: 'Dialog oder Menü schließen',
       sendMessage: 'Nachricht senden',
@@ -50,6 +43,22 @@ export const shortcuts: typeof en.shortcuts = {
       reference: 'Dokument einfügen',
       searchHitActions: 'Aktionen des gewählten Treffers',
       chooseOption: 'Nummerierte Option wählen',
+      filesSelectAll: 'Alles im Ordner auswählen',
+      filesExtend: 'Auswahl erweitern oder verkleinern',
+      filesClear: 'Auswahl aufheben',
+      filesRename: 'Datei oder Ordner umbenennen',
+      filesDelete: 'Auswahl löschen',
+      filesUp: 'Zum übergeordneten Ordner',
+      filesCut: 'Ausschneiden, im Zielordner einfügen',
+      filesCopy: 'Kopieren, im Zielordner einfügen',
+      filesCopyDrop: 'Beim Ablegen gedrückt: kopieren statt verschieben',
+      modelAddPick: 'Im Modell beim Klicken gedrückt: weitere Bauteile wählen',
+      modelMarquee: 'Im Modell beim Ziehen gedrückt: alles im Rahmen wählen',
+      modelPan: 'Im 3D-Modell beim Ziehen gedrückt: verschieben statt drehen',
+      modelFit: 'Das ganze Modell einpassen',
+      modelBack: 'Im Modell einen Schritt zurück: Messung, Werkzeug, Auswahl',
+      filesUndo: 'Letzte Änderung rückgängig machen',
+      filesStep: 'Vorige oder nächste Datei, bei mehreren Seiten zuerst die Seite',
       reviewPoint: 'Anmerken',
       reviewRegion: 'Bereich anmerken',
       reviewAsk: '{productName} nach einem Bereich fragen',
@@ -65,15 +74,15 @@ export const shortcuts: typeof en.shortcuts = {
       inboundMailOpen: 'E-Mail öffnen',
       inboundMailSelect: 'E-Mail auswählen',
       inboundMailPreview: 'Anhang ansehen',
-      inboundMailFile: 'Wie gezeigt ablegen',
+      inboundMailFile: 'Einordnen (in der Übersicht: Ablegen)',
       inboundMailDismiss: 'E-Mail verwerfen',
     },
     disableHint: 'Tastaturkürzel lassen sich in den Profileinstellungen deaktivieren.',
   },
   preference: {
     title: 'Tastaturkürzel',
-    description: 'Schnelle Navigation mit Befehlspalette und Kurzbefehlen.',
+    description: 'Schnelle Navigation mit Suche und Kurzbefehlen.',
     label: 'Tastaturkürzel aktivieren',
-    hint: 'Schaltet die Befehlspalette (Strg+K / ⌘K) und alle Kurzbefehle auf diesem Gerät ein oder aus.',
+    hint: 'Schaltet das Kürzel für die Suche (Strg+K / ⌘K) und alle Kurzbefehle auf diesem Gerät ein oder aus.',
   },
 }

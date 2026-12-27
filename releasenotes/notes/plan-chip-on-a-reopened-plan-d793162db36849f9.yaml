@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    A plan opened again, after a reload or from a letter in an answer, now names its sheet, scale and revision at the top left as it did when first opened.

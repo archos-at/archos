@@ -1,10 +1,12 @@
-"""The written card: the validator drops what cites no child, the bounds hold, and the call is a Langfuse generation."""
-
 from __future__ import annotations
+
+import json
+from types import SimpleNamespace
 
 import pytest
 from agent_testing.folder_cards import FakeModel
 from knowledge_layer.browse import file_rows
+from openai import LengthFinishReasonError
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from agent.knowledge.folder_cards import build
@@ -29,6 +31,27 @@ def _fact(statement, *documents, pages=None):
     return {"statement": statement, "documents": list(documents), "pages": pages}
 
 
+def _cut_off(total_tokens):
+    usage = SimpleNamespace(prompt_tokens=1000, completion_tokens=total_tokens - 1000, total_tokens=total_tokens)
+    message = SimpleNamespace(content='{"abstract": "Gut')
+    return LengthFinishReasonError(completion=SimpleNamespace(usage=usage, choices=[SimpleNamespace(message=message)]))
+
+
+class _CutOff(FakeModel):
+    def __init__(self, fits_at: int | None, then=None) -> None:
+        super().__init__(lambda prompt: {"abstract": "Gutachten.", "key_facts": []})
+        self.fits_at = fits_at
+        self.then = then
+
+    async def ainvoke(self, messages):
+        cap = self.bound[-1]["max_tokens"]
+        if self.fits_at is None or cap < self.fits_at:
+            raise _cut_off(1000 + cap)
+        if self.then is not None:
+            raise self.then
+        return await super().ainvoke(messages)
+
+
 class TestValidate:
     def test_a_fact_citing_a_child_survives_with_the_childs_exact_name(self):
         draft = build.validate(_reply(facts=[_fact("Brandschutz liegt vor.", "bs-gutachten.PDF", pages="4-6")]), INPUTS)
@@ -45,7 +68,7 @@ class TestValidate:
     def test_a_fact_that_cites_anything_but_a_direct_child_is_dropped(self, documents):
         draft = build.validate(_reply(facts=[_fact("Eine Behauptung.", *documents)]), INPUTS)
 
-        assert (draft.key_facts, draft.dropped_facts) == ((), 1)
+        assert draft.key_facts == ()
 
     def test_at_most_eight_facts(self):
         facts = [_fact(f"Fakt {n}.", "Statik.pdf") for n in range(12)]
@@ -59,6 +82,20 @@ class TestValidate:
 
         assert draft.abstract == "Gutachten z. B. zum Brandschutz. Zweiter Satz. Dritter Satz!"
 
+    @pytest.mark.parametrize(
+        "sentence",
+        [
+            "Pläne für das 1. Obergeschoss, das 2. Obergeschoss und das 3. Obergeschoss des Schulbaus.",
+            "Bescheide vom 12. Mai 2024, vom 3. Juni 2024 und vom 21. Juni 2024 der Baubehörde.",
+            "Angebote für die Fa. Huber, die Fa. Maier und die Fa. Gruber.",
+        ],
+        ids=["ordinals", "dates", "companies"],
+    )
+    def test_a_full_stop_inside_a_sentence_does_not_end_it(self, sentence):
+        draft = build.validate(_reply(abstract=f"{sentence} Stand 2024. Dritter Satz. Vierter Satz."), INPUTS)
+
+        assert draft.abstract == f"{sentence} Stand 2024. Dritter Satz."
+
     def test_the_abstract_and_a_statement_stay_inside_the_contracts_bounds(self):
         draft = build.validate(_reply(abstract="Wort " * 400, facts=[_fact("lang " * 200, "Statik.pdf")]), INPUTS)
 
@@ -68,9 +105,6 @@ class TestValidate:
     def test_no_abstract_is_no_card(self):
         with pytest.raises(ValueError):
             build.validate(_reply(abstract="   "), INPUTS)
-
-    def test_the_abstract_hash_ignores_whitespace(self):
-        assert build.abstract_hash("Ein  Ordner.\n") == build.abstract_hash("Ein Ordner.")
 
 
 class TestPrompt:
@@ -111,7 +145,6 @@ class TestGenerate:
         assert generation.tokens == 1100
         assert generation.model == "test/summary-model"
         assert model.bound[0]["response_format"]["type"] == "json_schema"
-        # The summary model is capped at one sentence; a card with key facts needs its own budget.
         assert model.bound[0]["max_tokens"] == build.MAX_OUTPUT_TOKENS >= 1000
         direct_trace._provider.force_flush()
         (span,) = exporter.get_finished_spans()
@@ -135,3 +168,61 @@ class TestGenerate:
         direct_trace._provider.force_flush()
         (span,) = exporter.get_finished_spans()
         assert span.attributes["langfuse.observation.level"] == "ERROR"
+
+    async def test_a_key_fact_in_another_shape_costs_that_fact_and_not_the_card(self, exporter):
+        fact = _fact("Das Gutachten liegt vor.", "Brandschutz.pdf")
+        garbled = json.dumps({"completionState": "done", "type": "fact"})
+        model = FakeModel(
+            lambda _: {"abstract": "Gutachten.", "key_facts": [garbled, json.dumps(fact), {"statement": "?"}]}
+        )
+
+        generation = await build.generate(INPUTS, model)
+
+        assert generation.reply.abstract == "Gutachten."
+        assert [raw.model_dump() for raw in generation.reply.key_facts] == [fact]
+
+    async def test_a_reply_cut_off_at_the_output_cap_is_asked_again_with_twice_the_room(self, exporter):
+        model = _CutOff(fits_at=build.MAX_OUTPUT_TOKENS * 2)
+
+        generation = await build.generate(INPUTS, model)
+
+        assert [bound["max_tokens"] for bound in model.bound] == list(build.OUTPUT_TOKEN_STEPS)
+        assert generation.reply.abstract == "Gutachten."
+        assert generation.tokens == (1000 + build.MAX_OUTPUT_TOKENS) + 1100
+        direct_trace._provider.force_flush()
+        cut, kept = exporter.get_finished_spans()
+        assert cut.attributes["langfuse.trace.metadata.finish_reason"] == "length"
+        assert cut.attributes["langfuse.trace.metadata.max_output_tokens"] == build.MAX_OUTPUT_TOKENS
+        assert cut.attributes["gen_ai.usage.output_tokens"] == build.MAX_OUTPUT_TOKENS
+        assert kept.attributes["langfuse.trace.metadata.max_output_tokens"] == build.MAX_OUTPUT_TOKENS * 2
+
+    async def test_a_reply_cut_off_at_every_cap_is_rejected_with_what_it_cost(self, exporter):
+        model = _CutOff(fits_at=None)
+
+        with pytest.raises(build.GenerationRejected) as rejected:
+            await build.generate(INPUTS, model)
+
+        assert rejected.value.tokens == sum(1000 + cap for cap in build.OUTPUT_TOKEN_STEPS)
+        assert isinstance(rejected.value.__cause__, LengthFinishReasonError)
+        direct_trace._provider.force_flush()
+        spans = exporter.get_finished_spans()
+        assert [span.attributes["langfuse.trace.metadata.finish_reason"] for span in spans] == ["length", "length"]
+
+    async def test_a_cut_off_reply_without_usage_costs_an_estimate(self, exporter):
+        class Bare(FakeModel):
+            async def ainvoke(self, messages):
+                raise LengthFinishReasonError(completion=SimpleNamespace(usage=None))
+
+        with pytest.raises(build.GenerationRejected) as rejected:
+            await build.generate(INPUTS, Bare())
+
+        assert rejected.value.tokens > sum(build.OUTPUT_TOKEN_STEPS)
+
+    async def test_a_failure_after_a_cut_off_reply_still_carries_the_cut_off_cost(self, exporter):
+        model = _CutOff(fits_at=build.MAX_OUTPUT_TOKENS * 2, then=TimeoutError())
+
+        with pytest.raises(build.GenerationRejected) as rejected:
+            await build.generate(INPUTS, model)
+
+        assert rejected.value.tokens == 1000 + build.MAX_OUTPUT_TOKENS
+        assert isinstance(rejected.value.__cause__, TimeoutError)

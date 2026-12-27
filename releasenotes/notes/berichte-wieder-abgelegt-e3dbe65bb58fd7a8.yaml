@@ -1,4 +1,6 @@
 ---
+# area: tasks
+# date: 2026-09-26
 fixes:
   - >
     Finished research reports are filed in the project as PDF again. Since

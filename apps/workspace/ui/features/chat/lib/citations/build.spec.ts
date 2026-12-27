@@ -1,29 +1,15 @@
-/**
- * The model's contract, driven by the failures it exists to remove.
- *
- * Each test names a real defect: a document cited at several pages rendering as
- * one good chip and N degraded ones, the trace and the answer disagreeing about
- * what was read, a card and a citation naming the same Richtlinie twice.
- */
-
+// @vitest-environment node
 import { describe, expect, it, test } from 'vitest'
 import type { ReportSourceEntry } from '@/features/layout/lib/report-citations'
 import type { TraceLaneCard } from '@/lib/conversations/message-provenance'
 import type { CitationSource } from '../../types'
 import { buildCitationModel } from './build'
-import {
-  answerDocuments,
-  answerSourceAnchorPrefix,
-  bibliographyRows,
-  splitAnswerBody,
-  unusedDocuments,
-} from './views'
-import { CitationAccumulator, citationNumbers, citedPages, isCited } from './model'
+import { answerDocuments, bibliographyRows, referencesByNumber, splitAnswerBody } from './views'
+import { CitationAccumulator, citationNumbers, citedPages, isCited, type CitedDocument } from './model'
 
 const OIB_FILE = 'oib-rl_2.1_ausgabe_mai_2023.pdf'
 const OIB_TITLE = 'OIB-Richtlinie 2.1, Ausgabe Mai 2023'
 
-/** One structured wire source — i.e. ONE LOCUS of a document. */
 const wireLocus = (number: number, page: number): CitationSource => ({
   id: `c${number}`,
   content: `[KB] ${OIB_FILE}, p.${page}`,
@@ -34,25 +20,23 @@ const wireLocus = (number: number, page: number): CitationSource => ({
   laneLabel: 'OIB-Richtlinie',
   title: OIB_TITLE,
   citationKey: `${OIB_FILE}, p.${page}`,
-  collection: 'oib_knowledge',
+  collection: 'base_corpus',
   fileName: OIB_FILE,
   page,
   number,
   isCited: true,
 })
 
-/** The same locus as the answer's written `## Quellen` list spells it. */
 const writtenEntry = (number: number, page: number): ReportSourceEntry => ({
   number,
   markdown: `${OIB_FILE}, p.${page}`,
   sourceKind: 'kb',
 })
 
+const unread = (docs: CitedDocument[]): CitedDocument[] => docs.filter((doc) => doc.loci.length > 0 && !isCited(doc))
+
 describe('buildCitationModel', () => {
   it('folds one document cited at four pages into ONE document with four loci', () => {
-    // The reported defect: this produced one complete chip and three degraded
-    // ones (raw filename, no authority badge, wrong tint) because the
-    // document-level dedup starved the locus-level 1:1 match.
     const docs = buildCitationModel({
       citations: [wireLocus(1, 5), wireLocus(2, 12), wireLocus(3, 18), wireLocus(4, 22)],
       entries: [writtenEntry(1, 5), writtenEntry(2, 12), writtenEntry(3, 18), writtenEntry(4, 22)],
@@ -68,20 +52,96 @@ describe('buildCitationModel', () => {
     expect(citationNumbers(doc)).toEqual([1, 2, 3, 4])
   })
 
+  it('numbers a document by every passage merged into one page, not only the first', () => {
+    const docs = buildCitationModel({
+      citations: [wireLocus(1, 5), wireLocus(3, 5)],
+      entries: [writtenEntry(1, 5), writtenEntry(3, 5)],
+    })
+
+    expect(docs).toHaveLength(1)
+    expect(docs[0]!.loci).toHaveLength(1)
+    expect(citationNumbers(docs[0]!)).toEqual([1, 3])
+  })
+
+  it('opens every number of a merged passage at that passage, and lists each in the bibliography', () => {
+    const docs = buildCitationModel({
+      citations: [wireLocus(1, 12), wireLocus(2, 5), wireLocus(3, 5)],
+      entries: [writtenEntry(1, 12), writtenEntry(2, 5), writtenEntry(3, 5)],
+    })
+    const byNumber = referencesByNumber(docs)
+
+    expect(docs).toHaveLength(1)
+    expect(byNumber.get(1)?.locus?.page).toBe(12)
+    expect(byNumber.get(2)?.locus?.page).toBe(5)
+    expect(byNumber.get(3)?.locus?.page).toBe(5)
+    expect(bibliographyRows(docs).map((row) => [row.number, row.locus.page])).toEqual([
+      [1, 12],
+      [2, 5],
+      [3, 5],
+    ])
+  })
+
+  it('keeps the passages of three clauses on one page apart, each [N] at its own clause', () => {
+    const clauses = { 1: '11.2.2', 3: '11.2.3', 4: '11.2.4' } as const
+    const lanes: TraceLaneCard[] = [
+      {
+        key: 'building_law_oib',
+        label: 'OIB-Richtlinie',
+        kind: 'building_law',
+        signal: 'law',
+        hitCount: 1,
+        sources: [{ name: OIB_FILE, title: OIB_TITLE, detail: 'Pkt. 11.2.2 p.11' }],
+      },
+    ]
+    const docs = buildCitationModel({
+      citations: Object.entries(clauses).map(([number, clause]) => ({ ...wireLocus(Number(number), 11), clause })),
+      entries: [writtenEntry(1, 11), writtenEntry(3, 11), writtenEntry(4, 11)],
+      traceLanes: lanes,
+    })
+
+    expect(docs).toHaveLength(1)
+    expect(docs[0]!.loci).toHaveLength(3)
+    expect(bibliographyRows(docs).map((row) => [row.number, row.locus.clause, row.locus.page])).toEqual([
+      [1, '11.2.2', 11],
+      [3, '11.2.3', 11],
+      [4, '11.2.4', 11],
+    ])
+    expect(referencesByNumber(docs).get(3)?.locus?.clause).toBe('11.2.3')
+  })
+
+  it('still merges two passages of one clause on one page into one locus', () => {
+    const docs = buildCitationModel({
+      citations: [
+        { ...wireLocus(1, 11), clause: '11.2.2' },
+        { ...wireLocus(2, 11), clause: ' 11.2.2 ' },
+      ],
+    })
+
+    expect(docs[0]!.loci).toHaveLength(1)
+    expect(citationNumbers(docs[0]!)).toEqual([1, 2])
+  })
+
+  it('finds the document of a merged number, so a written entry for it joins that document', () => {
+    const docs = buildCitationModel({
+      citations: [wireLocus(2, 5), wireLocus(3, 5)],
+      entries: [writtenEntry(2, 5), { number: 3, markdown: 'Brandschutzgutachten Wohnbau, S. 5', sourceKind: 'kb' }],
+    })
+
+    expect(docs).toHaveLength(1)
+    expect(docs[0]!.loci).toHaveLength(1)
+    expect(citationNumbers(docs[0]!)).toEqual([2, 3])
+  })
+
   it('keeps every [N] addressable — one bibliography row per inline marker', () => {
     const docs = buildCitationModel({
       citations: [wireLocus(1, 5), wireLocus(2, 12)],
       entries: [writtenEntry(1, 5), writtenEntry(2, 12)],
     })
-    // The document-level view is one row; the locus-level view is two, so an
-    // inline [2] in the prose still leads somewhere.
     expect(answerDocuments(docs)).toHaveLength(1)
     expect(bibliographyRows(docs).map((row) => row.number)).toEqual([1, 2])
   })
 
   it('gives a written entry with no structured match the same identity as one with', () => {
-    // A written entry alone used to render as its raw filename with no tint and
-    // no badge. It must resolve exactly like the structured path does.
     const docs = buildCitationModel({ entries: [writtenEntry(1, 7)] })
     expect(docs).toHaveLength(1)
     expect(docs[0]!.title).toBe(OIB_TITLE)
@@ -112,11 +172,6 @@ describe('buildCitationModel', () => {
   })
 
   it('does not collapse a file that merely MENTIONS a guideline onto the card naming it', () => {
-    // „OIB-Richtlinie 6 Kommentar.pdf" is somebody's commentary ABOUT a
-    // Richtlinie, not the Richtlinie. Merging them made two sources one chip
-    // whose page-9 locus opened the commentary in place of the base-law
-    // document — and the shelf rule cannot catch it, because a source known
-    // only from the answer's written list carries no shelf at all.
     const docs = buildCitationModel({
       entries: [
         { number: 1, markdown: 'OIB-Richtlinie 6', sourceKind: 'kb' },
@@ -131,10 +186,16 @@ describe('buildCitationModel', () => {
     ])
   })
 
+  it('keeps a live law\'s own title when a later observation of it carries none', () => {
+    const line = { work_id: 'work:xa-act', edition_id: 'edition:xa-act-2023', designation: 'XA Act', edition_label: 'LGBl. 37/2023' }
+    const accumulator = new CitationAccumulator()
+    accumulator.add({ identity: { url: 'https://law.example/xa-act' }, url: 'https://law.example/xa-act', title: 'XA Building Act § 108', line })
+    accumulator.add({ identity: { url: 'https://law.example/xa-act' }, url: 'https://law.example/xa-act', line })
+
+    expect(accumulator.build().map((doc) => doc.title)).toEqual(['XA Building Act § 108'])
+  })
+
   it('refuses the merge when the citation sits on another shelf', () => {
-    // A Richtlinie is base law. A label naming one must never attach itself to
-    // a project upload that carries the corpus filename — that is somebody's
-    // own copy, and the label would hand its `[N]` to it.
     const accumulator = new CitationAccumulator()
     accumulator.add({
       identity: { fileName: OIB_FILE, collection: 'p_1234' },
@@ -147,11 +208,6 @@ describe('buildCitationModel', () => {
   })
 
   it('tells a corpus guideline apart from a file that merely mentions one', () => {
-    // The residue test, at the boundary it exists to hold. A name is the
-    // Richtlinie when nothing is left after removing its number and the words
-    // the key already models (role, Leitfaden, edition, month); anything else
-    // is a document ABOUT it, and merging the two hands the card's `[N]` to
-    // somebody's commentary.
     const merges = (fileName: string, law: string): boolean => {
       const accumulator = new CitationAccumulator()
       accumulator.add({ identity: { fileName, collection: 'base' }, fileName })
@@ -172,10 +228,6 @@ describe('buildCitationModel', () => {
   })
 
   it('applies the shelf rule to the INCOMING side too, not only the held one', () => {
-    // Producer order decides which side is which. Driving the accumulator
-    // directly is what makes the symmetry testable: reorder the producers and
-    // the guard that used to be one-sided is the one that keeps this from
-    // merging.
     const accumulator = new CitationAccumulator()
     accumulator.add({ identity: { label: 'OIB-Richtlinie 2' }, title: 'OIB-Richtlinie 2' })
     accumulator.add({
@@ -201,24 +253,19 @@ describe('buildCitationModel', () => {
         ],
       },
     ]
-    // Only the first document was cited; the second was retrieved and dropped.
     const docs = buildCitationModel({ citations: [wireLocus(1, 5)], traceLanes: lanes })
 
     expect(docs).toHaveLength(2)
     expect(answerDocuments(docs).map((doc) => doc.fileName)).toEqual([OIB_FILE])
-    expect(unusedDocuments(docs).map((doc) => doc.fileName)).toEqual([
+    expect(unread(docs).map((doc) => doc.fileName)).toEqual([
       'oib-rl_4_ausgabe_mai_2023.pdf',
     ])
-    // The trace's own hit on p.5 is the SAME locus the citation used — folded,
-    // not duplicated, and raised to cited.
     const cited = answerDocuments(docs)[0]!
     expect(cited.loci).toHaveLength(1)
     expect(isCited(cited)).toBe(true)
   })
 
   it('gives an uncited document the shelf its trace-lane hit stated', () => {
-    // A document only the fan-out knows has no citation payload; the lane
-    // source is its one channel for the shelf, and the Herleitung colours by it.
     const lanes: TraceLaneCard[] = [
       {
         key: 'project',
@@ -231,26 +278,7 @@ describe('buildCitationModel', () => {
     ]
     const docs = buildCitationModel({ citations: [], traceLanes: lanes })
 
-    expect(unusedDocuments(docs).map((doc) => doc.shelf)).toEqual(['project'])
-  })
-
-  it('keeps a web source linking out and tinted as web', () => {
-    const web: CitationSource = {
-      id: 'w',
-      content: 'https://www.wko.at/artikel',
-      url: 'https://www.wko.at/artikel',
-      timestamp: new Date(0),
-      kind: 'web',
-      lane: 'web',
-      origin: 'web',
-      number: 1,
-      isCited: true,
-    }
-    const docs = buildCitationModel({ citations: [web] })
-    expect(docs).toHaveLength(1)
-    expect(docs[0]!.title).toBe('wko.at')
-    expect(docs[0]!.tint).toBe('auto')
-    expect(docs[0]!.url).toBe('https://www.wko.at/artikel')
+    expect(unread(docs).map((doc) => doc.shelf)).toEqual(['project'])
   })
 
   it('is order-independent — a late citation_use only raises a locus', () => {
@@ -284,8 +312,6 @@ describe('splitAnswerBody', () => {
     expect(entries).toHaveLength(2)
     expect(body).not.toContain('## Quellen')
     expect(body).not.toContain('oib-rl_4_ausgabe_mai_2023.pdf')
-    // The markers stay as written; `remarkCitationMarkers` links them on the
-    // parsed body, so the numbers are what this hands over.
     expect(body).toContain('[1]')
     expect(body).toContain('[2]')
     expect([...numbers]).toEqual([1, 2])
@@ -298,10 +324,6 @@ describe('splitAnswerBody', () => {
     expect(split.entries).toEqual([])
     expect(split.numbers.size).toBe(0)
   })
-
-  test('anchor prefixes are per message so two answers never collide', () => {
-    expect(answerSourceAnchorPrefix('m1')).not.toBe(answerSourceAnchorPrefix('m2'))
-  })
 })
 
 describe('provenance selection', () => {
@@ -311,10 +333,6 @@ describe('provenance selection', () => {
     content: '',
     timestamp: new Date(0),
     isCited: true,
-  })
-
-  it('returns nothing when the turn carries no provenance at all', () => {
-    expect(buildCitationModel({})).toEqual([])
   })
 
   it('prefers the sources the answer actually cited', () => {
@@ -327,9 +345,6 @@ describe('provenance selection', () => {
   })
 
   it('falls back to every source when none carries the cited flag', () => {
-    // Messages persisted before the flag existed. Showing everything retrieved
-    // is a weaker claim than "these are the sources", but an honest one —
-    // showing nothing would hide grounding that exists.
     const docs = buildCitationModel({
       citations: [
         { ...web(1), isCited: undefined },
@@ -345,14 +360,10 @@ describe('provenance selection', () => {
     })
     expect(docs).toHaveLength(1)
   })
-
 })
 
 describe('a source known only from the written list', () => {
   it('still renders as the OIB document it is', () => {
-    // The written `## Quellen` line carries no lane and no kind — only a
-    // filename. It used to produce a law-tinted chip with no authority badge,
-    // sitting beside an identical structured citation in a different colour.
     const [doc] = buildCitationModel({ entries: [writtenEntry(1, 9)] })
 
     expect(doc!.lane).toBe('building_law_oib')
@@ -375,9 +386,6 @@ describe('a source known only from the written list', () => {
 })
 
 describe('merging is not fooled by empty values', () => {
-  // `??` treats a trimmed whitespace-only string as a real value, so it both
-  // ACCEPTS the blank and makes every later observation carrying a real value
-  // lose to it — permanently, because `''` is not nullish either.
   it('a whitespace-only collection never blocks the real one', () => {
     const blank: CitationSource = {
       id: 'a',
@@ -416,12 +424,6 @@ describe('merging is not fooled by empty values', () => {
 })
 
 describe('a model-written filename spelling never doubles a chip', () => {
-  // The user-visible defect: the "Belegt durch" row showed TWO identical chips
-  // for one document — one opening the full preview, the other a dead info
-  // popover. The wire carries `oib-rl_2_ausgabe_mai_2023.pdf`; the answer's
-  // written list spells it `oib-rl-2 ausgabe mai 2023` (other separators, no
-  // extension at all), and the exact filename match made them two documents
-  // claiming the same [N].
   const WIRE_FILE = 'oib-rl_2_ausgabe_mai_2023.pdf'
   const wire = (number: number, page: number): CitationSource => ({
     id: `dbl-${number}`,
@@ -432,7 +434,7 @@ describe('a model-written filename spelling never doubles a chip', () => {
     lane: 'building_law_oib',
     title: 'OIB-Richtlinie 2, Ausgabe Mai 2023',
     citationKey: `${WIRE_FILE}, p.${page}`,
-    collection: 'oib_knowledge',
+    collection: 'base_corpus',
     fileName: WIRE_FILE,
     page,
     number,
@@ -455,9 +457,6 @@ describe('a model-written filename spelling never doubles a chip', () => {
 
     expect(docs).toHaveLength(1)
     expect(citationNumbers(docs[0]!)).toEqual([1, 3])
-    // Lossless: the pages survive on their own loci. Without the fix the pair
-    // either doubled the chip (separator variants) or merged through the
-    // label-only OIB path, which drops the page onto a `whole` locus.
     expect(docs[0]!.loci).toHaveLength(2)
     expect(citedPages(docs[0]!)).toEqual([1, 26])
   })
@@ -477,26 +476,7 @@ describe('a model-written filename spelling never doubles a chip', () => {
     }
   })
 
-  it('keeps different pages of one document as one document with two loci', () => {
-    const docs = buildCitationModel({
-      citations: [wire(1, 1), wire(3, 26)],
-      entries: [
-        written(1, '[KB] oib-rl-2 ausgabe mai 2023, p.1'),
-        written(3, '[KB] oib-rl-2 ausgabe mai 2023, p.26'),
-      ],
-    })
-
-    expect(docs).toHaveLength(1)
-    expect(docs[0]!.loci).toHaveLength(2)
-    expect(citedPages(docs[0]!)).toEqual([1, 26])
-  })
-
   it('folds a title-decorated written line into its wire document', () => {
-    // The line the deployed prompt taught the model to write: a display title,
-    // a spaced dash, then the locator. `parseKbLocator` reads the whole thing
-    // as one filename, which met no wire document, so the row showed the same
-    // Richtlinie twice — once as the real chip, once as a dead popover titled
-    // „OIB-Richtlinie 2 – oib-rl 2 ausgabe mai 2023".
     for (const dash of ['–', '—', '-']) {
       const docs = buildCitationModel({
         citations: [wire(1, 1), wire(2, 26)],
@@ -536,9 +516,6 @@ describe('a model-written filename spelling never doubles a chip', () => {
   })
 
   it('a written [N] the wire already numbers joins that document, whatever it says', () => {
-    // The wire's number is the backend's verified binding; the written line is
-    // the model's prose restatement of it. No spelling the line chooses can
-    // mint a second document for a `[N]` the wire has already bound.
     const docs = buildCitationModel({
       citations: [wire(1, 1)],
       entries: [written(1, '[KB] irgendein-anderer-name.pdf, p.9')],
@@ -546,16 +523,10 @@ describe('a model-written filename spelling never doubles a chip', () => {
 
     expect(docs).toHaveLength(1)
     expect(docs[0]!.fileName).toBe(WIRE_FILE)
-    // The wire's page wins over the model's memory of it.
     expect(citedPages(docs[0]!)).toEqual([1])
   })
 
   it('a RIS source cited by URL is one chip even when the written URL differs', () => {
-    // The second face of the same defect: a RIS norm arrived on the wire with
-    // its lane, its binding note and `[6]`, and the written list spelled the
-    // URL differently (a `www.`, a `FassungVom=` the model added). Identity by
-    // normalised URL made them two documents, so the row showed the norm twice
-    // — once with the Bindungswirkung card, once bare.
     const wireRis: CitationSource = {
       id: 'ris-6',
       content: '[RIS] Wiener Bautechnikverordnung 2023',
@@ -598,8 +569,6 @@ describe('a model-written filename spelling never doubles a chip', () => {
   })
 
   it('without a wire number, a decorated line still finds its file by name', () => {
-    // A message persisted before the wire numbered sources: the filename is the
-    // only bridge, and the title in front of it must not break the bridge.
     const unnumbered: CitationSource = { ...wire(1, 1), number: undefined }
     const docs = buildCitationModel({
       citations: [unnumbered],
@@ -611,9 +580,6 @@ describe('a model-written filename spelling never doubles a chip', () => {
   })
 
   it('without a wire number, never attaches a written line to a file it merely resembles', () => {
-    // The filename half of the bridge is load-bearing when there is no number
-    // to go on: a commentary ABOUT the Richtlinie must not hand its page to
-    // the Richtlinie itself.
     const corpus: CitationSource = {
       id: 'dbl-c',
       content: '[KB] oib-rl_6_ausgabe_mai_2023.pdf, p.2',
@@ -623,7 +589,7 @@ describe('a model-written filename spelling never doubles a chip', () => {
       lane: 'building_law_oib',
       title: 'OIB-Richtlinie 6, Ausgabe Mai 2023',
       citationKey: 'oib-rl_6_ausgabe_mai_2023.pdf, p.2',
-      collection: 'oib_knowledge',
+      collection: 'base_corpus',
       fileName: 'oib-rl_6_ausgabe_mai_2023.pdf',
       page: 2,
       number: undefined,

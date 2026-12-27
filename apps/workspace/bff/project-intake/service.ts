@@ -1,37 +1,20 @@
-/**
- * Project intake service (ADR-0111, `docs/design/agentic-project-intake.md`):
- * the review a person reads and decides on, and the reading Piloti runs.
- *
- * One service, two kinds of caller, the same rules (ADR-0055):
- *
- *  - a person, through `/api/projects/[id]/intake` (`./client.ts`): read the
- *    review, start a reading, decide on suggestions, finish the review;
- *  - the reading itself, through `POST /api/internal/project-intake`, as the
- *    pinned session of the person who started it (ADR-0108): what the project
- *    still needs, the values it found, and that it has finished.
- *
- * The values live on the profile and are written only through
- * `patchProjectProfile`, the profile's one door, so its vocabulary check, its
- * prune and its caches apply to a reading as to a person. A write that loses
- * the profile's optimistic lock is planned again on the fresh profile, up to
- * {@link MAX_WRITE_ATTEMPTS} times.
- *
- * A reading holds the intake's `job_id`; every internal op names it, and one
- * that is not the current reading's is refused with 409 `stale-reading`.
- */
-
-import { normalizeProfileKey, normalizeProfileValue } from '@/lib/project-profile/legacy-names'
+import { directoryNames } from '@/lib/annotations/annotation-views'
 import 'server-only'
+import { captureServer } from '@/lib/analytics/posthog-server'
 import { projectLawFor } from '@/lib/base-knowledge/context/project-law'
 import { lawWithheldAt } from './classification'
 import { ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
 import type { ProjectIntakeRow } from '@/lib/db/schema/project-intakes'
-import { withTenant } from '@/lib/db/tenant-context'
 import { fetchBackendJobOutcome, JobProbeError } from '@/lib/jobs/backend-client'
 import { recordDecisionScore } from '@/lib/langfuse/decision-score'
-import { extractableDocuments, type ExtractableDocument } from '@/lib/project-experience/readable-files'
+import type { ExtractableDocument } from '@/lib/project-experience/readable-files'
+import { filedDocuments, readableDocuments } from './filed-documents'
+import { withUnreadableSources } from './source-documents'
+import { getLocale } from '@/i18n/server'
+import type { ProjectIntakeDefinition } from '@/lib/project-profile/intake-types'
+import { intakeDefinitionIn } from '@/lib/project-profile/intake-words'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { emptyProjectProfile } from '@/lib/project-profile/patch-engine'
 import { patchProjectProfile } from '@/lib/project-profile/profile-service'
@@ -42,10 +25,13 @@ import { findProjectInOrg, findProjectProfileInOrg } from '@/lib/projects/reposi
 import { setProjectStatus } from '@/lib/projects/service'
 import { maskAnswerText } from '@/lib/upload-screening/service'
 import { onIntakeCompleted, onIntakeReady } from './attention'
+import { BUILDING_REFUSALS, planBuildingOperation, type BuildingRefusal } from './buildings'
 import { planDecisions } from './decisions'
 import { documentEvidence, reasonFromEvidence } from './evidence'
 import { computeNeeds } from './needs'
 import { readSetupRecords } from './setup-records'
+import { intakeStart } from './start'
+import { isBeingRead } from './reading-state'
 import { planRecord, planWithdraw, staticRefusal, type ScreenedValue } from './record'
 import { setupUnpublished } from './setup-scope'
 import { patchForKeys } from './profile-edits'
@@ -58,6 +44,7 @@ import {
   findProjectIntakeByJobId,
   requestIntakeRerun,
   setIntakeReadingFiles,
+  setIntakeSetupStep,
 } from './repository'
 import { mintIntakeJobId, submitIntakeRun, type IntakeTrigger } from './run'
 import { enqueueIntakeRead } from './trigger'
@@ -66,7 +53,9 @@ import {
   MAX_INTAKE_NEEDS,
   MAX_UNREAD_FILES,
   STALE_READING_REASON,
+  type BuildingOperation,
   type DocumentRead,
+  type IntakeBuildingResponse,
   type IntakeDecision,
   type IntakeDecisionResult,
   type IntakeStatus,
@@ -78,25 +67,20 @@ import {
   type Need,
   type RecordRefusalReason,
   type RecordValue,
+  type SetupStep,
+  type SetupStepResponse,
   type StartIntakeRequest,
 } from './types'
 import { buildIntakeView, intakeCounts } from './view'
 import { PRODUCT_NAME } from '@/lib/brand'
 
-/** Writing the profile (`PROFILE_WRITE` in `profile-service.ts`): a decision, a reading, starting one. */
 const PROFILE_WRITE: readonly ProjectPermission[] = ['project:memory:write', 'project:edit']
 
-/** A reading older than this, still `reading`, is asked about at the backend when the review is read. */
 export const STALE_READING_AFTER_MS = 30 * 60 * 1000
 
-/** How often a profile write is planned again after losing the optimistic lock. */
-export const MAX_WRITE_ATTEMPTS = 3
+export const MAX_WRITE_ATTEMPTS = 8
 
-const definition = projectIntakeDefinitionV1
-
-// ---------------------------------------------------------------------------
-// Loading
-// ---------------------------------------------------------------------------
+export const definition = projectIntakeDefinitionV1
 
 async function requireIntake(organizationId: string, projectId: string): Promise<ProjectIntakeRow> {
   const row = await findProjectIntake(organizationId, projectId)
@@ -104,10 +88,14 @@ async function requireIntake(organizationId: string, projectId: string): Promise
   return row
 }
 
-async function loadProfile(organizationId: string, projectId: string): Promise<ProjectProfile> {
+async function loadProfileState(organizationId: string, projectId: string): Promise<{ profile: ProjectProfile; version: number }> {
   const state = await findProjectProfileInOrg(projectId, organizationId)
   if (!state) throw new NotFoundError()
-  return salvageProjectProfile(state.profile).profile ?? emptyProjectProfile()
+  return { profile: salvageProjectProfile(state.profile).profile ?? emptyProjectProfile(), version: state.profileVersion }
+}
+
+export async function loadProfile(organizationId: string, projectId: string): Promise<ProjectProfile> {
+  return (await loadProfileState(organizationId, projectId)).profile
 }
 
 async function requireProject(organizationId: string, projectId: string) {
@@ -116,28 +104,16 @@ async function requireProject(organizationId: string, projectId: string) {
   return project
 }
 
-/** The documents a reading may read: the project's main collection, as every member may open it. */
-async function readableDocuments(organizationId: string, projectId: string): Promise<ExtractableDocument[]> {
-  const project = await requireProject(organizationId, projectId)
-  return withTenant({ organizationId }, () => extractableDocuments(organizationId, projectId, project.collectionName))
-}
-
-/** What stands for a document's bytes: its content hash, or its last change when the hash is unknown. */
 export function contentKeyOf(document: Pick<ExtractableDocument, 'contentHash' | 'updatedAt'>): string {
   return document.contentHash ?? `updated:${document.updatedAt.toISOString()}`
 }
 
-/** The readable documents a reading has not read in the bytes they hold now. */
 export function unreadDocuments(documents: readonly ExtractableDocument[], read: readonly DocumentRead[]): ExtractableDocument[] {
   const seen = new Set(read.map((entry) => `${entry.documentId}\u0000${entry.contentHash}`))
   return documents.filter((document) => !seen.has(`${document.documentId}\u0000${contentKeyOf(document)}`))
 }
 
-const needsOf = (profile: ProjectProfile, row: ProjectIntakeRow, records: Awaited<ReturnType<typeof readSetupRecords>>): Need[] => computeNeeds(profile, definition, { mode: row.mode, dismissed: row.dismissed, records })
-
-// ---------------------------------------------------------------------------
-// Access
-// ---------------------------------------------------------------------------
+const needsOf = (profile: ProjectProfile, row: ProjectIntakeRow, records: Awaited<ReturnType<typeof readSetupRecords>>, asked: ProjectIntakeDefinition = definition): Need[] => computeNeeds(profile, asked, { mode: row.mode, dismissed: row.dismissed, records })
 
 async function holds(
   session: AuthorizedSession,
@@ -153,8 +129,7 @@ async function holds(
   }
 }
 
-/** Profile write, with a closed project refused as a 409 the review can name. */
-async function requireProfileWriter(session: AuthorizedSession, projectId: string): Promise<void> {
+export async function requireProfileWriter(session: AuthorizedSession, projectId: string): Promise<void> {
   try {
     await requireProjectAccess(session, projectId, PROFILE_WRITE)
   } catch (error) {
@@ -165,13 +140,6 @@ async function requireProfileWriter(session: AuthorizedSession, projectId: strin
   }
 }
 
-/**
- * A reading ended without its own `finish` (the worker's outcome, the stale
- * reconcile, a refused submission): its requester is told all the same, that
- * it is ready or that it failed. The person was told „Sie können gehen";
- * that promise holds only if every ending reaches them. Best-effort: a
- * notification never fails the ending that triggered it.
- */
 async function tellRequester(ended: ProjectIntakeRow): Promise<void> {
   if (!ended.requestedBy || (ended.status !== 'ready' && ended.status !== 'failed')) return
   try {
@@ -197,75 +165,70 @@ async function tellRequester(ended: ProjectIntakeRow): Promise<void> {
   }
 }
 
-const staleReading = () =>
+export const staleReading = () =>
   new ConflictError('This reading is no longer the intake’s current one.', { reason: STALE_READING_REASON })
 
 const intakeCompleted = () =>
   new ConflictError('The review of this intake was finished.', { reason: 'intake-completed' })
 
-// ---------------------------------------------------------------------------
-// The review
-// ---------------------------------------------------------------------------
-
-async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow): Promise<IntakeView> {
+export async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow): Promise<IntakeView> {
   const { organizationId } = session
-  const [profile, documents, canDecide, canManage, applicableLaw, records] = await Promise.all([
+  const [profile, { readable: documents, filedUnread }, canDecide, canManage, applicableLaw, records, names] = await Promise.all([
     loadProfile(organizationId, row.projectId),
-    readableDocuments(organizationId, row.projectId),
+    filedDocuments(organizationId, row.projectId),
     holds(session, row.projectId, PROFILE_WRITE),
     row.mode === 'closing' ? holds(session, row.projectId, 'project:manage') : Promise.resolve(false),
     projectLawFor(organizationId, row.projectId), readSetupRecords(organizationId),
+    directoryNames(organizationId),
   ])
   const unread = unreadDocuments(documents, row.documentsRead)
+  const shown = intakeDefinitionIn(await getLocale())
   return buildIntakeView({
-    row, profile, definition, applicableLaw,
-    needs: needsOf(profile, row, records), records,
+    start: await intakeStart(session, row, documents),
+    row, profile, definition: shown, applicableLaw,
+    needs: withUnreadableSources(needsOf(profile, row, records, shown), documents), records,
     unreadDocuments: unread.length,
+    filedUnread,
     readingDocuments: { readable: documents, unread },
+    reader: { userId: session.userId, names },
     canDecide,
     canComplete: row.status !== 'completed' && (row.mode === 'closing' ? canManage : canDecide),
   })
 }
 
-/**
- * A reading the worker never reported back on: past {@link STALE_READING_AFTER_MS}
- * the backend is asked. A job it does not know, or one that failed or was
- * cancelled, fails the reading; a finished one ends it as read. One that still
- * runs, or a backend that does not answer, leaves it be.
- */
-async function reconcileStaleReading(row: ProjectIntakeRow, now: Date): Promise<ProjectIntakeRow> {
-  if (row.status !== 'reading' || !row.jobId || !row.startedAt) return row
-  if (now.getTime() - new Date(row.startedAt).getTime() < STALE_READING_AFTER_MS) return row
+async function reconcileStaleReading(row: ProjectIntakeRow, now: Date): Promise<{ row: ProjectIntakeRow; ended: boolean }> {
+  const asItIs = { row, ended: false }
+  if (!isBeingRead(row) || !row.jobId || !row.startedAt) return asItIs
+  if (now.getTime() - new Date(row.startedAt).getTime() < STALE_READING_AFTER_MS) return asItIs
   let outcome: Awaited<ReturnType<typeof fetchBackendJobOutcome>>
   try {
     outcome = await fetchBackendJobOutcome(row.jobId, row.organizationId)
   } catch (error) {
-    if (error instanceof JobProbeError) return row
+    if (error instanceof JobProbeError) return asItIs
     throw error
   }
-  if (outcome && (outcome.status === 'submitted' || outcome.status === 'running')) return row
+  if (outcome && (outcome.status === 'submitted' || outcome.status === 'running')) return asItIs
   const status = outcome?.status === 'success' ? 'ready' : 'failed'
   const ended = await endIntakeReading(row.organizationId, row.projectId, row.jobId, { status, now })
-  if (ended) await tellRequester(ended)
-  return ended ?? (await requireIntake(row.organizationId, row.projectId))
+  if (!ended) return { row: await requireIntake(row.organizationId, row.projectId), ended: false }
+  await tellRequester(ended)
+  return { row: ended, ended: true }
 }
 
-/** The review, as the reader may see it. `project:view`. */
+async function queueRequestedRerun(ended: ProjectIntakeRow): Promise<void> {
+  if (!ended.rerunRequested || !ended.requestedBy) return
+  await enqueueIntakeRead(ended.organizationId, ended.projectId, ended.requestedBy).catch((error: unknown) =>
+    console.warn(`[project-intake] the rerun of ${ended.projectId} could not be queued:`, error)
+  )
+}
+
 export async function getIntakeView(session: AuthorizedSession, projectId: string): Promise<IntakeView> {
   await requireProjectAccess(session, projectId, 'project:view')
-  const row = await reconcileStaleReading(await requireIntake(session.organizationId, projectId), new Date())
+  const { row, ended } = await reconcileStaleReading(await requireIntake(session.organizationId, projectId), new Date())
+  if (ended) await queueRequestedRerun(row)
   return viewOf(session, row)
 }
 
-// ---------------------------------------------------------------------------
-// Starting a reading
-// ---------------------------------------------------------------------------
-
-/**
- * Claim and submit a reading as `session`. Single flight: when one runs, a
- * rerun is recorded and the running one starts the next when it finishes. A
- * submission the backend refuses fails the reading and throws.
- */
 async function beginReading(
   session: AuthorizedSession,
   projectId: string,
@@ -283,7 +246,6 @@ async function beginReading(
     now,
   })
   if (!claimed) {
-    // Somebody else claimed it between the read and the claim, or it was finished.
     const rerun = await requestIntakeRerun(organizationId, projectId)
     return rerun ?? (await requireIntake(organizationId, projectId))
   }
@@ -302,8 +264,6 @@ async function beginReading(
     return claimed
   } catch (error) {
     const ended = await endIntakeReading(organizationId, projectId, jobId, { status: 'failed', now: new Date() })
-    // A click sees the error; an upload's reading has nobody watching, so the
-    // requester is told either way, on the row a later reading folds into.
     if (ended) await tellRequester(ended)
     console.error(`[project-intake] submitting the reading of ${projectId} failed:`, error)
     throw new ServiceUnavailableError(PRODUCT_NAME + ' could not start reading the documents. Try again in a moment.', {
@@ -312,7 +272,6 @@ async function beginReading(
   }
 }
 
-/** Start a reading, or record a rerun when one runs. The intake as it stands. Profile write. */
 async function startReading(
   session: AuthorizedSession,
   projectId: string,
@@ -320,15 +279,14 @@ async function startReading(
   trigger: IntakeTrigger
 ): Promise<ProjectIntakeRow> {
   await requireProfileWriter(session, projectId)
-  const row = await requireIntake(session.organizationId, projectId)
-  if (row.status === 'completed') throw intakeCompleted()
-  if (row.status === 'reading') {
+  const { row } = await reconcileStaleReading(await requireIntake(session.organizationId, projectId), new Date())
+  if (row.status === 'completed' && row.mode === 'closing') throw intakeCompleted()
+  if (isBeingRead(row)) {
     return (await requestIntakeRerun(session.organizationId, projectId)) ?? (await requireIntake(session.organizationId, projectId))
   }
   return beginReading(session, projectId, scope, trigger)
 }
 
-/** `POST /api/projects/[id]/intake`: start a reading now (`all` forgets what was read). */
 export async function startIntakeRun(
   session: AuthorizedSession,
   projectId: string,
@@ -338,12 +296,6 @@ export async function startIntakeRun(
   return viewOf(session, await startReading(session, projectId, body.scope, trigger))
 }
 
-/**
- * The `project_intake_read` BFF job (`lib/jobs-queue/handlers.ts`), as the
- * uploader: a reading of what is new. A requester who may no longer write the
- * profile, a project gone or closed, or a review finished ends the job quietly;
- * a retry would be refused the same way.
- */
 export async function runIntakeReadSlice<TPayload extends { projectId: string }>(
   session: AuthorizedSession,
   payload: TPayload
@@ -358,23 +310,18 @@ export async function runIntakeReadSlice<TPayload extends { projectId: string }>
   return { done: true, payload }
 }
 
-// ---------------------------------------------------------------------------
-// Decisions
-// ---------------------------------------------------------------------------
-
-/** Plan on the profile as it is, write through the one door, again on a lost lock. */
-async function writeProfile<TPlan>(
+export async function writeProfile<TPlan>(
   session: AuthorizedSession,
   projectId: string,
   plan: (profile: ProjectProfile) => { value: TPlan; before: ProjectProfile; after: ProjectProfile; keys: string[] }
 ): Promise<TPlan> {
   for (let attempt = 1; ; attempt += 1) {
-    const profile = await loadProfile(session.organizationId, projectId)
+    const { profile, version } = await loadProfileState(session.organizationId, projectId)
     const planned = plan(profile)
     const operations = patchForKeys(planned.before, planned.after, planned.keys)
     if (operations.length === 0) return planned.value
     try {
-      await patchProjectProfile(session, projectId, operations)
+      await patchProjectProfile(session, projectId, operations, undefined, { expectedVersion: version })
       return planned.value
     } catch (error) {
       if (!(error instanceof ConflictError) || attempt >= MAX_WRITE_ATTEMPTS) throw error
@@ -404,40 +351,48 @@ function scoreDecisions(
   )
 }
 
-/** `POST /api/projects/[id]/intake/decisions`: one patch for the batch, a result per decision. Profile write. */
 export async function applyIntakeDecisions(
   session: AuthorizedSession,
   projectId: string,
-  sentDecisions: readonly IntakeDecision[]
+  decisions: readonly IntakeDecision[]
 ): Promise<{ results: IntakeDecisionResult[]; intake: IntakeView }> {
-  // A tab that has not reloaded since the English names still sends the German ones.
-  const decisions = sentDecisions.map((decision) =>
-    decision.action === 'answer'
-      ? { ...decision, key: normalizeProfileKey(decision.key), value: normalizeProfileValue(decision.key, decision.value) }
-      : { ...decision, key: normalizeProfileKey(decision.key) }
-  )
   await requireProfileWriter(session, projectId)
-  const row = await requireIntake(session.organizationId, projectId)
+  const [row, lawWithheld, records] = await Promise.all([
+    requireIntake(session.organizationId, projectId),
+    lawWithheldAt(session.organizationId, projectId),
+    readSetupRecords(session.organizationId),
+  ])
   const plan = await writeProfile(session, projectId, (profile) => {
-    const planned = planDecisions(profile, decisions, { userId: session.userId, now: new Date().toISOString() })
+    const context = { userId: session.userId, now: new Date().toISOString(), definition, lawWithheld, records, dismissed: row.dismissed }
+    const planned = planDecisions(profile, decisions, context)
     return { value: planned, before: profile, after: planned.profile, keys: planned.changedKeys }
   })
   const updated = plan.dismissed.length > 0 ? await addIntakeDismissed(session.organizationId, projectId, plan.dismissed) : null
-  // The score is the reading's precision; `recordDecisionScore` never rejects.
   await scoreDecisions(row, session, plan.scored)
   return { results: plan.results, intake: await viewOf(session, updated ?? row) }
 }
 
-// ---------------------------------------------------------------------------
-// Finishing the review
-// ---------------------------------------------------------------------------
+export function buildingRefused(refusal: BuildingRefusal): Error {
+  if (refusal === BUILDING_REFUSALS.unknownBuilding) return new NotFoundError('This project has no such building.')
+  return new ConflictError('The building could not be changed.', { reason: refusal })
+}
 
-/**
- * `POST /api/projects/[id]/intake/complete`. For a closing intent the project
- * is closed with its outcome and Abschluss (`setProjectStatus`, which asks
- * `project:manage`); otherwise profile write. Finishing twice answers the
- * finished review.
- */
+export async function applyBuildingOperation(
+  session: AuthorizedSession,
+  projectId: string,
+  operation: BuildingOperation
+): Promise<IntakeBuildingResponse> {
+  await requireProfileWriter(session, projectId)
+  const row = await requireIntake(session.organizationId, projectId)
+  const context = { userId: session.userId, now: new Date().toISOString(), dismissed: row.dismissed }
+  const buildingId = await writeProfile(session, projectId, (profile) => {
+    const planned = planBuildingOperation(profile, definition, operation, context)
+    if (!planned.ok) throw buildingRefused(planned.refusal)
+    return { value: planned.buildingId, before: profile, after: planned.profile, keys: planned.changedKeys }
+  })
+  return { buildingId, intake: await viewOf(session, row) }
+}
+
 export async function completeIntake(session: AuthorizedSession, projectId: string, request?: Request): Promise<IntakeView> {
   await requireProjectAccess(session, projectId, 'project:view')
   const row = await requireIntake(session.organizationId, projectId)
@@ -453,23 +408,44 @@ export async function completeIntake(session: AuthorizedSession, projectId: stri
   }
   const completed = await completeProjectIntake(session.organizationId, projectId, session.userId, new Date())
   await onIntakeCompleted({ organizationId: session.organizationId, intakeId: row.id })
-  return viewOf(session, completed ?? (await requireIntake(session.organizationId, projectId)))
+  const view = await viewOf(session, completed ?? (await requireIntake(session.organizationId, projectId)))
+  if (completed) {
+    captureServer({
+      event: 'project_setup_completed',
+      distinctId: session.userId,
+      organizationId: session.organizationId,
+      properties: {
+        mode: view.mode,
+        documents_read: view.counts.documentsRead,
+        suggested: view.counts.suggested,
+        contradictions: view.counts.contradictions,
+        decisive_open: view.counts.decisiveOpen,
+        open_questions: view.openQuestions.length,
+      },
+    })
+  }
+  return view
 }
 
-// ---------------------------------------------------------------------------
-// The reading's own ops (`POST /api/internal/project-intake`)
-// ---------------------------------------------------------------------------
+export async function saveSetupStep(
+  session: AuthorizedSession,
+  projectId: string,
+  step: SetupStep
+): Promise<SetupStepResponse> {
+  await requireProfileWriter(session, projectId)
+  const saved = await setIntakeSetupStep(session.organizationId, projectId, step)
+  if (!saved) throw new NotFoundError('This project has no intake.')
+  return { step }
+}
 
-/** The intake, when `jobId` is its current reading; 409 `stale-reading` otherwise. */
-async function requireCurrentReading(session: AuthorizedSession, projectId: string, jobId: string): Promise<ProjectIntakeRow> {
+export async function requireCurrentReading(session: AuthorizedSession, projectId: string, jobId: string): Promise<ProjectIntakeRow> {
   await requireProjectAccess(session, projectId, 'project:view')
   const row = await findProjectIntake(session.organizationId, projectId)
   if (!row) throw new NotFoundError('This project has no intake.')
-  if (row.status !== 'reading' || row.jobId !== jobId) throw staleReading()
+  if (!isBeingRead(row) || row.jobId !== jobId) throw staleReading()
   return row
 }
 
-/** `needs`: what the project still needs, and the readable files not read yet. */
 export async function intakeNeeds(
   session: AuthorizedSession,
   projectId: string,
@@ -492,11 +468,6 @@ export async function intakeNeeds(
   }
 }
 
-/**
- * The static screen of each value (vocabulary, dismissed, unreadable file),
- * and the masked evidence of each that passed. Masked once, before any write
- * attempt: the quote does not change with the profile.
- */
 async function screenValues(
   organizationId: string,
   row: ProjectIntakeRow,
@@ -513,25 +484,13 @@ async function screenValues(
   )
 }
 
-/**
- * `record`: what each value became (`./record.ts`), and the needs the batch
- * opened, both planned on the profile the write applies to. One profile write
- * for the batch, the derived building class of every building whose inputs moved
- * with it.
- */
 export async function recordIntakeValues(
   session: AuthorizedSession,
   projectId: string,
   jobId: string,
-  sentValues: readonly RecordValue[]
+  values: readonly RecordValue[]
 ): Promise<InternalIntakeRecordResponse> {
   const { organizationId } = session
-  // An agent that has not rolled yet records under the German names.
-  const values = sentValues.map((value) => ({
-    ...value,
-    key: normalizeProfileKey(value.key),
-    value: normalizeProfileValue(value.key, value.value),
-  }))
   const row = await requireCurrentReading(session, projectId, jobId)
   const [documents, lawWithheld, records] = await Promise.all([readableDocuments(organizationId, projectId), lawWithheldAt(organizationId, projectId), readSetupRecords(organizationId)])
   const readableFiles = new Set(documents.map((document) => document.fileName))
@@ -543,34 +502,21 @@ export async function recordIntakeValues(
   })
 }
 
-/**
- * `withdraw`: the reading takes back suggestions of its own (`planWithdraw`).
- * Removed, never added to `dismissed`: no person said no, so a later reading
- * may suggest the value again.
- */
 export async function withdrawIntakeValues(
   session: AuthorizedSession,
   projectId: string,
   jobId: string,
-  sentKeys: readonly string[]
+  keys: readonly string[]
 ): Promise<InternalIntakeWithdrawResponse> {
-  const keys = sentKeys.map(normalizeProfileKey)
-  await requireCurrentReading(session, projectId, jobId)
+  const { dismissed } = await requireCurrentReading(session, projectId, jobId)
   const [lawWithheld, records] = await Promise.all([lawWithheldAt(session.organizationId, projectId), readSetupRecords(session.organizationId)])
   const results = await writeProfile(session, projectId, (current) => {
-    const plan = planWithdraw(current, definition, keys, { now: new Date().toISOString(), readingId: jobId, lawWithheld, records })
+    const plan = planWithdraw(current, definition, keys, { now: new Date().toISOString(), readingId: jobId, lawWithheld, records, dismissed })
     return { value: plan.results, before: current, after: plan.profile, keys: plan.changedKeys }
   })
   return { results }
 }
 
-/**
- * `progress`: the files the reading has opened so far, for the setup page's
- * live „x von y gelesen" (step 3). Stored as the run names them, deduplicated
- * and bounded; the view counts the readable documents among them. Never what
- * decides the next reading's unread files: a reading that fails part-way
- * leaves its documents unread (`finish` writes `documents_read`).
- */
 export async function reportIntakeProgress(
   session: AuthorizedSession,
   projectId: string,
@@ -584,7 +530,6 @@ export async function reportIntakeProgress(
   return { filesOpened: stored.readingFiles.length }
 }
 
-/** The file names a reading reports as read, as `{ documentId, contentHash }`, merged over what was read before. */
 export function mergeDocumentsRead(
   previous: readonly DocumentRead[],
   documents: readonly ExtractableDocument[],
@@ -600,11 +545,6 @@ export function mergeDocumentsRead(
   return [...merged.values()]
 }
 
-/**
- * `finish`: the reading ends `ready` with what it read, its counts, its
- * summary (masked) and its trace; its requester is told. A rerun asked for
- * meanwhile starts at once, as the same person.
- */
 export async function finishIntakeReading(
   session: AuthorizedSession,
   projectId: string,
@@ -632,7 +572,7 @@ export async function finishIntakeReading(
     traceId: input.traceId,
   })
   if (!ended) throw staleReading()
-  await onIntakeReady({
+  if (ended.status !== 'completed') await onIntakeReady({
     organizationId,
     projectId,
     intakeId: ended.id,
@@ -651,17 +591,6 @@ export async function finishIntakeReading(
   }
 }
 
-// ---------------------------------------------------------------------------
-// The worker's outcome
-// ---------------------------------------------------------------------------
-
-/**
- * How the backend job of a reading ended, from the worker's outcome callback
- * (`/api/internal/jobs/[jobId]/outcome`) when no run row knows the job. A
- * reading still running ends: `failed` when the job failed or was cancelled,
- * `ready` when it succeeded without saying `finish`. Null when no intake has
- * this job in this organization.
- */
 export async function settleIntakeOutcome(
   organizationId: string,
   jobId: string,
@@ -669,18 +598,13 @@ export async function settleIntakeOutcome(
 ): Promise<ProjectIntakeRow | null> {
   const row = await findProjectIntakeByJobId(organizationId, jobId)
   if (!row) return null
-  if (row.status !== 'reading') return row
+  if (!isBeingRead(row)) return row
   const ended = await endIntakeReading(organizationId, row.projectId, jobId, {
     status: status === 'success' ? 'ready' : 'failed',
     now: new Date(),
   })
-  if (ended) await tellRequester(ended)
-  // A trigger that arrived during the reading is not lost with it: queued as
-  // the person whose reading it was, who is re-checked when it runs.
-  if (ended?.rerunRequested && ended.requestedBy) {
-    await enqueueIntakeRead(organizationId, ended.projectId, ended.requestedBy).catch((error: unknown) =>
-      console.warn(`[project-intake] the rerun of ${ended.projectId} could not be queued:`, error)
-    )
-  }
-  return ended ?? row
+  if (!ended) return row
+  await tellRequester(ended)
+  await queueRequestedRerun(ended)
+  return ended
 }

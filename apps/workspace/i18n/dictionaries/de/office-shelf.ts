@@ -1,17 +1,34 @@
-/** Büroablage: der organisationsweite, projektübergreifende Dokumentenspeicher (ADR-0024). */
 export const officeShelf = {
-  title: 'Büroablage',
+  title: 'Bürobibliothek',
   subtitle: 'Gemeinsame Dokumente, die jedem Projekt Ihrer Organisation zur Verfügung stehen',
   backToApp: 'Zurück zu den Projekten',
   backToProject: 'Zurück zum Projekt',
   backToNamedProject: 'Zurück zu {name}',
   toast: {
-    // Sobald die asynchrone Verarbeitung abgeschlossen ist und das Dokument
-    // organisationsweit zitierbar wird.
-    ingestionComplete: '„{name}“ ist jetzt in der Büroablage – zitierbar',
+    ingestionComplete: '„{name}“ ist jetzt in der Bürobibliothek – zitierbar',
+  },
+  places: {
+    normsToConfirm: '{count, plural, one {# Norm wartet auf Bestätigung} other {# Normen warten auf Bestätigung}}',
+    label: 'Bereiche der Bürobibliothek',
+    files: 'Dateien',
+    norms: 'Normen & Richtlinien',
   },
   workspace: {
-    dropToUpload: 'Dateien hier ablegen, um sie in die Büroablage aufzunehmen',
+    dropToUpload: 'Dateien hier ablegen, um sie in die Bürobibliothek aufzunehmen',
+  },
+  folderNorms: {
+    foundOne: '1 Datei hier ist eine Norm.',
+    foundMany: '{count} Dateien hier sind Normen.',
+    explanation: 'Unter Normen & Richtlinien bekommen sie Ausgabe, Stand und Meldungen zu neuen Ausgaben. Der Ordner bleibt.',
+    record: 'Unter Normen & Richtlinien führen',
+    recording: 'Wird übernommen …',
+    keep: 'Im Ordner lassen',
+    keeping: 'Wird gemerkt …',
+    recorded: '{count} unter Normen & Richtlinien. Sie warten dort unter „Zu bestätigen“.',
+    recordedMore: '{count} unter Normen & Richtlinien, {remaining} weitere warten hier noch.',
+    recordFailed: '{count} konnten nicht übernommen werden und bleiben im Ordner.',
+    kept: 'Bleiben im Ordner als normale Dateien. {productName} fragt dafür nicht mehr.',
+    failed: 'Das hat nicht geklappt. Bitte versuchen Sie es erneut.',
   },
   actions: {
     label: 'Dateiaktionen für „{name}“',
@@ -26,8 +43,6 @@ export const officeShelf = {
     reingestConfirmDescription:
       '{productName} liest die Datei noch einmal vollständig, zum Beispiel damit Bilder in Word- und PowerPoint-Dateien erfasst werden. Bis {productName} damit fertig ist, antwortet es weiter aus dem bisher Gelesenen.',
     reingestConfirmAction: 'Erneut lesen',
-    // Ein noch laufendes Lesen beenden: Die Bytes bleiben, nichts wurde
-    // indexiert, und ein erneutes Lesen liest sie wieder. Neutral.
     cancel: 'Lesen abbrechen',
     cancelling: 'Wird abgebrochen …',
     cancelled: 'Lesen von „{name}“ abgebrochen',
@@ -40,6 +55,8 @@ export const officeShelf = {
     open: 'Öffnen',
     ask: 'Danach fragen',
     select: 'Auswählen',
+    copyLink: 'Link kopieren',
+    openNewTab: 'In neuem Tab öffnen',
     copyOriginPath: 'Herkunftspfad kopieren',
     moved: '„{name}“ nach {folder} verschoben',
     moveError: 'Das Dokument konnte nicht verschoben werden. Bitte versuchen Sie es erneut.',
@@ -64,17 +81,18 @@ export const officeShelf = {
       empty: 'Bitte einen Namen eingeben.',
       tooLong: 'Dieser Name ist zu lang.',
       invalidCharacters: 'Ein Name darf keine Schrägstriche oder Zeilenumbrüche enthalten.',
+      nameTaken: 'In diesem Ordner heißt schon ein Dokument „{name}“. Wählen Sie einen anderen Namen.',
     },
   },
   delete: {
-    action: 'Aus der Büroablage löschen',
+    action: 'Aus der Bürobibliothek löschen',
     title: '„{name}“ löschen?',
     confirm:
-      'Dadurch wird das Dokument für die gesamte Organisation entfernt. Dies kann nicht rückgängig gemacht werden.',
+      'Das Dokument kommt für die ganze Organisation in den Papierkorb der Bürobibliothek. Dort lässt es sich wiederherstellen, bis es endgültig gelöscht wird.',
     confirmAction: 'Löschen',
     cancel: 'Abbrechen',
     deleting: 'Wird gelöscht…',
-    success: '„{name}“ wurde aus der Büroablage entfernt',
+    success: '„{name}“ wurde aus der Bürobibliothek entfernt',
     error: 'Das Dokument konnte nicht gelöscht werden',
     legalHold: 'Das Dokument unterliegt einer rechtlichen Sperre und kann nicht gelöscht werden',
   },

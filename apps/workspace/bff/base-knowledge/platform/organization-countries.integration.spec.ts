@@ -6,8 +6,7 @@
  * country or why it has none, and its entitlements, read as the platform role;
  * the platform organization left out; read only for `platform:organizations:view`.
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/base-knowledge/platform/organization-countries.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/platform/organization-countries.integration.spec.ts
  */
 
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -21,7 +20,6 @@ const UNSEEN = `org_place_b_${fixed.run}`
 const NAMED = `org_place_c_${fixed.run}`
 const UNSTATED = `org_place_d_${fixed.run}`
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: async () => true }))
 vi.mock('@/lib/authz/platform', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/authz/platform')>()
@@ -66,7 +64,7 @@ describe.skipIf(!url)('where every office is placed (platform-org-countries-list
   let service: typeof import('./service')
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     service = await import('./service')
     const entitlements = await import('./entitlements')
     const repository = await import('@/lib/organizations/repository')

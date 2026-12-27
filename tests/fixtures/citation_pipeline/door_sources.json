@@ -1,0 +1,141 @@
+{
+  "golden": [
+    {
+      "citation": "oib-rl_2_ausgabe_mai_2023.pdf, p.12",
+      "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+      "fileName": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "page": 12,
+      "collection": "base_corpus",
+      "shelf": "base",
+      "docClass": "oib_guideline",
+      "score": 0.87,
+      "text": "Brandabschnitte sind so auszubilden, dass eine Brandausbreitung begrenzt wird.",
+      "truncated": false,
+      "contentType": "text",
+      "path": "/law/oib/oib-rl_2_ausgabe_mai_2023.pdf.md"
+    },
+    {
+      "citation": "einreichplan_og.pdf, p.4",
+      "title": "einreichplan_og.pdf",
+      "fileName": "einreichplan_og.pdf",
+      "page": 4,
+      "collection": "proj_abc",
+      "score": 0.87,
+      "text": "Der Einreichplan zeigt die Lage der Fluchtwege im Obergeschoss.",
+      "truncated": false,
+      "contentType": "text",
+      "regions": [
+        {
+          "box": [
+            0.08,
+            0.12,
+            0.62,
+            0.71
+          ],
+          "label": "Grundriss 1. OG"
+        }
+      ]
+    },
+    {
+      "citation": "detail_attika.pdf, p.7",
+      "title": "detail_attika.pdf",
+      "fileName": "detail_attika.pdf",
+      "page": 7,
+      "collection": "archiv_org1",
+      "score": 0.87,
+      "text": "Bueroeigenes Regeldetail fuer die Attikaausbildung.",
+      "truncated": false,
+      "contentType": "text"
+    }
+  ],
+  "rich": [
+    {
+      "citation": "oib-rl_2_ausgabe_mai_2023.pdf, p.12",
+      "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+      "locus": "3.5.2",
+      "fileName": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "page": 12,
+      "collection": "base_corpus",
+      "shelf": "base",
+      "docClass": "oib_guideline",
+      "score": 0.87,
+      "text": "Brandabschnitte sind so auszubilden.",
+      "truncated": false,
+      "contentType": "text",
+      "imageIndex": 4,
+      "path": "/law/oib/oib-rl_2_ausgabe_mai_2023.pdf.md"
+    },
+    {
+      "citation": "konzept_draft.md, p.2",
+      "title": "konzept_draft.md",
+      "fileName": "konzept_draft.md",
+      "page": 2,
+      "collection": "proj_abc",
+      "shelf": "project",
+      "score": 0.87,
+      "text": "Vom Agenten verfasst, von einer Person freigegeben.",
+      "truncated": false,
+      "contentType": "table",
+      "path": "/project/konzept_draft.md",
+      "provenance": {
+        "authored_by": "agent",
+        "approved_by": "Maria Muster",
+        "approved_at": "2026-02-03",
+        "producer": "answer-writer"
+      }
+    },
+    {
+      "citation": "lose_notiz.pdf",
+      "title": "lose_notiz.pdf",
+      "fileName": "lose_notiz.pdf",
+      "score": 0.87,
+      "text": "Handnotiz ohne alles.",
+      "truncated": false,
+      "contentType": "text"
+    },
+    {
+      "citation": "langer_bericht.pdf, p.1",
+      "title": "langer_bericht.pdf",
+      "fileName": "langer_bericht.pdf",
+      "page": 1,
+      "collection": "proj_abc",
+      "shelf": "project",
+      "score": 0.87,
+      "text": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "truncated": true,
+      "contentType": "text",
+      "path": "/project/langer_bericht.pdf.md"
+    }
+  ],
+  "ris": [
+    {
+      "citation": "Bauordnung für Wien, § 63 Abs 1",
+      "title": "Bauordnung für Wien",
+      "locus": "§ 63 Abs 1",
+      "url": "https://www.ris.bka.gv.at/Bauordnung-Wien",
+      "fileName": "Bauordnung für Wien, § 63 Abs 1",
+      "collection": "ris/LrKons/Wien",
+      "shelf": "base",
+      "docClass": "law",
+      "statusNote": "Konsolidierte Fassung. Maßgeblich ist das Landesgesetzblatt.",
+      "score": 1.0,
+      "text": "Dem Ansuchen um Baubewilligung sind anzuschließen …",
+      "truncated": false,
+      "contentType": "text"
+    },
+    {
+      "citation": "Wiener Garagengesetz, § 50",
+      "title": "Wiener Garagengesetz",
+      "locus": "§ 50",
+      "url": "https://www.ris.bka.gv.at/Garagengesetz",
+      "fileName": "Wiener Garagengesetz, § 50",
+      "collection": "ris/LrKons/Wien",
+      "shelf": "base",
+      "docClass": "law",
+      "score": 0.9,
+      "text": "Stellplätze sind in der erforderlichen Anzahl herzustellen.",
+      "truncated": false,
+      "contentType": "text"
+    }
+  ]
+}

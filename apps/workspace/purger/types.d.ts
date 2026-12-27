@@ -59,9 +59,6 @@ export interface PurgeDeps {
   /** `INTERNAL_API_TOKEN`: the agent's maintenance endpoint and the BFF's
    *  internal routes both accept it. */
   internalToken: string;
-  /** The deployment's shared bucket. Every other bucket a sweep visits is read
-   *  from the document rows themselves (ADR-0043). */
-  bucket: string;
   /** Null in a deployment with no WorkOS environment (no `WORKOS_API_KEY`):
    *  no FGA resource was ever created there, so there is none to delete. */
   workos: {
@@ -74,19 +71,19 @@ export interface PurgeDeps {
       }) => Promise<unknown>;
     };
   } | null;
-  deleteStoragePrefix: (bucket: string, prefix: string) => Promise<number>;
+  /**
+   * Forget one home of the file service (`files.js`): every file kept for a
+   * project or a chat, and every document declared on them. Throws unless the
+   * service confirmed, so the queue row's attempts and backoff are the retry.
+   * Idempotent.
+   */
+  forgetHome: (organizationId: string, home: string) => Promise<void>;
   /**
    * Delete a conversation's Langfuse traces (`workers/langfuse-traces.js`). A
    * logged no-op when Langfuse is not configured; throws on a failed call, so
    * the queue row's attempts and backoff are the retry. Idempotent.
    */
   eraseConversationTraces: (conversationId: string) => Promise<unknown>;
-  /**
-   * Abort every multipart upload still open under `prefix`. Its parts are not
-   * objects, so the prefix sweep cannot see them: an Outlook archive half-sent
-   * into a project (ADR-0085) would outlive the project's erasure.
-   */
-  abortMultipartUploads: (bucket: string, prefix: string) => Promise<number>;
   /** Overridden in specs; defaults to global `fetch`. */
   fetchImpl?: typeof fetch;
 }

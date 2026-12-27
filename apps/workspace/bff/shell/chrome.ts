@@ -2,101 +2,131 @@ import 'server-only'
 
 import { getUserSession } from '@/lib/auth/session'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { getNavFlags, type NavFlags } from '@/lib/authz/nav'
-import { isIfcModelsEnabled, isInboundMailEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
+import {
+  isCadConnectorEnabled,
+  isInboundMailEnabled,
+  isAutomationEnabled,
+  isSkillsEnabled,
+} from '@/lib/authz/feature-flags'
 import { listProjects } from '@/lib/projects/service'
+import { overviewOrder } from '@/lib/projects/overview-order'
+import { toOverviewProject, type OverviewProject } from '@/lib/projects/overview-project'
+import { lastProjectActivityByUser } from '@/lib/conversations/repository'
+import { listOpenIntakes } from '@/lib/project-intake/repository'
+import type { SetupStep } from '@/lib/project-intake/types'
+import { bestEffort } from '@/lib/best-effort'
+import { offersTo, type OffersToPerson } from '@/lib/features/offers-of'
+import { isSetupOffered } from '@/lib/cad/offer'
 import { getOrganizationDisplayName, switchableOrganizations } from '@/lib/organizations/service'
+import { findOrganization } from '@/lib/organizations/repository'
 import { ensureOrganizationRow } from '@/lib/organizations/home-country-row'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
 import { isAuthRequired } from '@/lib/auth/auth-required'
 import { resolveTourEligibility } from '@/lib/onboarding/tour-eligibility'
-import { NO_TOURS, type TourEligibility } from '@/lib/onboarding/product-tour'
+import { NO_TOURS, toursWithoutFirstSteps, type TourEligibility } from '@/lib/onboarding/product-tour'
 import { resolveWhatsNewNotice } from '@/lib/release-notes/summary-notice'
 import type { WhatsNewNoticeState } from '@/lib/release-notes/release-notes-wire'
-import type { ProjectSwitcherProject } from '@/components/shell/project-switcher'
 import type { SidebarUser } from '@/components/shell/sidebar-user-menu'
+import { officeInks } from '@/lib/person-inks/repository'
+import type { PersonInks } from '@/lib/person-inks/wire'
 
-/**
- * Everything the persistent app frame needs to draw itself, for one reader.
- *
- * The rail used to be assembled inside `app/projects/[id]/layout.tsx`, which is
- * why it existed only inside a project: the moment the reader stepped up to the
- * Archiv, the Postfach, Organisation, Plattform or Profil, the whole chrome
- * unmounted. Nothing in this shape is per-project — `getNavFlags`,
- * `isSkillsEnabled` and `isIfcModelsEnabled` all take only the session, and the
- * project list is org-wide — so it can be resolved once, in the common
- * ancestor, and handed to a rail that is mounted exactly once per tab.
- */
 export interface ShellChrome {
-  /** Org-wide projects the reader may see, name-sorted; empty when unresolvable. */
-  projects: ProjectSwitcherProject[]
-  /** Identity for the rail footer. Undefined when there is no session. */
+  projects: OverviewProject[]
+  projectsFailed: boolean
+  /** When the viewer last worked in each project, ISO; the overview orders and dates its rows by it. */
+  projectActivity: Record<string, string>
+  /** Projects whose setup is unfinished, with the step each was left on: the rail draws it with the first paint. */
+  openSetups: Record<string, SetupStep | null>
   user?: SidebarUser
-  /** The org the reader is acting in, for the footer eyebrow. */
   organizationName: string | null
-  /** The organizations the avatar menu offers to switch to; empty for someone in one. */
+  officeCountry: string | null
   organizations: SwitchableOrganization[]
   navFlags: NavFlags
-  /** Agent Skills + Jobs sections (`skills` flag, ADR-0046). */
-  showSkills: boolean
-  /** IFC/BIM model surfaces (`ifc-models`, ADR-0045). */
-  showModels: boolean
-  /**
-   * The office receives project mail (`inbound-mail`, ADR-0137): Dateien in
-   * the rail and the tab bar may carry the count of mail waiting. Whether this
-   * reader may decide a given project's mail is that project's answer (a 404
-   * shows no number).
-   */
+  showAutomation: boolean
   inboundMail: boolean
   authRequired: boolean
-  /** Which product tours start by themselves for this reader (a joiner's first visit). */
   tours: TourEligibility
-  /** The newest weekly summary the reader has not seen, for the "Neu diese Woche" notice (ADR-0156). */
   whatsNew: WhatsNewNoticeState | null
+  personInks: PersonInks
+  cadSetupOffered: boolean
+  cadAvailable: boolean
+  officeLook: OfficeLookRights
+  featureOffers: OffersToPerson | null
 }
+
+export interface OfficeLookRights {
+  canManage: boolean
+  designsInChat: boolean
+  holder: string | null
+}
+
+const NO_OFFICE_LOOK: OfficeLookRights = { canManage: false, designsInChat: false, holder: null }
 
 const EMPTY_NAV_FLAGS: NavFlags = {
   canManageOrganization: false,
-  canViewOrganization: false,
   canManagePlatform: false,
   canAccessOfficeShelf: false,
+  canAccessOfficeStandards: false,
   canCollaborate: false,
   canAccessInbox: false,
+  canManageCompliance: false,
 }
 
-/** The frame with nothing in it: what a signed-out or broken lookup renders. */
 function emptyChrome(): ShellChrome {
   return {
     projects: [],
+    projectsFailed: false,
+    projectActivity: {},
+    openSetups: {},
     user: undefined,
     organizationName: null,
+    officeCountry: null,
     organizations: [],
     navFlags: EMPTY_NAV_FLAGS,
-    showSkills: false,
-    showModels: false,
+    showAutomation: false,
     inboundMail: false,
     authRequired: isAuthRequired(),
     tours: NO_TOURS,
     whatsNew: null,
+    personInks: {},
+    cadSetupOffered: false,
+    cadAvailable: false,
+    officeLook: NO_OFFICE_LOOK,
+    featureOffers: null,
   }
 }
 
-/**
- * Resolve the frame's data for the current request. TOLERANT BY CONSTRUCTION:
- * it never redirects and never throws.
- *
- * That is a hard requirement, not defensiveness. The frame sits above
- * `/app/platform`, and ADR-0016 says the break-glass platform owner of a fresh
- * environment may hold ZERO org memberships — the org-onboarding redirect that
- * `withPageSession` performs would lock exactly that person out of the only
- * page that can fix it. Every page below the frame still runs its own guard, so
- * a reader who should be redirected is redirected by the page, one segment
- * later, with the frame having decided nothing.
- *
- * The same reasoning applies field by field: a failed project list yields an
- * empty switcher, a failed org lookup yields no eyebrow. Chrome must never be
- * the reason a page cannot render.
- */
+interface ShellProjects {
+  projects: OverviewProject[]
+  failed: boolean
+  activity: Record<string, string>
+  openSetups: Record<string, SetupStep | null>
+  createdProject: boolean
+}
+
+const NO_PROJECTS: ShellProjects = { projects: [], failed: false, activity: {}, openSetups: {}, createdProject: false }
+
+async function loadShellProjects(session: AuthorizedSession): Promise<ShellProjects> {
+  const visible = await bestEffort('shell projects', () => listProjects(session))
+  if (!visible) return { ...NO_PROJECTS, failed: true }
+  const ids = visible.map((project) => project.id)
+  const [activity, intakes] = await Promise.all([
+    bestEffort('shell project activity', () =>
+      lastProjectActivityByUser(session.organizationId, session.userId, ids)
+    ),
+    bestEffort('shell open setups', () => listOpenIntakes(session.organizationId, ids)),
+  ])
+  return {
+    projects: overviewOrder(visible, activity ?? {}).map(toOverviewProject),
+    failed: false,
+    activity: activity ?? {},
+    openSetups: Object.fromEntries((intakes ?? []).map((intake) => [intake.projectId, intake.setupStep])),
+    createdProject: visible.some((project) => project.createdBy === session.userId),
+  }
+}
+
 export async function resolveShellChrome(): Promise<ShellChrome> {
   let session: Awaited<ReturnType<typeof getUserSession>> = null
   try {
@@ -107,60 +137,73 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
   if (!session) return emptyChrome()
 
   const authRequired = isAuthRequired()
-  // Independent of everything below, so it runs alongside it.
   const switchable = authRequired
     ? switchableOrganizations(session.organizationId, session.userId)
     : Promise.resolve([])
+
+  const { organizationId, userId } = session
+  const personInks = organizationId ? bestEffort('person inks', () => officeInks(organizationId, userId)) : Promise.resolve(null)
+
+  const cadSetupOffered = organizationId ? bestEffort('the offer to set the CAD program up', () => isSetupOffered(session as AuthorizedSession)) : null
+
+  const featureOffers = organizationId ? bestEffort('feature offers', () => offersTo(session as AuthorizedSession)) : null
+
+  const shellProjects = session.organizationId
+    ? loadShellProjects(session as AuthorizedSession)
+    : Promise.resolve(NO_PROJECTS)
+
+  const office = organizationId ? bestEffort('shell office', () => findOrganization(organizationId)) : null
 
   let navFlags = EMPTY_NAV_FLAGS
   try {
     navFlags = await getNavFlags(session)
   } catch {
-    // Fall through with all-false flags: a rail with fewer entries beats a
-    // page that 500s because a capability lookup was slow or down.
+    navFlags = EMPTY_NAV_FLAGS
   }
 
-  // The switcher goes through the service, never a raw org-wide select: it is a
-  // list of project names and ids, which is exactly what ADR-0038 says a member
-  // without `project:view` must not be handed. Ordering by name is presentation,
-  // applied to the reachable set.
-  let projects: ProjectSwitcherProject[] = []
-  if (session.organizationId) {
-    try {
-      projects = (await listProjects(session as AuthorizedSession))
-        .map((project) => ({ id: project.id, name: project.name, status: project.status }))
-        .sort((a, b) => a.name.localeCompare(b.name))
-    } catch {
-      projects = []
-    }
-  }
+  const { projects, failed: projectsFailed, activity: projectActivity, openSetups, createdProject } = await shellProjects
 
   let organizationName: string | null = null
   try {
-    // Every organization has its row (ADR-0158); a dashboard-made one gets it here, once.
     if (session.organizationId) void ensureOrganizationRow(session.organizationId)
     organizationName = await getOrganizationDisplayName(session.organizationId)
   } catch {
     organizationName = null
   }
 
-  // No organization, no tour and no notice: the break-glass platform owner (ADR-0016) reaches
-  // this frame with zero memberships and has nothing to be shown.
-  const tours = session.organizationId ? await resolveTourEligibility(session as AuthorizedSession) : NO_TOURS
-  // The notice reads the tours: someone a tour is about to greet is not shown it (ADR-0156).
-  const whatsNew = session.organizationId ? await resolveWhatsNewNotice(session as AuthorizedSession, tours) : null
+  const unseenTours = session.organizationId
+    ? await resolveTourEligibility(session as AuthorizedSession)
+    : NO_TOURS
+  const tours = toursWithoutFirstSteps(unseenTours, { seesProjects: projects.length > 0, createdProject })
+  const whatsNew = session.organizationId
+    ? await resolveWhatsNewNotice(session as AuthorizedSession, unseenTours)
+    : null
 
   return {
     projects,
+    projectsFailed,
+    projectActivity,
+    openSetups,
     user: { name: session.name, email: session.email },
     organizationName,
+    officeCountry: (await office)?.homeCountry ?? null,
     organizations: await switchable,
     navFlags,
-    showSkills: isSkillsEnabled(session),
-    showModels: isIfcModelsEnabled(session),
+    showAutomation: isAutomationEnabled(session),
     inboundMail: isInboundMailEnabled(session),
     authRequired,
     tours,
     whatsNew,
+    personInks: (await personInks) ?? {},
+    cadSetupOffered: (await cadSetupOffered) ?? false,
+    cadAvailable: Boolean(organizationId) && isCadConnectorEnabled(session),
+    officeLook: organizationId
+      ? {
+          canManage: hasPermission(session, ORG_PERMISSIONS.designSystemsManage),
+          designsInChat: isSkillsEnabled(session),
+          holder: `${organizationId}:${userId}`,
+        }
+      : NO_OFFICE_LOOK,
+    featureOffers: await featureOffers,
   }
 }

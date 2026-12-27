@@ -1,65 +1,18 @@
 'use client'
 
-/**
- * Herleitung dev preview: renders the REAL ChatThinking (reasoning trace)
- * expanded, with fixture steps/sources/citations, so the redesigned graph can be
- * reviewed and screenshotted. Not linked
- * anywhere and 404s outside development.
- *
- * The desktop instance is wrapped in the SAME `w-[680px] max-w-full` box the
- * real thread uses (ChatArea's assistant-side spine). Without that the preview
- * rendered ~90px wider than production and made the fan-out look like it fitted
- * when in the real chat it did not.
- *
- * `?variant=` selects the captured scenario:
- *   - (none)   → framing → parallel sources → assessment (findings converge).
- *   - dense    → a research-heavy turn (9 documents across 5 lanes): more
- *     sources than fit in one row, so the fan packs into stacked COLUMNS
- *     instead of degrading to a single vertical chain.
- *   - branches → a long question and NO findings: a tall framing node over the
- *     sources and no assessment below them, which exercises the measured,
- *     content-driven layout (tall nodes must not overlap). The name is kept for
- *     the captures that link it; ChatThinking draws no branches node (a choice
- *     prompt is its own card in the thread, not part of the graph).
- *   - live     → a turn mid-stream: completed steps + an in-progress web search,
- *     so the live activity phrase, executed-step chips (with the running pulse)
- *     and the elapsed pill all render. The connectors into the newest row stay
- *     still: the header's shimmer is the one ambient motion.
- *   - spine    → TWO retrieval rounds: the fan becomes a spine of checkpoints,
- *     each owning the files that fetch returned. Both layers open, because
- *     folding half of a comparison hides the comparison.
- *   - spine-folded → THREE rounds, which is where the graph stops being a shape
- *     and becomes a scroll: the older two layers arrive folded to their counts
- *     and the newest is open. Neither folded caption names a query (PF-12).
- *   - work     → the approved 2026-10 Herleitung (ADR-0132): the decision's
- *     prefetch (no row, its OIB-RL 2 in the first fan), step 1 with a literal
- *     search, a folder and a search that found nothing, step 2 reading and
- *     looking at the plan sheet; uncited documents fold into one dashed card,
- *     and „Grundlagen · Entwurf“ closes it. Tap a row or a card to link them.
- *   - work-live → the same turn mid-step 2: the look still runs.
- *   - folded   → the same turn with the panel closed: counts and one warning.
- *   - no-research → a turn that looked nothing up: one line, no graph.
- *   - failed   → a failed RIS call beside a search that worked.
- *   - single-read → one read, cited: the header is the Herleitung.
- *   - many-calls → eleven calls in one step: ×7, worst first, „+N weitere“.
- *   - phone    → the work turn at 380 px and 320 px.
- *   - fs       → the filesystem verbs (ADR-0133): a folder, a name pattern and
- *     a literal search side by side, then two reads and a citable grep.
- *   - fs-edges → every outcome of those verbs that is not a plain hit: a
- *     literal search without a hit, one that could not search everything, a
- *     folder that is not there, a guessed path, the places themselves.
- *   Both fs variants also render at 320 px.
- */
-
-import { useEffect, useState } from 'react'
-import { notFound } from 'next/navigation'
+import { notFound, useSearchParams } from 'next/navigation'
 import { ChatThinking } from '@/features/chat/components/ChatThinking'
 import type { CitationSource } from '@/features/chat/types'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import {
   MOCKUP_QUESTION,
+  correctedCallScene,
+  correctingLiveScene,
   failedCallCitations,
   failedCallScene,
+  givenUpCallScene,
+  repeatedScriptScene,
+  workspaceCallsScene,
   filesystemCitations,
   filesystemEdgesScene,
   filesystemScene,
@@ -71,6 +24,8 @@ import {
   singleReadCitations,
   singleReadScene,
 } from '@/test-utils/work-list-scenes'
+import { mapServerMessageToChatMessage } from '@/features/chat/lib/server-message-mapper'
+import { ASKED_BACK, CITED_QUESTION, UNBACKED, type StoredAnswer } from '../_fixtures/stored-answers'
 
 const step: StoredThinkingStep = {
   id: 'kb',
@@ -106,7 +61,7 @@ const step: StoredThinkingStep = {
     },
     {
       key: 'office',
-      label: 'Büroablage',
+      label: 'Bürobibliothek',
       hitCount: 1,
       signal: 'office',
       sources: [{ name: 'Brandschutzkonzept_2023.pdf', detail: 'Referenzprojekt' }],
@@ -114,21 +69,13 @@ const step: StoredThinkingStep = {
   ],
 }
 
-/**
- * What the ANSWER cited, as opposed to what retrieval merely returned.
- *
- * These name the same documents the lanes above hold, so the fan-out can mark
- * which cards became `[1]` and `[2]` and leave the rest reading "gelesen, nicht
- * verwendet" — the distinction the trace could not draw while it was built from
- * the retrieval half alone.
- */
 const citations: CitationSource[] = [
   {
     id: 'c1',
     content: '[KB] OIB-RL_2_Brandschutz.pdf, p.18',
     citationKey: 'OIB-RL_2_Brandschutz.pdf, p.18',
     fileName: 'OIB-RL_2_Brandschutz.pdf',
-    collection: 'oib_knowledge',
+    collection: 'base_corpus',
     title: 'OIB-Richtlinie 2 – Brandschutz',
     origin: 'kb',
     timestamp: new Date('2024-01-15T14:30:00'),
@@ -154,6 +101,26 @@ const citations: CitationSource[] = [
   },
 ]
 
+const OFTEN_CITED_PAGES = [2, 4, 5, 6, 7, 9, 11, 12, 13, 14, 16, 18, 20, 23]
+const oftenCited: CitationSource[] = [
+  ...OFTEN_CITED_PAGES.map((page, i) => ({
+    ...citations[0]!,
+    id: `often-${page}`,
+    content: `[KB] OIB-RL_2_Brandschutz.pdf, p.${page}`,
+    citationKey: `OIB-RL_2_Brandschutz.pdf, p.${page}`,
+    page,
+    number: i + 1,
+  })),
+  {
+    ...citations[1]!,
+    id: 'often-adopting',
+    content: '[RIS] Wiener Bautechnikverordnung 2023 § 1',
+    title: 'Wiener Bautechnikverordnung 2023',
+    clause: '§ 1',
+    number: OFTEN_CITED_PAGES.length + 1,
+  },
+]
+
 const defaultCommon = {
   steps: [step],
   isThinking: false as const,
@@ -162,14 +129,37 @@ const defaultCommon = {
     'Wie viele Rettungswege brauche ich für ein Bürogebäude der Gebäudeklasse 4 in Wien?',
   answerConfidence: 'high' as const,
   citations,
-  enabledDataSources: ['OIB-Korpus', 'RIS', 'Projektdokumente'],
   messageFiles: [{ id: 'f1', fileName: 'Grundriss_EG.pdf' }],
 }
 
-// Dense scenario: what a real Tiefenrecherche turn looks like — nine documents
-// across five lanes. This is the case the old layout got wrong: the single-row
-// fan needed ~1.4k px, did not fit the 680px thread column, and collapsed the
-// whole graph into one vertical list. It must now pack into stacked columns.
+const oftenCitedCommon = {
+  ...defaultCommon,
+  steps: [
+    {
+      ...step,
+      id: 'kb-often',
+      traceLanes: [
+        {
+          key: 'building_law_oib',
+          label: 'OIB-Richtlinie',
+          hitCount: 1,
+          signal: 'law' as const,
+          sources: [{ name: 'OIB-RL_2_Brandschutz.pdf', detail: 'p.18' }],
+        },
+        {
+          key: 'building_law_ris',
+          label: 'Bundesrecht',
+          hitCount: 1,
+          signal: 'law' as const,
+          sources: [{ name: 'Wiener Bautechnikverordnung 2023', detail: '§ 1' }],
+        },
+      ],
+    },
+  ],
+  citations: oftenCited,
+  userQuestion: 'Was regelt die OIB-Richtlinie 2 zum Brandschutz?',
+}
+
 const denseStep: StoredThinkingStep = {
   ...step,
   id: 'kb-dense',
@@ -214,7 +204,7 @@ const denseStep: StoredThinkingStep = {
     },
     {
       key: 'office',
-      label: 'Büroablage',
+      label: 'Bürobibliothek',
       hitCount: 1,
       signal: 'office',
       sources: [{ name: 'Brandschutzkonzept_2023.pdf', detail: 'Referenzprojekt' }],
@@ -227,18 +217,6 @@ const denseCommon = {
   steps: [denseStep],
 }
 
-// ── the spine, and its folds ────────────────────────────────────────────────
-// Two or more retrieval rounds turn the fan into a SPINE: a checkpoint, the
-// files THAT fetch returned, then the next checkpoint. Each layer folds to its
-// count, and a spine of three or more arrives with everything but the newest
-// layer folded (`SPINE_FOLD_THRESHOLD`).
-//
-// The steps are stored v2 rows: the round stamp on each hit is what joins it
-// to its fetch, and the `reason` is the model's own conclusion — never the
-// query (PF-12), which is why every `query` below is a string the graph must
-// not show.
-
-/** One `retrieval` step: the checkpoint that caused fetch N. */
 const retrievalStep = (index: number, query: string, reason: string): StoredThinkingStep => ({
   id: `status:retrieval:${index}`,
   userMessageId: 'msg-1',
@@ -254,7 +232,6 @@ const retrievalStep = (index: number, query: string, reason: string): StoredThin
   timestamp: '2024-01-15T14:30:00Z',
 })
 
-/** ONE `sources` row carrying every round's hits: the per-hit `round` stamp is the join. */
 const mergedHits = (
   rounds: ReadonlyArray<
     ReadonlyArray<{ name: string; detail: string; lane: 'law' | 'project' | 'office' }>
@@ -278,7 +255,7 @@ const mergedHits = (
               ? 'OIB-Richtlinie'
               : signal === 'project'
                 ? 'Projektwissen'
-                : 'Büroablage',
+                : 'Bürobibliothek',
           hitCount: laneHits.length,
           signal,
           sources: laneHits.map((hit) => ({ name: hit.name, detail: hit.detail, round })),
@@ -310,7 +287,7 @@ const SPINE_ROUNDS = [
   {
     query: 'Referenzprojekt Sicherheitstreppenhaus RWA',
     reason:
-      'Der Plan zeigt eine RWA im Treppenraum; wie das Büro das zuletzt nachgewiesen hat, steht in der Büroablage.',
+      'Der Plan zeigt eine RWA im Treppenraum; wie das Büro das zuletzt nachgewiesen hat, steht in der Bürobibliothek.',
     hits: [
       { name: 'Brandschutzkonzept_2023.pdf', detail: 'Referenzprojekt', lane: 'office' as const },
     ],
@@ -330,23 +307,15 @@ const spineCommon = (roundCount: number) => ({
     'Reichen die beiden Rettungswege im Regelgeschoss, wenn der nördliche Treppenraum kein Sicherheitstreppenhaus ist?',
 })
 
-// Long-question scenario: NO findings, so the sources end the graph. The long
-// question makes the framing node tall, and the measured layout must place the
-// rows below it without overlap.
 const branchesCommon = {
   steps: [step],
   isThinking: false as const,
   defaultOpen: true,
   userQuestion:
     'Für ein sechsgeschossiges Bürogebäude der Gebäudeklasse 5 in Wien mit einer Bruttogeschossfläche von 1.200 m² pro Ebene: Wie viele bauliche Rettungswege sind nach OIB-Richtlinie 2 erforderlich, und welche Anforderungen gelten für die maximale Fluchtweglänge sowie die Ausbildung der Treppenhäuser?',
-  enabledDataSources: ['OIB-Korpus', 'RIS', 'Projektdokumente'],
   escalationReason: 'shallow→deep',
 }
 
-// Live scenario: a turn mid-stream — the KB hit and an in-progress web
-// search. Exercises the live activity phrase (shown only
-// while the step actually runs), the executed-step chips
-// with the running pulse, and the elapsed-time pill.
 const liveCommon = {
   steps: [
     { ...step, id: 'kb' },
@@ -362,16 +331,15 @@ const liveCommon = {
   isThinking: true as const,
   defaultOpen: true,
   userQuestion: defaultCommon.userQuestion,
-  enabledDataSources: defaultCommon.enabledDataSources,
 }
 
-// Work-list scenarios (ADR-0132): folded from wire steps by the app's own fold.
 const workCommon = {
   ...defaultCommon,
   steps: foldScene(mockupScene()),
   citations: mockupCitations(),
   messageFiles: [],
   userQuestion: MOCKUP_QUESTION,
+  answerDurationMs: 95_000,
 }
 const workLiveCommon = {
   ...workCommon,
@@ -379,6 +347,28 @@ const workLiveCommon = {
   citations: undefined,
   answerConfidence: undefined,
   isThinking: true as const,
+}
+const todosStep = (last: 'in_progress' | 'pending'): StoredThinkingStep => ({
+  id: 'todos',
+  userMessageId: 'msg-1',
+  kind: 'todos',
+  isComplete: true,
+  timestamp: '2024-01-15T14:30:04Z',
+  todos: [
+    { text: 'Fluchtwege im Regelgeschoss prüfen', status: 'completed' },
+    { text: 'Brandabschnitte der Garage mit der Baubeschreibung vergleichen', status: 'completed' },
+    { text: 'Aktenvermerk für die Behörde schreiben', status: last },
+  ],
+})
+const todosLiveCommon = {
+  ...workLiveCommon,
+  steps: [...workLiveCommon.steps, todosStep('in_progress')],
+  defaultOpen: false,
+}
+const todosOpenCommon = {
+  ...workCommon,
+  steps: [...workCommon.steps, todosStep('pending')],
+  defaultOpen: false,
 }
 const foldedCommon = { ...workCommon, defaultOpen: false }
 const noResearchCommon = {
@@ -394,6 +384,30 @@ const failedCommon = {
   steps: foldScene(failedCallScene()),
   citations: failedCallCitations(),
   userQuestion: 'Wie viele Stellplätze braucht die Tiefgarage nach dem Wiener Garagengesetz?',
+}
+const refusedCommon = {
+  ...workCommon,
+  citations: [],
+  userQuestion: 'Wie viele Stellplätze braucht die Tiefgarage nach der Bauordnung für Wien?',
+}
+const REFUSED_CALLS = {
+  corrected: { ...refusedCommon, steps: foldScene(correctedCallScene()) },
+  'corrected-live': {
+    ...refusedCommon,
+    steps: foldScene(correctingLiveScene()),
+    answerConfidence: undefined,
+    isThinking: true as const,
+  },
+  'given-up': { ...refusedCommon, steps: foldScene(givenUpCallScene()) },
+  'script-repeated': { ...refusedCommon, steps: foldScene(repeatedScriptScene()) },
+}
+const isRefusedCall = (variant: string | null): variant is keyof typeof REFUSED_CALLS =>
+  variant !== null && Object.hasOwn(REFUSED_CALLS, variant)
+const workspaceCallsCommon = {
+  ...workCommon,
+  steps: foldScene(workspaceCallsScene()),
+  citations: [],
+  userQuestion: 'Welche Projekte laufen, und kann der alte Chat weg?',
 }
 const singleReadCommon = {
   ...workCommon,
@@ -423,21 +437,39 @@ const manyCallsCommon = {
   userQuestion: 'Prüf bitte alle Pläne auf die Brandabschnitte der Garage.',
 }
 
+const storedCommon = ({ question, answer }: StoredAnswer) => {
+  const message = mapServerMessageToChatMessage(answer)
+  return {
+    steps: [],
+    isThinking: false as const,
+    defaultOpen: false,
+    userQuestion: question,
+    answerConfidence: message?.answerConfidence,
+    citations: message?.citations,
+    confidenceCheck: message?.confidenceCheck,
+    answerText: message?.content,
+    answerId: message?.id,
+    retrievalLedger: message?.retrievalLedger,
+  }
+}
+
 export default function DerivationPreviewPage() {
   if (process.env.NODE_ENV !== 'development') {
     notFound()
   }
 
-  // Read the requested variant after mount (not during render) so the fixture is
-  // stable and screenshot-deterministic.
-  const [variant, setVariant] = useState<string | null>(null)
-  useEffect(() => {
-    setVariant(new URLSearchParams(window.location.search).get('variant'))
-  }, [])
+  const variant = useSearchParams().get('variant')
 
   const narrow = variant === 'phone' || variant === 'fs' || variant === 'fs-edges'
-  const common =
-    variant === 'work' || variant === 'phone'
+  const common = isRefusedCall(variant)
+    ? REFUSED_CALLS[variant]
+    : variant === 'often-cited'
+      ? oftenCitedCommon
+    : variant === 'todos-live'
+      ? todosLiveCommon
+      : variant === 'todos-open'
+        ? todosOpenCommon
+        : variant === 'work' || variant === 'phone'
       ? workCommon
       : variant === 'fs'
         ? filesystemCommon
@@ -447,6 +479,14 @@ export default function DerivationPreviewPage() {
             ? foldedCommon
             : variant === 'no-research'
               ? noResearchCommon
+              : variant === 'unbacked'
+                ? storedCommon(UNBACKED)
+                : variant === 'asked-back'
+                  ? storedCommon(ASKED_BACK)
+                  : variant === 'cited-question'
+                    ? storedCommon(CITED_QUESTION)
+              : variant === 'workspace'
+                ? workspaceCallsCommon
               : variant === 'failed'
                 ? failedCommon
                 : variant === 'single-read'
@@ -468,8 +508,15 @@ export default function DerivationPreviewPage() {
                                 : variant === 'spine-folded'
                                   ? spineCommon(3)
                                   : defaultCommon
-  const label =
-    variant === 'fs'
+  const label = isRefusedCall(variant)
+    ? `/dev/derivation?variant=${variant} — calls refused because their input did not fit`
+    : variant === 'often-cited'
+      ? '/dev/derivation?variant=often-cited — one document the answer cites fourteen times'
+    : variant === 'todos-live'
+      ? '/dev/derivation?variant=todos-live — the to-do list while the agent works'
+      : variant === 'todos-open'
+        ? '/dev/derivation?variant=todos-open — an answer that left an item open'
+        : variant === 'fs'
       ? "/dev/derivation?variant=fs — ls, glob, grep and read_file over the office's documents"
       : variant === 'fs-edges'
         ? '/dev/derivation?variant=fs-edges — no hit, incomplete, not there, guessed, the places'
@@ -479,6 +526,12 @@ export default function DerivationPreviewPage() {
             ? '/dev/derivation?variant=folded — panel closed: counts and the one warning'
             : variant === 'no-research'
               ? '/dev/derivation?variant=no-research — answered without research'
+              : variant === 'unbacked'
+                ? '/dev/derivation?variant=unbacked — stored answer, two statements unbacked'
+                : variant === 'asked-back'
+                  ? '/dev/derivation?variant=asked-back — stored answer that asks for the site'
+                  : variant === 'cited-question'
+                    ? '/dev/derivation?variant=cited-question — cited answer closing with a question'
               : variant === 'failed'
                 ? '/dev/derivation?variant=failed — a failed RIS call'
                 : variant === 'single-read'

@@ -1,36 +1,10 @@
 'use client'
 
-/**
- * Dev preview — the proposal cards as receipts of a proposal the server holds
- * (ADR-0105): files, a memory note, a change to the project facts, and an
- * action of the agent catalog (ADR-0122), whose long value „Übernehmen“ waits on.
- *
- * `/dev` has no backend, so the proposals API is faked
- * (`../_fixtures/fake-proposals.ts`) with the real response shape: pressing
- * „Übernehmen“ or „Verwerfen“ moves the proposal as the server would, and the
- * card shows who decided it and when. Per kind, judge:
- *
- *  - **Open**: the question reads before the buttons; „Übernehmen?“ wraps onto
- *    its own line on a phone rather than sitting under the primary button.
- *  - **Decided by a colleague**: „Übernommen von Anna · 14:02“, results per
- *    row for files (one failed, with its reason), the change as made for the
- *    project facts (no „vorher“ once it holds).
- *  - **Read only**: no buttons, and the line that says why.
- *  - Memory: the kind and confidence, where the note goes, „Ersetzt: …“ for a
- *    correction, and „Nur im Projekt merken“ beside „Übernehmen“.
- *  - Project facts: before → after derived from the PATCH against the profile,
- *    never from a model's preview.
- *
- * The last panel is the card of an answer without a stored proposal: read-only.
- *
- * Pinned to German (`I18nProvider initialLocale="de" fixedLocale`): the copy
- * under review is the German copy. 404s outside development.
- */
-
 import { notFound } from 'next/navigation'
 import { I18nProvider } from '@/i18n'
 import { FileOperationProposalCard } from '@/features/cards/components/FileOperationProposalCard'
 import { MemoryProposalCard } from '@/features/cards/components/MemoryProposalCard'
+import { OperationProposalGroup } from '@/features/cards/components/OperationProposalGroup'
 import { OperationReceipt } from '@/features/cards/components/ProposalReceipts'
 import { ProjectProfilePatchCard } from '@/features/cards/components/ProjectProfilePatchCard'
 import { DEMO, DEMO_PROJECT_ID, useFakeProposalClient } from '../_fixtures/fake-proposals'
@@ -49,8 +23,8 @@ const MOVES = [
 const NOTE = 'Das Büro setzt bei GK 4 durchgängig REI 90 an, auch wo REI 60 genügen würde.'
 
 const PATCH = [
-  { op: 'add' as const, path: '/facts/heat_supply', value: 'waermepumpe' },
-  { op: 'add' as const, path: '/facts/escape_level_m', value: 25 },
+  { op: 'add' as const, path: '/facts/heat_supply@bldg1', value: 'heat_pump' },
+  { op: 'add' as const, path: '/facts/escape_level_m@bldg1', value: 25 },
 ]
 const PROFILE_TITLE = 'Projektkontext aktualisieren: Wärmeversorgung und Fluchtniveau'
 const PROFILE_RATIONALE = 'Sie haben im Gespräch eine Wärmepumpe und ein oberstes Fluchtniveau von 25 m genannt.'
@@ -109,7 +83,7 @@ export default function ProposalReceiptsPreview() {
   const ready = useFakeProposalClient()
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <div data-testid="proposal-receipts-preview" className="flex min-h-screen flex-col items-center gap-10 bg-background p-10">
         {ready && (
           <>
@@ -121,6 +95,9 @@ export default function ProposalReceiptsPreview() {
             </Panel>
             <Panel title="Dateien, nur lesbar" note="Der Server sagt: diese Leserin darf es nicht entscheiden. Keine Schaltflächen, dafür der Grund.">
               <Files proposalId={DEMO.filesReadOnly} title="Zwei Dateien nach „Einreichung/Pläne“ verschieben" />
+            </Panel>
+            <Panel title="Datei, die es nicht mehr gibt" note="Übernehmen geht nicht mehr; verwerfen kann die Person den Vorschlag trotzdem.">
+              <Files proposalId={DEMO.filesGone} title="Eine Datei nach „Einreichung/Pläne“ verschieben" />
             </Panel>
 
             <Panel title="Notiz, offen" note="Art und Sicherheit, wohin sie kommt, und neben „Übernehmen“ der schmalere Weg „Nur im Projekt merken“.">
@@ -149,6 +126,13 @@ export default function ProposalReceiptsPreview() {
 
             <Panel title="Aktion, deren Eingaben IDs sind" note="Projekt, Ordner, Dokument und Person beim Namen, die ID beim Darüberfahren; ein Dokument, das dieser Leser nicht sehen darf, bleibt die ID.">
               <OperationReceipt proposalId={DEMO.operationIds} title="Dokumente verschieben" operation="document-move" input={{}} />
+            </Panel>
+
+            <Panel title="Mehrere Aktionen einer Antwort" note="Unter einer Überschrift; „Alle übernehmen“ schickt eine Anfrage, und der Server übernimmt jede, die so übernommen werden kann. Die mit gekürztem Wert wartet, bis er gelesen ist.">
+              <OperationProposalGroup count={2}>
+                <OperationReceipt proposalId={DEMO.operationIds} title="Dokumente verschieben" operation="document-move" input={{}} />
+                <OperationReceipt proposalId={DEMO.operationOpen} title="Büroanweisungen setzen" operation="organization-instructions-set" input={{}} />
+              </OperationProposalGroup>
             </Panel>
 
             <Panel title="Dateien, ohne gespeicherten Vorschlag" note="Eine Antwort aus der Zeit vor den Vorschlägen auf dem Server, oder einer, den der Agent nicht ablegen konnte: lesbar, nicht übernehmbar, mit dem Grund.">

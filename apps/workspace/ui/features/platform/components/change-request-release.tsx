@@ -1,14 +1,5 @@
 'use client'
 
-/**
- * The next step of one change request once its claims are decided (ADR-0165,
- * ADR-0176): approve, approve alone, give or dispute a due second review,
- * publish to preview, then to stable, roll back. Each asks first, and each is
- * the person's own decision on the existing decide, publish and rollback
- * routes; four eyes stays the server's. The law map ends with it, and says
- * with `ApprovalState` how the request was approved and what it still owes.
- */
-
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -20,7 +11,7 @@ import { usePlatformCan } from '@/features/platform/platform-access'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { MIN_OVERRIDE_REASON } from '@/lib/base-knowledge/platform/wire'
 import type { ChangeRequestView } from '@/lib/base-knowledge/platform/wire'
-import type { ApprovalRole, ChangeRequestStatus } from '@/lib/base-knowledge/wire/vocab'
+import { APPROVAL_ROLES, type ApprovalRole, type ChangeRequestStatus } from '@/lib/base-knowledge/wire/vocab'
 import { useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import { cn } from '@/lib/utils'
@@ -29,25 +20,20 @@ const BASE = '/api/platform/knowledge/change-requests'
 
 export type ReleaseStep = 'approve' | 'reject' | 'preview' | 'stable' | 'rollback' | 'alone' | 'confirm' | 'dispute'
 
-/** Where a due second review is given, as the server has it (`decide.ts`). */
 export const REVIEWED_AFTER_APPROVAL: readonly ChangeRequestStatus[] = ['approved', 'published', 'rolled_back']
 
-/** The route's own words for a refusal, or the status. */
 export async function refusal(response: Response): Promise<string> {
-  const body = (await response.json().catch(() => null)) as { error?: string; detail?: string } | null
-  return body?.error ?? body?.detail ?? String(response.status)
+  const body = (await response.json().catch(() => null)) as { error?: string; detail?: string; details?: { hint?: string } } | null
+  return [body?.error ?? body?.detail ?? String(response.status), body?.details?.hint].filter(Boolean).join(' ')
 }
 
-/** An approved request's next publish: to preview first, then to stable. */
 const previewed = (view: ChangeRequestView): boolean => view.releases.some((move) => move.channel === 'preview' && move.action === 'publish')
 
-/** How the request was approved and what its second review owes (ADR-0176), in one line; nothing for a plain four-eyes request. */
 export function ApprovalState({ view }: { view: ChangeRequestView }): JSX.Element | null {
   const t = useTranslations(platformCopy)
   const due = (view.secondReviewRoles ?? []).filter((role) => role.state === 'due').map((role) => t(`countryKnowledge.roles.${role.role}`))
   const parts = [
     view.approval === 'single' ? t('countryKnowledge.approval.single') : null,
-    // A due review names its roles; any other state says itself.
     due.length > 0 ? t('countryKnowledge.secondReviewDueIn', { roles: due.join(', ') }) : view.secondReview ? t(`countryKnowledge.secondReview.${view.secondReview.state}`) : null,
   ].filter((part): part is string => part !== null)
   if (parts.length === 0) return null
@@ -58,7 +44,6 @@ export function ApprovalState({ view }: { view: ChangeRequestView }): JSX.Elemen
   )
 }
 
-/** Open, accepted and wrong claims of the request: what decides whether it may be approved. */
 export function claimCounts(view: ChangeRequestView): { total: number; checked: number; wrong: number; open: number } {
   const claims = view.revisions.flatMap((revision) => revision.claims)
   const checked = claims.filter((claim) => claim.decision === 'accepted').length
@@ -73,7 +58,6 @@ export function ReleaseBar({ view, canManage, onChanged, className }: { view: Ch
   const [reason, setReason] = useState('')
   const { user } = useAuth()
   const canApproveAlone = usePlatformCan(PLATFORM_PERMISSIONS.knowledgeApproveAlone)
-  // Each second review is given in a role approved alone that the reviewer holds (ADR-0176).
   const holds: Record<ApprovalRole, boolean> = {
     domain_expert: usePlatformCan(PLATFORM_PERMISSIONS.knowledgeApproveAsDomainExpert),
     counsel: usePlatformCan(PLATFORM_PERMISSIONS.knowledgeApproveAsCounsel),
@@ -81,17 +65,16 @@ export function ReleaseBar({ view, canManage, onChanged, className }: { view: Ch
   }
 
   const { open, wrong } = claimCounts(view)
-  // Keyed off status as the server is: only an approved request (or later) takes its second review.
   const secondReviewDue = view.secondReview?.state === 'due' && REVIEWED_AFTER_APPROVAL.includes(view.status)
   const disputed = view.secondReview?.state === 'disputed'
   const authored = Boolean(user?.id) && view.revisions.some((revision) => revision.createdBy === user?.id)
   const dueRoles = (view.secondReviewRoles ?? []).filter((role) => role.state === 'due').map((role) => role.role)
   const reviewRole = dueRoles.find((role) => holds[role]) ?? null
   const canReview = canManage && secondReviewDue && !authored && reviewRole !== null
-  // The UI approves as domain expert; once that role is approved, alone or not, another override can only answer 409.
-  const approvedAsExpert = view.approvals.some((approval) => approval.role === 'domain_expert')
-  // A pasted page nobody else checked refuses an approval alone too (migration 0218): another person checks it first.
-  const offerAlone = canManage && canApproveAlone && authored && view.status === 'submitted' && wrong === 0 && !approvedAsExpert && !view.sourcesUnchecked
+  const approvalRole = view.awaiting.find((role) => holds[role]) ?? null
+  const rejectRole = APPROVAL_ROLES.find((role) => holds[role]) ?? 'domain_expert'
+  const offerAlone = canManage && canApproveAlone && authored && view.status === 'submitted' && wrong === 0 && approvalRole !== null && !view.sourcesUnchecked
+  const rolesText = (roles: readonly ApprovalRole[]): string => roles.map((role) => t(`countryKnowledge.roles.${role}`)).join(', ')
 
   const primary: { step: ReleaseStep; enabled: boolean; why?: string } | null = !canManage
     ? null
@@ -100,8 +83,7 @@ export function ReleaseBar({ view, canManage, onChanged, className }: { view: Ch
       : view.status === 'submitted'
         ? {
             step: 'approve',
-            // An author's plain approve can only be refused (four eyes): another person approves, or checks the pasted page first.
-            enabled: open === 0 && wrong === 0 && !authored,
+            enabled: open === 0 && wrong === 0 && !authored && approvalRole !== null,
             why:
               wrong > 0
                 ? t('countryKnowledge.why.wrong', { count: wrong })
@@ -109,7 +91,11 @@ export function ReleaseBar({ view, canManage, onChanged, className }: { view: Ch
                   ? t(view.sourcesUnchecked ? 'countryKnowledge.why.ownUnchecked' : 'countryKnowledge.why.own')
                   : open > 0
                     ? t('countryKnowledge.why.open', { count: open })
-                    : undefined,
+                    : approvalRole === null
+                      ? t('countryKnowledge.why.otherRole', { roles: rolesText(view.awaiting) })
+                      : view.awaiting.length > 1 || approvalRole !== 'domain_expert'
+                        ? t('countryKnowledge.why.inRole', { roles: rolesText(view.awaiting), role: rolesText([approvalRole]) })
+                        : undefined,
           }
         : view.status === 'approved' && disputed
           ? { step: 'reject', enabled: true }
@@ -122,12 +108,13 @@ export function ReleaseBar({ view, canManage, onChanged, className }: { view: Ch
   const post = async (path: string, body: unknown, done: string): Promise<void> => {
     setBusy(true)
     try {
-      const response = await fetch(`${BASE}/${view.id}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      if (!response.ok) {
-        toast.error(t('countryKnowledge.failed', { reason: await refusal(response) }))
+      const response = await fetch(`${BASE}/${view.id}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
+      if (!response?.ok) {
+        toast.error(response ? t('countryKnowledge.failed', { reason: await refusal(response) }) : t('countryKnowledge.noAnswer'))
         return
       }
-      toast.success(done)
+      const awaiting = ((await response.json().catch(() => null)) as { awaiting?: ApprovalRole[] } | null)?.awaiting ?? []
+      toast.success(awaiting.length > 0 ? t('countryKnowledge.done.awaiting', { roles: rolesText(awaiting) }) : done)
       onChanged()
     } finally {
       setBusy(false)
@@ -136,11 +123,11 @@ export function ReleaseBar({ view, canManage, onChanged, className }: { view: Ch
   }
 
   const run = (step: ReleaseStep): Promise<void> => {
-    if (step === 'alone') return post('decision', { decision: 'approve', role: 'domain_expert', override: { reason: reason.trim() } }, t('countryKnowledge.done.alone'))
+    if (step === 'alone') return post('decision', { decision: 'approve', role: approvalRole, override: { reason: reason.trim() } }, t('countryKnowledge.done.alone'))
     if (step === 'confirm') return post('decision', { decision: 'approve', role: reviewRole }, t('countryKnowledge.done.confirm'))
     if (step === 'dispute') return post('decision', { decision: 'reject', role: reviewRole }, t('countryKnowledge.done.dispute'))
-    if (step === 'approve') return post('decision', { decision: 'approve', role: 'domain_expert' }, t('countryKnowledge.done.approve'))
-    if (step === 'reject') return post('decision', { decision: 'reject', role: 'domain_expert' }, t('countryKnowledge.done.reject'))
+    if (step === 'approve') return post('decision', { decision: 'approve', role: approvalRole }, t('countryKnowledge.done.approve'))
+    if (step === 'reject') return post('decision', { decision: 'reject', role: rejectRole }, t('countryKnowledge.done.reject'))
     if (step === 'rollback') return post('rollback', { reason: t('countryKnowledge.rollbackReason') }, t('countryKnowledge.done.rollback'))
     return post('publish', { channel: step }, t(`countryKnowledge.done.${step}`))
   }
@@ -151,26 +138,32 @@ export function ReleaseBar({ view, canManage, onChanged, className }: { view: Ch
   return (
     <>
       <div className={cn('flex flex-wrap items-center justify-end gap-3', className)} data-testid="release-bar">
+        {/* A warning refuses nothing: the reviewer reads it before approving or publishing. */}
+        {(view.warnings ?? []).map((warning) => (
+          <p key={warning.code} className="text-warning w-full text-sm" data-testid={`change-request-warning-${warning.code}`}>
+            {t(`countryKnowledge.warnings.${warning.code}`)}
+          </p>
+        ))}
         {primary?.why ? <p className="text-muted-foreground mr-auto text-sm">{primary.why}</p> : null}
         {noRole ? <p className="text-muted-foreground mr-auto text-sm">{noRole}</p> : null}
         {canReview ? (
           <>
-            <Button variant="outline" disabled={busy} onClick={() => setConfirming('dispute')} data-testid="second-review-dispute">
+            <Button variant="secondary" disabled={busy} onClick={() => setConfirming('dispute')} data-testid="second-review-dispute">
               {t('countryKnowledge.steps.dispute')}
             </Button>
-            <Button variant={primary ? 'outline' : 'default'} disabled={busy || open > 0 || wrong > 0} onClick={() => setConfirming('confirm')} data-testid="second-review-confirm">
+            <Button variant={primary ? 'secondary' : 'default'} disabled={busy || open > 0 || wrong > 0} onClick={() => setConfirming('confirm')} data-testid="second-review-confirm">
               {t('countryKnowledge.steps.confirm')}
             </Button>
           </>
         ) : null}
         {view.status === 'submitted' && wrong > 0 ? (
-          <Button variant="outline" disabled={busy} onClick={() => setConfirming('reject')}>
+          <Button variant="secondary" disabled={busy} onClick={() => setConfirming('reject')}>
             {t('countryKnowledge.steps.reject')}
           </Button>
         ) : null}
         {primary ? (
           <Button
-            variant={primary.step === 'rollback' ? 'outline' : 'default'}
+            variant={primary.step === 'rollback' ? 'secondary' : 'default'}
             disabled={busy || !primary.enabled}
             onClick={() => setConfirming(primary.step)}
             className={cn(primary.step === 'rollback' && 'text-destructive')}

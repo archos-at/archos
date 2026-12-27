@@ -10,7 +10,7 @@ export function TextLink({ arrow = false, className, children, ...rest }: TextLi
   return (
     <a {...rest} className={joinClasses('ui-link', className)}>
       {children}
-      {arrow ? ' →' : null}
+      {arrow ? <>&nbsp;<span className="ui-link-arrow">→</span></> : null}
     </a>
   );
 }

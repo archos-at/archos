@@ -51,7 +51,7 @@ describe('askAboutFile', () => {
         displayName: null,
         fileSize: 1,
         contentType: 'application/pdf',
-        status: 'ready',
+        status: 'completed',
         folderId: null,
         createdAt: '2026-01-01T00:00:00.000Z',
         errorMessage: null,
@@ -66,10 +66,6 @@ describe('askAboutFile', () => {
       navigate: vi.fn(),
     })
 
-    // THE JOIN. The mode set above is the destination's, and this function is
-    // what knows a navigation is about to happen — drop this call and the pane
-    // goes back to parking itself at the click, which is invisible to every
-    // other test here because the store state is identical either way.
     expect(beginHandoff).toHaveBeenCalledTimes(1)
   })
 
@@ -113,5 +109,37 @@ describe('askAboutFile', () => {
     expect(navigate).toHaveBeenCalledWith(
       '/app/projects/proj-1/chat?new=1&doc=doc-9&file=Brandschutz.pdf',
     )
+  })
+
+  const FILE = {
+    id: 'doc-7',
+    filename: 'Hausordnung.pdf',
+    displayName: null,
+    fileSize: 1,
+    contentType: 'application/pdf',
+    status: 'completed',
+    folderId: null,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    errorMessage: null,
+    summary: null,
+    pageCount: 1,
+    chunkCount: 1,
+    contentTypes: null,
+    tags: null,
+    topics: null,
+    capture: null,
+  }
+
+  it.each([
+    ['the Bürobibliothek', 'office_shelf', { scope: 'officeShelf', shelf: 'office_shelf' }],
+    ['Meine Ablage', 'personal', { scope: 'personal', shelf: null }],
+  ] as const)('a file in %s lands on a new personal chat that names it on its shelf', (_place, shelf, context) => {
+    const navigate = vi.fn()
+    askAboutFile({ projectId: null, shelf, file: FILE, navigate })
+
+    expect(open).toHaveBeenCalledWith(FILE, 'peek', expect.objectContaining({ ...context, projectId: undefined }))
+    expect(startNewSessionDraft).toHaveBeenCalled()
+    expect(setComposerPrefill).toHaveBeenCalledWith('', undefined, expect.objectContaining({ resourceId: 'doc-7', filename: 'Hausordnung.pdf', shelf }))
+    expect(navigate).toHaveBeenCalledWith(`/app/personal/chat?new=1&doc=doc-7&file=Hausordnung.pdf&shelf=${shelf}`)
   })
 })

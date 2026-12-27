@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-16
+fixes:
+  - >
+    In the Herleitung, sources that were consulted but not cited are listed by
+    their title again, such as „OIB-Richtlinie 2“, instead of an internal code;
+    a source without a title reads „Quelle ohne Titel“.

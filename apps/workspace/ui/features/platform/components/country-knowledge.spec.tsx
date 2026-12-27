@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { PlatformAccessProvider } from '@/features/platform/platform-access'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
@@ -17,16 +18,8 @@ vi.mock('sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
 }))
 
-/** Who is looking: `u` wrote the fixture's request, anybody else did not. */
 const viewer = vi.hoisted(() => ({ id: 'reviewer' }))
 vi.mock('@/adapters/auth/use-auth', () => ({ useAuth: () => ({ user: { id: viewer.id } }) }))
-
-/**
- * Platform → Länder (ADR-0165): the list of countries with their stage and next
- * step, one country's page with each section and its empty state, all from the
- * real routes' shapes; a request opened from the review section asks before its
- * next step runs, and read-only staff get no write control.
- */
 
 const OVERVIEW = {
   countries: [{ countryId: 'AT', released: { authority: 2, work: 3 }, openRequests: 1, entitledOffices: 4, overdueEditions: 1 }],
@@ -43,6 +36,7 @@ const REQUEST = {
   submittedAt: '2026-11-10T00:00:00Z',
   publishedAt: null,
   approvals: [],
+  awaiting: ['domain_expert'],
   releases: [],
   revisions: [
     {
@@ -58,8 +52,7 @@ const REQUEST = {
 
 const fetchMock = vi.fn()
 
-/** The routes as a stateful stand-in: a verdict the review route takes is on the request read next. */
-function serve(overviewStatus = 200, request: typeof REQUEST & { captures?: unknown[] } = REQUEST) {
+function serve(overviewStatus = 200, request: typeof REQUEST & { captures?: unknown[] } = REQUEST, decided: unknown = { status: 'approved', awaiting: [] }) {
   let decision: string | null = null
   fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
     if (url === '/api/platform/knowledge') {
@@ -72,7 +65,7 @@ function serve(overviewStatus = 200, request: typeof REQUEST & { captures?: unkn
       decision = JSON.parse(String(init.body)).decisions[0].decision
       return Response.json({ recorded: 1 })
     }
-    if (init?.method === 'POST') return Response.json({ status: 'approved' })
+    if (init?.method === 'POST') return Response.json(decided)
     const [revision] = request.revisions
     return Response.json({ ...request, revisions: [{ ...revision, claims: revision.claims.map((claim) => ({ ...claim, decision })) }] })
   })
@@ -82,9 +75,10 @@ beforeEach(() => {
   viewer.id = 'reviewer'
   push.mockReset()
   replace.mockReset()
-  // The review section of the country page, where a request opens.
   window.history.replaceState(null, '', '?section=review')
   fetchMock.mockReset()
+  vi.mocked(toast.success).mockClear()
+  vi.mocked(toast.error).mockClear()
   vi.stubGlobal('fetch', fetchMock)
 })
 
@@ -152,14 +146,46 @@ describe('CountryKnowledge', () => {
     expect(await screen.findByTestId('country-review-waiting')).toHaveTextContent('MA 37')
     await user.click(screen.getByRole('tab', { name: 'Works and editions' }))
     expect(await screen.findByText('No texts yet')).toBeInTheDocument()
-    // With no draft open, a person still adds a document: the dialog opens one (add-document-dialog.spec.tsx).
-    expect(screen.getByRole('button', { name: 'Add a document' })).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Sources' }))
     expect(await screen.findByText('No source yet')).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Rules' }))
     expect(await screen.findByText('No rules yet')).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Quality' }))
     expect(await screen.findByText('No test questions yet')).toBeInTheDocument()
+  })
+
+  test('offers to add a document only to staff who may', async () => {
+    serve()
+    window.history.replaceState(null, '', '?section=works')
+    const reading = render(withPermissions([PLATFORM_PERMISSIONS.settingsView]))
+    expect(await screen.findByText('No texts yet')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add a document' })).not.toBeInTheDocument()
+    expect(screen.getByText(/You can view this country’s works/)).toBeInTheDocument()
+    reading.unmount()
+    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeWrite]))
+    expect(await screen.findByRole('button', { name: 'Add a document' })).toBeInTheDocument()
+  })
+
+  test.each([
+    ['a finished run', { startedAt: '2026-11-11T10:00:00Z', finishedAt: '2026-11-11T10:40:00Z', inPreview: false, cases: 35, settled: 35, passed: 31 }, /31 of 35 passed/],
+    ['a run still going', { startedAt: '2026-11-11T10:00:00Z', finishedAt: null, inPreview: false, cases: 35, settled: 12, passed: 11 }, /12 of 35 answered so far, 11 of them passed/],
+    ['a run over a change request', { startedAt: '2026-11-11T10:00:00Z', finishedAt: '2026-11-11T10:40:00Z', inPreview: true, cases: 3, settled: 3, passed: 3 }, /questions of a change request in preview/],
+    ['no run', null, /No run yet/],
+  ])('shows how many test questions a country has and how the last run went: %s', async (_name, lastGoldenRun, words) => {
+    serve()
+    const routed = fetchMock.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>
+    const [country] = OVERVIEW.countries
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+      url === '/api/platform/knowledge' ? Response.json({ ...OVERVIEW, countries: [{ ...country, released: { ...country.released, golden_case: 35 }, lastGoldenRun }] }) : routed(url, init),
+    )
+    window.history.replaceState(null, '', '/')
+    const user = userEvent.setup()
+    render(withPermissions([PLATFORM_PERMISSIONS.settingsView]))
+    expect(await screen.findByTestId('country-section-overview')).toHaveTextContent(words)
+    await user.click(screen.getByRole('tab', { name: 'Quality' }))
+    expect(await screen.findByTestId('country-section-quality')).toHaveTextContent(words)
+    expect(screen.getByTestId('country-section-quality')).toHaveTextContent('35 test questions published')
+    expect(screen.queryByText('No test questions yet')).not.toBeInTheDocument()
   })
 
   test('lists a country’s texts by work and edition, and a draft to attach one in', async () => {

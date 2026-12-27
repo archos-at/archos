@@ -1,261 +1,172 @@
-/**
- * Agent Skills API Client
- *
- * Typed fetch client for the org toolbox BFF endpoints (`/api/skills…`). These
- * are `app`-owned BFF routes, so they are always called same-origin and
- * return the camelCase JSON envelope the BFF service layer produces.
- *
- * Jobs — a prompt on a timer, which MAY attach one of these skills — live in
- * `./jobs-client`. A skill knows nothing about time, and neither does this
- * module.
- *
- * Contract mirrors docs/architecture/agent-skills.md ("BFF API" section) and
- * ADR-0046. The server owns validation (reserved metadata, name rules); this
- * client only transports the documented shapes and surfaces the BFF error
- * envelope (`{ error, code }`).
- *
- * Style follows ui/adapters/api/research-runs-client.ts.
- */
-
 import { ApiRequestError } from './api-error'
 
-// ============================================================
-// Types (self-contained — mirror the documented JSON contract so the UI
-// stays decoupled from @/lib/skills internals)
-// ============================================================
+export type SkillScope = 'organization' | 'project' | 'user'
 
-/**
- * A merged toolbox row (GET /api/skills): builtin platform skills have no DB
- * row yet (id null, always enabled); org-authored and cloned rows carry their
- * id and lifecycle timestamps.
- */
 export interface SkillListItem {
   id: string | null
   name: string
   description: string
-  /** Full instruction body — carried so the job builder's preview needs no extra fetch. */
   body: string
   metadata: Record<string, string>
-  /** 'platform' = builtin fallback; 'org'/'platform-clone' = DB rows. */
   origin: 'org' | 'platform-clone' | 'platform'
+  scope: SkillScope | 'platform'
+  projectId: string | null
+  shadowedBy: SkillScope | 'platform' | null
+  canEdit: boolean
   enabled: boolean
   clonedFrom: string | null
-  /** The category this skill stands on, or null when unsorted. */
   categoryId: string | null
   createdAt: string | null
   updatedAt: string | null
 }
 
-/** A category as the toolbox reads it — platform categories first, then the org's own. */
 export interface SkillCategoryListItem {
   id: string
   name: string
   description: string | null
-  /** Stable key for platform categories seeded from builtin collections; null otherwise. */
   slug: string | null
   sortOrder: number
   scope: 'platform' | 'org'
 }
 
-/** The deterministic snapshot a job (and every run) pins. */
-export interface SkillSnapshot {
-  name: string
-  description: string
-  body: string
-  metadata: Record<string, string>
-  origin: 'org' | 'platform-clone' | 'platform'
-}
-
-/** Org-toolbox create payload (`POST /api/skills`). */
 export interface CreateSkillInput {
+  scope?: SkillScope
+  projectId?: string
   name: string
   description: string
   body: string
   metadata?: Record<string, string>
   enabled?: boolean
-  /** Platform skill name this was cloned from (marks origin platform-clone). */
   clonedFrom?: string
-  /** The category to stand on — an org or platform category id. */
   categoryId?: string | null
 }
 
-/** Partial update payload for `PATCH /api/skills/[skillId]` — explicit null uncategories. */
-export type UpdateSkillInput = Omit<Partial<CreateSkillInput>, 'categoryId'> & {
+export type UpdateSkillInput = Omit<Partial<CreateSkillInput>, 'categoryId' | 'scope' | 'projectId'> & {
   categoryId?: string | null
 }
 
-// ============================================================
-// Errors
-// ============================================================
-
-/**
- * Carries the BFF error `code` (e.g. `UNPROCESSABLE`, `CONFLICT`) alongside
- * the HTTP status so callers can react structurally — e.g. render cron
- * validation feedback inline vs. show a generic failure alert.
- */
 export class SkillApiError extends ApiRequestError {
   readonly code: string | null
-  /** The raw server error message (without the client-added context prefix). */
   readonly serverMessage: string | null
 
-  constructor(message: string, status: number, code: string | null, serverMessage: string | null) {
-    super(message, status)
+  constructor(
+    message: string,
+    status: number,
+    code: string | null,
+    serverMessage: string | null,
+    details: Readonly<Record<string, unknown>> | null = null,
+  ) {
+    super(message, status, null, details)
     this.name = 'SkillApiError'
     this.code = code
     this.serverMessage = serverMessage
   }
 }
 
-// ============================================================
-// Helpers
-// ============================================================
-
 const skillsBase = '/api/skills'
 
 const parseErrorEnvelope = async (
   response: Response,
-): Promise<{ message: string | null; code: string | null }> => {
+): Promise<{ message: string | null; code: string | null; details: Record<string, unknown> | null }> => {
   const text = await response.text().catch(() => '')
-  if (!text) return { message: null, code: null }
+  if (!text) return { message: null, code: null, details: null }
   try {
-    const parsed = JSON.parse(text) as { error?: unknown; code?: unknown }
+    const parsed = JSON.parse(text) as { error?: unknown; code?: unknown; details?: unknown }
     const message = typeof parsed.error === 'string' ? parsed.error : null
     const code = typeof parsed.code === 'string' ? parsed.code : null
-    return { message, code: code ?? null }
+    const details =
+      parsed.details && typeof parsed.details === 'object' && !Array.isArray(parsed.details)
+        ? (parsed.details as Record<string, unknown>)
+        : null
+    return { message, code: code ?? null, details }
   } catch {
-    return { message: text, code: null }
+    return { message: text, code: null, details: null }
   }
 }
 
 const throwSkillApiError = async (response: Response, context: string): Promise<never> => {
-  const { message, code } = await parseErrorEnvelope(response)
+  const { message, code, details } = await parseErrorEnvelope(response)
   throw new SkillApiError(
     `${context}: ${response.status}${message ? ` - ${message}` : ''}`,
     response.status,
     code,
     message,
+    details,
   )
 }
 
 const jsonHeaders: HeadersInit = { 'Content-Type': 'application/json' }
 
-// ============================================================
-// Org toolbox API
-// ============================================================
+function inReach(path: string, projectId?: string): string {
+  return projectId ? `${path}?projectId=${encodeURIComponent(projectId)}` : path
+}
 
-/** The merged toolbox list: every builtin platform skill plus org rows, with their categories. */
-export const listSkills = async (): Promise<{
+export const listSkills = async (projectId?: string): Promise<{
   skills: SkillListItem[]
   categories: SkillCategoryListItem[]
 }> => {
-  const response = await fetch(skillsBase, { headers: jsonHeaders })
+  const response = await fetch(inReach(skillsBase, projectId), { headers: jsonHeaders })
   if (!response.ok) await throwSkillApiError(response, 'Failed to list skills')
   const data = (await response.json()) as
     | { skills?: SkillListItem[]; categories?: SkillCategoryListItem[] }
     | SkillListItem[]
-  // Accept either a bare array or the envelope; categories default to none so old
-  // fixtures and shims keep working.
   if (Array.isArray(data)) return { skills: data, categories: [] }
   return { skills: data.skills ?? [], categories: data.categories ?? [] }
 }
 
-/** This org's categories, platform first (`GET /api/skill-categories`). */
-export const listSkillCategories = async (): Promise<SkillCategoryListItem[]> => {
-  const response = await fetch('/api/skill-categories', { headers: jsonHeaders })
-  if (!response.ok) await throwSkillApiError(response, 'Failed to list skill categories')
-  const data = (await response.json()) as { categories?: SkillCategoryListItem[] }
-  return data.categories ?? []
+const skillCategoriesAt = (base: string, noun: string) => {
+  const write = async (verb: 'create' | 'update', path: string, method: string, body: unknown): Promise<SkillCategoryListItem> => {
+    const response = await fetch(path, { method, headers: jsonHeaders, body: JSON.stringify(body) })
+    if (!response.ok) await throwSkillApiError(response, `Failed to ${verb} ${noun}`)
+    const data = (await response.json()) as { category?: SkillCategoryListItem }
+    if (!data.category) throw new SkillApiError(`Failed to ${verb} ${noun}: empty response`, response.status, null, null)
+    return data.category
+  }
+  const at = (categoryId: string): string => `${base}/${encodeURIComponent(categoryId)}`
+
+  return {
+    create: (input: { name: string; description?: string; sortOrder?: number }) => write('create', base, 'POST', input),
+    update: (categoryId: string, patch: { name?: string; description?: string | null; sortOrder?: number }) =>
+      write('update', at(categoryId), 'PATCH', patch),
+    remove: async (categoryId: string): Promise<void> => {
+      const response = await fetch(at(categoryId), { method: 'DELETE', headers: jsonHeaders })
+      if (!response.ok) await throwSkillApiError(response, `Failed to delete ${noun}`)
+    },
+  }
 }
 
-/** Add a category to this org (`POST /api/skill-categories`). */
-export const createSkillCategory = async (input: {
-  name: string
-  description?: string
-  sortOrder?: number
-}): Promise<SkillCategoryListItem> => {
-  const response = await fetch('/api/skill-categories', {
-    method: 'POST',
-    headers: jsonHeaders,
-    body: JSON.stringify(input),
-  })
-  if (!response.ok) await throwSkillApiError(response, 'Failed to create skill category')
-  const data = (await response.json()) as { category?: SkillCategoryListItem }
-  if (!data.category) throw new SkillApiError('Failed to create skill category: empty response', response.status, null, null)
-  return data.category
-}
+export const {
+  create: createSkillCategory,
+  update: updateSkillCategory,
+  remove: deleteSkillCategory,
+} = skillCategoriesAt('/api/skill-categories', 'skill category')
 
-/** Rename, re-describe or re-order a category (`PATCH /api/skill-categories/[id]`). */
-export const updateSkillCategory = async (
-  categoryId: string,
-  patch: { name?: string; description?: string | null; sortOrder?: number },
-): Promise<SkillCategoryListItem> => {
-  const response = await fetch(`/api/skill-categories/${encodeURIComponent(categoryId)}`, {
-    method: 'PATCH',
-    headers: jsonHeaders,
-    body: JSON.stringify(patch),
-  })
-  if (!response.ok) await throwSkillApiError(response, 'Failed to update skill category')
-  const data = (await response.json()) as { category?: SkillCategoryListItem }
-  if (!data.category) throw new SkillApiError('Failed to update skill category: empty response', response.status, null, null)
-  return data.category
-}
-
-/** Remove a category — skills on it fall back to unsorted (`DELETE …/[id]`). */
-export const deleteSkillCategory = async (categoryId: string): Promise<void> => {
-  const response = await fetch(`/api/skill-categories/${encodeURIComponent(categoryId)}`, {
-    method: 'DELETE',
-    headers: jsonHeaders,
-  })
-  if (!response.ok) await throwSkillApiError(response, 'Failed to delete skill category')
-}
-
-/** One entry of the composer's `/` menu — level-1 metadata only, no body. */
 export interface InvocableSkill {
   name: string
   description: string
   origin: 'org' | 'platform-clone' | 'platform'
 }
 
-/**
- * The skills this member may invoke with `/name` in chat.
- *
- * Separate from `listSkills` on purpose. That one serves the toolbox and
- * carries every skill in the org WITH its instruction body; this one carries
- * only what the composer menu shows and the agent's own catalogue holds — name
- * and description — filtered to the skills a chat turn can actually run. A
- * composer that downloaded every skill body to render a menu would be shipping
- * level-2 content to draw a level-1 surface.
- */
-export const listInvocableSkills = async (): Promise<InvocableSkill[]> => {
-  const response = await fetch(`${skillsBase}/invocable`, { headers: jsonHeaders })
+export const listInvocableSkills = async (projectId?: string): Promise<InvocableSkill[]> => {
+  const response = await fetch(inReach(`${skillsBase}/invocable`, projectId), { headers: jsonHeaders })
   if (!response.ok) await throwSkillApiError(response, 'Failed to list invocable skills')
   const data = (await response.json()) as { skills?: InvocableSkill[] } | InvocableSkill[]
   return Array.isArray(data) ? data : (data.skills ?? [])
 }
 
-/** One thing the reviewer thinks is wrong with a skill draft. */
 export interface SkillReviewFinding {
   severity: 'error' | 'warning' | 'suggestion'
   field: 'name' | 'description' | 'body'
   message: string
   fix: string
-  /** The rulebook check that produced this, or '' when none was named. */
   check?: string
 }
 
 export interface SkillReviewResult {
-  /** `null` means the review could not run — never "the skill is perfect". */
   findings: SkillReviewFinding[] | null
   error?: string
 }
 
-/**
- * Ask the backend reviewer to critique a skill draft.
- *
- * Never throws and never rejects: a review is advisory, so a failure resolves
- * to `{ findings: null }` and the editor simply says it could not check this
- * time. The caller must not treat that as "no problems found".
- */
 export const reviewSkill = async (input: {
   name: string
   description: string
@@ -274,7 +185,6 @@ export const reviewSkill = async (input: {
   }
 }
 
-/** Author a skill in the org toolbox (requires org:skills:manage). */
 export const createSkill = async (input: CreateSkillInput): Promise<SkillListItem> => {
   const response = await fetch(skillsBase, {
     method: 'POST',
@@ -285,7 +195,6 @@ export const createSkill = async (input: CreateSkillInput): Promise<SkillListIte
   return (await response.json()) as SkillListItem
 }
 
-/** Patch an org skill (re-validates reserved metadata at the write boundary). */
 export const updateSkill = async (skillId: string, input: UpdateSkillInput): Promise<SkillListItem> => {
   const response = await fetch(`${skillsBase}/${encodeURIComponent(skillId)}`, {
     method: 'PATCH',
@@ -296,13 +205,6 @@ export const updateSkill = async (skillId: string, input: UpdateSkillInput): Pro
   return (await response.json()) as SkillListItem
 }
 
-/**
- * Switch a platform-CURATED skill on or off for this organization.
- *
- * By name, not by id: a platform skill is a file, and what is stored is only
- * the org's decision about it. The pipeline's own machinery is not addressable
- * here — the server 404s anything that is not curated.
- */
 export const setCuratedSkillEnabled = async (
   name: string,
   enabled: boolean,
@@ -317,36 +219,7 @@ export const setCuratedSkillEnabled = async (
   return 'skill' in data && data.skill ? data.skill : (data as SkillListItem)
 }
 
-// ============================================================
-// Platform catalogue (Platform → Skills, platform owners only)
-// ============================================================
-
-/**
- * A curated skill as the platform dashboard sees it.
- *
- * Carries a real `id` and a `published` flag, neither of which an organization
- * ever sees: `GET /api/skills` hands a tenant the same skill with `id: null`,
- * because the id addresses the fleet's copy and only the platform tier may
- * write it.
- */
-/**
- * How a curated skill reaches organizations: it is OFFERED, and that is the
- * only answer.
- *
- * Listed on every org's Skills tab, off until that org switches it on.
- * (Chat-usable FILE offers are a different source and start on.)
- *
- * A second value, `standard`, used to mean "live for the whole fleet the moment
- * it is published, not listed, not switchable" — and it FORCED the skill onto
- * every run. Migration 0088 retired it: an instruction that always applies is
- * not a capability, and it now lives in the platform prompt or in the
- * organization's own instruction block instead.
- *
- * Declared here rather than imported from `@/lib/db/schema` on purpose — this
- * module mirrors the JSON contract so the UI stays decoupled from the server's
- * internals, exactly as the toolbox types above do.
- */
-export type PlatformSkillDelivery = 'offer'
+export type PlatformSkillDelivery = 'offer' | 'always'
 
 export interface PlatformSkillItem {
   id: string
@@ -356,10 +229,32 @@ export interface PlatformSkillItem {
   metadata: Record<string, string>
   published: boolean
   delivery: PlatformSkillDelivery
-  /** The platform category this skill stands on, or null when unsorted. */
+  revision?: string
+  fileCount?: number
   categoryId: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface PlatformSkillFile {
+  path: string
+  size: number
+  sha256: string
+  isText: boolean
+  text?: string
+  base64?: string
+}
+
+export interface PlatformSkillDetail extends PlatformSkillItem {
+  revision: string
+  files: PlatformSkillFile[]
+}
+
+export type PlatformSkillFileInput = { path: string; text: string } | { path: string; base64: string }
+
+export interface PlatformSkillFolderProblem {
+  path: string
+  message: string
 }
 
 export interface PlatformSkillInput {
@@ -374,7 +269,6 @@ export interface PlatformSkillInput {
 
 const platformCategoriesBase = '/api/platform/skill-categories'
 
-/** The platform's categories (`GET /api/platform/skill-categories`). */
 export const listPlatformSkillCategories = async (): Promise<SkillCategoryListItem[]> => {
   const response = await fetch(platformCategoriesBase, { headers: jsonHeaders })
   if (!response.ok) await throwSkillApiError(response, 'Failed to list platform skill categories')
@@ -382,51 +276,14 @@ export const listPlatformSkillCategories = async (): Promise<SkillCategoryListIt
   return data.categories ?? []
 }
 
-/** Add a platform category (`POST /api/platform/skill-categories`). */
-export const createPlatformSkillCategory = async (input: {
-  name: string
-  description?: string
-  sortOrder?: number
-}): Promise<SkillCategoryListItem> => {
-  const response = await fetch(platformCategoriesBase, {
-    method: 'POST',
-    headers: jsonHeaders,
-    body: JSON.stringify(input),
-  })
-  if (!response.ok) await throwSkillApiError(response, 'Failed to create platform skill category')
-  const data = (await response.json()) as { category?: SkillCategoryListItem }
-  if (!data.category) throw new SkillApiError('Failed to create platform skill category: empty response', response.status, null, null)
-  return data.category
-}
-
-/** Rename, re-describe or re-order a platform category (`PATCH …/[id]`). */
-export const updatePlatformSkillCategory = async (
-  categoryId: string,
-  patch: { name?: string; description?: string | null; sortOrder?: number },
-): Promise<SkillCategoryListItem> => {
-  const response = await fetch(`${platformCategoriesBase}/${encodeURIComponent(categoryId)}`, {
-    method: 'PATCH',
-    headers: jsonHeaders,
-    body: JSON.stringify(patch),
-  })
-  if (!response.ok) await throwSkillApiError(response, 'Failed to update platform skill category')
-  const data = (await response.json()) as { category?: SkillCategoryListItem }
-  if (!data.category) throw new SkillApiError('Failed to update platform skill category: empty response', response.status, null, null)
-  return data.category
-}
-
-/** Remove a platform category — skills on it fall back to unsorted (`DELETE …/[id]`). */
-export const deletePlatformSkillCategory = async (categoryId: string): Promise<void> => {
-  const response = await fetch(`${platformCategoriesBase}/${encodeURIComponent(categoryId)}`, {
-    method: 'DELETE',
-    headers: jsonHeaders,
-  })
-  if (!response.ok) await throwSkillApiError(response, 'Failed to delete platform skill category')
-}
+export const {
+  create: createPlatformSkillCategory,
+  update: updatePlatformSkillCategory,
+  remove: deletePlatformSkillCategory,
+} = skillCategoriesAt(platformCategoriesBase, 'platform skill category')
 
 const platformSkillsBase = '/api/platform/skills'
 
-/** The whole curated catalogue, drafts included. */
 export const listPlatformSkills = async (): Promise<PlatformSkillItem[]> => {
   const response = await fetch(platformSkillsBase, { headers: jsonHeaders })
   if (!response.ok) await throwSkillApiError(response, 'Failed to list platform skills')
@@ -447,7 +304,6 @@ export const createPlatformSkill = async (
   return 'skill' in data && data.skill ? data.skill : (data as PlatformSkillItem)
 }
 
-/** Edit one — including publishing and withdrawing it (`published`). */
 export const updatePlatformSkill = async (
   skillId: string,
   input: Partial<PlatformSkillInput>,
@@ -462,7 +318,6 @@ export const updatePlatformSkill = async (
   return 'skill' in data && data.skill ? data.skill : (data as PlatformSkillItem)
 }
 
-/** Withdraw one from the fleet. Org activation decisions are left alone. */
 export const deletePlatformSkill = async (skillId: string): Promise<void> => {
   const response = await fetch(`${platformSkillsBase}/${encodeURIComponent(skillId)}`, {
     method: 'DELETE',
@@ -471,12 +326,63 @@ export const deletePlatformSkill = async (skillId: string): Promise<void> => {
   if (!response.ok) await throwSkillApiError(response, 'Failed to delete platform skill')
 }
 
-/** Delete an org skill (jobs keep their saved snapshot). */
+export const getPlatformSkill = async (skillId: string): Promise<PlatformSkillDetail> => {
+  const response = await fetch(`${platformSkillsBase}/${encodeURIComponent(skillId)}`, { headers: jsonHeaders })
+  if (!response.ok) await throwSkillApiError(response, 'Failed to read platform skill')
+  const data = (await response.json()) as { skill: PlatformSkillDetail }
+  return data.skill
+}
+
+export const putPlatformSkillFiles = async (
+  skillId: string,
+  input: { revision: string; files: PlatformSkillFileInput[] },
+): Promise<PlatformSkillItem> => {
+  const response = await fetch(`${platformSkillsBase}/${encodeURIComponent(skillId)}/files`, {
+    method: 'PUT',
+    headers: jsonHeaders,
+    body: JSON.stringify(input),
+  })
+  if (!response.ok) await throwSkillApiError(response, 'Failed to save platform skill files')
+  const data = (await response.json()) as { skill: PlatformSkillItem }
+  return data.skill
+}
+
+export const importPlatformSkill = async (input: {
+  zipBase64: string
+  replace?: boolean
+}): Promise<PlatformSkillItem> => {
+  const response = await fetch(`${platformSkillsBase}/import`, {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify(input),
+  })
+  if (!response.ok) await throwSkillApiError(response, 'Failed to import platform skill')
+  const data = (await response.json()) as { skill: PlatformSkillItem }
+  return data.skill
+}
+
+export const platformSkillExportHref = (skillId: string): string =>
+  `${platformSkillsBase}/${encodeURIComponent(skillId)}/export`
+
+export function folderProblemsOf(error: unknown): PlatformSkillFolderProblem[] | null {
+  if (!(error instanceof SkillApiError) || error.status !== 422) return null
+  const problems = error.details?.problems
+  if (!Array.isArray(problems)) return null
+  return problems.flatMap((problem: unknown) => {
+    if (!problem || typeof problem !== 'object') return []
+    const { path, message } = problem as { path?: unknown; message?: unknown }
+    return typeof message === 'string' ? [{ path: typeof path === 'string' ? path : '', message }] : []
+  })
+}
+
+export function isStaleRevision(error: unknown): boolean {
+  return error instanceof SkillApiError && error.status === 409 && typeof error.details?.revision === 'string'
+}
+
 export const deleteSkill = async (skillId: string): Promise<void> => {
   const response = await fetch(`${skillsBase}/${encodeURIComponent(skillId)}`, {
     method: 'DELETE',
     headers: jsonHeaders,
   })
-  // 204 or 200 both count as success.
   if (!response.ok) await throwSkillApiError(response, 'Failed to delete skill')
 }

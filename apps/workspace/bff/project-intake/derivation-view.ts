@@ -1,24 +1,11 @@
-/**
- * The building class per building, as the review shows it and as a reading
- * writes it (ADR-0111, „The Gebäudeklasse derivation"). Pure.
- *
- * The inputs are read by the reader `computeNeeds` weighs decisive needs
- * with (`buildingClassInputsFor`): through the wizard's answers, facts first
- * and suggestions under them, so the wizard's legacy bridges reach the
- * derivation and the class the review shows is the class the needs were
- * computed against. Each input says whether it is only suggested.
- *
- * Writing: when every input that matters has a value, the class is written as
- * the suggestion `building_class@bldgN` with `derivation` evidence. It is never
- * written over a confirmed class: a different one becomes an alternative on
- * the fact, as a document's would. A Hochhaus, or a building that is no
- * building, gets nothing.
- */
-
+import { isDeepStrictEqual } from 'node:util'
+import { gateNamesLaw } from '@/lib/base-knowledge/wire/project-law'
+import type { GateState } from '@/lib/base-knowledge/wire/vocab'
 import { answersFromProfile } from '@/lib/project-profile/intake-profile'
 import type { ProjectIntakeDefinition } from '@/lib/project-profile/intake-types'
 import type { DerivationEvidence, DerivationInput, ProfileAlternative } from '@/lib/project-profile/evidence-schema'
 import type { ProjectProfile } from '@/lib/project-profile/types'
+import { classShiftFor } from './class-shift'
 import { deriveBuildingClass } from './derivations'
 import { buildingClassInputsFor } from './needs'
 import {
@@ -30,22 +17,14 @@ import {
   type SetupScopeOptions,
 } from './setup-scope'
 import { sameProfileValue, suggestedAssumption, withAlternative } from './profile-edits'
-import type { DerivationView } from './types'
+import type { DerivationView, DismissedValue } from './types'
 
-/** The profile key the class of one building is stored under. */
 export const buildingClassKey = (buildingId: string): string => `building_class@${buildingId}`
 
-/** Whether `key` holds a class, of a building or flat: derived here, never recorded by a reading. */
 export const isBuildingClassKey = (key: string): boolean => key.split('@')[0] === 'building_class'
 
-/** The reason a derived suggestion carries, beside its evidence. Read by a person and by the agent's prompt view. */
 export const derivedReason = (citation: string): string => `Abgeleitet: ${citation}`
 
-/**
- * The building classification the project's site selects (`setup-scope.ts`),
- * or null: a project nothing places, or one in a country with no
- * classification record, has no class to derive (ADR-0158, ADR-0169).
- */
 export function classificationFor(
   profile: ProjectProfile,
   options: SetupScopeOptions
@@ -54,32 +33,22 @@ export function classificationFor(
   return buildingClassificationOf(setupScopeOf(profile, options))
 }
 
-/**
- * The profile without a class a derivation wrote: where the knowledge context
- * withholds law, a person reading the profile sees no Gebäudeklasse the
- * classification would not give either. A class a document stated, or one a
- * person confirmed, stays.
- */
 export function withoutDerivedClasses(profile: ProjectProfile, definition: ProjectIntakeDefinition): ProjectProfile {
   let current = profile
   for (const buildingId of buildingIdsOf(profile, definition)) {
-    const key = buildingClassKey(buildingId)
-    current = withoutDerivedSuggestion(current, key).profile
-    const fact = current.facts[key]
-    if (fact?.alternatives?.some(isDerived)) {
-      const alternatives = fact.alternatives.filter((entry) => !isDerived(entry))
-      current = { ...current, facts: { ...current.facts, [key]: { ...fact, alternatives } } }
-    }
+    current = withoutDerivedClass(current, buildingClassKey(buildingId)).profile
   }
   return current
 }
 
-/** The buildings the profile describes, in order (`bldg1` when it names none). */
+export function profileAsTheLawShows(profile: ProjectProfile, definition: ProjectIntakeDefinition, gate: GateState | null): ProjectProfile {
+  return gate === null || gateNamesLaw(gate) ? profile : withoutDerivedClasses(profile, definition)
+}
+
 export function buildingIdsOf(profile: ProjectProfile, definition: ProjectIntakeDefinition): string[] {
   return answersFromProfile(profile, definition).buildings.map((building) => building.id)
 }
 
-/** The class of one building under `classification`, and what it read. */
 export function deriveForBuilding(
   profile: ProjectProfile,
   definition: ProjectIntakeDefinition,
@@ -94,6 +63,7 @@ export function deriveForBuilding(
     inputs.push({ key, value, suggested: !(key in profile.facts) })
   }
   const result = deriveBuildingClass(classification, known)
+  const shift = classShiftFor(profile, classification, buildingId, known)
   return {
     buildingId: buildingId,
     rule: BUILDING_CLASS_RULE,
@@ -102,15 +72,10 @@ export function deriveForBuilding(
     highRise: result.hochhaus,
     inputs,
     missing: [...result.missing],
+    ...(shift ? { shift } : {}),
   }
 }
 
-/**
- * Every building's class. None unless the site selects a classification: the
- * OIB's Gebäudeklasse binds in Austria only, another country classifies by its
- * own record or not at all, and an unplaced project is asked for its site
- * first (ADR-0158).
- */
 export function deriveAll(
   profile: ProjectProfile,
   definition: ProjectIntakeDefinition,
@@ -123,11 +88,6 @@ export function deriveAll(
   )
 }
 
-/**
- * The buildings whose class may have moved when these keys changed: a
- * project-wide input moves every one. A change of site that selects another
- * classification is the caller's to see (`record.ts`), not a key's.
- */
 export function buildingsTouchedBy(
   keys: Iterable<string>,
   allBuildings: readonly string[],
@@ -147,9 +107,14 @@ function derivationEvidence(view: DerivationView): DerivationEvidence {
   return { kind: 'derivation', rule: view.rule, citation: view.citation, inputs: view.inputs }
 }
 
-const isDerived = (alternative: ProfileAlternative) => alternative.evidence.some((entry) => entry.kind === 'derivation')
+export const isDerived = (alternative: ProfileAlternative) => alternative.evidence.some((entry) => entry.kind === 'derivation')
 
-function withoutDerivedSuggestion(profile: ProjectProfile, key: string): { profile: ProjectProfile; changed: boolean } {
+interface DerivedChange {
+  profile: ProjectProfile
+  changed: boolean
+}
+
+function withoutDerivedSuggestion(profile: ProjectProfile, key: string): DerivedChange {
   const current = profile.assumptions[key]
   const derived = current?.source === 'agent_suggested' && (current.evidence ?? []).some((entry) => entry.kind === 'derivation')
   if (!derived) return { profile, changed: false }
@@ -158,41 +123,58 @@ function withoutDerivedSuggestion(profile: ProjectProfile, key: string): { profi
   return { profile: { ...profile, assumptions }, changed: true }
 }
 
-/**
- * The profile with the class of `buildingId` written as the derivation says,
- * and whether it changed. While the class is unknown, a class an earlier
- * derivation suggested goes with the inputs it was derived from (a reading
- * withdrew one); a confirmed class, or one a document stated, stays.
- */
+function withAlternatives(profile: ProjectProfile, key: string, alternatives: ProfileAlternative[]): DerivedChange {
+  const fact = profile.facts[key]
+  if (isDeepStrictEqual(alternatives, fact.alternatives ?? [])) return { profile, changed: false }
+  return { profile: { ...profile, facts: { ...profile.facts, [key]: { ...fact, alternatives } } }, changed: true }
+}
+
+function withoutDerivedClass(profile: ProjectProfile, key: string): DerivedChange {
+  const suggestion = withoutDerivedSuggestion(profile, key)
+  const fact = suggestion.profile.facts[key]
+  if (!fact) return suggestion
+  const stated = withAlternatives(suggestion.profile, key, (fact.alternatives ?? []).filter((entry) => !isDerived(entry)))
+  return { profile: stated.profile, changed: suggestion.changed || stated.changed }
+}
+
+function withDerivedAlternative(profile: ProjectProfile, key: string, value: number, evidence: DerivationEvidence, now: string): DerivedChange {
+  const held = profile.facts[key].alternatives ?? []
+  const recordedAt = held.find((entry) => isDerived(entry) && sameProfileValue(entry.value, value))?.recordedAt ?? now
+  return withAlternatives(profile, key, withAlternative(held.filter((entry) => !isDerived(entry)), value, evidence, recordedAt))
+}
+
+export interface DerivedClassOptions extends SetupScopeOptions {
+  dismissed?: readonly DismissedValue[]
+}
+
 export function withDerivedClass(
   profile: ProjectProfile,
   definition: ProjectIntakeDefinition,
   buildingId: string,
   now: string,
-  options: SetupScopeOptions
-): { profile: ProjectProfile; changed: boolean } {
+  options: DerivedClassOptions
+): DerivedChange {
   const key = buildingClassKey(buildingId)
-  // A class binds only where the site's own record defines it, and an unplaced project is in no country yet: none is written.
   const classification = classificationFor(profile, options)
-  if (!classification) return withoutDerivedSuggestion(profile, key)
+  if (!classification) return withoutDerivedClass(profile, key)
   const view = deriveForBuilding(profile, definition, buildingId, classification)
-  if (view.value === null) return withoutDerivedSuggestion(profile, key)
+  const { value } = view
+  if (value === null || options.dismissed?.some((entry) => entry.key === key && sameProfileValue(entry.value, value))) {
+    return withoutDerivedClass(profile, key)
+  }
   const evidence = derivationEvidence(view)
 
   const fact = profile.facts[key]
   if (fact) {
-    if (sameProfileValue(fact.value, view.value)) return { profile, changed: false }
-    // A derived alternative replaces the one an earlier derivation left: the inputs moved, the class with them.
-    const alternatives = withAlternative((fact.alternatives ?? []).filter((entry) => !isDerived(entry)), view.value, evidence, now)
-    return { profile: { ...profile, facts: { ...profile.facts, [key]: { ...fact, alternatives } } }, changed: true }
+    return sameProfileValue(fact.value, value) ? withoutDerivedClass(profile, key) : withDerivedAlternative(profile, key, value, evidence, now)
   }
 
   const current = profile.assumptions[key]
-  if (current && sameProfileValue(current.value, view.value) && JSON.stringify(current.evidence) === JSON.stringify([evidence])) {
+  if (current && sameProfileValue(current.value, value) && isDeepStrictEqual(current.evidence, [evidence])) {
     return { profile, changed: false }
   }
   const next = {
-    ...suggestedAssumption(view.value, derivedReason(view.citation), [evidence], now),
+    ...suggestedAssumption(value, derivedReason(view.citation), [evidence], now),
     ...(current?.alternatives?.length ? { alternatives: current.alternatives } : {}),
   }
   return { profile: { ...profile, assumptions: { ...profile.assumptions, [key]: next } }, changed: true }

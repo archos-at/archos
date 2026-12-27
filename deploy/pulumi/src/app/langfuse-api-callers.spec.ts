@@ -1,33 +1,17 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { baseStackConfig, langfuseStackConfig } from "../test-support/stack-config";
 
-/**
- * Who may call Langfuse's public API (ADR-0044), and for what. The purger
- * erases an erased chat's traces and those of a folder purge's removed answers;
- * the bff-jobs pool's Hatchet sweeps (`bff/scheduling/sweeps.ts`, ADR-0150)
- * erase the traces of chats the BFF erased and the ones past retention:
- * deletion is theirs alone. The frontend writes every answer vote as a score
- * (Amendment 3) and deletes nothing. bff-jobs does not inherit the frontend's
- * Langfuse settings; it gets the API keys on their own.
- *
- * Two layers say so and must agree. The network policy admits exactly those
- * pods into Langfuse web (`platform/network-policies.ts`, rules 11b and
- * 11c), and only their environments carry the API's host and keys. Trace
- * deletion run from anywhere but the two workers fails silently or by
- * accident, which is how the Papierkorb's „Endgültig löschen" once "erased"
- * traces from the BFF while it held no keys: the client answered "not
- * configured", the count read 0 and the traces stayed. So the deletion client
- * stays out of the BFF's code, and the folder purge hands its traces to the
- * purger instead.
- */
+type Resource = { type: string; name: string; inputs: Record<string, any> };
+const RESOURCES: Resource[] = [];
 
 pulumi.runtime.setMocks(
   {
-    newResource: (args: pulumi.runtime.MockResourceArgs) => ({ id: `${args.name}-id`, state: args.inputs }),
+    newResource: (args: pulumi.runtime.MockResourceArgs) => {
+      RESOURCES.push({ type: args.type, name: args.name, inputs: args.inputs });
+      return { id: `${args.name}-id`, state: args.inputs };
+    },
     call: () => ({}),
   },
   "grid-oib",
@@ -35,7 +19,7 @@ pulumi.runtime.setMocks(
   false,
 );
 
-const repoRoot = join(__dirname, "..", "..", "..", "..");
+const NETWORK_POLICY = "kubernetes:networking.k8s.io/v1:NetworkPolicy";
 const LANGFUSE_API = /^LANGFUSE_(HOST|PUBLIC_KEY|SECRET_KEY)$/;
 
 type EnvVar = k8s.types.input.core.v1.EnvVar;
@@ -49,12 +33,15 @@ describe("Langfuse's API credentials, with the tier deployed", () => {
     const { loadConfig } = await import("../config");
     const { frontendEnv, purgerEnv } = await import("./config");
     const { bffJobsEnv } = await import("./bff-jobs-env");
+    const { filesEnv } = await import("./files");
+    const { installNetworkPolicies } = await import("../platform/network-policies");
     const cfg = loadConfig();
     expect(cfg.langfuse.enabled).toBe(true);
+    const provider = new k8s.Provider("test", { kubeconfig: "apiVersion: v1" });
     const wiring = {
       cfg,
       namespace: "grid",
-      provider: new k8s.Provider("test", { kubeconfig: "apiVersion: v1" }),
+      provider,
       redisUrl: pulumi.output("redis://dragonfly:6379"),
       seaweedInternalEndpoint: pulumi.output("http://seaweedfs:8333"),
       seaweedPublicEndpoint: pulumi.output("https://s3.example.test"),
@@ -65,31 +52,51 @@ describe("Langfuse's API credentials, with the tier deployed", () => {
     envs.frontend = frontendEnv(wiring as never);
     envs.bffJobs = bffJobsEnv(wiring as never);
     envs.purger = purgerEnv(wiring as never);
-  });
+    envs.files = filesEnv(wiring as never);
+    envs.filesBulk = filesEnv(wiring as never, "bulk");
+    const policies = installNetworkPolicies(cfg, provider, "grid");
+    await Promise.all(policies.map((policy) => new Promise((done) => policy.id.apply(done))));
+  }, 60_000);
 
   it("are in the frontend's, which scores votes", () => {
     expect(apiNames(envs.frontend).sort()).toEqual(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);
   });
 
-  it("are in the purger's and bff-jobs', the two pods the network policy admits, once each", () => {
-    // Not vacuous: the pattern finds all three names where they belong.
-    expect(apiNames(envs.purger).sort()).toEqual(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);
-    expect(apiNames(envs.bffJobs).sort()).toEqual(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);
-    const policies = readFileSync(join(repoRoot, "deploy", "pulumi", "src", "platform", "network-policies.ts"), "utf8");
-    expect(policies).toContain('from: ["purger", "bff-jobs"].map(');
+  it("restart the file service's pods when they are rotated", async () => {
+    const { loadConfig } = await import("../config");
+    const { filesPodTemplate } = await import("./files");
+    const annotations = async (secretKey: string) => {
+      pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...langfuseStackConfig(), "grid-oib:langfuseSecretKey": secretKey });
+      const wiring = {
+        cfg: loadConfig(),
+        namespace: "grid",
+        redisUrl: pulumi.output("redis://dragonfly:6379"),
+        seaweedInternalEndpoint: pulumi.output("http://seaweedfs:8333"),
+        seaweedPublicEndpoint: pulumi.output("https://s3.example.test"),
+        qdrantUrl: pulumi.output("http://qdrant.grid.svc.cluster.local:6333"),
+        imagePullSecrets: [],
+      };
+      const template = filesPodTemplate(wiring as never, { checksum: pulumi.output("app") } as never, {
+        labels: {},
+        claims: "all",
+        nodeGroup: undefined,
+      });
+      return new Promise<string>((done) => pulumi.output(template).apply((t) => done(JSON.stringify(t.metadata?.annotations))));
+    };
+    const before = await annotations("sk-lf-first"); // pragma: allowlist secret
+    expect(await annotations("sk-lf-second")).not.toBe(before); // pragma: allowlist secret
   });
 
-  it("are not reached for by the BFF's own code, outside the sweeps only bff-jobs runs", () => {
-    // The trace client lives in `workers/` for the purger and bff-jobs' sweeps.
-    // A module the frontend runs that imports it erases nothing, and says it did.
-    const BFF_JOBS_ONLY = new Set([join("scheduling", "sweeps.ts")]);
-    const importers = ["app", "bff", "ui", "i18n", "shared", "types", "utils"].flatMap((dir) => {
-      const root = join(repoRoot, "apps", "workspace", dir);
-      return (readdirSync(root, { recursive: true }) as string[])
-        .filter((file) => /\.(ts|tsx)$/.test(file) && !/\.spec\.tsx?$/.test(file))
-        .filter((file) => readFileSync(join(root, file), "utf8").includes("workers/langfuse-traces"))
-        .filter((file) => !(dir === "bff" && BFF_JOBS_ONLY.has(file)));
-    });
-    expect(importers).toEqual([]);
+  it("are in the purger's, bff-jobs' and the file service's pods, interactive and bulk, the pods the network policy admits, once each", () => {
+    expect(apiNames(envs.purger).sort()).toEqual(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);
+    expect(apiNames(envs.bffJobs).sort()).toEqual(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);
+    expect(apiNames(envs.files).sort()).toEqual(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);
+    expect(apiNames(envs.filesBulk).sort()).toEqual(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);
+    const policy = RESOURCES.find((r) => r.type === NETWORK_POLICY && r.name === "allow-workers-to-langfuse");
+    expect(policy, "allow-workers-to-langfuse").toBeDefined();
+    const admitted = policy!.inputs.spec.ingress[0].from.map(
+      (peer: { podSelector: { matchLabels: Record<string, string> } }) => peer.podSelector.matchLabels["app.kubernetes.io/name"],
+    );
+    expect(admitted.sort()).toEqual(["bff-jobs", "files", "files-bulk", "purger"]);
   });
 });

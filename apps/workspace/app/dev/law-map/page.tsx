@@ -1,15 +1,5 @@
 'use client'
 
-/**
- * Dev preview for the law map: the REAL `LawMapPage` on Austria's pack served
- * as one submitted change request (`_fixtures/law-map-at.ts`); `?mode=alone`
- * serves it approved by its author alone with a second review due as counsel
- * (ADR-0176), `?mode=draft` as a draft holding a text for an edition already
- * released, to attach in place. A
- * module-scope fetch shim (browser + dev only) serves the request; 404s
- * outside development (`app/dev/layout.tsx`).
- */
-
 import type { JSX } from 'react'
 import { Suspense } from 'react'
 import { LawMapPage } from '@/features/platform/components/law-map/law-map-page'
@@ -20,7 +10,6 @@ const REQUEST_ID = '5907f5cb-8443-43bd-8b82-02f28d563dfd'
 const claims = (body: Record<string, unknown>) => Object.entries(body).map(([path, value]) => ({ path, value, decision: null as string | null }))
 const BASE_URL = 'https://www.oib.or.at/sites/default/files/richtlinien/2023'
 
-/** A source and a test question as an operator proposes them, so "everything else" reads in words (addresses illustrative). */
 const OTHERS = [
   {
     revisionId: 'rev-source:at-oib',
@@ -75,7 +64,7 @@ const STATE =
       ? { status: 'draft', approval: 'four_eyes', secondReview: null, secondReviewRoles: [] }
       : { status: 'submitted', approval: 'four_eyes', secondReview: null, secondReviewRoles: [] }
 const SUMMARY = { id: REQUEST_ID, title: 'Austria: Länder, building laws, OIB-Richtlinien and their adoption per Land', countryId: 'AT', status: STATE.status, createdBy: 'user_a', createdAt: '2026-11-10T16:42:01Z', origin: 'operator', sourceRecordId: null, monitorFinding: null, approval: STATE.approval, secondReview: STATE.secondReview, revisionCount: LAW_MAP_AT_REVISIONS.length + OTHERS.length }
-const VIEW = { ...SUMMARY, submittedAt: '2026-11-10T17:00:00Z', publishedAt: null, revisions: [...LAW_MAP_AT_REVISIONS, ...OTHERS, ...(MODE === 'draft' ? [LOOSE_TEXT] : [])], texts: [], captures: [], sourcesUnchecked: false, secondReviewRoles: STATE.secondReviewRoles, approvals: [], releases: [] }
+const VIEW = { ...SUMMARY, submittedAt: '2026-11-10T17:00:00Z', publishedAt: null, revisions: [...LAW_MAP_AT_REVISIONS, ...OTHERS, ...(MODE === 'draft' ? [LOOSE_TEXT] : [])], texts: [], captures: [], sourcesUnchecked: false, warnings: [], awaiting: STATE.status === 'submitted' ? ['domain_expert'] : [], secondReviewRoles: STATE.secondReviewRoles, approvals: [], releases: [] }
 
 if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   const w = window as unknown as { __lawMapShim?: boolean }
@@ -86,7 +75,6 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
       if (url.startsWith('/api/platform/knowledge/change-requests?countryId=')) return Response.json({ changeRequests: [SUMMARY], nextCursor: null })
       if (url === '/api/platform/knowledge/sources') return Response.json({ sources: [{ sourceKey: 'at-ris', origin: 'built_in', countryId: 'AT', hosts: [{ host: 'www.ris.bka.gv.at', state: 'active', usableUntil: null }] }], builtInUnavailable: null })
-      // A verdict lands on the fixture's claims, so the outline shows it after its reload.
       if (url === `/api/platform/knowledge/change-requests/${REQUEST_ID}/review` && init?.method === 'POST') {
         const body = JSON.parse(String(init.body)) as { decisions: { revisionId: string; claimPath: string; decision: string }[] }
         for (const one of body.decisions) {

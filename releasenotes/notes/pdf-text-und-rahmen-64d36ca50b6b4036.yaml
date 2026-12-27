@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-16
+fixes:
+  - >
+    Text in a PDF can be selected again, also on plans and on files whose name contains "plan":
+    a drag that starts on a word selects it, one that starts on the paper draws a frame to ask
+    about, and with Alt held a frame starts anywhere.

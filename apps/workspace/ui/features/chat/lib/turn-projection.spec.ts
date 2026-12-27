@@ -1,21 +1,15 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 /**
  * @vitest-environment node
- */
-/**
- * The projection of the terminal outcomes that do not end in an answer
- * (wave-2 audit, item 1): a commissioned run takes the answer's row at once,
- * under the id the server wrote it with, so the turn is never drawn as one
- * without a response while the stored message is fetched.
  */
 import { describe, expect, it } from 'vitest'
 import type { WireEvent } from '@/adapters/api/wire-v2'
 import { eventOf, frameOf } from '@/test-utils/wire-v2-fixtures'
 import type { ChatMessage } from '../types'
-import { foldTurnEvent, type TurnView } from './turn-fold'
-import { projectTurn, provisionalRunMessage } from './turn-projection'
+import { foldTurnEvent, type TurnView } from '@/lib/turns/turn-fold'
+import { projectTurn, stagesExpected } from './turn-projection'
 
 const body = (seq: number, raw: Record<string, unknown>): WireEvent => eventOf(frameOf(seq, raw))
-const RUN = { run_id: 'run-1', run_message_id: 'run-msg-1' }
 
 const question: ChatMessage = {
   id: 'turn-1',
@@ -25,7 +19,6 @@ const question: ChatMessage = {
   messageType: 'user',
 }
 
-/** Folds `events` one by one and projects each fold, the way the store commits them. */
 const play = (events: readonly WireEvent[], start: ChatMessage[] = [question]): ChatMessage[] => {
   let messages = start
   let view: TurnView | undefined
@@ -47,114 +40,8 @@ const preamble = [
   }),
   body(4, { type: 'TEXT_MESSAGE_END', message_id: 'answer-1' }),
 ]
-const handedOff = (seq: number) =>
-  body(seq, {
-    type: 'RUN_FINISHED',
-    outcome: 'handed_off',
-    result: { message_id: 'answer-1', text: '', run: RUN },
-  })
 
-describe('handed_off', () => {
-  it('swaps the answer for a provisional run message in the same row', () => {
-    // A row after the answer (a later question) shows the swap is in place,
-    // not a removal and an append.
-    const drawn = play(preamble)
-    const later: ChatMessage = { ...question, id: 'other', content: 'danach' }
-    let view: TurnView | undefined
-    for (const event of preamble) view = foldTurnEvent(view, event)
-    const messages = projectTurn([...drawn, later], foldTurnEvent(view, handedOff(5)), view, {
-      draft: '',
-    }).messages
-    expect(messages.map((m) => m.id)).toEqual(['turn-1', 'run-msg-1', 'other'])
-    const run = messages[1]!
-    expect(run).toMatchObject({ role: 'assistant', messageType: 'agent_response', content: '' })
-    expect(run.runLedger).toMatchObject({ runId: 'run-1', status: 'created', steps: [] })
-    expect(run.runTitle).toBe('Prüfe die Fluchtwege im 3. OG')
-  })
-
-  it('draws the block even when nothing streamed before the hand-off', () => {
-    const messages = play([body(1, { type: 'RUN_STARTED', message_id: 'answer-1' }), handedOff(2)])
-    expect(messages.map((m) => m.id)).toEqual(['turn-1', 'run-msg-1'])
-  })
-
-  it('keeps an adopted (stored) run message and draws no second block', () => {
-    const stored: ChatMessage = {
-      ...provisionalRunMessage('run-1', 'run-msg-1'),
-      runTitle: 'Stored',
-    }
-    const messages = play(
-      [
-        ...preamble,
-        handedOff(5),
-        body(6, {
-          type: 'CUSTOM',
-          name: 'stage',
-          value: { stage: 'memory_reflection', status: 'empty' },
-        }),
-      ],
-      [question, stored]
-    )
-    expect(messages.map((m) => m.id)).toEqual(['turn-1', 'run-msg-1'])
-    expect(messages[1]).toBe(stored)
-  })
-
-  it('stamps the provisional ledger older than any the server writes', () => {
-    const { runLedger } = provisionalRunMessage('run-1', 'run-msg-1')
-    expect(runLedger!.updatedAt < '2000-01-01T00:00:00.000Z').toBe(true)
-    expect(runLedger!.startedAt > '2026-01-01T00:00:00.000Z').toBe(true)
-  })
-})
-
-describe('the other ends', () => {
-  it('job_admission_rejected: the answer leaves, the banner speaks', () => {
-    const messages = play([
-      ...preamble,
-      body(5, {
-        type: 'RUN_FINISHED',
-        outcome: 'refused',
-        result: {
-          message_id: 'answer-1',
-          text: 'Die Warteschlange ist voll.',
-          job_admission_rejected: true,
-          retry_after_seconds: 30,
-        },
-      }),
-    ])
-    expect(messages.map((m) => m.id)).toEqual(['turn-1'])
-  })
-
-  it('answered: the claim stamps, the rule version and the found-nothing flag reach the message (ADR-0125)', () => {
-    const messages = play([
-      ...preamble,
-      body(5, {
-        type: 'RUN_FINISHED',
-        outcome: 'answered',
-        result: {
-          message_id: 'answer-1',
-          text: 'Ich gebe das an eine Recherche ab.',
-          answer_confidence: 'medium',
-          answer_confidence_version: 2,
-          lookup_found_nothing: true,
-          confidence_check: {
-            status: 'judged',
-            level: 'medium',
-            findings: [{ statement: 'Abgabe', problem: 'unbacked', reason: 'nichts gelesen', source: 'none' }],
-          },
-        },
-      }),
-    ])
-    expect(messages[1]).toMatchObject({
-      answerConfidence: 'medium',
-      answerConfidenceVersion: 2,
-      lookupFoundNothing: true,
-      confidenceCheck: {
-        status: 'judged',
-        level: 'medium',
-        findings: [{ statement: 'Abgabe', problem: 'unbacked', reason: 'nichts gelesen', source: 'none' }],
-      },
-    })
-  })
-
+describe('how a turn ends', () => {
   it('cancelled: the answer stays, marked stopped', () => {
     const messages = play([
       ...preamble,
@@ -181,48 +68,76 @@ describe('the other ends', () => {
   })
 })
 
-describe('the level the answer ran at', () => {
-  const finishedAt = (effort?: string | null) =>
-    body(5, {
+describe('the answer check lands after the terminal', () => {
+  const answered = (seq: number) =>
+    body(seq, {
       type: 'RUN_FINISHED',
       outcome: 'answered',
-      result: {
-        message_id: 'answer-1',
-        text: 'Fertig.',
-        ...(effort !== undefined ? { reasoning_effort: effort } : {}),
+      result: { message_id: 'answer-1', text: 'Mindestens 2,50 m [1].', confidence_pending: true },
+    })
+  const confidence = (seq: number, value: Record<string, unknown>) =>
+    body(seq, { type: 'CUSTOM', name: 'stage', value: { stage: 'confidence', ...value } })
+  const graded = (seq: number) =>
+    confidence(seq, {
+      status: 'ready',
+      payload: {
+        answer_confidence: 'medium',
+        answer_confidence_capped_reason: 'law_unsettled',
+        answer_confidence_version: 2,
+        confidence_check: { status: 'judged', level: 'high', findings: [], sources_checked: 1 },
       },
     })
 
-  /** `play`, with the turn opened the way `beginTurn` opens it when this page asked at `effort`. */
-  const playAsked = (effort: TurnView['effort'], events: readonly WireEvent[]): ChatMessage[] => {
+  it('settles with no level and says the check is pending', () => {
+    const answer = play([...preamble, answered(5)]).find((m) => m.id === 'answer-1')!
+    expect(answer.confidencePending).toBe(true)
+    expect(answer.answerConfidence).toBeUndefined()
+    expect(answer.confidenceCheck).toBeUndefined()
+  })
+
+  it('takes the level, the cap and the check from the stage and stops pending', () => {
     let messages: ChatMessage[] = [question]
     let view: TurnView | undefined
-    for (const event of events) {
+    const writes: unknown[] = []
+    for (const event of [...preamble, answered(5), graded(6)]) {
       const previous = view
-      const folded = foldTurnEvent(view, event)
-      view = effort ? { ...folded, effort } : folded
-      messages = projectTurn(messages, view, previous, { draft: '' }).messages
+      view = foldTurnEvent(view, event)
+      const projection = projectTurn(messages, view, previous, { draft: '' })
+      messages = projection.messages
+      writes.push(...projection.stageWrites)
     }
-    return messages
-  }
-
-  it("is the terminal's report for an observer, who holds no record of its own", () => {
-    expect(play([...preamble, finishedAt('high')])[1]!.reasoningEffort).toBe('high')
-  })
-
-  it("is the terminal's report over the asker's record, and stays so on later folds", () => {
-    const later = body(6, {
-      type: 'STEP_STARTED',
-      step: { id: 's', kind: 'status', slot: 'x', channel: 'technical' },
+    const answer = messages.find((m) => m.id === 'answer-1')!
+    expect(answer.confidencePending).toBeUndefined()
+    expect(answer).toMatchObject({
+      answerConfidence: 'medium',
+      answerConfidenceCappedReason: 'law_unsettled',
+      answerConfidenceVersion: 2,
+      confidenceCheck: { status: 'judged', level: 'high', sourcesChecked: 1 },
     })
-    const messages = playAsked('low', [...preamble, finishedAt('xhigh'), later])
-    expect(messages[1]!.reasoningEffort).toBe('xhigh')
+    expect(writes).toEqual([
+      { confidence: expect.objectContaining({ answerConfidence: 'medium' }) },
+    ])
   })
 
-  it("is the asker's record until the terminal reports one, and when it reports none", () => {
-    expect(playAsked('low', preamble)[1]!.reasoningEffort).toBe('low')
-    expect(playAsked('low', [...preamble, finishedAt()])[1]!.reasoningEffort).toBe('low')
-    // `none` is no level the dial offers: the record stands.
-    expect(playAsked('low', [...preamble, finishedAt('none')])[1]!.reasoningEffort).toBe('low')
+  it('keeps the turn waiting for the confidence frame only when the terminal said it is pending', () => {
+    const viewOf = (events: readonly WireEvent[]) =>
+      events.reduce<TurnView | undefined>((view, event) => foldTurnEvent(view, event), undefined)!
+    const ungraded = body(5, {
+      type: 'RUN_FINISHED',
+      outcome: 'answered',
+      result: { message_id: 'answer-1', text: 'Hallo.' },
+    })
+    expect(stagesExpected(viewOf([...preamble, answered(5)]))).toBe(
+      stagesExpected(viewOf([...preamble, ungraded])) + 1
+    )
+  })
+
+  it('reads a failed stage as no check, never a guessed level', () => {
+    const answer = play([...preamble, answered(5), confidence(6, { status: 'failed' })]).find(
+      (m) => m.id === 'answer-1'
+    )!
+    expect(answer.confidencePending).toBeUndefined()
+    expect(answer.answerConfidence).toBeUndefined()
+    expect(answer.confidenceCheck).toEqual({ status: 'unavailable', findings: [] })
   })
 })

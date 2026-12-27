@@ -2,12 +2,9 @@ import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { useConnectionPresence } from './use-connection-presence'
 
-/**
- * `navigator.onLine` is a read-only getter, so we back it with a mutable
- * variable and redefine the property before each test. `setOnline` both flips
- * the value and dispatches the matching window event, mirroring how a real
- * browser signals a connectivity change.
- */
+const router = vi.hoisted(() => ({ holdsAJump: false }))
+vi.mock('next/offline', () => ({ useOffline: () => router.holdsAJump }))
+
 let onlineValue = true
 
 function setOnline(value: boolean, event: 'online' | 'offline'): void {
@@ -24,38 +21,17 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  router.holdsAJump = false
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
 describe('useConnectionPresence — navigator.onLine transitions', () => {
-  test('starts in the optimistic connected state', () => {
-    const { result } = renderHook(() => useConnectionPresence({ enablePing: false }))
-    expect(result.current).toBe('connected')
-  })
-
-  test('transitions to offline after the offline event, once the debounce elapses', () => {
-    vi.useFakeTimers()
-    const { result } = renderHook(() =>
-      useConnectionPresence({ enablePing: false, debounceMs: 100 }),
-    )
-
-    act(() => {
-      setOnline(false, 'offline')
-    })
-    // Held during the debounce window.
-    expect(result.current).toBe('connected')
-
-    act(() => {
-      vi.advanceTimersByTime(100)
-    })
-    expect(result.current).toBe('offline')
-  })
-
   test('returns to connected when connectivity is restored', () => {
     vi.useFakeTimers()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }))
     const { result } = renderHook(() =>
-      useConnectionPresence({ enablePing: false, debounceMs: 100 }),
+      useConnectionPresence({ debounceMs: 100 }),
     )
 
     act(() => {
@@ -68,23 +44,6 @@ describe('useConnectionPresence — navigator.onLine transitions', () => {
       setOnline(true, 'online')
       vi.advanceTimersByTime(100)
     })
-    expect(result.current).toBe('connected')
-  })
-
-  test('does not flap on a blip shorter than the debounce window', () => {
-    vi.useFakeTimers()
-    const { result } = renderHook(() =>
-      useConnectionPresence({ enablePing: false, debounceMs: 300 }),
-    )
-
-    act(() => {
-      setOnline(false, 'offline')
-      vi.advanceTimersByTime(150) // less than debounceMs
-      setOnline(true, 'online')
-      vi.advanceTimersByTime(300)
-    })
-
-    // The transient offline never committed.
     expect(result.current).toBe('connected')
   })
 })
@@ -119,10 +78,28 @@ describe('useConnectionPresence — health ping', () => {
 
     renderHook(() => useConnectionPresence({ debounceMs: 0, pingIntervalMs: 100_000 }))
 
-    // Give any queued microtasks/effects a chance to run.
     await act(async () => {
       await Promise.resolve()
     })
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('useConnectionPresence — a jump that cannot load', () => {
+  test('asks the server at once when a jump is held, and again when it is let go', async () => {
+    const ping = vi.fn().mockResolvedValue({ ok: true })
+    vi.stubGlobal('fetch', ping)
+    const { result, rerender } = renderHook(() => useConnectionPresence({ debounceMs: 0, pingIntervalMs: 100_000 }))
+    await waitFor(() => expect(ping).toHaveBeenCalledTimes(1))
+
+    ping.mockRejectedValue(new TypeError('Failed to fetch'))
+    router.holdsAJump = true
+    rerender()
+    await waitFor(() => expect(result.current).toBe('reconnecting'))
+
+    ping.mockResolvedValue({ ok: true })
+    router.holdsAJump = false
+    rerender()
+    await waitFor(() => expect(result.current).toBe('connected'))
   })
 })

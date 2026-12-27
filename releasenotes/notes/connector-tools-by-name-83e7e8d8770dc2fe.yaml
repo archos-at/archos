@@ -1,0 +1,11 @@
+---
+# area: agents
+# date: 2026-12-23
+improvements:
+  - >
+    The agent finds the right tool of a connected app faster. It now sees the names of all of them, also where an app
+    brings dozens.
+fixes:
+  - >
+    The agent can open a law text again that it looked up earlier in the same chat. Before, the text was listed among the
+    chat's files, but opening it was refused.

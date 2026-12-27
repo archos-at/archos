@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    The assistant now marks documents, files its drafts into the project, reads
+    your models and looks across your other projects the same way every other
+    connected assistant does. What it marks, files and answers looks as before.

@@ -1,0 +1,19 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    Switching to another document no longer shows the Anmerkungen of the one
+    before while its own loads, or for good when that load fails.
+  - >
+    In a meeting with someone from outside, a sheet change no longer shows the
+    office-only Anmerkungen of the next sheet for a moment: a sheet's
+    Anmerkungen appear once its meeting is known.
+  - >
+    An Anmerkung saved just as you move to another document stays on its own
+    document instead of appearing, selected, on the next one.
+  - >
+    When someone starts a meeting, ends it or marks who is present, every other
+    screen on the meeting's sheets now follows at once, and so does a screen
+    that comes back from sleep. A guest marked present hides the office-only
+    Anmerkungen there too.

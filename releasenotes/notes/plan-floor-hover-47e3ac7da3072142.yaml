@@ -1,0 +1,5 @@
+# area: bim
+# date: 2026-12-16
+fixes:
+  - |
+    Moving the pointer across the Grundriss no longer names the floor slab wherever it goes. Walls, doors, windows and furniture still say what they are.

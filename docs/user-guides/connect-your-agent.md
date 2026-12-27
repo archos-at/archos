@@ -5,8 +5,8 @@ MCP) can work in ARCHOS for you, with your rights: in your office's projects,
 documents, reviews, tasks and conversations, with ARCHOS's building-law
 knowledge and BIM analysis, and by asking ARCHOS itself. It asks you before it changes or deletes anything, and ARCHOS never gives
 it more than you have. How the server works underneath:
-[the agent surface](../architecture/agent-surface.md) and
-[ADR-0122](../adr/0122-everything-a-person-can-do-an-agent-can-do.md).
+the agent surface and
+ADR-0122.
 
 You find the short version, with the address to copy, in **Profil → Agent
 verbinden**.
@@ -21,14 +21,14 @@ Two things must be true, and the profile section tells you which is missing:
    refused with „not enabled for your organization“.
 2. **This ARCHOS installation has the external sign-in set up.** That is a
    one-time step by whoever operates the installation
-   ([WorkOS dashboard setup](../architecture/agent-surface.md#workos-dashboard-setup)).
+   (WorkOS dashboard setup).
    If it is missing, no assistant can connect, whatever your organization chose.
 
 ## The address
 
 Every client needs the same address of ARCHOS's MCP server:
 `https://<your ARCHOS address>/api/mcp`, for example
-`https://app.piloti.at/api/mcp`. The profile section shows yours with a copy
+`https://app.archos.tech/api/mcp`. The profile section shows yours with a copy
 button.
 
 ## Connect a client
@@ -50,17 +50,17 @@ the client whenever you like.
 ### Claude Code
 
 ```bash
-claude mcp add --transport http archos https://<your ARCHOS address>/api/mcp
+claude mcp add --transport http workspace https://<your ARCHOS address>/api/mcp
 ```
 
-Start Claude Code, type `/mcp`, pick `archos` and sign in in the browser.
+Start Claude Code, type `/mcp`, pick `workspace` and sign in in the browser.
 
 ### Cursor
 
 Add the server to `~/.cursor/mcp.json`, or to `.cursor/mcp.json` in a project:
 
 ```json
-{ "mcpServers": { "archos": { "url": "https://<your ARCHOS address>/api/mcp" } } }
+{ "mcpServers": { "workspace": { "url": "https://<your ARCHOS address>/api/mcp" } } }
 ```
 
 Cursor starts the sign-in the first time it uses the server.
@@ -88,7 +88,7 @@ yet.
 ## What your agent can do
 
 Whatever you can do in ARCHOS, within your rights: open and search your projects,
-read, upload, file and share documents, handle Freigaben, read and
+read, upload and file documents, handle Freigaben, read and
 write Anmerkungen, create and update Aufgaben, and work through your inbox. It
 sees only what you can see: a project you are not a member of, or a folder
 restricted to other people, does not exist for it.
@@ -110,21 +110,42 @@ what ARCHOS proposes for the Lindengasse project“.
   apply or discard a proposal on its own, ARCHOS asks you first in the
   assistant's chat, where the assistant supports such questions (MCP's
   elicitation, in clients on the 2026 protocol). Older clients cannot carry the
-  question; there the assistant applies a proposal only through its own
-  confirmation of a change, so read what it shows you before you agree.
+  question; there the assistant cannot decide a proposal, so use the card's
+  buttons or decide it in ARCHOS.
 - **The card looks like your assistant.** It takes your assistant's colours,
   font, light or dark mode and language, and keeps ARCHOS's layout and words.
 - **Which assistants show it.** Claude (claude.ai and Claude Desktop), ChatGPT,
   VS Code and other clients that support MCP Apps. Cursor shows it from
   version 2.6, with occasional display problems in some versions. Everywhere
-  else the proposal arrives as text, and your assistant can still apply it for
-  you when you say so. An assistant that says it shows MCP Apps gets the card;
+  else the proposal arrives as text; decide it in ARCHOS, or tell your
+  assistant to if it can carry ARCHOS's question to you. An assistant that says it shows MCP Apps gets the card;
   one on the 2026 protocol that does not say so gets only the text.
 - **An old conversation.** When you reopen a conversation, the card reads the
   proposal again, so one decided in the meantime shows as decided.
 - **One kind is decided in ARCHOS.** A change to the project context (its
   facts) is compared with the current values, which only ARCHOS can show. The
   card says so; open the project in ARCHOS to decide it.
+- **More than proposals.** The same assistants show seven more views, when you ask
+  for what they draw. Two versions of a plan, laid over each other under
+  a slider, with each change numbered and shown before and after; a press keeps a
+  change as an open point on the new sheet. What an answer
+  from ARCHOS rests on: press a number in the text and the cited passage opens,
+  marked on its page. The building model, with the elements you asked about in
+  colour: which doors are too narrow, where the rooms of a storey lie. A PDF
+  drawing with what was measured outlined on it: a clear width, or every room
+  beside the area its stamp prints, with the ones that differ in red. A press
+  keeps the measurements on the drawing. A site from a DXF, such as a cadastral
+  extract: the parcel, its buildings, their distance to each boundary and what
+  stays inside the setbacks, which you can change to see what is left. The
+  open points of a project as pins on their plan, which you accept, settle or
+  dismiss with a note. And the project's folders, to drop files from your
+  computer onto: they go straight to ARCHOS, not through the assistant.
+- **Checking your assistant's own answer.** When your assistant answers from your
+  documents itself, ask it to check its quotes. The same view then shows which
+  ones stand word for word in the document, on which page, and which do not.
+  A right quote can still be read wrongly: the check compares words.
+- **Asking on.** "Ask about this" on a passage, a change, a point or a building
+  element puts it into the chat, in assistants that allow it.
 - **A colleague was faster.** If someone decided the proposal in the meantime,
   the card shows who decided and when instead of an error.
 
@@ -133,23 +154,31 @@ what ARCHOS proposes for the Lindengasse project“.
 Your agent can also ask ARCHOS itself, the way you would ask a colleague who
 knows the office's documents, the project's files and building law. ARCHOS
 answers as you, with your rights, and may file a document while it answers
-([ADR-0124](../adr/0124-agents-consult-piloti-over-mcp-and-a2a.md)).
+(ADR-0124).
 
 - **Your organization switches it on.** Asking ARCHOS is a second switch,
-  `piloti-ask`, beside agent access. Each question is an ARCHOS answer like one
+  `agent-requests`, beside agent access. Each question is an ARCHOS answer like one
   you type, paid from your and your organization's AI budget. Without the
   switch the agent is told „Asking ARCHOS from another agent is not enabled for
   this organization“.
-- **How the agent asks.** Over MCP it calls `agent-ask-create` with the
+- **How the agent asks.** Over MCP it calls `agent-ask` with the
   question and, if it is about one project, the project's id. Without the
   project ARCHOS answers for the office as a whole and does not read any
   project's files, so name it whenever the question is about one. ARCHOS answers within
   about 40 seconds; a longer answer comes back as „working“ and the agent reads
   it a little later with `agent-ask-get`. To follow up, the agent passes the
   conversation of the first question.
+- **About one plan, or one place on it.** The agent can name the document the
+  question is about, and a place on one of its pages as an outline, the way you
+  frame a place in ARCHOS. ARCHOS then looks at that place first and answers
+  about it, in the document's project. A document you may not read is not
+  found, and one from another project than the conversation is refused.
 - **You can read along.** Every question your agent asks lands in a private
   conversation of yours in ARCHOS, with ARCHOS's answer, like one you typed.
-  Nobody else sees it unless you share it.
+  Nobody else sees it unless you share it. A new conversation without a
+  project lands under Persönlich, where ARCHOS may also read your Meine Ablage;
+  the agent can pass `personal: false` to keep it out of Persönlich. A
+  follow-up stays where its conversation is: `personal` does not move it.
 - **ARCHOS does not ask itself.** ARCHOS, inside the product, cannot use this to
   ask ARCHOS, and an answer ARCHOS is giving to your agent cannot start another
   one.
@@ -164,22 +193,33 @@ ARCHOS account and asks for the token for `https://<your ARCHOS address>/api/a2a
 (a token for `…/api/mcp` works too).
 A task is one question to ARCHOS; its `contextId` is the conversation, so a
 follow-up sends it back; the answer is an artifact, and so is each document
-ARCHOS filed. Agent access (`agent-mcp`) and `piloti-ask` must both be on.
+ARCHOS filed. Agent access (`agent-mcp`) and `agent-requests` must both be on.
 
 ## What stays with you
 
-- **Changes and deletions need your yes.** The client asks you before it makes a
-  call marked as a change or a deletion. ARCHOS marks every operation as a read,
-  a change or a deletion, and a deletion that cannot be undone is marked as
-  such. Read what the client shows before you confirm.
-- **Access changes work only once your organization switches them on, and your
-  agent always asks you first.** Sharing a document or a chat, setting who may
-  open a folder, defining a role, letting a held file through and lifting a
-  legal hold are hidden from agents until an administrator switches them on for
-  the organization. Your client must also have been granted the extra permission
-  for them when you signed in. Each such call is marked as one to confirm, so the
-  client asks you every time. ARCHOS itself, inside the product, never does any
-  of this for you.
+- **Reading, changing and deleting are separate tools.** ARCHOS offers your
+  assistant one tool that only reads, one that adds and edits, where an edit
+  replaces what stood there, and one for what takes something away, replaces a
+  whole content with no way back (a project profile, a design system, a skill,
+  the office's standing instructions) or changes who may do what. An assistant
+  that asks before it uses a tool lets you allow each of the three on its own.
+  ARCHOS decides which of the three an action belongs to, and runs it with no
+  other. A script that only reads has a tool of its own too.
+- **Allowing changes for good has a limit.** A few writes that ARCHOS's own
+  chat applies at once stay with the changing tool although they lose what stood
+  there: replacing the whole text of a draft, taking back suggestions a document
+  reading recorded, and calling a connected outside service, which does whatever
+  that service's tool does.
+- **Read what the assistant shows before you confirm.** A few actions, such as
+  applying a proposal, also need your own yes from ARCHOS; what cannot be undone
+  says so.
+- **An assistant that already uses ARCHOS** sees the new tools the next time it
+  connects. Permissions you set for the former single tool do not carry over,
+  also not a block: if you had blocked it, the three new tools are not blocked,
+  so set each of them again.
+- **Access changes stay in ARCHOS.** Sharing a document or a chat, setting who
+  may open a folder, defining a role, letting a held file through and lifting a
+  legal hold are not available to connected agents yet.
 - **How ARCHOS itself works stays in ARCHOS.** An agent does not change your
   organization's settings, standing instructions, models, API keys, budgets,
   upload screening or retention policies, does not switch web search, and does
@@ -191,7 +231,7 @@ ARCHOS filed. Agent access (`agent-mcp`) and `piloti-ask` must both be on.
 ## Revoke access
 
 - **Yourself:** remove or disconnect the ARCHOS connector in the client (in
-  Claude: Settings → Connectors; in Claude Code: `claude mcp remove archos`; in
+  Claude: Settings → Connectors; in Claude Code: `claude mcp remove workspace`; in
   Cursor: delete the entry from `mcp.json`), or sign out of the server in the
   client's MCP settings.
 - **Everyone in the organization:** an administrator has agent access switched
@@ -208,7 +248,7 @@ ARCHOS filed. Agent access (`agent-mcp`) and `piloti-ask` must both be on.
 | **403** „You are not a member of this organization“ | You are no longer a member of the organization the connection was made for | Check your membership. If you belong to another organization now, remove the connector and connect again, choosing that one |
 | **403** „The token is not bound to an organization“ | You signed in without choosing an organization | Connect again and choose the organization when asked |
 | **503** | The external sign-in is not set up on this installation | Tell whoever operates ARCHOS |
-| **403** „Asking ARCHOS from another agent is not enabled for this organization“ | Agent access is on, asking ARCHOS is not | Ask an administrator to switch on `piloti-ask` |
+| **403** „Asking ARCHOS from another agent is not enabled for this organization“ | Agent access is on, asking ARCHOS is not | Ask an administrator to switch on `agent-requests` |
 | An ask ends „rejected“ with „budget“ | Your, the project's or the organization's AI budget is spent | An administrator raises it under Organization → Usage & budgets |
 | An ask ends „rejected“: „ARCHOS is still answering in this conversation“ | The agent asked again in a conversation where ARCHOS had not finished | Wait for the first answer (`agent-ask-get`), then ask again, or ask in a new conversation by leaving out `conversationId`. An ask never interrupts a running answer |
 | A proposal arrives as text, not as a card | Your assistant does not render MCP Apps, or it showed the text first | Ask it to show the proposal with `proposal-get`, or decide it in ARCHOS |

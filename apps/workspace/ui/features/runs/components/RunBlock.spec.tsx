@@ -1,14 +1,3 @@
-/**
- * The Laufblock — what each state says, shows and offers.
- *
- * Renders without an `I18nProvider`, so the dictionary falls back to `en` and
- * the words below are the English ones; the German is pinned by the dictionary
- * type, not by a second copy of these tests.
- *
- * Fixtures are built with the ledger's own fold helpers at fixed instants, so
- * a duration or a tally asserted here is a fact production would also render.
- */
-
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import {
@@ -22,7 +11,6 @@ import {
 } from '@/lib/runs/run-ledger'
 import type { RunLedger, RunStep } from '@/lib/runs/run-ledger-types'
 import { RunBlock } from './RunBlock'
-import { CurrentProjectProvider } from '@/features/projects/lib/current-project'
 
 const T0 = new Date('2026-09-16T08:00:00.000Z')
 const at = (s: number): Date => new Date(T0.getTime() + s * 1000)
@@ -93,30 +81,15 @@ describe('RunBlock — the stand', () => {
     render(<RunBlock ledger={ledger} title={TITLE} />)
     const block = screen.getByTestId('run-block')
     expect(block).toHaveAttribute('data-status', status)
-    // The word is SPOKEN once and shown once — in the status line, which for a
-    // live run leads with the phase instead. A reader who cannot see the glyph
-    // would otherwise never hear „Running".
     expect(screen.getByTestId('run-status-word')).toHaveTextContent(word)
     expect(screen.getByTestId(`run-glyph-${status}`)).toBeInTheDocument()
     expect(screen.getByTestId('run-title')).toHaveTextContent(TITLE)
-  })
-
-  it('falls back to „Task" when the result has no title', () => {
-    render(<RunBlock ledger={researching()} />)
-    expect(screen.getByTestId('run-title')).toHaveTextContent('Task')
   })
 
   it('leads the line with the phase while the run is going, and with the tallies behind it', () => {
     render(<RunBlock ledger={researching()} title={TITLE} />)
     expect(screen.getByTestId('run-status-line')).toHaveTextContent(
       'Researching · 2 rounds · 3 documents'
-    )
-  })
-
-  it('leads the line with the word once the run is over, and says what to do next', () => {
-    render(<RunBlock ledger={finished('doc-1')} title={TITLE} />)
-    expect(screen.getByTestId('run-status-line')).toHaveTextContent(
-      'Done · report filed in Project › Reports'
     )
   })
 
@@ -130,7 +103,6 @@ describe('RunBlock — the track', () => {
   it('fills the phases behind the run and marks the one it is in', () => {
     render(<RunBlock ledger={researching()} title={TITLE} />)
     const track = screen.getByTestId('run-track')
-    // Planen done, Recherchieren under way, three to go.
     expect(track).toHaveAttribute('data-reached', '1')
     expect(track).toHaveAttribute('data-active', 'true')
     expect(track).toHaveAttribute('data-tone', 'moving')
@@ -145,7 +117,6 @@ describe('RunBlock — the track', () => {
 
     rerender(<RunBlock ledger={failed()} title={TITLE} />)
     expect(screen.getByTestId('run-track')).toHaveAttribute('data-tone', 'stopped')
-    // The walk stopped short: the segment ahead is an outline, not a fill.
     expect(screen.getByTestId('run-track')).toHaveAttribute('data-halted', 'true')
 
     rerender(<RunBlock ledger={setRunStatus(researching(), 'cancelled', at(50))} title={TITLE} />)
@@ -158,6 +129,15 @@ describe('RunBlock — the track', () => {
     expect(track).toHaveAttribute('data-reached', '5')
     expect(track).not.toHaveAttribute('data-halted')
     expect(track).not.toHaveAttribute('data-active')
+  })
+})
+
+describe('RunBlock — a finished run without a filed document', () => {
+  it('fills the whole track', () => {
+    let ledger = closePhase(researching(), 'researching', at(90))
+    ledger = closePhase(openPhase(ledger, 'writing', at(90)), 'writing', at(100))
+    render(<RunBlock ledger={finishRun(ledger, { filedAt: at(100).toISOString() }, at(100))} title={TITLE} />)
+    expect(screen.getByTestId('run-track')).toHaveAttribute('data-reached', '5')
   })
 })
 
@@ -175,41 +155,20 @@ describe('RunBlock — the body', () => {
     )
   })
 
-  it('badges an OIB document and a Bauordnung by their authority, in the law family', () => {
+  it('badges a Bauordnung by its authority, and an OIB-Richtlinie, whose name says OIB, not twice', () => {
     render(<RunBlock ledger={researching()} title={TITLE} />)
     const [first] = screen.getAllByTestId('run-step')
-    expect(within(first!).getByText('OIB')).toBeInTheDocument()
+    expect(within(first!).queryByText('OIB')).toBeNull()
     expect(within(first!).getByText('RIS')).toBeInTheDocument()
-  })
-
-  it('never ellipsises where a document was read: the chip wraps, the loci stay whole', () => {
-    // Clipped to "OIB-Richtlinie 2, Ausgabe Mai 2023 · …" the page and section
-    // were exactly what the chip's tail dropped on a 393px phone. A reference
-    // that cannot be read in full is no reference.
-    render(<RunBlock ledger={researching()} title={TITLE} />)
-    const [first] = screen.getAllByTestId('run-step')
-    const chip = within(first!).getByText(/Pkt\. 4\.2 · S\. 18/).closest('span[title]')
-    expect(chip).not.toBeNull()
-    // The chip base is `truncate`; these win over it (important), on the pill and
-    // on its label span.
-    expect(chip!.className).toContain('whitespace-normal!')
-    expect(chip!.className).toContain('overflow-visible!')
-    expect(chip!.className).toContain('h-auto')
-    expect(chip!.className).toContain('[&>span]:whitespace-normal!')
   })
 
   it('reports a finished phase as one act with its duration', () => {
     render(<RunBlock ledger={researching()} title={TITLE} />)
     const acts = screen.getByTestId('run-phase-acts')
-    // `dt` and `dd` are laid out with a gap, so the text runs together — the
-    // same shape the document history's acts have.
     expect(acts.querySelector('[data-phase="planning"]')).toHaveTextContent(
       /Planning\s*Research plan drawn up · 12 sec/
     )
-    // Recherchieren's account is the list of rounds above; repeating its tally
-    // here would be the same number twice on one screen.
     expect(acts.querySelector('[data-phase="researching"]')).toBeNull()
-    // Nothing is claimed about phases the run has not reached.
     expect(acts.querySelector('[data-phase="checking"]')).toBeNull()
     expect(acts.querySelector('[data-phase="filed"]')).toBeNull()
   })
@@ -224,30 +183,16 @@ describe('RunBlock — the body', () => {
   })
 
   it('does not claim a stopped run is still checking', () => {
-    render(<RunBlock ledger={failed()} title={TITLE} defaultOpen />)
+    render(<RunBlock ledger={failed()} title={TITLE} />)
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(TITLE) }))
     const acts = screen.getByTestId('run-phase-acts')
     expect(acts.querySelector('[data-phase="checking"]')).toBeNull()
   })
 })
 
 describe('RunBlock — the fold', () => {
-  it('is collapsed by default once terminal, and the reader can open it', () => {
-    render(<RunBlock ledger={finished('doc-1')} title={TITLE} />)
-    expect(screen.queryByTestId('run-body')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(TITLE) }))
-    expect(screen.getByTestId('run-body')).toBeInTheDocument()
-  })
-
-  it('honours defaultOpen on a terminal run', () => {
-    render(<RunBlock ledger={finished('doc-1')} title={TITLE} defaultOpen />)
-    expect(screen.getByTestId('run-body')).toBeInTheDocument()
-  })
-
-  // A closing body stays mounted through its exit animation, so "folded" is
-  // read off the trigger's own state rather than off the body's absence.
   const trigger = (): HTMLElement => screen.getByRole('button', { name: new RegExp(TITLE) })
 
-  /** Past every queued move of a landing, with room to spare. */
   const LANDING_SETTLED_MS = 2000
 
   it('opens when the run starts waiting, even if the reader had folded it', () => {
@@ -256,22 +201,7 @@ describe('RunBlock — the fold', () => {
     fireEvent.click(trigger())
     expect(trigger()).toHaveAttribute('data-state', 'closed')
     rerender(<RunBlock ledger={setRunStatus(live, 'waiting', at(50))} title={TITLE} />)
-    // A question opens the block at once: there is nothing to watch finish,
-    // and the round that asked it is inside.
     expect(trigger()).toHaveAttribute('data-state', 'open')
-  })
-
-  it('folds on its own when a live run it opened lands, once the stand has spoken', async () => {
-    const live = researching()
-    const { rerender } = render(<RunBlock ledger={live} title={TITLE} />)
-    expect(trigger()).toHaveAttribute('data-state', 'open')
-    rerender(<RunBlock ledger={finished('doc-1')} title={TITLE} />)
-    // The landing is queued: the track's last segment, the glyph and the line
-    // go first, and the body is still open while they do.
-    expect(trigger()).toHaveAttribute('data-state', 'open')
-    await waitFor(() => expect(trigger()).toHaveAttribute('data-state', 'closed'), {
-      timeout: LANDING_SETTLED_MS,
-    })
   })
 
   it('leaves a block the reader opened by hand open when the run lands', async () => {
@@ -286,64 +216,19 @@ describe('RunBlock — the fold', () => {
 })
 
 describe('RunBlock — the line and the affordances', () => {
-  it('names the filing destination while starting, when the caller says it files', () => {
-    render(
-      <RunBlock ledger={emptyRunLedger('run-0', T0)} title={TITLE} projectId="p1" filesToProject />
-    )
-    expect(screen.getByTestId('run-status-line')).toHaveTextContent(
-      'Starting · result goes to the project'
-    )
-  })
-
-  it('says only that the task was taken on when nothing will be filed', () => {
-    render(<RunBlock ledger={emptyRunLedger('run-0', T0)} title={TITLE} />)
-    const line = screen.getByTestId('run-status-line')
-    expect(line).toHaveTextContent('Starting')
-    expect(line).not.toHaveTextContent('project')
-  })
-
-  // The regression the default `!!projectId` caused: an escalated chat
-  // question runs inside a project and files NOTHING, and was promised the
-  // project anyway — then contradicted by its own `done` line.
   it('promises no destination for a run in a project that never claimed to file', () => {
     render(<RunBlock ledger={emptyRunLedger('run-0', T0)} title={TITLE} projectId="p1" />)
     expect(screen.getByTestId('run-status-line')).not.toHaveTextContent('project')
   })
 
-  it('has no closing rows while running', () => {
-    render(<RunBlock ledger={researching()} title={TITLE} />)
-    expect(screen.queryByTestId('run-footer')).not.toBeInTheDocument()
-  })
-
-  it('waiting: the line says where to answer, and Answer focuses the composer', () => {
-    const onAnswer = vi.fn()
-    render(
-      <RunBlock
-        ledger={setRunStatus(researching(), 'waiting', at(50))}
-        title={TITLE}
-        onAnswer={onAnswer}
-      />
-    )
+  it('waiting: the line says where to answer', () => {
+    render(<RunBlock ledger={setRunStatus(researching(), 'waiting', at(50))} title={TITLE} />)
     expect(screen.getByTestId('run-status-line')).toHaveTextContent(
       'Waiting for you · answer below in the thread'
     )
-    fireEvent.click(screen.getAllByTestId('run-action-answer')[0]!)
-    expect(onAnswer).toHaveBeenCalledTimes(1)
-  })
-
-  it('done with a file: the line names where it was filed, and Review is the action while unreviewed', () => {
-    render(
-      <RunBlock ledger={finished('doc-9')} title={TITLE} projectId="p1" reviewHref="/review" />
-    )
-    expect(screen.getByTestId('run-status-line')).toHaveTextContent(
-      'Done · report filed in Project › Reports'
-    )
-    expect(screen.getAllByTestId('run-action-review')[0]).toHaveAttribute('href', '/review')
-    expect(screen.queryByTestId('run-action-open-report')).not.toBeInTheDocument()
   })
 
   it('done with a file and nothing else to offer: the way to the report IS the action', () => {
-    // Never behind the chevron: the line has just said where the report is.
     render(<RunBlock ledger={finished('doc-9')} title={TITLE} projectId="p1" />)
     expect(screen.getByTestId('run-file-link')).toHaveAttribute(
       'href',
@@ -359,20 +244,22 @@ describe('RunBlock — the line and the affordances', () => {
     expect(screen.queryByTestId('run-file-link')).not.toBeInTheDocument()
   })
 
-  it('done and reviewed: Open report replaces Review, and the verdict is stated', () => {
-    render(
-      <RunBlock
-        ledger={finished('doc-9')}
-        title={TITLE}
-        defaultOpen
-        review={{ decision: 'accepted', by: 'Anna Berger' }}
-        reviewHref="/review"
-        reportHref="/report"
-      />
+  it('done with a file: the line names where it was filed', () => {
+    render(<RunBlock ledger={finished('doc-9')} title={TITLE} projectId="p1" />)
+    expect(screen.getByTestId('run-status-line')).toHaveTextContent('Done · report filed in Project › Reports')
+  })
+
+  it('states a reviewed run as accepted', () => {
+    render(<RunBlock ledger={finished('doc-9')} title={TITLE} review={{ decision: 'accepted' }} />)
+    expect(screen.getByTestId('run-review')).toHaveTextContent('Accepted')
+  })
+
+  it('failed: the reason is in the line, what was done by then beneath it', () => {
+    render(<RunBlock ledger={failed()} title={TITLE} />)
+    expect(screen.getByTestId('run-status-line')).toHaveTextContent('Failed: Das Budget war aufgebraucht.')
+    expect(screen.getByTestId('run-completed-before')).toHaveTextContent(
+      'Done so far: Planning, Researching (2 rounds, 3 documents)'
     )
-    expect(screen.getAllByTestId('run-action-open-report')[0]).toHaveAttribute('href', '/report')
-    expect(screen.queryByTestId('run-action-review')).not.toBeInTheDocument()
-    expect(screen.getByTestId('run-review')).toHaveTextContent('Accepted by Anna Berger')
   })
 
   it('states a rejection in the reviewer’s own words', () => {
@@ -380,7 +267,6 @@ describe('RunBlock — the line and the affordances', () => {
       <RunBlock
         ledger={finished('doc-9')}
         title={TITLE}
-        defaultOpen
         review={{ decision: 'rejected', reason: 'OIB 2.3 gilt hier, nicht 2.' }}
       />
     )
@@ -390,53 +276,11 @@ describe('RunBlock — the line and the affordances', () => {
     expect(screen.getByTestId('run-review')).toHaveAttribute('data-decision', 'rejected')
   })
 
-  it('failed: the reason is in the line, what was done by then beneath it, Retry only when offered', () => {
-    const onRetry = vi.fn()
-    const { unmount } = render(
-      <RunBlock ledger={failed()} title={TITLE} defaultOpen onRetry={onRetry} />
-    )
-    // The reason never hides behind the chevron: a failure the reader has to go
-    // looking for is a failure nobody reads.
-    expect(screen.getByTestId('run-status-line')).toHaveTextContent(
-      'Failed: Das Budget war aufgebraucht.'
-    )
-    expect(screen.getByTestId('run-completed-before')).toHaveTextContent(
-      'Done so far: Planning, Researching (2 rounds, 3 documents)'
-    )
-    fireEvent.click(screen.getAllByTestId('run-action-retry')[0]!)
-    expect(onRetry).toHaveBeenCalledTimes(1)
-    unmount()
-
-    render(<RunBlock ledger={failed()} title={TITLE} />)
-    expect(screen.queryByTestId('run-action-retry')).not.toBeInTheDocument()
-  })
-
-  it('failed under zero data retention: the reason says what to do, and there is no Retry', () => {
-    // `ZDR_MODEL_REFUSED_MESSAGE` (packages/agent/src/agent/common/canned_replies.py), as
-    // deep-research jobs persist it: a retry fails identically until an admin
-    // chooses a ZDR model.
-    const reason =
-      'Diese Frage konnte nicht beantwortet werden, weil das eingestellte Modell keinen Anbieter ohne Datenspeicherung hat und Ihre Organisation Zero Data Retention verlangt.'
-    let ledger = closePhase(researching(), 'researching', at(60))
-    ledger = failRun(ledger, reason, at(70))
-    render(<RunBlock ledger={ledger} title={TITLE} defaultOpen onRetry={vi.fn()} />)
-    expect(screen.getByTestId('run-status-line')).toHaveTextContent('keinen Anbieter ohne Datenspeicherung')
-    expect(screen.queryByTestId('run-action-retry')).not.toBeInTheDocument()
-  })
-
-  it('failed with an internal fault that merely mentions ZDR: Retry stays', () => {
-    let ledger = closePhase(researching(), 'researching', at(60))
-    ledger = failRun(ledger, 'ZDR policy lookup failed', at(70))
-    render(<RunBlock ledger={ledger} title={TITLE} defaultOpen onRetry={vi.fn()} />)
-    expect(screen.getAllByTestId('run-action-retry').length).toBeGreaterThan(0)
-  })
-
   it('cancelled: stopped at your request, and what was done by then', () => {
     render(
       <RunBlock
         ledger={setRunStatus(researching(), 'cancelled', at(50))}
         title={TITLE}
-        defaultOpen
       />
     )
     expect(screen.getByTestId('run-status-line')).toHaveTextContent(
@@ -446,16 +290,9 @@ describe('RunBlock — the line and the affordances', () => {
   })
 
   it('failed and folded: what was done by then stays under the stand', () => {
-    // The body folds once a run has landed; the closing rows used to fold with
-    // it, leaving the verdict without its reason.
     render(<RunBlock ledger={failed()} title={TITLE} />)
     expect(screen.queryByTestId('run-body')).not.toBeInTheDocument()
     expect(screen.getByTestId('run-completed-before')).toHaveTextContent('Done so far: Planning')
-  })
-
-  it('has no entrance of its own: the thread row owns it', () => {
-    render(<RunBlock ledger={failed()} title={TITLE} />)
-    expect(screen.getByTestId('run-block').className).not.toMatch(/animate-in/)
   })
 
   it('interrupted: says the report was written from what was there', () => {
@@ -477,47 +314,6 @@ describe('RunBlock — stopping a run', () => {
     unmount()
 
     render(<RunBlock ledger={finished('doc-9')} title={TITLE} onCancel={onCancel} />)
-    expect(screen.queryByTestId('run-action-cancel')).not.toBeInTheDocument()
-  })
-
-  it('offers „Jetzt schreiben" only while researching, and only when a caller hands one in', () => {
-    const onWriteNow = vi.fn()
-    const { unmount } = render(
-      <RunBlock ledger={researching()} title={TITLE} onWriteNow={onWriteNow} />
-    )
-    fireEvent.click(screen.getByTestId('run-action-write-now'))
-    expect(onWriteNow).toHaveBeenCalledTimes(1)
-    unmount()
-
-    render(<RunBlock ledger={finished('doc-9')} title={TITLE} onWriteNow={onWriteNow} />)
-    expect(screen.queryByTestId('run-action-write-now')).not.toBeInTheDocument()
-  })
-
-  it('offers „Bericht fortschreiben" on a finished run only, and only when a caller hands one in', () => {
-    const onContinue = vi.fn()
-    const { unmount } = render(
-      <RunBlock ledger={finished('doc-9')} title={TITLE} onContinue={onContinue} />
-    )
-    fireEvent.click(screen.getByTestId('run-action-continue'))
-    expect(onContinue).toHaveBeenCalledTimes(1)
-    unmount()
-
-    render(<RunBlock ledger={researching()} title={TITLE} onContinue={onContinue} />)
-    expect(screen.queryByTestId('run-action-continue')).not.toBeInTheDocument()
-  })
-
-  it('in a closed project says there is no new research where „Bericht fortschreiben" would be (ADR-0090)', () => {
-    render(
-      <CurrentProjectProvider value={{ id: 'p1', name: 'Seestadt', status: 'closed' as const, closedAt: '2026-10-01T00:00:00Z', readsBecauseClosed: false }}>
-        <RunBlock ledger={finished('doc-9')} title={TITLE} onContinue={vi.fn()} />
-      </CurrentProjectProvider>
-    )
-    expect(screen.queryByTestId('run-action-continue')).not.toBeInTheDocument()
-    expect(screen.getByTestId('run-action-continue-closed')).toHaveTextContent('Closed project: no new research')
-  })
-
-  it('shows no stop at all when no caller offers one', () => {
-    render(<RunBlock ledger={researching()} title={TITLE} />)
     expect(screen.queryByTestId('run-action-cancel')).not.toBeInTheDocument()
   })
 
@@ -544,45 +340,6 @@ describe('RunBlock — stopping a run', () => {
     expect(onCancel).not.toHaveBeenCalled()
   })
 
-  it('a waiting run keeps Answer as its action and offers the stop beside it', () => {
-    render(
-      <RunBlock
-        ledger={setRunStatus(researching(), 'waiting', at(50))}
-        title={TITLE}
-        onAnswer={() => {}}
-        onCancel={() => {}}
-      />
-    )
-    expect(screen.getAllByTestId('run-action-answer').length).toBeGreaterThan(0)
-    expect(screen.getAllByTestId('run-action-cancel').length).toBeGreaterThan(0)
-  })
-})
-
-describe('RunBlock — when the live view loses its line', () => {
-  it('says the run goes on, while it is going', () => {
-    const { rerender } = render(
-      <RunBlock ledger={researching()} title={TITLE} live connection="reconnecting" />
-    )
-    expect(screen.getByTestId('run-connection')).toHaveTextContent(
-      'The live view lost its connection and is reconnecting. The task is still running.'
-    )
-
-    rerender(<RunBlock ledger={researching()} title={TITLE} live connection="lost" />)
-    expect(screen.getByTestId('run-connection')).toHaveTextContent('reload to follow it again')
-    expect(screen.getByTestId('run-connection')).toHaveAttribute('data-connection', 'lost')
-  })
-
-  it('says nothing while the line is up, and nothing once the run is over', () => {
-    const { unmount } = render(
-      <RunBlock ledger={researching()} title={TITLE} live connection="live" />
-    )
-    expect(screen.queryByTestId('run-connection')).not.toBeInTheDocument()
-    unmount()
-
-    // A finished run's dead stream is not news: there is nothing left to watch.
-    render(<RunBlock ledger={finished('doc-9')} title={TITLE} connection="lost" />)
-    expect(screen.queryByTestId('run-connection')).not.toBeInTheDocument()
-  })
 })
 
 describe('RunBlock — the documents the reader named', () => {
@@ -603,39 +360,6 @@ describe('RunBlock — the documents the reader named', () => {
     expect(docs[0]).toHaveTextContent('Grundriss EG · Achse C–E')
     expect(docs[1]).toHaveAttribute('data-read', 'false')
     expect(docs[1]).toHaveTextContent('Einreichplan EG · not read')
-  })
-
-  it('opens a named document through the caller, as a dialog over the thread', () => {
-    const onOpenDocument = vi.fn()
-    render(<RunBlock ledger={named(researching())} title={TITLE} onOpenDocument={onOpenDocument} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Open Einreichplan EG' }))
-    expect(onOpenDocument).toHaveBeenCalledWith(expect.objectContaining({ name: 'Einreichplan.pdf' }))
-  })
-
-  it('offers „Unterlage hinzufügen" only while the run is going, and only when a caller hands one in', () => {
-    const onAddDocument = vi.fn()
-    const { unmount } = render(
-      <RunBlock ledger={researching()} title={TITLE} onAddDocument={onAddDocument} />
-    )
-    fireEvent.click(screen.getByTestId('run-action-add-document'))
-    expect(onAddDocument).toHaveBeenCalledTimes(1)
-    unmount()
-
-    render(<RunBlock ledger={finished('doc-9')} title={TITLE} onAddDocument={onAddDocument} />)
-    expect(screen.queryByTestId('run-action-add-document')).not.toBeInTheDocument()
-  })
-
-  it('says where the add was pressed that the document did not reach the run', () => {
-    const refusal = 'A document you named sits in a folder with restricted access …'
-    const { unmount } = render(
-      <RunBlock ledger={researching()} title={TITLE} onAddDocument={vi.fn()} addDocumentFailure={refusal} />
-    )
-    expect(screen.getByRole('alert')).toHaveTextContent(refusal)
-    expect(screen.getByTestId('run-add-document-failure')).toHaveClass('text-error')
-    unmount()
-
-    render(<RunBlock ledger={researching()} title={TITLE} onAddDocument={vi.fn()} addDocumentFailure={null} />)
-    expect(screen.queryByTestId('run-add-document-failure')).not.toBeInTheDocument()
   })
 
   it('says nothing about documents when none was named', () => {

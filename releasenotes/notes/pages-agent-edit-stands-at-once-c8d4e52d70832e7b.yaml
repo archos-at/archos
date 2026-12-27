@@ -1,0 +1,11 @@
+---
+# area: documents
+# date: 2026-12-23
+improvements:
+  - >
+    When the agent changes a page, the new text is simply there: no more
+    question whether to keep it. At the top right you see when it was changed,
+    can show what is different, or take it back, even days later.
+  - >
+    Search finds what the agent wrote on a page after about two minutes, as with
+    your own text. It still counts as written by the agent until somebody edits it.

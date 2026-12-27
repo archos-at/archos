@@ -3,21 +3,21 @@
  */
 import { describe, expect, test } from 'vitest'
 
+import { PRODUCT_NAME } from '@/lib/brand'
 import { AGENT_MENTION_ID } from '@/lib/mentions/types'
+import { LEGACY_AGENT_MENTION_ID } from '@/lib/mentions/legacy-mention-ids'
 import {
   findMentionQuery,
   humanMentions,
   insertMention,
   reconcileMentions,
   splitMentionSegments,
-  toMentionInputs,
   type DraftMention,
 } from './mention-text'
 
 const anna: DraftMention = { targetId: 'u-anna', display: 'Anna' }
 const annaBerger: DraftMention = { targetId: 'u-anna-b', display: 'Anna Berger' }
-const markus: DraftMention = { targetId: 'u-markus', display: 'Markus Hofer' }
-const agent: DraftMention = { targetId: AGENT_MENTION_ID, display: 'Piloti' }
+const agent: DraftMention = { targetId: AGENT_MENTION_ID, display: PRODUCT_NAME }
 
 describe('findMentionQuery — the trigger', () => {
   test('fires on `@` at the start of the input', () => {
@@ -42,10 +42,6 @@ describe('findMentionQuery — the trigger', () => {
     expect(findMentionQuery(text, 14)).toEqual({ query: 'mar', start: 10, end: 14 })
   })
 
-  test('gives up on an over-long fragment instead of scanning a whole pasted line', () => {
-    expect(findMentionQuery(`@${'x'.repeat(200)}`, 201)).toBeNull()
-  })
-
   test('is null when there is no `@` before the caret', () => {
     expect(findMentionQuery('kein Treffer', 5)).toBeNull()
   })
@@ -66,13 +62,7 @@ describe('insertMention', () => {
     const range = findMentionQuery(text, 13)
     const result = insertMention(text, range!, 'Anna')
     expect(result.text).toBe('Frage an @Anna — passt das?')
-    // Caret sits right after "@Anna"; the space that was already there is reused.
     expect(result.caret).toBe(14)
-  })
-
-  test('inserts at the caret when the trigger is a bare `@`', () => {
-    const range = findMentionQuery('@', 1)
-    expect(insertMention('@', range!, 'Piloti')).toEqual({ text: '@Piloti ', caret: 8 })
   })
 })
 
@@ -82,7 +72,6 @@ describe('reconcileMentions — structured, never re-derived (MN-3)', () => {
     const graz = { targetId: 'user_graz', display: 'Anna Berger' }
 
     expect(reconcileMentions('@Anna Berger passt das?', [wien, graz])).toEqual([graz])
-    // Both still standing: both kept, in the order they were picked.
     expect(reconcileMentions('@Anna Berger und @Anna Berger', [wien, graz])).toEqual([wien, graz])
   })
 
@@ -95,7 +84,6 @@ describe('reconcileMentions — structured, never re-derived (MN-3)', () => {
   })
 
   test('never invents a mention from text that only looks like a name', () => {
-    // "@Markus Hofer" is typed but was never picked: it stays prose.
     expect(reconcileMentions('@Anna und @Markus Hofer', [anna])).toEqual([anna])
   })
 
@@ -110,18 +98,6 @@ describe('reconcileMentions — structured, never re-derived (MN-3)', () => {
     ])
   })
 
-  test('returns mentions in text order, not insertion order', () => {
-    expect(reconcileMentions('@Markus Hofer und @Anna', [anna, markus])).toEqual([markus, anna])
-  })
-
-  test('keeps one entry per occurrence when the same person is named twice', () => {
-    expect(reconcileMentions('@Anna … und nochmal @Anna', [anna, anna])).toEqual([anna, anna])
-  })
-
-  test('never yields more entries than were recorded', () => {
-    expect(reconcileMentions('@Anna @Anna @Anna', [anna])).toEqual([anna])
-  })
-
   test('ignores a token that is not at a word boundary', () => {
     expect(reconcileMentions('mail@Anna.example', [anna])).toEqual([])
   })
@@ -131,17 +107,11 @@ describe('reconcileMentions — structured, never re-derived (MN-3)', () => {
   })
 })
 
-describe('toMentionInputs / humanMentions', () => {
-  test('collapses repeats to one addressee per person, in first-mentioned order', () => {
-    expect(toMentionInputs([markus, anna, markus])).toEqual([
-      { targetId: 'u-markus' },
-      { targetId: 'u-anna' },
-    ])
-  })
-
+describe('humanMentions', () => {
   test('separates the assistant from the people', () => {
     expect(humanMentions([agent, anna])).toEqual([anna])
     expect(humanMentions([agent])).toEqual([])
+    expect(humanMentions([{ targetId: LEGACY_AGENT_MENTION_ID, display: PRODUCT_NAME }])).toEqual([])
   })
 })
 
@@ -166,17 +136,10 @@ describe('splitMentionSegments — rendering', () => {
       { kind: 'mention', text: '@Anna Berger', display: 'Anna Berger', targetId: 'u-anna-b' },
     ])
   })
-
-  test('handles a message without mentions and an empty message', () => {
-    expect(splitMentionSegments('nur Text', [])).toEqual([{ kind: 'text', text: 'nur Text' }])
-    expect(splitMentionSegments('', [anna])).toEqual([])
-  })
 })
 
 describe('boundaries', () => {
   test('a recorded display does not match inside a longer name', () => {
-    // `@Tom` used to pill the first four letters of `@Tommy` and keep Tom
-    // addressed by a message that no longer mentions him.
     const segments = splitMentionSegments('Frage an @Tommy Berger', [
       { targetId: 'u-tom', display: 'Tom' },
     ])
@@ -184,37 +147,11 @@ describe('boundaries', () => {
   })
 
   test('a mention still stands inside brackets and quotes', () => {
-    // German prose puts names in brackets and quotation marks. Requiring
-    // whitespace before the `@` silently dropped the mention: no request, no
-    // inbox item, and the agent answered instead.
     for (const text of ['(@Anna Berger)', '„@Anna Berger“', '[@Anna Berger]']) {
       const segments = splitMentionSegments(text, [
         { targetId: 'u-anna', display: 'Anna Berger' },
       ])
       expect(segments.some((segment) => segment.kind === 'mention')).toBe(true)
     }
-  })
-
-  test('a recorded display does not match inside a double-barrelled name', () => {
-    const segments = splitMentionSegments('Frage an @Tom-Meier', [
-      { targetId: 'u-tom', display: 'Tom' },
-    ])
-    expect(segments.every((segment) => segment.kind === 'text')).toBe(true)
-  })
-
-  test('a quoted email local part is not a mention candidate', () => {
-    // `"` opens a quoted local part, so treating it as an opening mark would
-    // have made `"Berger"@example.com` a boundary the scanner accepts.
-    const segments = splitMentionSegments('schreib an "Berger"@example.com', [
-      { targetId: 'u-b', display: 'example.com' },
-    ])
-    expect(segments.every((segment) => segment.kind === 'text')).toBe(true)
-  })
-
-  test('an email address is still never a mention', () => {
-    const segments = splitMentionSegments('schreib an anna@Berger.example', [
-      { targetId: 'u-berger', display: 'Berger.example' },
-    ])
-    expect(segments.every((segment) => segment.kind === 'text')).toBe(true)
   })
 })

@@ -1,15 +1,3 @@
-/**
- * The canvas's questions to Piloti: which driver carries each, and how an ask
- * moves from the box being drawn to the answer.
- *
- * What is pinned: one thread per person per document, the server's (ADR-0106);
- * over the chat, a question is a turn of the chat's conversation through the
- * chat's sender and read back from the chat store (never a second driver on
- * it); elsewhere it goes to the canvas client; a thread reply's entry goes
- * once its turn ended, unless its thread target never reached the server; a
- * turn that ended is read by its outcome (a refusal is not an answer).
- */
-
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -18,14 +6,13 @@ import {
   type CanvasChatQuestion,
   type CanvasChatSteer,
 } from '@/features/chat/lib/canvas-bridge'
-import { initialTurnView, type TurnView } from '@/features/chat/lib/turn-fold'
+import { initialTurnView, type TurnView } from '@/lib/turns/turn-fold'
 import { useChatStore } from '@/features/chat/store'
 import type { CanvasQuestion, CanvasTurnClient, CanvasTurnClientOptions } from '../lib/canvas-turn-client'
-import { askRegionOf, statusOf, useCanvasAsk, type UseCanvasAskOptions } from './use-canvas-ask'
+import { statusOf, useCanvasAsk, type UseCanvasAskOptions } from './use-canvas-ask'
 
 const REGION = { page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.2 }
 
-/** A client that records its questions; the test plays its turns through `onTurn`. */
 function fakeClients() {
   type Steered = { text: string; region: unknown; onLeftover?: (text: string) => void }
   const made: Array<{
@@ -61,7 +48,6 @@ const finished = (turnId: string, text: string): TurnView => ({
   text,
 })
 
-/** The server's thread for this person and document: one id per document, as `POST …/thread` answers. */
 const resolveThread = vi.fn(async (documentId: string) => `s_thread_${documentId}`)
 
 const hook = (options: Partial<UseCanvasAskOptions> & Pick<UseCanvasAskOptions, 'createClient'>) =>
@@ -77,7 +63,6 @@ const hook = (options: Partial<UseCanvasAskOptions> & Pick<UseCanvasAskOptions, 
     })
   )
 
-/** Let the thread lookup and the ask behind it settle. */
 const flush = () => act(async () => {})
 
 beforeEach(() => {
@@ -88,7 +73,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('asking Piloti on the canvas', () => {
+describe('asking the agent on the canvas', () => {
   it('turns a composing card into a question, and follows its turn to the answer', async () => {
     const { made, createClient } = fakeClients()
     const { result } = hook({ createClient })
@@ -109,7 +94,7 @@ describe('asking Piloti on the canvas', () => {
     expect(result.current.asks[0]).toMatchObject({ id: asked, status: 'thinking', backend: 'canvas', intent: 'what' })
     expect(result.current.openId).toBe(asked)
     expect(made[0].asked[0]).toMatchObject({ turnId: asked, question: { text: 'Was ist das?', region: REGION } })
-    expect(made[0].options.title).toBe('Grundriss.pdf · Review')
+    expect(made[0].options.title).toBe('Grundriss.pdf')
 
     act(() => made[0].options.onTurn(finished(asked, 'Eine Brandschutztür.')))
     expect(result.current.asks[0]).toMatchObject({ status: 'answered', view: { text: 'Eine Brandschutztür.' } })
@@ -128,9 +113,8 @@ describe('asking Piloti on the canvas', () => {
     await flush()
     expect(second.made[0].options.conversationId).toBe('s_thread_doc_1')
     expect(second.made[0].options.conversationId).toBe(first.made[0].options.conversationId)
-    // The server created it: the client creates nothing before its socket opens.
     expect(second.made[0].options.conversationExists).toBe(true)
-    expect(resolveThread).toHaveBeenCalledWith('doc_1', 'Grundriss.pdf · Review')
+    expect(resolveThread).toHaveBeenCalledWith('doc_1', 'Grundriss.pdf')
 
     const other = fakeClients()
     const c = hook({ createClient: other.createClient, documentId: 'doc_2' })
@@ -139,21 +123,27 @@ describe('asking Piloti on the canvas', () => {
     expect(other.made[0].options.conversationId).toBe('s_thread_doc_2')
   })
 
-  it('asks an @Piloti reply under the turn id the server would give it', async () => {
+  it('starts nothing for a viewer that closed while the thread was still being looked up', async () => {
     const { made, createClient } = fakeClients()
-    const { result } = hook({ createClient })
-    act(() => {
-      result.current.ask({
-        text: '@Piloti stimmt das?',
-        region: REGION,
-        annotationId: 'ann_3',
-        replyInThread: true,
-        turnId: 'turn-of-the-reply',
-      })
-    })
+    let found = (_id: string) => {}
+    const slowThread = () => new Promise<string>((resolve) => void (found = resolve))
+    const { result, unmount } = hook({ createClient, resolveThread: slowThread })
+    act(() => void result.current.ask({ text: 'Was ist das?', region: REGION }))
+    unmount()
+
+    await act(async () => found('s_thread_doc_1'))
+
+    expect(made).toEqual([])
+  })
+
+  it('names the thread after the name the person gave the document, and still asks about its file', async () => {
+    const { made, createClient } = fakeClients()
+    const { result } = hook({ createClient, shownName: 'Grundriss Erdgeschoss' })
+    act(() => void result.current.ask({ text: 'Was ist das?', region: REGION }))
     await flush()
-    expect(made[0].asked[0].turnId).toBe('turn-of-the-reply')
-    expect(result.current.asks[0].turnId).toBe('turn-of-the-reply')
+    expect(resolveThread).toHaveBeenCalledWith('doc_1', 'Grundriss Erdgeschoss')
+    expect(made[0].options.title).toBe('Grundriss Erdgeschoss')
+    expect(made[0].asked[0]).toMatchObject({ question: { fileName: 'Grundriss.pdf' } })
   })
 
   it('names the Anmerkung a box belongs to, and drops a thread reply once its turn ended', async () => {
@@ -161,11 +151,10 @@ describe('asking Piloti on the canvas', () => {
     const { result } = hook({ createClient })
     let id = ''
     act(() => {
-      id = result.current.ask({ text: '@Piloti stimmt das?', region: REGION, annotationId: 'ann_3', replyInThread: true, baseline: 0 })
+      id = result.current.ask({ text: '@Agent stimmt das?', region: REGION, annotationId: 'ann_3', replyInThread: true, baseline: 0 })
     })
     await flush()
     expect(made[0].asked[0].question).toMatchObject({ region: { ...REGION, annotation_id: 'ann_3' }, replyInThread: true })
-    // No card for a thread reply: the thread shows it.
     expect(result.current.openId).toBeNull()
 
     act(() => made[0].options.onTurn(finished(id, 'Ja.')))
@@ -217,23 +206,9 @@ describe('asking Piloti on the canvas', () => {
     expect(made).toHaveLength(1)
     expect(result.current.asks[0].backend).toBe('canvas')
   })
-
-  it('offers nothing without a project to ask in', () => {
-    const { createClient } = fakeClients()
-    const { result } = hook({ createClient, projectId: null })
-    expect(result.current.available).toBe(false)
-  })
 })
 
-describe('askRegionOf', () => {
-  it('keeps a region, and makes a point a small box around it on its page', () => {
-    expect(askRegionOf({ page: 3, x: 0.1, y: 0.2, w: 0.3, h: 0.4 })).toEqual({ page: 3, x: 0.1, y: 0.2, w: 0.3, h: 0.4 })
-    expect(askRegionOf({ page: 1, x: 0.5, y: 0.5, w: null, h: null })).toEqual({ page: 1, x: 0.46, y: 0.46, w: 0.08, h: 0.08 })
-    expect(askRegionOf({ page: 1, x: 0.99, y: 0.01 })).toEqual({ page: 1, x: 0.92, y: 0, w: 0.08, h: 0.08 })
-  })
-})
-
-describe('while Piloti works', () => {
+describe('while the agent works', () => {
   const BOX = { page: 2, x: 0.4, y: 0.2, w: 0.2, h: 0.2 }
 
   it('makes a box asked about meanwhile a note for the running turn, not a second question', async () => {
@@ -298,16 +273,10 @@ describe('while Piloti works', () => {
 
 describe('how a turn that ended stands (statusOf)', () => {
   const ended = (patch: Partial<TurnView>): TurnView => ({ ...initialTurnView('t', 'conv'), phase: 'finished', ...patch })
-  const result = (patch: Record<string, unknown>) => ({ message_id: 'm', text: 'x', ...patch }) as TurnView['result']
 
-  it('reads the outcome, not the phase: a refusal and a full queue are not answers to keep', () => {
+  it('reads the outcome, not the phase: a refusal is not an answer to keep', () => {
     expect(statusOf(ended({ outcome: 'answered' }))).toBe('answered')
     expect(statusOf(ended({ outcome: 'refused' }))).toBe('declined')
-    expect(statusOf(ended({ outcome: 'answered', result: result({ job_admission_rejected: true }) }))).toBe('declined')
-    expect(statusOf(ended({ outcome: 'handed_off' }))).toBe('handedOff')
-    expect(statusOf(ended({ outcome: 'answered', result: result({ run: { run_id: 'r', run_message_id: 'rm' } }) }))).toBe(
-      'handedOff'
-    )
     expect(statusOf(ended({ outcome: 'cancelled' }))).toBe('stopped')
     expect(statusOf({ ...initialTurnView('t', 'conv') })).toBe('thinking')
     expect(statusOf(ended({ phase: 'failed' }))).toBe('failed')
@@ -320,14 +289,13 @@ describe('a question that went without part of itself', () => {
     const { result } = hook({ createClient })
     let id = ''
     act(() => {
-      id = result.current.ask({ text: '@Piloti stimmt das?', region: REGION, annotationId: 'ann_3', replyInThread: true, baseline: 0 })
+      id = result.current.ask({ text: '@Agent stimmt das?', region: REGION, annotationId: 'ann_3', replyInThread: true, baseline: 0 })
     })
     await flush()
     act(() => made[0].options.onDegraded?.(id, ['region', 'thread']))
     expect(result.current.asks[0].degraded).toEqual(['region', 'thread'])
 
     act(() => made[0].options.onTurn(finished(id, 'Ja.')))
-    // Its answer is only here: the thread offers it, rather than it vanishing.
     expect(result.current.asks).toEqual([expect.objectContaining({ id, status: 'answered' })])
   })
 })

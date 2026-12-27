@@ -1,12 +1,9 @@
 /**
  * @vitest-environment node
  */
-/**
- * The Beteiligte's typed client: the paths and verbs it sends, the answers it
- * parses, and how it reads a refusal.
- */
 import { describe, expect, test, vi } from 'vitest'
-import { createParticipantsClient, ParticipantsRequestError } from './participants-client'
+import { RequestError } from '@/lib/api/json-client'
+import { createParticipantsClient } from './participants-client'
 
 const reply = (body: unknown, status = 200): Response => Response.json(body, { status })
 
@@ -30,7 +27,7 @@ describe('createParticipantsClient', () => {
 
   test('another failure is an error', async () => {
     const client = createParticipantsClient(async () => reply({ error: 'boom' }, 500))
-    await expect(client.roster('p1')).rejects.toBeInstanceOf(ParticipantsRequestError)
+    await expect(client.roster('p1')).rejects.toBeInstanceOf(RequestError)
   })
 
   test('names the last admin as the reason a role change was refused', async () => {
@@ -51,10 +48,5 @@ describe('createParticipantsClient', () => {
       ['DELETE', '/api/projects/p1/people/person-1'],
     ])
     expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual(person)
-  })
-
-  test('parses the Steckbrief rather than casting it', async () => {
-    const client = createParticipantsClient(async () => reply({ people: 'nobody' }))
-    await expect(client.peopleRecord('p1')).rejects.toThrow()
   })
 })

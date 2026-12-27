@@ -1,22 +1,18 @@
-/**
- * Skills toolbox API — merged builtin+org list and org skill authoring. Thin
- * adapters (ADR-0017); logic in `@/lib/skills/service`.
- */
-
-import { apiRoute, parseJsonBody } from '@/lib/api/handler'
+import { apiRoute, parseJsonBody, parseQuery } from '@/lib/api/handler'
 import { requireSkillsEnabled } from '@/lib/authz/feature-flags'
 import { createSkill, listSkills } from '@/lib/skills/service'
-import { createSkillSchema } from '@/lib/skills/types'
+import { createSkillSchema, skillReachQuerySchema } from '@/lib/skills/types'
 
 export const GET = apiRoute(
-  async ({ session }) => {
+  async ({ session, request }) => {
     const gated = requireSkillsEnabled(session)
     if (gated) return gated
-    return listSkills(session)
+    return listSkills(session, parseQuery(request, skillReachQuerySchema))
   },
   {
     authz: {
-      enforcedBy: 'listSkills (org member)',
+      enforcedBy:
+        'listSkills (org member; with projectId, authorize project:view; personal skills are the caller’s own only)',
     },
   }
 )
@@ -31,7 +27,8 @@ export const POST = apiRoute(
   },
   {
     authz: {
-      enforcedBy: 'createSkill (org:skills:manage)',
+      enforcedBy:
+        'createSkill (by scope: organization org:skills:manage; project authorize project:skills:manage; user the caller themself)',
     },
   }
 )

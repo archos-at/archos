@@ -1,0 +1,14 @@
+---
+# area: building-law
+# date: 2026-12-19
+features:
+  - >
+    Reading a section or table of the 2023 OIB guidelines now says under it
+    what is new against the 2019 edition, such as a new column or footnote of
+    a table, with the call that shows the marked change list there. Search
+    excerpts of such passages get the same note in one short line.
+fixes:
+  - >
+    A question about what changed in the tables of an OIB guideline now
+    shows the changed tables first, and an answer that cites several change
+    lists explains their change marks once instead of under every list.

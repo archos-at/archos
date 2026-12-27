@@ -1,0 +1,7 @@
+---
+# area: administration
+# date: 2026-12-15
+improvements:
+  - >
+    The agent can now propose your office's look from a letterhead, template or past PDF already filed
+    in ARCHOS, so you no longer have to upload it again; it reads only files you may open yourself.

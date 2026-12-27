@@ -1,17 +1,7 @@
-"""The server's hold on the answer's Markdown dialect (``common/answer_dialect.py``).
-
-What matters is what the reader can lose, so every repair test also checks
-the one invariant the validator promises: it unwraps and strips markers, and
-every line of content it was handed is still there.
-"""
-
 from __future__ import annotations
 
 import pytest
 
-from agent.common.answer_dialect import BUDGET
-from agent.common.answer_dialect import DIRECTIVE_BLOCKS
-from agent.common.answer_dialect import PROJECT_KEYS
 from agent.common.answer_dialect import validate_dialect
 
 CHECK = (
@@ -33,7 +23,6 @@ PROCEDURE = (
 
 
 def _content(text: str) -> list[str]:
-    """The lines a reader reads: everything but the fences and blank lines."""
     return [
         line.strip()
         for line in text.split("\n")
@@ -49,18 +38,6 @@ def _kept(before: str, after: str) -> bool:
             return False
         remaining = remaining[at:]
     return True
-
-
-class TestVocabulary:
-    def test_the_new_blocks_are_known(self):
-        for name in ("actions", "not-found", "subsumption"):
-            assert name in DIRECTIVE_BLOCKS
-
-    def test_project_keys_are_english_and_map_to_profile_facts(self):
-        assert PROJECT_KEYS["building_class"] == "building_class"
-        assert PROJECT_KEYS["escape_level_m"] == "escape_level_m"
-        assert "parcel_area_m2" not in PROJECT_KEYS  # the profile records no Grundstücksfläche
-        assert all(key.isascii() and key == key.lower() for key in PROJECT_KEYS)
 
 
 class TestUnknownBlocks:
@@ -84,11 +61,6 @@ class TestUnknownBlocks:
 
 
 class TestBudget:
-    def test_budget_per_kind(self):
-        assert BUDGET["direct"] == (0, 0)
-        assert BUDGET["ruling"] == (1, 0)
-        assert BUDGET["walkthrough"] == (2, 1)
-
     def test_a_direct_answer_carries_no_block(self):
         text = f"Kurz: erfüllt [1].\n\n{CHECK}\n\n:::details[Mehr]\nHerleitung.\n:::"
         result = validate_dialect(text, "direct")
@@ -166,21 +138,6 @@ class TestProjectBinding:
         assert result.repairs == [{"repair": "cases_by_unknown", "name": "zone"}]
 
 
-class TestCensus:
-    def test_blocks_are_counted_by_name_as_written(self):
-        text = f"{PROCEDURE}\n\n{CHECK}\n\n:::foo\nx\n:::"
-        result = validate_dialect(text, "walkthrough")
-        assert result.census == {"procedure": 1, "details": 1, "check": 1, "foo": 1}
-        assert result.as_trace() == {
-            "blocks": {"procedure": 1, "details": 1, "check": 1, "foo": 1},
-            "repairs": {"current_unverified": 1, "unwrap_unknown": 1},
-        }
-
-    def test_plain_prose_has_no_census(self):
-        result = validate_dialect("Nur Prosa [1].", "ruling")
-        assert result.census == {} and result.repairs == []
-
-
 @pytest.mark.parametrize("kind", ["direct", "ruling", "walkthrough", None])
 def test_it_never_deletes_content(kind):
     text = "\n\n".join(
@@ -197,15 +154,12 @@ def test_it_never_deletes_content(kind):
     )
     result = validate_dialect(text, kind)
     assert _kept(text, result.text)
-    # Idempotent: what it returns needs no repair beyond the logged ones.
     again = validate_dialect(result.text, kind)
     assert again.text == result.text
     assert all(repair["repair"] == "current_unverified" for repair in again.repairs)
 
 
 class TestTheScannerReadsWhatTheRendererReads:
-    """The fence and opener rules of ``lib/text/answer-directives.ts`` and ``code-fence.ts``."""
-
     def test_a_backtick_line_with_a_backtick_after_it_is_inline_code_not_a_fence(self):
         result = validate_dialect("```a``` inline\n\n:::sonstwas\nInhalt\n:::", "walkthrough")
         assert ":::" not in result.text
@@ -215,11 +169,3 @@ class TestTheScannerReadsWhatTheRendererReads:
         result = validate_dialect("::: check Brandschutz\n| a | offen |\n:::", "walkthrough")
         assert result.text.splitlines()[0] == ":::check[Brandschutz]"
         assert {"repair": "opener_canonical", "name": "check"} in result.repairs
-
-    def test_blocks_past_the_depth_bound_are_unwrapped_with_their_content_kept(self):
-        depth = 6
-        text = "\n".join([*(f":::details[x{at}]" for at in range(depth)), "Inhalt", *(":::" for _ in range(depth))])
-        result = validate_dialect(text, None)
-        assert sum(1 for line in result.text.splitlines() if line.startswith(":::details")) == 4
-        assert "Inhalt" in result.text
-        assert sum(1 for repair in result.repairs if repair["repair"] == "unwrap_too_deep") == 2

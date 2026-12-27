@@ -1,43 +1,28 @@
-/**
- * Client-side authentication hook powered by WorkOS AuthKit v4.
- *
- * Provides a backward-compatible `AuthContext` interface for existing UI
- * features while delegating session handling to AuthKit.
- */
-
 'use client'
 
+import { announceSignOut } from '@/shared/session/sign-out'
 import { useCallback, useMemo } from 'react'
 import { useAuth as useAuthKit, useAccessToken } from '@workos-inc/authkit-nextjs/components'
 import { useAppConfig } from '@/shared/context'
 import { resetPosthog } from '@/lib/analytics/posthog'
 import { forgetThisDevice } from '@/lib/push/browser'
 import { pushClient } from '@/lib/push/client'
+import { useSessionAbsence } from './session-standing'
 import type { AuthContext } from './types'
 
-/**
- * Default user returned when authentication is disabled.
- */
+/** Who a page without sign-in belongs to; a chat of anyone else is not shown there. */
+export const NO_SIGN_IN_USER_ID = 'default-user'
+
 const DEFAULT_USER = {
-  id: 'default-user',
+  id: NO_SIGN_IN_USER_ID,
   name: 'Default User',
   email: null,
   image: null,
 }
 
-/**
- * Hook for accessing the current authentication state and actions.
- *
- * Automatically handles the disabled-auth case (REQUIRE_AUTH=false) by
- * returning a mock authenticated user without contacting WorkOS.
- *
- * @example
- * ```tsx
- * const { user, isAuthenticated, isLoading, accessToken, signIn, signOut } = useAuth()
- * ```
- */
 export const useAuth = (): AuthContext => {
   const { authRequired } = useAppConfig()
+  const absence = useSessionAbsence()
   const {
     user,
     organizationId: authKitOrganizationId,
@@ -59,11 +44,8 @@ export const useAuth = (): AuthContext => {
 
   const handleSignOut = useCallback(async (): Promise<void> => {
     if (!authRequired) return
+    announceSignOut()
     resetPosthog()
-    // A shared computer must not keep showing this person's inbox to the next
-    // one (Web Push, ADR-0112). The browser unsubscribes and closes what is on
-    // screen first; the server's row is removed while the session still lets
-    // the request through, bounded so signing out never waits on the network.
     await forgetThisDevice(pushClient, { serverWithinMs: 1500 })
     await authKitSignOut({ returnTo: '/' })
   }, [authRequired, authKitSignOut])
@@ -92,8 +74,8 @@ export const useAuth = (): AuthContext => {
     }
   }
 
-  const isLoading = sessionLoading || tokenLoading
   const isAuthenticated = !!user && !!accessToken
+  const isLoading = sessionLoading || tokenLoading || (!isAuthenticated && absence === null)
 
   return {
     isAuthenticated,
@@ -111,6 +93,7 @@ export const useAuth = (): AuthContext => {
     idToken: accessToken,
     organizationId: authKitOrganizationId,
     error: tokenError?.message,
+    absence,
     signIn: handleSignIn,
     signOut: handleSignOut,
     getAccessToken,

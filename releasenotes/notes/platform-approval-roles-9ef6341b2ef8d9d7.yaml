@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-11-10
 operators:
   - >
     Approving a country knowledge change request now needs the approval role you

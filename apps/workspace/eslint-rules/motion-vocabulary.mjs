@@ -26,7 +26,10 @@
  *                           `@keyframes`/`animation` shorthand rather than as a
  *                           transition timing function.
  *
- *   `transition-[width]`  — and height/margin/padding/top/left/right/bottom.
+ *   `transition-[width]`  — and height/margin/padding/top/left/right/bottom,
+ *                           and grid-template-columns: a `0fr → 1fr` column is
+ *                           a width that pushes every neighbour in its row (the
+ *                           temporary switch's „Temporär“, 2026-11).
  *   and friends             These are LAYOUT properties: the browser cannot
  *                           composite them, so every frame re-runs layout for
  *                           the whole subtree. On a sidebar or a list that is
@@ -54,8 +57,8 @@
  *                           `--motion-ambient` and `--ease-cycle`; for a live
  *                           mark that is `animate-caret-breathe` (globals.css).
  *
- *   `ease-in-out`,        — `ease-in-out` is a loop curve spelled outside the
- *   `ease-in`               vocabulary (`ease-cycle` is the loop curve), and
+ *   `ease-in-out`,        — `ease-in-out` is Tailwind's weak curve (`ease-move`
+ *   `ease-in`               moves on screen, `ease-cycle` loops), and
  *                           `ease-in` starts slow and stops hard, which is the
  *                           shape of nothing this app does: arrivals decelerate
  *                           (`ease-entrance`), departures use `ease-exit`.
@@ -113,7 +116,7 @@
  */
 
 /** Layout properties whose transition costs a re-layout per frame. */
-const LAYOUT_PROPERTIES = ['width', 'height', 'margin', 'padding', 'top', 'left', 'right', 'bottom']
+const LAYOUT_PROPERTIES = ['width', 'height', 'margin', 'padding', 'top', 'left', 'right', 'bottom', 'grid-template-columns']
 
 const LAYOUT_TRANSITION = new RegExp(
   `^transition-\\[[^\\]]*\\b(?:${LAYOUT_PROPERTIES.join('|')})\\b`
@@ -127,6 +130,12 @@ const LAYOUT_TRANSITION = new RegExp(
  * variant prefixes — never match.
  */
 const LITERAL_DURATION = /^duration-(?:\d+(?:\.\d+)?|\[[^\]]*\])$/
+
+const NAMED_DURATION = /^duration-[a-z]+$/
+
+const DURATION_STEPS = new Set(['snap', 'quick', 'base', 'deliberate', 'ambient', 'initial'].map((step) => `duration-${step}`))
+
+const CSS_TIME = /(?:^|\s)\d*\.?\d+m?s\b/
 
 /** An arbitrary-property animation timing: `[animation-delay:160ms]`. */
 const ARBITRARY_ANIMATION_TIMING = /^\[animation-(?:delay|duration):[^\]]*\]$/
@@ -187,6 +196,7 @@ function classify(token) {
   if (base === 'ease-linear') return 'easeLinear'
   if (LAYOUT_TRANSITION.test(base)) return 'layoutTransition'
   if (LITERAL_DURATION.test(base)) return 'literalDuration'
+  if (NAMED_DURATION.test(base) && !DURATION_STEPS.has(base)) return 'unknownDuration'
   if (ARBITRARY_ANIMATION_TIMING.test(base)) return 'arbitraryAnimationTiming'
   if (base === 'animate-pulse') return 'animatePulse'
   if (OFF_VOCABULARY_EASING.has(base)) return 'offVocabularyEasing'
@@ -329,13 +339,39 @@ function checkSpringOpacity(context, node) {
   if (spring) context.report({ node, messageId: 'springOpacity', data: { spring } })
 }
 
+const isNumber = (node) => node?.type === 'Literal' && typeof node.value === 'number' && node.value > 0
+
+const textOf = (node) => {
+  if (node?.type === 'Literal' && typeof node.value === 'string') return node.value
+  if (node?.type === 'TemplateLiteral') return node.quasis.map((quasi) => quasi.value.raw).join(' ')
+  return null
+}
+
+function checkScroll(context, node) {
+  if (keyName(node) === 'behavior' && textOf(node.value) === 'smooth') context.report({ node, messageId: 'unguardedScroll' })
+}
+
+function checkInlineTransition(context, node) {
+  const name = keyName(node)
+  if ((name === 'transition' || name === 'animation') && CSS_TIME.test(textOf(node.value) ?? '')) {
+    context.report({ node, messageId: 'inlineTiming', data: { property: name } })
+  }
+}
+
+function checkWebAnimation(context, node) {
+  if (node.callee.type !== 'MemberExpression' || node.callee.computed || node.callee.property.name !== 'animate') return
+  const timing = node.arguments[1]
+  const duration = timing?.type === 'ObjectExpression' ? propertyValue(timing, 'duration') : timing
+  if (isNumber(duration)) context.report({ node: duration, messageId: 'scriptTiming' })
+}
+
 /** @type {import('eslint').Rule.RuleModule} */
 export default {
   meta: {
     type: 'suggestion',
     docs: {
       description:
-        'Ban transition-all, ease-linear/ease-in/ease-in-out, animate-pulse, transitions and motion targets of layout properties, springs on opacity, and literal durations and delays, which are outside the GRID motion vocabulary',
+        'Ban transition-all, ease-linear/ease-in/ease-in-out, animate-pulse, transitions and motion targets of layout properties, springs on opacity, unguarded smooth scrolls, and durations and delays off the scale, which are outside the GRID motion vocabulary',
     },
     schema: [],
     messages: {
@@ -347,12 +383,20 @@ export default {
         '`{{utility}}` animates a LAYOUT property, so the browser re-runs layout for the subtree on every frame instead of compositing. Use transform/scale/translate for size and position, or a grid-template-rows 0fr→1fr transition for an accordion height.',
       literalDuration:
         '`{{utility}}` is a literal duration outside the motion scale. Use the token for the job: `duration-snap` (120ms — press, checkbox, dense-row hover), `duration-quick` (180ms — the default: colour, opacity, small transforms), `duration-base` (240ms — content entrance, popover, accordion), `duration-deliberate` (320ms — the ceiling: sheet, drawer, panel), or `duration-ambient` for indeterminate loops.',
+      unknownDuration:
+        '`{{utility}}` is not a step of the motion scale, so Tailwind compiles nothing for it and the element moves at the default speed. The steps are `duration-snap`, `duration-quick`, `duration-base`, `duration-deliberate` and, for loops, `duration-ambient`.',
+      unguardedScroll:
+        "`behavior: 'smooth'` scrolls smoothly for a reader who asked for reduced motion too. Use `scrollTravel()` from `@/components/motion/reduced-motion`.",
+      inlineTiming:
+        'An inline `{{property}}` with a time written out is off the motion scale and out of reach of `motion-reduce:`. Use the classes: `transition-opacity duration-quick ease-out`.',
+      scriptTiming:
+        'A Web Animation with its duration written out is off the motion scale. Hand it a kit token: `asWebAnimation(motionBase)`.',
       arbitraryAnimationTiming:
         '`{{utility}}` writes an animation timing by hand. A stagger that belongs to a primitive lives in its `@utility` and derives from `--motion-ambient` (see `animate-typing-dot`); a delayed entrance takes its timing from a motion token.',
       animatePulse:
         "`{{utility}}` is Tailwind's 2s pulse, a loop off the motion scale. Loops run on `--motion-ambient` and `--ease-cycle`: use `animate-caret-breathe` for a live mark, or the skeleton shimmer for loading.",
       offVocabularyEasing:
-        '`{{utility}}` is outside the easing vocabulary. Use `ease-out` for responses, `ease-entrance` for arrivals, `ease-exit` for dismissals, or `ease-cycle` for a loop.',
+        '`{{utility}}` is outside the easing vocabulary. Use `ease-out` for responses, `ease-entrance` for arrivals, `ease-exit` for dismissals, `ease-move` for something on screen that moves or resizes, or `ease-cycle` for a loop.',
       motionLayoutKey:
         '{{keys}} in a motion `initial`/`animate`/`exit` animates a LAYOUT property from JS, re-running layout every frame. Animate opacity/transform. A height arrival or fold at or below the reading point, through the shared arrival primitive, is the one sanctioned case: mark the element with `// eslint-disable-next-line grid/motion-vocabulary -- <why>` above its opening tag.',
       transformList:
@@ -367,6 +411,13 @@ export default {
       JSXOpeningElement(node) {
         checkMotionElement(context, node)
         checkSpringOpacity(context, node)
+      },
+      Property(node) {
+        checkScroll(context, node)
+        checkInlineTransition(context, node)
+      },
+      CallExpression(node) {
+        checkWebAnimation(context, node)
       },
       Literal(node) {
         if (typeof node.value !== 'string') return

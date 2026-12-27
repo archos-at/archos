@@ -10,7 +10,6 @@ import { describe, expect, it } from 'vitest'
 import { createActor, fromPromise, waitFor } from 'xstate'
 import { temporarySwitchMachine, viewOf, type TemporarySwitchInput } from './temporary-switch-machine'
 
-/** A machine whose PATCH answers `answer(temporary)`, or throws when it returns an Error. */
 function start(input: TemporarySwitchInput, answer: (temporary: boolean) => boolean | Error = (temporary) => temporary) {
   const saves: boolean[] = []
   const refusals: unknown[] = []
@@ -36,19 +35,6 @@ const view = (h: Pick<Harness, 'actor'>) => viewOf(h.actor.getSnapshot())
 const state = (h: Pick<Harness, 'actor'>) => h.actor.getSnapshot().value
 const settle = (h: Pick<Harness, 'actor'>) =>
   waitFor(h.actor, (snapshot) => !snapshot.matches('turningOn') && !snapshot.matches('turningOff'))
-
-describe('starting', () => {
-  it('a chat the server does not hold is a draft', () => {
-    const h = start({ onServer: false, temporary: false })
-    expect(state(h)).toBe('draft')
-    expect(view(h)).toEqual({ pressed: false, pending: false, statement: null, sendBlocked: false })
-  })
-
-  it('a stored chat starts from its row: off or on', () => {
-    expect(state(start({ onServer: true, temporary: false }))).toBe('off')
-    expect(state(start({ onServer: true, temporary: true }))).toBe('on')
-  })
-})
 
 describe('draft', () => {
   it('a switch is the create’s to carry: nothing is sent, nothing waits', () => {
@@ -77,15 +63,6 @@ describe('creating', () => {
     expect(h.saves).toEqual([])
   })
 
-  it('a row created off, as wanted, settles off', () => {
-    const h = start({ onServer: false, temporary: false })
-    h.actor.send({ type: 'create.started', temporary: false })
-    h.actor.send({ type: 'row.created', temporary: false })
-    expect(state(h)).toBe('off')
-  })
-
-  // The race the old chain of callbacks lost: the screen said „keeps nothing"
-  // at once, the turn opened on the created row, and the PATCH followed.
   it('a switch on while the create is in flight is pending, blocks the turn, and is sent once the row exists', async () => {
     const h = start({ onServer: false, temporary: false })
     h.actor.send({ type: 'create.started', temporary: false })

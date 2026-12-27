@@ -4,9 +4,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildFolderPath,
+  folderPathRefusal,
   normalizeFolderName,
   normalizeFolderPath,
-  pathSegments,
+  subtreeOf,
   validateFolderName,
 } from './folders'
 
@@ -26,6 +27,16 @@ describe('folder utilities', () => {
     expect(validateFolderName('CON')).toEqual({ ok: false, error: 'Folder name is reserved.' })
   })
 
+  it('says why a folder path is refused, by the same rule as one name', () => {
+    const deep = (levels: number) => Array.from({ length: levels }, (_, index) => `d${index}`).join('/')
+    expect(folderPathRefusal('')).toBeNull()
+    expect(folderPathRefusal(deep(12))).toBeNull()
+    expect(folderPathRefusal(deep(13))).toBe('too_deep')
+    expect(folderPathRefusal('Plans/AUX/Fire')).toBe('reserved_name')
+    expect(folderPathRefusal(`Plans/${'x'.repeat(120)}`)).toBeNull()
+    expect(folderPathRefusal(`Plans/${'x'.repeat(121)}`)).toBe('name_too_long')
+  })
+
   it('builds stable slash-separated paths from parent path and name', () => {
     expect(buildFolderPath(null, 'Plans')).toBe('Plans')
     expect(buildFolderPath('', 'Plans')).toBe('Plans')
@@ -38,8 +49,18 @@ describe('folder utilities', () => {
     expect(normalizeFolderPath('../Plans/./Fire')).toBe('Plans/Fire')
     expect(normalizeFolderPath('')).toBe('')
   })
+})
 
-  it('returns normalized path segments', () => {
-    expect(pathSegments('Plans/Fire Safety/Level 01')).toEqual(['Plans', 'Fire Safety', 'Level 01'])
+describe('subtreeOf', () => {
+  it('takes every folder below, at any depth, and nothing beside', () => {
+    const folders = [
+      { id: 'root', parentId: null },
+      { id: 'fire', parentId: 'root' },
+      { id: 'fire-old', parentId: 'fire' },
+      { id: 'sound', parentId: 'root' },
+      { id: 'letters', parentId: null },
+    ]
+    expect([...subtreeOf('fire', folders)].sort()).toEqual(['fire', 'fire-old'])
+    expect(subtreeOf('root', folders).has('letters')).toBe(false)
   })
 })

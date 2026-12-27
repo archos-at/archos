@@ -1,5 +1,3 @@
-"""The memory-shelves eval scoring and cases, offline; a run needs a model (``task be:eval:memory-shelves``)."""
-
 from __future__ import annotations
 
 from collections import Counter
@@ -7,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from scripts.memory_shelves_eval import scoring
+from evals.memory_shelves import scoring
 
 CASES = Path(__file__).parent / "fixtures" / "memory_shelves" / "cases.yaml"
 

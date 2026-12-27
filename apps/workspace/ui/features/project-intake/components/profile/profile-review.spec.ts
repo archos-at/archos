@@ -1,11 +1,17 @@
-/**
- * What step 5 shows of the review: which rows come up front, what folds by
- * topic, what „take all" sends, and the words a row and the class card use.
- */
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
+import austria from '@/lib/base-knowledge/rulesets/seeds/at-setup-fact-definitions.json'
+import { intakeProfileStep as en } from '@/i18n/dictionaries/en/intake-profile-step'
+import { intakeProfileStep as de } from '@/i18n/dictionaries/de/intake-profile-step'
 import { PROFILE_CONFIRMED, PROFILE_REVIEW } from '@/app/dev/_fixtures/project-setup-profile'
 import { DERIVATION_OPEN, DERIVATION_READY } from '@/app/dev/_fixtures/project-intake'
+import { translatorFor } from '@/i18n'
+import { intakeProfileStepCopy } from '@/i18n/namespaces/intake-profile-step'
+import { getByPath } from '@/i18n/translate'
+import { questionForKey } from '../../lib/display'
 import {
+  CLASS_INPUT_IDS,
+  classInputValue,
   documentName,
   findings,
   leadDerivation,
@@ -29,7 +35,7 @@ describe('profileReview', () => {
       'use_units@bldg1',
       'building_type@bldg1',
       'building_position@bldg1',
-      'oib_edition',
+      'filed_on@p1',
     ])
   })
 
@@ -48,7 +54,7 @@ describe('profileReview', () => {
 
   it('takes every open suggestion at once, never a confirmed or contested one', () => {
     expect(takeAllDecisions(PROFILE_REVIEW.groups)).toEqual([
-      { key: 'oib_edition', action: 'confirm' },
+      { key: 'filed_on@p1', action: 'confirm' },
       { key: 'building_type@bldg1', action: 'confirm' },
       { key: 'escape_level_m@bldg1', action: 'confirm' },
       { key: 'building_position@bldg1', action: 'confirm' },
@@ -77,5 +83,35 @@ describe('profileReview', () => {
       'storeys_above_ground',
       'use_units',
     ])
+  })
+})
+
+describe('CLASS_INPUT_IDS', () => {
+  it('names every fact the class rests on, so no label falls back to the German question', () => {
+    for (const { key } of austria.body.payload.facts) expect(CLASS_INPUT_IDS, key).toHaveProperty(key)
+  })
+
+  it('has an English and a German label for each', () => {
+    for (const id of Object.values(CLASS_INPUT_IDS)) {
+      expect(en.class.input, id).toHaveProperty(id)
+      expect(de.class.input, id).toHaveProperty(id)
+    }
+  })
+
+  it('has an English and a German word for every option a class input can hold', () => {
+    for (const [base, id] of Object.entries(CLASS_INPUT_IDS)) {
+      const question = questionForKey(`${base}@bldg1`, 'en')
+      expect(question, base).toBeDefined()
+      for (const { value } of question?.options ?? []) {
+        expect(typeof getByPath(en.class, `value.${id}.${value}`), `en ${id}.${value}`).toBe('string')
+        expect(typeof getByPath(de.class, `value.${id}.${value}`), `de ${id}.${value}`).toBe('string')
+      }
+    }
+  })
+
+  it('keeps the missing-value marker for an empty list of uses', () => {
+    const t = translatorFor(intakeProfileStepCopy, 'en')
+    expect(classInputValue(t, 'en', 'uses@bldg1', [])).toBe('—')
+    expect(classInputValue(t, 'en', 'uses@bldg1', ['residential'])).toBe('Residential')
   })
 })

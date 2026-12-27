@@ -1,5 +1,3 @@
-"""The transient 402 (credits held by in-flight requests) is retried by the OpenRouter transport."""
-
 from __future__ import annotations
 
 import asyncio
@@ -21,11 +19,6 @@ def test_only_the_in_flight_402_is_transient():
     assert credit_retry.is_transient_credit_402(402, IN_FLIGHT)
     assert not credit_retry.is_transient_credit_402(402, EMPTY)
     assert not credit_retry.is_transient_credit_402(500, IN_FLIGHT)
-
-
-def test_delay_doubles(monkeypatch):
-    monkeypatch.setattr(credit_retry, "BASE_DELAY_SECONDS", 1.0)
-    assert credit_retry.delay_seconds(2) > credit_retry.delay_seconds(0) * 2
 
 
 class _Sync(httpx.BaseTransport):

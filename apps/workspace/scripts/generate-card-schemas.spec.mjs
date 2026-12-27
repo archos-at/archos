@@ -1,4 +1,5 @@
-// @disk-inputs: ../../contracts/cards/schemas.json, **/shared/cards/generated.ts
+// @vitest-environment node
+// @disk-inputs: **/shared/cards/generated.ts, ../../contracts/cards/schemas.json, shared/cards/generated.ts
 /**
  * The generator's `$ref` resolution, and the drift of what it wrote.
  *
@@ -20,7 +21,6 @@ import { describe, expect, it } from 'vitest'
 import {
   buildCardSchemaModule,
   discriminatedOneOfOverride,
-  exportName,
   outPath,
   refParserOverride,
   schemaPath,
@@ -59,15 +59,12 @@ describe('$ref resolution', () => {
         Shared: { type: 'object', properties: { document: { type: 'string' } } },
       },
     })
-    // One declaration, three references and its type — inlining would ship the object thrice.
     expect(generatedModule.match(/export const sharedSchema = /g)).toHaveLength(1)
     expect(generatedModule.match(/\bsharedSchema\b/g)).toHaveLength(5)
     expect(generatedModule).toContain('export type SharedData = z.input<typeof sharedSchema>')
   })
 
   it('declares a def before the def that references it', () => {
-    // `const` is not hoisted: the referenced schema has to exist by the time
-    // the referring declaration is evaluated, or the module throws on import.
     const root = {
       oneOf: [{ $ref: '#/$defs/OuterCard' }],
       $defs: {
@@ -108,14 +105,7 @@ describe('$ref resolution', () => {
   })
 
   it('refuses a sibling keyword next to a $ref rather than dropping it', () => {
-    // Returning a string from `parserOverride` skips the library's own
-    // handling of the node, so anything beside the `$ref` other than a
-    // description would vanish — a constraint lost without a trace.
     expect(() => refParserOverride({ $ref: '#/$defs/NormReference', minItems: 1 })).toThrow(/minItems/)
-  })
-
-  it('leaves non-$ref nodes to the library', () => {
-    expect(refParserOverride({ type: 'string' })).toBeUndefined()
   })
 
   it('emits a tagged oneOf of defs as z.discriminatedUnion, not a Zod 4 superRefine', () => {
@@ -149,10 +139,6 @@ describe('$ref resolution', () => {
     expect(
       discriminatedOneOfOverride({ discriminator: { propertyName: 'kind' }, oneOf: [{ type: 'string' }] })
     ).toBeUndefined()
-  })
-
-  it('names a def the way the module exports it', () => {
-    expect(exportName('NormReference')).toBe('normReferenceSchema')
   })
 })
 

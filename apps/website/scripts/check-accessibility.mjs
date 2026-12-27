@@ -16,19 +16,25 @@
  *
  * It serves `dist/` with the production server (`runtime/server.mjs`) on a free
  * port, so the pages are checked with the headers they ship with. Needs a
- * Chromium for Playwright: `bunx playwright install chromium` (CI adds
- * `--with-deps`).
+ * Chromium (scripts/browser/chromium.mjs finds it).
  */
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
+import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
 import { chromium } from 'playwright'
+import { chromiumPath } from '../../../scripts/browser/chromium.mjs'
 import sharp from 'sharp'
 import { ROUTES, UNLISTED_ROUTES } from '../src/i18n/paths.ts'
+import { layoutFaults } from './page-layout.mjs'
+import { linesThroughStoryText } from './story-text.mjs'
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const WIDTHS = [1280, 390]
+const TABLET_WIDTHS = [768, 1024]
+const PHONE_HEIGHT_UNDER_BROWSER_BARS = 664
+const CONCURRENCY = Math.max(2, Math.min(8, availableParallelism() * 2))
 /** Text that sits on a photo: the duo cards on the home page, the note under the demo form. */
 const PHOTO_TEXT = '.ui-duo-title, .ui-duo-body, .ui-split-note'
 
@@ -53,15 +59,12 @@ async function photoText(page, label) {
   for (let i = 0; i < (await elements.count()); i += 1) {
     const element = elements.nth(i)
     await element.evaluate((node) => node.scrollIntoView({ block: 'center' }))
-    // The photos are lazy: wait until every image in view has loaded, so the layout has
-    // settled before the box is measured.
     await page.waitForFunction(() =>
       [...document.images].every((img) => {
         const rect = img.getBoundingClientRect()
         return rect.bottom < 0 || rect.top > innerHeight || (img.complete && img.naturalWidth > 0)
       }),
     )
-    // Loaded is not yet painted: decode what is in view and let two frames pass.
     await page.evaluate(async () => {
       const inView = [...document.images].filter((img) => {
         const rect = img.getBoundingClientRect()
@@ -121,6 +124,54 @@ async function audit(page, label) {
   )
 }
 
+async function checkView({ width, route, context }) {
+  const found = []
+  const page = await context.newPage()
+  await page.goto(base + route, { waitUntil: 'load' })
+  found.push(...(await audit(page, `${route} @${width}`)))
+  found.push(...(await photoText(page, `${route} @${width}`)))
+  found.push(...(await page.evaluate(layoutFaults, width)).map((fault) => `${route} @${width}: ${fault}`))
+  if (width >= 768) {
+    for (const tablet of TABLET_WIDTHS) {
+      await page.setViewportSize({ width: tablet, height: 900 })
+      found.push(...(await page.evaluate(layoutFaults, tablet)).map((fault) => `${route} @${tablet}: ${fault}`))
+    }
+    await page.setViewportSize({ width, height: 900 })
+  }
+
+  if (width < 768 && (await page.locator('.ui-mnav summary').count())) {
+    await page.locator('.ui-mnav summary').click()
+    found.push(...(await audit(page, `${route} @${width} menu open`)))
+  }
+  if (route === '/' || route === '/en/') {
+    if (width < 768) await page.setViewportSize({ width, height: PHONE_HEIGHT_UNDER_BROWSER_BARS })
+    found.push(...(await page.evaluate(linesThroughStoryText)).map((fault) => `${route} @${width}: ${fault}`))
+    await page.setViewportSize({ width, height: 900 })
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll('[data-consent-note], [data-consent-open]')) el.hidden = false
+    })
+    found.push(...(await audit(page, `${route} @${width} consent note`)))
+  }
+  const form = page.locator('[data-mail-form] form')
+  for (const trap of await page.locator('[data-mail-form] input[name="website"]').all()) {
+    const shown = await trap.evaluate((el) => {
+      const box = el.parentElement.getBoundingClientRect()
+      return getComputedStyle(el.parentElement).clipPath === 'none' && box.width > 1 ? `${box.width}x${box.height}` : ''
+    })
+    if (shown) found.push(`${route} @${width}: the trap field is visible (${shown})`)
+  }
+  if (width >= 768 && (await form.count())) {
+    await form.evaluate((el) => {
+      el.hidden = true
+      for (const sent of el.parentElement.querySelectorAll('.mail-form-sent')) sent.hidden = false
+    })
+    found.push(...(await audit(page, `${route} @${width} form sent`)))
+  }
+  await page.close()
+  return found
+}
+
 const port = await freePort()
 const base = `http://127.0.0.1:${port}`
 const server = spawn(process.execPath, [fileURLToPath(new URL('../runtime/server.mjs', import.meta.url))], {
@@ -132,49 +183,28 @@ const findings = []
 let pages = 0
 try {
   await waitFor(`${base}/healthz`)
-  // The prerendered pages' sitemap, and the blog's, which the server renders on request (ADR-0155).
   const sitemap = (await Promise.all(['sitemap-0.xml', 'sitemap-blog.xml'].map(async (f) => (await fetch(`${base}/${f}`)).text()))).join('')
   const routes = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname)
-  // Unlisted pages are off the sitemap but still answer at their address.
   for (const key of UNLISTED_ROUTES) routes.push(ROUTES[key].de, ROUTES[key].en)
-  // The error pages: an unknown address in both languages, and the server-error page (src/pages/500.astro).
   routes.push('/does-not-exist/', '/en/does-not-exist/', '/500/')
 
-  const browser = await chromium.launch()
-  for (const width of WIDTHS) {
-    const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' })
-    for (const route of routes) {
-      const page = await context.newPage()
-      await page.goto(base + route, { waitUntil: 'load' })
-      findings.push(...(await audit(page, `${route} @${width}`)))
-      findings.push(...(await photoText(page, `${route} @${width}`)))
-      pages += 1
-
-      // The open states: the mobile menu on a phone, the hand-off panel of a form.
-      if (width < 768 && (await page.locator('.ui-mnav summary').count())) {
-        await page.locator('.ui-mnav summary').click()
-        findings.push(...(await audit(page, `${route} @${width} menu open`)))
-      }
-      // The consent note and its footer link only appear with analytics on, which this
-      // server has off: show them by hand on the home pages.
-      if (route === '/' || route === '/en/') {
-        await page.evaluate(() => {
-          for (const el of document.querySelectorAll('[data-consent-note], [data-consent-open]')) el.hidden = false
-        })
-        findings.push(...(await audit(page, `${route} @${width} consent note`)))
-      }
-      const form = page.locator('[data-mail-form] form')
-      if (width >= 768 && (await form.count())) {
-        await form.evaluate((el) => {
-          el.hidden = true
-          el.parentElement.querySelector('.mail-form-sent').hidden = false
-        })
-        findings.push(...(await audit(page, `${route} @${width} form sent`)))
-      }
-      await page.close()
+  const browser = await chromium.launch({ executablePath: chromiumPath({ own: chromium.executablePath() }) })
+  const contexts = await Promise.all(
+    WIDTHS.map((width) => browser.newContext({ viewport: { width, height: 900 }, isMobile: width < 768, reducedMotion: 'reduce' })),
+  )
+  const views = WIDTHS.flatMap((width, w) => routes.map((route) => ({ width, route, context: contexts[w] })))
+  const results = new Array(views.length)
+  let next = 0
+  const worker = async () => {
+    while (next < views.length) {
+      const i = next++
+      results[i] = await checkView(views[i])
     }
-    await context.close()
   }
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, views.length) }, worker))
+  for (const found of results) findings.push(...found)
+  pages = views.length
+  await Promise.all(contexts.map((context) => context.close()))
   await browser.close()
 } finally {
   server.kill()

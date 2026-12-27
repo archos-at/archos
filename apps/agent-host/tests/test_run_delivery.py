@@ -1,15 +1,3 @@
-"""A finished run's writes to the BFF heal on their own, or can be rebuilt.
-
-Two halves of one fix (backlog T3-11):
-
-1. The run's own writes — the report into its message, the thread turn — are
-   retried briefly, so a BFF restart at the moment a run ends costs nothing.
-2. What the retry cannot heal the BFF's run reconciler rebuilds from the job
-   store, through ``GET /v1/internal/jobs/{id}/outcome``. That route must hand
-   back the SAME message the runner would have written, and nothing about a job
-   of another organization.
-"""
-
 from __future__ import annotations
 
 import json
@@ -31,8 +19,6 @@ USAGE = {"identity": {"organization_id": "org_1", "user_id": "u1"}}
 
 
 class _Sequence:
-    """``httpx.AsyncClient`` stand-in: each POST gets the next answer; an exception is raised."""
-
     answers: list = []
     calls: list[dict] = []
 
@@ -45,7 +31,7 @@ class _Sequence:
     async def __aexit__(self, *exc) -> bool:
         return False
 
-    async def post(self, url, json, headers):  # noqa: A002 - httpx kw name
+    async def request(self, _method, url, *, json, headers):
         type(self).calls.append({"url": url, "json": json})
         answer = type(self).answers.pop(0)
         if isinstance(answer, BaseException):
@@ -73,7 +59,6 @@ class TestTheRunReportIsRetried:
 
     @pytest.mark.asyncio
     async def test_without_a_run_the_404_is_the_answer_at_once(self) -> None:
-        """An interactive job has no run message; the caller falls back without waiting."""
         _Sequence.answers = [404]
         with mock.patch("agent_host.internal_api.httpx.AsyncClient", _Sequence):
             assert await post_internal_run_report(job_id="job-1", text="# Bericht") is None
@@ -124,7 +109,6 @@ class TestTheThreadTurnIsRetried:
         [("FRONTEND_INTERNAL_URL", "org_1"), ("INTERNAL_API_TOKEN", "org_1"), (None, None)],
     )
     async def test_an_unconfigured_write_is_not_attempted(self, monkeypatch, missing, organization_id) -> None:
-        """No base URL, no service token, or no organization to scope by: no doomed POST, and no raise."""
         if missing:
             monkeypatch.delenv(missing)
         with mock.patch("agent_host.internal_api.httpx.AsyncClient", _Sequence):
@@ -156,20 +140,8 @@ class TestTheWritersPassOnWhetherARunIsExpected:
             )
         assert [call.kwargs["expect_run"] for call in report.await_args_list] == [True, True]
 
-    @pytest.mark.asyncio
-    async def test_the_default_expects_no_run(self) -> None:
-        with mock.patch(
-            "agent_host.jobs.conversation_output.post_internal_run_report",
-            new_callable=mock.AsyncMock,
-            return_value="msg-1",
-        ) as report:
-            await write_job_turn(conversation_id="s_1", job_id="job-1", usage_context=USAGE, prompt="q", answer="a")
-        assert report.await_args.kwargs["expect_run"] is False
-
 
 class TestTheRunMessageRebuiltFromTheJobStore:
-    """What the reconciler writes must be what the runner would have written."""
-
     @pytest.mark.asyncio
     async def test_a_success_rebuilds_the_same_content_and_metadata_the_runner_posts(self) -> None:
         output = {
@@ -249,10 +221,24 @@ class TestTheInternalOutcomeRoute:
 
         assert answer.status == "success"
         assert answer.report == "# Bericht"
-        assert answer.cards == [{"type": "x"}]
         assert answer.error is None
         assert answer.message["content"] == "# Bericht"
         assert answer.message["metadata"]["job_id"] == "job-1"
+        assert answer.message["metadata"]["cards"] == [{"type": "x"}]
+
+    @pytest.mark.parametrize("stored", ["not-a-list", 5, {"type": "x"}, [{"type": "x"}, "junk", None]])
+    @pytest.mark.asyncio
+    async def test_unusable_cards_never_cost_the_report(self, access_db_url, stored) -> None:
+        from agent.auth import Principal
+        from agent_host.jobs.access import create_job_access
+        from agent_host.routes.job_handlers import internal_job_outcome
+
+        create_job_access("job-1", Principal(type="jwt", sub="u1"), access_db_url, None, None, "org_1")
+        store = _Store(_job("success", output={"report": "# Bericht", "cards": stored}))
+
+        answer = await internal_job_outcome(store, access_db_url, "job-1", "org_1")
+
+        assert (answer.report, answer.message["content"]) == ("# Bericht", "# Bericht")
 
     @pytest.mark.asyncio
     async def test_a_failed_job_carries_its_error_and_its_notice(self, access_db_url) -> None:

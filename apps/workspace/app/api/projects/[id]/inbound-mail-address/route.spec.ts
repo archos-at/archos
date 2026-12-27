@@ -1,11 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * `/api/projects/[id]/inbound-mail-address`: a thin adapter. Reading, creating and switching off
- * the address are the address service's, which asks the entitlement and the project rights; a
- * read never mints (`address-service.spec.ts`).
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const session = {
@@ -23,7 +18,7 @@ vi.mock('@/lib/auth/require-auth', () => ({
 
 vi.mock('@/lib/inbound-mail/address-service', async () => {
   const { NotFoundError } = await import('@/lib/api/errors')
-  const view = { state: 'active', address: 'project+haus.abcdefgh2345@inbox.example.org', canManage: true, lastReceivedAt: null, droppedLast30Days: 0, ownDomainVerifiedShare: null }
+  const view = { state: 'active', address: 'project+haus.abcdefgh2345@inbox.example.org', canManage: true, lastReceivedAt: null, receivedCount: 0, droppedLast30Days: 0, ownDomainVerifiedShare: null }
   return {
     getInboundMailAddress: vi.fn().mockImplementation(async (_s: unknown, projectId: string) => {
       if (projectId === 'hidden') throw new NotFoundError()
@@ -31,11 +26,12 @@ vi.mock('@/lib/inbound-mail/address-service', async () => {
     }),
     createInboundMailAddress: vi.fn().mockResolvedValue(view),
     deleteInboundMailAddress: vi.fn().mockResolvedValue({ ...view, state: 'none', address: null }),
+    setInboundMailForwardedFrom: vi.fn().mockResolvedValue({ ...view, forwardedFrom: ['projekt@buero.at'] }),
   }
 })
 
-import { createInboundMailAddress, deleteInboundMailAddress, getInboundMailAddress } from '@/lib/inbound-mail/address-service'
-import { DELETE, GET, POST } from './route'
+import { createInboundMailAddress, getInboundMailAddress, setInboundMailForwardedFrom } from '@/lib/inbound-mail/address-service'
+import { GET, PATCH } from './route'
 
 const url = 'http://localhost/api/projects/3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/inbound-mail-address'
 const ctx = (id = '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d') => ({ params: Promise.resolve({ id }) })
@@ -51,14 +47,15 @@ describe('/api/projects/[id]/inbound-mail-address', () => {
     expect(createInboundMailAddress).not.toHaveBeenCalled()
   })
 
-  it('GET answers 404 for a project whose mail the caller may not review', async () => {
-    expect((await GET(new Request(url), ctx('hidden'))).status).toBe(404)
-  })
-
-  it('POST creates the address as the caller; DELETE switches it off', async () => {
-    expect((await POST(new Request(url, { method: 'POST' }), ctx())).status).toBe(200)
-    expect(createInboundMailAddress).toHaveBeenCalledWith(session, '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d')
-    expect((await DELETE(new Request(url, { method: 'DELETE' }), ctx())).status).toBe(200)
-    expect(deleteInboundMailAddress).toHaveBeenCalledWith(session, '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d')
+  it('PATCH replaces the forwarding addresses as the caller, and refuses a body that is not the list', async () => {
+    const patch = (body: unknown) =>
+      PATCH(new Request(url, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), ctx())
+    const res = await patch({ forwardedFrom: ['Projekt@buero.at'] })
+    expect(res.status).toBe(200)
+    expect((await res.json()).forwardedFrom).toEqual(['projekt@buero.at'])
+    expect(setInboundMailForwardedFrom).toHaveBeenCalledWith(session, '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', { forwardedFrom: ['Projekt@buero.at'] })
+    expect((await patch({ forwardedFrom: 'projekt@buero.at' })).status).toBe(400)
+    expect((await patch({ forwardedFrom: Array.from({ length: 11 }, (_, n) => `p${n}@buero.at`) })).status).toBe(400)
+    expect(setInboundMailForwardedFrom).toHaveBeenCalledTimes(1)
   })
 })

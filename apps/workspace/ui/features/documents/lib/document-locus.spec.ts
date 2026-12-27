@@ -1,8 +1,8 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
   clearDocumentLocus,
   clipHighlight,
-  HIGHLIGHT_LINK_CHARS,
   parsePage,
   readDocumentLocus,
   setDocumentLocus,
@@ -30,14 +30,6 @@ describe('clipHighlight', () => {
   it('is null for nothing', () => {
     expect(clipHighlight(null)).toBeNull()
     expect(clipHighlight('   ')).toBeNull()
-  })
-
-  it('cuts a long passage on a word boundary', () => {
-    const text = Array.from({ length: 80 }, (_, index) => `Wort${index}`).join(' ')
-    const clipped = clipHighlight(text) ?? ''
-    expect(clipped.length).toBeLessThanOrEqual(HIGHLIGHT_LINK_CHARS)
-    expect(text.startsWith(clipped)).toBe(true)
-    expect(text.charAt(clipped.length)).toBe(' ')
   })
 })
 

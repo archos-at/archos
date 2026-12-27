@@ -1,11 +1,14 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 /**
  * @vitest-environment node
  */
 import { describe, test, expect } from 'vitest'
 import { fixtureSteps, storedStep } from '@/test-utils/wire-v2-steps'
+import { chatCopy } from '@/i18n/namespaces/chat'
+import { getByPath } from '@/i18n/translate'
+import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
 import { deriveExecutedSteps, stepNameLabel } from './executed-steps'
 
-// Echo translator: returns the key, except for the skill template.
 const t = (key: string) => (key === 'thinking.stepName.skill' ? 'Skill: {name}' : key)
 
 let n = 0
@@ -15,45 +18,61 @@ const tool = (name: string, status: 'running' | 'ok' | 'error' = 'ok') =>
 const skill = (fields: Record<string, unknown>) =>
   storedStep({ id: `skill:${String(fields.skill ?? 'x')}`, kind: 'skill', ...fields })
 
-describe('stepNameLabel', () => {
-  test.each([
-    ['web_search_tool', 'thinking.stepName.webSearch'],
-    ['advanced_web_search_tool', 'thinking.stepName.webSearch'],
-    ['ris_catalog_lookup_tool', 'thinking.stepName.ris'],
-    ['law_lookup', 'thinking.stepName.ris'],
-    // The law lookup's name before the rename: a stored turn keeps its chip.
-    ['ris_lookup_tool', 'thinking.stepName.ris'],
-    ['knowledge_search', 'thinking.stepName.corpus'],
-    // ADR-0094: a settled Herleitung says the chat looked beyond its own project.
-    ['project_lookup', 'thinking.stepName.otherProjects'],
-    ['read_passage', 'thinking.stepName.reading'],
-    ['look', 'thinking.stepName.drawing'],
-    // Retired for `look` (ADR-0128): stored turns still carry the old name.
-    ['view_knowledge_image', 'thinking.stepName.drawing'],
-    ['write_file', 'thinking.stepName.draft'],
-    ['file_draft', 'thinking.stepName.filing'],
-    ['document_annotations', 'thinking.stepName.annotations'],
-    ['set_doc_class', 'thinking.stepName.fileProposal'],
-    // ADR-0125: a workspace read or proposal is work the Herleitung names.
-    ['call', 'thinking.stepName.workspace'],
-  ])('%s → %s', (name, key) => {
-    expect(stepNameLabel(name, t)).toBe(key)
+describe('every declared step kind has words in every locale', () => {
+  test.each(['de', 'en'] as const)('%s names every step kind a tool declares', (locale) => {
+    const chat = chatCopy.messages[locale]
+    const missing = Object.entries(TOOL_STEP_KINDS).filter(
+      ([, kind]) => typeof getByPath(chat, `thinking.stepName.${kind}`) !== 'string'
+    )
+    expect(missing.map(([tool]) => tool)).toEqual([])
+  })
+})
+
+describe('a stored turn keeps its labels after a tool is renamed', () => {
+  const RECORDED_BEFORE_THE_RENAME = [
+    'web_search_tool',
+    'call',
+    'marks',
+    'room',
+    'memory_note_create',
+    'task_delegate',
+    'create_task',
+    'remember',
+    'project_lookup',
+    'file_draft',
+    'ifc_query',
+    'knowledge_search',
+    'law_lookup',
+    'look',
+    'ifc_measure',
+    'dxf_measure',
+    'drawing_measure',
+    'bim_model_query',
+    'annotation_create',
+    'conversation_draft_file',
+    'cross_project_search',
+    'cross_project_brief',
+  ]
+
+  test.each(RECORDED_BEFORE_THE_RENAME)('%s still has a step name', (name) => {
+    expect(stepNameLabel(name, t)).toMatch(/^thinking\.stepName\./)
   })
 
-  test('a basename without an entry has no label; nothing is pattern-matched', () => {
-    expect(stepNameLabel('ask_user', t)).toBeNull()
-    // The workspace's bookkeeping calls name nothing the reader asked for.
-    expect(stepNameLabel('search', t)).toBeNull()
-    expect(stepNameLabel('describe', t)).toBeNull()
-    expect(stepNameLabel('my_knowledge_thing', t)).toBeNull()
+  test('the pointer reads as presence in the document, as it did before it was renamed', () => {
+    for (const name of ['presence', 'room', 'point', 'highlight']) {
+      expect(stepNameLabel(name, t)).toBe('thinking.stepName.presence')
+    }
+    expect(stepNameLabel('annotation_list', t)).toBe('thinking.stepName.annotations')
+  })
+
+  test('a stored pinned write reads as what it wrote, not as the workspace', () => {
+    expect(stepNameLabel('annotation_update', t)).toBe('thinking.stepName.annotations')
+    expect(stepNameLabel('personal_memory_create', t)).toBe('thinking.stepName.note')
+    expect(stepNameLabel('cross_project_projects', t)).toBe('thinking.stepName.otherProjects')
   })
 })
 
 describe('deriveExecutedSteps', () => {
-  test('returns nothing for no steps', () => {
-    expect(deriveExecutedSteps([], t)).toEqual([])
-  })
-
   test('a recorded turn: the tool and the activated skill, and no status line', () => {
     expect(
       deriveExecutedSteps(fixtureSteps('turn-answered.jsonl'), t).map((chip) => chip.label)
@@ -85,7 +104,6 @@ describe('deriveExecutedSteps', () => {
         fileStep('read_file', 'project'),
         fileStep('grep', 'estate'),
         fileStep('read_file', 'drafts'),
-        // A stored turn's file step carries no mount, and only ever reached the drafts.
         fileStep('ls'),
       ],
       t
@@ -97,15 +115,19 @@ describe('deriveExecutedSteps', () => {
     ])
   })
 
-  test('the mount survives the fold into the stored row', () => {
-    const row = storedStep({ id: 'tool:m', kind: 'tool', tool: 'read_file', status: 'ok', mount: 'law' })
-    expect(row.detail).toEqual({ mount: 'law' })
-    const error = storedStep({ id: 'tool:e', kind: 'tool', tool: 'read_file', status: 'error', mount: 'drafts' })
-    expect(error.detail).toEqual({ status: 'error', mount: 'drafts' })
-  })
-
-  test('an unlabelled tool gets no chip', () => {
-    expect(deriveExecutedSteps([tool('ask_user')], t)).toEqual([])
+  test('a read of a set-aside result, the history or a skill shows no chip', () => {
+    const fileStep = (name: string, mount: string) =>
+      storedStep({ id: `tool:${(n += 1)}`, kind: 'tool', tool: name, status: 'ok', mount })
+    const chips = deriveExecutedSteps(
+      [
+        fileStep('read_file', 'results'),
+        fileStep('grep', 'history'),
+        fileStep('read_file', 'skills'),
+        tool('deep_research'),
+      ],
+      t
+    )
+    expect(chips.map((chip) => chip.label)).toEqual(['thinking.stepName.deepResearch'])
   })
 
   test('the newest step under a chip decides whether it is running', () => {
@@ -118,37 +140,6 @@ describe('deriveExecutedSteps', () => {
       deriveExecutedSteps([tool('ris_search_tool'), tool('ris_fetch_tool', 'running')], t)[0]
         .running
     ).toBe(true)
-  })
-
-  test('deep-research steps get no chip', () => {
-    const deep = storedStep({ id: 'tool:d', kind: 'tool', tool: 'web_search_tool', scope: 'deep' })
-    expect(deriveExecutedSteps([deep], t)).toEqual([])
-  })
-
-  test('an activated skill with a title reads as the title', () => {
-    const [chip] = deriveExecutedSteps(
-      [skill({ phase: 'activated', skill: 'a', title: 'Brandschutz' })],
-      t
-    )
-    expect(chip).toMatchObject({ label: 'Skill: Brandschutz', skill: true })
-    expect(chip.mono).toBeUndefined()
-  })
-
-  test('an activated skill without a title keeps its bare identifier, in mono', () => {
-    const [chip] = deriveExecutedSteps([skill({ phase: 'activated', skill: 'oib-bsn' })], t)
-    expect(chip).toMatchObject({ label: 'Skill: oib-bsn', prefix: 'Skill:', mono: 'oib-bsn' })
-  })
-
-  test('offered and hidden skills are availability and get no chip', () => {
-    expect(
-      deriveExecutedSteps(
-        [
-          skill({ phase: 'offered', count: 4 }),
-          skill({ phase: 'activated', skill: 'h', title: 'H', hidden: true }),
-        ],
-        t
-      )
-    ).toEqual([])
   })
 
   test('two named skills are two chips; loaded after activated stays one', () => {

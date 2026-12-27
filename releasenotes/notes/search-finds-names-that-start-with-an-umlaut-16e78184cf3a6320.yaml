@@ -1,0 +1,7 @@
+---
+# area: search
+# date: 2026-12-25
+fixes:
+  - >
+    Searching for a company, a place, a drawing number or a storey that contains a capital Ä, Ö or Ü now finds it.
+    Until now such a name was left out, however you typed it.

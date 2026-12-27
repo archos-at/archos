@@ -1,11 +1,3 @@
-/**
- * The destructive alert's words are ink, its glyph the signal red: red words on
- * the danger tint measured 4.08:1, under WCAG AA's 4.5:1 for body text
- * (`design-language.md`, „Measured contrasts that decide a token“). A
- * class assertion, because jsdom computes no colours; the axe run on the
- * previews measures the ratio itself.
- */
-
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Alert, AlertDescription, AlertTitle } from './alert'
@@ -23,8 +15,15 @@ describe('Alert variant="destructive"', () => {
     expect(classes).toContain('text-foreground')
     expect(classes).toContain('[&>svg]:text-error')
     expect(classes).toContain('*:data-[slot=alert-description]:text-foreground')
-    // Red words are the 4.08:1 the kit used to ship.
     expect(classes).not.toContain('text-error')
     expect(classes).not.toContain('*:data-[slot=alert-description]:text-error')
+  })
+})
+
+describe('AlertTitle', () => {
+  it('wraps a long title instead of cutting it, so a narrow window still shows all of it', () => {
+    render(<AlertTitle data-testid="title">In dieser Installation nicht verfügbar</AlertTitle>)
+    const classes = screen.getByTestId('title').className.split(/\s+/)
+    expect(classes.some((name) => name.startsWith('line-clamp') || name === 'truncate')).toBe(false)
   })
 })

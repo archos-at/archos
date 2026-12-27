@@ -6,3 +6,4 @@ Pulumi.*.yaml.bak
 .plan.json
 Pulumi.test.yaml
 .schemas-cache/
+.validate-crs-test-*/

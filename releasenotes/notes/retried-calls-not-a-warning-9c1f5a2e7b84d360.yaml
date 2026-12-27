@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-16
+improvements:
+  - >
+    A call ARCHOS retried successfully no longer shows as „Abruf fehlgeschlagen“
+    above the answer or as an open point; its row in the step still records it.

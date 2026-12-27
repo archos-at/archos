@@ -24,7 +24,7 @@ vi.mock('./secret-store', () => ({
 
 vi.mock('@/lib/organizations/service', () => ({
   getOrgSettings: vi.fn().mockResolvedValue({ displayName: null, defaultLocale: 'en', homeCountry: null, settings: {} }),
-  updateOrgSettings: vi.fn(),
+  writeDedicatedOrgSetting: vi.fn(),
 }))
 
 vi.mock('@/lib/workos/feature-flags', () => ({
@@ -36,7 +36,7 @@ vi.mock('@/lib/audit/service', () => ({
 }))
 
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
-import { getActiveCredentialProvider, resolveActiveCredentialForBackend } from './service'
+import { getActiveCredentialProvider, resolveActiveCredentialForBackend, verifyKeyAgainstProvider } from './service'
 import { getActiveCredential, markUsed } from './repository'
 import { revealSecret } from './secret-store'
 import { getOrgSettings } from '@/lib/organizations/service'
@@ -90,8 +90,6 @@ describe('resolveActiveCredentialForBackend', () => {
   })
 
   it('returns null without the byok-llm flag, before anything is decrypted', async () => {
-    // The check used to run only under ENFORCE_FEATURE_FLAGS, so a
-    // deployment without it served every stored key whatever WorkOS said.
     vi.mocked(isOrgFeatureEnabled).mockResolvedValueOnce(false)
     vi.mocked(getActiveCredential).mockResolvedValue(ROW as never)
     expect(await resolveActiveCredentialForBackend('org-1')).toBeNull()
@@ -130,5 +128,21 @@ describe('getActiveCredentialProvider', () => {
       settings: { llmProviderMode: 'platform' },
     })
     expect(await getActiveCredentialProvider('org-1')).toBeNull()
+  })
+})
+
+describe('verifyKeyAgainstProvider', () => {
+  it('sends no request to a provider whose name resolves to a private address', async () => {
+    const asked: string[] = []
+    const rebound = async (host: string) => {
+      asked.push(host)
+      return [{ address: '127.0.0.1', family: 4 }]
+    }
+    await expect(verifyKeyAgainstProvider('https://rebound.example.com/v1', 'sk-office', rebound)).rejects.toMatchObject({
+      status: 400,
+      code: 'BASE_URL_REFUSED',
+      details: { reason: 'resolves-private' },
+    })
+    expect(asked).toEqual(['rebound.example.com'])
   })
 })

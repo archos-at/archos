@@ -1,0 +1,126 @@
+{
+ "head": {
+  "link": [],
+  "vars": [
+   "title",
+   "citation_url",
+   "document_number",
+   "fetch_url",
+   "in_force_from",
+   "in_force_until"
+  ]
+ },
+ "results": {
+  "distinct": false,
+  "ordered": true,
+  "bindings": [
+   {
+    "title": {
+     "type": "literal",
+     "value": "Bundesgesetz vom 22. Juni 1979 über die Raumplanung (Raumplanungsgesetz, RPG)"
+    },
+    "citation_url": {
+     "type": "uri",
+     "value": "https://fedlex.data.admin.ch/eli/cc/1979/1573_1573_1573"
+    },
+    "document_number": {
+     "type": "literal",
+     "value": "cc-1979-1573_1573_1573-20260701-de"
+    },
+    "fetch_url": {
+     "type": "uri",
+     "value": "https://fedlex.data.admin.ch/filestore/fedlex.data.admin.ch/eli/cc/1979/1573_1573_1573/20260701/de/xml/fedlex-data-admin-ch-eli-cc-1979-1573_1573_1573-20260701-de-xml-7.xml"
+    },
+    "in_force_from": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-07-01"
+    }
+   },
+   {
+    "title": {
+     "type": "literal",
+     "value": "Bundesgesetz vom 22. Juni 1979 über die Raumplanung (Raumplanungsgesetz, RPG)"
+    },
+    "citation_url": {
+     "type": "uri",
+     "value": "https://fedlex.data.admin.ch/eli/cc/1979/1573_1573_1573"
+    },
+    "document_number": {
+     "type": "literal",
+     "value": "cc-1979-1573_1573_1573-20260401-de"
+    },
+    "fetch_url": {
+     "type": "uri",
+     "value": "https://fedlex.data.admin.ch/filestore/fedlex.data.admin.ch/eli/cc/1979/1573_1573_1573/20260401/de/xml/fedlex-data-admin-ch-eli-cc-1979-1573_1573_1573-20260401-de-xml-2.xml"
+    },
+    "in_force_from": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-04-01"
+    },
+    "in_force_until": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-06-30"
+    }
+   },
+   {
+    "title": {
+     "type": "literal",
+     "value": "Bundesgesetz vom 22. Juni 1979 über die Raumplanung (Raumplanungsgesetz, RPG)"
+    },
+    "citation_url": {
+     "type": "uri",
+     "value": "https://fedlex.data.admin.ch/eli/cc/1979/1573_1573_1573"
+    },
+    "document_number": {
+     "type": "literal",
+     "value": "cc-1979-1573_1573_1573-20260101-de"
+    },
+    "fetch_url": {
+     "type": "uri",
+     "value": "https://fedlex.data.admin.ch/filestore/fedlex.data.admin.ch/eli/cc/1979/1573_1573_1573/20260101/de/xml/fedlex-data-admin-ch-eli-cc-1979-1573_1573_1573-20260101-de-xml-5.xml"
+    },
+    "in_force_from": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-01-01"
+    },
+    "in_force_until": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2026-03-31"
+    }
+   },
+   {
+    "title": {
+     "type": "literal",
+     "value": "Bundesgesetz vom 22. Juni 1979 über die Raumplanung (Raumplanungsgesetz, RPG)"
+    },
+    "citation_url": {
+     "type": "uri",
+     "value": "https://fedlex.data.admin.ch/eli/cc/1979/1573_1573_1573"
+    },
+    "document_number": {
+     "type": "literal",
+     "value": "cc-1979-1573_1573_1573-20190101-de"
+    },
+    "fetch_url": {
+     "type": "uri",
+     "value": "https://fedlex.data.admin.ch/filestore/fedlex.data.admin.ch/eli/cc/1979/1573_1573_1573/20190101/de/xml/fedlex-data-admin-ch-eli-cc-1979-1573_1573_1573-20190101-de-xml-15.xml"
+    },
+    "in_force_from": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2019-01-01"
+    },
+    "in_force_until": {
+     "type": "literal",
+     "datatype": "http://www.w3.org/2001/XMLSchema#date",
+     "value": "2025-12-31"
+    }
+   }
+  ]
+ }
+}

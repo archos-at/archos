@@ -1,36 +1,24 @@
-/**
- * `classification-evaluate` (ADR-0169, design §5.4, E34): a building's class
- * under the classification its site selects, run twice on the one evaluator,
- * on the planned values and on the Bestand's, with the shift between them and,
- * for every input still open, the document the country's fact sources name.
- *
- * A read: nothing is written, and values passed in only try a „what if".
- * Fail closed: a project nothing places, or one in a country with no
- * classification record, gets no class, with the reason as its status; so does
- * one whose knowledge context withholds law (not entitled, unreadable, no
- * coverage), with the turn's own gate.
- */
-
 import 'server-only'
 import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { gateNamesLaw } from '@/lib/base-knowledge/wire/project-law'
 import { contextForPage } from '@/lib/base-knowledge/context/service'
-import { buildingClassFacts, candidateMeanings, classifyWithTable } from '@/lib/base-knowledge/rulesets/building-class'
-import { evaluateDecisionTable } from '@/lib/base-knowledge/rulesets/decision-table'
 import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import type { ProjectIntakeDefinition } from '@/lib/project-profile/intake-types'
 import { siteCountry } from '@/lib/project-profile/site'
-import type { ProjectPrimitiveValue, ProjectProfile } from '@/lib/project-profile/types'
+import type { ProjectProfile } from '@/lib/project-profile/types'
 import { findProjectProfileInOrg } from '@/lib/projects/repository'
+import { deriveDocumentFindings, type DocumentFinding } from '@/lib/documents/findings'
+import { readProjectFindingsInput } from '@/lib/documents/findings-service'
+import { germanNumber } from '@/lib/documents/profile-contradictions'
 import {
   classificationEvaluateRequestSchema,
   type ClassificationEvaluateRequest,
   type ClassificationEvaluation,
-  type ClassificationOutcome,
 } from './classification-wire'
+import { existingInputsOf, outcomeOf, shiftOf, type ClassInputs } from './class-shift'
 import { buildingClassInputsFor } from './needs'
 import { readSetupRecords } from './setup-records'
 import {
@@ -39,72 +27,9 @@ import {
   factSourcesOf,
   hasSetupRecords,
   setupScopeOf,
-  type BuildingClassification,
   type SetupScope,
 } from './setup-scope'
 
-type Inputs = Record<string, ProjectPrimitiveValue | undefined>
-
-function outcomeOf(classification: BuildingClassification, inputs: Inputs): ClassificationOutcome {
-  const { table, derivation, definitions } = classification
-  const facts = buildingClassFacts(table, inputs, definitions.facts)
-  const result = classifyWithTable(table, derivation, inputs, definitions.facts)
-  const evaluated = evaluateDecisionTable(table, facts)
-  const possible =
-    evaluated.status === 'undetermined' && evaluated.reason === 'unknown_inputs'
-      ? candidateMeanings(evaluated.candidates, derivation).map(({ value, hochhaus, applicable }) => ({
-          value,
-          highRise: hochhaus,
-          applicable,
-        }))
-      : []
-  return {
-    value: result.value,
-    highRise: result.hochhaus,
-    applicable: result.applicable,
-    inputs: { ...facts },
-    missing: result.missing,
-    possible,
-  }
-}
-
-const valueAt = (profile: ProjectProfile, key: string) => profile.facts[key]?.value ?? profile.assumptions[key]?.value
-
-/**
- * The Bestand's values: the planned ones, with each fact the country holds
- * twice (`existingKey`, „Bestand heute") read from its existing key. Null for a
- * building that is no Bestand, unless values for it were given.
- */
-function existingInputs(
-  profile: ProjectProfile,
-  classification: BuildingClassification,
-  planned: Inputs,
-  request: { buildingId: string; existing?: Inputs }
-): Inputs | null {
-  const isExisting = valueAt(profile, `construction_status@${request.buildingId}`) === 'existing'
-  if (!isExisting && !request.existing) return null
-  const existing: Inputs = { ...planned }
-  for (const fact of classification.definitions.facts) {
-    if (!fact.existingKey || !(fact.key in planned)) continue
-    existing[fact.key] = valueAt(profile, `${fact.existingKey}@${request.buildingId}`) ?? undefined
-  }
-  return { ...existing, ...request.existing }
-}
-
-function shiftOf(existing: ClassificationOutcome | null, planned: ClassificationOutcome) {
-  if (!existing) return null
-  const decided = (outcome: ClassificationOutcome) => outcome.missing.length === 0
-  const same = (a: ClassificationOutcome, b: ClassificationOutcome) =>
-    a.value === b.value && a.highRise === b.highRise && a.applicable === b.applicable
-  return {
-    changed: decided(existing) && decided(planned) ? !same(existing, planned) : null,
-    differingInputs: Object.keys(planned.inputs).filter(
-      (key) => JSON.stringify(planned.inputs[key]) !== JSON.stringify(existing.inputs[key])
-    ),
-  }
-}
-
-/** The document for each open input, from the country's fact sources, the subdivision's variant first. */
 function requestsFor(scope: SetupScope, open: ReadonlySet<string>): ClassificationEvaluation['requests'] {
   const entries = factSourcesOf(scope)?.entries ?? []
   return entries
@@ -120,7 +45,6 @@ function requestsFor(scope: SetupScope, open: ReadonlySet<string>): Classificati
     })
 }
 
-/** Why a placed project has no classification: nothing places it, its country is not published, or its setup holds none. */
 function unclassifiedStatus(profile: ProjectProfile, scope: SetupScope): 'site_unknown' | 'not_published' | 'no_classification' {
   const stated = siteCountry(profile)
   if (scope.chain.length === 0 && stated === null) return 'site_unknown'
@@ -128,25 +52,143 @@ function unclassifiedStatus(profile: ProjectProfile, scope: SetupScope): 'site_u
   return country && /^[A-Z]{2}$/.test(country) && !hasSetupRecords(scope.records, country, scope.on) ? 'not_published' : 'no_classification'
 }
 
-/** The evaluation for one building of one profile. Pure. */
+const INPUT_FOR_SUBJECT: Readonly<Record<string, string>> = {
+  storeys_above_ground: 'storeys_above_ground',
+  escape_level: 'escape_level_m',
+  use: 'uses',
+}
+
+type Contested = ClassificationEvaluation['contested'][number]
+type Variant = ClassificationEvaluation['variants'][number]
+
+function contestedOf(findings: readonly DocumentFinding[]): Contested[] {
+  return findings
+    .filter((finding) => finding.kind === 'profile_contradiction')
+    .map((finding) => ({
+      subject: finding.subject,
+      input: INPUT_FOR_SUBJECT[finding.subject] ?? null,
+      profileKey: finding.profileKey,
+      profileValue: finding.profileValue,
+      sources: finding.sources.map((source) => ({
+        documentId: source.documentId,
+        name: source.name,
+        pages: [...source.pages],
+        value: source.value ?? null,
+        unit: source.unit ?? null,
+      })),
+    }))
+}
+
+function alternativeValue(
+  type: 'number' | 'boolean' | 'code' | 'codes' | 'date',
+  raw: string | null
+): string | number | boolean | null | undefined {
+  if (raw === null) return undefined
+  const text = raw.trim()
+  if (!text) return undefined
+  if (type === 'number') return germanNumber(text) ?? undefined
+  if (type === 'boolean') {
+    const folded = text.toLowerCase()
+    if (['ja', 'true', 'yes', '1'].includes(folded)) return true
+    if (['nein', 'false', 'no', '0'].includes(folded)) return false
+    return undefined
+  }
+  if (type === 'code' || type === 'codes') {
+    const token = foldedToken(text)
+    return token || undefined
+  }
+  if (type === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : undefined
+  return undefined
+}
+
+function foldedToken(text: string): string {
+  return text
+    .normalize('NFC')
+    .trim()
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .replace(/\s+/g, '_')
+}
+
+function variantsOf(
+  classification: NonNullable<ReturnType<typeof buildingClassificationOf>>,
+  plannedInputs: ClassInputs,
+  existingValues: ClassInputs | null,
+  contested: readonly Contested[]
+): Variant[] {
+  const inputs = classificationInputs(classification)
+  const variants: Variant[] = []
+  const seen = new Set<string>()
+  for (const entry of contested) {
+    if (!entry.input || !inputs.includes(entry.input)) continue
+    const definition = classification.table.inputs.find((input) => input.key === entry.input)
+    if (!definition) continue
+    for (const source of entry.sources) {
+      let value: Variant['value'] | undefined
+      if (definition.type === 'code' || definition.type === 'codes') {
+        if (source.value === null) continue
+        const token = foldedToken(source.value)
+        const fact = classification.definitions.facts.find((candidate) => candidate.key === entry.input)
+        if (!token || (fact?.codes && !fact.codes.includes(token))) continue
+        value = definition.type === 'codes' ? [token] : token
+      } else {
+        value = alternativeValue(definition.type, source.value)
+      }
+      if (value === undefined) continue
+      const identity = `${entry.input}:${JSON.stringify(value)}:${source.documentId}`
+      if (seen.has(identity)) continue
+      seen.add(identity)
+      const planned = outcomeOf(classification, { ...plannedInputs, [entry.input]: value })
+      const existing = existingValues ? outcomeOf(classification, { ...existingValues, [entry.input]: value }) : null
+      variants.push({
+        input: entry.input,
+        value,
+        documentId: source.documentId,
+        name: source.name,
+        pages: source.pages,
+        planned,
+        existing,
+        shift: shiftOf(existing, planned),
+      })
+    }
+  }
+  return variants
+}
+
 export function evaluateClassification(
   profile: ProjectProfile,
   definition: ProjectIntakeDefinition,
   input: ClassificationEvaluateRequest,
-  records: readonly StoredRuleset[]
+  records: readonly StoredRuleset[],
+  findings: readonly DocumentFinding[] = []
 ): ClassificationEvaluation {
   const request = classificationEvaluateRequestSchema.parse(input)
   const scope = setupScopeOf(profile, { records, on: request.on })
   const classification = buildingClassificationOf(scope)
   const site = { chain: [...scope.chain] }
+  const contested = contestedOf(findings)
   if (!classification) {
     const status = unclassifiedStatus(profile, scope)
-    return { status, gate: null, site, classification: null, planned: null, existing: null, shift: null, requests: [] }
+    return {
+      status,
+      gate: null,
+      site,
+      classification: null,
+      planned: null,
+      existing: null,
+      shift: null,
+      requests: [],
+      contested,
+      variants: [],
+    }
   }
   const fromProfile = buildingClassInputsFor(profile, definition, request.buildingId, classificationInputs(classification))
   const plannedInputs = { ...fromProfile, ...request.planned }
   const planned = outcomeOf(classification, plannedInputs)
-  const existingValues = existingInputs(profile, classification, plannedInputs, request)
+  const existingValues = existingInputsOf(profile, classification, plannedInputs, request)
   const existing = existingValues ? outcomeOf(classification, existingValues) : null
   const open = new Set([...planned.missing, ...(existing?.missing ?? [])])
   return {
@@ -163,14 +205,11 @@ export function evaluateClassification(
     existing,
     shift: shiftOf(existing, planned),
     requests: requestsFor(scope, open),
+    contested,
+    variants: variantsOf(classification, plannedInputs, existingValues, contested),
   }
 }
 
-/**
- * `POST /api/projects/[id]/classification-evaluations`: anyone who may view the
- * project may ask. Where the turn's gate withholds law, so does this: the class
- * is undetermined and the gate says why, as the turn would.
- */
 export async function evaluateProjectClassification(
   session: AuthorizedSession,
   projectId: string,
@@ -179,20 +218,38 @@ export async function evaluateProjectClassification(
   await requireProjectAccess(session, projectId, 'project:view')
   const state = await findProjectProfileInOrg(projectId, session.organizationId)
   if (!state) throw new NotFoundError()
-  // An operation's read, never the turn alert's (ADR-0173).
   const { gate } = await contextForPage(session.organizationId, projectId)
   if (!gateNamesLaw(gate.state)) {
     const withheld = { state: gate.state, reason: gate.reason }
-    return { status: 'undetermined', gate: withheld, site: { chain: [] }, classification: null, planned: null, existing: null, shift: null, requests: [] }
+    return {
+      status: 'undetermined',
+      gate: withheld,
+      site: { chain: [] },
+      classification: null,
+      planned: null,
+      existing: null,
+      shift: null,
+      requests: [],
+      contested: [],
+      variants: [],
+    }
   }
-  return evaluateClassification(state.profile, projectIntakeDefinitionV1, input, await readSetupRecords(session.organizationId))
+  let findings: DocumentFinding[] = []
+  try {
+    const read = await readProjectFindingsInput(session, projectId)
+    findings = deriveDocumentFindings(read.documents, read.profile)
+  } catch (error) {
+    console.warn(`[classification] document findings of project ${projectId} could not be read:`, error)
+  }
+  return evaluateClassification(
+    state.profile,
+    projectIntakeDefinitionV1,
+    input,
+    await readSetupRecords(session.organizationId),
+    findings
+  )
 }
 
-/**
- * Whether the project's knowledge context withholds law at its site: then the
- * intake derives and writes no Gebäudeklasse either, as this operation answers
- * (ADR-0169's amendment). An operation's read, never the turn alert's.
- */
 export async function lawWithheldAt(organizationId: string, projectId: string): Promise<boolean> {
   const { gate } = await contextForPage(organizationId, projectId)
   return !gateNamesLaw(gate.state)

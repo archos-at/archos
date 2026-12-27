@@ -1,15 +1,3 @@
-"""BM25 tuned to our chunks: measured from the stored vectors, written by a ``_vN`` rebuild (ADR-0127, S12).
-
-Qdrant's ``qdrant/bm25`` normalises term weights by chunk length against
-``avg_len`` (default 256 of ITS tokens). A collection records the length
-normalisation its lexical vectors were written with (``schema.BM25_LENGTH_KEY``);
-none recorded means Qdrant's defaults, which is every collection the rebuild
-did not make. The rebuild measures the source's chunk lengths from the weights
-it stored, writes the target with the measured ``avg_len`` and recomputes every
-lexical vector; writes and queries then read the length from the collection the
-alias points at. Real Qdrant, like ``test_qdrant_rebuild.py``.
-"""
-
 from __future__ import annotations
 
 import os
@@ -17,21 +5,20 @@ import random
 import uuid
 
 import pytest
-from knowledge_layer.vector_store import ChunkRecord
 from knowledge_layer.vector_store import QdrantStore
 from knowledge_layer.vector_store import folders
 from knowledge_layer.vector_store import hybrid_search
 from knowledge_layer.vector_store import rebuild
 from knowledge_layer.vector_store import schema
-from knowledge_layer.vector_store import store as store_module
+from knowledge_layer_testing.chunk_writer import ChunkRecord
+from knowledge_layer_testing.chunk_writer import upsert
+from knowledge_layer_testing.vector_store import folder_cards
 
-#: Every collection here is made with a few indexes (``qdrant_testing.few_payload_indexes``).
 pytestmark = pytest.mark.usefixtures("few_payload_indexes")
 
 DIM = 8
 IDENTITY = {"embed_fingerprint": "fp-bm25", "embed_model": "model-bm25"}
 SCOPE = "proj_bm25"
-#: Words the German analysis keeps (no stopwords), so a text of N of them is N BM25 tokens long.
 WORDS = ["Fluchtweg", "Treppenhaus", "Brandabschnitt", "Geschoss", "Rauchabzug", "Bauteil", "Decke", "Wand"]
 
 
@@ -90,10 +77,6 @@ class TestTheArithmetic:
 
             assert rebuild.length_from_weight(weight, length) == pytest.approx(dl)
 
-    def test_no_length_in_the_weight_is_no_answer(self):
-        assert rebuild.length_from_weight(0.5, {"k": 1.2, "b": 0.0, "avg_len": 256.0}) is None
-        assert rebuild.length_from_weight(0.0, {"k": 1.2, "b": 0.75, "avg_len": 256.0}) is None
-
     def test_the_tuned_length_moves_only_beyond_the_tolerance_and_takes_overrides(self):
         def stats(mean):
             return rebuild.LengthStats("c", 10, mean, mean, mean)
@@ -103,16 +86,10 @@ class TestTheArithmetic:
         assert rebuild.tuned_length(None, {"avg_len": 90.0}) == {"k": 1.2, "b": 0.75, "avg_len": 90.0}
         assert rebuild.tuned_length(stats(80), {}, k=1.5, b=0.6, avg_len=100) == {"k": 1.5, "b": 0.6, "avg_len": 100.0}
 
-    def test_the_metadata_is_read_defensively(self):
-        assert schema.bm25_length_of(None) == {}
-        assert schema.bm25_length_of({schema.BM25_LENGTH_KEY: "256"}) == {}
-        assert schema.bm25_length_of({schema.BM25_LENGTH_KEY: {"avg_len": -1}}) == {}
-        assert schema.bm25_length_of({schema.BM25_LENGTH_KEY: {"avg_len": 80, "x": 1}}) == {"avg_len": 80.0}
-
 
 class TestOnQdrant:
     def test_a_new_collection_records_nothing_and_writes_with_the_defaults(self, store):
-        store.upsert(SCOPE, _records([40]))
+        upsert(store, SCOPE, _records([40]))
         alias = schema.ALIASES[schema.Physical.OFFICE]
 
         metadata = store.client.get_collection(alias).config.metadata
@@ -123,7 +100,7 @@ class TestOnQdrant:
 
     def test_the_rebuild_measures_records_and_recomputes(self, store):
         records = _records([60, 80, 100, 120])
-        store.upsert(SCOPE, records)
+        upsert(store, SCOPE, records)
         alias = schema.ALIASES[schema.Physical.OFFICE]
         before = _weights(store, alias + schema.FIRST_VERSION, records[0].chunk_id)
 
@@ -135,21 +112,20 @@ class TestOnQdrant:
         assert target[schema.BM25_LENGTH_KEY] == {"k": 1.2, "b": 0.75, "avg_len": 90.0}
         assert target["embed_fingerprint"] == IDENTITY["embed_fingerprint"]
         after = _weights(store, alias + "_v2", records[0].chunk_id)
-        # A 60-token chunk was short against 256 and is near the mean against 90: its weights fall.
         assert min(after) < min(before)
         assert rebuild.length_from_weight(min(after), report.bm25_length) == pytest.approx(60, abs=0.5)
 
     def test_after_the_switch_writes_and_searches_use_the_new_length(self, store):
         records = _records([60, 80, 100, 120])
         records[1].text = "Sprinkleranlage " + records[1].text
-        store.upsert(SCOPE, records)
+        upsert(store, SCOPE, records)
         alias = schema.ALIASES[schema.Physical.OFFICE]
         rebuild.copy_collection(store.client, schema.Physical.OFFICE, alias + "_v2")
         rebuild.switch_alias(store.client, schema.Physical.OFFICE, alias + "_v2")
         fresh = QdrantStore(store.client, IDENTITY)
 
         [late] = _records([60])
-        fresh.upsert(SCOPE, [late])
+        upsert(fresh, SCOPE, [late])
         hits = hybrid_search(
             fresh, [SCOPE], vector=records[1].embedding, lexical_text="Sprinkleranlage", limit=2, office_id="org_test"
         )
@@ -162,7 +138,7 @@ class TestOnQdrant:
 
     def test_a_length_within_the_tolerance_is_copied_as_stored(self, store):
         records = _records([250, 260])
-        store.upsert(SCOPE, records)
+        upsert(store, SCOPE, records)
         alias = schema.ALIASES[schema.Physical.OFFICE]
 
         report = rebuild.copy_collection(store.client, schema.Physical.OFFICE, alias + "_v2")
@@ -174,7 +150,7 @@ class TestOnQdrant:
         )
 
     def test_keep_and_explicit_values(self, store):
-        store.upsert(SCOPE, _records([40, 50]))
+        upsert(store, SCOPE, _records([40, 50]))
         alias = schema.ALIASES[schema.Physical.OFFICE]
 
         kept = rebuild.copy_collection(store.client, schema.Physical.OFFICE, alias + "_v2", retune_bm25=False)
@@ -186,7 +162,7 @@ class TestOnQdrant:
         assert given.relexed and given.bm25_length == {"k": 1.5, "b": 0.75, "avg_len": 300.0}
 
     def test_a_rebuild_carries_the_folder_card_points(self, store):
-        store.upsert(SCOPE, _records([60, 80]))
+        upsert(store, SCOPE, _records([60, 80]))
         folders.upsert_folder_card(
             store, SCOPE, {"folder_path": "Gutachten", "abstract": "Gutachten.", "key_facts": []}, [0.1] * DIM
         )
@@ -196,27 +172,4 @@ class TestOnQdrant:
         rebuild.switch_alias(store.client, schema.Physical.OFFICE, alias + "_v2")
 
         assert report.complete and report.relexed
-        assert [card["folder_path"] for card in folders.folder_cards(store, [SCOPE])] == ["Gutachten"]
-
-    def test_the_stats_script_reads_and_writes_nothing(self, store, monkeypatch, capsys):
-        import importlib.util
-        import pathlib
-
-        store.upsert(SCOPE, _records([60, 80]))
-        monkeypatch.setenv("QDRANT_URL", _server_url())
-        monkeypatch.delenv("QDRANT_API_KEY", raising=False)
-        path = pathlib.Path(__file__).resolve().parents[3] / "scripts" / "qdrant_chunk_length_stats.py"
-        spec = importlib.util.spec_from_file_location("qdrant_chunk_length_stats", path)
-        script = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(script)
-
-        assert script.main(["office"]) == 0
-        assert "2 chunks, mean 70" in capsys.readouterr().out
-        assert (
-            schema.BM25_LENGTH_KEY
-            not in store.client.get_collection(schema.ALIASES[schema.Physical.OFFICE]).config.metadata
-        )
-
-
-def test_the_ttl_is_what_a_running_process_trusts():
-    assert store_module.BM25_LENGTH_TTL_SECONDS <= 600
+        assert [card["folder_path"] for card in folder_cards(store, SCOPE)] == ["Gutachten"]

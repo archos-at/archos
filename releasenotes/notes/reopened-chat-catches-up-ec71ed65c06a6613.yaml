@@ -1,0 +1,6 @@
+---
+# area: answers
+# date: 2026-12-11
+fixes:
+  - >
+    A chat you open again, switch back to or return to on another device now shows the newest questions and answers, even when this browser still held an older copy of it. The copy appears at once and the newer messages join it below, without moving where you are reading or interrupting an answer still being written.

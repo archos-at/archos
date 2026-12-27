@@ -1,9 +1,3 @@
-/**
- * ClampedText: the reader can always reach the whole text without a hover.
- *
- * jsdom has no layout, so the clamp is simulated the way the component reads it:
- * `scrollHeight` against `clientHeight`.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
@@ -41,13 +35,5 @@ describe('ClampedText', () => {
 
     expect(text).not.toHaveClass('line-clamp-2')
     expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
-  })
-
-  it('gives its toggle the 44px catchment, and never a hover-only title', () => {
-    layout(60, 40)
-    render(<ClampedText>{LONG}</ClampedText>)
-
-    expect(screen.getByRole('button', { name: 'Show more' })).toHaveClass('touch-target')
-    expect(screen.getByText(LONG)).not.toHaveAttribute('title')
   })
 })

@@ -12,57 +12,80 @@ vi.mock('@/lib/auth/require-auth', () => ({
     userId: 'user-1',
     organizationId: 'org-1',
     email: 'test@grid.com',
-    role: 'admin',
+    role: 'member',
     permissions: [],
     featureFlags: null,
   }),
 }))
-vi.mock('@/lib/documents/document-dispatch', () => ({
+vi.mock('@/lib/documents/shelf-upload', () => ({
   uploadDocument: vi.fn(),
 }))
+vi.mock('@/lib/office-shelf/office-pages', () => ({ joinOfficePages: vi.fn() }))
+vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess: vi.fn() }))
+vi.mock('@/lib/conversations/restricted-egress', () => ({ requireMayFileFrom: vi.fn() }))
+vi.mock('@/lib/base-knowledge/office/norm-intake', () => ({ uploadToOfficeShelf: vi.fn() }))
 
-import { uploadDocument } from '@/lib/documents/document-dispatch'
+import { joinOfficePages } from '@/lib/office-shelf/office-pages'
+import { uploadToOfficeShelf } from '@/lib/base-knowledge/office/norm-intake'
+import { uploadDocument } from '@/lib/documents/shelf-upload'
 import { POST } from './route'
 
-const OLDER = '0b8f3c1e-0d3a-4d2e-9a53-6d1f9d6c2b11'
-
-const post = (fields: Record<string, string>) => {
+const post = (fields: Record<string, string>, headers: Record<string, string> = {}) => {
   const form = new FormData()
   form.set('file', new File(['x'], 'EG_Grundriss_Index_C.pdf', { type: 'application/pdf' }))
   form.set('projectId', 'proj-1')
   for (const [key, value] of Object.entries(fields)) form.set(key, value)
-  return POST(new NextRequest('https://grid.test/api/documents/upload', { method: 'POST', body: form }), {
+  return POST(new NextRequest('https://grid.test/api/documents/upload', { method: 'POST', body: form, headers }), {
     params: Promise.resolve({}),
   })
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(uploadDocument).mockResolvedValue({ documentId: 'd1', jobId: null, status: 'uploaded', filename: 'x.pdf' })
+  vi.mocked(uploadDocument).mockResolvedValue({ documentId: 'd1', status: 'uploaded', filename: 'x.pdf' })
 })
 
-describe('POST /api/documents/upload — revision link', () => {
-  it('passes the older document’s id to the service, which checks it', async () => {
-    const response = await post({ revisionOf: OLDER })
+describe('POST /api/documents/upload — from a chat into the office library', () => {
+  const fromChat = () => post({ scope: 'office_shelf', projectId: '', originConversationId: 'conv-1', folderId: 'f-1' })
 
-    expect(response.status).toBe(200)
-    expect(uploadDocument).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ projectId: 'proj-1', revisionOf: OLDER }),
-      expect.any(Request),
-    )
+  it('takes a page or a picture for one from everyone in the office', async () => {
+    vi.mocked(joinOfficePages).mockResolvedValue(true)
+    vi.mocked(uploadToOfficeShelf).mockResolvedValue({ documentId: 'd1', status: 'uploaded', filename: 'x.md' })
+
+    expect((await fromChat()).status).toBe(200)
+    expect(joinOfficePages).toHaveBeenCalledWith('org-1', [expect.objectContaining({ name: 'EG_Grundriss_Index_C.pdf' })], 'f-1')
+    expect(uploadToOfficeShelf).toHaveBeenCalledTimes(1)
   })
 
-  it('sends none for an upload nobody filed as a Fassung', async () => {
+  it('refuses any other file of who does not manage the library', async () => {
+    vi.mocked(joinOfficePages).mockResolvedValue(false)
+
+    expect((await fromChat()).status).toBe(403)
+    expect(uploadToOfficeShelf).not.toHaveBeenCalled()
+  })
+})
+
+describe('POST /api/documents/upload — a folder that holds the name', () => {
+  it('asks the person when the upload says nothing: the service refuses with the conflict', async () => {
     await post({})
 
-    expect(uploadDocument).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ revisionOf: null }), expect.any(Request))
+    expect(uploadDocument).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ onConflict: 'refuse' }), expect.any(Request))
   })
 
-  it('refuses a revision-of value that is a file name, before anything is stored', async () => {
-    const response = await post({ revisionOf: 'EG_Grundriss_Index_B.pdf' })
+  it.each(['replace', 'keep_both', 'skip'])('passes the person’s choice „%s“ on', async (choice) => {
+    const response = await post({ onConflict: choice })
 
-    expect(response.status).toBe(400)
-    expect(uploadDocument).not.toHaveBeenCalled()
+    expect(response.status).toBe(200)
+    expect(uploadDocument).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ onConflict: choice }), expect.any(Request))
+  })
+})
+
+describe('POST /api/documents/upload — sent again under one key', () => {
+  it('passes the key on, and nothing that is no UUID', async () => {
+    const key = '5f5b7a5c-1f0e-4a9d-9c3a-2f2f9a1b7c11'
+    await post({}, { 'Idempotency-Key': key })
+    await post({}, { 'Idempotency-Key': 'upload 1' })
+
+    expect(vi.mocked(uploadDocument).mock.calls.map(([, input]) => input.uploadKey)).toEqual([key, null])
   })
 })

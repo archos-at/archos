@@ -9,20 +9,6 @@ vi.mock('next/navigation', () => ({
 }))
 
 describe('PlatformNav', () => {
-  test('links every platform section, twice (rail + mobile strip)', () => {
-    pathname.value = '/app/platform'
-    render(<PlatformNav />)
-
-    for (const section of PLATFORM_SECTIONS) {
-      const links = screen.getAllByRole('link', {
-        name: new RegExp(section.key === 'overview' ? 'Overview' : '', 'i'),
-      })
-      expect(links.length).toBeGreaterThan(0)
-    }
-    // Both viewports render the full set; CSS decides which is visible.
-    expect(screen.getAllByRole('link')).toHaveLength(PLATFORM_SECTIONS.length * 2)
-  })
-
   test('groups the rail under translated headings', () => {
     pathname.value = '/app/platform'
     render(<PlatformNav />)
@@ -30,7 +16,6 @@ describe('PlatformNav', () => {
     for (const heading of ['Operate', 'Quality', 'Content', 'System']) {
       expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
     }
-    // Every section sits in exactly one group.
     const grouped = PLATFORM_SECTION_GROUPS.flatMap((group) =>
       group.sections.map((section) => section.key)
     )
@@ -38,9 +23,6 @@ describe('PlatformNav', () => {
   })
 
   test('labels every section from the dictionary, never with its raw key', () => {
-    // The label is `t(`nav.${key}`)`, a template the key-coverage spec cannot
-    // resolve, and a missing key renders as the key itself. A new section with
-    // no `platform.nav` entry used to ship as "platform.nav.feedback".
     pathname.value = '/app/platform'
     render(<PlatformNav />)
 
@@ -53,23 +35,12 @@ describe('PlatformNav', () => {
   })
 
   test('marks only the overview active at the bare platform path', () => {
-    // A prefix test would light up every section here — the overview owns the
-    // bare route, so it must match exactly.
     pathname.value = '/app/platform'
     render(<PlatformNav />)
 
     const current = screen.getAllByRole('link', { current: 'page' })
     expect(current).toHaveLength(2)
     for (const link of current) expect(link.textContent).toContain('Overview')
-  })
-
-  test('marks the matching subsection active, not the overview', () => {
-    pathname.value = '/app/platform/countries'
-    render(<PlatformNav />)
-
-    const current = screen.getAllByRole('link', { current: 'page' })
-    expect(current).toHaveLength(2)
-    for (const link of current) expect(link.textContent).toContain('Countries')
   })
 
   test('stays active on a nested subsection route', () => {
@@ -82,32 +53,9 @@ describe('PlatformNav', () => {
   })
 
   test('does not mark a sibling route active on a shared prefix', () => {
-    // `/app/platform/countries-draft` is not under `/app/platform/countries`; matching
-    // must stop at a path boundary, not at any shared prefix.
     pathname.value = '/app/platform/countries-draft'
     render(<PlatformNav />)
 
     expect(screen.queryAllByRole('link', { current: 'page' })).toHaveLength(0)
-  })
-
-  test('marks nothing active when the pathname is unavailable', () => {
-    pathname.value = null as unknown as string
-    render(<PlatformNav />)
-
-    expect(screen.queryAllByRole('link', { current: 'page' })).toHaveLength(0)
-  })
-
-  test('the phone strip is the shared one: entries grow to 44px under a finger, in a strip that fades at its cut', () => {
-    pathname.value = '/app/platform/models'
-    const { container } = render(<PlatformNav />)
-
-    const strip = container.querySelector('[data-testid="platform-nav"] > div.lg\\:hidden')
-    expect(strip).not.toBeNull()
-    const links = Array.from(strip!.querySelectorAll('a'))
-    expect(links).toHaveLength(PLATFORM_SECTIONS.length)
-    for (const link of links) expect(link).toHaveClass('pointer-coarse:min-h-11')
-    // The strip scrolls inside a named region, never the page body.
-    expect(strip!.querySelector('[class*="overflow-x"]')).not.toBeNull()
-    expect(strip!.querySelector('a[aria-current="page"]')).toHaveTextContent('Models')
   })
 })

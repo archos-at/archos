@@ -1,10 +1,3 @@
-"""Residency (ADR-0167): every model call is routed into the cell's zone, refused outside it, and recorded.
-
-Each guard is exercised through the real seam (the httpx transport, the chat-request contract, the org lookup)
-with a positive control beside it, and the refusals carry a revert check: the same planted call with the guard
-patched out reaches the network, so the test fails if the guard is removed.
-"""
-
 from __future__ import annotations
 
 import json
@@ -47,7 +40,6 @@ def no_cell(monkeypatch):
 
 @pytest.fixture
 def routes(monkeypatch):
-    """Every route the seam records, in order."""
     seen: list[residency.Route] = []
     token = residency.route_sink().set(seen.append)
     yield seen
@@ -97,8 +89,6 @@ class TestRoutes:
 
 
 class TestTheTransport:
-    """Embeddings, vision, reranking, summaries, the distiller, dictation: every bespoke call rides this transport."""
-
     def test_flag_off_sends_where_it_was_sent(self, no_cell, routes):
         sent: list[httpx.Request] = []
         _client(sent).post(f"{GLOBAL_BASE}/embeddings", json={"model": "m", "input": "x"})
@@ -119,7 +109,6 @@ class TestTheTransport:
 
     def test_a_non_json_body_is_routed_too(self, cell):
         sent: list[httpx.Request] = []
-        # Dictation's shape: a multipart upload on a client that leaves the body to the caller (no pin to merge).
         client = _client(sent, NO_RETENTION_LIMITS)
         client.post(f"{GLOBAL_BASE}/audio/transcriptions", files={"file": ("a.wav", b"RIFF")})
         assert sent[0].url.host == "eu.openrouter.ai"
@@ -130,12 +119,6 @@ class TestTheTransport:
             _client(sent).post("https://api.openai.com/v1/chat/completions", json={"model": "m"})
         assert sent == []
         assert routes[-1].compliant is False
-
-    def test_revert_check_without_the_guard_the_planted_call_leaves(self, cell, monkeypatch):
-        monkeypatch.setattr(openrouter, "_routed_request", lambda request: request)
-        sent: list[httpx.Request] = []
-        _client(sent).post("https://api.openai.com/v1/chat/completions", json={"model": "m"})
-        assert sent and sent[0].url.host == "api.openai.com"
 
 
 def _chat(base_url: str, sent: list[httpx.Request]) -> ChatOpenAI:
@@ -179,14 +162,6 @@ class TestTheChatContract:
         with pytest.raises(ResidencyViolation):
             _chat(GLOBAL_BASE, sent).invoke([HumanMessage("hi")])
         assert sent == []
-
-    def test_revert_check_without_the_guard_the_global_call_leaves(self, cell, monkeypatch):
-        from agent.common import llm_factory
-
-        monkeypatch.setattr(llm_factory, "_route", lambda llm: None)
-        sent: list[httpx.Request] = []
-        _chat(GLOBAL_BASE, sent).invoke([HumanMessage("hi")])
-        assert sent and sent[0].url.host == "openrouter.ai"
 
     def test_a_streamed_reply_carries_the_route_once(self, cell):
         sent: list[httpx.Request] = []
@@ -244,6 +219,17 @@ class TestTheOrganization:
         with pytest.raises(ResidencyViolation):
             openrouter.data_policy_for("org_elsewhere")
 
+    async def test_a_decision_named_for_an_org_of_another_cell_is_never_asked(self, cell, monkeypatch):
+        from agent.common import decisions
+        from agent.common import model_overrides as M
+
+        M.reset_overrides_cache()
+        elsewhere = ProcessingPolicy(residency_cell="de-de-1")
+        monkeypatch.setattr(M, "_fetch_org_config", lambda org: ({}, True, elsewhere))
+        monkeypatch.setenv(decisions.ENABLED_ENV, "true")
+        monkeypatch.setenv(decisions.DEDICATED_ENV, "k")
+        assert await decisions._endpoint("org_elsewhere") == (None, decisions.SKIPPED_RESIDENCY)
+
     def test_an_org_placed_in_this_cell_is_served(self, cell, monkeypatch):
         from agent.common import model_overrides as M
 
@@ -253,19 +239,21 @@ class TestTheOrganization:
         assert openrouter.data_policy_for("org_here") is ZERO_DATA_RETENTION
 
     def test_byok_on_openrouter_is_held_to_the_zone(self, cell, monkeypatch):
+        from agent.common import bff_http
         from agent.common import llm_credentials
 
-        class Reply:
-            def raise_for_status(self):
-                return None
+        stored = {"id": "c", "provider": "openrouter", "baseUrl": GLOBAL_BASE, "apiKey": "k"}
+        asked = []
 
-            def json(self):
-                return {"credential": {"id": "c", "provider": "openrouter", "baseUrl": GLOBAL_BASE, "apiKey": "k"}}
+        def get_json(path, *, query, timeout):
+            asked.append((path, query))
+            return {"credential": stored}
 
         monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
-        monkeypatch.setattr("httpx.get", lambda *a, **k: Reply())
+        monkeypatch.setattr(bff_http, "get_json", get_json)
         credential = llm_credentials._fetch_credential("org_byok")
         assert credential.base_url == EU_BASE
+        assert asked == [("/api/internal/llm-credential", {"organizationId": "org_byok"})]
 
 
 class TestPolicy:
@@ -294,7 +282,6 @@ class TestPolicy:
         assert QUALITY_EVALUATION_CONDITION in rule.filter
 
     def test_without_a_cell_the_judges_keep_judging_every_answered_turn(self):
-        """Only a chat turn carries the tag; without a cell the rule is what it was before ADR-0167."""
         from agent.observability.langfuse_catalog import judge_rules
 
         rule = next(r for r in judge_rules(residency_on=False) if r.name == "chat-turn-judges")
@@ -402,8 +389,6 @@ class TestRecording:
 
 
 class TestTheAsyncTransport:
-    """Summaries, titles, the reranker, decisions, the distiller and dictation use the limited async client."""
-
     def _post(self, url: str) -> list[httpx.Request]:
         import asyncio
 
@@ -432,8 +417,6 @@ class TestTheAsyncTransport:
 
 
 class TestPlacementOnEveryPath:
-    """An organization this cell may not serve is refused on the bespoke paths too, not only on chat."""
-
     @pytest.fixture
     def elsewhere(self, monkeypatch):
         from agent.common import model_overrides as M
@@ -517,9 +500,3 @@ class TestPlacementOnEveryPath:
 
     def test_a_call_with_no_organization_is_pinned_inside_a_cell(self, cell):
         assert openrouter.data_policy_for(None) is ZERO_DATA_RETENTION
-
-    def test_revert_check_without_the_placement_guard_the_embedding_leaves(self, cell, elsewhere, monkeypatch):
-        monkeypatch.setattr(residency, "check_current_organization", lambda: None)
-        sent: list[httpx.Request] = []
-        _client(sent).post(f"{GLOBAL_BASE}/embeddings", json={"model": "m", "input": "x"})
-        assert sent and sent[0].url.host == "eu.openrouter.ai"

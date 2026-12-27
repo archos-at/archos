@@ -1,51 +1,23 @@
 import 'server-only'
-/**
- * One MCP tool call on the agent door as a Langfuse trace (ADR-0089, ADR-0122):
- * the trace `agent-tool-call` holding one `TOOL` observation named
- * `mcp.<operation>`, or `a2a.<operation>` for the A2A door's call of an ask
- * route (ADR-0124). Everything the product does is observable in Langfuse, and
- * an agent's call is something the product does: which operation, for which
- * door, run or proposed, with what status and how long it took.
- *
- * ## What it carries
- *
- * Names, codes and numbers, never the call's input or its answer: an agent
- * quotes documents and people, and the PostHog twin of this record
- * (`agent_operation_called`, `lib/agent-api/telemetry.ts`) keeps the same rule.
- * An unknown operation name is the agent's own text and is recorded as
- * `unknown`. The session is the conversation when Piloti made the call, so the
- * call sits beside the chat turn that asked for it. The person is named only
- * under `TRACE_IDENTITY_ATTRIBUTES=true`, the gate every other trace uses
- * (`docs/observability/langfuse.md`).
- *
- * ## Best-effort
- *
- * Posted through the ingestion API without waiting: a tool call never waits for,
- * or fails because of, Langfuse. With Langfuse unconfigured nothing is sent
- * (`langfuseApiConfig`, which has no default host on purpose).
- */
 
-import { LangfuseClient } from '@langfuse/client'
-import { type LangfuseApiConfig, langfuseApiConfig } from './config'
+import { configuredAppHost } from '@/lib/app-origin'
+import { deploymentName } from '@/lib/boot'
+import { langfuseApiConfig } from './config'
+import { type LangfuseSpan, type SpanAttribute, randomSpanId, randomTraceId, sendSpans } from './export'
 
-/** The trace name an analyst filters on (`docs/observability/langfuse.md`, the trace-name table). */
 export const TOOL_CALL_TRACE_NAME = 'agent-tool-call'
 
 export interface ToolCallRecord {
-  /** A catalog or meta-tool name, or null for a name no operation has. */
   operation: string | null
+  variant?: string | null
+  problemCode?: string
+  reason?: string
+  fields?: readonly string[]
+  looks?: Readonly<Record<string, string | number>>
+  notShown?: string
   domain: string | null
-  /** `mcp` for an external agent, `piloti` for Piloti in-product, `a2a` for the A2A door, `platform` for the platform door. */
   door: 'mcp' | 'piloti' | 'a2a' | 'platform'
-  /** The MCP server's mode; null on the A2A door. */
-  mode: 'search' | 'tools' | null
-  /**
-   * `confirm`: put to the person in their own chat; `declined`: they did not
-   * confirm; `person_required`: not run, the client cannot ask the person
-   * (`agent-api/confirmation.ts`).
-   */
   decision: 'run' | 'propose' | 'refused' | 'confirm' | 'declined' | 'person_required'
-  /** `elicitation` when the person confirmed this call in their own chat; `app` when they pressed it on an MCP Apps card; otherwise absent. */
   decisionSource?: 'elicitation' | 'app' | 'app-unverified' | null
   status: number
   startedAt: number
@@ -54,119 +26,153 @@ export interface ToolCallRecord {
   organizationId: string
   userId: string
   conversationId?: string | null
+  protocol?: Record<string, string | boolean | null>
+  traceparent?: string
+  trace?: DoorCallTrace
+  input?: Record<string, unknown>
+  output?: Record<string, unknown>
 }
 
-type IngestionBatch = Parameters<LangfuseClient['api']['ingestion']['batch']>[0]
+const TRACEPARENT = /^[0-9a-f]{2}-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/
 
-/** Langfuse's environment alphabet, as `trace_context.langfuse_environment` coerces `APP_ENV`. Shared by the BFF's traces. */
+export function traceIdOf(traceparent: string | undefined): string | null {
+  const match = traceparent ? TRACEPARENT.exec(traceparent.trim().toLowerCase()) : null
+  if (!match || /^0+$/.test(match[1]!) || /^0+$/.test(match[2]!)) return null
+  return match[1]!
+}
+
 export function environment(raw = process.env.APP_ENV ?? ''): string | undefined {
   const value = raw.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)
   return value && !value.startsWith('langfuse') ? value : undefined
 }
 
-/** The deployed commit, as a trace's release; none when unknown. */
 export function release(raw = process.env.GIT_SHA ?? ''): string | undefined {
   const value = raw.trim()
   return value && value !== 'unknown' ? value : undefined
 }
 
+/** Staging and production both run APP_ENV=production; these tags are what tell their traces apart in PostHog. */
+export function deploymentTags(host = configuredAppHost(), deployment = deploymentName()): string[] {
+  return [...(host ? [`app_host:${host}`] : []), ...(deployment ? [`deployment:${deployment}`] : [])]
+}
+
 const identityOn = () => process.env.TRACE_IDENTITY_ATTRIBUTES?.trim().toLowerCase() === 'true'
 
-/** The ingestion batch for one call. Pure, so the mapping is tested without a network. */
-export function toolCallBatch(call: ToolCallRecord, ids: { traceId: string; observationId: string; eventIds: [string, string] }): IngestionBatch {
+export interface DoorCallTrace {
+  traceId: string
+  spanId: string
+}
+
+export function doorCallTrace(): DoorCallTrace {
+  return { traceId: randomTraceId(), spanId: randomSpanId() }
+}
+
+export const traceparentOf = (trace: DoorCallTrace): string => `00-${trace.traceId}-${trace.spanId}-01`
+
+type Metadata = Record<string, string | number | boolean | null | undefined>
+
+export function traceAttributes(trace: {
+  name: string
+  tags: readonly string[]
+  metadata: Metadata
+  sessionId?: string | null
+  userId?: string | null
+}): Record<string, SpanAttribute> {
   const env = environment()
   const rel = release()
-  const name = `${call.door === 'a2a' ? 'a2a' : 'mcp'}.${call.operation ?? 'unknown'}`
-  const startTime = new Date(call.startedAt).toISOString()
-  const endTime = new Date(call.endedAt).toISOString()
-  const metadata = {
+  return {
+    'langfuse.trace.name': trace.name,
+    'langfuse.trace.tags': [...trace.tags],
+    ...(trace.sessionId ? { 'langfuse.session.id': trace.sessionId } : {}),
+    ...(trace.userId ? { 'langfuse.user.id': trace.userId } : {}),
+    ...(env ? { 'langfuse.environment': env } : {}),
+    ...(rel ? { 'langfuse.release': rel } : {}),
+    ...prefixed('langfuse.trace.metadata.', trace.metadata),
+  }
+}
+
+export const prefixed = (prefix: string, metadata: Metadata): Record<string, SpanAttribute> =>
+  Object.fromEntries(Object.entries(metadata).map(([key, value]) => [`${prefix}${key}`, value]))
+
+const MAX_PAYLOAD_CHARS = 16_000
+
+const payload = (value: Record<string, unknown>): string => JSON.stringify(value).slice(0, MAX_PAYLOAD_CHARS)
+
+export const valueOf = (operation: string | null, variant?: string | null): string =>
+  operation === null ? 'unknown' : variant ? `${operation}#${variant}` : operation
+
+export function reasonOf(call: Pick<ToolCallRecord, 'status' | 'problemCode' | 'reason'>): string {
+  return call.reason ?? (call.problemCode ?? `HTTP_${call.status}`).toLowerCase()
+}
+
+export function outcomeOf(call: Pick<ToolCallRecord, 'status' | 'problemCode' | 'notShown' | 'reason' | 'fields'>): Metadata {
+  if (call.notShown) return { outcome: 'not_shown' }
+  if (call.status < 400) return { outcome: 'answered' }
+  return {
+    outcome: 'refused',
+    problem_code: call.problemCode ?? `HTTP_${call.status}`,
+    reason: reasonOf(call),
+    ...(call.fields?.length ? { fields: call.fields.join(',') } : {}),
+  }
+}
+
+export function toolCallSpan(call: ToolCallRecord, trace: DoorCallTrace): LangfuseSpan {
+  const metadata: Metadata = {
     operation: call.operation ?? 'unknown',
+    ...(call.variant ? { variant: call.variant } : {}),
+    value: valueOf(call.operation, call.variant),
+    ...outcomeOf(call),
+    ...call.looks,
     domain: call.domain,
     door: call.door,
-    mode: call.mode,
     decision: call.decision,
     ...(call.decisionSource ? { decision_source: call.decisionSource } : {}),
     status: call.status,
     duration_ms: call.endedAt - call.startedAt,
     client_id: call.clientId,
+    ...call.protocol,
+    ...(traceIdOf(call.traceparent) ? { client_trace_id: traceIdOf(call.traceparent) } : {}),
   }
   const identity = identityOn()
+  const level = call.status >= 500 ? 'ERROR' : call.status >= 400 || call.notShown ? 'WARNING' : 'DEFAULT'
   return {
-    batch: [
-      {
-        type: 'trace-create',
-        id: ids.eventIds[0],
-        timestamp: startTime,
-        body: {
-          id: ids.traceId,
-          timestamp: startTime,
-          name: TOOL_CALL_TRACE_NAME,
-          metadata,
-          tags: [
-            'feature:agent-mcp',
-            `door:${call.door}`,
-            `decision:${call.decision}`,
-            ...(call.status >= 400 ? [`error:${call.status}`] : []),
-            ...(identity ? [`org:${call.organizationId}`] : []),
-          ],
-          ...(call.conversationId ? { sessionId: call.conversationId } : {}),
-          ...(identity ? { userId: call.userId } : {}),
-          ...(env ? { environment: env } : {}),
-          ...(rel ? { release: rel } : {}),
-        },
-      },
-      {
-        type: 'observation-create',
-        id: ids.eventIds[1],
-        timestamp: startTime,
-        body: {
-          id: ids.observationId,
-          traceId: ids.traceId,
-          type: 'TOOL',
-          name,
-          startTime,
-          endTime,
-          metadata,
-          level: call.status >= 500 ? 'ERROR' : call.status >= 400 ? 'WARNING' : 'DEFAULT',
-          ...(call.status >= 400 ? { statusMessage: `HTTP ${call.status}` } : {}),
-          ...(env ? { environment: env } : {}),
-        },
-      },
-    ],
+    traceId: trace.traceId,
+    spanId: trace.spanId,
+    name: `${call.door === 'a2a' ? 'a2a' : 'mcp'}.${call.operation ?? 'unknown'}`,
+    startedAt: call.startedAt,
+    endedAt: call.endedAt,
+    attributes: {
+      ...traceAttributes({
+        name: TOOL_CALL_TRACE_NAME,
+        tags: [
+          'feature:agent-mcp',
+          `door:${call.door}`,
+          `decision:${call.decision}`,
+          ...(call.status >= 400 ? [`error:${call.status}`] : []),
+          ...(identity ? [`org:${call.organizationId}`] : []),
+          ...deploymentTags(),
+        ],
+        metadata,
+        sessionId: call.conversationId,
+        userId: identity ? call.userId : null,
+      }),
+      'langfuse.observation.type': 'tool',
+      ...(call.input ? { 'langfuse.observation.input': payload(call.input) } : {}),
+      ...(call.output ? { 'langfuse.observation.output': payload(call.output) } : {}),
+      'langfuse.observation.level': level,
+      ...(call.status >= 400 ? { 'langfuse.observation.status_message': `HTTP ${call.status} ${reasonOf(call)}` } : {}),
+      ...(call.notShown ? { 'langfuse.observation.status_message': call.notShown } : {}),
+      ...prefixed('langfuse.observation.metadata.', metadata),
+    },
+    ...(call.status >= 500 ? { failed: `HTTP ${call.status}` } : {}),
   }
 }
 
-let cached: { key: string; client: LangfuseClient } | null = null
-
-/** One ingestion client per configuration, shared by the BFF's own traces. */
-export function clientFor(config: LangfuseApiConfig): LangfuseClient {
-  const key = `${config.baseUrl}\u0000${config.publicKey}\u0000${config.secretKey}`
-  if (cached?.key !== key) {
-    cached = {
-      key,
-      client: new LangfuseClient({ publicKey: config.publicKey, secretKey: config.secretKey, baseUrl: config.baseUrl, timeout: 5 }),
-    }
-  }
-  return cached.client
-}
-
-/** A 32-hex trace id, the form the agent writes and `isTraceId` accepts. */
-const hexId = () => crypto.randomUUID().replace(/-/g, '')
-
-/**
- * Post `call` as its trace. Resolves when sent (or skipped) and never rejects;
- * callers do not await it.
- */
 export async function recordToolCallTrace(call: ToolCallRecord): Promise<void> {
   const config = langfuseApiConfig()
   if (!config) return
   try {
-    const batch = toolCallBatch(call, {
-      traceId: hexId(),
-      observationId: crypto.randomUUID(),
-      eventIds: [crypto.randomUUID(), crypto.randomUUID()],
-    })
-    await clientFor(config).api.ingestion.batch(batch, { timeoutInSeconds: 5, maxRetries: 1 })
+    await sendSpans(config, TOOL_CALL_TRACE_NAME, [toolCallSpan(call, call.trace ?? doorCallTrace())])
   } catch (error) {
     console.warn('[Langfuse] tool call trace failed (non-fatal):', error)
   }

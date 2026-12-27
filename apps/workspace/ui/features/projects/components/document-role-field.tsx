@@ -1,23 +1,6 @@
 'use client'
 
-/**
- * Bind a document to a role, from inside the wizard.
- *
- * What this replaces was a `<Link>` to the Files page dressed as an upload
- * control: the question said "Bebauungsplan ablegen", the click navigated away,
- * and nothing about the project ever recorded which file that was. The known
- * issue in the handover package ("B-Plan-Upload funktioniert nicht") was not a
- * broken upload — there was no upload.
- *
- * Two ways in, because architects arrive in both states: the file is already in
- * the project (pick it) or it is on their machine (drop it, and the binding is
- * made when ingestion accepts it).
- *
- * An upload from here is an upload like any other (ADR-0086): it opens a batch
- * before the first file goes and seals it after the last, so the uploader gets
- * the same inbox notice and summary, and the project's history lists it.
- */
-
+import { changeDocuments } from '@/lib/documents/document-changes'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { Camera, CheckCircle2, FileText, Loader2, Paperclip, Upload, X } from 'lucide-react'
 import { toast } from 'sonner'
@@ -32,15 +15,23 @@ import {
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
+import { LoadError } from '@/components/ui/load-error'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { loadUploadScreeningPolicy } from '@/adapters/api/upload-screening-policy'
+import { documentTitle } from '@/lib/documents/display-name'
 import { screenUploadName, type NameMatch } from '@/lib/upload-screening/name-screen'
 import { describeScreenedOut } from '@/lib/upload-screening/quarantine'
 import { nameStopMatchesOf } from '@/lib/upload-screening/name-stop'
 import type { UploadScreeningPolicy } from '@/lib/upload-screening/policy'
 import { exclusionsByTerm, openUploadBatch, sealUploadBatch } from '@/features/documents/lib/upload-batch'
 import { useFileDragDrop } from '@/features/documents/hooks/use-file-drag-drop'
+import {
+  NameConflictDialog,
+  nameConflictOfResponse,
+  uploadConflictRow,
+  useNameConflictPrompt,
+} from '@/features/documents'
 import {
   bindDocumentRole,
   DocumentRoleRequestError,
@@ -56,25 +47,14 @@ import type { PendingRoleBind } from '../lib/pending-role-binds'
 interface DocumentRoleFieldProps {
   projectId: string
   role: DocumentRole
-  /** The building this binding belongs to, for a `building` role. */
   scopeInstanceId?: string | null
-  /** Rendered above the control; the question supplies its own label. */
   label?: string
-  /**
-   * The building is not saved yet (`pending-role-binds`): a choice is held by
-   * the wizard and made on its save, instead of being refused by the server.
-   */
   deferred?: {
     pending: readonly PendingRoleBind[]
     onDefer: (documentId: string, filename: string) => void
     onDiscard: (bind: PendingRoleBind) => void
-    /** Hands an upload to the wizard, whose save waits for it (`createUploadTracker`). */
     track: (work: Promise<unknown>) => void
   }
-}
-
-function documentLabel(binding: { displayName?: string | null; filename: string }): string {
-  return binding.displayName?.trim() || binding.filename
 }
 
 export function DocumentRoleField({
@@ -87,10 +67,12 @@ export function DocumentRoleField({
   const definition = documentRoleDefinition(role)
   const tFiles = useTranslations(filesCopy)
   const tRole = useTranslations(projectsCopy, 'intake.documentRole')
-  const { bindings, documents, refresh } = useDocumentRoles(projectId)
+  const { bindings, documents, failed, refresh } = useDocumentRoles(projectId)
   const [busy, setBusy] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
+  const conflictPrompt = useNameConflictPrompt()
+  const { ask } = conflictPrompt
 
   const mine = useMemo(
     () =>
@@ -100,14 +82,6 @@ export function DocumentRoleField({
     [bindings, role, scopeInstanceId]
   )
 
-  /**
-   * Run an action and surface a rejection.
-   *
-   * `bind`, `unbind` and `uploadAndBind` were every one of them invoked with a
-   * bare `void`, so a network error or a malformed response rejected into
-   * nothing: the upload flow could leave a file uploaded and unbound while the
-   * UI reported no failure at all.
-   */
   const run = useCallback(
     (action: Promise<void>) => {
       void action.catch(() => toast.error(tRole('actionFailed')))
@@ -115,47 +89,46 @@ export function DocumentRoleField({
     [tRole]
   )
 
-  const bind = useCallback(
+  const attach = useCallback(
     async (documentId: string, filename?: string) => {
       if (deferred) {
         const known = documents.find((document) => document.id === documentId)
         deferred.onDefer(
           documentId,
-          filename ?? (known ? documentLabel({ displayName: known.displayName ?? null, filename: known.filename }) : documentId)
+          filename ?? (known ? documentTitle({ displayName: known.displayName ?? null, filename: known.filename }) : documentId)
         )
-        // The upload is a real document now, and the picker should offer it.
         await refresh({ afterWrite: true })
         return
       }
+      let replaced: RoleBinding[]
+      try {
+        ;({ replaced } = await bindDocumentRole(projectId, { documentId, role, scopeInstanceId }))
+      } catch (error) {
+        if (!(error instanceof DocumentRoleRequestError)) throw error
+        console.warn('[document-role] binding refused:', error.status, error.body)
+        toast.error(tRole('bindFailed'))
+        await refresh({ afterWrite: true })
+        return
+      }
+      for (const previous of replaced) {
+        toast.info(tRole('replaced', { name: documentTitle(previous), role: definition.label }))
+      }
+      await refresh({ afterWrite: true })
+    },
+    [definition.label, deferred, documents, projectId, refresh, role, scopeInstanceId, tRole]
+  )
+
+  const pick = useCallback(
+    async (documentId: string) => {
+      if (deferred) return attach(documentId)
       setBusy(true)
       try {
-        let replaced: RoleBinding[]
-        try {
-          ;({ replaced } = await bindDocumentRole(projectId, { documentId, role, scopeInstanceId }))
-        } catch (error) {
-          if (!(error instanceof DocumentRoleRequestError)) throw error
-          // The envelope's `error` is English and for the log; the toast says
-          // it in the reader's language (`i18n/raw-error-copy.spec.ts`).
-          console.warn('[document-role] binding refused:', error.status, error.body)
-          toast.error(tRole('bindFailed'))
-          // The upload may have succeeded even though the binding did not.
-          // Returning without refreshing left the new file out of `documents`,
-          // so this mounted field could not offer it for a retry.
-          await refresh({ afterWrite: true })
-          return
-        }
-        // A single-holder role displaces whatever held it. Naming the document
-        // that stopped being the Bebauungsplan is the whole reason the service
-        // returns it rather than swallowing the replacement.
-        for (const previous of replaced) {
-          toast.info(tRole('replaced', { name: documentLabel(previous), role: definition.label }))
-        }
-        await refresh({ afterWrite: true })
+        await attach(documentId)
       } finally {
         setBusy(false)
       }
     },
-    [definition.label, deferred, documents, projectId, refresh, role, scopeInstanceId, tRole]
+    [attach, deferred]
   )
 
   const unbind = useCallback(
@@ -183,14 +156,9 @@ export function DocumentRoleField({
       if (list.length === 0) return
       setBusy(true)
       try {
-        // The office's name screen, before a byte leaves (ADR-0086): a file it
-        // holds back is not sent, exactly as on the Files page. The server
-        // repeats the check, but only after the bytes have arrived. The file
-        // lands at the project root, so its name is all there is to screen.
-        // A policy that cannot be read sends nothing.
         let policy: UploadScreeningPolicy
         try {
-          policy = await loadUploadScreeningPolicy()
+          policy = await loadUploadScreeningPolicy(projectId)
         } catch {
           toast.error(tFiles('errors.screeningPolicyUnavailable'))
           return
@@ -201,7 +169,6 @@ export function DocumentRoleField({
           if (verdict.blocked) screenedOut.push({ file, matches: verdict.matches })
           return !verdict.blocked
         })
-        // Null: no summary, and the upload goes ahead regardless.
         const batchId =
           allowed.length > 0
             ? await openUploadBatch({
@@ -215,19 +182,34 @@ export function DocumentRoleField({
             : null
         let unchanged = 0
         let failed = 0
-        // Stopped by the server's repeat of the name check (422): not uploaded,
-        // like the stops above, and counted by term, not as failures (ADR-0086).
         const serverStopped: Array<{ file: File; matches: NameMatch[] }> = []
-        // Files whose upload answered, so a request that threw leaves the
-        // rest counted as not arrived when the batch is sealed.
         let answered = 0
         try {
           for (const file of allowed) {
-            const form = new FormData()
-            form.append('file', file)
-            form.append('projectId', projectId)
-            if (batchId) form.append('uploadBatchId', batchId)
-            const response = await fetch('/api/documents/upload', { method: 'POST', body: form })
+            const send = (onConflict?: 'replace' | 'keep_both') => {
+              const form = new FormData()
+              form.append('file', file)
+              form.append('projectId', projectId)
+              if (onConflict) form.append('onConflict', onConflict)
+              if (batchId) form.append('uploadBatchId', batchId)
+              return changeDocuments('/api/documents/upload', { method: 'POST', body: form })
+            }
+            let response = await send()
+            const conflict = await nameConflictOfResponse(response)
+            if (conflict) {
+              const choice = (
+                await ask({
+                  operation: 'upload',
+                  folderName: '',
+                  rows: [uploadConflictRow({ key: file.name, path: file.name, name: file.name }, conflict)],
+                })
+              )?.get(file.name)
+              if (!choice || choice === 'skip') {
+                answered += 1
+                continue
+              }
+              response = await send(choice)
+            }
             answered += 1
             if (!response.ok) {
               const matches = nameStopMatchesOf(await response.json().catch(() => null))
@@ -242,13 +224,11 @@ export function DocumentRoleField({
             const body = (await response.json()) as { documentId?: string; unchanged?: boolean }
             if (body.unchanged) unchanged += 1
             const documentId = body.documentId
-            // No id means the upload succeeded but we cannot name what to bind.
-            // Say so rather than reporting a binding that does not exist.
             if (!documentId) {
               toast.error(tRole('uploadedUnbound', { name: file.name }))
               continue
             }
-            await bind(documentId, file.name)
+            await attach(documentId, file.name)
           }
         } finally {
           const excluded = exclusionsByTerm(serverStopped.map(({ matches }) => matches))
@@ -266,11 +246,9 @@ export function DocumentRoleField({
         setBusy(false)
       }
     },
-    [bind, projectId, tFiles, tRole]
+    [ask, attach, projectId, tFiles, tRole]
   )
 
-  // An upload for a building not saved yet binds when it answers; the wizard's
-  // save waits for it, so a quick „Speichern“ cannot leave the file unbound.
   const upload = useCallback(
     (files: FileList | File[]) => {
       const work = uploadAndBind(files)
@@ -280,11 +258,6 @@ export function DocumentRoleField({
     [deferred, run, uploadAndBind]
   )
 
-  // A slot that holds one document takes one file. Binding all of them made
-  // each replace the last, silently keeping only the final file; now the
-  // reader is told which one was taken. Refused while a write is in flight:
-  // the other controls are disabled, and two overlapping writes to a
-  // single-holder slot leave whichever finishes LAST as the holder.
   const takeDrop = useCallback(
     (dropped: File[]) => {
       if (dropped.length === 0) return
@@ -312,8 +285,13 @@ export function DocumentRoleField({
   const selectable = documents.filter((document) => !alreadyBound.has(document.id))
   const full = definition.cardinality === 'one' && mine.length + held.length > 0
 
+  if (failed) {
+    return <LoadError title={tRole('loadFailed')} onRetry={() => void refresh()} />
+  }
+
   return (
     <div className="flex flex-col gap-2">
+      <NameConflictDialog prompt={conflictPrompt} />
       {label && <span className="text-sm font-medium">{label}</span>}
       {definition.why && <p className="text-muted-foreground text-xs">{definition.why}</p>}
 
@@ -331,12 +309,7 @@ export function DocumentRoleField({
             >
               <CheckCircle2 className="text-primary size-4 shrink-0" aria-hidden />
               <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{documentLabel(binding)}</span>
-              {binding.confidence === 'suggested' && (
-                <span className="text-muted-foreground shrink-0 rounded border border-dashed px-1.5 py-0.5 font-mono text-[10px]">
-                  {tRole('suggested')}
-                </span>
-              )}
+              <span className="min-w-0 flex-1 truncate">{documentTitle(binding)}</span>
               <Button
                 type="button"
                 variant="ghost"
@@ -344,7 +317,7 @@ export function DocumentRoleField({
                 className="size-7 shrink-0"
                 disabled={busy}
                 onClick={() => run(unbind(binding.id))}
-                aria-label={tRole('unbindAria', { name: documentLabel(binding), role: definition.label })}
+                aria-label={tRole('unbindAria', { name: documentTitle(binding), role: definition.label })}
               >
                 <X className="size-3.5" aria-hidden />
               </Button>
@@ -376,7 +349,7 @@ export function DocumentRoleField({
 
       <div className="flex flex-wrap items-center gap-2">
         {selectable.length > 0 && (
-          <Select disabled={busy} value="" onValueChange={(value) => run(bind(value))}>
+          <Select disabled={busy} value="" onValueChange={(value) => run(pick(value))}>
             <SelectTrigger className="h-9 max-w-xs pointer-coarse:h-11">
               <SelectValue
                 placeholder={full ? tRole('pickOther') : tRole('pickExisting')}
@@ -385,7 +358,7 @@ export function DocumentRoleField({
             <SelectContent>
               {selectable.map((document) => (
                 <SelectItem key={document.id} value={document.id}>
-                  {documentLabel({
+                  {documentTitle({
                     displayName: document.displayName ?? null,
                     filename: document.filename,
                   })}
@@ -407,7 +380,7 @@ export function DocumentRoleField({
         />
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           disabled={busy}
           onClick={() => inputRef.current?.click()}
@@ -440,7 +413,7 @@ export function DocumentRoleField({
         />
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           disabled={busy}
           className="pointer-fine:hidden"
@@ -451,9 +424,6 @@ export function DocumentRoleField({
         </Button>
       </div>
 
-      {/* Drag and drop is a pointer gesture; on a touch screen the line would
-          promise something the reader cannot do, and it took the place of the
-          two buttons above. */}
       <div
         {...dragHandlers}
         aria-label={tRole('dropAria', { role: definition.label })}

@@ -1,18 +1,14 @@
-/**
- * Archiv folders API — list and create folders in the org-wide Archiv.
- *
- * The twin of `/api/projects/[id]/folders`, with the same handlers
- * (`@/lib/documents/folder-route-handlers`) and the same response shapes.
- * Authz and logic live in `@/lib/office-shelf/folder-service`: any member reads, and
- * creating takes `org:office_shelf:manage` (ADR-0024, ADR-0078).
- */
-
 import { apiRoute } from '@/lib/api/handler'
 import { createFolderHandler, listFoldersHandler } from '@/lib/documents/folder-route-handlers'
 import { createOfficeShelfFolder, listOfficeShelfFolders } from '@/lib/office-shelf/folder-service'
+import { withoutStandardsTree } from '@/lib/office-shelf/standards-folder'
+import { isOfficeStandardsEnabled } from '@/lib/authz/feature-flags'
 
 export const GET = apiRoute(
-  listFoldersHandler<unknown>((_params, session) => listOfficeShelfFolders(session)),
+  listFoldersHandler<unknown>(async (_params, session) => {
+    const folders = await listOfficeShelfFolders(session)
+    return isOfficeStandardsEnabled(session) ? withoutStandardsTree(folders) : folders
+  }),
   {
     authz: {
       sessionOnly: true,

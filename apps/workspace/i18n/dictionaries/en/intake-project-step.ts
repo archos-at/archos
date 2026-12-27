@@ -1,7 +1,3 @@
-/**
- * intakeProjectStep namespace: step 1, Projekt: what the dialog took, and the people in the project (`/app/projects/[id]/setup`, ticket 26,
- * `docs/design/project-setup-five-steps.md`).
- */
 export const intakeProjectStep = {
   title: 'Is this right, and who is working on it?',
   intro: 'Everything here is optional and can be changed later.',
@@ -34,6 +30,33 @@ export const intakeProjectStep = {
     saving: 'Saving …',
     cancel: 'Cancel',
     saved: 'Saved.',
+    saveFailed: 'That did not work. Please try again.',
+    addressOnlySaved: 'The address was saved, the rest was not. Please try again.',
+    emptiedKept: 'An empty field does not delete what is stored. It was kept.',
+  },
+  stage: {
+    label: 'Stage',
+    aria: 'Where the project stands',
+    options: {
+      planning: 'In planning',
+      filed: 'Filed',
+      approved: 'Approved',
+      closed: 'Closed',
+    },
+    closedInOverview: 'A project is closed in the project overview.',
+    projectStart: 'Project start',
+    projectEnd: 'Project end',
+    filedOn: 'Filed on',
+    decidedOn: 'Decided on',
+    unknown: "I don't know",
+    notKnown: 'Not known',
+    open: 'Not given yet',
+    running: 'Still running',
+    accept: 'Accept',
+    suggested: 'Suggested by {productName}',
+    month: 'Month',
+    year: 'Year',
+    filedHelp: 'The law in force on this day applies.',
     saveFailed: 'That did not work. Please try again.',
   },
   people: {
@@ -88,6 +111,7 @@ export const intakeProjectStep = {
     saving: 'Saving …',
     cancel: 'Cancel',
     addedColleague: '{name} is now in the project.',
+    functionNotSaved: '{name} was added to the project, but the function was not saved.',
     addedExternal: '{name} is now among the people.',
     saved: 'Saved.',
     roleChanged: '{name} is now {role}.',

@@ -1,23 +1,9 @@
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { I18nProvider } from '@/i18n'
 
 import { BudgetUsageCard } from './budget-usage-card'
-
-/**
- * These pin the *visualization* decisions, not the budget arithmetic — the
- * things a later refactor is most likely to undo without noticing:
- *
- * - colour follows the model, ordering follows the money. A reader who learned
- *   that a model is blue must keep seeing it blue when the leaderboard changes,
- *   so slots are handed out alphabetically while rows are sorted by spend.
- * - the ninth model folds into a neutral "Other" instead of getting a generated
- *   hue, and Other is pinned last however much it spent.
- * - every number is readable without hovering. Three of the eight light-mode
- *   slots sit below 3:1 on white, which the method only permits when the values
- *   are also present as text — so the table is always open, never a toggle.
- * - the meter carries state, which is why it stopped being painted by model.
- */
 
 interface ModelFixture {
   model: string
@@ -56,7 +42,6 @@ const model = (name: string, dayAmount: number, monthAmount: number): ModelFixtu
   month: { amount: monthAmount, events: Math.round(monthAmount) },
 })
 
-/** Answers only the two endpoints a non-admin card reaches for. */
 function stubFetch(usage: unknown): void {
   vi.stubGlobal(
     'fetch',
@@ -74,7 +59,7 @@ const rowNames = (): string[] =>
   within(screen.getByTestId('spend-table'))
     .getAllByRole('row')
     .slice(1)
-    .map((row) => row.querySelector('.font-mono')?.textContent ?? '')
+    .map((row) => within(row).getByTestId('spend-series-name').textContent ?? '')
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -92,12 +77,7 @@ describe('BudgetUsageCard — spend visualization', () => {
     render(<BudgetUsageCard isAdmin={false} />)
 
     const bar = await screen.findByTestId('spend-composition')
-    // Table rows read biggest-first — rows don't touch, so rank is free…
-    expect(rowNames()).toEqual(['zeta-model', 'alpha-model', 'mid-model'])
-    // …but the stack goes in PALETTE order, because only adjacent slots have a
-    // validated colourblind separation and stacking by size would put arbitrary
-    // pairs together. The hue is bound to the alphabetical slot either way, so
-    // the biggest spender is not slot 1.
+    expect(rowNames()).toEqual(['Zeta Model', 'Alpha Model', 'Mid Model'])
     const fills = Array.from(bar.children).map((el) => (el as HTMLElement).style.backgroundColor)
     expect(fills).toEqual([
       'var(--spend-series-1)', // alpha-model
@@ -108,8 +88,6 @@ describe('BudgetUsageCard — spend visualization', () => {
 
   test('folds the ninth model into a neutral Other, pinned last', async () => {
     const many = Array.from({ length: 10 }, (_, i) =>
-      // The tail models are the alphabetically last two but the biggest spenders,
-      // so a rank-ordered fold would have put them in a slot.
       model(`model-${String(i).padStart(2, '0')}`, 0, i >= 8 ? 500 : 10)
     )
     stubFetch(usageBody(many))
@@ -123,13 +101,23 @@ describe('BudgetUsageCard — spend visualization', () => {
     expect(rowNames().at(-1)).toContain('Other models')
   })
 
+  test('names each model as people say it, as the AI settings do, its id in the tooltip', async () => {
+    stubFetch(usageBody([model('openai/gpt-5.5', 1, 30), model('anthropic/claude-opus-5.5:thinking', 5, 60)]))
+    render(<BudgetUsageCard isAdmin={false} />)
+
+    await screen.findByTestId('spend-table')
+    expect(rowNames()).toEqual(['Claude Opus 5.5', 'GPT 5.5'])
+    const names = within(screen.getByTestId('spend-table')).getAllByTestId('spend-series-name')
+    expect(names.map((name) => name.getAttribute('title'))).toEqual(['anthropic/claude-opus-5.5:thinking', 'openai/gpt-5.5'])
+    expect(within(screen.getByTestId('spend-table')).queryByText('openai/gpt-5.5')).toBeNull()
+  })
+
   test('prints every value as text, so nothing is reachable only by hovering', async () => {
     stubFetch(usageBody([model('alpha-model', 1, 30), model('zeta-model', 5, 60)]))
     render(<BudgetUsageCard isAdmin={false} />)
 
     await screen.findByTestId('spend-table')
     const table = screen.getByTestId('spend-table')
-    // Month credits, today's credits and the request counts all live in the table.
     expect(within(table).getByText('60 credits')).toBeDefined()
     expect(within(table).getByText('30 credits')).toBeDefined()
     expect(within(table).getByText('5 credits')).toBeDefined()
@@ -146,14 +134,12 @@ describe('BudgetUsageCard — spend visualization', () => {
     expect(today.dataset.testid).toBe('budget-meter-within')
     expect(month.dataset.testid).toBe('budget-meter-over')
 
-    // Under the limit the fill is the accent; at or over it, the status step.
     expect((today.firstElementChild as HTMLElement).style.backgroundColor).toBe(
       'var(--spend-meter)'
     )
     expect((month.firstElementChild as HTMLElement).style.backgroundColor).toBe(
       'var(--spend-meter-over)'
     )
-    // The overshoot is only legible if the limit is still marked on the track.
     expect(within(month).getByTestId('budget-limit-tick')).toBeDefined()
     expect(within(today).queryByTestId('budget-limit-tick')).toBeNull()
     expect(screen.getByText('120 credits of 100 credits')).toBeDefined()
@@ -173,7 +159,6 @@ describe('BudgetUsageCard — spend visualization', () => {
     expect(screen.getByTestId('budget-own-key-note')).toBeDefined()
     expect(screen.getByText('48.2K tokens of 100K tokens')).toBeDefined()
     expect(within(screen.getByTestId('spend-table')).getByText('812 tokens')).toBeDefined()
-    // No amount anywhere is a credit amount; the note may name the word.
     expect(screen.queryByText(/\d\s?credits/i)).toBeNull()
   })
 
@@ -181,15 +166,12 @@ describe('BudgetUsageCard — spend visualization', () => {
     stubFetch(usageBody([]))
     render(<BudgetUsageCard isAdmin={false} />)
 
-    expect(await screen.findByText('No LLM usage recorded in this window yet.')).toBeDefined()
+    expect(await screen.findByText('No usage recorded in this period.')).toBeDefined()
     expect(screen.queryByTestId('spend-composition')).toBeNull()
     expect(screen.queryByTestId('spend-table')).toBeNull()
   })
 
   test('an unreadable organization limit blocks Save instead of saving no limit', async () => {
-    // `null` is what the route stores as NO LIMIT. The old parser returned it
-    // for "fünf" and "-5" as well as for a blank field, so a typo removed the
-    // organization's cap without a word.
     const calls: { url: string; method: string; body?: string }[] = []
     vi.stubGlobal(
       'fetch',
@@ -199,7 +181,7 @@ describe('BudgetUsageCard — spend visualization', () => {
         const body = url.includes('/usage')
           ? usageBody([model('openai/gpt-5', 1, 10)], { dailyLimit: 50, monthlyLimit: null })
           : url.includes('/budgets')
-            ? { organization: { dailyLimit: '50', monthlyLimit: null }, policies: [] }
+            ? { organization: { dailyLimit: 50, monthlyLimit: null }, policies: [] }
             : url.includes('/members')
               ? { members: [] }
               : { projects: [] }
@@ -221,5 +203,98 @@ describe('BudgetUsageCard — spend visualization', () => {
     await userEvent.clear(daily)
     expect(daily).not.toHaveAttribute('aria-invalid')
     expect(save).not.toBeDisabled()
+  })
+
+  test.each([
+    [false, 'shared by the whole office.'],
+    [true, 'set specifically for your office'],
+  ])('explains the ingest allowance by where it came from (set by an operator: %s)', async (explicit, copy) => {
+    stubFetch({
+      ...(usageBody([model('alpha-model', 1, 30)], { dailyLimit: 10, monthlyLimit: 100 }) as object),
+      ingest: { month: { amount: 40, events: 3 }, monthlyLimit: explicit ? 5000 : 300, explicit },
+    })
+    render(<BudgetUsageCard isAdmin={false} />)
+
+    const ingest = await screen.findByTestId('ingest-usage')
+    expect(ingest).toHaveTextContent(copy)
+    expect(ingest).not.toHaveTextContent(explicit ? 'shared by the whole office.' : 'set specifically')
+  })
+})
+
+describe('BudgetUsageCard — setting limits', () => {
+  interface Call {
+    url: string
+    method: string
+    body: unknown
+  }
+
+  function stubOffice(stored: { dailyLimit: number | null; monthlyLimit: number | null }): Call[] {
+    const calls: Call[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+        if (url === '/api/organization/usage') return Response.json(usageBody([]))
+        if (url === '/api/organization/budgets') {
+          return Response.json({
+            organization: stored,
+            policies: [],
+            projects: [{ id: 'p1', name: 'Wohnbau Graz' }],
+          })
+        }
+        if (url === '/api/organization/members') {
+          return Response.json({ members: [{ id: 'user_1', email: 'anna@example.com', name: 'Anna Weber' }] })
+        }
+        return new Response(null, { status: 403 })
+      })
+    )
+    return calls
+  }
+
+  test('shows a German reader the stored amounts the way they are typed, ready to save again', async () => {
+    const calls = stubOffice({ dailyLimit: 12.125, monthlyLimit: 1.5 })
+    render(
+      <I18nProvider initialLocale="de">
+        <BudgetUsageCard isAdmin />
+      </I18nProvider>
+    )
+
+    expect(await screen.findByLabelText(/Tageslimit/)).toHaveValue('12,125')
+    expect(screen.getByLabelText(/Monatslimit/)).toHaveValue('1,5')
+    const save = screen.getByRole('button', { name: 'Limits speichern' })
+    expect(save).toBeEnabled()
+    await userEvent.click(save)
+
+    await waitFor(() => expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({
+      dailyLimit: 12.125,
+      monthlyLimit: 1.5,
+    }))
+  })
+
+  test('keeps an organization limit being typed when a member limit is saved beside it', async () => {
+    stubOffice({ dailyLimit: 50, monthlyLimit: null })
+    render(<BudgetUsageCard isAdmin />)
+
+    const daily = await screen.findByLabelText(/Daily limit/i)
+    await userEvent.clear(daily)
+    await userEvent.type(daily, '75')
+    await userEvent.click(await screen.findByRole('button', { name: /anna@example\.com/ }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText(/Monthly limit/i), '20')
+    await userEvent.click(within(dialog).getByRole('button', { name: /Save/i }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByLabelText(/Daily limit/i)).toHaveValue('75')
+  })
+
+  test('offers every project the budgets answer names, whether the reader may open it or not', async () => {
+    stubOffice({ dailyLimit: null, monthlyLimit: null })
+    render(<BudgetUsageCard isAdmin />)
+
+    await userEvent.click(await screen.findByRole('combobox'))
+
+    expect(await screen.findByRole('option', { name: 'Wohnbau Graz' })).toBeInTheDocument()
   })
 })

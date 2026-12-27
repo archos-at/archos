@@ -1,3 +1,4 @@
+import { FIRST_PLACE } from '@/components/shell/landing'
 import Link from 'next/link'
 
 import { Button } from '@/components/ui/button'
@@ -10,14 +11,13 @@ export default async function NotFound() {
   const t = await getTranslations(errorsCopy)
   return (
     <StatusScreen
-      // A door that opens onto a room that was never built.
       art={<StatusDrawing kind="missing" className="w-72 sm:w-96" />}
       code={t('notFound.code')}
       title={t('notFound.title')}
       description={t('notFound.description')}
       actions={
         <Button asChild>
-          <Link href="/app/projects">{t('notFound.action')}</Link>
+          <Link href={FIRST_PLACE}>{t('notFound.action')}</Link>
         </Button>
       }
     />

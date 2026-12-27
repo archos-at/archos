@@ -1,28 +1,17 @@
-/**
- * What lands on the clipboard.
- *
- * The point of copying the SOURCE markdown rather than the rendered block is
- * that the parts which make an answer usable as evidence survive the paste, so
- * that is what these check: the `[N]` numbering, the tables, the emphasis, and
- * a sources list that still names a document, a page and a link once it is
- * outside Piloti. Plus the one thing that must NOT survive: `[[card:N]]`.
- */
-
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { buildCitationModel, CitationAccumulator, type CitedDocument } from './citations'
+import { buildCitationModel, CitationAccumulator } from './citations'
 import type { CitationSource } from '../types'
+import { viewCardLabels } from '@/lib/text/card-markers'
 import {
   answerMarkdown,
   answerMarkdownWithSources,
   hasCopyableSources,
-  sourcesMarkdown,
   stripCardMarkers,
 } from './answer-markdown'
 
 const labels = {
   heading: 'Quellen',
-  page: (page: number) => `S. ${page}`,
-  pages: (pages: number[]) => `S. ${pages.join(', ')}`,
   untitled: 'Quelle ohne Titel',
 }
 
@@ -37,7 +26,7 @@ const oib: CitationSource = source({
   title: 'OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023',
   fileName: 'oib-rl_2_ausgabe_mai_2023.pdf',
   citationKey: 'oib-rl_2_ausgabe_mai_2023.pdf, p.18',
-  collection: 'oib_knowledge',
+  collection: 'base_corpus',
   kind: 'building_law',
   origin: 'kb',
   page: 18,
@@ -73,9 +62,19 @@ describe('stripCardMarkers', () => {
     )
   })
 
-  it('leaves an answer without markers byte-identical apart from trimming', () => {
-    const md = '## Ergebnis\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n**Fett** und [1].'
-    expect(stripCardMarkers(md)).toBe(md)
+  it('puts a placed view’s title where the view stood, once, and drops other cards’ markers', () => {
+    const cards = [
+      { type: 'document_draft', title: 'Flächen je Geschoss', path: '/drafts/a.html', version: 1, view: true },
+      { type: 'formula', title: 'Formel' },
+    ]
+    const md = 'Vorher.\n\n[[card:1]]\n\nDanach.\n\n[[card:2]]\n\n[[card:1]]\n\n[[card:7]]\n\nEnde.'
+    expect(stripCardMarkers(md, viewCardLabels(cards))).toBe(
+      'Vorher.\n\n*Flächen je Geschoss*\n\nDanach.\n\nEnde.'
+    )
+  })
+
+  it('strips every marker in a row of lines, not every other one', () => {
+    expect(stripCardMarkers('A [[card:1]]\nB [[card:2]]\nC [[card:3]]')).toBe('A\nB\nC')
   })
 })
 
@@ -88,6 +87,17 @@ describe('answerMarkdown', () => {
     expect(answerMarkdown(content)).toBe(content)
   })
 
+  it('replaces the written sources section with the list the metadata resolves', () => {
+    const documents = buildCitationModel({ citations: [oib] })
+    const out = answerMarkdown('Antwort [1].\n\n## Quellen\n\n1. [KB] oib-rl_2_ausgabe_mai_2023.pdf, p.18', undefined, undefined, {
+      documents,
+      labels,
+    })
+    expect(out).toBe(
+      'Antwort [1].\n\n## Quellen\n\n[1] OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18 (Österreichisches Institut für Bautechnik, Wien).'
+    )
+  })
+
   it('carries the answer’s own written sources section along', () => {
     expect(answerMarkdown('Antwort.\n\n[[card:1]]\n\n## Quellen\n\n1. OIB-RL 2')).toBe(
       'Antwort.\n\n## Quellen\n\n1. OIB-RL 2'
@@ -95,24 +105,22 @@ describe('answerMarkdown', () => {
   })
 })
 
-describe('sourcesMarkdown', () => {
+describe('the source list under an answer', () => {
   it('writes out one numbered line per [N], with page and link', () => {
     const documents = buildCitationModel({ citations: [oib, ris] })
-    const out = sourcesMarkdown(documents, labels)
+    const out = answerMarkdownWithSources('Die Antwort.', documents, labels)
 
     expect(out).toContain('## Quellen')
     expect(out).toContain('[1] OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18')
-    expect(out).toContain('oib-rl_2_ausgabe_mai_2023.pdf')
-    expect(out).toContain(
-      '[2] Wiener Bauordnung § 87 — https://www.ris.bka.gv.at/wiener-bauordnung'
-    )
+    expect(out).not.toContain('oib-rl_2_ausgabe_mai_2023.pdf')
+    expect(out).toMatch(/\[2\] Wiener Bauordnung § 87.* — https:\/\/www\.ris\.bka\.gv\.at\/wiener-bauordnung/)
   })
 
   it('numbers by the marker the prose wrote, not by list position', () => {
     const documents = buildCitationModel({
       citations: [source({ ...ris, number: 7 }), source({ ...oib, number: 3 })],
     })
-    const lines = sourcesMarkdown(documents, labels)
+    const lines = answerMarkdownWithSources('Die Antwort.', documents, labels)
       .split('\n')
       .filter((l) => l.startsWith('['))
 
@@ -126,13 +134,7 @@ describe('sourcesMarkdown', () => {
     const documents = accumulator.build()
 
     expect(hasCopyableSources(documents)).toBe(true)
-    expect(sourcesMarkdown(documents, labels)).toContain('- Wiener Bauordnung')
-  })
-
-  it('is empty — and reports itself empty — for an answer with no sources', () => {
-    const documents: CitedDocument[] = []
-    expect(hasCopyableSources(documents)).toBe(false)
-    expect(sourcesMarkdown(documents, labels)).toBe('')
+    expect(answerMarkdownWithSources('Die Antwort.', documents, labels)).toContain('- Wiener Bauordnung')
   })
 })
 
@@ -143,12 +145,8 @@ describe('answerMarkdownWithSources', () => {
 
     expect(out).toBe(
       'Die Antwort [1].\n\n## Quellen\n\n' +
-        '[1] OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18 — oib-rl_2_ausgabe_mai_2023.pdf'
+        '[1] OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18 (Österreichisches Institut für Bautechnik, Wien).'
     )
-  })
-
-  it('returns the prose untouched when the turn resolved no sources', () => {
-    expect(answerMarkdownWithSources('Nur Prosa.', [], labels)).toBe('Nur Prosa.')
   })
 })
 

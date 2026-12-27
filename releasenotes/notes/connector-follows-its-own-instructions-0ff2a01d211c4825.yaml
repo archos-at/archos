@@ -1,0 +1,7 @@
+---
+# area: agents
+# date: 2026-12-23
+improvements:
+  - >
+    The agent now reads what a connected app says about using its tools. If you ask for a new Notion page without saying
+    where, for example, Notion itself asks for a private draft that you can move later.

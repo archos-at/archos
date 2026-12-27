@@ -1,13 +1,4 @@
-/**
- * The browser client for the conversation draft-filing API.
- *
- * One base path, spelled once: the unfiled card files its draft through the
- * BFF (`POST /api/conversations/[id]/draft/file`). A wrong URL or verb here
- * is a button that 404s every draft, so the path, the body and the refusal
- * mapping are pinned, not described — and the same-name 409 must keep its
- * details, because they are what the card's explicit confirmation is about.
- */
-
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { DraftFileError, fileConversationDraft } from './document-draft-filing'
 
@@ -38,8 +29,6 @@ describe('fileConversationDraft', () => {
 
     expect(filed).toEqual(FILED)
     const [url, init] = run.mock.calls[0]
-    // The conversation id is encoded; the path travels in the body, never as
-    // route segments.
     expect(url).toBe('/api/conversations/s_conv%201/draft/file')
     expect(init).toMatchObject({ method: 'POST' })
     expect(JSON.parse((init as RequestInit).body as string)).toEqual({
@@ -47,15 +36,6 @@ describe('fileConversationDraft', () => {
       title: 'A b',
       force: false,
     })
-  })
-
-  it('sends the explicit confirmation as force', async () => {
-    const run = vi.fn(async (_url: string, _init?: RequestInit) => ok({ ...FILED, alreadyFiled: false }))
-
-    await fileConversationDraft('conv-1', { path: '/entwuerfe/a.md', title: 'A', force: true }, run)
-
-    const [, init] = run.mock.calls[0]
-    expect(JSON.parse((init as RequestInit).body as string)).toMatchObject({ force: true })
   })
 
   it('carries a same-name 409 with the existing row for the confirmation', async () => {

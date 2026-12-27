@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-11-25
+fixes:
+  - >
+    When you start a chat on a computer, it joins „Recent chats“ by fading in
+    at the top, and the other chats slide down instead of jumping.

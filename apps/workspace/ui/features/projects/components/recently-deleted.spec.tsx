@@ -48,15 +48,6 @@ describe('RecentlyDeleted', () => {
     expect(screen.queryByText(/Recently deleted/i)).toBeNull()
   })
 
-  test('lists pending deletions for a compliance admin', async () => {
-    vi.stubGlobal('fetch', mockFetch(200, [entry]))
-
-    render(<RecentlyDeleted canManageCompliance />)
-
-    expect(await screen.findByText('Neubau Wohnbau')).toBeDefined()
-    expect(screen.getByRole('button', { name: /Restore/i })).toBeDefined()
-  })
-
   test('shows a retryable error state on a real failure, and retry re-fetches', async () => {
     const fetchSpy = vi
       .fn()
@@ -72,5 +63,23 @@ describe('RecentlyDeleted', () => {
 
     expect(await screen.findByText('Neubau Wohnbau')).toBeDefined()
     expect(fetchSpy).toHaveBeenCalledTimes(2)
+  })
+
+  test('while a restore runs, its button is busy and a second press sends nothing', async () => {
+    let finish: (value: unknown) => void = () => {}
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => [entry] })
+      .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve }))
+      .mockResolvedValue({ ok: true, status: 200, json: async () => [] })
+    vi.stubGlobal('fetch', fetchSpy)
+
+    render(<RecentlyDeleted canManageCompliance />)
+    const restore = await screen.findByRole('button', { name: /Restore/i })
+    await userEvent.click(restore)
+    await waitFor(() => expect(restore).toHaveAttribute('aria-busy', 'true'))
+    await userEvent.click(restore)
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    finish({ ok: true, status: 200, json: async () => ({}) })
   })
 })

@@ -1,30 +1,17 @@
-/**
- * A scripted v2 chat server behind a stubbed `window.WebSocket`, and the API
- * routes the scenario touches, for `/dev/turn-outcomes`.
- *
- * Unlike `/dev/stream-socket`'s server this one answers the client: an
- * `interaction_response` plays the scenario's continuation, a `cancel_turn`
- * drops what was still to come and sends the cancelled terminal with the text
- * sent so far. Timers run on the page: nothing here is measured, so the
- * worker that keeps that harness honest under load is not needed.
- *
- * Only the chat socket (`…/websocket`) is faked; any other `WebSocket` (the
- * dev server's HMR) is the real one.
- */
-
-import { PROJECT_ID, storedRunMessage, type Scenario, type TimedBody } from './scenarios'
+import { replyTurnId } from '@/lib/turns/reply-turn'
+import { PROJECT_ID, type Scenario, type TimedBody } from './scenarios'
 
 const OPEN = 1
 const CLOSED = 3
 
-/** What the page wants to know about the turn. */
 export interface SocketSink {
   onOpen: () => void
   onBody: (body: Record<string, unknown>) => void
 }
 
-/** Install the fake server. Returns the uninstaller. */
-export const installFakeSocket = (scenario: Scenario, sink: SocketSink): (() => void) => {
+export type PlayedTurn = Pick<Scenario, 'script' | 'goesOn' | 'afterCancel'>
+
+export const installFakeSocket = (scenario: PlayedTurn, sink: SocketSink): (() => void) => {
   const RealWebSocket = window.WebSocket
   const timers = new Set<number>()
   const chat: { socket: FakeSocket | null } = { socket: null }
@@ -81,7 +68,6 @@ export const installFakeSocket = (scenario: Scenario, sink: SocketSink): (() => 
     constructor(url: string | URL, protocols?: string | string[]) {
       const href = String(url)
       this.url = href
-      // Not the chat socket: hand back a real one (the constructor's return value wins).
       if (!new URL(href, window.location.href).pathname.endsWith('/websocket')) {
         return new RealWebSocket(url, protocols) as unknown as FakeSocket
       }
@@ -89,7 +75,6 @@ export const installFakeSocket = (scenario: Scenario, sink: SocketSink): (() => 
       window.setTimeout(() => {
         this.readyState = OPEN
         this.onopen?.(new Event('open'))
-        // `ChatSocket.serve` says hello first; the client sends nothing before it.
         this.deliver(
           JSON.stringify({
             v: 2,
@@ -108,14 +93,25 @@ export const installFakeSocket = (scenario: Scenario, sink: SocketSink): (() => 
         type?: string
         message_id?: string
         conversation_id?: string
+        turn_id?: string
+        interaction_id?: string
       }
       if (message.type === 'user_message' && message.message_id && !turn.started) {
         turn.started = true
         turn.id = message.message_id
         turn.conversationId = message.conversation_id ?? ''
         play(scenario.script)
-      } else if (message.type === 'interaction_response' && scenario.afterAnswer) {
-        play(scenario.afterAnswer)
+      } else if (message.type === 'interaction_response' && scenario.goesOn) {
+        const { turn_id: turnId = '', interaction_id: interactionId = '' } = message
+        turn.id = replyTurnId(turn.conversationId, { turnId, interactionId })
+        turn.seq = 0
+        turn.sentText = ''
+        play(scenario.goesOn)
+      } else if (message.type === 'attach' && message.turn_id && scenario.goesOn) {
+        turn.id = message.turn_id
+        turn.conversationId = message.conversation_id ?? ''
+        turn.started = true
+        send({ type: 'CUSTOM', name: 'rejected', value: { of: 'attach', code: 'turn_not_found' } })
       } else if (message.type === 'cancel_turn' && scenario.afterCancel) {
         stopAll()
         play(scenario.afterCancel(turn.sentText))
@@ -152,16 +148,7 @@ const json = (body: unknown, status = 200): Response =>
 const later = <T>(ms: number, value: () => T): Promise<T> =>
   new Promise((resolve) => window.setTimeout(() => resolve(value()), ms))
 
-/**
- * The routes a scenario reaches, answered here; every other `/api/` route
- * answers at once and empty, as on `/dev/stream-socket`.
- *
- * - `GET …/messages`: the run's stored message, after the scenario's delay —
- *   the read `fetchRunMessage` makes after a hand-off.
- * - `GET`/`POST /api/projects/…/folders`: the project's one folder, and a slow
- *   create, so the proposal card's busy state can be seen.
- */
-export const stubApi = (scenario: Scenario): (() => void) => {
+export const stubApi = (): (() => void) => {
   const realFetch = window.fetch
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(
@@ -173,9 +160,7 @@ export const stubApi = (scenario: Scenario): (() => void) => {
     const method = (init?.method ?? 'GET').toUpperCase()
     const path = url.pathname
     if (method === 'GET' && /^\/api\/conversations\/[^/]+\/messages$/.test(path)) {
-      const page = (messages: unknown[]) => json({ messages, nextCursor: null })
-      if (scenario.runMessageAfterMs === undefined) return Promise.resolve(page([]))
-      return later(scenario.runMessageAfterMs, () => page([storedRunMessage(scenario.question, new Date())]))
+      return Promise.resolve(json({ messages: [], nextCursor: null }))
     }
     if (method === 'GET' && path === '/api/conversations') return Promise.resolve(json({ conversations: [], nextCursor: null }))
     if (path === `/api/projects/${PROJECT_ID}/folders`) {

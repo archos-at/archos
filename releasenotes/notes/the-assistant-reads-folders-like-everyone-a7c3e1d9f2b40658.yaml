@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-15
+improvements:
+  - >
+    The assistant now reads your folders, marks and file versions through the
+    same checks as everyone else, so an answer that saw a restricted folder is
+    always marked as such before it can be shared.

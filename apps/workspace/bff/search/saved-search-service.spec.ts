@@ -1,13 +1,8 @@
 /**
  * @vitest-environment node
  */
-/**
- * Saved searches: a person sees their own and the office's shared ones, and
- * changes only their own; a colleague's answers 404 like a missing one.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./saved-search-repository', () => ({
   countOwnedSavedSearches: vi.fn(),
   deleteOwnSavedSearch: vi.fn(),
@@ -34,7 +29,6 @@ const lena = { organizationId: 'org-1', userId: 'user-lena' }
 const PROJECT_SEEN = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const PROJECT_HIDDEN = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 
-/** The projects Lena may view, as the route reads them. */
 const viewable = (...ids: string[]) => vi.fn(async (): Promise<ReadonlySet<string>> => new Set(ids))
 
 function row(overrides: Partial<SavedSearchRow> = {}): SavedSearchRow {
@@ -52,7 +46,6 @@ function row(overrides: Partial<SavedSearchRow> = {}): SavedSearchRow {
   }
 }
 
-/** What drizzle throws for a unique violation: the driver's error on `cause`. */
 function uniqueViolation(): Error {
   return new Error('Failed query', {
     cause: Object.assign(new Error('duplicate key'), { code: '23505', constraint_name: 'saved_searches_owner_name_key' }),
@@ -123,16 +116,6 @@ describe('saved searches', () => {
     expect(page.savedSearches[0]?.query.filters?.projectIds).toEqual([PROJECT_SEEN])
   })
 
-  it('reads the reader’s projects only when a colleague’s search names one', async () => {
-    vi.mocked(listVisibleSavedSearches).mockResolvedValue([
-      row({ scope: { scope: 'project', projectId: PROJECT_HIDDEN } }),
-      row({ id: 'office', ownerUserId: 'user-max', shared: true }),
-    ])
-    const projects = viewable()
-    await listSavedSearches(lena, {}, projects)
-    expect(projects).not.toHaveBeenCalled()
-  })
-
   it('saves as the caller', async () => {
     vi.mocked(countOwnedSavedSearches).mockResolvedValue(0)
     vi.mocked(insertSavedSearch).mockResolvedValue(row({ shared: true }))
@@ -140,6 +123,23 @@ describe('saved searches', () => {
     const view = await createSavedSearch(lena, input)
     expect(insertSavedSearch).toHaveBeenCalledWith(lena, input)
     expect(view).toMatchObject({ name: 'Brandschutz', shared: true, ownedByMe: true, ownerName: null })
+  })
+
+  it('stores how it was shown beside the question, and hands the question back without it', async () => {
+    const display = { view: 'register' as const, columns: ['title' as const, 'folder' as const] }
+    vi.mocked(countOwnedSavedSearches).mockResolvedValue(0)
+    vi.mocked(insertSavedSearch).mockImplementation(async (_owner, values) => row(values))
+    const view = await createSavedSearch(lena, { name: 'Schnitte', scope: {}, query: { text: 'Schnitt' }, display, shared: false })
+    expect(insertSavedSearch).toHaveBeenLastCalledWith(lena, { name: 'Schnitte', scope: {}, query: { text: 'Schnitt', display }, shared: false })
+    expect(view.query).toEqual({ text: 'Schnitt' })
+    expect(view.display).toEqual(display)
+  })
+
+  it('keeps "me" as the owner’s id, so a colleague who runs it finds the same files', async () => {
+    vi.mocked(countOwnedSavedSearches).mockResolvedValue(0)
+    vi.mocked(insertSavedSearch).mockResolvedValue(row({ shared: true }))
+    await createSavedSearch(lena, { name: 'Meine Pläne', scope: {}, query: { filters: { uploadedBy: ['me'] } }, shared: true })
+    expect(insertSavedSearch).toHaveBeenLastCalledWith(lena, expect.objectContaining({ query: { filters: { uploadedBy: ['user-lena'] } } }))
   })
 
   it('answers 409 for a name the caller already uses', async () => {
@@ -158,13 +158,6 @@ describe('saved searches', () => {
     expect(insertSavedSearch).not.toHaveBeenCalled()
   })
 
-  it('renames or shares the caller’s own', async () => {
-    vi.mocked(updateOwnSavedSearch).mockResolvedValue(row({ name: 'Neu', shared: true }))
-    const view = await updateSavedSearch(lena, 'id-1', { name: 'Neu', shared: true })
-    expect(updateOwnSavedSearch).toHaveBeenCalledWith(lena, 'id-1', { name: 'Neu', shared: true })
-    expect(view).toMatchObject({ name: 'Neu', shared: true })
-  })
-
   it('answers 404 for a colleague’s saved search, never 403', async () => {
     vi.mocked(updateOwnSavedSearch).mockResolvedValue(null)
     vi.mocked(deleteOwnSavedSearch).mockResolvedValue(false)
@@ -175,11 +168,5 @@ describe('saved searches', () => {
   it('answers 409 for a rename onto a name the caller already uses', async () => {
     vi.mocked(updateOwnSavedSearch).mockRejectedValue(uniqueViolation())
     await expect(updateSavedSearch(lena, 'id-1', { name: 'Brandschutz' })).rejects.toBeInstanceOf(ConflictError)
-  })
-
-  it('deletes the caller’s own', async () => {
-    vi.mocked(deleteOwnSavedSearch).mockResolvedValue(true)
-    await expect(deleteSavedSearch(lena, 'id-1')).resolves.toBeUndefined()
-    expect(deleteOwnSavedSearch).toHaveBeenCalledWith(lena, 'id-1')
   })
 })

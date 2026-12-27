@@ -1,17 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The `agent_document` producer (ADR-0054).
- *
- * The renderer's assertion is the one that matters, and it is on the STRING:
- * Markdown carries no metadata, so a marking that is not in the prose is not in
- * the file — and `fileGeneratedDocument` refuses a rendering whose marking it
- * cannot find in the bytes, which is what makes that a gate rather than a
- * convention. Two of the three earlier producers shipped unmarked precisely
- * because every assertion available was about the object that described the
- * file rather than about the file.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -19,33 +8,27 @@ vi.mock('./generated', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./generated')>()),
   fileGeneratedDocument: vi.fn(),
 }))
-// The two reads the branding resolution makes. Stubbed rather than left to fail
-// soft: both DO fail soft (see `loadOrganizationBrandingOverride`), but a spec
-// that relied on that would be asserting the platform default by way of a
-// database that is not there, and would go on passing if the override layer
-// stopped being read at all.
 vi.mock('@/lib/organizations/service', () => ({
   getOrgSettings: vi.fn(async () => ({ displayName: null, defaultLocale: 'de', settings: {} })),
   getOrganizationDisplayName: vi.fn(async () => 'Musterbüro ZT GmbH'),
 }))
-vi.mock('./lifecycle', () => ({ createDocumentVersion: vi.fn() }))
+vi.mock('./version-creation', () => ({ createDocumentVersion: vi.fn() }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn() }))
-vi.mock('./version-repository', () => ({ findOpenVersion: vi.fn() }))
+vi.mock('./version-repository', () => ({ latestRoundOf: vi.fn().mockResolvedValue(null), latestRoundsFor: vi.fn().mockResolvedValue(new Map()), lastRefusalOf: vi.fn().mockResolvedValue(null), findOpenVersion: vi.fn(), findPublishedVersion: vi.fn() }))
 
 import { aiProvenanceMarking, markingIsInBytes } from '@/lib/ai-provenance'
 import { PLATFORM_DOCUMENT_BRANDING, resolveDocumentBranding } from './branding'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { fileGeneratedDocument } from './generated'
-import { createDocumentVersion } from './lifecycle'
+import { createDocumentVersion } from './version-creation'
 import { findDocumentInOrg } from './repository'
-import { findOpenVersion } from './version-repository'
+import { findOpenVersion, findPublishedVersion } from './version-repository'
 import {
   AGENT_DOCUMENT_MEDIA_TYPE,
   fileAgentDocumentDraft,
   renderAgentDocumentMarkdown,
 } from './agent-document'
-import { GENERATED_DOCUMENT_PRODUCER_REF_KINDS } from './generated'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { getOrgSettings } from '@/lib/organizations/service'
 
@@ -57,7 +40,7 @@ describe('renderAgentDocumentMarkdown', () => {
     productName: PRODUCT_NAME,
     tagline: PLATFORM_DOCUMENT_BRANDING.copy.de.tagline,
     headerLine: `Erstellt mit ${PRODUCT_NAME} für Musterbüro ZT GmbH`,
-    footerLine: `${PRODUCT_NAME} · Entwurf, nicht freigegeben`,
+    footerLine: `Von ${PRODUCT_NAME} erstellt`,
     prose: PLATFORM_DOCUMENT_BRANDING.copy.de.prose.replace('{product}', PRODUCT_NAME),
     disclaimer: PLATFORM_DOCUMENT_BRANDING.copy.de.disclaimer,
     logo: null,
@@ -75,26 +58,12 @@ describe('renderAgentDocumentMarkdown', () => {
     const text = new TextDecoder().decode(
       renderAgentDocumentMarkdown('# Aktenvermerk', marking, branding).bytes,
     )
-    // Inside a fenced block, after the body. A `<!-- … -->` wrapper survives the
-    // byte check and dies on the first "paste as plain text".
     expect(text).toMatch(/```\nAIGenerated=true;/)
-    // The standard's term, in the one carrier Markdown has: a detector that
-    // knows IPTC and not this product still finds it.
     expect(text).toContain('DigitalSourceType=http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia')
     expect(text.indexOf('# Aktenvermerk')).toBeLessThan(text.indexOf('AIGenerated=true'))
   })
 
-  it('keeps the model’s own body intact', () => {
-    const text = new TextDecoder().decode(
-      renderAgentDocumentMarkdown('# Titel\n\n- eins\n- zwei', marking, branding).bytes,
-    )
-    expect(text).toContain('- eins\n- zwei')
-  })
-
   it('carries the branding IN the bytes, which is the only place a file has', () => {
-    // The byline in the preview pane is chrome and stays in the app. A file on
-    // somebody's disk, or attached to an Einreichung, carries only what is
-    // inside it — so every one of these four lines is asserted on the string.
     const text = new TextDecoder().decode(
       renderAgentDocumentMarkdown('# Aktenvermerk', marking, branding).bytes,
     )
@@ -106,9 +75,6 @@ describe('renderAgentDocumentMarkdown', () => {
   })
 
   it('puts the header line above the title and the disclaimer below the body', () => {
-    // One line of chrome above, three sentences of liability below. The other
-    // way round turns every preview and every paste into a disclaimer with a
-    // document underneath it.
     const text = new TextDecoder().decode(
       renderAgentDocumentMarkdown('# Aktenvermerk\n\nGK 4.', marking, branding).bytes,
     )
@@ -127,17 +93,102 @@ describe('renderAgentDocumentMarkdown', () => {
   })
 })
 
-describe('the filing seam resolves the branding once', () => {
-  it('hands the renderer the platform copy in the document’s language', async () => {
-    const branding = await resolveDocumentBranding({
-      organizationId: 'org_1',
-      organizationName: 'Musterbüro ZT GmbH',
-      locale: 'de',
-    })
-    expect(branding.headerLine).toBe(`Erstellt mit ${PRODUCT_NAME} für Musterbüro ZT GmbH`)
-    expect(branding.aiGeneratorName).toBe(PRODUCT_NAME)
+describe('the stamp is idempotent: writing back the text that was read leaves exactly one', () => {
+  const marking = aiProvenanceMarking({ runId: 'run_1' })
+  const BODY = '# Aktenvermerk\n\nGK 4.\n\n---\n\n**Ergebnis — offen**\n\nWeiter prüfen.'
+  const resolved = (input: Partial<Parameters<typeof resolveDocumentBranding>[0]> = {}) =>
+    resolveDocumentBranding({ organizationName: 'Musterbüro ZT GmbH', locale: 'de', ...input })
+  type Branding = Awaited<ReturnType<typeof resolveDocumentBranding>>
+  const stamp = (body: string, branding: Branding, as = marking) =>
+    new TextDecoder().decode(renderAgentDocumentMarkdown(body, as, branding).bytes)
+
+  it.each([
+    ['German, a named office', {}],
+    ['English, a named office', { locale: 'en' as const }],
+    ['no office name', { organizationName: null }],
+    ['a filed document', { filed: true }],
+  ])('%s', async (_case, input) => {
+    const branding = await resolved(input)
+    const once = stamp(BODY, branding)
+    expect(once).toContain(BODY)
+    expect(stamp(once, branding)).toBe(once)
   })
 
+  it('replaces a stamp of another language, office name, stage and run', async () => {
+    const now = await resolved()
+    const before = await resolved({ locale: 'en', organizationName: 'Altes Büro', filed: true })
+    expect(stamp(stamp(BODY, before, aiProvenanceMarking({})), now)).toBe(stamp(BODY, now))
+  })
+
+  it('replaces a stamp the product wrote under an earlier name, before the disclosure line existed', async () => {
+    const now = await resolved()
+    const disclosed = stamp(BODY, now).replaceAll(PRODUCT_NAME, 'Vorgänger')
+    expect(stamp(disclosed, now)).toBe(stamp(BODY, now))
+    const undisclosed = disclosed.replace(/\n\*Verfasst von .*\*\n/, '')
+    expect(undisclosed).not.toContain('KI-System')
+    expect(stamp(undisclosed, now)).toBe(stamp(BODY, now))
+  })
+
+  it('takes out the line a draft carried that called it unapproved', async () => {
+    const now = await resolved()
+    const earlier = { ...now, prose: 'Es ist ein Arbeitsstand und keine Freigabe.', footerLine: `${PRODUCT_NAME} · Entwurf, nicht freigegeben` }
+    expect(stamp(stamp(BODY, earlier), now)).toBe(stamp(BODY, now))
+  })
+
+  it('replaces the stamp of an office with its own wording, over several lines', async () => {
+    const branding = {
+      ...(await resolved()),
+      productName: 'Bürotool',
+      headerLine: 'Büro Nord (intern)',
+      prose: 'Von uns.\n\nGeprüft wird später.',
+    }
+    const once = stamp(BODY, branding)
+    expect(stamp(once, branding)).toBe(once)
+  })
+
+  it('heals a draft that already carries the stamp twice', async () => {
+    const branding = await resolved()
+    const once = stamp(BODY, branding)
+    const [opening, footer] = once.split(BODY)
+    expect(stamp(`${opening}${once}${footer}`, branding)).toBe(once)
+  })
+
+  it('keeps a section written below the footer, and reads Windows line ends', async () => {
+    const branding = await resolved()
+    const appended = `${stamp(BODY, branding)}\n## Nachtrag\n\nNeu.`.replaceAll('\n', '\r\n')
+    const text = stamp(appended, branding)
+    expect(text.match(/AIGenerated=true/g)).toHaveLength(1)
+    expect(text.indexOf('Weiter prüfen.')).toBeLessThan(text.indexOf('## Nachtrag'))
+    expect(text.indexOf('## Nachtrag')).toBeLessThan(text.indexOf(branding.prose))
+  })
+
+  it.each([
+    ['a header line', `Erstellt mit ${' für x'.repeat(500_000)}`],
+    ['a footer brand line', `Text.\n\n---\n\n**${'x — '.repeat(500_000)}`],
+  ])('reads %s of megabytes, which only a linear reader ever finishes', async (_case, body) => {
+    const branding = await resolved()
+    expect(stamp(body, branding)).toContain(body.trim())
+  })
+
+  it.each([
+    ['prose about the product', `# Werkzeuge\n\nWir arbeiten mit ${PRODUCT_NAME}. Erstellt mit ${PRODUCT_NAME} für uns.`],
+    ['a first line like the header', `Erstellt mit ${PRODUCT_NAME} für die Bauherrschaft\n\nText.`],
+    ['the disclosure quoted on its own', `# Muster\n\n*Verfasst von ${PRODUCT_NAME}, einem KI-System.*\n\nText.`],
+    ['a closing block without the marking', `Text.\n\n---\n\n**${PRODUCT_NAME} — Angebot**\n\na\n\nb\n\nc\n\n<!-- ${PRODUCT_NAME} -->`],
+    ['the marking quoted on its own', 'Text.\n\n```\nAIGenerated=true; AIGenerator=X; AIHumanReviewed=false\n```'],
+  ])('leaves %s untouched', async (_case, body) => {
+    const branding = await resolved()
+    const once = stamp(body, branding)
+    expect(once).toBe(
+      `${branding.headerLine}\n\n*${branding.aiDisclosure}*\n\n${body}${stamp('', branding).slice(
+        `${branding.headerLine}\n\n*${branding.aiDisclosure}*\n\n`.length,
+      )}`,
+    )
+    expect(stamp(once, branding)).toBe(once)
+  })
+})
+
+describe('the filing seam resolves the branding once', () => {
   it('discloses the AI system and the office it acts for, in the document’s language', async () => {
     const de = await resolveDocumentBranding({ organizationId: 'org_1', organizationName: 'Musterbüro ZT GmbH', locale: 'de' })
     expect(de.aiDisclosure).toBe(`Verfasst von ${PRODUCT_NAME}, einem KI-System, für Musterbüro ZT GmbH.`)
@@ -145,10 +196,6 @@ describe('the filing seam resolves the branding once', () => {
     expect(en.aiDisclosure).toBe(`Written by ${PRODUCT_NAME}, an AI system.`)
   })
 
-  /**
-   * The positive control: the override DOES reach the header, so the
-   * disclosure staying put is the rule holding, not the override being ignored.
-   */
   it('keeps the disclosure when an office overrides its branding copy', async () => {
     vi.mocked(getOrgSettings).mockResolvedValueOnce({
       displayName: null,
@@ -162,14 +209,6 @@ describe('the filing seam resolves the branding once', () => {
   })
 })
 
-describe('the producer is registered', () => {
-  it('files under a reference kind that is not a run, because it is not one', () => {
-    // `{conversation id}-{slug}` is not in the job store. Writing it into
-    // `AIRunId` is the mistake migration 0066 exists to end.
-    expect(GENERATED_DOCUMENT_PRODUCER_REF_KINDS.agent_document).toBe('answer_artifact')
-  })
-})
-
 describe('fileAgentDocumentDraft', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -177,7 +216,7 @@ describe('fileAgentDocumentDraft', () => {
     vi.mocked(createDocumentVersion).mockResolvedValue({ id: 'ver_1' } as never)
   })
 
-  it('files the item first, then records version 1 as a draft', async () => {
+  it('files the item first, then records version 1 by the op its caller names', async () => {
     vi.mocked(fileGeneratedDocument).mockResolvedValue({
       documentId: 'doc_1',
       filename: 'aktenvermerk-2026-09-10.md',
@@ -186,6 +225,7 @@ describe('fileAgentDocumentDraft', () => {
     })
 
     const result = await fileAgentDocumentDraft({
+      op: 'file',
       session,
       projectId: 'proj_1',
       ref: 's_conv_1-aktenvermerk',
@@ -198,9 +238,32 @@ describe('fileAgentDocumentDraft', () => {
     )
     expect(createDocumentVersion).toHaveBeenCalledWith(
       session,
-      expect.objectContaining({ op: 'create' }),
+      expect.objectContaining({ op: 'file' }),
     )
     expect(result).toMatchObject({ documentId: 'doc_1', alreadyFiled: false })
+  })
+
+  it('says in the bytes of a filed document and of a draft that it is made by the product, and in neither that it is unapproved', async () => {
+    vi.mocked(fileGeneratedDocument).mockResolvedValue({
+      documentId: 'doc_1',
+      filename: 'aktenvermerk-2026-09-10.md',
+      folderId: 'fold_1',
+      alreadyFiled: false,
+    })
+    const rendered = async (op: 'file' | 'create'): Promise<string> => {
+      vi.mocked(fileGeneratedDocument).mockClear()
+      await fileAgentDocumentDraft({ op, session, projectId: 'proj_1', ref: 'r', title: 'Aktenvermerk', content: '# Aktenvermerk' })
+      const { render } = vi.mocked(fileGeneratedDocument).mock.calls[0][0]
+      const marking = aiProvenanceMarking({})
+      const out = await render({ projectId: 'proj_1', projectName: 'P', marking })
+      return new TextDecoder().decode(out.bytes)
+    }
+
+    for (const op of ['file', 'create'] as const) {
+      const text = await rendered(op)
+      expect(text).toContain(`Von ${PRODUCT_NAME} erstellt`)
+      expect(text).not.toMatch(/Entwurf|keine Freigabe/)
+    }
   })
 
   it('hands the filing its origin, so a confined thread files only where it may (ADR-0087)', async () => {
@@ -212,6 +275,7 @@ describe('fileAgentDocumentDraft', () => {
     })
 
     await fileAgentDocumentDraft({
+      op: 'file',
       session,
       projectId: 'proj_1',
       ref: 's_conv_1-honorar',
@@ -221,14 +285,11 @@ describe('fileAgentDocumentDraft', () => {
     })
     expect(vi.mocked(fileGeneratedDocument).mock.calls[0][0].origin).toEqual({
       conversationId: 's_conv_1',
-      // The agent's route says nothing about a language; the refusal is German.
       locale: 'de',
     })
   })
 
   it('does not fork a second draft when the reference was already filed', async () => {
-    // A retried turn must get the draft it wrote, not another one. Revising is a
-    // different gesture with a different route.
     vi.mocked(fileGeneratedDocument).mockResolvedValue({
       documentId: 'doc_1',
       filename: 'aktenvermerk-2026-09-10.md',
@@ -238,6 +299,7 @@ describe('fileAgentDocumentDraft', () => {
     vi.mocked(findOpenVersion).mockResolvedValue({ id: 'ver_existing' } as never)
 
     const result = await fileAgentDocumentDraft({
+      op: 'create',
       session,
       projectId: 'proj_1',
       ref: 's_conv_1-aktenvermerk',
@@ -247,5 +309,45 @@ describe('fileAgentDocumentDraft', () => {
 
     expect(createDocumentVersion).not.toHaveBeenCalled()
     expect(result).toMatchObject({ alreadyFiled: true, version: { id: 'ver_existing' } })
+  })
+
+  it('answers the published version, not a second one, when a filing that was signed off is filed again', async () => {
+    vi.mocked(fileGeneratedDocument).mockResolvedValue({
+      documentId: 'doc_1',
+      filename: 'aktenvermerk-2026-09-10.md',
+      folderId: 'fold_1',
+      alreadyFiled: true,
+    })
+    vi.mocked(findOpenVersion).mockResolvedValue(null)
+    vi.mocked(findPublishedVersion).mockResolvedValue({ id: 'ver_published', state: 'published' } as never)
+
+    const result = await fileAgentDocumentDraft({
+      op: 'file',
+      session,
+      projectId: 'proj_1',
+      ref: 's_conv_1-aktenvermerk',
+      title: 'Aktenvermerk',
+      content: '# Aktenvermerk',
+    })
+
+    expect(createDocumentVersion).not.toHaveBeenCalled()
+    expect(result).toMatchObject({ alreadyFiled: true, version: { id: 'ver_published' } })
+  })
+
+  it("names the agent the supplier of a fresh filing, and of a filed row's bytes only when they were cleared as written", async () => {
+    const filedAgain = (alreadyFiled: boolean) => ({ documentId: 'doc_1', filename: 'notiz.md', folderId: null, alreadyFiled })
+    vi.mocked(findOpenVersion).mockResolvedValue(null)
+    vi.mocked(findPublishedVersion).mockResolvedValue(null)
+    const file = () => fileAgentDocumentDraft({ op: 'file', session, projectId: 'proj_1', ref: 'r', title: 'Notiz', content: '# Notiz' })
+
+    vi.mocked(fileGeneratedDocument).mockResolvedValue(filedAgain(false))
+    await file()
+    vi.mocked(fileGeneratedDocument).mockResolvedValue(filedAgain(true))
+    vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ id: 'doc_1', contentHash: 'sha256:a', screenedHash: 'sha256:a' }))
+    await file()
+    vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ id: 'doc_1', contentHash: 'sha256:person', screenedHash: null }))
+    await file()
+
+    expect(vi.mocked(createDocumentVersion).mock.calls.map(([, input]) => input.supplier)).toEqual(['agent', 'agent', 'person'])
   })
 })

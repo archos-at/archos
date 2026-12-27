@@ -1,28 +1,7 @@
-/**
- * Budgets repository (ADR-0017): the ONLY module that queries the DB for the
- * budgets domain. Raw data access and row shaping only — validation,
- * authorization, pricing, and enforcement semantics live in `./service`.
- *
- * The ledger (`llm_usage_events`) is append-only; the daily rollup
- * (`llm_usage_rollups`, ADR-0019) is incremented in the SAME transaction as
- * every ledger insert, so enforcement reads (`sumRollupTotals`) are exact.
- *
- * Every aggregate carries the money columns side by side — `costUsd` (what
- * OpenRouter charged, of which `ownKeyCostUsd` was the tenant's own bill),
- * `priceUsd` (what the tenant is charged), `credits` (the platform-billed
- * tenant's unit) and `tokens` (the own-key tenant's unit) — and the SERVICE
- * decides which of them a caller may see (ADR-0053: cost never reaches a
- * tenant).
- */
-
 import 'server-only'
-import { and, desc, eq, gte, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, eq, gte, isNotNull, isNull, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { budgetPolicies, llmUsageEvents, llmUsageRollups, UNBILLED_USAGE_ACTIVITIES, type BudgetPolicy, type BudgetScope, type BudgetUnit, type NewLlmUsageEvent } from '@/lib/db/schema/budgets'
-
-// ---------------------------------------------------------------------------
-// UTC windows
-// ---------------------------------------------------------------------------
+import { budgetPolicies, llmUsageEvents, llmUsageRollups, INGEST_USAGE_ACTIVITY, UNBILLED_USAGE_ACTIVITIES, type BudgetPolicy, type BudgetScope, type BudgetUnit, type NewLlmUsageEvent } from '@/lib/db/schema/budgets'
 
 export function utcDayStart(now = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
@@ -32,15 +11,6 @@ export function utcMonthStart(now = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
 }
 
-// ---------------------------------------------------------------------------
-// Policies
-// ---------------------------------------------------------------------------
-
-/**
- * The active policy for a subject IN THE GIVEN UNIT. A policy in the other
- * unit is not this organization's limit today (it belongs to the key mode the
- * organization is not in), so it is invisible here rather than converted.
- */
 export async function findActivePolicy(
   organizationId: string,
   scope: BudgetScope,
@@ -66,7 +36,6 @@ export async function findActivePolicy(
   return row ?? null
 }
 
-/** All active member/project policies of an org in one unit (for the settings UI). */
 export async function listActivePolicies(organizationId: string, unit: BudgetUnit): Promise<BudgetPolicy[]> {
   const db = getDb()
   return db
@@ -82,22 +51,6 @@ export async function listActivePolicies(organizationId: string, unit: BudgetUni
     .orderBy(budgetPolicies.scope, budgetPolicies.subjectId)
 }
 
-/** Full policy history (audit view). */
-export async function listPolicyHistory(organizationId: string, limit = 100): Promise<BudgetPolicy[]> {
-  const db = getDb()
-  return db
-    .select()
-    .from(budgetPolicies)
-    .where(eq(budgetPolicies.organizationId, organizationId))
-    .orderBy(desc(budgetPolicies.createdAt))
-    .limit(limit)
-}
-
-/**
- * Supersede idiom: mark the active row of the same unit (if any) superseded
- * and insert the replacement in one transaction, so every limit change stays
- * auditable. Limits are in `unit` — credits or tokens (ADR-0053).
- */
 export async function insertPolicySuperseding(values: {
   organizationId: string
   scope: BudgetScope
@@ -147,7 +100,6 @@ export async function insertPolicySuperseding(values: {
   })
 }
 
-/** Mark the active scoped policy of one unit superseded without replacement. */
 export async function supersedeActivePolicy(
   organizationId: string,
   scope: 'member' | 'project',
@@ -173,11 +125,6 @@ export async function supersedeActivePolicy(
   return true
 }
 
-// ---------------------------------------------------------------------------
-// Ledger writes (+ write-through rollup, ADR-0019)
-// ---------------------------------------------------------------------------
-
-/** UTC calendar day (YYYY-MM-DD) an event belongs to. */
 function utcDayOf(createdAt: Date | undefined): string {
   return (createdAt ?? new Date()).toISOString().slice(0, 10)
 }
@@ -195,14 +142,11 @@ interface RollupIncrement {
   credits: number
   tokens: number
   events: number
+  ingestCredits: number
+  ingestTokens: number
+  ingestEvents: number
 }
 
-/**
- * The rollup increments a batch adds. An unbilled activity (voice dictation)
- * adds none: the rollup is what every budget reads, and a member is never
- * blocked by spend they are not billed for. Its ledger row still carries the
- * real cost for the platform views, which read the ledger.
- */
 export function buildRollupIncrements(events: NewLlmUsageEvent[]): RollupIncrement[] {
   const byKey = new Map<string, RollupIncrement>()
   for (const event of events) {
@@ -222,6 +166,9 @@ export function buildRollupIncrements(events: NewLlmUsageEvent[]): RollupIncreme
       credits: 0,
       tokens: 0,
       events: 0,
+      ingestCredits: 0,
+      ingestTokens: 0,
+      ingestEvents: 0,
     }
     entry.costUsd += num(event.costUsd)
     if (event.isByok === true) entry.ownKeyCostUsd += num(event.costUsd)
@@ -229,28 +176,35 @@ export function buildRollupIncrements(events: NewLlmUsageEvent[]): RollupIncreme
     entry.credits += num(event.credits)
     entry.tokens += event.totalTokens ?? 0
     entry.events += 1
+    if (event.activity === INGEST_USAGE_ACTIVITY) {
+      entry.ingestCredits += num(event.credits)
+      entry.ingestTokens += event.totalTokens ?? 0
+      entry.ingestEvents += 1
+    }
     byKey.set(key, entry)
   }
   return [...byKey.values()]
 }
 
-/**
- * Append fully priced ledger rows (the service fills `priceUsd`, `credits` and
- * `pricingVersionId` before calling this) and increment the rollup in the same
- * transaction.
- */
 export async function insertUsageEventsWithRollups(events: NewLlmUsageEvent[]): Promise<number> {
   if (events.length === 0) return 0
   const db = getDb()
   return db.transaction(async (tx) => {
-    const inserted = await tx.insert(llmUsageEvents).values(events).returning({ id: llmUsageEvents.id })
+    const inserted = await tx
+      .insert(llmUsageEvents)
+      .values(events)
+      .onConflictDoNothing({
+        target: [llmUsageEvents.organizationId, llmUsageEvents.generationId],
+        where: sql`"generation_id" IS NOT NULL`,
+      })
+      .returning()
 
-    // Same transaction as the ledger insert, so the rollup is exact.
-    for (const increment of buildRollupIncrements(events)) {
+    for (const increment of buildRollupIncrements(inserted)) {
       const costUsd = increment.costUsd.toFixed(8)
       const ownKeyCostUsd = increment.ownKeyCostUsd.toFixed(8)
       const priceUsd = increment.priceUsd.toFixed(8)
       const credits = increment.credits.toFixed(6)
+      const ingestCredits = increment.ingestCredits.toFixed(6)
       await tx
         .insert(llmUsageRollups)
         .values({
@@ -264,6 +218,9 @@ export async function insertUsageEventsWithRollups(events: NewLlmUsageEvent[]): 
           credits,
           tokens: increment.tokens,
           events: increment.events,
+          ingestCredits,
+          ingestTokens: increment.ingestTokens,
+          ingestEvents: increment.ingestEvents,
         })
         .onConflictDoUpdate({
           target: [
@@ -279,6 +236,9 @@ export async function insertUsageEventsWithRollups(events: NewLlmUsageEvent[]): 
             credits: sql`${llmUsageRollups.credits} + ${credits}`,
             tokens: sql`${llmUsageRollups.tokens} + ${increment.tokens}`,
             events: sql`${llmUsageRollups.events} + ${increment.events}`,
+            ingestCredits: sql`${llmUsageRollups.ingestCredits} + ${ingestCredits}`,
+            ingestTokens: sql`${llmUsageRollups.ingestTokens} + ${increment.ingestTokens}`,
+            ingestEvents: sql`${llmUsageRollups.ingestEvents} + ${increment.ingestEvents}`,
             updatedAt: new Date(),
           },
         })
@@ -288,33 +248,19 @@ export async function insertUsageEventsWithRollups(events: NewLlmUsageEvent[]): 
   })
 }
 
-// ---------------------------------------------------------------------------
-// Spend reads
-// ---------------------------------------------------------------------------
-
-/** One window's money in every unit, plus how many generations made it. */
 export interface SpendWindow {
-  /** USD as OpenRouter charged it, whoever's key it was. */
   costUsd: number
-  /** The share of `costUsd` that was the tenant's own provider bill (`is_byok`). */
   ownKeyCostUsd: number
   priceUsd: number
   credits: number
   tokens: number
   events: number
-  /**
-   * What document ingestion cost the PLATFORM in this window: `activity =
-   * 'ingest'` rows not on a tenant's own key (migration 0101). Present only
-   * where the window was summed from the ledger itself; the rollup the
-   * budgets read does not know which spend was ingestion.
-   */
+  ingestCredits?: number
+  ingestTokens?: number
+  ingestEvents?: number
   ingestCostUsd?: number
-  /**
-   * What voice dictation cost the PLATFORM in this window: `activity =
-   * 'dictation'` rows not on a tenant's own key (migration 0107). Ledger-summed
-   * windows only, like `ingestCostUsd`; dictation never reaches the rollup.
-   */
   dictationCostUsd?: number
+  dictationTokens?: number
 }
 
 export const EMPTY_SPEND_WINDOW: SpendWindow = {
@@ -324,8 +270,12 @@ export const EMPTY_SPEND_WINDOW: SpendWindow = {
   credits: 0,
   tokens: 0,
   events: 0,
+  ingestCredits: 0,
+  ingestTokens: 0,
+  ingestEvents: 0,
   ingestCostUsd: 0,
   dictationCostUsd: 0,
+  dictationTokens: 0,
 }
 const EMPTY_WINDOW = EMPTY_SPEND_WINDOW
 
@@ -334,7 +284,6 @@ export interface SpendTotals {
   month: SpendWindow
 }
 
-/** Day/month totals from the write-through rollup — the enforcement hot path. */
 export async function sumRollupTotals(
   organizationId: string,
   filter: { userId?: string; projectId?: string } = {},
@@ -356,12 +305,18 @@ export async function sumRollupTotals(
       monthCredits: sql<string>`coalesce(sum(${llmUsageRollups.credits}), 0)`,
       monthTokens: sql<string>`coalesce(sum(${llmUsageRollups.tokens}), 0)`,
       monthEvents: sql<string>`coalesce(sum(${llmUsageRollups.events}), 0)`,
+      monthIngestCredits: sql<string>`coalesce(sum(${llmUsageRollups.ingestCredits}), 0)`,
+      monthIngestTokens: sql<string>`coalesce(sum(${llmUsageRollups.ingestTokens}), 0)`,
+      monthIngestEvents: sql<string>`coalesce(sum(${llmUsageRollups.ingestEvents}), 0)`,
       dayCostUsd: sql<string>`coalesce(sum(${llmUsageRollups.costUsd}) filter (where ${isToday}), 0)`,
       dayOwnKeyCostUsd: sql<string>`coalesce(sum(${llmUsageRollups.ownKeyCostUsd}) filter (where ${isToday}), 0)`,
       dayPriceUsd: sql<string>`coalesce(sum(${llmUsageRollups.priceUsd}) filter (where ${isToday}), 0)`,
       dayCredits: sql<string>`coalesce(sum(${llmUsageRollups.credits}) filter (where ${isToday}), 0)`,
       dayTokens: sql<string>`coalesce(sum(${llmUsageRollups.tokens}) filter (where ${isToday}), 0)`,
       dayEvents: sql<string>`coalesce(sum(${llmUsageRollups.events}) filter (where ${isToday}), 0)`,
+      dayIngestCredits: sql<string>`coalesce(sum(${llmUsageRollups.ingestCredits}) filter (where ${isToday}), 0)`,
+      dayIngestTokens: sql<string>`coalesce(sum(${llmUsageRollups.ingestTokens}) filter (where ${isToday}), 0)`,
+      dayIngestEvents: sql<string>`coalesce(sum(${llmUsageRollups.ingestEvents}) filter (where ${isToday}), 0)`,
     })
     .from(llmUsageRollups)
     .where(and(...conditions))
@@ -370,17 +325,26 @@ export async function sumRollupTotals(
   return toWindows(row)
 }
 
-/** The month-window ledger aggregation every breakdown below shares. */
 function windowColumns(dayStartIso: string) {
   const isToday = sql`${llmUsageEvents.createdAt} >= ${dayStartIso}`
   const ownKey = sql`${llmUsageEvents.isByok} = true`
+  const ingest = sql`${llmUsageEvents.activity} = ${INGEST_USAGE_ACTIVITY}`
   const platformIngest = sql`${llmUsageEvents.activity} = 'ingest' and ${llmUsageEvents.isByok} is not true`
-  const platformDictation = sql`${llmUsageEvents.activity} = 'dictation' and ${llmUsageEvents.isByok} is not true`
+  const dictation = sql`${llmUsageEvents.activity} = 'dictation'`
+  const platformDictation = sql`${dictation} and ${llmUsageEvents.isByok} is not true`
   return {
+    monthIngestCredits: sql<string>`coalesce(sum(${llmUsageEvents.credits}) filter (where ${ingest}), 0)`,
+    monthIngestTokens: sql<string>`coalesce(sum(${llmUsageEvents.totalTokens}) filter (where ${ingest}), 0)`,
+    monthIngestEvents: sql<string>`count(*) filter (where ${ingest})`,
+    dayIngestCredits: sql<string>`coalesce(sum(${llmUsageEvents.credits}) filter (where ${isToday} and ${ingest}), 0)`,
+    dayIngestTokens: sql<string>`coalesce(sum(${llmUsageEvents.totalTokens}) filter (where ${isToday} and ${ingest}), 0)`,
+    dayIngestEvents: sql<string>`count(*) filter (where ${isToday} and ${ingest})`,
     monthIngestCostUsd: sql<string>`coalesce(sum(${llmUsageEvents.costUsd}) filter (where ${platformIngest}), 0)`,
     dayIngestCostUsd: sql<string>`coalesce(sum(${llmUsageEvents.costUsd}) filter (where ${isToday} and ${platformIngest}), 0)`,
     monthDictationCostUsd: sql<string>`coalesce(sum(${llmUsageEvents.costUsd}) filter (where ${platformDictation}), 0)`,
     dayDictationCostUsd: sql<string>`coalesce(sum(${llmUsageEvents.costUsd}) filter (where ${isToday} and ${platformDictation}), 0)`,
+    monthDictationTokens: sql<string>`coalesce(sum(${llmUsageEvents.totalTokens}) filter (where ${dictation}), 0)`,
+    dayDictationTokens: sql<string>`coalesce(sum(${llmUsageEvents.totalTokens}) filter (where ${isToday} and ${dictation}), 0)`,
     monthCostUsd: sql<string>`coalesce(sum(${llmUsageEvents.costUsd}), 0)`,
     monthOwnKeyCostUsd: sql<string>`coalesce(sum(${llmUsageEvents.costUsd}) filter (where ${ownKey}), 0)`,
     monthPriceUsd: sql<string>`coalesce(sum(${llmUsageEvents.priceUsd}), 0)`,
@@ -409,14 +373,20 @@ interface WindowRow {
   dayCredits: string
   dayTokens: string
   dayEvents: string
-  /** Only the ledger-summed windows carry these (`windowColumns`); the rollup does not. */
+  monthIngestCredits: string
+  monthIngestTokens: string
+  monthIngestEvents: string
+  dayIngestCredits: string
+  dayIngestTokens: string
+  dayIngestEvents: string
   monthIngestCostUsd?: string
   dayIngestCostUsd?: string
   monthDictationCostUsd?: string
   dayDictationCostUsd?: string
+  monthDictationTokens?: string
+  dayDictationTokens?: string
 }
 
-/** Coerce at the repository boundary: raw `sql<T>` columns arrive as strings. */
 function toWindows(row: WindowRow): { day: SpendWindow; month: SpendWindow } {
   return {
     day: {
@@ -426,8 +396,12 @@ function toWindows(row: WindowRow): { day: SpendWindow; month: SpendWindow } {
       credits: num(row.dayCredits),
       tokens: num(row.dayTokens),
       events: num(row.dayEvents),
+      ingestCredits: num(row.dayIngestCredits),
+      ingestTokens: num(row.dayIngestTokens),
+      ingestEvents: num(row.dayIngestEvents),
       ...(row.dayIngestCostUsd !== undefined ? { ingestCostUsd: num(row.dayIngestCostUsd) } : {}),
       ...(row.dayDictationCostUsd !== undefined ? { dictationCostUsd: num(row.dayDictationCostUsd) } : {}),
+      ...(row.dayDictationTokens !== undefined ? { dictationTokens: num(row.dayDictationTokens) } : {}),
     },
     month: {
       costUsd: num(row.monthCostUsd),
@@ -436,8 +410,12 @@ function toWindows(row: WindowRow): { day: SpendWindow; month: SpendWindow } {
       credits: num(row.monthCredits),
       tokens: num(row.monthTokens),
       events: num(row.monthEvents),
+      ingestCredits: num(row.monthIngestCredits),
+      ingestTokens: num(row.monthIngestTokens),
+      ingestEvents: num(row.monthIngestEvents),
       ...(row.monthIngestCostUsd !== undefined ? { ingestCostUsd: num(row.monthIngestCostUsd) } : {}),
       ...(row.monthDictationCostUsd !== undefined ? { dictationCostUsd: num(row.monthDictationCostUsd) } : {}),
+      ...(row.monthDictationTokens !== undefined ? { dictationTokens: num(row.monthDictationTokens) } : {}),
     },
   }
 }
@@ -451,8 +429,12 @@ export const sumSpendWindows = (windows: SpendWindow[]): SpendWindow =>
       credits: total.credits + w.credits,
       tokens: total.tokens + w.tokens,
       events: total.events + w.events,
+      ingestCredits: (total.ingestCredits ?? 0) + (w.ingestCredits ?? 0),
+      ingestTokens: (total.ingestTokens ?? 0) + (w.ingestTokens ?? 0),
+      ingestEvents: (total.ingestEvents ?? 0) + (w.ingestEvents ?? 0),
       ingestCostUsd: (total.ingestCostUsd ?? 0) + (w.ingestCostUsd ?? 0),
       dictationCostUsd: (total.dictationCostUsd ?? 0) + (w.dictationCostUsd ?? 0),
+      dictationTokens: (total.dictationTokens ?? 0) + (w.dictationTokens ?? 0),
     }),
     EMPTY_WINDOW,
   )
@@ -470,20 +452,12 @@ export interface SpendSummary {
   perModel: ModelSpend[]
 }
 
-/**
- * Windowed spend with per-model breakdown, org-wide by default or narrowed to
- * one member/project. One month-window ledger aggregation; the day slice
- * reuses it via FILTER. (Admin views only — enforcement uses sumRollupTotals.)
- */
 export async function aggregateSpendSummary(
   organizationId: string,
   filter: { userId?: string; projectId?: string } = {},
 ): Promise<SpendSummary> {
   const db = getDb()
   const monthStart = utcMonthStart()
-  // Raw `sql` fragments bypass drizzle's column-type mapping, and the
-  // postgres-js driver rejects Date instances for inferred parameters — pass
-  // ISO strings there (the typed gte() below handles the Date itself).
   const dayStartIso = utcDayStart().toISOString()
 
   const conditions = [eq(llmUsageEvents.organizationId, organizationId), gte(llmUsageEvents.createdAt, monthStart)]
@@ -499,7 +473,6 @@ export async function aggregateSpendSummary(
 
   const perModel: ModelSpend[] = rows
     .map((row) => ({ model: row.model, ...toWindows(row) }))
-    // Tokens order every model regardless of unit; credits are 0 on own keys.
     .sort((a, b) => b.month.tokens - a.month.tokens)
 
   return {
@@ -515,10 +488,6 @@ export interface MemberSpend {
   month: SpendWindow
 }
 
-/**
- * Windowed spend per member (admin view — the member usage table).
- * Events without a user id (anonymous mode) are excluded.
- */
 export async function aggregateSpendByMember(organizationId: string): Promise<MemberSpend[]> {
   const db = getDb()
   const dayStartIso = utcDayStart().toISOString()
@@ -547,10 +516,6 @@ export interface OrganizationSpend {
   month: SpendWindow
 }
 
-/**
- * Windowed spend per organization across the WHOLE platform (platform-tier
- * dashboards only — the service enforces `platform:usage:view`, ADR-0016).
- */
 export async function aggregateSpendAcrossOrganizations(): Promise<OrganizationSpend[]> {
   const db = getDb()
   const dayStartIso = utcDayStart().toISOString()
@@ -568,11 +533,9 @@ export async function aggregateSpendAcrossOrganizations(): Promise<OrganizationS
 }
 
 export interface DailySpendRow extends SpendWindow {
-  /** UTC day, `YYYY-MM-DD`. */
   day: string
 }
 
-/** Daily spend rows since `start` (sparse — the service zero-fills the series). */
 export async function aggregateDailySpend(options: {
   organizationId?: string
   start: Date
@@ -591,8 +554,12 @@ export async function aggregateDailySpend(options: {
       credits: sql<string>`coalesce(sum(${llmUsageEvents.credits}), 0)`,
       tokens: sql<string>`coalesce(sum(${llmUsageEvents.totalTokens}), 0)`,
       events: sql<string>`count(*)`,
+      ingestCredits: sql<string>`coalesce(sum(${llmUsageEvents.credits}) filter (where ${llmUsageEvents.activity} = ${INGEST_USAGE_ACTIVITY}), 0)`,
+      ingestTokens: sql<string>`coalesce(sum(${llmUsageEvents.totalTokens}) filter (where ${llmUsageEvents.activity} = ${INGEST_USAGE_ACTIVITY}), 0)`,
+      ingestEvents: sql<string>`count(*) filter (where ${llmUsageEvents.activity} = ${INGEST_USAGE_ACTIVITY})`,
       ingestCostUsd: sql<string>`coalesce(sum(${llmUsageEvents.costUsd}) filter (where ${llmUsageEvents.activity} = 'ingest' and ${llmUsageEvents.isByok} is not true), 0)`,
       dictationCostUsd: sql<string>`coalesce(sum(${llmUsageEvents.costUsd}) filter (where ${llmUsageEvents.activity} = 'dictation' and ${llmUsageEvents.isByok} is not true), 0)`,
+      dictationTokens: sql<string>`coalesce(sum(${llmUsageEvents.totalTokens}) filter (where ${llmUsageEvents.activity} = 'dictation'), 0)`,
     })
     .from(llmUsageEvents)
     .where(and(...conditions))
@@ -606,59 +573,11 @@ export async function aggregateDailySpend(options: {
     credits: num(row.credits),
     tokens: num(row.tokens),
     events: num(row.events),
+    ingestCredits: num(row.ingestCredits),
+    ingestTokens: num(row.ingestTokens),
+    ingestEvents: num(row.ingestEvents),
     ingestCostUsd: num(row.ingestCostUsd),
     dictationCostUsd: num(row.dictationCostUsd),
+    dictationTokens: num(row.dictationTokens),
   }))
-}
-
-/** What one chat answer cost, summed over the ledger rows stamped with its id (migration 0098). */
-export interface AnswerUsageRow {
-  calls: number
-  credits: number
-  promptTokens: number
-  completionTokens: number
-  reasoningTokens: number
-  totalTokens: number
-}
-
-/**
- * Sum the frozen `credits` and the tokens of one answer's generations. The
- * credits are the ones written at record time (ADR-0053), so the answer shows
- * what was billed, not a re-pricing. `null` when no row names the answer
- * (an answer from before 0098, or a turn that made no model call).
- */
-export async function sumAnswerUsage(
-  organizationId: string,
-  conversationId: string,
-  messageId: string,
-): Promise<AnswerUsageRow | null> {
-  const db = getDb()
-  const [row] = await db
-    .select({
-      calls: sql<string>`count(*)`,
-      credits: sql<string>`coalesce(sum(${llmUsageEvents.credits}), 0)`,
-      promptTokens: sql<string>`coalesce(sum(${llmUsageEvents.promptTokens}), 0)`,
-      completionTokens: sql<string>`coalesce(sum(${llmUsageEvents.completionTokens}), 0)`,
-      reasoningTokens: sql<string>`coalesce(sum(${llmUsageEvents.reasoningTokens}), 0)`,
-      totalTokens: sql<string>`coalesce(sum(${llmUsageEvents.totalTokens}), 0)`,
-    })
-    .from(llmUsageEvents)
-    .where(
-      and(
-        eq(llmUsageEvents.organizationId, organizationId),
-        eq(llmUsageEvents.conversationId, conversationId),
-        eq(llmUsageEvents.messageId, messageId),
-      ),
-    )
-  const calls = Number.parseInt(String(row?.calls ?? '0'), 10) || 0
-  if (calls === 0) return null
-  const asNumber = (value: unknown): number => Number.parseFloat(String(value ?? '0')) || 0
-  return {
-    calls,
-    credits: asNumber(row?.credits),
-    promptTokens: asNumber(row?.promptTokens),
-    completionTokens: asNumber(row?.completionTokens),
-    reasoningTokens: asNumber(row?.reasoningTokens),
-    totalTokens: asNumber(row?.totalTokens),
-  }
 }

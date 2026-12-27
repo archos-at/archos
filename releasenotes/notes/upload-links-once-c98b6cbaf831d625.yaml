@@ -1,0 +1,11 @@
+---
+# area: agents
+# date: 2026-12-16
+fixes:
+  - >
+    A large file an outside agent sends through an upload link that is never filed no longer keeps counting
+    against your office's storage; it is cleared about an hour after the link expires.
+security:
+  - >
+    An upload link now stores a file once, even while its token is still valid, is signed with a key of its own
+    rather than the internal service secret, and its token no longer appears in the edge access log or the BFF's traces.

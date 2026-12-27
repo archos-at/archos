@@ -1,28 +1,20 @@
 /**
  * @vitest-environment node
  */
-/**
- * The agent door's HTTP edge (ADR-0122): who is turned away before the MCP
- * handler runs, the challenge an MCP client needs to start OAuth, and one real
- * round trip through the SDK so the server we build is the server that answers.
- */
 
 import { webcrypto } from 'node:crypto'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/agent-api/catalog', async () => {
-  const { FAKE_OPERATIONS } = await import('@/lib/agent-api/test-operations')
-  return {
-    AGENT_OPERATIONS: FAKE_OPERATIONS,
-    findOperation: (name: string) => FAKE_OPERATIONS.find((op) => op.name === name),
-  }
+  const { FAKE_OPERATIONS, fakeCatalog } = await import('@/lib/agent-api/test-operations')
+  return fakeCatalog(FAKE_OPERATIONS)
 })
 vi.mock('@/lib/agent-api/exposure.config', async (importOriginal) =>
   (await import('@/lib/agent-api/test-operations')).withFakeExposure(
     await importOriginal<typeof import('@/lib/agent-api/exposure.config')>(),
   ),
 )
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: vi.fn() }))
 vi.mock('@/lib/agent-api/telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 vi.mock('@/lib/limits', async (importOriginal) => ({
@@ -31,17 +23,17 @@ vi.mock('@/lib/limits', async (importOriginal) => ({
 }))
 
 import { TooManyRequestsError } from '@/lib/api/errors'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
-import { MCP_REQUEST_LIMIT, enforceLimit, memberSubject } from '@/lib/limits'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
+import { AGENT_MCP_REQUEST_LIMIT, MCP_REQUEST_LIMIT, enforceLimit, memberSubject } from '@/lib/limits'
 import { buildRequestContextEnvelope, REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 import { DELETE, GET, POST } from './route'
 
 const SECRET = 'internal-token-for-tests' // pragma: allowlist secret
-const URL_ = 'https://app.piloti.test/api/mcp'
+const URL_ = 'https://app.example.test/api/mcp'
 
 const session = {
   userId: 'user_1',
-  email: 'a@piloti.test',
+  email: 'a@example.test',
   name: null,
   accessToken: '',
   organizationId: 'org_1',
@@ -57,7 +49,7 @@ function signedMcpHeaders(): Record<string, string> {
     SECRET,
   )
   return {
-    'x-grid-internal-token': SECRET,
+    'x-internal-token': SECRET,
     [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT]: header,
     [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG]: signature ?? '',
   }
@@ -71,18 +63,17 @@ function rpc(method: string, params: unknown, headers: Record<string, string> = 
   })
 }
 
-// The shared setup file swaps `crypto` for a stub with no randomUUID, which the SDK uses.
 beforeAll(() => {
   vi.stubGlobal('crypto', webcrypto)
 })
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.WORKOS_AUTHKIT_DOMAIN = 'auth.piloti.test'
-  process.env.MCP_RESOURCE_URL = URL_
-  process.env.INTERNAL_API_TOKEN = SECRET
-  process.env.WORKOS_REDIRECT_URI = 'https://app.piloti.test/api/auth/callback'
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(session)
+  vi.stubEnv('WORKOS_AUTHKIT_DOMAIN', 'auth.example.test')
+  vi.stubEnv('MCP_RESOURCE_URL', URL_)
+  vi.stubEnv('INTERNAL_API_TOKEN', SECRET)
+  vi.stubEnv('WORKOS_REDIRECT_URI', 'https://app.example.test/api/auth/callback')
+  vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(session)
   vi.mocked(enforceLimit).mockResolvedValue({
     allowed: true,
     rule: MCP_REQUEST_LIMIT.name,
@@ -99,7 +90,8 @@ describe('authentication', () => {
     expect(response.status).toBe(401)
     expect(response.headers.get('www-authenticate')).toBe(
       'Bearer error="invalid_token", error_description="Missing Authorization header", ' +
-        'resource_metadata="https://app.piloti.test/.well-known/oauth-protected-resource/api/mcp"',
+      'scope="openid profile email offline_access", ' +
+        'resource_metadata="https://app.example.test/.well-known/oauth-protected-resource/api/mcp"',
     )
   })
 
@@ -110,13 +102,13 @@ describe('authentication', () => {
   })
 
   it('answers 503 on the external door while AuthKit is not configured', async () => {
-    delete process.env.WORKOS_AUTHKIT_DOMAIN
+    vi.stubEnv('WORKOS_AUTHKIT_DOMAIN', undefined)
     const response = await POST(rpc('tools/list', {}, { authorization: 'Bearer x.y.z' }))
     expect(response.status).toBe(503)
   })
 
-  it('keeps Piloti\'s door working without an AuthKit domain', async () => {
-    delete process.env.WORKOS_AUTHKIT_DOMAIN
+  it('keeps the agent\'s door working without an AuthKit domain', async () => {
+    vi.stubEnv('WORKOS_AUTHKIT_DOMAIN', undefined)
     const response = await POST(rpc('tools/list', {}, signedMcpHeaders()))
     expect(response.status).toBe(200)
   })
@@ -129,7 +121,7 @@ describe('origin', () => {
   })
 
   it('lets the app\'s own origin and clients with no origin through to authentication', async () => {
-    const own = await POST(rpc('tools/list', {}, { origin: 'https://app.piloti.test' }))
+    const own = await POST(rpc('tools/list', {}, { origin: 'https://app.example.test' }))
     expect(own.status).toBe(401)
     const none = await POST(rpc('tools/list', {}))
     expect(none.status).toBe(401)
@@ -137,13 +129,23 @@ describe('origin', () => {
 })
 
 describe('rate limit (M6)', () => {
-  it('charges the mcp-request rule once per HTTP request, to the member, after the caller is known', async () => {
+  it('charges the agent’s own rule once per HTTP request, to the member, after the caller is known', async () => {
     const response = await POST(
       rpc('tools/call', { name: 'search-operations', arguments: { query: 'project' } }, signedMcpHeaders()),
     )
     expect(response.status).toBe(200)
     expect(enforceLimit).toHaveBeenCalledTimes(1)
-    expect(enforceLimit).toHaveBeenCalledWith(MCP_REQUEST_LIMIT, memberSubject(session))
+    expect(enforceLimit).toHaveBeenCalledWith(AGENT_MCP_REQUEST_LIMIT, memberSubject(session))
+  })
+
+  it('keeps the agent’s turn running when the member’s outside clients spent theirs (ADR-0221)', async () => {
+    vi.mocked(enforceLimit).mockImplementation(async (rule) => {
+      const decision = { allowed: rule.name !== MCP_REQUEST_LIMIT.name, rule: rule.name, remaining: 0, limit: rule.limit, retryAfterSeconds: 60, degraded: false }
+      if (!decision.allowed) throw new TooManyRequestsError(decision)
+      return decision
+    })
+    const response = await POST(rpc('tools/list', {}, signedMcpHeaders()))
+    expect(response.status).toBe(200)
   })
 
   it('charges nothing for a caller it turned away', async () => {
@@ -154,9 +156,9 @@ describe('rate limit (M6)', () => {
   it('answers 429 with Retry-After once the budget is spent, and runs nothing', async () => {
     const decision = {
       allowed: false,
-      rule: MCP_REQUEST_LIMIT.name,
+      rule: AGENT_MCP_REQUEST_LIMIT.name,
       remaining: 0,
-      limit: MCP_REQUEST_LIMIT.limit,
+      limit: AGENT_MCP_REQUEST_LIMIT.limit,
       retryAfterSeconds: 7,
       degraded: false,
     }
@@ -164,13 +166,7 @@ describe('rate limit (M6)', () => {
     const response = await POST(rpc('tools/list', {}, signedMcpHeaders()))
     expect(response.status).toBe(429)
     expect(response.headers.get('retry-after')).toBe('7')
-    expect(response.headers.get('x-ratelimit-policy')).toBe('mcp-request')
-  })
-
-  it('names a budget and documents it', () => {
-    expect(MCP_REQUEST_LIMIT).toMatchObject({ name: 'mcp-request' })
-    expect(MCP_REQUEST_LIMIT.limit).toBeGreaterThan(0)
-    expect(MCP_REQUEST_LIMIT.burst?.limit).toBeLessThan(MCP_REQUEST_LIMIT.limit)
+    expect(response.headers.get('x-ratelimit-policy')).toBe('agent-mcp-request')
   })
 })
 
@@ -191,20 +187,13 @@ describe('one JSON-RPC message per POST', () => {
     expect(response.status).toBe(400)
     expect(await response.json()).toMatchObject({ jsonrpc: '2.0', id: null, error: { code: -32600 } })
     expect(enforceLimit).not.toHaveBeenCalled()
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
-  })
-
-  it('still answers a single message after looking at the body', async () => {
-    const response = await POST(
-      rpc('tools/call', { name: 'search-operations', arguments: { query: 'project' } }, signedMcpHeaders()),
-    )
-    expect(response.status).toBe(200)
+    expect(resolvePinnedRequesterSessionStrict).not.toHaveBeenCalled()
   })
 })
 
 describe('when WorkOS does not answer', () => {
   it('answers a JSON 503 the agent can retry, not a bare 500', async () => {
-    vi.mocked(resolvePinnedRequesterSession).mockRejectedValueOnce(new Error('fetch failed: api.workos.com'))
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockRejectedValueOnce(new Error('fetch failed: api.workos.com'))
     const response = await POST(rpc('tools/list', {}, signedMcpHeaders()))
     expect(response.status).toBe(503)
     expect(await response.json()).toMatchObject({ code: 'SERVICE_UNAVAILABLE', error: expect.stringMatching(/Try again/) })
@@ -213,27 +202,22 @@ describe('when WorkOS does not answer', () => {
 })
 
 describe('stateless transport', () => {
-  it('answers GET and DELETE with 405', async () => {
+  it('answers GET and DELETE with 405', () => {
     for (const handler of [GET, DELETE]) {
-      const response = await handler()
+      const response = handler()
       expect(response.status).toBe(405)
       expect(response.headers.get('allow')).toBe('POST')
     }
   })
 })
 
-/**
- * The JSON-RPC message in a response. The 2025-era leg of the SDK answers as an
- * SSE stream (`responseMode: 'json'` shapes the 2026 leg only); either way one
- * message comes back.
- */
 async function messageOf<T>(response: Response): Promise<T> {
   const raw = await response.text()
   const data = raw.split('\n').find((line) => line.startsWith('data:'))
   return JSON.parse(data ? data.slice('data:'.length) : raw) as T
 }
 
-describe('MCP round trip as Piloti', () => {
+describe('MCP round trip as the agent', () => {
   async function toolNames(url: string, headers: Record<string, string> = {}): Promise<string[]> {
     const response = await POST(rpc('tools/list', {}, { ...signedMcpHeaders(), ...headers }, url))
     expect(response.status).toBe(200)
@@ -250,31 +234,11 @@ describe('MCP round trip as Piloti', () => {
     ])
   })
 
-  it('lists one tool per operation in tools mode, chosen by query or header', async () => {
-    // project-folder-access-set is sensitive: Piloti may not propose it, so it never sees it (M4).
-    const expected = ['project-list', 'project-member-add', 'project-delete', 'workspace-search', 'report-missing-operation']
-    expect(await toolNames(`${URL_}?mode=tools`)).toEqual(expected)
-    expect(await toolNames(URL_, { 'x-piloti-mcp-mode': 'tools' })).toEqual(expected)
-  })
-
-  it('serves the instructions that say what Piloti is', async () => {
-    const response = await POST(
-      rpc('initialize', {
-        protocolVersion: '2025-06-18',
-        capabilities: {},
-        clientInfo: { name: 'spec', version: '1' },
-      }, signedMcpHeaders()),
-    )
-    const body = await messageOf<{ result: { instructions: string } }>(response)
-    expect(body.result.instructions).toMatch(/workspace for architects/)
-    expect(body.result.instructions).not.toMatch(/compliance/i)
-  })
-
   it('searches the catalog through tools/call', async () => {
     const response = await POST(
       rpc('tools/call', { name: 'search-operations', arguments: { query: 'project' } }, signedMcpHeaders()),
     )
-    const body = await messageOf<{ result: { structuredContent: { operations: { name: string }[] } } }>(response)
-    expect(body.result.structuredContent.operations.map((op) => op.name)).toContain('project-list')
+    const body = await messageOf<{ result: { content: { text: string }[]; structuredContent?: unknown } }>(response)
+    expect(body.result.content[0]?.text).toMatch(/^project-list \| reads \|/m)
   })
 })

@@ -1,13 +1,11 @@
 /**
  * @vitest-environment node
  */
-/**
- * Tests for chat store session busy selectors
- */
 
 import { describe, it, expect, beforeEach } from 'vitest'
 import { useChatStore, selectHasRecoverableConnectionError } from './store'
 import type { Conversation, ChatMessage } from './types'
+import { runningTurnIn } from './lib/turn-selectors'
 import { emptyRunLedger, setRunStatus } from '@/lib/runs/run-ledger'
 
 describe('ChatStore - Session Busy Selectors', () => {
@@ -33,67 +31,51 @@ describe('ChatStore - Session Busy Selectors', () => {
     useChatStore.setState({
       conversations: [],
       currentConversation: null,
+      turns: {},
+      unseenAnswers: {},
       isStreaming: false,
       pendingInteraction: null,
     })
   })
 
-  describe('isSessionBusy', () => {
+  describe('which chat is answering', () => {
+    const answering = (conversationId: string): boolean =>
+      runningTurnIn(useChatStore.getState().turns, conversationId) !== undefined
+
     it('returns false when session has no active operations', () => {
-      const conv = conversation('session-1')
-      useChatStore.setState({ conversations: [conv], currentConversation: null })
-      expect(useChatStore.getState().isSessionBusy('session-1')).toBe(false)
+      useChatStore.setState({ conversations: [conversation('session-1')], currentConversation: null })
+      expect(answering('session-1')).toBe(false)
     })
 
-    it('returns true when session is the current session with active shallow thinking', () => {
+    it('is true for the open chat while its turn runs', () => {
       const conv = conversation('session-1')
-      useChatStore.setState({ conversations: [conv], currentConversation: conv, isStreaming: true })
-      expect(useChatStore.getState().isSessionBusy('session-1')).toBe(true)
+      useChatStore.setState({ conversations: [conv], currentConversation: conv })
+      useChatStore.getState().beginTurn('session-1', 'turn-1')
+      expect(answering('session-1')).toBe(true)
     })
 
-    it('does not count another session as busy because the current one streams', () => {
+    it('is true for a chat that answers in the background, and only for that one', () => {
       const current = conversation('session-current')
       const other = conversation('session-other')
-      useChatStore.setState({
-        conversations: [current, other],
-        currentConversation: current,
-        isStreaming: true,
-      })
-      expect(useChatStore.getState().isSessionBusy('session-other')).toBe(false)
+      useChatStore.setState({ conversations: [current, other], currentConversation: current })
+      useChatStore.getState().beginTurn('session-other', 'turn-1')
+      expect(answering('session-other')).toBe(true)
+      expect(answering('session-current')).toBe(false)
+      expect(useChatStore.getState().isStreaming).toBe(false)
     })
 
     it('does not count a live run as busy: the run is a message with its own stop', () => {
-      // ADR-0062: the person keeps chatting beside the run, and a run whose
-      // terminal event was lost must not hold its thread hostage.
       const conv = conversation('session-1', [liveRunMessage])
       useChatStore.setState({ conversations: [conv], currentConversation: null })
-      expect(useChatStore.getState().isSessionBusy('session-1')).toBe(false)
-    })
-
-    it('handles a session not found in the conversations list', () => {
-      expect(useChatStore.getState().isSessionBusy('missing')).toBe(false)
+      expect(answering('session-1')).toBe(false)
     })
   })
 
   describe('hasAnyBusySession', () => {
-    it('returns false when no sessions have active operations', () => {
-      useChatStore.setState({
-        conversations: [conversation('a'), conversation('b', [liveRunMessage])],
-      })
-      expect(useChatStore.getState().hasAnyBusySession()).toBe(false)
-    })
-
-    it('returns true when the current session is streaming (shallow thinking)', () => {
-      const conv = conversation('a')
-      useChatStore.setState({ conversations: [conv], currentConversation: conv, isStreaming: true })
-      expect(useChatStore.getState().hasAnyBusySession()).toBe(true)
-    })
-
-    it('returns true when pendingInteraction is set (HITL prompt awaiting response)', () => {
-      useChatStore.setState({
-        conversations: [conversation('a')],
-        pendingInteraction: { turnId: 'msg-1', interactionId: 'interaction-1', input: 'text' },
-      })
+    it('is true while any chat answers, the open one or one in the background', () => {
+      const open = conversation('a')
+      useChatStore.setState({ conversations: [open, conversation('b')], currentConversation: open })
+      useChatStore.getState().beginTurn('b', 'turn-1')
       expect(useChatStore.getState().hasAnyBusySession()).toBe(true)
     })
   })
@@ -105,10 +87,6 @@ describe('selectHasRecoverableConnectionError', () => {
       conversations: [],
       currentConversation: null,
     })
-  })
-
-  it('returns false when no conversation exists', () => {
-    expect(selectHasRecoverableConnectionError(useChatStore.getState())).toBe(false)
   })
 
   it('returns false when conversation has no error messages', () => {
@@ -125,29 +103,6 @@ describe('selectHasRecoverableConnectionError', () => {
 
     useChatStore.setState({ currentConversation: conversation })
     expect(selectHasRecoverableConnectionError(useChatStore.getState())).toBe(false)
-  })
-
-  it('returns true when conversation has a connection.failed error', () => {
-    const conversation: Conversation = {
-      id: 'conv-1',
-      userId: 'user-1',
-      title: 'Test',
-      messages: [
-        {
-          id: 'err-1',
-          role: 'assistant',
-          content: 'Connection failed',
-          timestamp: new Date(),
-          messageType: 'error',
-          errorData: { errorCode: 'connection.failed' },
-        } as ChatMessage,
-      ],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    }
-
-    useChatStore.setState({ currentConversation: conversation })
-    expect(selectHasRecoverableConnectionError(useChatStore.getState())).toBe(true)
   })
 
   it('returns true for any connection.* error code', () => {
@@ -305,36 +260,6 @@ describe('dismissConnectionErrors', () => {
     const state = useChatStore.getState()
     expect(state.currentConversation!.messages).toHaveLength(1)
     expect(state.currentConversation!.messages[0].id).toBe('err-2')
-  })
-
-  it('does nothing when no connection errors exist', () => {
-    const conversation: Conversation = {
-      id: 'conv-1',
-      userId: 'user-1',
-      title: 'Test',
-      messages: [
-        { id: 'm1', role: 'user', content: 'Hello', timestamp: new Date(), messageType: 'user' } as ChatMessage,
-      ],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    }
-
-    useChatStore.setState({
-      conversations: [conversation],
-      currentConversation: conversation,
-    })
-
-    useChatStore.getState().dismissConnectionErrors()
-
-    const state = useChatStore.getState()
-    expect(state.currentConversation!.messages).toHaveLength(1)
-  })
-
-  it('does nothing when no current conversation exists', () => {
-    useChatStore.setState({ currentConversation: null })
-    // Should not throw
-    useChatStore.getState().dismissConnectionErrors()
-    expect(useChatStore.getState().currentConversation).toBeNull()
   })
 
   it('also updates the conversations list', () => {

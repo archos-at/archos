@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-10-07
 improvements:
   - >
     Reprocessing a project and rereading its failed documents now carry on

@@ -10,20 +10,16 @@
  * project and the Archiv the same row. It runs under `task db:test:rls`, through
  * the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/documents/shelf-folders.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/documents/shelf-folders.integration.spec.ts
  */
 
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { REVIEWER_READER } from '@/lib/documents/document-reader'
 
-vi.mock('server-only', () => ({}))
-// Project access is FGA (WorkOS), which is not this suite's subject: the shelf's
-// authorization is unit-tested, and the database's half is the point here.
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn().mockResolvedValue(undefined) }))
-// The backend mirror is best-effort; nothing listens.
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://127.0.0.1:9' }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_folders_${Date.now()}`
@@ -37,14 +33,17 @@ describe.skipIf(!url)('shelf folders against Postgres', () => {
   let shelf: typeof import('./shelf')
   let move: typeof import('./move-to-folder')
   let repo: typeof import('./repository')
+  let declaration: typeof import('@/lib/files/declaration')
   let projectId: string
+
+  const declaredIds = (): string[] => vi.mocked(declaration.declareDocuments).mock.calls.flatMap(([, ids]) => [...ids]).sort()
 
   const session = (organizationId = ORG) =>
     ({
       userId: USER,
       organizationId,
       role: 'member',
-      permissions: ['org:archiv:manage'],
+      permissions: ['org:office_shelf:manage'],
     }) as unknown as import('@/lib/auth/types').AuthorizedSession
   const inTenant = <T>(run: () => Promise<T>, organizationId = ORG): Promise<T> =>
     withTenant({ organizationId, userId: USER }, run)
@@ -57,10 +56,10 @@ describe.skipIf(!url)('shelf folders against Postgres', () => {
     await inTenant(() =>
       db.execute(sql`
         INSERT INTO documents
-          (id, organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id,
+          (id, organization_id, created_by, filename, file_id, collection_name, status, scope, project_id,
            lifecycle, authored_by, authored_by_producer, authored_by_ref, authored_by_ref_kind)
         VALUES
-          (${id}, ${ORG}, ${USER}, ${id + '.pdf'}, ${'k/' + id},
+          (${id}, ${ORG}, ${USER}, ${id + '.pdf'}, gen_random_uuid(),
            ${scope === 'project' ? 'coll_folders' : 'archiv_' + ORG}, 'completed', ${scope},
            ${scope === 'project' ? projectId : null}::uuid, ${extra.lifecycle ?? 'active'},
            ${extra.agent ? 'agent' : 'user'}, ${extra.agent ? 'deep_research' : null},
@@ -77,13 +76,14 @@ describe.skipIf(!url)('shelf folders against Postgres', () => {
   }
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     withTenant = (await import('@/lib/db/tenant-context')).withTenant
     db = (await import('@/lib/db')).getDb()
     folders = await import('./shelf-folders')
     shelf = await import('./shelf')
     move = await import('./move-to-folder')
     repo = await import('./repository')
+    declaration = await import('@/lib/files/declaration')
 
     const rows = await inTenant(() =>
       db.execute<{ id: string }>(sql`
@@ -116,7 +116,6 @@ describe.skipIf(!url)('shelf folders against Postgres', () => {
     const duplicate = await inTenant(() =>
       folders.createShelfFolder(session(), shelf.OFFICE_SHELF, { name: 'Normen' }),
     )
-    // The same name in another tenant's Archiv is another folder.
     const elsewhere = await inTenant(
       () => folders.createShelfFolder(session(OTHER_ORG), shelf.OFFICE_SHELF, { name: 'Normen' }),
       OTHER_ORG,
@@ -154,12 +153,21 @@ describe.skipIf(!url)('shelf folders against Postgres', () => {
       folders.createShelfFolder(session(), shelf.projectShelf(projectId), { name: 'Pläne' }),
     )
     if (!child.ok || !projectTwin.ok) throw new Error('setup')
+    const filedBelow = '00000000-0000-4000-8000-0000000f0031'
+    const filedInTwin = '00000000-0000-4000-8000-0000000f0032'
+    await insertDocument(filedBelow, 'office_shelf')
+    await insertDocument(filedInTwin, 'project')
+    await inTenant(() => db.execute(sql`UPDATE documents SET folder_id = ${child.folder.id}::uuid WHERE id = ${filedBelow}`))
+    await inTenant(() => db.execute(sql`UPDATE documents SET folder_id = ${projectTwin.folder.id}::uuid WHERE id = ${filedInTwin}`))
+    vi.mocked(declaration.declareDocuments).mockClear()
 
     const renamed = await inTenant(() =>
       folders.updateShelfFolder(session(), shelf.OFFICE_SHELF, { folderId: root.folder.id, name: 'Plaene' }),
     )
 
     expect(renamed.ok).toBe(true)
+    expect(declaredIds()).toEqual([filedBelow])
+    await inTenant(() => db.execute(sql`DELETE FROM documents WHERE id IN (${filedBelow}, ${filedInTwin})`))
     const after = await inTenant(() => folders.listShelfFolders(session(), shelf.OFFICE_SHELF))
     expect(after.map((row) => row.path)).toEqual(expect.arrayContaining(['Plaene', 'Plaene/EG']))
     const projectAfter = await inTenant(() => folders.listShelfFolders(session(), shelf.projectShelf(projectId)))
@@ -223,27 +231,81 @@ describe.skipIf(!url)('shelf folders against Postgres', () => {
 
     expect(filed.ok).toBe(true)
     expect(await folderOf(officeShelfDoc)).toBe(child.id)
+    expect(declaredIds()).toContain(officeShelfDoc)
     expect(refused).toEqual({ ok: false, error: 'Folder not found in this project.' })
     expect(await folderOf(projectDoc)).toBeNull()
 
-    // Deleting the folder re-files its document into the parent: nothing is
-    // left for the ON DELETE CASCADE to find.
+    vi.mocked(declaration.declareDocuments).mockClear()
     const deleted = await inTenant(() => folders.deleteShelfFolder(session(), shelf.OFFICE_SHELF, child.id))
     expect(deleted.ok && deleted.result).toEqual({ documentsMoved: 1, foldersMoved: 0 })
+    expect(declaredIds()).toEqual([officeShelfDoc])
     expect(await folderOf(officeShelfDoc)).toBe(root.id)
-    // The row is gone, not a tombstone: the Archiv has no Papierkorb (ADR-0088),
-    // and `project_folders_bin_state_check` would refuse a deleted Archiv folder.
     const left = await inTenant(() => db.execute(sql`SELECT id FROM project_folders WHERE id = ${child.id}`))
     expect(Array.from(left)).toHaveLength(0)
 
     const rootDeleted = await inTenant(() => folders.deleteShelfFolder(session(), shelf.OFFICE_SHELF, root.id))
     expect(rootDeleted.ok && rootDeleted.result).toEqual({ documentsMoved: 1, foldersMoved: 0 })
     expect(await folderOf(officeShelfDoc)).toBeNull()
-    // The document itself survived both deletes.
     const survivors = await inTenant(() =>
       db.execute(sql`SELECT id FROM documents WHERE id = ${officeShelfDoc}`),
     )
     expect(Array.from(survivors)).toHaveLength(1)
+  })
+
+  describe('deleting a folder whose contents repeat a name one level up', () => {
+    const create = async (name: string, parentId: string | null = null): Promise<string> => {
+      const created = await inTenant(() => folders.createShelfFolder(session(), shelf.OFFICE_SHELF, { name, parentId }))
+      if (!created.ok) throw new Error(created.error)
+      return created.folder.id
+    }
+    const pathsOf = async (ids: readonly string[]): Promise<string[]> => {
+      const rows = await inTenant(() => folders.listShelfFolders(session(), shelf.OFFICE_SHELF))
+      return rows.filter((row) => ids.includes(row.id)).map((row) => row.path).sort()
+    }
+    const remove = (id: string) => inTenant(() => folders.deleteShelfFolder(session(), shelf.OFFICE_SHELF, id))
+
+    it('moves a subfolder of its own name up, and keeps every subfolder below its own parent', async () => {
+      const timber = await create('Holzbau')
+      const sameName = await create('Holzbau', timber)
+      const joints = await create('Anschlüsse', timber)
+      const below = [await create('Anschlüsse', sameName), await create('Detail', joints)]
+      below.push(await create('Fenster', below[0]))
+
+      const deleted = await remove(timber)
+
+      expect(deleted).toMatchObject({ ok: true, result: { foldersMoved: 2 } })
+      expect(await pathsOf([sameName, joints, ...below])).toEqual([
+        'Anschlüsse',
+        'Anschlüsse/Detail',
+        'Holzbau',
+        'Holzbau/Anschlüsse',
+        'Holzbau/Anschlüsse/Fenster',
+      ])
+    })
+
+    it('says a folder of the same name is in the way, and changes nothing', async () => {
+      const topic = await create('Brandschutz')
+      const inside = await create('Türen', topic)
+      const beside = await create('Türen')
+
+      await expect(remove(topic)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('subfolders') })
+
+      expect(await pathsOf([topic, inside, beside])).toEqual(['Brandschutz', 'Brandschutz/Türen', 'Türen'])
+    })
+
+    it('says a file of the same name is in the way, and changes nothing', async () => {
+      const topic = await create('Schallschutz')
+      const [inside, beside] = ['00000000-0000-4000-8000-0000000f0041', '00000000-0000-4000-8000-0000000f0042']
+      await insertDocument(inside, 'office_shelf')
+      await insertDocument(beside, 'office_shelf')
+      await inTenant(() => db.execute(sql`UPDATE documents SET filename = 'Richtlinie.pdf', folder_id = ${topic}::uuid WHERE id = ${inside}`))
+      await inTenant(() => db.execute(sql`UPDATE documents SET filename = 'Richtlinie.pdf' WHERE id = ${beside}`))
+
+      await expect(remove(topic)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('files') })
+
+      expect(await folderOf(inside)).toBe(topic)
+      await inTenant(() => db.execute(sql`DELETE FROM documents WHERE id IN (${inside}, ${beside})`))
+    })
   })
 
   it('serves a project and the Archiv one listing: same columns, same filters', async () => {
@@ -254,27 +316,39 @@ describe.skipIf(!url)('shelf folders against Postgres', () => {
     await insertDocument('00000000-0000-4000-8000-0000000f0022', 'project', { lifecycle: 'archived' })
     await insertDocument('00000000-0000-4000-8000-0000000f0023', 'project', { agent: true })
 
-    const officeShelf = (options = {}) => repo.listDocumentPage(shelf.OFFICE_SHELF, ORG, { reader: REVIEWER_READER, ...options })
-    const project = (options = {}) => repo.listDocumentPage(shelf.projectShelf(projectId), ORG, { reader: REVIEWER_READER, ...options })
+    const level = { sort: 'added', dir: 'desc', limit: 500 } as const
+    const officeShelf = (options = {}) => repo.listDocumentLevelPage(shelf.OFFICE_SHELF, ORG, { reader: REVIEWER_READER, level, ...options })
+    const project = (options = {}) => repo.listDocumentLevelPage(shelf.projectShelf(projectId), ORG, { reader: REVIEWER_READER, level, ...options })
     const ids = async (page: ReturnType<typeof officeShelf>) => (await page).rows.map((row) => row.id.slice(-2)).sort()
 
-    // The working set by default, both shelves alike.
-    // (`01` and `02` are the documents the previous test left behind.)
     expect(await ids(officeShelf())).toEqual(['01', '11', '13'])
     expect(await ids(project())).toEqual(['02', '21', '23'])
-    // Archived ones on request.
     expect(await ids(officeShelf({ includeArchived: true }))).toContain('12')
     expect(await ids(project({ includeArchived: true }))).toContain('22')
-    // The author filter.
     expect(await ids(officeShelf({ authoredBy: 'agent' }))).toEqual(['13'])
     expect(await ids(project({ authoredBy: 'agent' }))).toEqual(['23'])
 
-    // One row shape: the key sets cannot diverge because the query is one.
     const officeShelfRow = (await officeShelf()).rows[0]
     const projectRow = (await project()).rows[0]
     expect(Object.keys(officeShelfRow).sort()).toEqual(Object.keys(projectRow).sort())
     expect(Object.keys(officeShelfRow)).toEqual(
       expect.arrayContaining(['folderId', 'originPath', 'authoredBy', 'lifecycle', 'contentHash']),
     )
+  })
+
+  it('lists every document of a shelf and of an organization, archived ones too, for a declaration of them all', async () => {
+    const declare = await import('./declare-repository')
+    const short = (ids: string[]) => ids.map((id) => id.slice(-2))
+
+    const ofProject = await declare.listShelfDocumentIds(shelf.projectShelf(projectId), ORG, null, 500)
+    expect(short(ofProject)).toEqual(['02', '21', '22', '23'])
+    expect(short(await declare.listShelfDocumentIds(shelf.projectShelf(projectId), ORG, ofProject[1], 500))).toEqual(['22', '23'])
+
+    const ofOrganization = await declare.listOrganizationDocumentIds(ORG, null, 500)
+    expect(short(ofOrganization)).toEqual(['01', '02', '11', '12', '13', '21', '22', '23'])
+    expect(short(await declare.listOrganizationDocumentIds(ORG, ofOrganization[5], 2))).toEqual(['22', '23'])
+    expect(await declare.listOrganizationDocumentIds(OTHER_ORG, null, 500)).toEqual([])
+
+    expect(await declare.listOrganizationsWithDocuments()).toContain(ORG)
   })
 })

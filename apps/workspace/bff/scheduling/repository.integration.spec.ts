@@ -6,8 +6,7 @@
  * each due occurrence is taken once, however many fires race for it, and the
  * repair scan finds what is overdue.
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/scheduling/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/scheduling/repository.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  */
@@ -15,7 +14,6 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now()
@@ -58,7 +56,7 @@ describe.skipIf(!url)('taking a due occurrence against Postgres', () => {
     inTenant(() => repo.advanceDueDefinition(id, ORG, dueAt, () => ({ nextRunAt, enabled: true, fire: true })))
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     ;({ withTenant, withPlatformAccess } = await import('@/lib/db/tenant-context'))
     db = (await import('@/lib/db')).getDb()
     repo = await import('./repository')
@@ -125,7 +123,6 @@ describe.skipIf(!url)('taking a due occurrence against Postgres', () => {
     await inTenant(() => repo.setScheduledRunId(id, ORG, 'run_1'))
     const [row] = await inTenant(() => db.execute<{ scheduled_run_id: string }>(sql`SELECT scheduled_run_id FROM task_definitions WHERE id = ${id}::uuid`))
     expect(row?.scheduled_run_id).toBe('run_1')
-    // Still overdue with a run on record: the repair schedules it again.
     expect((await repo.findDefinitionsToRepair(3, 500)).map((row) => row.id)).toContain(id)
   })
 

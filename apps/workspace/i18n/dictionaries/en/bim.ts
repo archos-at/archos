@@ -1,4 +1,3 @@
-/** IFC/BIM model surfaces: the viewer, the model explorer, the viewer card. */
 export const bim = {
   title: 'Model',
   tabs: {
@@ -7,12 +6,14 @@ export const bim = {
     structure: 'Structure',
     quantities: 'Quantities',
     revisions: 'Revisions',
-    // The Büroablage has no project — so no Gebäudeklasse and no Hauptnutzung
-    // to check against. Disabled rather than hidden: a missing tab reads as
-    // the Prüfbuch having been lost.
     complianceNeedsProject: 'Available inside a project',
     complianceNeedsProjectDescription:
-      'Requirements are checked against Gebäudeklasse and Hauptnutzung, and both live in the project brief. Open this model inside a project to see the Prüfbuch. Structure, quantities and revisions are fully available here.',
+      'Which requirements apply depends on the site and the project data. Open this model inside a project to see the values and have them judged. Structure, quantities and revisions are fully available here.',
+  },
+  ask: {
+    profile: 'Take over the project data that can be derived from the model {model} into the project data.',
+    check:
+      'Judge the model {model}: which requirements apply here for stairs, doors, room heights, fire resistance, U-values and sound insulation, and are they met? Name the passage for each verdict and show the elements you judged in the model.',
   },
   loadFailed: {
     title: 'Models could not be loaded',
@@ -23,8 +24,7 @@ export const bim = {
   empty: {
     title: 'No IFC model yet',
     description:
-      'Upload an .ifc file under Files. {productName} reads its structure, makes the building queryable in chat, and shows it here in 3D.',
-    action: 'Go to files',
+      'Upload an .ifc file under Documents. {productName} reads its structure, makes the building queryable in chat, and shows it here in 3D.',
   },
   status: {
     pending: 'Queued',
@@ -37,7 +37,7 @@ export const bim = {
     project: 'Project',
     site: 'Site',
     building: 'Building',
-    schema: 'IFC schema',
+    schema: 'File format',
     author: 'Author',
     exportedWith: 'Exported with',
     exportedAt: 'Exported on',
@@ -48,18 +48,14 @@ export const bim = {
     grossFloorArea: 'Gross floor area',
     netVolume: 'Net volume',
     lengthUnit: 'Length unit',
-    // Scoped: only the area and volume totals are complete. The same string
-    // is rendered under the element table and above the model check, and it
-    // was reassuring across two boundaries it does not cover.
     truncated:
       'This model has more than {limit} elements. Area and volume totals are complete; the element list, the model check and the filters see only that part.',
   },
   health: {
     title: 'Model check',
     score: 'Model quality {score}/100',
-    // Not "every element": validation does not see the elements past the
-    // extraction cap, so on a capped model this was a clean bill of health
-    // issued over a subset — see `extract.ts`.
+    scoreRule:
+      'Below {errorFreeMinimum} points at least one error is open. The more elements a finding affects, the more points it costs.',
     clean:
       'No findings in these checks. Of the elements checked, every one is placed, uniquely identified and named.',
     showElements: 'Show elements',
@@ -120,7 +116,6 @@ export const bim = {
     unnamed: '(unnamed)',
   },
   properties: {
-    none: 'Select an element to see its properties.',
     identity: 'Identity',
     globalId: 'GlobalId',
     ifcType: 'IFC type',
@@ -130,6 +125,7 @@ export const bim = {
     storey: 'Storey',
     materials: 'Materials',
     classifications: 'Classifications',
+    quantities: 'Quantities',
     loadFailed: 'The element could not be loaded.',
   },
   compare: {
@@ -137,6 +133,9 @@ export const bim = {
     description:
       'Matched by IFC GlobalId, so a re-export that renumbers everything still reports no change.',
     against: 'Compare against',
+    state: 'Version: {time}',
+    stateBy: 'Version: {time}, {name}',
+    shape: 'Shape or position',
     ranAgainst: 'Compared against {model}',
     sameRevision: 'Both names refer to the same revision, so there is nothing to compare.',
     none: 'Upload a second revision to compare.',
@@ -153,52 +152,42 @@ export const bim = {
     empty: 'No differences between these two revisions.',
   },
   compliance: {
-    title: 'Requirement check',
+    title: 'Values for the requirements',
     description:
-      "Runs the OIB rule catalogue against the values the model publishes. Orientation, not a Nachweis: nothing here reads geometry, so escape-route lengths, guardrail heights and fire-compartment sizes are not checked at all.",
-    failed: 'The requirement check could not be run.',
+      'What the model says about stairs, doors, rooms, fire resistance, U-values and sound insulation. {productName} judges whether it suffices from the text of the rules in force. No proof of compliance.',
+    ask: 'Let {productName} judge it',
+    failed: 'The values could not be read.',
     truncatedModel:
-      'This model is too large to check in full — the catalogue saw only part of it. Every count below is a count over that part, not over the building.',
-    disclaimer:
-      'An orienting check — no legal advice and no Nachweis. “Not decidable” means the model does not publish the value, not that the building fails.',
-    counts: '{passed} met · {failed} not met · {undecidable} not decidable',
-    notApplicable: 'Not applicable',
-    noElements: 'No affected elements in this model.',
-    failures: 'Not met:',
-    unknowns: 'Not decidable:',
-    showInModel: 'show in model',
+      'This model is too large to read in full. Every count below is over the part that was read, not over the building.',
+    judged: 'Judged by {productName}',
+    measured: 'Measured in the model',
+    signed: 'confirmed',
+    absent: 'Not in the model: {subjects}.',
+    range: '{first} to {last}',
+    verdict: { fail: 'Not met', warning: 'To be clarified', info: 'Note', pass: 'Met' },
+    elements: '{count} elements',
+    elementsOne: '1 element',
     more: '{count} more elements',
-    // A rule with seven findings shows six and would otherwise render "1 more".
-    // The sibling key predates the plural blocks `i18n/translate.ts` now
-    // understands; it is correct as it stands, so it keeps its shape.
     moreOne: 'One more element',
-    truncated: 'Further elements are affected — see the counts above.',
-    missingFacts:
-      'Some rules depend on project data this brief does not carry: {facts}. Those rules stood down rather than guessing.',
-    setFacts: 'Set it with the assistant',
-    /**
-     * What each missing fact is CALLED, resolved by the panel from a key.
-     *
-     * `Gebäudeklasse` stays German in both locales — it is the legal term, it
-     * appears on the Einreichung, and an English translation of it would name
-     * nothing. `Hauptnutzung` has an English name and this is where it lives,
-     * matching `profile.key.main_use` on the same screen.
-     */
-    factName: {
-      buildingClass: 'Gebäudeklasse',
-      mainUse: 'Main use',
+    walk: {
+      previous: 'Previous place',
+      next: 'Next place',
+      position: '{number} of {count}',
+      count: '{count} places',
+      countOne: '1 place',
+      missing: 'value missing',
+      noted: 'View annotation',
     },
-    factsFailed:
-      'The project brief could not be read, so the rules that depend on it stood down. This says nothing about the brief itself.',
-    badge: {
-      passing: 'Met',
-      failing: 'Not met',
-      undecidable: 'Not decidable',
-      notApplicable: 'Not applicable',
-      noElements: 'No elements',
-    },
+    gaps: '{count} without a value',
+    unread: 'The value is missing on {count} elements.',
+    unreadOne: 'The value is missing on one element.',
+    noElements: 'No affected elements in this model.',
+    showInModel: 'show in model',
+    disclaimer: 'Values from the model, neither a verdict nor a proof of compliance.',
+    moreValues: 'More values in between: {count}',
     confirmed: {
       by: 'Confirmed by {who} on {when}',
+      byUnknown: 'Confirmed on {when}',
       stale: 'Older revision',
       staleHint:
         'This confirmation was made against an earlier revision of the model. It stays on the record, but it does not apply to the current revision.',
@@ -207,52 +196,29 @@ export const bim = {
         'The confirmations recorded for this project could not be read, so any that exist are not shown here. A rule below may already have been signed off.',
       denied:
         'You have read access to this project, so confirmations are shown but cannot be added or withdrawn. Someone with edit access can record this one.',
-      confirm: 'Confirm manually',
+      confirm: 'Confirm as met yourself',
       reconfirm: 'Confirm again for this revision',
       withdraw: 'Withdraw',
       withdrawConfirm: 'Delete this confirmation and its note?',
       save: 'Save confirmation',
       cancel: 'Cancel',
-      noteLabel: 'Why this is settled',
+      noteLabel: 'Why this is settled (optional)',
       notePlaceholder: 'e.g. checked against the drawing, agreed with the fire-safety consultant …',
     },
     card: {
-      export: 'Open items as BCF',
+      export: 'Missing values as BCF',
       unresolved: '{count} of the requested rule ids are not in the catalogue.',
       unresolvedOne: 'One of the requested rule ids is not in the catalogue.',
       none: 'None of the requested requirements are in the catalogue.',
     },
     shoppingList: {
       title: 'What the model is missing',
-      description:
-        'Add these in your CAD and the requirements above become decidable. This is the list, not a score.',
-      count: 'on {count} elements',
-      countOne: 'on one element',
     },
     export: {
-      action: '{count} open items as BCF',
-      actionOne: 'One open item as BCF',
+      short: 'Gaps as BCF',
+      action: 'Missing values as BCF ({count})',
+      actionOne: 'Missing value as BCF',
       hint: 'BCF 2.1 — opens in ArchiCAD, Revit, Solibri or BIMcollab as a task list and selects the affected elements in the model. Requirements you have confirmed arrive marked done.',
-    },
-  },
-  complianceDiff: {
-    title: 'What this revision changed',
-    description:
-      'Runs the requirement check on both revisions and lists only what changed, against {previous}.',
-    run: 'Compare requirement status',
-    running: 'Comparing…',
-    failed: 'The requirement-status comparison could not be run.',
-    unchanged: 'No requirement changed its status between these two revisions.',
-    truncated:
-      'At least one revision was read only in part, so this comparison covers part of each building — an unchanged status here does not mean nothing changed.',
-    counts:
-      '{beforePassed}/{beforeFailed}/{beforeUndecidable} → {afterPassed}/{afterFailed}/{afterUndecidable} met/not met/not decidable',
-    trend: {
-      broken: 'newly not met',
-      undecidable: 'no longer decidable (the value is gone from the model)',
-      moved: 'still not met, different count',
-      decidable: 'now decidable and met',
-      resolved: 'now met',
     },
   },
   schedule: {
@@ -288,16 +254,6 @@ export const bim = {
     quantity: 'Quantity',
     byMaterial: 'Split by material',
     group: 'Type',
-    /**
-     * What each quantity is CALLED, and what it is measured in.
-     *
-     * The dropdown and the value column used the raw IFC token — `NetSideArea`
-     * — and the column carried no unit at all, so a Massenermittlung read
-     * "NetSideArea · 412" where a Kostenschätzung needs "Netto-Seitenfläche ·
-     * 412 m²". The sibling Raumbuch has always appended its unit; this table
-     * did not. The `dim` half says which unit symbol from the model applies,
-     * because the model declares them and this table must not invent one.
-     */
     quantityName: {
       NetSideArea: 'Net side area',
       GrossSideArea: 'Gross side area',
@@ -308,10 +264,16 @@ export const bim = {
       Length: 'Length',
       Width: 'Width',
       Height: 'Height',
+      GrossArea: 'Gross area',
+      NetArea: 'Net area',
+      Perimeter: 'Perimeter',
+      Depth: 'Depth',
+      Thickness: 'Thickness',
     },
     elements: 'Elements',
     missing: 'Elements with no published value for this quantity: {count}.',
     rowMissing: '({count} without value)',
+    withoutValue: 'Without a value',
     empty: 'No element carries this quantity.',
     failed: 'The take-off could not be computed.',
   },
@@ -325,9 +287,8 @@ export const bim = {
     key: {
       storeys_above_ground: 'Storeys above ground',
       storeys_below_ground: 'Storeys below ground',
-      escape_level: 'Escape level',
-      main_use: 'Main use',
-      unit_count: 'Units',
+      escape_level_m: 'Escape level',
+      uses: 'Uses',
     },
     confidence: {
       high: 'High confidence',
@@ -337,11 +298,11 @@ export const bim = {
   },
   timeline: {
     title: 'Revisions',
-    description:
-      '{count, plural, one {# revision} other {# revisions}} of {name}, newest first.',
+    description: '{count, plural, one {# revision} other {# revisions}} of {name}, newest first.',
     revision: 'Revision {index}',
     latest: 'Current',
     compare: 'Compare with {previous}',
+    openErrors: '{count, plural, one {# open error} other {# open errors}}',
     noDelta: 'No comparable figures for this revision.',
     delta: {
       elements: 'Elements',
@@ -355,83 +316,33 @@ export const bim = {
     notFound: 'This element is not in the model.',
   },
   link: {
-    copy: 'Copy view link',
+    copy: 'Copy link for people in the project',
     copied: 'Copied',
     failed: 'The link could not be copied',
   },
-  /**
-   * The full-screen viewer inside Dateien.
-   *
-   * Six controls and two lists. Every string here is written for someone who
-   * has never opened a BIM tool: "See through", not "X-ray context"; "Storey",
-   * not "IfcBuildingStorey"; "Fit the whole model", not "Zoom extents".
-   *
-   * Plain language, but ONE word per thing. This surface used to say "Levels"
-   * and "components" where the drawer's tables — on the same screen, over the
-   * same building — said "Storeys" and "elements", so the two halves of the
-   * page read as two products. The German never had the split: Geschoß and
-   * Bauteil throughout. Neither "storey" nor "element" is jargon.
-   */
   stage: {
-    dialogLabel: 'Model {name}',
-    fileActions: 'File actions',
-    close: 'Close',
+    isolatedClass: 'Only {class} ({count})',
+    isolatedOne: 'Only {name}',
+    isolatedSome: 'Only {count} elements',
+    isolatedClear: 'Show the rest again',
+    boxed: 'Box around {name}',
     home: 'Fit the whole model',
-    /**
-     * One step back through the STAGE, not through the browser.
-     *
-     * Not "Back", which on a full-screen surface reads as "leave" — and this
-     * one never leaves the model. Not "the previous view" either, which it
-     * used to say: the step it takes back is just as often a hide or an
-     * isolate, and those are not views. "The last change" is the only phrase
-     * that is true of every step in the stack.
-     */
     back: 'Undo the last change',
     views: 'View',
     advanced: 'Details & checks',
-    models: 'Models',
-    levels: 'Storeys',
-    allLevels: 'All storeys',
     highlightCapped:
       'A link can carry {shown} of the {total} highlighted elements. The rest are in the model but not marked here.',
     otherModel:
       'This link names “{wanted}”, which is not in this project. Showing “{opened}” instead.',
-    /**
-     * The reset, next to the undo — and it had to stop saying "hidden".
-     *
-     * It clears isolation too, and isolating hides nothing: it takes away
-     * everything else. A reader who had isolated one wall was offered
-     * "restore hidden elements" for the one control that would give them
-     * their building back, and nothing they had done was called hiding.
-     */
     showEverything: 'Show all elements again',
-    elevation: '{value} m',
     notReady: 'The model is still being read. This usually takes a few moments.',
     elementsFailed:
-      // NOT "the building itself is fine" — this product never delivers a
-      // verdict on a building, least of all from an error toast, and the model
-      // may carry a hundred Modellprüfung findings while this is on screen.
-      // The German has always said only that the failure is not the building's
-      // doing.
       'The element list could not be loaded, so nothing in the model can be selected or filtered. Nothing about the building caused this.',
     readFailed:
-      // "The extractor" is an internal component; the German names none. What
-      // the reader needs is the fact and the next step.
       'This file could not be read. Re-export it from your authoring tool and upload it again.',
     loading: 'Loading model…',
     building: 'Putting the building together…',
     ready: 'The model is on screen',
-    /**
-     * The phone's tool bar. The name is ON the button here, because a finger
-     * has no tooltip: `tool.*` are the short captions under the glyphs, and
-     * the long names stay the accessible names. "Fit" is inside "Fit the
-     * whole model".
-     */
-    tool: {
-      fit: 'Fit',
-      more: 'More',
-    },
-    more: 'More tools',
     sheet: {
       expand: 'Show details',
       collapse: 'Hide details',
@@ -446,16 +357,13 @@ export const bim = {
           'The model was not fully loaded and nothing was saved on this device. You can load it again at any time, ideally with better reception.',
       },
     },
-    rail: {
-      show: 'Show panel',
-      hide: 'Hide panel',
+    picks: {
+      count: '{count} components',
+      clear: 'Clear the selection',
     },
     selection: {
       close: 'Close',
       loading: 'Loading…',
-      // `Element`, not `Component`. The one-word rule stated at the top of
-      // this block: the drawer's tables say `elements`, and this heading sits
-      // beside them. German said `Bauteil` in both places all along.
       about: 'Element',
       hide: 'Hide',
       isolate: 'Isolate',
@@ -466,11 +374,10 @@ export const bim = {
   viewer: {
     canvasLabel: '3D view of the IFC model',
     keyboardHint:
-      'Arrow keys orbit, Shift with an arrow pans, plus and minus zoom, F fits the model. While measuring, Enter places a point and Escape cancels. Every element is also listed as text under Details.',
+      'Arrow keys orbit, Shift with an arrow pans, plus and minus zoom, F fits the model, the context-menu key or Shift with F10 opens the actions for the selected element. While measuring, Enter places a point and Escape cancels. With a mouse, Shift-click selects more elements, and dragging with Command or Ctrl held selects everything inside a box. Every element is also listed as text under Details.',
     xray: 'See through',
-    // The same answer without the name in front, for the row that already carries "See through".
     xrayHint: 'Select an element or open a highlighted answer first',
-    xrayNeedsTarget: 'See through — select an element or open a highlighted answer first',
+    xrayNeedsTarget: 'Select an element first',
     view: {
       iso: 'Free',
       top: 'Top view',
@@ -479,10 +386,31 @@ export const bim = {
       east: 'East',
       west: 'West',
     },
+    north: {
+      letter: 'N',
+      true: 'North arrow, true north',
+      project: 'North arrow, project north',
+    },
+    cube: {
+      top: 'Top',
+      north: 'N',
+      south: 'S',
+      east: 'E',
+      west: 'W',
+    },
     projection: {
       parallel: 'Parallel',
     },
-    /** Capturing the view as an image someone will keep. */
+    planExport: {
+      pdf: 'Save floor plan as PDF',
+      action: 'Save floor plan as DXF',
+      failed: 'The floor plan could not be drawn',
+    },
+    sectionExport: {
+      pdf: 'Save section as PDF',
+      dxf: 'Save section as DXF',
+      failed: 'The section could not be drawn',
+    },
     capture: {
       action: 'Save image',
       failed: 'The image could not be captured',
@@ -490,68 +418,84 @@ export const bim = {
     section: {
       toggle: 'Section',
       height: 'Cut at',
+      depth: 'Section depth',
       metres: '{value} m',
+      overFloor: 'above floor',
+      overZero: 'from ±0.00',
       down: 'Looking down',
       up: 'Looking up',
     },
-    /**
-     * Measuring. `hint` sits in the dock while the tool is live — a measure
-     * tool that does not say where the next click goes is a crosshair you have
-     * to experiment with.
-     */
+    walk: {
+      start: 'Click a floor to stand there',
+      startTouch: 'Tap a floor to stand there',
+      standing: 'Drag to look around · W A S D to walk · Esc ends',
+      map: 'Map of the storey · click to walk there',
+    },
     measure: {
       toggle: 'Measure',
       horizontal: 'horizontal',
       vertical: 'vertical',
       first: 'Click the first point',
-      second: 'Click the second point — Esc cancels',
-      // With a finger: no "click", and no Esc key — the tool button itself cancels.
+      second: 'Click the next point · the first point closes an area · Esc ends',
       firstTouch: 'Tap the first point',
-      secondTouch: 'Tap the second point — Measure ends the measurement',
+      secondTouch: 'Tap the next point · the first closes an area · Measure ends',
       clear: 'Clear measurements',
       count: '{count} measurements',
       countOne: '1 measurement',
+      total: 'Total {value}',
+      chip: {
+        first: 'Click the first point',
+        second: 'Click the next point',
+      },
     },
     unavailable: {
       title: 'The 3D view could not be loaded',
       description:
-        'Only the picture is missing — the model is unaffected, and everything read from it is unchanged. A browser whose GPU is blocked, a remote desktop session, or an interrupted download all end here.',
-      reason: 'Reason: {message}',
+        'You can still see the rooms and components {productName} read from the model.',
+      cause: {
+        expired: 'The download link has expired. Load again fetches a new one.',
+        download: 'The model file cannot be reached right now. Try again in a few minutes.',
+        gpu: "This device's graphics card could not be started.",
+        'device-lost':
+          'The graphics card stopped drawing, for example because the tab was in the background.',
+        unknown: 'Something went wrong while building the model.',
+      },
+    },
+    noGraphics: {
+      title: 'No 3D picture can be drawn here',
+      description:
+        'This browser cannot reach the graphics of the computer, often with remote access or on a virtual machine. The model is fine: on another computer you see it in 3D, and its rooms and elements here too.',
+      action: 'See rooms and elements',
     },
     unsupported: {
       title: '3D view not available in this browser',
       description:
-        // Same rule as `elementsFailed`: this is a browser limitation, not a
-        // clean bill of health for the model.
         'The viewer needs WebGPU, which this browser does not provide. This is a browser limitation, not a problem with the model — the assistant can still answer questions about it, and Chrome, Edge or a current Safari will show it.',
     },
   },
-  /** The model's own facts, in the file preview's metadata rail. */
   facts: {
     title: 'From the model',
-    caption: 'Read from the IFC when it was indexed. An unpublished quantity is left out rather than shown as zero.',
+    file: 'File',
+    caption:
+      'Counted from the model file. A figure that is missing here is not in the file.',
   },
-  /**
-   * The model as a FILE — what the Dateien preview says while the building is
-   * not (yet) showable. Each state is its own sentence: "still being read",
-   * "could not be read" and "there is no model" are different answers, and a
-   * single "no preview" would hide which one the reader is looking at.
-   */
   preview: {
     loading: 'Loading model…',
-    extracting: '{productName} is still reading this model. The building appears here as soon as that finishes.',
+    extracting:
+      '{productName} is still reading this model. The building appears here as soon as that finishes.',
     extractionFailed:
       'This model could not be read. The file itself is unchanged and can still be downloaded.',
-    noModel: 'No model has been read from this file.',
     loadFailed:
       'The models for this project are temporarily unavailable. That does NOT mean this file has no model.',
     sourceFailed:
-      'The 3D preview could not be loaded. The model itself is read — structure, elements and quantities are available in the model workspace.',
-    noWebGpu:
-      'The 3D view needs WebGPU, which this browser does not provide. Everything read from the model — structure, elements, properties and quantities — is available in the model workspace.',
-    open: 'Open in model workspace',
+      'The 3D preview could not be loaded. The model itself is read — open it, and its structure, elements and quantities are in Details.',
   },
   card: {
+    load: {
+      title: 'Large model',
+      description: '{size} · {count} elements. The 3D view loads only when you open it.',
+      action: 'Load 3D view',
+    },
     openModel: 'Open model',
     openElement: 'Open in the model',
     openStorey: 'Open storey {name} in the model',
@@ -560,24 +504,181 @@ export const bim = {
     highlightsFailed:
       'The highlighted set could not be resolved, so nothing is marked here. That is not a result about the building.',
     noModel: 'The referenced model is not available in this project.',
-    /**
-     * The opposite failure to `noModel`, and it must not borrow its sentence:
-     * the model is in the project TWICE over. `ifc_query` refuses an ambiguous
-     * name rather than picking a revision, and the card refuses to draw one —
-     * telling the reader the file is missing would send them to re-upload a
-     * building that is already there.
-     */
     ambiguousModel:
       'Several models in this project match that name, so this card cannot say which building it is about.',
   },
-  /**
-   * The model picker — the project's models as tiles that open the viewer on
-   * click, offered instead of a prose list of file names to retype.
-   */
   modelPicker: {
-    // "Could not look" is not "the project has no models" — the picker says
-    // which, rather than quietly rendering nothing when the list request failed.
     failed: 'The models for this project could not be loaded.',
-    openAria: 'Open {name} in the model workspace',
+    openAria: 'Open the model {name}',
+  },
+  search: {
+    open: 'Search',
+    placeholder: 'Search components, rooms, storeys or tags…',
+    empty: 'Nothing found.',
+    isolateAll: 'Isolate all {count}',
+    more: '{count} more – narrow the search',
+  },
+  classes: {
+    Wall: 'walls',
+    Door: 'doors',
+    Window: 'windows',
+    Slab: 'slabs',
+    Column: 'columns',
+    Beam: 'beams',
+    Stair: 'stairs',
+    Railing: 'railings',
+    Roof: 'roofs',
+    Space: 'rooms',
+    Covering: 'coverings',
+    CurtainWall: 'curtain walls',
+    FurnishingElement: 'furniture',
+    Member: 'members',
+    Plate: 'plates',
+    other: 'elements of type {type}',
+  },
+  menu: {
+    selectClass: 'Select all {class} ({count})',
+    focus: 'Zoom to',
+    unisolate: 'Show the rest again',
+    cutHere: 'Cut at this height',
+    removeSection: 'Remove the section',
+    box: 'Box around selection',
+    removeBox: 'Remove the box',
+    stopMeasuring: 'Stop measuring',
+  },
+  stand: {
+    older: 'Older version: {time}',
+    sameAsOpen: 'same as open in Archicad now',
+    changedSince: 'changed in Archicad since',
+    reading: 'reading a new version',
+    failed: 'new version could not be read',
+    offered: 'new version ready',
+    opening: 'loading the new version',
+    refused: 'new version not loaded',
+    show: 'Show',
+    showAgain: 'Try again',
+  },
+  view: {
+    tools: 'Measure, section, walk and annotate',
+    place: 'View of the model',
+    measure: 'Measure',
+    section: 'Section',
+    annotate: 'Annotation',
+    walk: 'Walk',
+    hint: {
+      measure: 'Distances and areas on the model, point by point',
+      section: 'Cut the building horizontally',
+      walk: 'Walk through the building at eye height',
+      annotate: 'Put an annotation on the model',
+    },
+    ask: 'Ask',
+    properties: 'Properties',
+    mode: 'Floor plan or 3D',
+    plan: 'Floor plan',
+    model: '3D',
+  },
+  details: {
+    structure: 'Structure',
+    tables: 'Tables',
+    check: 'Check model',
+    bcf: 'Annotations as BCF',
+  },
+  marks: {
+    title: 'Annotations',
+    toggle: 'Annotations',
+    toggleCount: 'Annotations, {count} open',
+    openCount: '{count} open',
+    annotate: 'Annotate this view',
+    capturing: 'Taking the view …',
+    loading: 'Reading the annotations …',
+    retry: 'Try again',
+    close: 'Close annotations',
+    all: 'All annotations',
+    jump: 'Go to view',
+    waitForModel: 'Available once the model has loaded',
+    snapshot: 'The view annotation {number} was set on',
+    draftSnapshot: 'The view you are annotating',
+    noPicture: 'No picture of this view',
+    cancel: 'Discard',
+    dismiss: 'Dismiss',
+    pin: 'Annotation {number}',
+    bcf: {
+      menu: 'Exchange',
+      menuLabel: 'Exchange the annotations as BCF',
+      download: 'Download',
+      scopeOpen: 'Open annotations ({count})',
+      scopeAll: 'All annotations ({count})',
+      scopeEmpty: 'No open annotation to download. Choose all annotations.',
+      download21: 'BCF 2.1, read by most tools',
+      download30: 'BCF 3.0',
+      import: 'Import a BCF file …',
+      importing: 'Reading the BCF file …',
+      exportFailed: 'The BCF file could not be made.',
+      importFailed: 'The BCF file could not be read.',
+      importRefused: 'This is not a BCF file that can be read safely.',
+      notReady: 'The model is still being read. Import the file once it is ready.',
+      otherProject: 'The BCF file must be a document of the model’s own project.',
+      held: 'The upload screening holds this file back. Bring it onto the model once it is released.',
+      mayNotWrite: 'You may not add annotations to this model.',
+      file: {
+        caption: 'A BCF file: topics from another BIM tool. On a building model, each topic with a view becomes an annotation.',
+        bring: 'Bring onto {model}',
+        choose: 'Bring onto a model …',
+        chooseLabel: 'Which model',
+        noModel: 'This project has no building model yet. Upload the IFC model first, then bring the topics onto it.',
+        loading: 'Looking for the project’s models …',
+        modelsFailed: 'The project’s models could not be loaded.',
+        openMarks: 'Open annotations',
+      },
+      imported: 'BCF file imported: {tally}.',
+      nothing: 'The BCF file had no topics.',
+      tally: {
+        created: '{count} new',
+        updated: '{count} updated',
+        unchanged: '{count} unchanged',
+        skipped: '{count} skipped',
+        failed: '{count} failed',
+      },
+      otherModel: 'The file was made for another IFC model; check that its elements fit this one.',
+      noViewOne: 'One topic without a view was skipped: an annotation on the model needs one.',
+      noView: '{count} topics without a view were skipped: an annotation on the model needs one.',
+      notes: {
+        statusKept: 'Status kept here although the file says otherwise: {numbers}.',
+        assignee: 'Assignee not in this office, named in the thread: {numbers}.',
+        due: 'Due date unreadable, named in the thread: {numbers}.',
+        missing: 'Elements this model lacks were left out of the view: {numbers}.',
+        shortened: 'Shortened to fit: {numbers}.',
+        snapshot: 'Picture left out: {numbers}.',
+      },
+    },
+    filter: {
+      label: 'Show annotations',
+      open: 'Open',
+      closed: 'Closed',
+    },
+    empty: {
+      title: 'No annotations on this model yet',
+      body: 'Turn the model to what you want to point out, then annotate this view. Everyone on the project gets the camera, the cut and the selection with it.',
+      readOnly: 'Nobody has annotated this model yet.',
+      closed: 'No closed annotations.',
+    },
+    notice: {
+      missing: '{count} elements of this view are not in this model.',
+      missingOne: 'One element of this view is not in this model.',
+      planes:
+        '{count} section planes of this view are not horizontal; this viewer shows only a horizontal cut.',
+      captureFailed:
+        'The view could not be read from the viewer. Try again once the model has loaded.',
+      jumpFailed: 'The view of this annotation could not be loaded.',
+      snapshotFailed:
+        'The picture of this view could not be saved; the annotation is set without it.',
+      selectionCut: 'More elements were selected than an annotation holds; the first 500 are kept.',
+      visibilityDropped:
+        'Too many elements were hidden or isolated to keep; the annotation shows the whole model.',
+      boxDropped:
+        'The annotation does not keep the box; opened later, it shows the model around it as well.',
+      noSnapshot: 'No picture could be taken of this view; the annotation is set without one.',
+      loadFailed: 'The annotations could not be loaded.',
+    },
   },
 }

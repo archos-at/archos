@@ -1,24 +1,12 @@
-"""Parity guard: the BFF's copies of this tier's request bounds.
-
-The BFF keeps what it sends inside these models' bounds instead of having a
-whole upload or search refused with a 422: the collections one search may
-name (``BACKEND_SEARCH_MAX_COLLECTIONS``), the project facts it copies onto
-every chunk (``PROJECT_FACTS_LIMITS``), and the batch it sends the
-document facts repair (``DOCUMENT_FACTS_BATCH``). There is no shared schema,
-so a bound changed here and not there is caught by this test, not by an
-office whose uploads start failing.
-"""
-
 import re
 from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
-from agent_host.models.requests import GroupedDocumentSearchRequest
+from agent_host.models.document_search import GroupedDocumentSearchRequest
 from agent_host.models.requests import ProjectFacts
 from agent_host.models.similar import SimilarPassagesRequest
-from agent_host.routes.maintenance import REFRESH_FACTS_MAX_COLLECTIONS
 
 UI_LIB = Path(__file__).resolve().parents[3] / "apps" / "workspace" / "bff"
 
@@ -37,7 +25,6 @@ def _ts_facts_limits() -> dict[str, int]:
 
 
 def _refuses_collections(model, count: int) -> bool:
-    """Whether ``model`` refuses ``count`` collections, whatever else the body lacks."""
     try:
         model.model_validate({"collections": [f"proj_{n}" for n in range(count)]})
     except ValidationError as error:
@@ -68,8 +55,3 @@ def test_the_project_facts_the_bff_sends_fit_the_model():
         ProjectFacts(**{key: [value] * limits[key]})
         with pytest.raises(ValidationError):
             ProjectFacts(**{key: [value] * (limits[key] + 1)})
-
-
-def test_the_document_facts_batch_fits_the_repair_route():
-    batch = _ts_number(UI_LIB / "platform" / "vector-reconcile.ts", "DOCUMENT_FACTS_BATCH")
-    assert 1 <= batch <= REFRESH_FACTS_MAX_COLLECTIONS

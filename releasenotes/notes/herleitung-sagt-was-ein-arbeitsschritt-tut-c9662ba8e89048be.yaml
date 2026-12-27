@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-15
+improvements:
+  - >
+    When the assistant saves a note, creates a task, reads or sets annotations
+    or queries the building model, the answer's derivation and the status line
+    now say so, instead of only that it worked in the workspace.

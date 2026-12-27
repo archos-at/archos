@@ -1,0 +1,8 @@
+---
+# area: search
+# date: 2026-12-17
+fixes:
+  - >
+    In the search results, passages that hold only a heading or a path such as
+    „OIB-RICHTLINIEN › …“ now come after the passages with text. They are
+    still returned when nothing better is found.

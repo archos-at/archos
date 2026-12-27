@@ -1,10 +1,9 @@
-"""``room``, ``point``, ``highlight``, and leaving at the end of the turn."""
-
 from __future__ import annotations
 
 import pytest
 from agent_testing.canvas import DOCUMENT
 from agent_testing.canvas import OK_BODY
+from agent_testing.canvas import OTHER_DOCUMENT
 from agent_testing.canvas import ROOM_BODY
 from agent_testing.canvas import answering
 
@@ -30,13 +29,15 @@ class TestTheRoom:
         ):
             assert expected in result, expected
 
-    async def test_an_empty_room_says_so(self, monkeypatch, calls):
-        answering(monkeypatch, calls, {**ROOM_BODY, "peers": []})
+    async def test_an_agent_peer_is_the_agent_under_its_new_kind(self, monkeypatch, calls):
+        peer = {"name": "Martin Huber", "kind": "agent", "page": None, "viewport": None, "selectedMarkNumber": None}
+        answering(monkeypatch, calls, {**ROOM_BODY, "peers": [peer]})
 
-        assert "Nobody has it open right now" in await run_room()
+        result = await run_room()
+
+        assert "- Martin Huber (Agent)" in result
 
     async def test_the_room_op_names_the_answer_this_turn_writes(self, monkeypatch, calls):
-        """The BFF admits the document against the conversation's audience, and marks the answer."""
         answering(monkeypatch, calls, ROOM_BODY)
 
         await run_room()
@@ -51,9 +52,9 @@ class TestPointingAndHighlighting:
         result = await run_point(2, 0.4, 0.5, "Hier")
 
         sent = {key: value for key, value in calls[0][0].items() if key != "answerMessageId"}
-        assert sent == {"op": "point", "page": 2, "x": 0.4, "y": 0.5, "label": "Hier"}
+        assert sent == {"op": "point", "page": 2, "x": 0.4, "y": 0.5, "label": "Hier", "documentId": DOCUMENT}
         assert "p. 2" in result
-        assert presence.current_canvas_presence().documents == {presence.SUBJECT}
+        assert presence.current_canvas_presence().documents == {DOCUMENT}
 
     async def test_a_highlight_carries_its_label_and_is_clamped_onto_the_page(self, monkeypatch, calls):
         answering(monkeypatch, calls, OK_BODY)
@@ -69,6 +70,7 @@ class TestPointingAndHighlighting:
             "w": 0.1,
             "h": 0.1,
             "label": "Hier: Fluchtweg 1,10 m",
+            "documentId": DOCUMENT,
         }
 
     @pytest.mark.parametrize(
@@ -97,8 +99,8 @@ class TestPointingAndHighlighting:
         await presence.leave_canvas(presence.current_canvas_presence())
 
         leaves = [payload for payload, _ in calls if payload["op"] == "leave"]
-        assert {"op": "leave"} in leaves, leaves
-        assert any(payload.get("documentId") for payload in leaves)
+        assert {"op": "leave", "documentId": DOCUMENT} in leaves, leaves
+        assert {"op": "leave", "documentId": OTHER_DOCUMENT} in leaves, leaves
         assert presence.current_canvas_presence().documents == set()
 
     async def test_a_turn_that_never_pointed_sends_no_leave(self, monkeypatch, calls):
@@ -116,3 +118,37 @@ class TestPointingAndHighlighting:
         presence.note_presence(DOCUMENT)
 
         await presence.leave_canvas(presence.current_canvas_presence())
+
+
+class TestOneToolForTheRoom:
+    async def test_a_place_moves_the_pointer(self, monkeypatch, calls):
+        answering(monkeypatch, calls, OK_BODY)
+
+        result = await run_room(page=2, x=0.4, y=0.5, label="Hier")
+
+        assert calls[0][0]["op"] == "point" and calls[0][0]["label"] == "Hier"
+        assert "Your pointer is on p. 2" in result
+
+    async def test_a_place_with_a_size_shows_a_frame(self, monkeypatch, calls):
+        answering(monkeypatch, calls, OK_BODY)
+
+        result = await run_room(page=1, x=0.1, y=0.1, w=0.2, h=0.2, label="Hier: Fluchtweg")
+
+        assert calls[0][0]["op"] == "highlight"
+        assert "„Hier: Fluchtweg“ on p. 1" in result
+
+    @pytest.mark.parametrize(
+        ("arguments", "expected"),
+        [
+            ({"page": 1, "x": 0.1}, "`page`, `x` and `y`"),
+            ({"x": 0.1, "y": 0.1}, "`page`, `x` and `y`"),
+            ({"page": 1, "x": 0.1, "y": 0.1, "w": 0.2}, "both `w` and `h`"),
+            ({"page": 1, "x": 0.1, "y": 0.1, "w": 0.2, "h": 0.2}, "`label`"),
+        ],
+    )
+    async def test_a_half_given_place_is_refused_before_anything_is_sent(self, monkeypatch, calls, arguments, expected):
+        answering(monkeypatch, calls, OK_BODY)
+
+        result = await run_room(**arguments)
+
+        assert calls == [] and expected in result

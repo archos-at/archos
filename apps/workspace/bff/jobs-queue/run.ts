@@ -1,19 +1,9 @@
-/**
- * Run one slice of a job inside its organization (ADR-0079): what a `bff-job`
- * run on Hatchet does with the row it took (`./task.ts`).
- *
- * The lane is the organization, so the work runs inside it and row-level
- * security applies to everything the handler reads and writes. Marked as a
- * slice, so nothing it calls reads a request it does not have (`./slice-scope`).
- */
-
 import 'server-only'
-import { withTenant } from '@/lib/db/tenant-context'
+import { withSystemReader, withTenant, type SystemReader } from '@/lib/db/tenant-context'
 import { JOB_HANDLERS } from './handlers'
 import { runAsJobSlice } from './slice-scope'
 import { isBffJobKind, type JobSliceResult } from './types'
 
-/** No handler knows this kind: no attempt will find one. */
 export class UnknownJobKindError extends Error {
   override name = 'UnknownJobKindError'
   constructor(kind: string) {
@@ -21,7 +11,6 @@ export class UnknownJobKindError extends Error {
   }
 }
 
-/** Hatchet gave the attempt up before its slice started: the slice did not run. */
 export class SliceAbortedError extends Error {
   override name = 'SliceAbortedError'
   constructor() {
@@ -29,11 +18,16 @@ export class SliceAbortedError extends Error {
   }
 }
 
-/**
- * Run the slice, unless the attempt is already aborted. A slice that has
- * started cannot be killed from here; the handler is handed `signal` to stop
- * on its own where it can.
- */
+export const SYSTEM_READER_JOBS: Partial<Record<string, SystemReader>> = {
+  bim_extract: 'rendition',
+  model_picture: 'rendition',
+  search_facets_sync: 'search-projection',
+  reading_settled: 'ingestion',
+  revision_changes: 'document-notices',
+  revision_told: 'document-notices',
+  annotation_due_reminders: 'document-notices',
+}
+
 export async function runHandler(job: {
   jobId?: string
   kind: string
@@ -46,8 +40,13 @@ export async function runHandler(job: {
   if (!isBffJobKind(kind)) throw new UnknownJobKindError(kind)
   if (job.signal?.aborted) throw new SliceAbortedError()
   return runAsJobSlice(() =>
-    withTenant({ organizationId: job.organizationId }, () =>
+    inTenantOf(kind, job.organizationId, () =>
       JOB_HANDLERS[kind]({ jobId: job.jobId, organizationId: job.organizationId, payload: job.payload, attempts: job.attempts, signal: job.signal })
     )
   )
+}
+
+function inTenantOf<T>(kind: string, organizationId: string, fn: () => Promise<T>): Promise<T> {
+  const reader = SYSTEM_READER_JOBS[kind]
+  return reader ? withSystemReader(organizationId, reader, fn) : withTenant({ organizationId }, fn)
 }

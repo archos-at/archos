@@ -1,110 +1,56 @@
-/**
- * AnswerSourcesRow — the answer's single "Belegt durch" provenance block.
- *
- * ONE CHIP PER DOCUMENT. That is the whole design, and it is what the flat
- * shape could not express: an answer that leans on OIB-Richtlinie 2.1 at four
- * different pages is leaning on ONE Richtlinie, and a row that showed it four
- * times — three of them degraded to a raw filename with no authority badge —
- * both looked broken and overstated the breadth of the grounding.
- *
- * So a chip stands for a {@link CitedDocument}, and the `[N]` markers it
- * carries are listed on it. Every inline `[N]` in the prose anchors to the chip
- * of the document it belongs to, so a marker still leads somewhere; the
- * per-passage detail (which page, which excerpt, a copyable citation) lives ONE
- * CLICK AWAY in the chip's popover / document dialog, which is where it always
- * belonged.
- *
- * Nothing is fabricated: the row renders only sources the message already
- * carries (structured citations, the answer's own written sources section).
- * Colour comes from the canonical wire `kind` (ADR-0026)
- * refined by the lane, with an OIB/RIS/ÖNORM authority badge on top; every chip
- * carries icon + label + colour together, so colour is never the only carrier.
- */
-
 'use client'
 
-import { useRef, useState, type CSSProperties, type FC } from 'react'
-import { useHeightGlide } from '@/components/motion/height-glide'
-import { Globe, Lock } from 'lucide-react'
+import { useState, type CSSProperties, type FC, type ReactNode } from 'react'
+import { ChevronRight, Globe, Lock } from 'lucide-react'
+import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { cn } from '@/lib/utils'
+import { isTextFileName } from '@/lib/documents/text-file-name'
 import {
   answerDocuments,
   citationNumbers,
+  documentClauses,
   documentPages,
   refHost,
-  type CitationRef,
   type CitedDocument,
 } from '../lib/citations'
 import { useChatStore } from '../store'
 import { isPrecedent } from '../lib/precedent'
 import { SourcePreviewChip } from './SourcePreview'
-import { CopyCitationsMenu } from './CopyCitation'
 import { useCitationScope } from './CitationScope'
+import { WholeChipsLine } from './whole-chips-line'
+import { LIT_RING, lightSources, useIsSourceLit } from '../source-light'
 import { useCurrentProject } from '@/features/projects/lib/current-project'
+import { useAnswerFooter, type AnswerFooterControls } from './agent-response/footer-context'
 
 interface AnswerSourcesRowProps {
-  /**
-   * The turn's citation model. Derived ONCE by the answer and passed in, so the
-   * prose's inline markers and this row are reading the same objects — two
-   * derivations of one citation is the defect the model exists to remove.
-   */
   documents: CitedDocument[]
-  /** DOM id prefix for the numbered anchors — per message, so ids stay unique. */
   anchorPrefix?: string
-  /**
-   * The turn's routing (WP-A). A substantive `shallow`/`deep` (or absent/legacy)
-   * answer with zero sources gets the honest "Lücke" gap row; a `meta`/`error`
-   * turn (conversational reply, error) does not — it makes no source claim.
-   */
   routingDecision?: 'meta' | 'shallow' | 'deep' | 'error'
-  /** While the answer is still streaming, sources arrive late — suppress the gap row. */
+  /** The answer rests on workspace records (a file listing, a workspace read), not on general knowledge. */
+  restsOnRecords?: boolean
   isStreaming?: boolean
-  /**
-   * Draw the row's own top hairline. True in the inline answer variant, where
-   * the row must separate itself from the prose above; false inside the
-   * default card, whose answer body already ends in a hairline — the row
-   * drawing a second one there produced the doubled line above the chips.
-   */
-  withDivider?: boolean
+  /** `strip`: one line of whole chips and how many more there are, for the answer footer's single row. */
+  /** `list`: every source from `from` on, wrapped, with no label: the footer drawer's full list. */
+  layout?: 'strip' | 'list'
+  from?: number
 }
 
-/**
- * How many chips the row shows before it stops. A summary, not a dump — but the
- * cap now bites far later than it used to, because collapsing a document's
- * pages onto one chip is exactly what stopped a four-page Richtlinie from
- * eating half the budget on its own.
- */
-const MAX_ANSWER_SOURCES = 8
-
-/**
- * The quiet meta line after a chip: which pages, or which host. A project file
- * from a closed project also names the project and that it is closed
- * (ADR-0090): the chat's own project's file when the chat's project is closed,
- * or a file a cross-project lookup found in another project that is
- * (ADR-0094), by that project's own status, whatever the chat's.
- */
 const useClosedProjectNote = (): ((doc: CitedDocument) => string | null) => {
   const tProjects = useTranslations(projectsCopy)
   const current = useCurrentProject()
   return (doc) => {
     if (doc.kind !== 'project') return null
-    // The chip's label already names another project's file's project.
     if (doc.project) return doc.project.status === 'closed' ? tProjects('lifecycle.fileChipNoName') : null
     return current?.status === 'closed' ? tProjects('lifecycle.fileChip', { name: current.name }) : null
   }
 }
 
-/**
- * The meta line of a precedent (ADR-0094): its project by name, that project's
- * own status, and the Land the agent stated for it, warning included.
- */
 const usePrecedentNote = (): ((doc: CitedDocument) => string | null) => {
   const t = useTranslations(chatCopy)
-  // The same chat project the chip's popover compares against (SourcePreviewChip).
   const chatProjectId = useChatStore((s) => s.projectId)
   return (doc) => {
     if (!doc.project || !isPrecedent(doc, chatProjectId)) return null
@@ -121,6 +67,10 @@ const useSourceMeta = (): ((doc: CitedDocument) => string | undefined) => {
   const t = useTranslations(chatCopy)
   const closedNoteFor = useClosedProjectNote()
   const precedentNoteFor = usePrecedentNote()
+  const clausesOf = (doc: CitedDocument): string | undefined => {
+    const clauses = isTextFileName(doc.fileName) ? documentClauses(doc) : []
+    return clauses.length > 0 ? t('answerSources.clause', { clause: clauses.join(', ') }) : undefined
+  }
   return (doc) => {
     const pages = documentPages(doc)
     const base =
@@ -128,181 +78,207 @@ const useSourceMeta = (): ((doc: CitedDocument) => string | undefined) => {
         ? t('answerSources.page', { page: pages[0]! })
         : pages.length > 1
           ? t('answerSources.pages', { pages: pages.join(', ') })
-          : refHost({ document: doc })
+          : clausesOf(doc) ?? refHost({ document: doc })
     const note = precedentNoteFor(doc) ?? closedNoteFor(doc)
     if (!note) return base
     return base ? `${base} · ${note}` : note
   }
 }
 
+const ON_PHONE_FULL_ROWS = cn(
+  'phone:flex-col phone:flex-nowrap phone:gap-2 phone:[&>[role=listitem]]:w-full phone:[&>[role=listitem]>span]:w-full',
+  'phone:[&>[role=listitem]>span>:first-child]:h-auto! phone:[&>[role=listitem]>span>:first-child]:min-h-11 phone:[&>[role=listitem]>span>:first-child]:w-full phone:[&>[role=listitem]>span>:first-child]:justify-start phone:[&>[role=listitem]>span>:first-child]:gap-2',
+  'phone:[&>[role=listitem]>span>:first-child]:px-3 phone:[&>[role=listitem]>span>:first-child]:py-2.5 phone:[&>[role=listitem]>span>:first-child]:text-left phone:[&>[role=listitem]>span>:first-child]:text-sm phone:[&>[role=listitem]>span>:first-child]:whitespace-normal',
+  'phone:[&>[role=listitem]>span>:first-child_.truncate]:whitespace-normal'
+)
+
 export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
   documents: allDocuments,
   anchorPrefix,
   routingDecision,
+  restsOnRecords = false,
   isStreaming = false,
-  withDivider = true,
+  layout = 'strip',
+  from = 0,
 }) => {
   const t = useTranslations(chatCopy)
-  const metaFor = useSourceMeta()
-  const closedNoteFor = useClosedProjectNote()
-  const scope = useCitationScope()
-
-  const [expanded, setExpanded] = useState(false)
-  // „Weitere anzeigen" swaps the row's content for a longer one. Landed in one
-  // frame, the chips under the reader's pointer wrapped and everything below
-  // the answer jumped; glided, the growth reads as the answer to the press.
-  const rowRef = useRef<HTMLDivElement>(null)
-  useHeightGlide(rowRef, expanded)
-  // Whether the reader watches this answer's sources arrive. Only then do the
-  // chips and the gap row enter: a stored answer, restored on thread open,
-  // switch or reload, is drawn as it stands (a CSS entrance replays on every
-  // mount).
+  const footer = useAnswerFooter()
   const [arrivesLive] = useState(isStreaming)
   const entrance = arrivesLive
     ? 'animate-in fade-in-0 duration-base ease-entrance motion-reduce:animate-none'
     : undefined
-  const documents = answerDocuments(allDocuments)
-  // Never drop a document the prose numbered: dropping one would leave an
-  // inline [N] pointing at an anchor that does not exist.
-  const numbered = documents.filter((doc) => citationNumbers(doc).length > 0)
-  const rest = documents.filter((doc) => citationNumbers(doc).length === 0)
-  const folded = Math.max(0, MAX_ANSWER_SOURCES - numbered.length)
-  const collapsed = [...numbered, ...rest.slice(0, folded)]
-  const shown = expanded ? documents : collapsed
-  // The chips the press revealed fade in on their own, so the eye finds what
-  // is new; the ones that were already there stand still.
-  const revealedIds = expanded ? new Set(documents.filter((doc) => !collapsed.includes(doc)).map((doc) => doc.id)) : null
-  const hidden = documents.length - shown.length
-  // Citation chips always wear their lane tints: lane tint is provenance
-  // (where it stands), not decoration — washes/alarms spend the hue budget
-  // elsewhere, never by muting the source signal. Grey chips read as broken,
-  // so the documents pass through untouched, tint and all.
-  const display: CitedDocument[] = shown
-
-  if (shown.length === 0) {
-    // Honest "Lücke" treatment (design language §Domain-specific): a substantive
-    // answer that cites nothing must say so in the neutral `--source-auto` gray
-    // family, never hide its lack of grounding. Skipped for meta/error turns
-    // (no source claim). While streaming, reserve the chip-row height so the
-    // late-arriving chips (or the gap row) do not grow the footer.
+  const evidence = answerDocuments(allDocuments)
+  const documents = evidence.filter(({ isNamedByCard }) => !isNamedByCard).slice(from)
+  if (documents.length === 0) {
+    if (evidence.length > 0) return null
     const isSubstantive = routingDecision !== 'meta' && routingDecision !== 'error'
-    if (!isSubstantive) return null
+    if (!isSubstantive || restsOnRecords) return null
     if (isStreaming) {
-      return <div className={cn('min-h-6', withDivider && 'border-t pt-2')} aria-hidden="true" />
+      return <div className="min-h-6" aria-hidden="true" />
     }
 
     return (
       <div
-        className={cn(
-          'flex min-h-6 flex-wrap items-center gap-1.5',
-          withDivider && 'border-t pt-2',
-          // Faded in at the settle rather than popped: the reserved row above
-          // kept its height, so the fade is the whole change.
-          entrance
-        )}
+        className={cn('flex min-h-6 flex-wrap items-center gap-1.5', entrance)}
         role="note"
         aria-label={t('answerSources.gapAria')}
       >
         <span className="border-source-auto/40 bg-source-auto-tint text-source-auto-text inline-flex items-center gap-1.5 rounded-control border px-2 py-0.5 text-xs font-medium">
           <Globe className="size-3 shrink-0" aria-hidden="true" />
-          {t('answerSources.gapLabel')}
+          <span className="phone:hidden">{t('answerSources.gapLabel')}</span>
+          <span className="phone:inline hidden">{t('answerSources.gapLabelShort')}</span>
         </span>
       </div>
     )
   }
 
-  // Every document, not the shown ones: „Alle Quellen kopieren" is a claim about
-  // the answer, and a fold is a claim about the screen.
-  const refs: CitationRef[] = documents.map((doc) => ({ document: doc }))
+  const chips = (standing = documents.length): ReactNode =>
+    documents.map((doc, index) => (
+      <SourceChip
+        key={doc.id}
+        doc={doc}
+        anchorPrefix={anchorPrefix}
+        arrivesLive={arrivesLive}
+        className={index >= standing ? 'invisible absolute' : standing === 1 ? 'min-w-0' : 'shrink-0'}
+      />
+    ))
+
+  if (layout === 'list') {
+    return (
+      <div role="list" aria-label={t('answerSources.ariaLabel')} className={cn('flex flex-wrap gap-1.5 pointer-coarse:gap-y-3', ON_PHONE_FULL_ROWS)}>
+        {chips()}
+      </div>
+    )
+  }
 
   return (
-    <div
-      ref={rowRef}
-      className={cn('flex min-h-6 flex-wrap items-center gap-1.5', withDivider && 'border-t pt-2')}
-    >
-      <SectionLabel>{t('answerSources.label')}</SectionLabel>
-      {/* The list holds only the sources; the fold button and the copy menu
-          beside it are not list items (axe aria-required-children). */}
-      <div role="list" aria-label={t('answerSources.ariaLabel')} className="contents">
-      {display.map((doc) => {
-        const numbers = citationNumbers(doc)
-        // The chip the reader just asked about, from an inline [N] or a shared
-        // link. Marking it is what turns "the page scrolled" into "THIS is the
-        // source" — without it a marker click leaves you to guess where you
-        // landed among eight near-identical chips.
-        const isFocused = scope?.focused != null && numbers.includes(scope.focused)
-        return (
-          <span
-            role="listitem"
-            key={doc.id}
-            className={cn(
-              'inline-flex max-w-full',
-              // Single fade for the whole row after the answer body instead of
-              // a per-chip cascade: the stagger held late chips invisible
-              // behind `backwards` fill for up to ~200ms to communicate an
-              // ordering nobody was counting, and every chip flashing in
-              // sequence drew the eye down the row instead of to the prose.
-              // Only on an answer arriving in front of the reader.
-              arrivesLive &&
-                'animate-in fade-in-0 slide-in-from-bottom-1 duration-base ease-entrance [animation-fill-mode:backwards] motion-reduce:animate-none',
-              revealedIds?.has(doc.id) &&
-                'animate-in fade-in-0 duration-base ease-out motion-reduce:animate-none'
-            )}
-          >
-            {/* The mark lives on an INNER element. On the list item it swapped
-              the entrance class for the pulse and back, and removing the pulse
-              re-added the entrance, so the chip played its entrance again
-              2.2s after a citation click. */}
-            <span
-              data-focused={isFocused || undefined}
-              className={cn(
-                // `rounded-md`, matching the chip button inside: the highlight is
-                // drawn on this wrapper, so a pill radius here traced a capsule
-                // around a rounded rectangle.
-                'inline-flex max-w-full scroll-mt-6 rounded-control',
-                isFocused && 'animate-citation-pulse motion-reduce:animate-none'
-              )}
-              style={
-                isFocused
-                  ? ({ ['--citation-pulse' as string]: `var(--source-${doc.tint})` } as CSSProperties)
-                  : undefined
-              }
-            >
-            {/* One anchor per [N] this document carries, all resolving to this
-              chip. A document cited as [2] and [7] is one chip that both
-              markers scroll to — which is the truth, and what the 1:1 shape
-              could only fake by rendering the document twice. */}
-            {anchorPrefix &&
-              numbers.map((number) => (
-                <span key={number} id={`${anchorPrefix}${number}`} className="scroll-mt-6" />
-              ))}
-            <SourcePreviewChip citation={{ document: doc }} meta={metaFor(doc)} />
-            {/* On the face too, not only in the popover: a closed project's file. */}
-            {closedNoteFor(doc) && (
-              <span className="text-muted-foreground ml-1 inline-flex items-center align-middle" title={closedNoteFor(doc) ?? undefined}>
-                <Lock className="size-3" aria-hidden />
-                <span className="sr-only">{closedNoteFor(doc)}</span>
-              </span>
-            )}
-            </span>
-          </span>
-        )
-      })}
-      </div>
-      {(hidden > 0 || expanded) && documents.length > MAX_ANSWER_SOURCES && (
-        <button data-attr="answer-sources-more"
+    <div className={cn('flex min-w-0 flex-1 items-center gap-1.5', entrance)}>
+      <SectionLabel className={cn(footer && 'phone:hidden')}>{t('answerSources.label')}</SectionLabel>
+      {footer && (
+        <button
+          data-attr="answer-sources-open"
           type="button"
-          onClick={() => setExpanded((open) => !open)}
-          aria-expanded={expanded}
-          data-testid="answer-sources-more"
-          className="rounded-control text-muted-foreground duration-quick hover:text-foreground focus-visible:ring-ring/60 cursor-pointer text-xs leading-relaxed underline decoration-dotted underline-offset-2 transition-colors ease-out focus-visible:outline-none focus-visible:ring-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:px-2"
+          onClick={() => footer.send({ type: 'toggle', panel: 'sources' })}
+          aria-haspopup="dialog"
+          aria-expanded={footer.panel === 'sources'}
+          data-testid="answer-sources-open"
+          className={cn(
+            'text-muted-foreground active:text-foreground touch-target hidden min-h-9 items-center gap-1 rounded-control text-sm font-medium tabular-nums phone:inline-flex',
+            FOCUS_RING
+          )}
         >
-          {expanded ? t('answerSources.less') : t('answerSources.more', { count: hidden })}
+          {t('answerSources.count', { count: documents.length })}
+          <ChevronRight aria-hidden className="size-3.5" />
         </button>
       )}
-      {/* Every source of this answer as a citation, in the format the user's
-          own tooling reads. Quiet, at the end of the row. */}
-      <CopyCitationsMenu citations={refs} />
+      {footer ? (
+        <WholeChipsLine
+          label={t('answerSources.ariaLabel')}
+          standing={footer.standingSources}
+          onStanding={footer.setStandingSources}
+          chips={chips(footer.standingSources)}
+          rest={<RemainingSources footer={footer} documents={documents} />}
+        />
+      ) : (
+        <div role="list" aria-label={t('answerSources.ariaLabel')} className="flex min-w-0 flex-wrap gap-1.5">
+          {chips()}
+        </div>
+      )}
     </div>
+  )
+}
+
+const SourceChip: FC<{ doc: CitedDocument; anchorPrefix?: string; arrivesLive: boolean; className?: string }> = ({
+  doc,
+  anchorPrefix,
+  arrivesLive,
+  className,
+}) => {
+  const metaFor = useSourceMeta()
+  const closedNote = useClosedProjectNote()(doc)
+  const scope = useCitationScope()
+  const numbers = citationNumbers(doc)
+  const isFocused = scope?.focused != null && numbers.includes(scope.focused)
+  const isLit = useIsSourceLit(scope?.anchorPrefix, numbers)
+  const light = (on: boolean) => () => scope && lightSources(scope.anchorPrefix, numbers, on)
+  return (
+    <span
+      role="listitem"
+      onPointerEnter={light(true)}
+      onPointerLeave={light(false)}
+      className={cn(
+        'inline-flex max-w-full',
+        arrivesLive &&
+          'animate-in fade-in-0 slide-in-from-bottom-1 duration-base ease-entrance [animation-fill-mode:backwards] motion-reduce:animate-none',
+        className
+      )}
+    >
+      {/* The mark lives on an INNER element. On the list item it swapped
+        the entrance class for the pulse and back, and removing the pulse
+        re-added the entrance, so the chip played its entrance again
+        2.2s after a citation click. */}
+      <span
+        data-focused={isFocused || undefined}
+        data-lit={isLit || undefined}
+        className={cn(
+          'inline-flex max-w-full scroll-mt-6 rounded-control',
+          LIT_RING,
+          isFocused && 'animate-citation-pulse motion-reduce:animate-none'
+        )}
+        style={
+          isFocused
+            ? ({ ['--citation-pulse' as string]: `var(--source-${doc.tint})` } as CSSProperties)
+            : undefined
+        }
+      >
+        {/* One anchor per [N] this document carries, all resolving to this
+          chip. A document cited as [2] and [7] is one chip that both
+          markers scroll to — which is the truth, and what the 1:1 shape
+          could only fake by rendering the document twice. */}
+        {anchorPrefix &&
+          numbers.map((number) => (
+            <span key={number} id={`${anchorPrefix}${number}`} className="scroll-mt-6" />
+          ))}
+        <SourcePreviewChip citation={{ document: doc }} meta={metaFor(doc)} />
+        {/* On the face too, not only in the popover: a closed project's file. */}
+        {closedNote && (
+          <span className="text-muted-foreground ml-1 inline-flex items-center align-middle" title={closedNote}>
+            <Lock className="size-3" aria-hidden />
+            <span className="sr-only">{closedNote}</span>
+          </span>
+        )}
+      </span>
+    </span>
+  )
+}
+
+const RemainingSources: FC<{ footer: AnswerFooterControls; documents: readonly CitedDocument[] }> = ({
+  footer,
+  documents,
+}) => {
+  const t = useTranslations(chatCopy)
+  const scope = useCitationScope()
+  const remaining = documents.slice(footer.standingSources)
+  const isLit = useIsSourceLit(scope?.anchorPrefix, remaining.flatMap(citationNumbers))
+  const listOpen = footer.panel === 'sources'
+  if (remaining.length === 0) return null
+  return (
+    <button
+      data-attr="answer-sources-count"
+      type="button"
+      onClick={() => footer.send({ type: 'toggle', panel: 'sources' })}
+      aria-expanded={listOpen}
+      aria-controls={listOpen ? footer.drawerId : undefined}
+      aria-label={listOpen ? t('answerSources.less') : t('answerSources.showAll', { count: documents.length })}
+      data-testid="answer-sources-count"
+      data-lit={isLit || undefined}
+      className={cn(
+        'rounded-control text-muted-foreground duration-quick hover:bg-hover hover:text-foreground focus-visible:ring-ring/60 inline-flex h-5 min-w-5 shrink-0 items-center justify-center px-1 text-xs font-medium tabular-nums transition-colors ease-out focus-visible:ring-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+        LIT_RING,
+        listOpen && 'bg-hover text-foreground'
+      )}
+    >
+      {`+${remaining.length}`}
+    </button>
   )
 }

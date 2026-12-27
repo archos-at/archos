@@ -1,37 +1,24 @@
-/**
- * The full-screen review around the page layer: the tools as the reader first
- * meets them, the walk through Piloti's proposals, the way out to a window of
- * its own, and the tool the review is opened with.
- *
- * The viewer is a stand-in that lays page 1's overlay and the tools it is
- * handed into its pill, as the real one does: what is pinned here is the
- * review's side of that contract, not PDF rendering.
- */
-
 import { useState, type ReactNode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@/test-utils'
 import { server } from '@/mocks/server'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import type { RoomFrame } from '@/lib/annotations/room-types'
 import type { AnnotationView } from '@/lib/annotations/types'
-import { useDocumentReview, type ReviewRevision, type ReviewTool } from '../../hooks/use-document-review'
+import { useDocumentReview, type ReviewRevision } from '../../hooks/use-document-review'
 import type { RoomTransport } from '../../hooks/use-document-room'
-import { DocumentReviewMode, TOOLS_INTRO_KEY } from './document-review'
+import { DocumentReviewMode } from './document-review'
+import { GuestAccessProvider } from './guests/guest-access'
+import { useDraftWritten } from './thread-card/draft-written'
 import { REVIEW_TOASTER } from './review-toaster'
 import { useChatStore } from '@/features/chat/store'
-import { useStartDock } from '@/components/shell/start-dock'
-import { DOCK_LAYOUT_QUERY } from '@/hooks/use-is-mobile'
 import { PRODUCT_NAME } from '@/lib/brand'
 
-// The real chat store, signed in as `user_me`: the review reads who is looking
-// from it, and `use-canvas-ask` subscribes to it.
 beforeEach(() => useChatStore.setState({ currentUserId: 'user_me' }))
 
 const toastMock = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }))
-// The real Toaster, so the review's own mounts; only the calls are watched.
 vi.mock('sonner', async (importOriginal) => ({ ...(await importOriginal<typeof import('sonner')>()), toast: toastMock }))
 
 vi.mock('@/features/knowledge/components/pdf-document-view', () => ({
@@ -94,13 +81,11 @@ const room = (): RoomTransport => ({
 
 function Host({
   popoutHref,
-  initialTool,
   onOpenChange = () => {},
   revision = null,
   protocolFiling = null,
 }: {
   popoutHref?: string | null
-  initialTool?: ReviewTool
   onOpenChange?: (open: boolean) => void
   revision?: ReviewRevision | null
   protocolFiling?: { projectId: string; folderId: string | null } | null
@@ -115,7 +100,6 @@ function Host({
       documentName="Grundriss.pdf"
       canPickAssignee={false}
       popoutHref={popoutHref}
-      initialTool={initialTool}
       protocolFiling={protocolFiling}
     />
   )
@@ -147,7 +131,7 @@ describe('filing the Protokoll', () => {
     served(true)
     const user = userEvent.setup()
     render(<Host protocolFiling={FILING} />)
-    await user.click(await screen.findByRole('button', { name: 'Export minutes' }))
+    await user.click(await screen.findByRole('button', { name: 'Export annotations' }))
 
     expect(await screen.findByRole('menuitem', { name: 'File in the project' })).toBeInTheDocument()
   })
@@ -156,7 +140,7 @@ describe('filing the Protokoll', () => {
     served(false)
     const user = userEvent.setup()
     render(<Host protocolFiling={FILING} />)
-    await user.click(await screen.findByRole('button', { name: 'Export minutes' }))
+    await user.click(await screen.findByRole('button', { name: 'Export annotations' }))
 
     expect(await screen.findByRole('menuitem', { name: 'PDF' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'File in the project' })).not.toBeInTheDocument()
@@ -178,58 +162,19 @@ describe('the header', () => {
 })
 
 describe('the tools', () => {
-  it('are spelled out the first time a browser opens a review, and fold for good', async () => {
-    serve([])
-    const { unmount } = render(<Host />)
-    const tools = await screen.findByTestId('review-tools')
-    // In the viewer's own pill: one bar at the foot, not two.
-    expect(within(screen.getByTestId('pdf-floating-toolbar')).getByTestId('review-tools')).toBe(tools)
-    await waitFor(() => expect(tools).toHaveAttribute('data-variant', 'intro'))
-    expect(within(tools).getByText('Comment')).toBeInTheDocument()
-    expect(within(tools).getByText('Area')).toBeInTheDocument()
-    expect(within(tools).getByText('R')).toBeInTheDocument()
-
-    await userEvent.click(within(tools).getByTestId('review-tools-fold'))
-    expect(screen.getByTestId('review-tools')).toHaveAttribute('data-variant', 'icons')
-    expect(window.localStorage.getItem(TOOLS_INTRO_KEY)).toBe('1')
-
-    unmount()
-    render(<Host />)
-    expect(await screen.findByTestId('review-tools')).toHaveAttribute('data-variant', 'icons')
-  })
-
-  it('arms the tool the review was opened with, and says what it does next', async () => {
-    serve([])
-    render(<Host initialTool="point" />)
-    await waitFor(() => expect(screen.getByTestId('review-tool-point')).toHaveAttribute('aria-pressed', 'true'))
-    expect(screen.getByTestId('review-tool-hint')).toHaveTextContent('Click the place · Esc cancels')
-  })
-
-  it.each(['region', 'point'] as const)('puts the %s tool down when it is picked again: the palette is back on „Auswählen“', async (tool) => {
+  it('puts Annotate down when it is picked again: the palette is back on selecting', async () => {
     serve([])
     render(<Host />)
     await screen.findByTestId('review-empty')
-    const button = screen.getByTestId(`review-tool-${tool}`)
+    const button = screen.getByTestId('review-tool-annotate')
 
     await userEvent.click(button)
     expect(button).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('review-tool-select')).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByTestId('review-tool-hint')).toHaveTextContent('Drag a frame around the detail · Esc cancels')
 
     await userEvent.click(button)
     expect(button).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByTestId('review-tool-select')).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByTestId('review-tool-hint')).toBeNull()
-  })
-
-  it('keeps the cursor chat apart from the comment tool: its own glyph, and no pointer to open at from its button', async () => {
-    serve([])
-    render(<Host />)
-    await userEvent.click(await screen.findByTestId('review-tool-chat'))
-    const bubble = screen.getByTestId('cursor-chat')
-    // Opened from the button, not at the corner of the toolbar it was pressed in: a plain bubble.
-    expect(bubble.className).not.toContain('rounded-tl-sm')
-    const glyph = (testId: string) => screen.getByTestId(testId).querySelector('svg')?.getAttribute('class')
-    expect(glyph('review-tool-chat')).not.toEqual(glyph('review-tool-point'))
   })
 })
 
@@ -265,12 +210,6 @@ describe('going through the proposals', () => {
   })
 })
 
-/**
- * E and ⌫ decide with one key, which is easy to hit by mistake: the decision
- * shows at once, the toast names it with „Rückgängig", and it is sent only
- * when the toast's window closes, with the status the mark had. Undone, it
- * never reaches the server.
- */
 describe('deciding by a key', () => {
   type Toasted = [string, { action: { label: string; onClick: () => void }; duration: number; toasterId?: string }]
   const lastToast = () => toastMock.mock.calls.at(-1) as Toasted
@@ -310,9 +249,6 @@ describe('deciding by a key', () => {
     expect(message).toBe('Annotation 4 dismissed')
     expect(options.action.label).toBe('Undo')
     expect(screen.getByTestId('review-thread')).toHaveTextContent('Dismissed')
-    // In the review's own toaster, inside its dialog at the canvas's foot: the
-    // app's sits over the review's header and list, outside the modal dialog,
-    // where „Undo" could not be clicked.
     expect(options.toasterId).toBe(REVIEW_TOASTER)
     expect(within(screen.getByTestId('review-canvas')).getByRole('region', { name: /Notifications/ })).toBeInTheDocument()
 
@@ -344,29 +280,75 @@ describe('deciding by a key', () => {
   })
 })
 
-describe('the review on a page of its own', () => {
-  it('opens in a window of its own, and copies its link', async () => {
-    serve([])
-    const opened = vi.spyOn(window, 'open').mockReturnValue(null)
-    const writeText = vi.fn(() => Promise.resolve())
+describe('the right-click menus (v13)', () => {
+  const sheetOf = async () => {
+    const sheet = (await screen.findByTestId('review-layer-1')).parentElement!.parentElement!
+    vi.spyOn(sheet, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600, x: 0, y: 0, toJSON: () => ({}),
+    } as DOMRect)
+    return sheet
+  }
+
+  it('on the paper: annotates at the spot, and copies a link that opens the review there', async () => {
+    serve([view({ id: 'ann_1' })])
+    const writeText = vi.fn((_text: string) => Promise.resolve())
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-    render(<Host popoutHref="/projects/p1/files?doc=doc_1&review=1" />)
+    render(<Host popoutHref="/app/projects/p1/files?doc=doc_1&review=1" />)
+    await screen.findByTestId('review-row')
+    const sheet = await sheetOf()
 
-    await userEvent.click(await screen.findByTestId('review-popout'))
-    expect(opened).toHaveBeenCalledWith('/projects/p1/files?doc=doc_1&review=1', '_blank', 'popup,width=1440,height=900')
-
+    fireEvent.contextMenu(sheet, { clientX: 200, clientY: 300 })
+    const menu = await screen.findByTestId('review-sheet-menu')
+    expect(within(menu).getByRole('menuitem', { name: /Annotate here/ })).toHaveTextContent('C')
     await act(async () => {
-      await userEvent.click(screen.getByTestId('review-copy-link'))
+      await userEvent.click(within(menu).getByRole('menuitem', { name: /Copy link to this spot/ }))
     })
-    expect(writeText).toHaveBeenCalledWith(new URL('/projects/p1/files?doc=doc_1&review=1', window.location.href).toString())
+    const url = new URL(writeText.mock.calls[0][0])
+    expect(url.searchParams.get('spot')).toBe('1:0.2500:0.5000')
+
+    fireEvent.contextMenu(sheet, { clientX: 200, clientY: 300 })
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Annotate here/ }))
+    expect(await screen.findByTestId('review-draft')).toBeInTheDocument()
   })
 
-  it('offers neither without a page to open', async () => {
-    serve([])
+  it('follows the tool in hand, as the open file’s menu does: with C taken, annotate here or put it down', async () => {
+    serve([view({ id: 'ann_1' })])
     render(<Host />)
-    await screen.findByTestId('review-tools')
-    expect(screen.queryByTestId('review-popout')).toBeNull()
-    expect(screen.queryByTestId('review-copy-link')).toBeNull()
+    await screen.findByTestId('review-row')
+    const sheet = await sheetOf()
+
+    fireEvent.keyDown(window, { key: 'c' })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    fireEvent.contextMenu(sheet, { clientX: 200, clientY: 300 })
+    const menu = await screen.findByTestId('review-sheet-menu')
+    expect(within(menu).getByRole('menuitem', { name: /Annotate here/ })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: /Cancel/ })).toHaveTextContent('Esc')
+    expect(within(menu).queryByRole('menuitem', { name: /Copy link to this spot/ })).toBeNull()
+  })
+})
+
+describe('pins that would cover each other', () => {
+  it('stack into one „2×“ that lists them, and opens the one picked', async () => {
+    const restore = installLayoutObservers({ frameWidth: 400, frameHeight: 300 })
+    try {
+      serve([
+        view({ id: 'ann_1', number: 23, body: 'Door swing' }),
+        view({ id: 'ann_2', number: 24, x: 0.26, body: 'Sill height' }),
+      ])
+      render(<Host />)
+      const stack = await screen.findByTestId('review-pin-stack')
+      expect(stack).toHaveTextContent('2×')
+      expect(stack).toHaveAccessibleName('2 annotations here: 23, 24')
+      expect(screen.queryByTestId('review-pin')).toBeNull()
+
+      await userEvent.click(stack)
+      const [, second] = await screen.findAllByTestId('review-pin-stack-item')
+      expect(second).toHaveTextContent('Sill height')
+      await userEvent.click(second)
+      expect(await screen.findByTestId('review-thread')).toHaveTextContent('Sill height')
+    } finally {
+      restore()
+    }
   })
 })
 
@@ -389,10 +371,10 @@ describe('Escape', () => {
 
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByTestId('review-draft')).toBeNull())
-    expect(screen.getByTestId('review-tool-point')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('review-tool-annotate')).toHaveAttribute('aria-pressed', 'true')
 
     await userEvent.keyboard('{Escape}')
-    expect(screen.getByTestId('review-tool-point')).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByTestId('review-tool-annotate')).toHaveAttribute('aria-pressed', 'false')
 
     await userEvent.click(screen.getByTestId('review-row'))
     expect(await screen.findByTestId('review-thread')).toBeInTheDocument()
@@ -405,35 +387,6 @@ describe('Escape', () => {
   })
 })
 
-/** A room the test speaks in: what colleagues do arrives as frames. */
-function liveRoom() {
-  let deliver: ((frame: RoomFrame) => void) | null = null
-  const transport: RoomTransport = {
-    connect({ onFrame, onOpen }) {
-      deliver = onFrame
-      onOpen()
-      onFrame({ kind: 'welcome', self: { userId: 'user_me', name: 'Miriam Hofer', kind: 'person' } } as RoomFrame)
-      return () => {
-        deliver = null
-      }
-    },
-    post: () => {},
-  }
-  return { transport, send: (frame: RoomFrame) => act(() => deliver?.(frame)) }
-}
-
-const ANNA = { peerId: 'peer_anna_0001', userId: 'user_anna', name: 'Anna Berger', kind: 'person' as const }
-
-/** The pane's part: it holds the review and hands it on, and counts how often it is drawn. */
-function CountingHost({ transport, renders }: { transport: RoomTransport; renders: { count: number } }) {
-  renders.count += 1
-  const review = useDocumentReview('doc_1', { enabled: true, transport })
-  return (
-    <DocumentReviewMode open onOpenChange={() => {}} review={review} documentName="Grundriss.pdf" canPickAssignee={false} />
-  )
-}
-
-/** What the API was asked to set. */
 function servePosts(annotations: AnnotationView[]) {
   const created: Array<Record<string, unknown>> = []
   server.use(
@@ -447,47 +400,6 @@ function servePosts(annotations: AnnotationView[]) {
   return created
 }
 
-describe('a room of pointers', () => {
-  it('re-renders neither the host that holds the review nor the review while colleagues move', async () => {
-    const restore = installLayoutObservers({ frameWidth: 800 })
-    serve([view({ id: 'ann_1' })])
-    const room = liveRoom()
-    const renders = { count: 0 }
-    render(<CountingHost transport={room.transport} renders={renders} />)
-    await screen.findByTestId('review-row')
-    room.send({ kind: 'event', event: { kind: 'presence', peer: ANNA, state: 'here', ttlMs: 25_000 } } as RoomFrame)
-    room.send({ kind: 'event', event: { kind: 'cursor', peer: ANNA, cursor: { page: 1, x: 0.1, y: 0.5 } } } as RoomFrame)
-    await waitFor(() => expect(screen.getByTestId('review-company-1').textContent).toContain('Anna Berger'))
-    const settled = renders.count
-
-    for (let step = 2; step < 22; step += 1) {
-      room.send({ kind: 'event', event: { kind: 'cursor', peer: ANNA, cursor: { page: 1, x: step / 40, y: 0.5 } } } as RoomFrame)
-      await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
-    }
-
-    expect(renders.count).toBe(settled)
-    // The pointer itself still moved: its own layer drew it.
-    expect(screen.getByTestId('review-company-1')).toHaveAttribute('aria-hidden', 'true')
-    restore()
-  })
-
-  it('listens for its keys once per opening, not once per change', async () => {
-    serve([view({ id: 'ann_1', number: 1 }), view({ id: 'ann_2', number: 2, x: 0.6 })])
-    const added = vi.spyOn(window, 'addEventListener')
-    render(<Host />)
-    await screen.findAllByTestId('review-row')
-    const keydowns = () => added.mock.calls.filter(([type]) => type === 'keydown').length
-    const before = keydowns()
-
-    await userEvent.keyboard('j')
-    await userEvent.keyboard('j')
-    await userEvent.keyboard('k')
-    expect(await screen.findByTestId('review-thread')).toBeInTheDocument()
-
-    expect(keydowns()).toBe(before)
-  })
-})
-
 describe("the keyboard's crosshair", () => {
   it('sets a point with the arrows and Enter, through the same draft a click makes', async () => {
     const created = servePosts([])
@@ -498,7 +410,6 @@ describe("the keyboard's crosshair", () => {
     const aim = await screen.findByRole('application', { name: /Choose a spot/ })
     await waitFor(() => expect(aim).toHaveFocus())
     expect(screen.getByTestId('review-tool-hint')).toHaveTextContent('Click or ↵ · Arrow keys · Esc')
-    // The crosshair's label says the keys in words; the glyph line is not read on top of it.
     expect(screen.getByTestId('review-tool-hint')).toHaveAttribute('aria-hidden', 'true')
     expect(screen.getByTestId('review-tool-hint')).not.toHaveAttribute('role')
 
@@ -508,10 +419,7 @@ describe("the keyboard's crosshair", () => {
 
     const body = await screen.findByTestId('review-draft-body')
     await waitFor(() => expect(body).toHaveFocus())
-    // The kinds: three buttons, the one in force pressed (a radio group would owe arrow keys).
     expect(screen.queryByRole('radio')).toBeNull()
-    expect(screen.getByTestId('thread-kind-hint')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('thread-kind-defect')).toHaveAttribute('aria-pressed', 'false')
     await userEvent.keyboard('Kote fehlt{Enter}')
     await waitFor(() => expect(created).toHaveLength(1))
     expect(created[0]).toMatchObject({ page: 1, shape: 'point', x: 0.53, y: 0.55 })
@@ -547,21 +455,13 @@ describe("the keyboard's crosshair", () => {
     fireEvent.keyDown(aim, { key: 'Enter', repeat: true })
     expect(screen.queryByTestId('review-draft')).toBeNull()
   })
-
-  it('is not there for a pointer: a tool picked by a click sets its place by a click', async () => {
-    serve([])
-    render(<Host />)
-    await screen.findByTestId('review-empty')
-    await userEvent.click(screen.getByTestId('review-tool-point'))
-    expect(screen.queryByTestId('review-aim')).toBeNull()
-  })
 })
 
 describe('the focus', () => {
   it('goes into a card a key opened, and back to what had it when the card closes', async () => {
     serve([view({ id: 'ann_1' })])
     render(<Host />)
-    const trigger = await screen.findByTestId('review-filter-mine')
+    const trigger = await screen.findByTestId('review-group-toggle')
     trigger.focus()
 
     await userEvent.keyboard('j')
@@ -596,27 +496,25 @@ describe('the focus', () => {
     await screen.findByTestId('review-row')
 
     await userEvent.keyboard('j')
-    const card = await screen.findByRole('dialog', { name: /Defect\s*#1/ })
+    const card = await screen.findByRole('dialog', { name: /Annotation\s*#1/ })
     await waitFor(() => expect(card).toHaveFocus())
     await userEvent.keyboard('{Enter}')
     await userEvent.keyboard(' ')
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
 
     expect(patched).toEqual([])
-    expect(screen.getByTestId('thread-resolve')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: /Annotation\s*#1/ })).toBeInTheDocument()
   })
 
   it('answers a key that lands on the card already open at once, and leaves nothing for a later click to take', async () => {
     serve([view({ id: 'ann_1', number: 1 }), view({ id: 'ann_2', number: 2, x: 0.7 })])
     render(<Host />)
     const rows = await screen.findAllByTestId('review-row')
-    // Enter on a row opens its card, then Enter on the same row again: the card is already open.
     fireEvent.click(rows[0] as HTMLElement, { detail: 0 })
     await waitFor(() => expect(screen.getByTestId('review-thread')).toHaveFocus())
     fireEvent.click(rows[0] as HTMLElement, { detail: 0 })
     await act(() => new Promise((resolve) => requestAnimationFrame(resolve)))
 
-    // Then a pointer opens another mark: the focus stays with the pin it clicked.
     const pin = screen.getAllByTestId('review-pin').find((node) => node.getAttribute('aria-label')?.startsWith('Annotation 2'))
     await userEvent.click(pin as HTMLElement)
     await waitFor(() => expect(screen.getByRole('dialog', { name: /#2/ })).toBeInTheDocument())
@@ -649,47 +547,28 @@ describe('pins and cards to a screen reader', () => {
     expect(proposal).not.toHaveAttribute('aria-pressed')
 
     await userEvent.click(pins[0] as HTMLElement)
-    expect(await screen.findByRole('dialog', { name: /Defect\s*#1/ })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: /Annotation\s*#1/ })).toBeInTheDocument()
     expect(pins[0]).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('the list filter and the kinds are buttons that say which is on, not tabs or radios without arrow keys', async () => {
-    serve([view({ id: 'ann_1' })])
+  it('opens one group of the list at a time with a disclosure button, never tabs, its count in the text face (ticket #38)', async () => {
+    serve([view({ id: 'ann_1' }), view({ id: 'ann_2', number: 2, status: 'resolved' })])
     render(<Host />)
     await screen.findByTestId('review-row')
     expect(screen.queryByRole('tab')).toBeNull()
-    expect(screen.getByTestId('review-filter-open')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('review-filter-closed')).toHaveAttribute('aria-pressed', 'false')
-  })
+    const [open, closed] = screen.getAllByTestId('review-group-toggle')
+    expect(open).toHaveAttribute('aria-expanded', 'true')
+    expect(closed).toHaveAttribute('aria-expanded', 'false')
+    expect(closed).toHaveTextContent(/^Closed · 1$/)
+    expect(closed.querySelector('.font-mono')).toBeNull()
 
-  it('shows a filter its count only above zero, never a 0 in the slashed mono face (ticket #38)', async () => {
-    serve([view({ id: 'ann_1' })])
-    render(<Host />)
-    await screen.findByTestId('review-row')
-    expect(screen.getByTestId('review-filter-open')).toHaveTextContent(/^Open1$/)
-    expect(screen.getByTestId('review-filter-closed')).toHaveTextContent(/^Done$/)
-    expect(screen.getByTestId('review-filter-open').querySelector('.font-mono')).toBeNull()
-  })
-})
-
-describe('the tools spelled out, on a narrow stage', () => {
-  it('fold to their glyphs under ~1000px of stage, the names kept for a screen reader', async () => {
-    serve([])
-    render(<Host />)
-    const point = await screen.findByTestId('review-tool-point')
-    expect(screen.getByTestId('review-tools')).toHaveAttribute('data-variant', 'intro')
-    expect(point).toHaveAccessibleName('Comment')
-    expect(point.className).toMatch(/@max-5xl:w-7/)
-    const label = within(point).getByText((_, node) => node?.tagName === 'SPAN' && node.className.includes('@max-5xl:sr-only'))
-    expect(label).toBeInTheDocument()
-    // Folded, the glyph still says its name and key where a pointer finds it: the icons' tooltip.
-    await userEvent.hover(point)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(/Comment\s*C/)
+    await userEvent.click(closed)
+    expect(open).toHaveAttribute('aria-expanded', 'false')
+    expect(closed).toHaveAttribute('aria-expanded', 'true')
   })
 })
 
 describe('the list beside the sheet', () => {
-  /** The review as Host mounts it, with a hand on its list read: a mark arriving is the list read again. */
   const reread: { current: (() => void) | null } = { current: null }
   function ListHost() {
     const [transport] = useState(room)
@@ -734,16 +613,14 @@ describe('the list beside the sheet', () => {
     await userEvent.click(toggle())
     expect(column()).not.toBeVisible()
 
-    // Folded by the reader: a mark arriving does not unfold it over their head.
     serve([view({ id: 'a1' })])
     act(() => reread.current?.())
-    await waitFor(() => expect(toggle()).toHaveTextContent(/^1$/))
+    await waitFor(() => expect(toggle()).toHaveAccessibleName(/^Annotations: 1 open annotation/))
     expect(column()).not.toBeVisible()
   })
 })
 
 describe('the list on a phone', () => {
-  // Under `lg` the list is not beside the sheet: a button in the header opens it.
   const realMatchMedia = window.matchMedia
   beforeEach(() => {
     window.matchMedia = ((query: string) => ({
@@ -766,15 +643,7 @@ describe('the list on a phone', () => {
     render(<Host />)
     await screen.findAllByTestId('review-row')
     const button = screen.getByTestId('review-list-open')
-    expect(button).toHaveTextContent(/^2$/)
     expect(button).toHaveAccessibleName(`Annotations: 2 open annotations and 1 proposal from ${PRODUCT_NAME}`)
-  })
-
-  it('says when nothing is open', async () => {
-    serve([])
-    render(<Host />)
-    await screen.findByTestId('review-empty')
-    expect(screen.getByTestId('review-list-open')).toHaveAccessibleName('Annotations: Nothing open')
   })
 })
 
@@ -833,41 +702,45 @@ describe('opening the review reads the news about new marks', () => {
   })
 })
 
-describe('beside a panel docked at the page’s start edge (ADR-0148)', () => {
-  // Room for the dock (`DOCK_LAYOUT_QUERY`); every other query as the environment answers it.
-  const realMatchMedia = window.matchMedia
-  beforeEach(() => {
-    window.matchMedia = ((query: string) => ({
-      matches: query === DOCK_LAYOUT_QUERY ? true : realMatchMedia(query).matches,
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    })) as unknown as typeof window.matchMedia
+describe('a draft the person has written in', () => {
+  it('tells the plan so, and stops telling it once the text is gone', async () => {
     serve([])
-  })
-  afterEach(() => {
-    window.matchMedia = realMatchMedia
-    useStartDock.getState().close()
-  })
-
-  it('alone, is the full-screen modal it always was: a scrim over everything', async () => {
+    const written = renderHook(() => useDraftWritten('doc_1'))
     render(<Host />)
-    expect(await screen.findByTestId('document-review')).toBeInTheDocument()
-    expect(document.querySelector('[data-slot="dialog-overlay"]')).not.toBeNull()
-  })
+    await screen.findByTestId('review-empty')
+    await userEvent.keyboard('c')
+    await waitFor(() => expect(screen.getByRole('application', { name: /Choose a spot/ })).toHaveFocus())
+    await userEvent.keyboard('{Enter}')
+    const body = await screen.findByTestId('review-draft-body')
+    expect(written.result.current).toBe(false)
 
-  it('beside the Postfach, covers the page and leaves the panel usable: no scrim, and touching the panel does not close it', async () => {
-    useStartDock.getState().open('inbox')
-    const onOpenChange = vi.fn()
-    const panel = document.createElement('button')
-    document.body.appendChild(panel)
-    onTestFinished(() => panel.remove())
-    render(<Host onOpenChange={onOpenChange} />)
-    const review = await screen.findByTestId('document-review')
-    expect(document.querySelector('[data-slot="dialog-overlay"]')).toBeNull()
-    expect(review.className).toContain('left-[var(--page-inset-start,0px)]')
-    fireEvent.pointerDown(panel)
-    fireEvent.focus(panel)
-    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+    await userEvent.type(body, 'Kote')
+    await waitFor(() => expect(written.result.current).toBe(true))
+    await userEvent.clear(body)
+    await waitFor(() => expect(written.result.current).toBe(false))
+  })
+})
+
+describe('the review page of a guest', () => {
+  const session = {
+    guest: { id: 'guest_lena', name: 'Lena Gruber', label: null },
+    document: { id: 'doc_1', name: 'Ground floor', picture: false },
+    reviewOpen: true,
+    expiresAt: '2026-12-05T09:00:00.000Z',
+  }
+
+  it('offers no cursor chat and no export, which would reach nobody', async () => {
+    serve([view({})])
+    render(
+      <GuestAccessProvider session={session}>
+        <Host />
+      </GuestAccessProvider>
+    )
+    await screen.findByTestId('review-row')
+
+    expect(screen.queryByTestId('review-tool-chat')).toBeNull()
+    expect(screen.queryByTestId('review-export')).toBeNull()
+    fireEvent.keyDown(window, { key: '/' })
+    expect(screen.queryByTestId('cursor-chat')).toBeNull()
   })
 })

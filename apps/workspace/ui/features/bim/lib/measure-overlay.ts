@@ -1,109 +1,55 @@
-/**
- * The measurement drawing, over the model.
- *
- * ## Why this is DOM and not GPU
- *
- * ifc-lite can draw 3D lines (`uploadAnnotationLines3D`) and even glyphs, and
- * both were the wrong tool here. Annotation lines are folded into the model's
- * bounds, so every measurement would grow the box that Home frames and that
- * the cut slider is ranged over — measure across a room and the section slider
- * silently re-scales. And a dimension line is not part of the building: it must
- * be readable through a wall, at a constant weight regardless of zoom, in the
- * app's own type. That is a description of an overlay, not of geometry.
- *
- * So: an `<svg>` for the lines and ticks, absolutely-positioned `<div>`s for
- * the labels, both driven from `Camera.projectToScreen`.
- *
- * ## Why it is imperative
- *
- * It is updated every frame the camera moves. Routing sixty position updates a
- * second through React would re-render the whole stage — the rail, the dock,
- * the inspector — to move two line ends. The nodes are created when the set of
- * measurements changes (rare) and only their coordinates are written per frame
- * (constant work, no allocation, no reconciliation).
- *
- * Kept out of the canvas component so it can be driven by a fake projector in
- * a test, which is the only way to assert that a measurement lands where the
- * camera says it does.
- */
-
 import {
+  centreOf,
   distanceMetres,
   formatMetres,
+  formatSquareMetres,
+  isArea,
   horizontalMetres,
   isSkew,
   midpoint,
   verticalMetres,
   type MeasureAnchor,
   type MeasurePoint,
+  type AreaMeasurement,
+  type Measured,
   type Measurement,
   type MeasureSnapKind,
 } from './viewer-measure'
 
+import {
+  MEASURE_LABEL_AT_CLASS,
+  MEASURE_LABEL_CLASS,
+  MEASURE_MARKER,
+  MEASURE_STROKE,
+  measureMarkerPath,
+  type MeasureMarkKind,
+} from '@/components/ui/measure-mark-recipe'
+
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
-/** World point → canvas pixel, or null when the point is behind the camera. */
 export type Projector = (point: MeasurePoint) => { x: number; y: number } | null
 
-/**
- * Wording the overlay needs, injected rather than imported.
- *
- * The overlay is created inside the canvas, which is behind `next/dynamic` and
- * has no translation context of its own at construction time. Two short
- * strings are cheaper to pass than a whole i18n dependency, and it keeps this
- * module a pure function of its inputs.
- */
 export interface MeasureOverlayLabels {
-  /** e.g. `horizontal` / `horizontal` — prefixes the run component. */
   horizontal: string
-  /** e.g. `vertical` / `vertikal` — prefixes the rise component. */
   vertical: string
-  /**
-   * The INTERFACE locale, carried alongside the words because the numbers are
-   * as translated as they are: `toFixed` writes `2.40 m` into a German
-   * readout, where a point is a thousands separator. This is the one number an
-   * architect checks a lichte Durchgangsbreite with.
-   */
   locale: string
 }
 
-/** Radius of the tick drawn at each placed end, in CSS pixels. */
-const TICK_RADIUS = 4
-/** The snap marker under the cursor is bigger — it is a target, not a record. */
-const CURSOR_RADIUS = 6
+const TICK_RADIUS = MEASURE_MARKER.radius
+const CURSOR_RADIUS = MEASURE_MARKER.cursorRadius
 
-/**
- * How each snap kind is drawn.
- *
- * A corner, a point on an edge and a point on a face are three different
- * strengths of claim, and a reader has to be able to tell them apart at a
- * glance — a "1.20 m" taken between two face points is a rougher number than
- * the same one taken between two corners. Shape rather than colour, because
- * colour in this viewport already means compliance status.
- */
-const SNAP_SHAPE: Record<MeasureSnapKind, 'square' | 'diamond' | 'circle'> = {
-  vertex: 'square',
-  edge: 'diamond',
-  face: 'circle',
-  face_center: 'circle',
-  point_cloud: 'circle',
-  none: 'circle',
+const MARK_KIND: Record<MeasureSnapKind, MeasureMarkKind> = {
+  vertex: 'vertex',
+  edge: 'edge',
+  face: 'face',
+  face_center: 'face',
+  point_cloud: 'face',
+  none: 'free',
 }
 
-/**
- * Width of the halo drawn under every dimension line.
- *
- * A 1.5 px hairline in `--foreground` is invisible against any facade of a
- * similar tone, and the model's colours are the model's — a dark render in
- * light mode swallows the line, a pale one in dark mode does the same. The
- * halo is a wider stroke in `--background` underneath, which is the standard
- * way a drawing keeps annotation readable over arbitrary content. Markers
- * already do this by filling with `--background`; the lines never did, and the
- * `paint-order` attribute that was supposed to arrange it does nothing on an
- * element with a single paint.
- */
-const HALO_WIDTH = '4'
-const LINE_WIDTH = '1.5'
+const LABEL_CLASS = `${MEASURE_LABEL_AT_CLASS} ${MEASURE_LABEL_CLASS}`
+const SCENE_AREA_FILL = 0.22
+const AREA_LABEL_BELOW_PX = 30
 
 interface MeasurementNodes {
   halo: SVGLineElement
@@ -114,23 +60,21 @@ interface MeasurementNodes {
   measurement: Measurement
 }
 
-/** The marker path for a snap kind, centred on the origin. */
-function markerPath(kind: MeasureSnapKind, radius: number): string {
-  switch (SNAP_SHAPE[kind]) {
-    case 'square':
-      return `M ${-radius} ${-radius} H ${radius} V ${radius} H ${-radius} Z`
-    case 'diamond':
-      return `M 0 ${-radius} L ${radius} 0 L 0 ${radius} L ${-radius} 0 Z`
-    default:
-      return `M ${-radius} 0 a ${radius} ${radius} 0 1 0 ${radius * 2} 0 a ${radius} ${radius} 0 1 0 ${-radius * 2} 0`
-  }
+interface AreaNodes {
+  shape: SVGPolygonElement
+  label: HTMLDivElement
+  area: AreaMeasurement
 }
 
-/** The full readout for one measurement. */
+function markerPath(kind: MeasureSnapKind, radius: number): string {
+  return measureMarkerPath(MARK_KIND[kind], radius)
+}
+
 export function measurementText(
-  measurement: Measurement,
+  measurement: Measured,
   labels: MeasureOverlayLabels
 ): string {
+  if (isArea(measurement)) return formatSquareMetres(measurement.squareMetres, labels.locale)
   const { from, to } = measurement
   const total = formatMetres(distanceMetres(from.point, to.point), labels.locale)
   if (!isSkew(from.point, to.point)) return total
@@ -144,8 +88,10 @@ export class MeasureOverlay {
   private readonly labelLayer: HTMLElement
   private readonly labels: MeasureOverlayLabels
   private nodes: MeasurementNodes[] = []
+  private areaNodes: AreaNodes[] = []
+  private draftShape: SVGPolygonElement | null = null
+  private draft: readonly MeasureAnchor[] = []
 
-  /** The rubber band: a placed first point, and wherever the cursor is now. */
   private pendingHalo: SVGLineElement | null = null
   private pendingLine: SVGLineElement | null = null
   private pendingMarker: SVGPathElement | null = null
@@ -160,14 +106,7 @@ export class MeasureOverlay {
     this.labels = labels
   }
 
-  /**
-   * Replace the drawn set.
-   *
-   * Rebuilds nodes wholesale rather than diffing: the list changes when a
-   * reader finishes a measurement, which is a human-speed event, and a diff
-   * here would be code that runs rarely and is wrong the one time it matters.
-   */
-  setMeasurements(measurements: readonly Measurement[]): void {
+  setMeasurements(measured: readonly Measured[]): void {
     for (const node of this.nodes) {
       node.halo.remove()
       node.line.remove()
@@ -175,17 +114,26 @@ export class MeasureOverlay {
       node.to.remove()
       node.label.remove()
     }
-    this.nodes = measurements.map((measurement) => {
+    for (const node of this.areaNodes) {
+      node.shape.remove()
+      node.label.remove()
+    }
+    this.areaNodes = measured.filter(isArea).map((area) => {
+      const label = document.createElement('div')
+      label.className = LABEL_CLASS
+      label.textContent = measurementText(area, this.labels)
+      this.labelLayer.appendChild(label)
+      return { shape: this.appendShape(false), label, area }
+    })
+    const lines = measured.filter((candidate): candidate is Measurement => !isArea(candidate))
+    this.nodes = lines.map((measurement) => {
       const { halo, line } = this.appendLine(false)
 
       const from = this.appendMarker(measurement.from.snap, TICK_RADIUS)
       const to = this.appendMarker(measurement.to.snap, TICK_RADIUS)
 
       const label = document.createElement('div')
-      label.className =
-        // 95%: a measurement label sits ON the 3D canvas, and it has to stay
-        // readable without fully hiding the geometry it is measuring.
-        'pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-md border border-border bg-background/95 px-1.5 py-0.5 font-mono text-xs whitespace-nowrap tabular-nums shadow-sm'
+      label.className = LABEL_CLASS
       label.textContent = measurementText(measurement, this.labels)
       this.labelLayer.appendChild(label)
 
@@ -193,30 +141,21 @@ export class MeasureOverlay {
     })
   }
 
-  /** The in-progress measurement: a placed anchor and the live cursor. */
   setPending(anchor: MeasureAnchor | null, cursor: MeasureAnchor | null): void {
     this.anchor = anchor
     this.cursor = cursor
 
     if (anchor && !this.pendingLine) {
-      // Dashed while it is a proposal. The moment it is committed it becomes a
-      // solid line, which is the only feedback that the second click landed.
       const pending = this.appendLine(true)
       this.pendingHalo = pending.halo
       this.pendingLine = pending.line
       this.pendingMarker = this.appendMarker(anchor.snap, TICK_RADIUS)
       this.pendingLabel = document.createElement('div')
-      this.pendingLabel.className =
-        // 95%: a measurement label sits ON the 3D canvas, and it has to stay
-        // readable without fully hiding the geometry it is measuring.
-        'pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-md border border-border bg-background/95 px-1.5 py-0.5 font-mono text-xs whitespace-nowrap tabular-nums shadow-sm'
+      this.pendingLabel.className = LABEL_CLASS
       this.labelLayer.appendChild(this.pendingLabel)
     }
     if (!anchor) this.clearPending()
 
-    // The cursor marker exists whenever measuring is live, anchor or not: it
-    // is what tells the reader the tool has locked onto a corner BEFORE they
-    // commit to it, which is the difference between measuring and guessing.
     if (cursor && !this.cursorMarker) {
       this.cursorMarker = this.appendMarker(cursor.snap, CURSOR_RADIUS)
     } else if (cursor && this.cursorMarker) {
@@ -227,15 +166,26 @@ export class MeasureOverlay {
     }
   }
 
-  /**
-   * Move everything to where the camera now says it is.
-   *
-   * Called once per drawn frame. A point the camera cannot see — behind it, or
-   * off the near plane — hides its whole measurement rather than clamping it
-   * to an edge, because a dimension line stretching to a screen corner is a
-   * measurement of something that is not there.
-   */
+  setDraft(corners: readonly MeasureAnchor[] | null): void {
+    this.draft = corners ?? []
+    if (this.draft.length > 1 && !this.draftShape) this.draftShape = this.appendShape(true)
+    if (this.draft.length < 2) {
+      this.draftShape?.remove()
+      this.draftShape = null
+    }
+  }
+
   update(project: Projector): void {
+    for (const node of this.areaNodes) {
+      const corners = this.outline(node.shape, node.area.corners, project)
+      const centre = corners ? project(centreOf(node.area.corners.map((corner) => corner.point))) : null
+      node.label.style.display = centre ? '' : 'none'
+      if (centre) {
+        node.label.style.left = `${centre.x}px`
+        node.label.style.top = `${centre.y + AREA_LABEL_BELOW_PX}px`
+      }
+    }
+    if (this.draftShape) this.outline(this.draftShape, this.cursor ? [...this.draft, this.cursor] : this.draft, project)
     for (const node of this.nodes) {
       const from = project(node.measurement.from.point)
       const to = project(node.measurement.to.point)
@@ -291,29 +241,45 @@ export class MeasureOverlay {
 
   destroy(): void {
     this.setMeasurements([])
+    this.setDraft(null)
     this.setPending(null, null)
   }
 
-  /**
-   * A dimension line: the halo first, then the line, so the DOM order is the
-   * paint order. Both carry the same dash pattern — a haloed solid stroke over
-   * a dashed proposal would read as a solid line with a shadow.
-   */
+  private appendShape(draft: boolean): SVGPolygonElement {
+    const shape = this.svg.insertBefore(document.createElementNS(SVG_NS, 'polygon'), this.svg.firstChild)
+    shape.setAttribute('fill', MEASURE_STROKE.ink)
+    shape.setAttribute('fill-opacity', String(draft ? SCENE_AREA_FILL / 2 : SCENE_AREA_FILL))
+    shape.setAttribute('stroke', draft ? 'none' : MEASURE_STROKE.ink)
+    shape.setAttribute('stroke-width', String(MEASURE_STROKE.lineWidth))
+    shape.setAttribute('stroke-linejoin', MEASURE_STROKE.join)
+    shape.setAttribute('vector-effect', 'non-scaling-stroke')
+    return shape
+  }
+
+  private outline(shape: SVGPolygonElement, corners: readonly MeasureAnchor[], project: Projector): boolean {
+    const points = corners.map((corner) => project(corner.point))
+    const seen = points.every((point) => point !== null)
+    shape.style.display = seen ? '' : 'none'
+    if (seen) shape.setAttribute('points', points.map((point) => `${point!.x},${point!.y}`).join(' '))
+    return seen
+  }
+
   private appendLine(dashed: boolean): { halo: SVGLineElement; line: SVGLineElement } {
     const halo = this.svg.appendChild(document.createElementNS(SVG_NS, 'line'))
-    halo.setAttribute('stroke', 'var(--background)')
-    halo.setAttribute('stroke-width', HALO_WIDTH)
-    halo.setAttribute('stroke-linecap', 'round')
+    halo.setAttribute('stroke', MEASURE_STROKE.halo)
+    halo.setAttribute('stroke-width', String(MEASURE_STROKE.haloWidth))
+    halo.setAttribute('stroke-linecap', MEASURE_STROKE.cap)
     halo.setAttribute('vector-effect', 'non-scaling-stroke')
 
     const line = this.svg.appendChild(document.createElementNS(SVG_NS, 'line'))
-    line.setAttribute('stroke', 'var(--foreground)')
-    line.setAttribute('stroke-width', LINE_WIDTH)
+    line.setAttribute('stroke', MEASURE_STROKE.ink)
+    line.setAttribute('stroke-width', String(MEASURE_STROKE.lineWidth))
+    line.setAttribute('stroke-linecap', MEASURE_STROKE.cap)
     line.setAttribute('vector-effect', 'non-scaling-stroke')
 
     if (dashed) {
-      halo.setAttribute('stroke-dasharray', '4 3')
-      line.setAttribute('stroke-dasharray', '4 3')
+      halo.setAttribute('stroke-dasharray', MEASURE_STROKE.placingDash)
+      line.setAttribute('stroke-dasharray', MEASURE_STROKE.placingDash)
     }
     return { halo, line }
   }
@@ -321,9 +287,9 @@ export class MeasureOverlay {
   private appendMarker(kind: MeasureSnapKind, radius: number): SVGPathElement {
     const marker = this.svg.appendChild(document.createElementNS(SVG_NS, 'path'))
     marker.setAttribute('d', markerPath(kind, radius))
-    marker.setAttribute('fill', 'var(--background)')
-    marker.setAttribute('stroke', 'var(--foreground)')
-    marker.setAttribute('stroke-width', '1.5')
+    marker.setAttribute('fill', MEASURE_MARKER.fill)
+    marker.setAttribute('stroke', MEASURE_MARKER.stroke)
+    marker.setAttribute('stroke-width', String(MEASURE_MARKER.strokeWidth))
     return marker
   }
 

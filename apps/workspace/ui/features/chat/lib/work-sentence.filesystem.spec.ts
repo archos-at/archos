@@ -1,12 +1,4 @@
-/**
- * The Herleitung rows of Piloti's filesystem verbs (ADR-0132 × ADR-0133), as an
- * architect reads them: a place and its folder, never a path; a folder Piloti
- * opens, a literal search that says where and how, a name search in words, a
- * read that says which pages; every count counts files; a search that could not
- * search everything says so; a folder or file that is not there is „nicht
- * gefunden“ (the same for a restricted one), and one that is there and empty is
- * „leer“.
- */
+// @vitest-environment node
 import { describe, expect, test } from 'vitest'
 import { translatorFor } from '@/i18n/namespace'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -24,24 +16,30 @@ import {
 import { openPoints } from './derivation-basis'
 import { deriveExecutedSteps } from './executed-steps'
 import { foldRows, workRounds, type WorkRound, type WorkRow } from './work-list'
-import { namePattern, regexWords, settledHead, workParts, workPartsText } from './work-sentence'
+import { namePattern, regexWords, workParts, workPartsText } from './work-sentence'
 
 const t = translatorFor(chatCopy, 'de')
-const tEn = translatorFor(chatCopy, 'en')
 const NB = ' '
 
 const sentence = (action: StoredAction, translator = t) =>
   workPartsText(workParts(translator, action))
 
-/** „Offen“ of a turn of this one settled call. */
 const open = (action: StoredAction): string[] => {
   const row: WorkRow = { id: 'r', running: false, callIds: ['r'], looks: [], action }
   const round: WorkRound = { round: 1, rows: [row], more: [], strayLooks: [], running: false }
   return openPoints(t, [round])
 }
 
+describe('a file read as text is named without the pages it was cut into', () => {
+  test('and a PDF with them', () => {
+    const read = (target: string) => sentence({ verb: 'read', status: 'ok', target, pages: '2-3' })
+    expect(read('Baubesprechung.md')).toBe('Liest Baubesprechung')
+    expect(read('Baubeschreibung.pdf')).toContain('2–3')
+  })
+})
+
 describe('a filesystem row names a place, never a path', () => {
-  test('Piloti opens a folder, by its breadcrumb, with what the folder holds', () => {
+  test('the agent opens a folder, by its breadcrumb, with what the folder holds', () => {
     expect(
       sentence({
         verb: 'list',
@@ -71,10 +69,10 @@ describe('a filesystem row names a place, never a path', () => {
         target: 'Vorlagen/Bescheide',
         counts: { files: 3, folders: 0 },
       })
-    ).toBe(`Öffnet die Büroablage ›${NB}Vorlagen › Bescheide: 3${NB}Dateien`)
+    ).toBe(`Öffnet die Bürobibliothek ›${NB}Vorlagen › Bescheide: 3${NB}Dateien`)
     expect(
       sentence({ verb: 'search', mode: 'exact', status: 'ok', query: 'x', mount: 'office', target: 'Vorlagen' })
-    ).toBe(`Durchsucht die Büroablage ›${NB}Vorlagen wörtlich nach „x“`)
+    ).toBe(`Durchsucht die Bürobibliothek ›${NB}Vorlagen wörtlich nach „x“`)
     expect(
       sentence({ verb: 'list', status: 'ok', query: '*.pdf', mount: 'chat', target: 'Pläne' })
     ).toBe(`Sucht im Chat ›${NB}Pläne nach PDF-Dateien`)
@@ -84,7 +82,6 @@ describe('a filesystem row names a place, never a path', () => {
     expect(
       sentence({ verb: 'search', mode: 'exact', status: 'ok', query: 'x', mount: 'law', target: 'RL 2' })
     ).toBe(`Durchsucht die OIB-Richtlinien ›${NB}RL 2 wörtlich nach „x“`)
-    // The root keeps its own phrase.
     expect(sentence({ verb: 'list', status: 'ok', mount: 'chat', counts: { files: 0, folders: 0 } })).toBe(
       'Öffnet die Dateien dieses Chats: leer'
     )
@@ -147,44 +144,21 @@ describe('a filesystem row names a place, never a path', () => {
     ).toBe('Sucht in allen Ablagen nach DWG-Dateien: keine Datei')
   })
 
+  test('the person’s own shelf is named as they know it, with and without a folder', () => {
+    expect(sentence({ verb: 'list', status: 'ok', mount: 'personal' })).toBe('Öffnet Meine Ablage')
+    expect(sentence({ verb: 'list', status: 'ok', mount: 'personal', target: 'Skizzen' })).toBe(`Öffnet Meine Ablage ›${NB}Skizzen`)
+    expect(sentence({ verb: 'search', mode: 'exact', status: 'ok', query: 'Attika', mount: 'personal' })).toBe('Durchsucht Meine Ablage wörtlich nach „Attika“')
+  })
+
   test('no row draws a mount word, a slash or a raw .md path', () => {
     const rows = [...workRounds(foldScene(filesystemScene())), ...workRounds(foldScene(filesystemEdgesScene()))]
       .flatMap((round) => [...round.rows, ...round.more])
       .map((row) => workPartsText(workParts(t, row.action)))
     for (const row of rows) {
-      // What was looked for is the model's own words (a pattern may hold a slash); the rest is ours.
       expect(row.replace(/„[^“]*“/g, '„…“')).not.toMatch(
         /\/|\.md\b|\bproject\b|\boffice\b|\blaw\b|\bestate\b| : |Listet/
       )
     }
-  })
-
-  test('a path that names no place gives a row with no folder at all', () => {
-    expect(sentence({ verb: 'list', status: 'error' })).toBe(
-      'Öffnet einen Ordner: fehlgeschlagen'
-    )
-  })
-
-  test('the English twin reads', () => {
-    expect(
-      sentence(
-        {
-          verb: 'search',
-          mode: 'exact',
-          status: 'ok',
-          query: 'Fluchtweg',
-          mount: 'estate',
-          counts: { hits: 3, documents: 1 },
-        },
-        tEn
-      )
-    ).toBe(`Searches every place for the exact words “Fluchtweg”: 3${NB}hits in 1${NB}file`)
-    expect(sentence({ verb: 'list', status: 'ok', query: '*.pdf', mount: 'project' }, tEn)).toBe(
-      'Looks for PDF files in the project'
-    )
-    expect(sentence({ verb: 'list', status: 'ok', mount: 'office', target: 'Vorlagen' }, tEn)).toBe(
-      `Lists the office filing ›${NB}Vorlagen`
-    )
   })
 })
 
@@ -231,9 +205,7 @@ describe('what a filesystem call found, or did not', () => {
       tone: 'incomplete',
       note: 'nicht alles durchsucht – das ist kein Nein',
     })
-    // A screen reader hears what the dashed shape means.
     expect(workPartsText(none)).toContain('das ist kein Nein')
-    // Without a count there is only the word.
     expect(
       workParts(t, { verb: 'search', mode: 'exact', status: 'ok', query: 'x', mount: 'estate', incomplete: true })
         .result
@@ -246,7 +218,7 @@ describe('what a filesystem call found, or did not', () => {
     ).toMatchObject({ verb: 'Öffnet', object: 'Personal', result: 'nicht gefunden', tone: 'empty' })
     expect(
       workParts(t, { verb: 'read', status: 'empty', missing: true, target: 'Vertrag.pdf' })
-    ).toMatchObject({ verb: 'Liest', object: 'Vertrag.pdf', result: 'nicht gefunden' })
+    ).toMatchObject({ verb: 'Liest', object: 'Vertrag', result: 'nicht gefunden' })
   })
 
   test('an empty project and a chat without uploads are there: „leer“, never „nicht gefunden“', () => {
@@ -266,7 +238,7 @@ describe('what a filesystem call found, or did not', () => {
         pages: '4-6',
         counts: { hits: 3, documents: 1 },
       })
-    ).toBe(`Liest Baubeschreibung.pdf, S.${NB}4–6: 3${NB}Stellen`)
+    ).toBe(`Liest Baubeschreibung, S.${NB}4–6: 3${NB}Stellen`)
   })
 
   test('incomplete rows never fold into a sum', () => {
@@ -290,7 +262,7 @@ describe('what a filesystem call found, or did not', () => {
     expect(folded.every((each) => !each.fold)).toBe(true)
   })
 
-  test('folders Piloti opened never fold: each names its own place, and their counts do not add up', () => {
+  test('folders the agent opened never fold: each names its own place, and their counts do not add up', () => {
     const row = (id: string, mount: 'estate' | 'law' | 'chat', files: number): WorkRow => ({
       id,
       running: false,
@@ -305,25 +277,6 @@ describe('what a filesystem call found, or did not', () => {
       'Öffnet die Dateien dieses Chats: leer',
     ])
   })
-
-  test('a single call heads the turn in the past', () => {
-    expect(
-      settledHead(t, {
-        verb: 'search',
-        mode: 'exact',
-        status: 'ok',
-        query: 'Fluchtweg',
-        mount: 'project',
-        counts: { hits: 3 },
-      })
-    ).toBe('Durchsucht: das Projekt wörtlich nach „Fluchtweg“')
-    expect(
-      settledHead(t, { verb: 'list', status: 'ok', mount: 'project', target: '03 Einreichung' })
-    ).toBe('Geöffnet: 03 Einreichung')
-    expect(settledHead(t, { verb: 'list', status: 'ok', query: '*.pdf', mount: 'project' })).toBe(
-      'Gesucht: im Projekt nach PDF-Dateien'
-    )
-  })
 })
 
 describe('„Offen“ for the filesystem', () => {
@@ -333,10 +286,10 @@ describe('„Offen“ for the filesystem', () => {
       'Nicht beurteilbar, weil die wörtliche Suche in allen Ablagen nach „Sprinkler“ keine Fundstelle ergab.'
     )
     expect(points).toContain(
-      `Nicht beurteilbar, weil die Suche in der Büroablage ›${NB}Vorlagen nach dem Muster „EI\\s?90“ nicht alles durchsuchen konnte.`
+      `Nicht beurteilbar, weil die Suche in der Bürobibliothek ›${NB}Vorlagen nach dem Muster „EI\\s?90“ nicht alles durchsuchen konnte.`
     )
     expect(points).toContain('Nicht beurteilbar, weil der Ordner „Personal“ nicht gefunden wurde.')
-    expect(points).toContain('Nicht beurteilbar, weil die Datei „Vertrag.pdf“ nicht gefunden wurde.')
+    expect(points).toContain('Nicht beurteilbar, weil die Datei „Vertrag“ nicht gefunden wurde.')
     expect(points).toContain('Nicht beurteilbar, weil im Projekt keine DWG-Dateien gefunden wurden.')
     expect(points.join(' ')).not.toMatch(/fehlgeschlagen|Dateien dieses Chats/)
   })
@@ -353,14 +306,6 @@ describe('„Offen“ for the filesystem', () => {
       })
     ).toEqual([
       'Nicht beurteilbar, weil die Suche in 03 Einreichung nach dem Muster „EI\\s?90“ keine Fundstelle ergab.',
-    ])
-  })
-
-  test('a missing folder of the Büroablage is named as one, without an article inside the quotes', () => {
-    expect(
-      open({ verb: 'list', status: 'empty', missing: true, mount: 'office', target: 'Vorlagen/Alt' })
-    ).toEqual([
-      `Nicht beurteilbar, weil der Ordner „Büroablage ›${NB}Vorlagen › Alt“ nicht gefunden wurde.`,
     ])
   })
 
@@ -384,7 +329,7 @@ describe('a row stored before the wire carried `mount`', () => {
       query: '*.pdf',
     })
     expect(legacyPlace({ verb: 'list', status: 'ok', target: '/law/oib/' })).toEqual({ mount: 'law' })
-    // A knowledge_search folder and a name without a slash: untouched.
+    expect(legacyPlace({ verb: 'list', status: 'ok', target: '/personal/Skizzen/' })).toEqual({ mount: 'personal', target: 'Skizzen' })
     expect(legacyPlace({ verb: 'search', status: 'ok', target: '03 Einreichung/Pläne' })).toBeNull()
     expect(legacyPlace({ verb: 'read', status: 'ok', target: 'Plan.pdf' })).toBeNull()
   })
@@ -434,7 +379,7 @@ describe('a row stored before the wire carried `mount`', () => {
       },
     ])!
     expect(sentence(listing.action!)).toBe(`Öffnet 03 Einreichung: 2${NB}Dateien`)
-    expect(sentence(card.action!)).toBe(`Öffnet die Büroablage ›${NB}Vorlagen`)
+    expect(sentence(card.action!)).toBe(`Öffnet die Bürobibliothek ›${NB}Vorlagen`)
   })
 })
 

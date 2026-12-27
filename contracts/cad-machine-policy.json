@@ -1,0 +1,35 @@
+{
+  "about": "{productName} is the name in the product's identity. What an office's IT sets for every computer that runs the Archicad connection, read the same by the connector (apps/cad-connector), the add-on (apps/archicad-addon) and the updater. A setting that is missing, of another type or not one of its values counts as its default. Machine-wide places come before the person's own, setting by setting: what IT set for the computer, a person cannot undo.",
+  "windows": {
+    "machine": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\{productName}\\WorkspacePanel",
+    "person": "HKEY_CURRENT_USER\\SOFTWARE\\Policies\\{productName}\\WorkspacePanel",
+    "types": { "text": "REG_SZ", "number": "REG_DWORD" }
+  },
+  "macos": {
+    "about": "Managed preferences, as a configuration profile delivers them, in the domain of the package: the product's domain reversed, then workspace-panel.",
+    "domain": "{packageId}",
+    "machine": "/Library/Managed Preferences/{packageId}.plist",
+    "person": "/Library/Managed Preferences/{user}/{packageId}.plist"
+  },
+  "settings": {
+    "Updates": {
+      "type": "text",
+      "values": ["automatic", "notify", "off"],
+      "default": "automatic",
+      "about": "automatic: a newer version arrives by itself; notify: the office is told of it and a person installs it; off: nothing is fetched and nothing is said."
+    },
+    "UpdateDelayDays": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 365,
+      "default": 0,
+      "about": "Days a version must have been out before this computer takes it by itself; a number outside the range counts as its nearest end."
+    },
+    "Telemetry": {
+      "type": "text",
+      "values": ["on", "errors", "off"],
+      "default": "on",
+      "about": "on: how the connection is used and what failed; errors: only what failed; off: nothing. Never model contents, names or texts of a project."
+    }
+  }
+}

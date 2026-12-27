@@ -1,69 +1,55 @@
-"""Read an Outlook archive for the BFF's mail import (ADR-0085).
-
-Two internal-token routes, both handed the archive as a presigned GET URL into
-object storage (the BFF staged the upload there and decided who may import it):
-
-- ``POST /v1/mail-archive/messages``: a page of messages from a position on,
-  with headers, the body as text and what each attachment is.
-- ``POST /v1/mail-archive/attachment``: one attachment's bytes, raw.
-
-The URL is the caller's and this tier requests it, so it is an
-:data:`~agent_host.object_store_url.ObjectStoreUrl`: a URL naming anything but the
-object store is refused with 422 before a byte is read. The token is checked
-before the body, so a caller without it gets 403 whatever it sent.
-
-Answers the BFF acts on: 422 the file is not an archive or the URL is not the
-store's (no retry helps), 409
-one attachment is damaged (skip it), 413 too large (skip it), 502 the object
-store failed (retry). A damaged message comes back in the page as an
-``unreadable`` item rather than as an error, so the rest of the page files.
-
-The bytes are a second request rather than base64 inside the page because an
-attachment can be a hundred megabytes, and a page of them would be a response
-nobody should hold in memory twice. This tier decides nothing about access, and
-it stores nothing: the archive is read where it lies.
-"""
-
 from __future__ import annotations
 
 import asyncio
 import logging
+from typing import Self
 from urllib.parse import quote
+from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import Response
 from pydantic import BaseModel
+from pydantic import ConfigDict
 from pydantic import Field
+from pydantic import model_validator
 
+from ..file_reference import OrganizationId
 from ..mail_archive.archives import use_archive
 from ..mail_archive.reader import ArchiveError
 from ..mail_archive.reader import ArchiveMessage
 from ..mail_archive.reader import AttachmentInfo
 from ..mail_archive.reader import AttachmentTooLargeError
 from ..mail_archive.reader import UnreadableItemError
+from ..mail_archive.remote_file import ArchiveParts
+from ..mail_archive.remote_file import MissingPartError
 from ..mail_archive.remote_file import RemoteFileError
-from ..object_store_url import ObjectStoreUrl
-from ..object_store_url import object_store_request_url
 from .internal_auth import _require_internal_token
 
 logger = logging.getLogger(__name__)
 
-#: The largest attachment this route hands back. The BFF's own file ceiling is
-#: lower; this is the bound that protects this process if it is ever raised.
 MAX_ATTACHMENT_BYTES = 512 * 1024 * 1024
+
+MAX_PARTS = 4096
 
 
 class ArchiveRef(BaseModel):
-    #: The object's storage key, as the BFF names it. Read by nothing: the open
-    #: archive is found by the object ``url`` names (``archives.object_of``), so a
-    #: caller cannot reach an archive it holds no URL for. Still accepted because
-    #: the BFF sends it; drop it here after the BFF stops, one release on.
-    key: str | None = Field(default=None, max_length=1024)
-    #: A presigned GET for the archive, against the in-network endpoint.
-    url: ObjectStoreUrl
+    model_config = ConfigDict(extra="forbid")
+
+    organization_id: OrganizationId
+    parts: list[UUID] = Field(min_length=1, max_length=MAX_PARTS)
+    part_size: int = Field(gt=0)
     size: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _the_parts_hold_the_size(self) -> Self:
+        if len(self.parts) != -(-self.size // self.part_size):
+            raise ValueError("size bytes in parts of part_size do not fill exactly the named parts")
+        return self
+
+    def stored(self) -> ArchiveParts:
+        return ArchiveParts(self.organization_id, tuple(str(part) for part in self.parts), self.part_size, self.size)
 
 
 class MessagesRequest(BaseModel):
@@ -79,10 +65,6 @@ class AttachmentRequest(BaseModel):
 
 
 def add_mail_archive_routes(router: APIRouter) -> None:
-    """Register the archive-reading endpoints."""
-    # A dependency, not a call in the handler: dependencies run before the body
-    # is validated, so a caller without the token gets 403 and never learns
-    # which URLs the gate would have taken.
     internal_only = [Depends(_require_internal_token)]
 
     @router.post(
@@ -117,11 +99,9 @@ def add_mail_archive_routes(router: APIRouter) -> None:
 
 
 async def _read(operation, ref: ArchiveRef):  # noqa: ANN001, ANN202 - a closure over the open archive
-    """Run ``operation`` on the open archive, off the event loop, with errors as HTTP answers."""
 
     def run():  # noqa: ANN202
-        # The store's own origin, the caller's path and presigned query only.
-        with use_archive(object_store_request_url(ref.url, field="archive.url"), ref.size) as archive:
+        with use_archive(ref.stored()) as archive:
             return operation(archive)
 
     try:
@@ -129,12 +109,14 @@ async def _read(operation, ref: ArchiveRef):  # noqa: ANN001, ANN202 - a closure
     except AttachmentTooLargeError as error:
         raise HTTPException(status_code=413, detail="The attachment is too large to import.") from error
     except UnreadableItemError as error:
-        # One damaged attachment of a readable archive: the import skips the file.
         raise HTTPException(status_code=409, detail=str(error)) from error
     except ArchiveError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+    except MissingPartError as error:
+        logger.warning("mail archive of %s: a part is gone from the file service: %s", ref.organization_id, error)
+        raise HTTPException(status_code=410, detail="A part of the archive is missing from storage.") from error
     except RemoteFileError as error:
-        logger.warning("mail archive %s: object store read failed: %s", ref.key, error)
+        logger.warning("mail archive of %s: the file service gave no bytes: %s", ref.organization_id, error)
         raise HTTPException(status_code=502, detail="The archive could not be read from storage.") from error
 
 

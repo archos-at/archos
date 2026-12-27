@@ -1,48 +1,32 @@
 import type { en } from '../en'
 
-/** The research workspace: chat shell, panels, and deep-research detail views. */
 export const research: typeof en.research = {
   dismissError: 'Fehler ausblenden',
 
   detailsHelp:
     'Diese Details erscheinen während einer laufenden Recherche und sind für abgeschlossene Berichte möglicherweise nicht verfügbar.',
 
-  // Label for a run whose chat has no local title (headless/CLI jobs).
-  runsList: {
-    untitledRun: 'Deep-Research-Durchlauf',
-  },
-
   chatArea: {
     ariaMessages: 'Chat-Nachrichten',
     loading: 'Chat wird geladen',
     scrollToLatest: 'Zum neuesten Beitrag springen',
-    // Eine leise Zeile über der Eingabe, statt einer Fehlerkarte im Verlauf:
-    // die Seite verbindet sich von selbst neu, die Lesenden müssen nichts tun.
-    // Gilt ohne Netz, bei gesperrtem Telefon und bei nicht erreichbarem
-    // Server: eine laufende Antwort geht dabei nicht verloren, sie wird
-    // fortgesetzt, sobald die Verbindung wieder steht.
     connection: {
       lost: 'Verbindung unterbrochen · {productName} macht weiter, sobald sie wieder steht',
       restored: 'Wieder verbunden',
     },
     status: {
       thinking: 'Denkt nach …',
-      // Einmal, höflich, wenn die Antwort vollständig dasteht.
       answerReady: 'Antwort fertig',
-      // Mit dem Kern der Antwort: dem Ergebnis oder ihrem ersten Satz.
       answerReadyWith: 'Antwort fertig: {gist}',
-      // Die Lesenden haben die Antwort angehalten.
       stopped: 'Gestoppt',
-      // Der Zug ist gescheitert; die Fehlerkarte darunter sagt wie.
       failed: 'Fehlgeschlagen',
-      // Der Zug hat eine Aufgabe angelegt: die Arbeit hat erst begonnen.
       handedOff: 'Aufgabe angelegt',
-      // Piloti hat die Frage nicht bearbeitet; das Banner sagt warum.
+      interrupted: 'Antwort unterbrochen',
       refused: 'Nicht bearbeitet',
     },
     loggedOutTitle: '{productName} wird verfügbar, sobald Ihre Organisation verifiziert ist.',
     loggedOutBody:
-      'Melden Sie sich an, um den Projekt-Arbeitsbereich zu öffnen: Unterlagen, Büroablage, Aufgaben und Recherche.',
+      'Melden Sie sich an, um den Projekt-Arbeitsbereich zu öffnen: Unterlagen, Bürobibliothek, Aufgaben und Recherche.',
     signInSso: 'Mit SSO anmelden',
     welcomeTitle: 'Wie kann {productName} bei Ihrem Projekt helfen?',
   },
@@ -50,11 +34,8 @@ export const research: typeof en.research = {
   chatToolbar: {
     createNewSession: 'Neue Sitzung erstellen',
     signInToCreate: 'Melden Sie sich an, um Sitzungen zu erstellen',
-    cannotCreateActive:
-      'Es kann keine neue Sitzung erstellt werden, solange die aktuelle Sitzung aktiv ist',
     newChat: 'Neuer Chat',
     toggleSessions: 'Chatverlauf',
-    /** The history door's visible word, beside its glyph at every width (one word with the rail's „Alle Chats“). */
     historyDoor: 'Chats',
     signInToView: 'Melden Sie sich an, um Ihren Chatverlauf zu sehen',
     sessions: 'Sitzungen',
@@ -62,79 +43,23 @@ export const research: typeof en.research = {
     signInToManage: 'Melden Sie sich an, um Datenquellen zu verwalten',
     sources: 'Quellen',
     research: 'Recherche',
-    /** Trigger for the thread menu that holds every non-primary header action. */
     moreActions: 'Weitere Aktionen',
     renameSession: 'Chat umbenennen',
-    /** The persistent "still working" signal while a run is going in the thread. */
-    researching: 'Recherche läuft',
+    rename: 'Umbenennen',
+    delete: 'Löschen',
+    changedOn: 'Geändert am {date}',
   },
 
-  dataSources: {
-    loading: 'Datenquellen werden geladen',
-    loadingEllipsis: 'Datenquellen werden geladen...',
-    unableToLoad: 'Datenquellen konnten nicht geladen werden',
-    retryAria: 'Laden der Datenquellen erneut versuchen',
+  deleteFeedback: {
+    oneFailed: 'Der Chat wurde nicht gelöscht.',
+    allFailed: 'Die Chats wurden nicht gelöscht.',
+    legalHold: 'Eine Aufbewahrungspflicht (Legal Hold) verbietet das Löschen.',
+    attachments: 'Die Anhänge ließen sich nicht entfernen. Das Löschen wird später erneut versucht.',
+    tooMany: 'Zu viele Anfragen in kurzer Zeit. Bitte versuchen Sie es gleich noch einmal.',
+    server: 'Der Server hat mit Fehler {status} geantwortet. Bitte versuchen Sie es erneut.',
+    offline: 'Der Server war nicht erreichbar. Bitte prüfen Sie Ihre Verbindung.',
+    held: '{count, plural, one {Ein Chat wurde} other {# Chats wurden}} wegen einer Aufbewahrungspflicht nicht gelöscht.',
   },
-
-  /**
-   * Datenbasis — der Verfasser-Regler dafür, WORIN Piloti suchen darf.
-   *
-   * Ein Name für eine Sache: dieses Objekt löst die vier konkurrierenden
-   * Bezeichnungen ab, die dieselbe Fläche früher trugen (aria-label
-   * „Datengrundlage“, sichtbar „Datengrundlage“, title „Ausgewählte
-   * Datenverbindungen“, Kopfzeile „Datenquellen“).
-   *
-   * Zeitform ist hier Bedeutung: der Regler spricht ausschließlich in der
-   * Gegenwart/Möglichkeit („darf suchen“). Was tatsächlich benutzt wurde, sagt
-   * die Herleitung — nie dieses Bedienelement.
-   */
-  sourceBasis: {
-    label: 'Datenbasis',
-    triggerAria: 'Datenbasis: {summary}. Öffnet die Auswahl.',
-    description:
-      'Worin {productName} suchen darf. Was tatsächlich verwendet wurde, steht in der Herleitung.',
-    allSources: 'Alle Quellen',
-    internalOnly: 'Nur Projektwissen',
-    overflowAria: '{count, plural, one {# weitere Quellenart} other {# weitere Quellenarten}}',
-    alwaysOn: 'Immer dabei',
-    alwaysOnChip: 'Immer aktiv',
-    external: 'Externe Quellen',
-    signInRequired: 'Anmeldung nötig',
-    signInReason: 'Melden Sie sich an, um diese Quelle zu nutzen.',
-    lockedBusy: 'Während einer laufenden Recherche lässt sich die Datenbasis nicht ändern.',
-    noExternalWarning: '{productName} sucht dann nur noch in Ihren Projektunterlagen.',
-    presetsLabel: 'Voreinstellungen',
-    emptyTitle: 'Keine externen Quellen',
-    emptyBody:
-      'Für dieses Projekt sind derzeit keine externen Quellen freigeschaltet. {productName} sucht in Ihren Projektunterlagen.',
-    toggleAria: '{name} zulassen',
-    /** Wortmarken der Provenienz-Straten — immer mit Icon und Farbe zusammen. */
-    strata: {
-      law: 'Baurecht',
-      office: 'Büroablage',
-      project: 'Projektwissen',
-      auto: 'Web',
-    },
-    /** Voreinstellungen im Fuß der Auswahl — „Alle“ macht den Normalfall benennbar. */
-    presets: {
-      all: 'Alle Quellen',
-      law: 'Baurecht & Richtlinien',
-      project: 'Projektunterlagen',
-      office: 'Büroablage',
-    },
-    /**
-     * Die Wissensschicht ist keine umschaltbare Quelle — sie geht bei jedem Zug
-     * mit auf die Leitung. Deshalb steht sie hier sichtbar drin, statt gefiltert
-     * zu verschwinden und die Zählung zu verfälschen.
-     */
-    knowledge: {
-      projectName: 'Projektwissen',
-      projectDescription: 'Ihre Projektunterlagen in diesem Projekt.',
-      officeName: 'Büroablage',
-      officeDescription: 'Freigegebene Unterlagen Ihres Büros.',
-    },
-  },
-
   deleteModals: {
     cannotReverse:
       'Diese Aktion kann nicht rückgängig gemacht werden. Sind Sie sicher, dass Sie dies tun möchten?',
@@ -142,12 +67,14 @@ export const research: typeof en.research = {
     lossSuffix:
       ' zu löschen. Dabei gehen sämtliche Fortschritte verloren und alle von Ihnen angehängten Dateien werden entfernt.',
     all: {
-      title: 'Alle Chats dieses Projekts löschen?',
-      countSessions:
-        '{count, plural, one {der eine Chat dieses Projekts} other {alle # Chats dieses Projekts}}',
-      allSessions: 'JEDEN Chat dieses Projekts',
-      scopeNote:
-        'Es werden nur Chats dieses Projekts gelöscht. Ihre Chats in anderen Projekten sind nicht betroffen.',
+      titlePersonal: 'Alle Ihre persönlichen Chats löschen?',
+      titleProject: 'Alle Ihre Chats in diesem Projekt löschen?',
+      whatPersonal: 'alle Ihre persönlichen Chats, also jeden Chat ohne Projekt, den Sie begonnen haben',
+      whatProject: 'alle Ihre Chats in diesem Projekt, also jeden Chat dieses Projekts, den Sie begonnen haben',
+      scopeNotePersonal:
+        'Ihre Chats in Projekten bleiben erhalten, ebenso Chats, die andere mit Ihnen geteilt haben.',
+      scopeNoteProject:
+        'Ihre persönlichen Chats und Ihre Chats in anderen Projekten bleiben erhalten, ebenso die Chats anderer Mitglieder.',
       confirm: 'Alle Chats löschen',
     },
     file: {
@@ -163,30 +90,15 @@ export const research: typeof en.research = {
     },
   },
 
-
-
-
-
-  fileCard: {
-    lines: '{count, plural, one {# Zeile} other {# Zeilen}}',
-    content: 'Inhalt',
-  },
-
   fileSourceCard: {
     statusUploading: 'Wird hochgeladen...',
     statusIngesting: 'Wird gelesen',
     statusAvailable: 'Verfügbar',
     statusError: 'Fehler',
-    // Von der Inhaltsprüfung zurückgehalten (ADR-0086); nie „freigeben“.
     statusHeld: 'Zurückgehalten',
-    // Gespeichert, nie gelesen: Piloti kann daraus nicht antworten, nichts ist fehlgeschlagen.
     statusStored: 'Abgelegt',
-    statusDeleting: 'Wird gelöscht...',
-    // Wie in der Upload-Leiste (`uploads.row.canceled`, `uploads.actions.dismiss`).
     statusCanceled: 'Abgebrochen',
     dismiss: '{title} ausblenden',
-    expiryPending: 'Löschung ausstehend – erneut hochladen',
-    expiresIn: 'Läuft in {minutes} Min. ab',
     deleteDisabled: '{title} löschen (deaktiviert)',
     delete: '{title} löschen',
     waitUpload: 'Warten Sie, bis der Upload abgeschlossen ist',
@@ -199,8 +111,6 @@ export const research: typeof en.research = {
     uploadTo: 'Hochladen nach',
     targetProject: 'Projektwissen',
     targetSession: 'Private Sitzung',
-    targetProjectLower: 'das Projektwissen',
-    targetSessionLower: 'die private Sitzung',
     availableInProject: 'In diesem Projekt verfügbar.',
     projectFilesManagedInFiles: 'Projektdateien löschen Sie in den Projektdateien.',
     preparingCorpus: 'Projektwissen wird vorbereitet...',
@@ -209,7 +119,8 @@ export const research: typeof en.research = {
     checkingFiles: 'Dateien werden geprüft...',
     setupBackend: 'Dateien stehen erst zur Verfügung, wenn die Verbindung zu {productName} steht.',
     noAttachedFiles: 'Keine angehängten Dateien',
-    filesGoTo: 'Hier hochgeladene Dateien gelangen in {target}, sofern nicht entfernt.',
+    filesGoToProject: 'Dateien von hier liegen in der Projektablage, für alle im Projekt.',
+    filesGoToSession: 'Dateien von hier gehören nur zu diesem Chat.',
     filesCount: '{target} – Dateien ({count})',
     loadingFilesEllipsis: 'Dateien werden geladen...',
     addFiles: 'Dateien hinzufügen',
@@ -217,9 +128,18 @@ export const research: typeof en.research = {
     addFile: '+ Datei hinzufügen',
   },
 
+  waitingText: {
+    onItsWay: 'Ihr Text kommt in den Chat, sobald er offen ist.',
+    kept: 'Dieser Text ist noch in keinem Chat. Er kommt hinein, wenn Sie den Chat wieder öffnen, für den Sie ihn geschrieben haben.',
+    copy: 'Kopieren',
+    copied: 'Kopiert',
+    discard: 'Verwerfen',
+  },
   inputArea: {
     subjectCleared: 'Frage bezieht sich nicht mehr auf diese Datei.',
     subjectClearedUndo: 'Rückgängig',
+    showFileFailed: 'Die Datei lässt sich gerade nicht öffnen.',
+    aiDisclosureShort: '{productName} ist eine KI und kann irren. Quellen prüfen.',
     aiDisclosure:
       '{productName} ist ein KI-System — Antworten können falsch sein; prüfen Sie sie anhand der zitierten Unterlagen.',
     placeholderDefault: 'Datenquellen prüfen und eine Recherchefrage stellen...',
@@ -228,11 +148,8 @@ export const research: typeof en.research = {
     pleaseWait: 'Bitte warten...',
     typeAhead: 'Nächste Frage schon eingeben …',
     typeAheadHint: 'Senden ist möglich, sobald die Antwort fertig ist.',
-    // Während Piloti an der eigenen Frage arbeitet: Enter schickt den Text als
-    // Lenkung in die laufende Antwort, nicht als neue Frage.
-    steer: '{productName} lenken …',
+    steer: 'Noch etwas ergänzen …',
     steerHint: 'Enter ergänzt die laufende Antwort; {productName} liest es vor dem nächsten Schritt.',
-    steerChip: 'lenkt',
     steerSent: 'Ergänzung gesendet',
     messageNotSent: 'Nachricht nicht gesendet',
     messageNotSentDesc:
@@ -244,11 +161,10 @@ export const research: typeof en.research = {
     availableFiles: 'Verfügbare Dateien',
     uploadNotAvailable: 'Datei-Upload nicht verfügbar',
     attachFiles: 'Dateien anhängen',
-    uploadDisabledBusy: 'Datei-Upload während aktiver Vorgänge deaktiviert',
-    // Über dem Chat, solange eine gezogene Datei gerade nicht angehängt werden kann.
     dropRefusedReadOnly: 'Sie können diesen Chat lesen, aber keine Dateien hinzufügen.',
     dropRefusedAnswering: '{productName} antwortet gerade. Dateien können Sie anhängen, sobald die Antwort fertig ist.',
     dropRefusedQuestion: 'Beantworten Sie zuerst die Rückfrage von {productName}, dann können Sie Dateien anhängen.',
+    dropRefusedApproval: 'Entscheiden Sie zuerst, was {productName} tun darf, dann können Sie Dateien anhängen.',
     dropRefusedUploading: 'Warten Sie, bis der laufende Upload abgeschlossen ist.',
     selectFiles: 'Dateien zum Hochladen auswählen',
     sendResponse: 'Antwort senden',
@@ -277,52 +193,30 @@ export const research: typeof en.research = {
 
 
   sessionsPanel: {
-    title: 'Chatverlauf',
-    /** Schließen-Steuerung des Sheets (Grabber-Pille + Desktop-X). */
-    close: 'Chatverlauf schließen',
-    /** Steht neben dem Titel, damit der Bereich seinen eigenen Umfang nennt. */
+    title: 'Alle Chats',
+    close: 'Alle Chats schließen',
     countLabel: '{count, plural, one {# Chat} other {# Chats}}',
     countLabelOne: '1 Chat',
-    // Chats werden serverseitig gespeichert (Postgres via /api/conversations) —
-    // diese Zeile darf nie behaupten, sie lägen im Browser, und nie raten,
-    // Chats zu löschen, um lokalen Platz zu schaffen: Löschen entfernt auch die
-    // Server-Kopie.
     syncedNote:
       'Chats werden in Ihrem Workspace gespeichert und sind auf allen Geräten verfügbar. Rechercheberichte können auf dem Server ablaufen.',
-    deleteAllDisabled: 'Alle Chats dieses Projekts löschen (deaktiviert)',
-    deleteAll: 'Alle Chats dieses Projekts löschen',
+    deleteAllPersonal: 'Alle Ihre persönlichen Chats löschen',
+    deleteAllProject: 'Alle Ihre Chats in diesem Projekt löschen',
     cannotDeleteBusy: 'Löschen nicht möglich, während Vorgänge laufen',
     deleteAllButton: 'Alle Chats löschen',
-    /** Stopp-Aktion für einen blockierten Deep-Research-Durchlauf (Chatzeile, Durchlaufzeile). */
-    stopResearch: 'Recherche stoppen',
-    stopResearchTitle: 'Diesen Recherchedurchlauf stoppen',
-    /** Stopping cancels server-side work that cannot be resumed (shared ConfirmDialog, warning tone). */
-    stopConfirmTitle: 'Recherche stoppen?',
-    stopConfirmBody:
-      'Die laufende Recherche wird abgebrochen und kann nicht fortgesetzt werden. Der bisherige Teilfortschritt bleibt im Recherchebereich sichtbar.',
-    stopConfirmConfirm: 'Recherche stoppen',
-    newSessionDisabled: 'Neuen Chat starten (während aktiver Vorgänge deaktiviert)',
     startNewSession: 'Neuen Chat starten',
-    cannotCreateActive:
-      'Es kann kein neuer Chat gestartet werden, solange dieser noch antwortet',
     newSessionButton: 'Neuer Chat',
     searchPlaceholder: 'Chats durchsuchen',
     searchAria: 'Chats durchsuchen',
     clearSearch: 'Suche zurücksetzen',
-    /** Live-Trefferanzahl unter dem Suchfeld, solange eine Suche aktiv ist. */
     searchResults: '{count} von {total} Chats',
     noMatching: 'Keine passenden Chats',
     noMatchingDescription: 'Nichts in diesem Projekt passt zu „{query}“.',
     noSessions: 'Noch keine Chats',
     noSessionsDescription: 'Ihre Chats mit {productName} in diesem Projekt erscheinen hier.',
-    /** Erklärt, warum alle Zeilen während einer Antwort ausgegraut sind. */
-    navigationBlocked:
-      '{productName} antwortet noch. Neue Chats und der Wechsel zwischen Chats pausieren bis zum Abschluss.',
     today: 'Heute',
     yesterday: 'Gestern',
     editTitle: 'Chat-Titel bearbeiten',
     untitledSession: 'Chat ohne Titel',
-    /** Zeilenmenü am Touch-Gerät (kein Hover): Name der Schaltfläche. */
     rowActions: 'Aktionen für „{title}“',
     renameDisabled: 'Chat umbenennen (deaktiviert)',
     rename: 'Chat umbenennen',
@@ -331,35 +225,20 @@ export const research: typeof en.research = {
     deleteSession: 'Chat löschen',
     sessionActive: '{productName} arbeitet an diesem Chat',
     reportCompleted: 'Bericht fertig',
+    sessionWaiting: 'Wartet auf Ihre Antwort',
+    answerReady: 'Antwort fertig',
+    answerFailed: 'Antwort fehlgeschlagen',
     chatSession: 'Chat',
-    sessionLabelBusy: 'Chat: {title} (Verarbeitung läuft)',
     sessionLabel: 'Chat: {title}',
-    /** Dieselbe Zeile, ergänzt um den Zustand, den ihr Symbol zeigt. */
     sessionLabelWithStatus: 'Chat: {title} — {status}',
-    /** Eine Zeile eines temporären Chats (ADR-0180): die Marke als Tooltip, und die Zeile mit ihr im Namen. */
     temporaryMark: 'Temporärer Chat: Daraus wird nichts gemerkt.',
     sessionLabelTemporary: '{label} (temporärer Chat, daraus wird nichts gemerkt)',
-    // FB-10: Deep-Research-Bereich im Sitzungsbereich. Die Anzahl trägt ein
-    // CountPill neben der Überschrift, nicht der Text selbst.
-    deepResearchHeading: 'Deep Research',
     deepResearchChip: 'Deep Research',
-    deepResearchRunLabel: 'Deep-Research-Durchlauf öffnen: {label} — {status}',
-    /** Bereichsfilter über die eine Liste — Chats, Durchläufe oder beides. */
     filterAria: 'Verlauf filtern',
     filterAll: 'Alle',
     filterChats: 'Chats',
     filterResearch: 'Deep Research',
-    /** Ein fehlgeschlagener Abruf sagt es — ein leerer Bereich würde ihn verschweigen. */
-    researchLoadFailed: 'Deep-Research-Durchläufe konnten nicht geladen werden.',
-    noRuns: 'Noch keine Deep-Research-Durchläufe',
-    noRunsDescription: 'Deep-Research-Durchläufe aus diesem Projekt erscheinen hier.',
-    /** Der Zustand eines Durchlaufs in Worten — das Symbol allein ließ „fehlgeschlagen“ und „fertig“ gleich aussehen. */
-    runStatus: {
-      running: 'Läuft',
-      completed: 'Bericht fertig',
-      failed: 'Fehlgeschlagen',
-      cancelled: 'Abgebrochen',
-    },
+    startedByAgent: 'Von {productName}',
   },
 
 

@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { LIST_VIEW_ABOVE, fileViewFor } from './use-view-preference'
+import { fileViewFor, LIST_VIEW_ABOVE } from './use-view-preference'
 
-describe('fileViewFor', () => {
-  it('opens a level of up to fifty documents as tiles and a larger one as the list', () => {
-    expect(fileViewFor(null, 7)).toBe('cards')
-    expect(fileViewFor(null, LIST_VIEW_ABOVE)).toBe('cards')
-    expect(fileViewFor(null, LIST_VIEW_ABOVE + 1)).toBe('list')
+const files = (count: number, contentType = 'application/pdf') => Array.from({ length: count }, () => ({ contentType }))
+
+describe('how a folder is drawn', () => {
+  it('is a list on a phone and in a long folder, else tiles', () => {
+    expect(fileViewFor(null, files(6), true)).toBe('list')
+    expect(fileViewFor(null, files(6), false)).toBe('cards')
+    expect(fileViewFor(null, files(LIST_VIEW_ABOVE + 1), false)).toBe('list')
   })
 
-  it('keeps the reader’s own choice, whatever the level holds', () => {
-    expect(fileViewFor('cards', 500)).toBe('cards')
-    expect(fileViewFor('list', 3)).toBe('list')
+  it('keeps tiles on a phone where most files are pictures, whose names say nothing', () => {
+    expect(fileViewFor(null, [...files(3, 'image/jpeg'), ...files(2)], true)).toBe('cards')
+    expect(fileViewFor(null, [...files(2, 'image/jpeg'), ...files(3)], true)).toBe('list')
+  })
+
+  it('is what the reader chose, on a phone too', () => {
+    expect(fileViewFor('cards', files(LIST_VIEW_ABOVE + 1), true)).toBe('cards')
+    expect(fileViewFor('list', files(1), false)).toBe('list')
   })
 })

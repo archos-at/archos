@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-10-07
 fixes:
   - >
     Previews of spreadsheets and text files saved on Windows show euro signs,

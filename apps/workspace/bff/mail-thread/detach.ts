@@ -1,43 +1,15 @@
 import 'server-only'
-/**
- * Taking a filed message out of its E-Mail-Verlauf (ADR-0137, D34): it was
- * filed into the wrong conversation, so it moves into another thread, or a new
- * one, and each thread gets a new Fassung.
- *
- * - **The one recorded exception to the superset invariant.** The thread it
- *   leaves gets Fassung N+1 WITHOUT its section (and a section that folded a
- *   quote of it, or answered it, shows the quote again or loses its „Antwort
- *   auf“ line, `./render.ts`). Earlier Fassungen keep it: a citation into them
- *   stays true, and the confirmation names them.
- * - **A move, never a delete** (migration 0196, DELETE is revoked). The entry's
- *   row changes thread: its Message-IDs move with it (`ON UPDATE CASCADE`), its
- *   original keeps its key, what came with it stays its (D36). Its heading is
- *   made again against the new thread's, and it counts as filed now, after
- *   every entry already there, so no earlier section of the new thread changes.
- * - **Follows of the thread it left end** (`detached`): a person followed the
- *   conversation as it was, and a follow is a standing decision about that one.
- * - **As the person, under both threads' render leases.** Each Fassung is
- *   uploaded through the ordinary upload path in their session (their folder
- *   rights in both places, the Namensprüfung on a new thread's name), quietly
- *   (D35's append row). The thread it leaves is written first: should the
- *   second upload be refused, the message is still in the first thread's rows,
- *   and the next Fassung there brings its section back, which the invariant
- *   allows; the other order could not be undone. Nothing in the database
- *   changes until both Fassungen are there.
- *
- * Who may: whoever may file mail into the project (the `inbound-mail`
- * entitlement, `project:documents:write`) and read both threads, with write in
- * both thread documents' folders. Refusals are 409s with `details.reason`
- * (`MAIL_THREAD_REFUSALS`).
- */
 
 import { randomUUID } from 'node:crypto'
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import { recordAuditEventAfterCommit } from '@/lib/audit/after-commit'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { getHiddenFolderIds, requireFolderWrite } from '@/lib/authz/folder-access'
+import { listProjectFolderTree } from '@/lib/authz/folder-access-repository'
+import type { AccessFolder } from '@/lib/authz/folder-access-rule'
+import type { MailThreadEntryAttachmentRow } from '@/lib/db/schema/mail-thread'
 import { requireMailReviewer } from '@/lib/inbound-mail/access'
-import { settleFollowExpiring } from '@/lib/inbound-mail/announce'
+import { announceFollowsEnded, settleFollowExpiring } from '@/lib/inbound-mail/announce'
 import { INBOUND_THREAD_APPEND_EFFECTS } from '@/lib/inbound-mail/batch-effects'
 import { findDocumentIdByStoredName, findLiveFolders } from '@/lib/inbound-mail/repository'
 import { openQuietBatch, sealQuietBatch } from '@/lib/inbound-mail/quiet-batch'
@@ -55,6 +27,7 @@ import {
   uploadThreadVersion,
   type ThreadVersionResult,
 } from './append'
+import { readableWithThread, sectionLineOf } from './attachment-rows'
 import { mailThreadIngestFacts } from './ingest-facts'
 import { clampSentAt, domainOf } from './mail-threading'
 import type {
@@ -68,17 +41,19 @@ import {
   type MailThreadLocale,
 } from './mail-thread-vocabulary'
 import { mailThreadEntryHeading, renderMailThread, type MailThreadRenderEntry } from './render'
+import { rematchAfterWrite } from './rematch'
 import { findVisibleThread } from './repository'
 import {
   acquireRenderLease,
   commitDetach,
+  findCurrentVersions,
+  findEntryAttachmentRows,
   findThreadEntryRows,
   findWritableThread,
   releaseRenderLease,
   type WritableThread,
 } from './write-repository'
 
-/** A refusal of a write on a thread, with its code (`details.reason`). */
 export function threadRefusal(
   reason: MailThreadRefusal,
   message: string,
@@ -87,7 +62,6 @@ export function threadRefusal(
   return new ConflictError(message, { reason, ...details })
 }
 
-/** Where the message goes, resolved and checked. */
 type Destination =
   | { kind: 'existing'; target: WritableThread }
   | {
@@ -99,7 +73,6 @@ type Destination =
       screeningRelease: boolean
     }
 
-/** The last day of the dates a set of render entries spans, for the thread row. */
 const lastEntryAtOf = (entries: readonly MailThreadRenderEntry[]): Date | null =>
   entries.length === 0
     ? null
@@ -109,7 +82,6 @@ const lastEntryAtOf = (entries: readonly MailThreadRenderEntry[]): Date | null =
         )
       )
 
-/** A thread the reader may read and write the next Fassung of, or a refusal with `notFound`'s message. */
 async function writableThread(
   session: AuthorizedSession,
   projectId: string,
@@ -125,7 +97,6 @@ async function writableThread(
   return writable
 }
 
-/** Where `body` sends the message, checked as the person: visible, writable, a free and passing name. */
 async function destinationOf(
   session: AuthorizedSession,
   projectId: string,
@@ -188,10 +159,6 @@ async function destinationOf(
   }
 }
 
-/**
- * Move one filed message out of its thread (`mail-thread-entry-detach`), see the
- * module header. Answers what each thread became.
- */
 export async function detachMailThreadEntry(
   session: AuthorizedSession,
   projectId: string,
@@ -271,15 +238,19 @@ async function moveEntry(
     targetRows.map((row) => row.heading),
     targetLocale
   )
+  const attachmentRows = (await findEntryAttachmentRows([moving.id])).get(moving.id) ?? []
+  const unnamed = await namedBeyondReaders(session, projectId, attachmentRows, destinationFolderOf(destination))
+  const movedAttachments = attachmentRows.map((row) =>
+    unnamed.has(row.position) ? { name: null, folderPath: null } : sectionLineOf(row)
+  )
   const targetEntries = [
     ...(await renderEntriesOf(targetRows)),
-    { ...movingEntry, heading, filedAt: movedAt, inReplyToEntryId: null },
+    { ...movingEntry, heading, filedAt: movedAt, inReplyToEntryId: null, attachments: movedAttachments },
   ]
 
   const sourceRendition = renderMailThread({
     title: threadTitleOf(source.document.filename),
     locale: source.thread.locale,
-    continues: null,
     entries: remaining,
   })
   const targetFilename =
@@ -287,7 +258,6 @@ async function moveEntry(
   const targetRendition = renderMailThread({
     title: threadTitleOf(targetFilename),
     locale: targetLocale,
-    continues: null,
     entries: targetEntries,
   })
   if (targetRendition.bytes > MAIL_THREAD_MAX_RENDERED_BYTES) {
@@ -299,20 +269,6 @@ async function moveEntry(
 
   const batchId = await openQuietBatch(session, projectId, INBOUND_THREAD_APPEND_EFFECTS)
   try {
-    const left = refusedOr(
-      await uploadThreadVersion({
-        session,
-        projectId,
-        folderId: source.document.folderId,
-        filename: source.document.filename,
-        markdown: sourceRendition.markdown,
-        facts: mailThreadIngestFacts(remaining, source.thread.locale),
-        current: source.document,
-        screeningRelease: false,
-        uploadBatchId: batchId,
-        request: move.request,
-      })
-    )
     const folder =
       destination.kind === 'new'
         ? await ensureTargetFolder(session, projectId, {
@@ -343,6 +299,20 @@ async function moveEntry(
         request: move.request,
       })
     )
+    const left = refusedOr(
+      await uploadThreadVersion({
+        session,
+        projectId,
+        folderId: source.document.folderId,
+        filename: source.document.filename,
+        markdown: sourceRendition.markdown,
+        facts: mailThreadIngestFacts(remaining, source.thread.locale),
+        current: source.document,
+        screeningRelease: false,
+        uploadBatchId: batchId,
+        request: move.request,
+      })
+    )
     const toThreadId =
       destination.kind === 'existing' ? destination.target.thread.id : destination.threadId
     const domains = [
@@ -363,7 +333,8 @@ async function moveEntry(
               organizationId: session.organizationId,
               projectId,
               documentId: joined.documentId,
-              baseSubject: source.thread.baseSubject,
+              baseSubject: moving.baseSubject ?? source.thread.baseSubject,
+              threadIndexGuid: moving.threadIndexGuid,
               locale: targetLocale,
               createdBy: session.userId,
             }
@@ -382,6 +353,7 @@ async function moveEntry(
         participantDomains: [...new Set(domains)].slice(0, 200),
       },
       firstVersionId: joined.versionId,
+      unnamedPositions: [...unnamed],
       movedAt,
     })
     recordDetach(session, {
@@ -392,8 +364,14 @@ async function moveEntry(
       created: destination.kind === 'new',
       ended,
     })
-    // An ended follow is asked to renew no more.
     await settleFollowExpiring(session.organizationId, ended.map((follow) => follow.id))
+    await announceFollowsEnded(session.organizationId, projectId, ended, 'detached', session.userId)
+    await rematchAfterWrite(projectId, [
+      source.thread,
+      destination.kind === 'existing'
+        ? destination.target.thread
+        : { id: toThreadId, baseSubject: moving.baseSubject ?? source.thread.baseSubject, threadIndexGuid: moving.threadIndexGuid },
+    ])
     return {
       entryId: moving.id,
       from: { threadId: source.thread.id, documentId: left.documentId, versionId: left.versionId },
@@ -405,7 +383,31 @@ async function moveEntry(
   }
 }
 
-/** The uploaded Fassung, or the refusal the upload path gave as the thread's 409. */
+function destinationFolderOf(destination: Destination): string | null {
+  return destination.kind === 'existing' ? destination.target.document.folderId : destination.folderId
+}
+
+async function namedBeyondReaders(
+  session: AuthorizedSession,
+  projectId: string,
+  rows: readonly MailThreadEntryAttachmentRow[],
+  threadFolderId: string | null
+): Promise<Set<number>> {
+  const named = rows.filter((row) => row.sectionName !== null)
+  if (named.length === 0) return new Set()
+  const documentIds = named.flatMap((row) => (row.documentId ? [row.documentId] : []))
+  const [documents, folders] = await Promise.all([
+    findCurrentVersions(documentIds, memberReader(session.userId)),
+    listProjectFolderTree(session.organizationId, projectId),
+  ])
+  const tree = new Map(folders.map((folder): [string, AccessFolder] => [folder.id, folder]))
+  const visible = (row: MailThreadEntryAttachmentRow) => {
+    const document = row.documentId ? documents.get(row.documentId) : undefined
+    return document !== undefined && readableWithThread(tree, document.folderId, threadFolderId)
+  }
+  return new Set(named.filter((row) => !visible(row)).map((row) => row.position))
+}
+
 function refusedOr(result: ThreadVersionResult): { documentId: string; versionId: string | null } {
   if (result.ok) return result
   if (result.failure === 'name_taken')
@@ -418,7 +420,6 @@ function refusedOr(result: ThreadVersionResult): { documentId: string; versionId
   })
 }
 
-/** The trail and the live hint of a detach: the move, and each follow it ended. */
 function recordDetach(
   session: AuthorizedSession,
   detach: {

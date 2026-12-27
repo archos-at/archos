@@ -1,25 +1,14 @@
-/**
- * The chat socket's driver over the REAL socket client, against servers that
- * do not behave: the one the dev deploy rolled back to (the agent runtime's stock socket,
- * which accepts the upgrade, ignores `?v=2`, never says hello and answers a
- * `user_message` with a frame of its own dialect), and a v2 server that says
- * hello and then never answers. In both the page used to show „Denkt nach…"
- * forever. Every one of these ends, visibly, on a clock.
- *
- * `use-websocket-chat.spec.ts` drives the driver through a mocked socket; this
- * file stubs only `WebSocket`, so the hello gate, the ladder and the driver's
- * deadlines run together.
- */
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HELLO_TIMEOUT_MS } from '@/adapters/api/turn-socket'
+import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
 
 interface Sent {
   type: string
   message_id?: string
+  answer_read_in?: string
 }
 
-/** One server connection. `behave` decides what the server does. */
 class FakeSocket {
   static instances: FakeSocket[] = []
   static behave: (socket: FakeSocket) => void = () => undefined
@@ -74,7 +63,6 @@ vi.mock('@/features/layout/store', () => ({
       enabledDataSourceIds: [],
       availableDataSources: [],
       knowledgeLayerAvailable: false,
-      activeSourcePreset: null,
       setEnabledDataSources: vi.fn(),
     }),
   },
@@ -116,7 +104,6 @@ const tick = (ms: number) => act(async () => void (await vi.advanceTimersByTimeA
 beforeEach(() => {
   vi.useFakeTimers()
   vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-  // The gave-up explanation asks a same-origin endpoint; there is none here.
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
   FakeSocket.instances = []
   vi.stubGlobal('WebSocket', FakeSocket)
@@ -150,7 +137,6 @@ const ask = async () => {
 
 describe('a server that does not speak wire v2 (NAT stock socket)', () => {
   beforeEach(() => {
-    // Silent on open; a user_message gets the agent runtime's error frame back.
     FakeSocket.behave = (socket) => {
       socket.onSend = (message) =>
         socket.receive({ type: 'error_message', id: message.message_id, status: 'complete', content: { code: 'invalid_message' } })
@@ -223,5 +209,35 @@ describe('a v2 server that says hello and never answers', () => {
     expect(useChatStore.getState().isStreaming).toBe(false)
     await vi.waitFor(() => expect(errorCodes()).toContain('agent.response_interrupted'))
     expect(FakeSocket.instances.length).toBeLessThan(5)
+  })
+})
+
+describe('a question asked in the narrow window inside the CAD program', () => {
+  const hello = (accepts: string[]) => (socket: FakeSocket) => socket.receive({ ...HELLO, value: { build: 'abc1234', accepts } })
+  const question = () => FakeSocket.instances.flatMap((socket) => socket.sent).find((message) => message.type === 'user_message')
+
+  beforeEach(() => {
+    window.CadHost = { getStatus: vi.fn(async () => '{}'), connect: vi.fn(), openInBrowser: vi.fn() }
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) => ({ matches: query === PHONE_QUERY, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList
+    )
+  })
+  afterEach(() => {
+    delete window.CadHost
+  })
+
+  it('tells a server that accepts it where its answer is read', async () => {
+    FakeSocket.behave = hello(['user_message.answer_read_in'])
+    await ask()
+    await tick(HELLO_TIMEOUT_MS)
+    expect(question()).toMatchObject({ answer_read_in: 'cad_window' })
+  })
+
+  it('still asks an older server, without it', async () => {
+    FakeSocket.behave = hello([])
+    await ask()
+    await tick(HELLO_TIMEOUT_MS)
+    expect(question()).toBeDefined()
+    expect(question()).not.toHaveProperty('answer_read_in')
   })
 })

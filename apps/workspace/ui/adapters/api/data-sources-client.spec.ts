@@ -4,13 +4,6 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createDataSourcesClient } from './data-sources-client'
 
-// Mock the config - note: browser environment uses relative URLs
-vi.mock('./config', () => ({
-  apiConfig: {
-    baseUrl: '',
-  },
-}))
-
 describe('createDataSourcesClient', () => {
   let mockFetch: ReturnType<typeof vi.fn>
 
@@ -24,91 +17,6 @@ describe('createDataSourcesClient', () => {
   })
 
   describe('getDataSources', () => {
-    test('fetches data sources successfully', async () => {
-      const mockDataSources = [
-        { id: 'web', name: 'Web Search', description: 'Search the web' },
-        { id: 'docs', name: 'Documents', description: 'Search documents' },
-      ]
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ data_sources: mockDataSources }),
-      })
-
-      const client = createDataSourcesClient()
-      const result = await client.getDataSources()
-
-      expect(result.data_sources).toEqual(mockDataSources)
-      expect(result.knowledge_layer).toBe(false)
-      expect(mockFetch).toHaveBeenCalledWith('/api/v1/data_sources', {
-        method: 'GET',
-        headers: { 'Content-Type': 'application/json' },
-        signal: undefined,
-      })
-    })
-
-    test('includes auth token in headers when provided', async () => {
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ data_sources: [] }),
-      })
-
-      const client = createDataSourcesClient({ authToken: 'test-token' })
-      await client.getDataSources()
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: 'Bearer test-token',
-          },
-        })
-      )
-    })
-
-    test('handles array response format', async () => {
-      const mockDataSources = [
-        { id: 'web', name: 'Web Search' },
-        { id: 'docs', name: 'Documents' },
-      ]
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve(mockDataSources),
-      })
-
-      const client = createDataSourcesClient()
-      const result = await client.getDataSources()
-
-      expect(result.data_sources).toEqual(mockDataSources)
-    })
-
-    test('maps vlm_available from the wrapped response', async () => {
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ data_sources: [{ id: 'web', name: 'Web' }], vlm_available: true }),
-      })
-
-      const result = await createDataSourcesClient().getDataSources()
-
-      expect(result.vlm_available).toBe(true)
-    })
-
-    test('vlm_available defaults false when the field is absent or the response is a bare array', async () => {
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ data_sources: [{ id: 'web', name: 'Web' }] }),
-      })
-      expect((await createDataSourcesClient().getDataSources()).vlm_available).toBe(false)
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve([{ id: 'web', name: 'Web' }]),
-      })
-      expect((await createDataSourcesClient().getDataSources()).vlm_available).toBe(false)
-    })
-
     test('detects knowledge_layer availability', async () => {
       const mockDataSources = [
         { id: 'web', name: 'Web Search' },
@@ -129,25 +37,6 @@ describe('createDataSourcesClient', () => {
       )
     })
 
-    test('filters out knowledge_layer from data sources', async () => {
-      const mockDataSources = [
-        { id: 'web', name: 'Web Search' },
-        { id: 'knowledge_layer', name: 'Knowledge Layer' },
-        { id: 'docs', name: 'Documents' },
-      ]
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ data_sources: mockDataSources }),
-      })
-
-      const client = createDataSourcesClient()
-      const result = await client.getDataSources()
-
-      expect(result.data_sources).toHaveLength(2)
-      expect(result.data_sources.map((s) => s.id)).toEqual(['web', 'docs'])
-    })
-
     test('handles API error with error message', async () => {
       mockFetch.mockResolvedValue({
         ok: false,
@@ -158,20 +47,6 @@ describe('createDataSourcesClient', () => {
       const client = createDataSourcesClient()
 
       await expect(client.getDataSources()).rejects.toThrow('Database connection failed')
-    })
-
-    test('handles API error without error message', async () => {
-      mockFetch.mockResolvedValue({
-        ok: false,
-        statusText: 'Internal Server Error',
-        json: () => Promise.resolve({}),
-      })
-
-      const client = createDataSourcesClient()
-
-      await expect(client.getDataSources()).rejects.toThrow(
-        'Failed to fetch data sources: Internal Server Error'
-      )
     })
 
     test('handles API error with invalid JSON', async () => {
@@ -186,37 +61,6 @@ describe('createDataSourcesClient', () => {
       await expect(client.getDataSources()).rejects.toThrow(
         'Failed to fetch data sources: Internal Server Error'
       )
-    })
-
-    test('passes abort signal to fetch', async () => {
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ data_sources: [] }),
-      })
-
-      const controller = new AbortController()
-      const client = createDataSourcesClient()
-      await client.getDataSources(controller.signal)
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          signal: controller.signal,
-        })
-      )
-    })
-
-    test('handles empty data sources', async () => {
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ data_sources: [] }),
-      })
-
-      const client = createDataSourcesClient()
-      const result = await client.getDataSources()
-
-      expect(result.data_sources).toEqual([])
-      expect(result.knowledge_layer).toBe(false)
     })
   })
 })

@@ -1,27 +1,36 @@
-/**
- * A held mail as the viewer reads it (ADR-0137): the list's summary, the
- * mail's view with its parts and the viewer's candidates, and the office's
- * content check as the reader's mask. What `./service.ts` answers with.
- */
-
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import type { InboundMailPartRow, InboundMailRow } from '@/lib/db/schema/inbound-mail'
+import { getHiddenFolderIds } from '@/lib/authz/folder-access'
+import type { InboundMailDecisionRow, InboundMailPartRow, InboundMailRow } from '@/lib/db/schema/inbound-mail'
 import { domainOf } from '@/lib/mail-thread/mail-threading'
 import { chatScreeningRules, maskText, type ContentScreenRules } from '@/lib/upload-screening/content-screen'
+import { SCREENED_ONLY } from '@/lib/documents/visibility'
 import { gatePolicy } from '@/lib/upload-screening/service'
+import type { SenderPartyView } from '@/lib/project-parties/project-parties-wire'
+import { partyAddressOf, type PartyBook } from '@/lib/project-parties/resolve'
+import { loadPartyBook, senderPartyView } from '@/lib/project-parties/party-book'
 import { candidatesFor, type ViewerCandidates } from './candidates'
 import { mailIfMatch } from './decision'
 import { INBOUND_MAIL_RESTORE_DAYS, type InboundSenderTrust } from './inbound-mail-vocabulary'
-import type { InboundMailListStatus, InboundMailOutcome, InboundMailSummaryView, InboundMailView } from './inbound-mail-wire'
-import { findFollowDeciders, findMailParts } from './repository'
+import type {
+  InboundMailListStatus,
+  InboundMailOutcome,
+  InboundMailPartSuggestionView,
+  InboundMailSenderFolderView,
+  InboundMailSummaryView,
+  InboundMailView,
+} from './inbound-mail-wire'
+import { findFiledVias, findFollowDeciders, findMailParts } from './repository'
 import { withReviewDefaults, type InboundMailPartBase } from './review-defaults'
-import { expiryIsFinal, onlySenderReleases, senderWaitReason } from './sender-class'
+import { onlySenderReleases, ownClaimedMail, senderWaitReason } from './sender-class'
+import { NO_FALLBACK, SENDER_FOLDERS_SHOWN, senderMemoryAddress, senderMemoryFallback, type SenderMemoryFallback } from './sender-memory'
+import { findSenderFolders } from './sender-memory-repository'
 import { readSuggestion, suggestionSkipReason } from './suggest'
+import { filedTo, suggestedPlaces } from './suggested-places'
+import { suggestionPending } from './suggestion-wait'
 
 const DAY_MS = 86_400_000
 
-/** The office's content check for this project, as a reader's mask: the same rules a chat attachment is screened with. */
 export async function maskRulesFor(organizationId: string, projectId: string): Promise<ContentScreenRules | null> {
   return chatScreeningRules(await gatePolicy(organizationId, projectId))
 }
@@ -31,23 +40,30 @@ export const masked = (text: string | null, rules: ContentScreenRules | null): s
 
 const iso = (value: Date | string | null): string | null => (value === null ? null : new Date(value).toISOString())
 
-/** Whether anything of the mail still waits for a person: the waiting list's, else the handled list's. */
 function listStatusOf(mail: InboundMailRow, parts: readonly InboundMailPartRow[]): InboundMailListStatus {
   const open = parts.some((part) => part.state === 'waiting' || part.state === 'filing')
   return mail.status === 'waiting' && open ? 'waiting' : 'handled'
 }
 
-/** Until when a dismissed or expired part can be restored: only while the mail is held and its bytes are there. */
 function restorableUntil(mail: InboundMailRow, part: InboundMailPartRow, now: number): string | null {
   if (mail.status !== 'waiting' || (part.state !== 'dismissed' && part.state !== 'expired') || !part.endedAt) return null
-  if (part.kind === 'attachment' && part.storageKey === null) return null
-  // An outsider's mail that ran out is discarded on the next sweep: nothing to restore.
-  if (part.state === 'expired' && expiryIsFinal(mail)) return null
+  if (part.kind === 'attachment' && part.fileId === null) return null
   const until = new Date(part.endedAt).getTime() + INBOUND_MAIL_RESTORE_DAYS * DAY_MS
   return until > now ? new Date(until).toISOString() : null
 }
 
-function partView(mail: InboundMailRow, part: InboundMailPartRow, candidates: ViewerCandidates, now: number): InboundMailPartBase {
+function suggestionOf(mail: InboundMailRow, part: InboundMailPartRow, fallback: SenderMemoryFallback): InboundMailPartSuggestionView | null {
+  if (suggestionSkipReason(mail) !== null) return null
+  const model = readSuggestion(part.suggestion)
+  return model ? { ...model, source: 'model' } : fallback(part)
+}
+
+function partView(
+  mail: InboundMailRow,
+  part: InboundMailPartRow,
+  candidates: ViewerCandidates,
+  context: { now: number; fallback: SenderMemoryFallback },
+): InboundMailPartBase {
   const matched = candidates.part(part)
   return {
     id: part.id,
@@ -69,26 +85,37 @@ function partView(mail: InboundMailRow, part: InboundMailPartRow, candidates: Vi
     duplicateOf: matched.duplicateOf,
     revisionCandidate: matched.revisionCandidate,
     revisionCandidateHidden: matched.revisionCandidateHidden,
-    // A mail the agent does not suggest for shows none, even one stored before the rule said so (an impersonation).
-    suggestion: suggestionSkipReason(mail) === null ? readSuggestion(part.suggestion) : null,
-    restorableUntil: restorableUntil(mail, part, now),
+    suggestion: suggestionOf(mail, part, context.fallback),
+    restorableUntil: restorableUntil(mail, part, context.now),
   }
 }
 
-/** One mail as `inbound-mail-get` answers it. */
+function senderPartyOf(mail: InboundMailRow, parties: PartyBook): SenderPartyView | null {
+  return senderPartyView(partyAddressOf(mail), parties)
+}
+
 function mailView(
   mail: InboundMailRow,
   parts: readonly InboundMailPartRow[],
   candidates: ViewerCandidates,
-  context: { closed: boolean; rules: ContentScreenRules | null; followedBy: string | null; now: number; viewerUserId: string },
+  context: {
+    closed: boolean
+    rules: ContentScreenRules | null
+    followedBy: string | null
+    now: number
+    viewerUserId: string
+    memory: SenderMemory
+    parties: PartyBook
+  },
 ): InboundMailView {
+  const fallback = context.memory.fallback ? senderMemoryFallback(parts, context.memory.folders) : NO_FALLBACK
   const threads = candidates.threads(mail)
   return withReviewDefaults({
     id: mail.id,
     senderClass: mail.senderClass,
-    // A sender the receive job could not check is not called an outsider or read-only (`./receive-faults.ts`).
     waitReason: senderWaitReason(mail),
     onlySenderReleases: onlySenderReleases(mail, context.viewerUserId),
+    ownClaimedMail: ownClaimedMail(mail, context.viewerUserId),
     projectId: mail.projectId,
     status: listStatusOf(mail, parts),
     projectClosed: context.closed,
@@ -106,24 +133,73 @@ function mailView(
             flags: mail.senderFlags,
           }
         : null,
+    senderParty: senderPartyOf(mail, context.parties),
     participants: mail.participants,
     sentAt: iso(mail.sentAt),
     receivedAt: new Date(mail.receivedAt).toISOString(),
     expiresAt: new Date(mail.expiresAt).toISOString(),
     automatic: mail.automatic,
     rawScan: mail.rawScanStatus,
-    originalHeld: mail.rawStorageKey !== null,
+    originalHeld: mail.rawFileId !== null,
     notStaged: mail.notStaged,
-    parts: parts.map((part) => partView(mail, part, candidates, context.now)),
+    parts: parts.map((part) => partView(mail, part, candidates, { now: context.now, fallback })),
     threadCandidates: threads.shown,
     hiddenThreadCandidates: threads.hidden,
     followedBy: context.followedBy,
+    senderFolders: context.memory.folders.slice(0, SENDER_FOLDERS_SHOWN),
     updatedAt: new Date(mail.updatedAt).toISOString(),
   })
 }
 
-/** What a list row shows of a mail: read off the mail's own view, so the row and the detail never disagree. */
-export function summaryView(mail: InboundMailRow, parts: readonly InboundMailPartRow[], view: InboundMailView, now: number): InboundMailSummaryView {
+interface SenderMemory {
+  folders: InboundMailSenderFolderView[]
+  fallback: boolean
+}
+
+const NO_MEMORY: SenderMemory = { folders: [], fallback: false }
+
+async function senderMemoryOf(session: AuthorizedSession, projectId: string, mail: InboundMailRow): Promise<SenderMemory> {
+  const senderAddress = senderMemoryAddress(mail)
+  if (!senderAddress) return NO_MEMORY
+  const [folders, pending] = await Promise.all([
+    getHiddenFolderIds(session, projectId).then((hiddenFolderIds) =>
+      findSenderFolders({
+        organizationId: session.organizationId,
+        projectId,
+        senderAddress,
+        exceptMailId: mail.id,
+        reader: SCREENED_ONLY,
+        hiddenFolderIds,
+      }),
+    ),
+    suggestionPending(session.organizationId, mail.id),
+  ])
+  return { folders, fallback: !pending }
+}
+
+export type FiledVias = ReadonlyMap<string, InboundMailDecisionRow['via']>
+
+const WITHOUT_CLICK: ReadonlyArray<InboundMailDecisionRow['via']> = ['follow', 'sender']
+
+function filedWithoutClick(
+  parts: readonly InboundMailPartRow[],
+  view: InboundMailView,
+  vias: FiledVias,
+): InboundMailSummaryView['filedWithoutClick'] {
+  const filed = parts.filter((part) => part.state === 'filed')
+  if (filed.length === 0 || !filed.every((part) => WITHOUT_CLICK.includes(vias.get(part.id) ?? 'app'))) return null
+  const place = (part: InboundMailPartRow) => view.parts.find((shown) => shown.id === part.id)?.filedAs ?? null
+  const text = filed.find((part) => part.kind === 'message')
+  return { to: (text ? place(text) : null) ?? filed.map(place).find((shown) => shown !== null) ?? null }
+}
+
+export function summaryView(
+  mail: InboundMailRow,
+  parts: readonly InboundMailPartRow[],
+  view: InboundMailView,
+  now: number,
+  vias: FiledVias = new Map(),
+): InboundMailSummaryView {
   const count = (state: InboundMailOutcome) => parts.filter((part) => part.state === state).length
   const until = parts
     .map((part) => restorableUntil(mail, part, now))
@@ -143,6 +219,7 @@ export function summaryView(mail: InboundMailRow, parts: readonly InboundMailPar
     receivedAt: new Date(mail.receivedAt).toISOString(),
     expiresAt: new Date(mail.expiresAt).toISOString(),
     attachments: parts.filter((part) => part.kind === 'attachment').length,
+    attachmentNames: parts.flatMap((part) => (part.kind === 'attachment' && part.filename ? [part.filename] : [])),
     waitingParts: parts.filter((part) => part.state === 'waiting').length,
     outcomes: { filed: count('filed'), dismissed: count('dismissed'), expired: count('expired') },
     restorableUntil: until.at(-1) ?? null,
@@ -154,8 +231,12 @@ export function summaryView(mail: InboundMailRow, parts: readonly InboundMailPar
     senderClass: view.senderClass,
     waitReason: view.waitReason,
     onlySenderReleases: view.onlySenderReleases,
+    ownClaimedMail: view.ownClaimedMail,
     incompleteReason: view.incompleteReason,
     followedBy: view.followedBy,
+    filedWithoutClick: filedWithoutClick(parts, view, vias),
+    filedTo: filedTo(view),
+    suggestedPlaces: suggestedPlaces(view),
     updatedAt: view.updatedAt,
   }
 }
@@ -166,25 +247,29 @@ export const groupParts = (parts: readonly InboundMailPartRow[]): Map<string, In
   return byMail
 }
 
-/** These mails as the viewer reads them, with one load of parts, candidates, followers and the mask for all of them. */
 export async function loadMailViews(
   session: AuthorizedSession,
   projectId: string,
   mails: readonly InboundMailRow[],
   closed: boolean,
-): Promise<Array<{ mail: InboundMailRow; parts: InboundMailPartRow[]; view: InboundMailView }>> {
+  options: { senderMemory?: boolean } = {},
+): Promise<Array<{ mail: InboundMailRow; parts: InboundMailPartRow[]; view: InboundMailView; vias: FiledVias }>> {
   const parts = await findMailParts(mails.map((mail) => mail.id))
-  const [candidates, rules, followers] = await Promise.all([
+  const [candidates, rules, followers, vias, memories, parties] = await Promise.all([
     candidatesFor(session, projectId, mails, parts),
     maskRulesFor(session.organizationId, projectId),
     findFollowDeciders(mails.map((mail) => mail.id)),
+    findFiledVias(mails.map((mail) => mail.id)),
+    Promise.all(mails.map((mail) => (options.senderMemory ? senderMemoryOf(session, projectId, mail) : Promise.resolve(NO_MEMORY)))),
+    loadPartyBook(session.organizationId, projectId),
   ])
   const byMail = groupParts(parts)
   const now = Date.now()
-  return mails.map((mail) => {
+  return mails.map((mail, index) => {
     const own = byMail.get(mail.id) ?? []
-    const context = { closed, rules, followedBy: followers.get(mail.id) ?? null, now, viewerUserId: session.userId }
-    return { mail, parts: own, view: mailView(mail, own, candidates, context) }
+    const memory = memories[index] ?? NO_MEMORY
+    const context = { closed, rules, followedBy: followers.get(mail.id) ?? null, now, viewerUserId: session.userId, memory, parties }
+    return { mail, parts: own, view: mailView(mail, own, candidates, context), vias }
   })
 }
 
@@ -193,6 +278,7 @@ export async function mailViews(
   projectId: string,
   mails: readonly InboundMailRow[],
   closed: boolean,
+  options: { senderMemory?: boolean } = {},
 ): Promise<InboundMailView[]> {
-  return (await loadMailViews(session, projectId, mails, closed)).map((entry) => entry.view)
+  return (await loadMailViews(session, projectId, mails, closed, options)).map((entry) => entry.view)
 }

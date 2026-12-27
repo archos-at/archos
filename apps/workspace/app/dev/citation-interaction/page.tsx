@@ -1,46 +1,27 @@
 'use client'
 
-/**
- * Citation-interaction dev preview: what happens when you actually USE a
- * citation, rendered through the real `AgentResponse`.
- *
- * The three things this surface exists to show, all of which were missing:
- *
- *   1. AN INLINE `[N]` IS A CITATION, NOT A SCROLL LINK. It is tinted by the
- *      provenance family of the source it names, so a claim backed by binding
- *      law and one backed by a web page do not look identical mid-sentence.
- *      Clicking previews it in place — document, authority, page, passage —
- *      instead of moving the page and leaving the reader to work out where
- *      they landed.
- *   2. THE CHIP ANSWERS BACK. Activating a marker marks its chip, so the link
- *      between the claim in the prose and the source under it is something you
- *      SEE. Previously eight near-identical chips and a silent scroll.
- *   3. THE PASSAGES ARE REACHABLE. A document read at four pages opens with a
- *      Fundstellen rail; each page is a button, and the one you are reading is
- *      marked. Before, the viewer opened at whichever page happened to be first
- *      and there was no way to reach the other three.
- *
- * Not linked anywhere; the `/dev` server layout 404s it outside development.
- */
-
-import { useEffect, type FC, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useState, type FC, type ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { AgentResponse } from '@/features/chat/components/AgentResponse'
+import { CitationSheet } from '@/features/chat/components/cited-marker'
 import { CitationPeek } from '@/features/chat/components/CitationPeek'
-import { buildCitationModel } from '@/features/chat/lib/citations'
+import { CitationTitle } from '@/features/chat/components/CitationTitle'
+import { buildCitationModel, type CitationRef } from '@/features/chat/lib/citations'
+import { useChatStore } from '@/features/chat/store'
 import type { CitationSource } from '@/features/chat/types'
+import type { DocumentVersionListResponse, DocumentVersionView } from '@/lib/documents/lifecycle-types'
+import type { RevisionRef } from '@/lib/documents/revision-links'
 
 const at = new Date('2026-07-28T14:30:00')
 const OIB = 'oib-rl_2.1_ausgabe_mai_2023.pdf'
 
-/** One structured wire source — one LOCUS of a document. */
 const locus = (page: number, number: number, snippet?: string): CitationSource => ({
   id: `oib-${page}`,
   content: snippet ? `[KB] ${OIB}, p.${page}\n${snippet}` : `[KB] ${OIB}, p.${page}`,
   citationKey: `${OIB}, p.${page}`,
-  documentId: `doc:oib_knowledge:${OIB}`,
+  documentId: `doc:base_corpus:${OIB}`,
   fileName: OIB,
-  collection: 'oib_knowledge',
+  collection: 'base_corpus',
   title: 'OIB-Richtlinie 2.1, Ausgabe Mai 2023',
   origin: 'kb',
   kind: 'building_law',
@@ -77,15 +58,6 @@ const citations: CitationSource[] = [
   },
 ]
 
-/**
- * An answer whose prose cites the SAME Richtlinie at three pages plus a legal
- * source — the shape that made the old interaction impossible to follow.
- *
- * It also carries one claim backed by TWO sources, written `[2][3]` as the
- * report writers are instructed to write it. That pair used to reach the reader
- * as the literal characters "[2][3]" beside neighbours that got their pill, so
- * it is on film here: two pills, side by side, each its own citation.
- */
 const answer = [
   'Für eine Garage dieser Größe sind zwei Fluchtwege erforderlich [1]. Der zweite',
   'darf als Außentreppe ausgeführt werden [2], sofern die Rauchableitung den',
@@ -100,18 +72,55 @@ const answer = [
   '- [4] [RIS] Bauordnung für Wien § 108 — https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrW&Gesetzesnummer=20000006',
 ].join('\n')
 
-/** A project document a person has since replaced by Index C: the peek of a citation of the older one. */
-const olderRevisionRef = () => {
-  const fileName = 'EG_Grundriss_Index_B.pdf'
+const PLAN = 'EG_Grundriss.pdf'
+const PLAN_DOCUMENT = '6f1d2c34-0000-4000-8000-000000000001'
+
+const planVersion = (number: number, state: DocumentVersionView['state']): DocumentVersionView => ({
+  id: `6f1d2c34-0000-4000-8000-00000000000${number}`,
+  documentId: PLAN_DOCUMENT,
+  versionNumber: number,
+  state,
+  contentType: 'application/pdf',
+  fileSize: null,
+  contentHash: null,
+  submittedBy: null,
+  submittedAt: null,
+  reviewedBy: null,
+  reviewedAt: null,
+  approvedBy: null,
+  approvedAt: null,
+  publishedBy: null,
+  publishedAt: null,
+  reviewComment: null,
+  createdBy: 'user_preview',
+  createdAt: at.toISOString(),
+  updatedAt: at.toISOString(),
+  bytesReadable: true,
+})
+
+const SUPERSEDED = planVersion(2, 'superseded')
+const CURRENT = planVersion(3, 'published')
+const DRAFT = planVersion(4, 'draft')
+
+const PLAN_VERSIONS: DocumentVersionListResponse = {
+  documentId: PLAN_DOCUMENT,
+  lifecycle: 'active',
+  publishedVersionId: CURRENT.id,
+  versions: [DRAFT, CURRENT, SUPERSEDED],
+}
+
+const planRef = ({ id, versionNumber }: DocumentVersionView, title = 'EG Grundriss'): CitationRef | null => {
   const [document] = buildCitationModel({
     citations: [
       {
-        id: 'older-revision',
-        content: `[KB] ${fileName}, p.1`,
-        citationKey: `${fileName}, p.1`,
-        fileName,
+        id: `plan-v${versionNumber}`,
+        content: `[KB] ${PLAN}, p.1`,
+        citationKey: `${PLAN}, p.1`,
+        fileName: PLAN,
+        storedDocumentId: PLAN_DOCUMENT,
+        line: { version: { id, number: versionNumber } },
         collection: 'proj_1',
-        title: 'EG Grundriss, Index B',
+        title,
         origin: 'kb',
         kind: 'project',
         shelf: 'project',
@@ -125,12 +134,124 @@ const olderRevisionRef = () => {
   return document ? { document, locus: document.loci[0] } : null
 }
 
-const Block: FC<{ title: string; note: string; children: ReactNode }> = ({
+const REPLACEMENT: RevisionRef = { id: 'doc-c', filename: 'EG_Grundriss_Index_C_2026-08-14.pdf' }
+const LONG_TITLE = 'EG Grundriss, Index B — Ausführungsplanung Bauteil Nord mit Tiefgarage und Technikzentrale'
+const LONG_QUOTE = [
+  'Die Wand in Achse 3 liegt in der Flucht der Stütze C3 und wird als tragende Stahlbetonwand mit 25 cm ausgeführt.',
+  'Öffnungen in dieser Wand sind mit der Tragwerksplanung abzustimmen; Durchbrüche über 30 cm erhalten einen Sturz.',
+  'Die Brandabschnittsbildung zur Tiefgarage erfolgt über diese Wand (REI 90), Türen in T30-RS.',
+  'Die Fuge zur Bestandsdecke ist schalltechnisch zu entkoppeln.',
+].join(' ')
+
+interface PeekState {
+  key: string
+  label: string
+  citation: CitationRef | null
+  snippet: string
+  supersededBy?: RevisionRef
+}
+
+const PEEK_STATES: PeekState[] = [
+  {
+    key: 'plain',
+    label: 'Current version v3',
+    citation: planRef(CURRENT),
+    snippet: 'Die Wand in Achse 3 liegt 12 cm weiter westlich.',
+  },
+  {
+    key: 'older',
+    label: 'Older version v2, v3 is current',
+    citation: planRef(SUPERSEDED),
+    snippet: 'Die Wand in Achse 3 liegt in der Flucht der Stütze.',
+  },
+  {
+    key: 'draft',
+    label: 'Draft v4, not signed off',
+    citation: planRef(DRAFT),
+    snippet: 'Die Wand in Achse 3 entfällt.',
+  },
+  {
+    key: 'replaced',
+    label: 'A file since replaced, long title and quote',
+    citation: planRef(CURRENT, LONG_TITLE),
+    snippet: LONG_QUOTE,
+    supersededBy: REPLACEMENT,
+  },
+  {
+    key: 'replaced-older',
+    label: 'Replaced, and an older version of it',
+    citation: planRef(SUPERSEDED),
+    snippet: 'Die Wand in Achse 3 liegt in der Flucht der Stütze.',
+    supersededBy: REPLACEMENT,
+  },
+  {
+    key: 'replaced-draft',
+    label: 'Replaced, and a draft of it',
+    citation: planRef(DRAFT),
+    snippet: 'Die Wand in Achse 3 entfällt.',
+    supersededBy: REPLACEMENT,
+  },
+]
+
+const StatePeek: FC<{ state: PeekState }> = ({ state }) =>
+  state.citation ? (
+    <div className="flex w-80 flex-col gap-1" data-peek-state={state.key}>
+      <p className="text-xs font-medium text-muted-foreground">{state.label}</p>
+      <div className="rounded-lg border bg-popover p-3">
+        <CitationPeek
+          citation={state.citation}
+          pressedNumber={state.citation.locus?.number}
+          snippet={state.snippet}
+          supersededBy={state.supersededBy}
+          onOpen={() => {}}
+        />
+      </div>
+    </div>
+  ) : null
+
+/** `?sheet=<state>` opens that state in the phone's bottom sheet, as a touch screen shows it. */
+const SheetOnLoad: FC = () => {
+  const params = useSearchParams()
+  const [open, setOpen] = useState(true)
+  const state = PEEK_STATES.find((each) => each.key === params?.get('sheet'))
+  if (!state?.citation) return null
+  return (
+    <CitationSheet
+      open={open}
+      onOpenChange={setOpen}
+      title={<CitationTitle pressedNumber={state.citation.locus?.number} document={state.citation.document} />}
+      onReturnFocus={() => {}}
+    >
+      <CitationPeek
+        citation={state.citation}
+        snippet={state.snippet}
+        supersededBy={state.supersededBy}
+        presentation="sheet"
+        onOpen={() => setOpen(false)}
+      />
+    </CitationSheet>
+  )
+}
+
+/** Inside a project, as the plans are: their peeks lead on to the project's files. */
+const InProject: FC = () => {
+  useLayoutEffect(() => {
+    const previous = useChatStore.getState().projectId
+    useChatStore.setState({ projectId: 'preview-project' })
+    return () => {
+      useChatStore.setState({ projectId: previous })
+    }
+  }, [])
+  return null
+}
+
+const Block: FC<{ title: string; note: string; children: ReactNode; testId?: string }> = ({
   title,
   note,
   children,
+  testId,
 }) => (
-  <section className="flex flex-col gap-2">
+  <section data-testid={testId} className="flex flex-col gap-2">
     <div>
       <h2 className="text-sm font-semibold text-foreground">{title}</h2>
       <p className="max-w-2xl text-xs text-muted-foreground">{note}</p>
@@ -139,15 +260,6 @@ const Block: FC<{ title: string; note: string; children: ReactNode }> = ({
   </section>
 )
 
-/**
- * Drives a marker to the state the harness should capture.
- *
- * The harness captures a page at rest, so the two surfaces this work actually
- * adds — the peek and the document dialog behind it — appeared in no committed
- * screenshot. `?open=peek` clicks the first marker once the answer has
- * rendered; `?open=dialog` goes one step further and presses the peek's "open
- * at this passage", which is the only way to get the passage rail on film.
- */
 const OpenOnLoad: FC = () => {
   const params = useSearchParams()
   const which = params?.get('open')
@@ -156,19 +268,6 @@ const OpenOnLoad: FC = () => {
     if (!which) return
     const timers: number[] = []
 
-    /**
-     * Press a control as soon as it exists.
-     *
-     * A fixed delay was the first attempt and it was quietly wrong: the marker
-     * appears only once the markdown body and the citation scope have both
-     * rendered, and how long that takes depends on whether the dev server
-     * compiled this route already. When it lost that race the harness captured
-     * the page at rest and committed it as the "open" baseline — a screenshot
-     * that silently stops showing what it is named for.
-     *
-     * Focus, then click: the click alone is what a reader does, but focusing
-     * first is what keeps the panel up while the capture flips themes.
-     */
     const press = (selector: string, then?: () => void): void => {
       let attempts = 0
       const tick = (): void => {
@@ -185,8 +284,6 @@ const OpenOnLoad: FC = () => {
       tick()
     }
 
-    // The dialog is reachable only from inside the peek — which is exactly the
-    // path a reader walks, so the harness walks it too.
     press('[data-citation-marker]', () =>
       which === 'dialog' ? press('[data-citation-open]') : undefined
     )
@@ -197,18 +294,17 @@ const OpenOnLoad: FC = () => {
   return null
 }
 
-/**
- * The base-corpus listing a deployment serves (`/api/knowledge-base`), so the
- * peek resolves the Richtlinie the way it does in the product and offers „An
- * dieser Stelle öffnen". Without a backend the list is empty and every corpus
- * source reads as one with no file, which is the wrong state to film.
- */
-const CorpusListing: FC = () => {
-  useEffect(() => {
+/** Installed before any passive effect, so the peeks' first version request already meets it. */
+const FixtureListings: FC = () => {
+  useLayoutEffect(() => {
     const real = window.fetch
+    const answers: Record<string, unknown> = {
+      '/api/knowledge-base': { files: [{ fileName: OIB, state: 'ingested' }] },
+      [`/api/documents/${PLAN_DOCUMENT}/versions`]: PLAN_VERSIONS,
+    }
     window.fetch = (input, init) =>
-      String(input) === '/api/knowledge-base'
-        ? Promise.resolve(Response.json({ files: [{ fileName: OIB, state: 'ingested' }] }))
+      String(input) in answers
+        ? Promise.resolve(Response.json(answers[String(input)]))
         : real(input, init)
     return () => {
       window.fetch = real
@@ -223,11 +319,13 @@ export default function CitationInteractionPreview() {
       data-testid="citation-interaction-preview"
       className="mx-auto flex w-full max-w-4xl flex-col gap-8 p-8"
     >
-      <CorpusListing />
+      <FixtureListings />
+      <InProject />
       <OpenOnLoad />
+      <SheetOnLoad />
       <Block
         title="Inline markers are citations"
-        note="Each [N] is tinted by the provenance family of the source it names — three OIB passages and one binding legal source, distinguishable mid-sentence. Clicking one previews the document, its authority, its page and the passage itself, and marks the chip it belongs to. A claim carried by two sources is written [2][3] and renders as two pills, not as text."
+        note="Each [N] is tinted by the provenance family of the source it names — three OIB passages and one binding legal source, distinguishable mid-sentence. Pressing one previews the source under the same number: the document, its authority, its page and the passage itself, and marks the chip it belongs to. A claim carried by two sources is written [2][3] and renders as two pills, not as text."
       >
         <AgentResponse
           content={answer}
@@ -239,34 +337,15 @@ export default function CitationInteractionPreview() {
       </Block>
 
       <Block
-        title="A citation of an older Fassung"
-        note="When the cited document is a Fassung a person has since replaced, the peek adds one muted line — ‚Ältere Fassung — aktuell: …‘ — and the name opens the current Fassung beside the conversation. The citation itself stays as it was: an older Fassung is read on request."
+        testId="cited-version-peeks"
+        title="A citation of a quoted version, or of a file since replaced"
+        note="A passage read from a stored file carries the Fassung it was read from. The peek says nothing while that is still the current one. An older one joins the meta line (‚S. 1 · Fassung v2‘) and a chip in the label row opens the current one (‚v3 ist aktuell ›‘); a quoted draft is marked ‚Entwurf‘. A file a person has since replaced says ‚Ältere Fassung‘ in the meta line, and its chip, ‚Aktuelle Fassung ›‘, opens the file that replaced it; the meta line still names the quoted version and a draft. The title keeps the full width. Add ?sheet=<state> (plain, older, draft, replaced, replaced-older, replaced-draft) for the phone sheet."
       >
-        <div className="w-80 rounded-lg border bg-popover p-3">
-          {(() => {
-            const ref = olderRevisionRef()
-            return ref ? (
-              <CitationPeek
-                citation={ref}
-                snippet="Die Wand in Achse 3 liegt 12 cm weiter westlich."
-                supersededBy={{ id: 'doc-c', filename: 'EG_Grundriss_Index_C_2026-08-14.pdf' }}
-              />
-            ) : null
-          })()}
+        <div className="flex flex-wrap items-start gap-4">
+          {PEEK_STATES.map((state) => (
+            <StatePeek key={state.key} state={state} />
+          ))}
         </div>
-      </Block>
-
-      <Block
-        title="The same answer, inline variant"
-        note="The compact bubble used inside a running thread. Same markers, same chips, same behaviour — a citation must not depend on which shell renders it."
-      >
-        <AgentResponse
-          content={answer}
-          messageId="preview-2"
-          citations={citations}
-          routingDecision="deep"
-          variant="inline"
-        />
       </Block>
     </div>
   )

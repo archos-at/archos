@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2026-12-16
+features:
+  - |
+    A cut elevation saves as a building section, as a PDF to scale or as a DXF whose heights are the model's own elevations. It draws what is on screen, seen from the same side, with hidden elements left out and only the chosen storey when one is chosen.

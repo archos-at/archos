@@ -1,30 +1,17 @@
-/**
- * Opt-in integration test: runs the REAL budget queries against a REAL
- * Postgres with the whole migration chain applied, in the reporting
- * organization's tenant context as the usage route runs it. Pricing runs on the
- * boot floor (margin 1, one credit = one US cent), so credits = cost × 100. Runs
- * under `task db:test:rls` as the restricted runtime role; skipped unless
- * TEST_DATABASE_URL is set.
- *
- *   TEST_DATABASE_URL=postgres://user@host:port/app npx vitest run \
- *     bff/budgets/service.integration.spec.ts
- */
-
+// @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 
 describe.skipIf(!url)('budgets service against live Postgres', () => {
-  /** The internal usage route runs in the reporting organization's context; so do these. */
   const inTenant = async <T>(organizationId: string, run: () => Promise<T>): Promise<T> => {
     const { withTenant } = await import('@/lib/db/tenant-context')
     return withTenant({ organizationId, userId: 'user_1' }, run)
   }
 
   beforeAll(() => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
   })
 
   afterAll(async () => {
@@ -38,7 +25,6 @@ describe.skipIf(!url)('budgets service against live Postgres', () => {
 
     const org = `org_test_${Date.now()}`
     await inTenant(org, async () => {
-      // Empty ledger: zeros, seeded default limits, not blocked.
       const empty = await getSpendSummary(org)
       expect(empty.perModel).toEqual([])
       expect(empty.month.credits).toBe(0)
@@ -50,7 +36,6 @@ describe.skipIf(!url)('budgets service against live Postgres', () => {
         monthlyLimit: 10000,
       })
 
-      // Ledger rows: two models, shaped exactly like the internal usage endpoint writes them.
       await recordUsageEvents([
         {
           organizationId: org,
@@ -94,19 +79,15 @@ describe.skipIf(!url)('budgets service against live Postgres', () => {
       expect(summary.perModel).toHaveLength(2)
       expect(summary.month.costUsd).toBeCloseTo(0.01214, 6)
       expect(summary.day.costUsd).toBeCloseTo(0.01214, 6)
-      // Priced at write time on the boot floor: price = cost, credits = cost × 100.
       expect(summary.month.priceUsd).toBeCloseTo(0.01214, 6)
       expect(summary.month.credits).toBeCloseTo(1.214, 4)
       const models = Object.fromEntries(summary.perModel.map((m) => [m.model, m]))
       expect(models['anthropic/claude-sonnet-4.5'].month.costUsd).toBeCloseTo(0.01, 6)
       expect(models['deepseek/deepseek-v4-flash'].day.events).toBe(1)
 
-      // Member filter narrows the window.
       const userSummary = await getSpendSummary(org, { userId: 'user_1' })
       expect(userSummary.month.costUsd).toBeCloseTo(0.00214, 6)
 
-      // Write-through rollup (ADR-0019) agrees with the ledger aggregation,
-      // org-wide and per member, in every unit.
       const { getSpendTotals } = await import('./service')
       const totals = await getSpendTotals(org)
       expect(totals.month.costUsd).toBeCloseTo(0.01214, 6)
@@ -117,21 +98,17 @@ describe.skipIf(!url)('budgets service against live Postgres', () => {
       const userTotals = await getSpendTotals(org, { userId: 'user_1' })
       expect(userTotals.month.costUsd).toBeCloseTo(0.00214, 6)
 
-      // Per-member breakdown (the admin member-usage table), heaviest users
-      // first by tokens: the one order that holds on own keys, where credits are 0.
       const { getSpendByMember } = await import('./service')
       const perMember = await getSpendByMember(org)
       expect(perMember.map((m) => m.userId)).toEqual(['user_1', 'user_2'])
       expect(perMember[1].month.costUsd).toBeCloseTo(0.01, 6)
       expect(perMember[1].day.events).toBe(1)
 
-      // Budget status with the seeded allowance: far under 1,000 credits/day → not blocked.
       const status = await getBudgetStatus(org, 'user_1', null)
       expect(status.blocked).toBe(false)
       expect(status.remainingOrgUsd).toBeGreaterThan(0)
       expect(status.remainingUserUsd).toBeNull() // no member policy set
 
-      // Set an explicit tiny org limit → blocked; supersede idiom kicks in.
       await setBudgetPolicy({
         organizationId: org,
         scope: 'organization',
@@ -144,7 +121,6 @@ describe.skipIf(!url)('budgets service against live Postgres', () => {
       expect(blocked.blocked).toBe(true)
       expect(blocked.blockedScope).toBe('organization')
 
-      // Member limit above org limit is rejected.
       await expect(
         setBudgetPolicy({
           organizationId: org,
@@ -194,7 +170,6 @@ describe.skipIf(!url)('budgets service against live Postgres', () => {
       expect(summary.day.ingestCostUsd).toBeCloseTo(0.03, 6)
     })
 
-    // The platform overview reads the same column across every organization.
     const { withPlatformAccess } = await import('@/lib/db/tenant-context')
     const { aggregateSpendAcrossOrganizations } = await import('./repository')
     const perOrg = await withPlatformAccess(
@@ -207,8 +182,34 @@ describe.skipIf(!url)('budgets service against live Postgres', () => {
     )
   })
 
+  it.each([
+    { scope: 'organization' as const, subjectId: null },
+    { scope: 'member' as const, subjectId: 'user_1' },
+    { scope: 'project' as const, subjectId: 'project_1' },
+  ])('keeps one $scope limit per unit, so a new one leaves the other unit’s standing', async ({ scope, subjectId }) => {
+    const { findActivePolicy, insertPolicySuperseding } = await import('./repository')
+    const org = `org_unit_${scope}_${Date.now()}`
+    const save = (unit: 'credit' | 'token', monthlyLimit: string) =>
+      insertPolicySuperseding({ organizationId: org, scope, subjectId, unit, dailyLimit: null, monthlyLimit, createdBy: 'admin_1', note: null })
+    const holds = async (unit: 'credit' | 'token') => (await findActivePolicy(org, scope, subjectId, unit))?.id
+
+    await inTenant(org, async () => {
+      const credits = await save('credit', '500')
+      const tokens = await save('token', '100000')
+      expect(tokens.supersedesId).toBeNull()
+      expect(await holds('credit')).toBe(credits.id)
+      expect(await holds('token')).toBe(tokens.id)
+
+      const raised = await save('credit', '700')
+      expect(raised.supersedesId).toBe(credits.id)
+      expect(await holds('credit')).toBe(raised.id)
+      expect(await holds('token')).toBe(tokens.id)
+    })
+  })
+
   it('books voice dictation at its real cost, bills nobody and leaves every budget alone', async () => {
-    const { getSpendSummary, getSpendTotals, recordUsageEvents } = await import('./service')
+    const { getDailySpendTrend, getSpendSummary, getSpendTotals, recordUsageEvents } = await import('./service')
+    const { consumed } = await import('./spend-windows')
     const org = `org_dictation_${Date.now()}`
     const dictation = {
       organizationId: org,
@@ -235,20 +236,22 @@ describe.skipIf(!url)('budgets service against live Postgres', () => {
     await inTenant(org, async () => {
       await recordUsageEvents([dictation])
 
-      // On the ledger at its real cost, priced at nothing.
       const summary = await getSpendSummary(org)
       expect(summary.month.costUsd).toBeCloseTo(0.0042, 6)
       expect(summary.month.dictationCostUsd).toBeCloseTo(0.0042, 6)
       expect(summary.month.priceUsd).toBe(0)
       expect(summary.month.credits).toBe(0)
 
-      // The rollup, which is all a budget reads, never saw it.
       const totals = await getSpendTotals(org, { userId: 'user_1' })
       expect(totals.month.events).toBe(0)
       expect(totals.month.tokens).toBe(0)
+      for (const window of ['day', 'month'] as const) {
+        expect(consumed(summary[window], 'token')).toBe(consumed(totals[window], 'token'))
+      }
+      const trend = await getDailySpendTrend({ organizationId: org, days: 1 })
+      expect(trend.map((day) => consumed(day, 'token'))).toEqual([0])
     })
 
-    // The database refuses a priced dictation row, whoever writes it.
     const { getDb } = await import('@/lib/db')
     const { llmUsageEvents } = await import('@/lib/db/schema')
     await expect(

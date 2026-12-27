@@ -1,24 +1,26 @@
 import 'server-only'
-/**
- * One version as the wire carries it, and the version list as one reader
- * receives it: whether they may have each Fassung's bytes (ADR-0086) and which
- * mail brought it (D36). `./lifecycle.ts` serves both.
- */
 
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
 import { documentMailOrigins, mailOriginsByVersion } from '@/lib/mail-thread/mail-origins'
-import type { DocumentVersionView } from './lifecycle-types'
+import type { Behind, DocumentVersionView } from './lifecycle-types'
+import { versionsCopiedAt } from './model-facts'
+import { behindOf } from './stale-draft'
 import { versionBytesReadableBy } from './version-content'
+import { latestRoundOf, latestRoundsFor } from './version-repository'
+import { versionStanding, type StandingRound } from './version-standing'
 
-/** One version as the wire carries it. Dates as ISO strings, no storage keys. */
-export function toDocumentVersionView(version: DocumentVersion): DocumentVersionView {
+export function versionViewOf(
+  version: DocumentVersion,
+  latestRound: StandingRound | null,
+  behind: Behind | null = null,
+): DocumentVersionView {
   return {
     id: version.id,
     documentId: version.documentId,
     versionNumber: version.versionNumber,
-    state: version.state,
+    state: versionStanding(version, latestRound),
     contentType: version.contentType,
     fileSize: version.fileSize,
     contentHash: version.contentHash,
@@ -31,19 +33,22 @@ export function toDocumentVersionView(version: DocumentVersion): DocumentVersion
     publishedBy: version.publishedBy,
     publishedAt: version.publishedAt?.toISOString() ?? null,
     reviewComment: version.reviewComment,
+    changeNote: version.changeNote ?? null,
+    origin: version.origin,
     createdBy: version.createdBy,
+    createdByActor: version.createdByActor,
+    baseVersionId: version.baseVersionId,
+    restoredFromVersionId: version.restoredFromVersionId,
+    behind,
     createdAt: version.createdAt.toISOString(),
     updatedAt: version.updatedAt.toISOString(),
   }
 }
 
-/**
- * Every version of `document` as `session` receives it in the version list:
- * `bytesReadable` says whether `…/versions/{id}/file` and `/content` will hand
- * this reader the bytes, so the timeline offers Öffnen only where they will;
- * `mailOrigins` which mail brought the Fassung, through the threads this reader
- * may read, and only on a Fassung a mail brought.
- */
+export async function toDocumentVersionView(organizationId: string, version: DocumentVersion): Promise<DocumentVersionView> {
+  return versionViewOf(version, await latestRoundOf(version.id, organizationId))
+}
+
 export async function readerVersionViews(
   session: AuthorizedSession,
   document: Document,
@@ -51,8 +56,22 @@ export async function readerVersionViews(
 ): Promise<DocumentVersionView[]> {
   const readable = await versionBytesReadableBy(session, document, rows)
   const origins = mailOriginsByVersion(await documentMailOrigins(session, document))
+  const rounds = await latestRoundsFor(
+    rows.map((row) => row.id),
+    session.organizationId,
+  )
+  const copied = await versionsCopiedAt(session.organizationId, document, rows)
+  const numbers = new Map(rows.map((row) => [row.id, row.versionNumber]))
+  const numberOf = (versionId: string) => numbers.get(versionId) ?? null
   return rows.map((version) => {
     const mailOrigins = origins.get(version.id)
-    return { ...toDocumentVersionView(version), bytesReadable: readable(version), ...(mailOrigins ? { mailOrigins } : {}) }
+    const copiedAt = copied.get(version.id)
+    const behind = behindOf(version, document.publishedVersionId, numberOf)
+    return {
+      ...versionViewOf(version, rounds.get(version.id) ?? null, behind),
+      bytesReadable: readable(version),
+      ...(copiedAt ? { copiedAt: copiedAt.toISOString() } : {}),
+      ...(mailOrigins ? { mailOrigins } : {}),
+    }
   })
 }

@@ -1,0 +1,5 @@
+# area: bim
+# date: 2026-12-16
+fixes:
+  - |
+    Heights, cut levels and quantities that round to zero now read 0,00 instead of -0,00.

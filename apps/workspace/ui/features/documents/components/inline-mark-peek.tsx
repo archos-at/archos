@@ -1,46 +1,24 @@
 'use client'
 
 import { useEffect, useRef, useState, type JSX } from 'react'
-import { ScanEye } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { COMMENT_PIN_ON_POINT, CommentPin } from '@/components/ui/comment-pin'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { DocumentReview } from '../hooks/use-document-review'
+import { markWordKey } from '../lib/mark-word'
 import { MarkBody } from './review/mark-body'
 import { markInk } from './review/review-page-layer'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { isAgentKind } from '@/lib/agent-kind'
 
-/** Long enough that crossing a pin on the way somewhere else does not open it. */
 const OPEN_DELAY_MS = 130
-/** Long enough to travel from the pin into the card without it vanishing. */
 const CLOSE_DELAY_MS = 220
 
-/** A pointer that hovers: a mouse or a trackpad. A finger keeps the pin's tap, which opens the review. */
 export const HOVER_QUERY = '(hover: hover) and (pointer: fine)'
 
-/**
- * What a pin in the file preview says when the pointer rests on it: the mark's
- * words (three lines), who set it, how many answers it has, and the way into
- * the review at it. A glance, not a decision: before this, the only way to read
- * a mark inline was a click that took the whole screen.
- *
- * It lays itself over one page beside the review's own layer and anchors to an
- * invisible box where that layer draws the pin (the mark's point, the pin
- * standing on it). It follows the review's hover, which the pin sets, so the
- * layer needs no second handler.
- */
-export function InlineMarkPeek({
-  page,
-  review,
-  onOpenMark,
-}: {
-  page: number
-  review: DocumentReview
-  onOpenMark: (annotationId: string) => void
-}): JSX.Element | null {
+export function InlineMarkPeek({ page, review }: { page: number; review: DocumentReview }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const canHover = useMediaQuery(HOVER_QUERY)
   const [shownId, setShownId] = useState<string | null>(null)
@@ -62,10 +40,11 @@ export function InlineMarkPeek({
   }, [hovered, canHover])
 
   const mark = review.annotations.find(
-    (annotation) => annotation.id === shownId && annotation.page === page && annotation.onCurrentRevision
+    (annotation) =>
+      annotation.id === shownId && annotation.id !== review.selectedId && annotation.page === page && annotation.onCurrentRevision
   )
   if (!canHover || !mark) return null
-  const author = mark.authorKind === 'piloti' ? PRODUCT_NAME : mark.createdByName
+  const author = isAgentKind(mark.authorKind) ? PRODUCT_NAME : mark.createdByName
   return (
     <Popover open onOpenChange={(open) => !open && setShownId(null)}>
       <PopoverAnchor asChild>
@@ -76,6 +55,7 @@ export function InlineMarkPeek({
         />
       </PopoverAnchor>
       <PopoverContent
+        anchoredOnPhone
         side="right"
         align="start"
         sideOffset={10}
@@ -104,26 +84,12 @@ export function InlineMarkPeek({
               <MarkBody text={mark.body} mentions={mark.mentions} viewerId={review.me} clamped />
             </p>
             <p className="text-muted-foreground mt-1 truncate text-xs">
-              {[t(`annotations.kinds.${mark.kind}`), author, mark.replies.length > 0 ? t('annotations.replies', { count: mark.replies.length }) : null]
+              {[t(markWordKey(mark)), author, mark.replies.length > 0 ? t('annotations.replies', { count: mark.replies.length }) : null]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
           </div>
         </div>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="mt-3 h-8 w-full gap-1.5"
-          data-testid="inline-mark-peek-open"
-          onClick={() => {
-            setShownId(null)
-            onOpenMark(mark.id)
-          }}
-        >
-          <ScanEye className="size-3.5" aria-hidden />
-          {t('annotations.openInReview')}
-        </Button>
       </PopoverContent>
     </Popover>
   )

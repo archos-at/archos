@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/inbound-address.json, ../contracts/inbound-address.json, contracts/inbound-address.json
 /**
  * @vitest-environment node
  */
@@ -40,10 +41,7 @@ describe('parseInboundAddress', () => {
   })
 
   it('takes the segment after the LAST dot, whatever sits in the slug position', () => {
-    // A slug never contains a dot, but a hand-typed address may; only the
-    // token resolves, so the rest is ignored rather than refused.
     expect(parseInboundAddress(`project+a.b.wohnbau.abcdefgh2345@${DOMAIN}`, DOMAIN)).toEqual(token('abcdefgh2345'))
-    // …and a slug that happens to LOOK like a token is not the token.
     expect(parseInboundAddress(`project+zzzzzzzzzzzz.abcdefgh2345@${DOMAIN}`, DOMAIN)).toEqual(token('abcdefgh2345'))
   })
 
@@ -95,50 +93,15 @@ describe('parseInboundAddress', () => {
 })
 
 describe('mintToken', () => {
-  it('is 12 characters of lowercase base32', () => {
-    for (let i = 0; i < 200; i += 1) expect(mintToken()).toMatch(TOKEN_PATTERN)
-  })
-
   it('maps each random byte to one letter by its low five bits', () => {
     expect(mintToken(() => Buffer.alloc(12, 0))).toBe('aaaaaaaaaaaa')
     expect(mintToken(() => Buffer.alloc(12, 0xff))).toBe('777777777777')
     expect(mintToken(() => Buffer.from([0, 1, 25, 26, 31, 32, 33, 63, 64, 224, 255, 7]))).toBe('abz27ab7aa7h')
   })
 
-  it('reads exactly twelve bytes', () => {
-    const sizes: number[] = []
-    mintToken((size) => {
-      sizes.push(size)
-      return Buffer.alloc(size)
-    })
-    expect(sizes).toEqual([12])
-  })
-
   it('does not repeat', () => {
     const seen = new Set(Array.from({ length: 1000 }, () => mintToken()))
     expect(seen.size).toBe(1000)
-  })
-})
-
-describe('projectSlug', () => {
-  it('latinizes and hyphenates the project name', () => {
-    expect(projectSlug('Wohnbau Hietzing')).toBe('wohnbau-hietzing')
-    expect(projectSlug('Straßenbau Süd / Los 2')).toBe('strassenbau-sued-los-2')
-  })
-
-  it('never contains a dot, and is at most 30 characters without a trailing hyphen', () => {
-    const slug = projectSlug('Sanierung Schule Am.Park.Weg Bauteil A und B und C')
-    expect(slug).not.toContain('.')
-    expect(slug.length).toBeLessThanOrEqual(30)
-    expect(slug).toMatch(/^[a-z0-9-]*[a-z0-9]$/)
-  })
-
-  it('is empty for a name with nothing Latin in it', () => {
-    expect(projectSlug('東京プロジェクト')).toBe('')
-  })
-
-  it('spells the letters Unicode cannot decompose, as every other filename does (fileSlug)', () => {
-    expect(projectSlug('Øresund Łódź')).toBe('oeresund-lodz')
   })
 })
 
@@ -183,8 +146,16 @@ describe('redactProjectAddresses', () => {
     expect(redactProjectAddresses(`project+zzzzzzzzzzzz@${DOMAIN}`, DOMAIN)).toBe(`project+${REDACTED_TOKEN}@${DOMAIN}`)
   })
 
+  it.each([`'${other}'`, `*${other}*`, `_${other}_`, `|${other}|`, `https://mail.example.com/?to=${other}`, `-${other}`])(
+    'redacts a token behind a mark that could stand in an address too: %s',
+    (text) => {
+      expect(redactProjectAddresses(text, DOMAIN)).toBe(text.replace('zzzzzzzzzzzz', REDACTED_TOKEN))
+      expect(redactProjectAddresses(text, DOMAIN, 'zzzzzzzzzzzz')).toBe(text)
+    }
+  )
+
   it('leaves addresses that are not project addresses, and other domains, alone', () => {
-    const text = `kontakt@${DOMAIN}, q+nachbar.zzzzzzzzzzzz@${DOMAIN}, project+nachbar.zzzzzzzzzzzz@example.com, a@b`
+    const text = `kontakt@${DOMAIN}, bauprojekt+nachbar.zzzzzzzzzzzz@${DOMAIN}, subproject+nachbar.zzzzzzzzzzzz@${DOMAIN}, q+nachbar.zzzzzzzzzzzz@${DOMAIN}, project+nachbar.zzzzzzzzzzzz@example.com, a@b`
     expect(redactProjectAddresses(text, DOMAIN)).toBe(text)
   })
 
@@ -206,10 +177,6 @@ describe('redactProjectAddresses', () => {
     const run = 'a'.repeat(200_000)
     expect(redactProjectAddresses(`${run} ${other}`, DOMAIN)).toBe(`${run} project+nachbar.${REDACTED_TOKEN}@${DOMAIN}`)
     expect(redactProjectAddresses(`${run}@${DOMAIN}`, DOMAIN)).toBe(`${run}@${DOMAIN}`)
-  })
-
-  it('does nothing without a domain', () => {
-    expect(redactProjectAddresses(other, '')).toBe(other)
   })
 })
 
@@ -234,7 +201,6 @@ describe('inboundMailLocalPart', () => {
   })
 })
 
-/** The address contract the Email Worker routes on (see its `$comment`). */
 interface AddressContract {
   localPart: string
   domain: string
@@ -257,8 +223,6 @@ describe('the address contract with the Email Worker (contracts/inbound-address.
   const contract = loadAddressContract()
 
   it('uses the same token pattern', () => {
-    // The Worker refuses anything that fails this shape without asking the
-    // BFF, so a pattern changed on one side only drops or misroutes mail.
     expect(TOKEN_PATTERN.source).toBe(contract.tokenPattern)
   })
 

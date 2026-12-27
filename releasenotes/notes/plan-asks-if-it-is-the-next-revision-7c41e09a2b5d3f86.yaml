@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-10
+features:
+  - |
+    An agent can ask whether an upload is the next revision of an earlier plan, once for a whole set of sheets. Yes links them; no is not asked again.

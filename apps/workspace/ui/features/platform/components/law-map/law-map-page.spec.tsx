@@ -13,12 +13,6 @@ vi.mock('next/navigation', () => ({
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }))
 vi.mock('@/adapters/auth/use-auth', () => ({ useAuth: () => ({ user: { id: 'reviewer' } }) }))
 
-/**
- * The law map as the one surface for a change request (country-onboarding-ux.md, B): it says where the request
- * stands and how it was approved, shows every entry a confirmation covers, lets a confirmed one be sent back,
- * gives a text for an already released edition its own row to attach in, and lands a link on the right map.
- */
-
 const ID = '0b8f6d2e-6a51-4d6c-9a0e-4b2f9f1c2d3e'
 const BASE = '/api/platform/knowledge/change-requests'
 
@@ -54,6 +48,8 @@ const view = (extra: Record<string, unknown> = {}) => ({
   captures: [],
   texts: [],
   sourcesUnchecked: false,
+  warnings: [],
+  awaiting: ['domain_expert'],
   revisions: REVISIONS,
   ...extra,
 })

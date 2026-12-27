@@ -3,8 +3,7 @@
  *
  * „Ausmisten" against a REAL Postgres (ADR-0092), through the restricted role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/projects/cleanup.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/projects/cleanup.integration.spec.ts
  *
  * What the database must show: a confirmed document lands in a subfolder of its
  * OWN folder that inherits its access (so its readers and its retrieval
@@ -19,22 +18,15 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { NotFoundError } from '@/lib/api/errors'
 import { restrictedCollectionName } from '@/lib/authz/folder-access-rule'
+import { projectShelf } from '@/lib/documents/shelf'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn(async () => undefined) }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn(async () => new Map()) }))
-vi.mock('@/lib/documents/collection-file-ref', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/documents/collection-file-ref')>()),
-  purgeIngestedChunks: vi.fn(async () => true),
-}))
 vi.mock('@/lib/documents/reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn(async (rows: unknown[]) => rows) }))
-vi.mock('@/lib/documents/folder-path', () => ({ resolveDocumentFolderPath: vi.fn(async () => null) }))
-vi.mock('@/lib/documents/document-dispatch', () => ({
-  dispatchDocument: vi.fn(async () => ({ jobId: 'job', status: 'pending' })),
-}))
 vi.mock('@/lib/documents/document-edits', () => ({
-  eraseProjectDocument: vi.fn(async () => true),
+  eraseShelfDocument: vi.fn(async () => true),
 }))
 vi.mock('@/lib/authz/projects', async () => {
   const { NotFoundError: NotFound } = await import('@/lib/api/errors')
@@ -47,7 +39,6 @@ vi.mock('@/lib/authz/projects', async () => {
   }
 })
 vi.mock('@/lib/auth/membership-roles', () => ({ resolveMembershipRoles: vi.fn(async () => null) }))
-/** Each custom folder's list in WorkOS (ADR-0097): membership → level. */
 const lists = vi.hoisted(() => new Map<string, Record<string, 'read' | 'write'>>())
 vi.mock('@/lib/authz/folder-roles', () => ({
   heldFolderLevels: vi.fn(async (_org: string, membershipId: string) =>
@@ -60,7 +51,6 @@ const STAMP = Date.now()
 const ORG = `org_cleanup_${STAMP}`
 const USER = 'user_gf'
 const COLLECTION = `proj_cleanup_${STAMP}`
-/** The Geschäftsführung's membership. */
 const GF = 'om_gf'
 const PROJECT_WRITE = ['project:view', 'project:documents:write', 'project:edit']
 
@@ -90,7 +80,6 @@ describe.skipIf(!url)('Ausmisten against Postgres', () => {
   const inOrg = <T>(run: () => PromiseLike<T>): Promise<T> => withTenant({ organizationId: ORG, userId: USER }, run) as Promise<T>
   const one = <T>(rows: Iterable<T>): T => Array.from(rows)[0] as T
 
-  /** A folder; with `list`, its own access list, whose people WorkOS holds (`lists`). */
   async function insertFolder(name: string, list: Array<[string, 'read' | 'write']> | null): Promise<string> {
     const rows = await inOrg(() =>
       db.execute<{ id: string }>(sql`
@@ -108,8 +97,8 @@ describe.skipIf(!url)('Ausmisten against Postgres', () => {
   async function insertDocument(filename: string, folderId: string | null, collection: string): Promise<string> {
     const rows = await inOrg(() =>
       db.execute<{ id: string }>(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-        VALUES (${ORG}, ${USER}, ${filename}, ${`k/${STAMP}/${filename}`}, ${collection}, 'completed', 'project', ${projectId}::uuid, ${folderId}::uuid)
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+        VALUES (${ORG}, ${USER}, ${filename}, gen_random_uuid(), ${collection}, 'completed', 'project', ${projectId}::uuid, ${folderId}::uuid)
         RETURNING id
       `)
     )
@@ -128,7 +117,7 @@ describe.skipIf(!url)('Ausmisten against Postgres', () => {
     ).then(one)
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })))
     withTenant = (await import('@/lib/db/tenant-context')).withTenant
     db = (await import('@/lib/db')).getDb()
@@ -152,8 +141,6 @@ describe.skipIf(!url)('Ausmisten against Postgres', () => {
 
   afterAll(async () => {
     vi.unstubAllGlobals()
-    // The restore below queues a `restore_folder_bin` job in this lane, and the
-    // job-queue suites claim across lanes: leave none of ours behind for them.
     await inOrg(() => db.execute(sql`DELETE FROM bff_job_queue WHERE lane = ${ORG}`))
     await inOrg(() => db.execute(sql`DELETE FROM deletion_queue WHERE organization_id = ${ORG}`))
     await inOrg(() => db.execute(sql`DELETE FROM documents WHERE organization_id = ${ORG}`))
@@ -182,23 +169,20 @@ describe.skipIf(!url)('Ausmisten against Postgres', () => {
     expect(holder).toMatchObject({ parent_id: folder.contracts, access_mode: 'inherit' })
     expect(holder.name).toMatch(/^Ausgemistet /)
     expect(holder.deleted_at).not.toBeNull()
-    // Same readers, same collection: the restricted one of Verträge, never the open project collection.
     expect(contract.collection_name).toBe(restrictedCollectionName(COLLECTION, folder.contracts))
     expect((await folderRow((await documentRow(doc.planV1)).folder_id)).parent_id).toBe(folder.plans)
 
-    // In the bin, hidden from everyone, the closer included; the newest version stays.
     expect((await inOrg(() => access.getProjectFolderAccess(gf, projectId, COLLECTION))).isVisible(contract.folder_id)).toBe(false)
     expect((await documentRow(doc.planV2)).folder_id).toBe(folder.plans)
 
-    // A restore puts it back inside Verträge, where only Geschäftsführung reads it.
-    await inOrg(() => bin.restoreFolderFromBin(gf, { projectId, folderId: contract.folder_id }))
+    await inOrg(() => bin.restoreFolderFromBin(gf, { shelf: projectShelf(projectId), folderId: contract.folder_id }))
     expect(await folderRow(contract.folder_id)).toMatchObject({ parent_id: folder.contracts, deleted_at: null })
     expect((await inOrg(() => access.getProjectFolderAccess(member, projectId, COLLECTION))).isVisible(contract.folder_id)).toBe(false)
     expect((await inOrg(() => access.getProjectFolderAccess(gf, projectId, COLLECTION))).isVisible(contract.folder_id)).toBe(true)
   })
 
-  it('undoes everything when the second folder cannot go to the bin (the index does not confirm)', async () => {
-    const { purgeIngestedChunks } = await import('@/lib/documents/collection-file-ref')
+  it('undoes everything when the second folder cannot go to the bin (the file service does not confirm)', async () => {
+    const { declareDocuments } = await import('@/lib/files/declaration')
     const plan = await insertDocument('Lageplan_alt.pdf', folder.plans, COLLECTION)
     const contract = await insertDocument('Nachtrag_Entwurf.pdf', folder.contracts, restrictedCollectionName(COLLECTION, folder.contracts))
     const folderCount = async () =>
@@ -206,14 +190,19 @@ describe.skipIf(!url)('Ausmisten against Postgres', () => {
     const binCount = async () =>
       Number(one(await inOrg(() => db.execute<{ n: string }>(sql`SELECT count(*) AS n FROM deletion_queue WHERE organization_id = ${ORG} AND status = 'pending'`))).n)
     const [foldersBefore, binBefore] = [await folderCount(), await binCount()]
-    // Pläne's subfolder goes to the bin; Verträge's purge is not confirmed.
-    vi.mocked(purgeIngestedChunks).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    let declaredContract = 0
+    vi.mocked(declareDocuments).mockImplementation(async (_organizationId, documentIds) => {
+      if (documentIds.includes(contract) && ++declaredContract === 2) throw new Error('files: 503')
+      return []
+    })
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     await expect(
       inOrg(() => cleanup.confirmCleanup(gf, projectId, { documentIds: [plan, contract], proposedIds: [], aiUsed: true }))
     ).rejects.toMatchObject({ status: 502 })
+    quiet.mockRestore()
+    vi.mocked(declareDocuments).mockReset().mockResolvedValue([])
 
-    // Every document where it was, in the collection it was in; no subfolder, no bin entry left.
     expect(await documentRow(plan)).toMatchObject({ folder_id: folder.plans, collection_name: COLLECTION })
     expect(await documentRow(contract)).toMatchObject({
       folder_id: folder.contracts,
@@ -231,12 +220,12 @@ describe.skipIf(!url)('Ausmisten against Postgres', () => {
     const theirs = await insertDocument('Protokoll_neu.pdf', holder, COLLECTION)
 
     await expect(
-      inOrg(() => bin.moveFolderToBin(gf, { projectId, folderId: holder }, undefined, { onlyDocuments: [ours] }))
+      inOrg(() => bin.moveFolderToBin(gf, { shelf: projectShelf(projectId), folderId: holder }, undefined, { onlyDocuments: [ours] }))
     ).rejects.toMatchObject({ status: 409, details: { reason: bin.FOLDER_CONTENTS_CHANGED_REASON } })
     expect((await folderRow(holder)).deleted_at).toBeNull()
     expect((await documentRow(theirs)).folder_id).toBe(holder)
 
-    const binned = await inOrg(() => bin.moveFolderToBin(gf, { projectId, folderId: holder }, undefined, { onlyDocuments: [ours, theirs] }))
+    const binned = await inOrg(() => bin.moveFolderToBin(gf, { shelf: projectShelf(projectId), folderId: holder }, undefined, { onlyDocuments: [ours, theirs] }))
     expect(binned.documentsBinned).toBe(2)
   })
 

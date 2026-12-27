@@ -1,0 +1,10 @@
+---
+# area: administration
+# date: 2026-12-09
+# For the architect, in English, at most two sentences, by the house rules for release notes.
+# Delete every section you do not need: an empty one fails the lint.
+security:
+  - >
+    An organization's own model key is refused when its address points into a private network, or its name resolves
+    there, when the key is saved and on every call the assistant or document reading makes with it. Neither can be aimed
+    at services inside the platform.

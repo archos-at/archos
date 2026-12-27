@@ -1,9 +1,3 @@
-"""Which Dependabot pull requests merge themselves once `CI OK` passes.
-
-`ci/dependabot_merge.py` is the policy the auto-merge workflow asks; a wrong
-yes lands an unread bump on staging, so each boundary is pinned here.
-"""
-
 from __future__ import annotations
 
 import importlib.util
@@ -13,6 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "ci" / "dependabot_merge.py"
@@ -55,8 +50,23 @@ def test_a_directory_that_only_shares_the_prefix_is_not_held(mod):
 )
 def test_the_cli_prints_the_lines_the_workflow_appends_to_its_outputs(update_type, expected):
     lines = run_cli(update_type, "/").splitlines()
-    assert lines[0] == expected
-    assert lines[1].startswith("reason=")
+    assert lines[:2] == [expected, "ask=false"]
+    assert lines[2].startswith("reason=")
+
+
+@pytest.mark.parametrize(
+    ("update_type", "group", "expected"),
+    [
+        ("version-update:semver-major", "workspace-security", "ask=true"),
+        ("version-update:semver-major", "dependabot/bun/apps/workspace/workspace-security-1f2e", "ask=true"),
+        ("version-update:semver-major", "dependabot/bun/apps/cms/graphql-17.1.0", "ask=false"),
+        ("version-update:semver-major", "workspace-to-read", "ask=false"),
+        ("version-update:semver-major", "", "ask=false"),
+        ("version-update:semver-patch", "workspace-security", "ask=false"),
+    ],
+)
+def test_only_a_held_security_fix_is_worth_a_message(update_type, group, expected):
+    assert run_cli(update_type, "/apps/workspace", "undici", group).splitlines()[1] == expected
 
 
 def run_cli(*args: str, stdin: str | None = None) -> str:
@@ -75,11 +85,8 @@ ACTIONS = 15368
 
 def test_ci_ok_from_github_actions_is_the_only_required_check_that_counts(mod):
     assert mod.ci_ok_required([status_rule({"context": "CI OK", "integration_id": ACTIONS})])
-    # No rule at all: auto-merge would merge at once.
     assert not mod.ci_ok_required([])
     assert not mod.ci_ok_required([{"type": "pull_request", "parameters": {}}])
-    # Another check, or CI OK from any source or from another app, which an
-    # integration other than this repository's workflows could pass.
     assert not mod.ci_ok_required([status_rule({"context": "Conventional PR title", "integration_id": ACTIONS})])
     assert not mod.ci_ok_required([status_rule({"context": "CI OK"})])
     assert not mod.ci_ok_required([status_rule({"context": "CI OK", "integration_id": 1})])
@@ -99,3 +106,58 @@ def test_the_rules_cli_prints_shell_assignments_the_workflow_sources():
     rules = json.dumps([status_rule({"context": "CI OK", "integration_id": ACTIONS})])
     assert run_cli("rules", stdin=rules).splitlines() == ["ci_ok_required=true", "reviews=0"]
     assert run_cli("rules", stdin="[]").splitlines() == ["ci_ok_required=false", "reviews=0"]
+
+
+@pytest.mark.parametrize("dependencies", ["deepagents", "langgraph, deepagents"])
+def test_an_exactly_pinned_agent_runtime_waits_for_a_person_even_on_a_patch(mod, dependencies):
+    merge, reason = mod.decide("version-update:semver-patch", "/", dependencies)
+    assert merge is False
+    assert "person" in reason
+
+
+def test_dependabot_keeps_the_agent_runtime_out_of_what_merges_itself():
+    config = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+    uv = next(update for update in config["updates"] if update["package-ecosystem"] == "uv")
+    assert "deepagents" not in [rule["dependency-name"] for rule in uv["ignore"]]
+    assert "deepagents" in uv["groups"]["python-routine"]["exclude-patterns"]
+
+
+UPDATES = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))["updates"]
+EVERY_VERSION = {f"version-update:semver-{level}" for level in ("major", "minor", "patch")}
+
+
+def directories(update: dict) -> list[str]:
+    return update.get("directories") or [update["directory"]]
+
+
+@pytest.mark.parametrize(
+    "update", UPDATES, ids=lambda update: f"{update['package-ecosystem']} {directories(update)[0]}"
+)
+def test_no_version_update_comes_as_a_pull_request_of_its_own(update):
+    groups = [group for group in update["groups"].values() if group["applies-to"] == "version-updates"]
+    assert groups[-1] == {"applies-to": "version-updates", "patterns": ["*"]}
+    assert update["open-pull-requests-limit"] == 2
+    assert update["schedule"]["interval"] == (
+        "quarterly" if update["package-ecosystem"] == "github-actions" else "monthly"
+    )
+
+
+def test_every_security_group_is_named_as_the_policy_reads_it():
+    for update in UPDATES:
+        security = [name for name, group in update["groups"].items() if group["applies-to"] == "security-updates"]
+        assert security and all(name.endswith("-security") for name in security), directories(update)
+
+
+def test_a_package_we_patch_ourselves_stays_out_of_the_groups():
+    for update in UPDATES:
+        for directory in directories(update):
+            manifest = ROOT / directory.strip("/") / "package.json"
+            if update["package-ecosystem"] != "bun" or not manifest.exists():
+                continue
+            patched = json.loads(manifest.read_text(encoding="utf-8")).get("patchedDependencies", {})
+            held = {
+                rule["dependency-name"]
+                for rule in update["ignore"]
+                if EVERY_VERSION <= set(rule.get("update-types", []))
+            }
+            assert {name.rsplit("@", 1)[0] for name in patched} <= held, directory

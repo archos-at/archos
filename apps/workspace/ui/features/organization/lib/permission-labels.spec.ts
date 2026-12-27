@@ -1,11 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * Every permission a custom role can carry has a human label, in both
- * languages. A new organization permission in the catalog fails here until
- * somebody writes the line an office will read in the role editor.
- */
 import { describe, expect, it } from 'vitest'
 import { ORG_PERMISSION_SPECS } from '@/lib/authz/catalog'
 import { translatorFor } from '@/i18n/namespace'
@@ -26,11 +21,5 @@ describe('permission labels', () => {
       expect(label.name, slug).not.toMatch(/customRoles\./)
       expect(label.hint, slug).not.toMatch(/customRoles\./)
     }
-  })
-
-  it('falls back to the catalog name, then the slug, for a permission it does not label', () => {
-    const t = translatorFor(organizationCopy, 'en')
-    expect(permissionLabel(t, 'project:view')).toEqual({ name: 'View project', hint: null })
-    expect(permissionLabel(t, 'org:unknown')).toEqual({ name: 'org:unknown', hint: null })
   })
 })

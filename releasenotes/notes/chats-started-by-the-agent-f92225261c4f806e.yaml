@@ -1,0 +1,8 @@
+---
+# area: general
+# date: 2026-12-22
+improvements:
+  - >
+    Chats that {productName} started itself, for a task or a reply to an
+    Anmerkung, no longer stand among your own in the sidebar. The chat history
+    marks them „Von {productName}“ and has a filter that shows only those.

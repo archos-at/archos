@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-22
+improvements:
+  - >
+    A spreadsheet opens with every sheet whole and under its own name.
+    Before, it was cut into printed pages, and wide tables lost their columns to the next page.

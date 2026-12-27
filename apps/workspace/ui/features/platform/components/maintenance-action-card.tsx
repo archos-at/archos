@@ -1,26 +1,10 @@
 'use client'
 
-/**
- * One platform maintenance action: a cross-organization, irreversible button
- * that explains itself, asks before it fires and leaves its counts on screen.
- *
- * The orphaned-vector sweep and the deep-research kill switch were two
- * near-copies of this shape, and they had already drifted: only one named its
- * failures under a summary, both kept showing the previous run's counts under
- * a fresh failure. This organism is that shape once. A caller supplies the
- * endpoint, the copy and three readers over its result type (the outcome line,
- * the measures, the failures); everything else, from the abortable request to
- * the read-only gate, is decided here.
- *
- * The counts are the only record a press leaves in the UI: there is no history
- * endpoint, so they live in component state and are gone on reload. The copy
- * says so in the "last run" hint.
- */
-
 import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { AlertTriangle, CheckCircle2, Lock, ShieldCheck, type LucideIcon } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -48,6 +32,8 @@ import { usePlatformCan } from '@/features/platform/platform-access'
 import { useLocale } from '@/i18n'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 
+const LEFT_PAGE = 'left-page'
+
 export interface MaintenanceMeasure {
   key: string
   label: string
@@ -56,14 +42,12 @@ export interface MaintenanceMeasure {
 }
 
 export interface MaintenanceFailure {
-  /** What could not be handled: a collection name, a job id. */
   id: string
   error: string
 }
 
 export interface MaintenanceOutcome {
   title: string
-  /** True when the run changed something; picks the info over the success tone. */
   changed: boolean
   detail?: string
 }
@@ -73,7 +57,6 @@ export interface MaintenanceActionCopy {
   description: string
   run: string
   running: string
-  /** The "what / when / what it costs" terms, in reading order. */
   explainers: readonly { key: string; term: string; body: string }[]
   lastRunTitle: string
   lastRunHint: string
@@ -92,33 +75,21 @@ export interface MaintenanceActionCopy {
   failuresHint: string
   colFailureId: string
   colFailureError: string
-  /** Shown beside the disabled trigger for a viewer who cannot run it. */
   readOnly: string
 }
 
 export interface MaintenanceActionCardProps<R> {
   copy: MaintenanceActionCopy
   icon: LucideIcon
-  /** `danger` paints the icon well and the trigger in the destructive tokens. */
   tone?: 'default' | 'danger'
   endpoint: string
-  /**
-   * The confirm dialog refuses to close mid-flight, so a stalled request would
-   * leave it locked. Past this the request is aborted to release the UI; the
-   * work itself is server-owned and may still complete, which `failedHint`
-   * must say.
-   */
   timeoutMs: number
-  /** Normalise the response body; a BFF older than the panel may omit fields. */
   parse: (body: unknown) => R
   outcome: (result: R) => MaintenanceOutcome
   measures: (result: R) => MaintenanceMeasure[]
   failures: (result: R) => MaintenanceFailure[]
-  /** Seeds the last-run panel. Only the dev preview and tests pass this. */
   initialResult?: R | null
-  /** Card test id. */
   testId: string
-  /** Prefix for the inner test ids: `-trigger`, `-confirm`, `-result`, `-failures`, `-error`, `-never-run`. */
   idPrefix: string
 }
 
@@ -144,8 +115,7 @@ export function MaintenanceActionCard<R>({
   const [hasFailed, setHasFailed] = useState(false)
   const controllerRef = useRef<AbortController | null>(null)
 
-  // Leaving the page releases the request; the server finishes on its own.
-  useEffect(() => () => controllerRef.current?.abort(), [])
+  useEffect(() => () => controllerRef.current?.abort(LEFT_PAGE), [])
 
   const handleRun = useCallback(async () => {
     setIsRunning(true)
@@ -158,14 +128,11 @@ export function MaintenanceActionCard<R>({
       if (!res.ok) throw new Error(`${endpoint} answered ${res.status}`)
       const result = parse(await res.json())
       setLastResult(result)
-      // The toast is the nudge for an operator who looked away; the table
-      // below is the record.
       toast.success(outcome(result).title)
       const failed = failures(result)
       if (failed.length > 0) toast.warning(copy.failuresTitle(failed.length))
     } catch {
-      // A failed press must not leave the previous run's counts standing under
-      // the error, where they read as this press's result.
+      if (controller.signal.reason === LEFT_PAGE) return
       setLastResult(null)
       setHasFailed(true)
       toast.error(copy.failed)
@@ -198,7 +165,7 @@ export function MaintenanceActionCard<R>({
           </div>
           <CardAction className="flex flex-col items-start gap-1.5 sm:items-end">
             <Button
-              variant={danger ? 'destructive' : 'outline'}
+              variant={danger ? 'destructive' : 'secondary'}
               size="sm"
               onClick={() => setIsOpen(true)}
               disabled={isRunning || !canRun}
@@ -243,13 +210,15 @@ export function MaintenanceActionCard<R>({
               <span className="text-muted-foreground text-xs">{copy.lastRunHint}</span>
             </div>
 
-            {hasFailed ? (
-              <Alert variant="destructive" data-testid={`${idPrefix}-error`}>
-                <AlertTriangle aria-hidden />
-                <AlertTitle>{copy.failed}</AlertTitle>
-                <AlertDescription>{copy.failedHint}</AlertDescription>
-              </Alert>
-            ) : null}
+            <Arrival>
+              {hasFailed ? (
+                <Alert variant="destructive" data-testid={`${idPrefix}-error`}>
+                  <AlertTriangle aria-hidden />
+                  <AlertTitle>{copy.failed}</AlertTitle>
+                  <AlertDescription>{copy.failedHint}</AlertDescription>
+                </Alert>
+              ) : null}
+            </Arrival>
 
             {lastResult && resultOutcome ? (
               <div className="flex flex-col gap-3" data-testid={`${idPrefix}-result`}>

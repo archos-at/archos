@@ -1,14 +1,12 @@
 'use client'
 
-/**
- * The previews' own chrome: a fixed strip at the bottom centre that switches
- * the fixture (`?variant=`), the locale (`?locale=en`) and hides itself for a
- * capture (`?chrome=0`). Plain and obviously not part of the design under
- * test; it never ships (the `/dev` layout 404s outside development).
- */
-
 import type { JSX } from 'react'
 import Link from 'next/link'
+
+/** `?chrome=0`: the capture shows the product alone, without the framework's dev indicator in a corner. */
+export function HiddenDevChrome(): JSX.Element {
+  return <style>{'nextjs-portal { display: none !important; }'}</style>
+}
 
 export function DevVariantStrip({ base, variants, current, locale }: { base: string; variants: readonly string[]; current: string; locale: string }): JSX.Element {
   const href = (variant: string, nextLocale = locale) => `${base}?variant=${variant}${nextLocale === 'en' ? '&locale=en' : ''}`

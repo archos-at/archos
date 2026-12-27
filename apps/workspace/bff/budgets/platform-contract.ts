@@ -1,11 +1,14 @@
 import { z } from 'zod'
+import type { PlatformIngestAllowance } from './ingest-allowance-contract'
 import type { UsageOverview } from './service'
 
-// budget_policies stores numeric(12, 4).
+export const MAX_BUDGET_LIMIT = 99_999_999.9999
+export const budgetLimitSchema = z.number().finite().min(0).max(MAX_BUDGET_LIMIT).nullable()
+
 export const platformOrgBudgetPutSchema = z.object({
   unit: z.enum(['credit', 'token']),
-  dailyLimit: z.number().finite().min(0).max(99_999_999.9999).nullable(),
-  monthlyLimit: z.number().finite().min(0).max(99_999_999.9999).nullable(),
+  dailyLimit: budgetLimitSchema,
+  monthlyLimit: budgetLimitSchema,
   note: z.string().trim().max(500).nullable().optional(),
 }).strict()
 
@@ -19,18 +22,12 @@ export interface PlatformOrgBudget {
   explicit: boolean
   dayUsed: number
   monthUsed: number
+  ingest: PlatformIngestAllowance
   canManage: boolean
 }
 
-/**
- * One organization's Budgets view for the platform's drill-down
- * (`GET /api/platform/organizations/[id]/usage`): the office's own usage
- * answer, its name, and who its spenders are.
- */
 export interface PlatformOrgUsage {
   organization: { id: string; name: string | null }
-  /** The same shape `/api/organization/usage` answers a budget admin. */
   usage: UsageOverview
-  /** Labels for `usage.perMember`; a member WorkOS no longer lists is absent. */
   members: Array<{ id: string; email: string; name: string | null }>
 }

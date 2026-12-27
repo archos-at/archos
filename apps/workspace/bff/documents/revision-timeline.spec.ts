@@ -1,17 +1,15 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
 import type { DocumentVersionState, DocumentVersionView } from '@/lib/documents/lifecycle-types'
 import {
   bornPublished,
   buildRevisionTimeline,
   changeLines,
   revisionTag,
-  hasLinkedRevisions,
   isPendingVersion,
   latestAct,
   numberOfVersion,
   ownNewestRow,
-  showsRevisionsSection,
   versionActs,
   type TimelineRow,
 } from './revision-timeline'
@@ -95,16 +93,14 @@ describe('buildRevisionTimeline', () => {
     expect(published).toMatchObject({ kind: 'version', current: true, newest: false })
   })
 
-  it('moves current off a published upload Piloti has not read, to the upload it replaced', () => {
+  it('moves current off a published upload the agent has not read, to the upload it replaced', () => {
     const versions = [version(1, 'superseded'), version(2, 'published', { createdAt: '2026-09-02T08:00:00.000Z' })]
     const current = (rows: TimelineRow[]) => rows.flatMap((row) => (row.kind === 'version' && row.current ? [row.version.versionNumber] : []))
 
     expect(current(build({ versions, publishedVersionId: 'ver_2' }))).toEqual([2])
     expect(current(build({ versions, publishedVersionId: 'ver_2', newestRead: 'reading' }))).toEqual([1])
     expect(current(build({ versions, publishedVersionId: 'ver_2', newestRead: 'failed' }))).toEqual([1])
-    // A Piloti document's publish removed the old passages first: nothing stands in.
     expect(current(build({ versions, publishedVersionId: 'ver_2', newestRead: 'reading', predecessorStandsIn: false }))).toEqual([])
-    // The stand-in row of a document whose versions are unknown is not current while it is read.
     expect(build({ newestRead: 'reading' })[0]).toMatchObject({ kind: 'head', current: false })
   })
 
@@ -148,7 +144,6 @@ describe('buildRevisionTimeline', () => {
       history: [linked('a', '2026-06-01T00:00:00Z'), linked('b', '2026-07-02T00:00:00Z')],
     })
 
-    // A place in this list, not the stored versionNumber (which counts only the uploads).
     expect(rows.map((row) => [ids([row])[0], row.number])).toEqual([
       ['v2', 4],
       ['b', 3],
@@ -199,6 +194,13 @@ describe('versionActs / latestAct', () => {
     expect(latestAct(approved)).toMatchObject({ key: 'approved', actor: 'user_markus' })
   })
 
+  it('names a version that came by itself a copy, by the moment it was taken, unless somebody decided about it since', () => {
+    const copied = { copiedAt: '2026-09-01T07:59:00.000Z' }
+    expect(latestAct(version(2, 'published', copied))).toEqual({ key: 'copied', actor: 'user_author', when: copied.copiedAt })
+    const approved = { ...copied, submittedBy: 'user_a', submittedAt: '2026-09-02T09:00:00Z', approvedBy: 'user_r', approvedAt: '2026-09-03T10:00:00Z' }
+    expect(latestAct(version(2, 'published', approved))).toMatchObject({ key: 'approved' })
+  })
+
   const stamped = {
     submittedBy: 'user_a',
     submittedAt: '2026-09-02T09:00:00Z',
@@ -220,13 +222,12 @@ describe('versionActs / latestAct', () => {
   })
 
   it('never reads an approval as a refusal: the review columns are stamped by both', () => {
-    const acts = versionActs(version(2, 'approved', { ...stamped, approvedBy: 'user_r', approvedAt: '2026-09-03T10:00:00Z' }))
+    const acts = versionActs(version(2, 'published', { ...stamped, approvedBy: 'user_r', approvedAt: '2026-09-03T10:00:00Z', publishedBy: 'user_r', publishedAt: '2026-09-03T10:00:00Z' }))
 
     expect(acts.map((act) => act.key)).toEqual(['submitted', 'approved'])
   })
 
   it('reports no approval for an upload that was born published, only the upload itself', () => {
-    // The server stamps the uploader as approver and publisher to satisfy the CHECK (ADR-0054).
     const upload = version(1, 'published', {
       approvedBy: 'user_author',
       approvedAt: '2026-09-01T08:00:00.000Z',
@@ -246,35 +247,23 @@ describe('versionActs / latestAct', () => {
     expect(latestAct(version(1, 'published'))).toEqual({ key: 'uploaded', actor: 'user_author', when: '2026-09-01T08:00:00.000Z' })
   })
 
+  it('names a filing a filing, never an upload', () => {
+    const filing = { ...version(1, 'published'), origin: 'filing' as const }
+    expect(versionActs(filing)).toEqual([])
+    expect(latestAct(filing)).toEqual({ key: 'filed', actor: 'user_author', when: '2026-09-01T08:00:00.000Z' })
+  })
+
   it('names the latest act otherwise', () => {
     expect(latestAct(version(2, 'changes_requested', stamped))).toMatchObject({ key: 'changesRequested', actor: 'user_r' })
   })
 })
 
-describe('what is pending, and when the section is drawn', () => {
+describe('what is pending', () => {
   it('counts a version nobody has published or ended as pending', () => {
     expect(
-      (['draft', 'in_review', 'changes_requested', 'approved'] as const).every((state) => isPendingVersion({ state })),
+      (['draft', 'in_review', 'changes_requested'] as const).every((state) => isPendingVersion({ state })),
     ).toBe(true)
-    expect((['published', 'superseded', 'rejected'] as const).some((state) => isPendingVersion({ state }))).toBe(false)
-  })
-
-  it('draws for a reader with review rights, whatever the document has', () => {
-    expect(showsRevisionsSection({ facts: null, versionCount: 1, hasViewer: true })).toBe(true)
-  })
-
-  it('draws for anyone when there is a history, and for no one when there is none', () => {
-    expect(showsRevisionsSection({ facts: null, versionCount: 1, hasViewer: false })).toBe(false)
-    expect(showsRevisionsSection({ facts: EMPTY_REVISION_LINKS, versionCount: null, hasViewer: false })).toBe(false)
-    expect(showsRevisionsSection({ facts: null, versionCount: 3, hasViewer: false })).toBe(true)
-    expect(
-      showsRevisionsSection({ facts: { ...EMPTY_REVISION_LINKS, supersedes: [{ id: 'a', filename: 'a.pdf' }] }, versionCount: 1, hasViewer: false }),
-    ).toBe(true)
-  })
-
-  it('counts a suggestion and a change summary as something to show', () => {
-    expect(hasLinkedRevisions({ ...EMPTY_REVISION_LINKS, changeSummary: { text: '- x', basis: 'previous' } })).toBe(true)
-    expect(hasLinkedRevisions(EMPTY_REVISION_LINKS)).toBe(false)
+    expect((['published', 'superseded', 'rejected', 'discarded'] as const).some((state) => isPendingVersion({ state }))).toBe(false)
   })
 })
 

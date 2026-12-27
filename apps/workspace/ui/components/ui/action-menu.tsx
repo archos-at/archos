@@ -1,14 +1,6 @@
 'use client'
 
-/**
- * One list of actions, two triggers.
- *
- * Dropdown (⋯) and context menu (right-click) are different Radix primitives
- * with the same parts. Surfaces build an entry list once; this renders it as
- * either shape so the two cannot drift. Nothing here knows what a document is.
- */
-
-import type { ReactNode } from 'react'
+import { Fragment, useRef, type ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import {
   DropdownMenu,
@@ -18,9 +10,6 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
@@ -31,9 +20,6 @@ import {
   ContextMenuRadioGroup,
   ContextMenuRadioItem,
   ContextMenuSeparator,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
 
@@ -44,39 +30,18 @@ export type ActionMenuItemEntry = {
   icon?: LucideIcon
   variant?: 'default' | 'destructive'
   disabled?: boolean
-  /**
-   * A second, quieter line under the label: why an item is disabled, or what
-   * to do instead. Part of the item's accessible name, so a screen reader hears
-   * the reason with the action it explains.
-   */
   hint?: string
-  /** Run on select. An entry with `href` may omit it: the link is the action. */
   onSelect?: () => void
-  /**
-   * Render the row as a real link (`<a>`): open in a new tab, or download. A
-   * link keeps what a link is for — middle-click, copy address, the browser's
-   * own download — where an `onSelect` calling `window.open` would lose it.
-   */
+  movesFocus?: boolean
   href?: string
-  /** With `href`: download instead of navigating (the browser's own download). */
   download?: boolean
   testId?: string
+  attr?: string
 }
 
 export type ActionMenuSeparatorEntry = { type: 'separator' }
 
-/** A heading over the entries after it, not itself an action: „Erweitert“ over what is rarely used. */
 export type ActionMenuLabelEntry = { type: 'label'; label: string }
-
-export type ActionMenuSubEntry = {
-  type: 'sub'
-  id: string
-  label: string
-  icon?: LucideIcon
-  disabled?: boolean
-  testId?: string
-  items: ActionMenuEntry[]
-}
 
 export type ActionMenuRadioEntry = {
   type: 'radio-group'
@@ -85,56 +50,43 @@ export type ActionMenuRadioEntry = {
   items: { value: string; label: string; testId?: string }[]
 }
 
+export type ActionMenuSubmenuEntry = { type: 'submenu'; id: string; menu: ReactNode }
+
 export type ActionMenuEntry =
   | ActionMenuItemEntry
   | ActionMenuSeparatorEntry
   | ActionMenuLabelEntry
-  | ActionMenuSubEntry
   | ActionMenuRadioEntry
+  | ActionMenuSubmenuEntry
 
 type MenuParts = {
+  submenus: boolean
   Item: typeof DropdownMenuItem
   Label: typeof DropdownMenuLabel
   Separator: typeof DropdownMenuSeparator
-  Sub: typeof DropdownMenuSub
-  SubTrigger: typeof DropdownMenuSubTrigger
-  SubContent: typeof DropdownMenuSubContent
   RadioGroup: typeof DropdownMenuRadioGroup
   RadioItem: typeof DropdownMenuRadioItem
-  /**
-   * A submenu's size: 16rem wide and at most 18rem tall, but never taller than
-   * the room the menu has (on a phone on its side that is under 393px), so it
-   * scrolls instead of running off the screen. Spelled per menu kind because
-   * Radix names the variable after the primitive.
-   */
-  subContentClassName: string
 }
 
 const DROPDOWN_PARTS: MenuParts = {
+  submenus: true,
   Item: DropdownMenuItem,
   Label: DropdownMenuLabel,
   Separator: DropdownMenuSeparator,
-  Sub: DropdownMenuSub,
-  SubTrigger: DropdownMenuSubTrigger,
-  SubContent: DropdownMenuSubContent,
   RadioGroup: DropdownMenuRadioGroup,
   RadioItem: DropdownMenuRadioItem,
-  subContentClassName: 'w-64 max-h-[min(18rem,var(--radix-dropdown-menu-content-available-height))]',
 }
 
 const CONTEXT_PARTS: MenuParts = {
+  submenus: false,
   Item: ContextMenuItem,
   Label: ContextMenuLabel,
   Separator: ContextMenuSeparator,
-  Sub: ContextMenuSub,
-  SubTrigger: ContextMenuSubTrigger,
-  SubContent: ContextMenuSubContent,
   RadioGroup: ContextMenuRadioGroup,
   RadioItem: ContextMenuRadioItem,
-  subContentClassName: 'w-64 max-h-[min(18rem,var(--radix-context-menu-content-available-height))]',
 }
 
-function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts): ReactNode {
+function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts, onHandOff: () => void = () => {}): ReactNode {
   return entries.map((entry, index) => {
     switch (entry.type) {
       case 'separator':
@@ -166,6 +118,7 @@ function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts): R
               <a
                 href={entry.href}
                 data-testid={entry.testId}
+                data-attr={entry.attr}
                 {...(entry.download ? { download: true } : { target: '_blank', rel: 'noreferrer' })}
               >
                 {content}
@@ -178,25 +131,19 @@ function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts): R
             key={entry.id}
             variant={entry.variant}
             disabled={entry.disabled}
-            onSelect={entry.onSelect}
+            onSelect={
+              entry.movesFocus
+                ? () => {
+                    onHandOff()
+                    entry.onSelect?.()
+                  }
+                : entry.onSelect
+            }
             data-testid={entry.testId}
+            data-attr={entry.attr}
           >
             {content}
           </parts.Item>
-        )
-      }
-      case 'sub': {
-        const Icon = entry.icon
-        return (
-          <parts.Sub key={entry.id}>
-            <parts.SubTrigger disabled={entry.disabled} data-testid={entry.testId}>
-              {Icon ? <Icon className="size-4" aria-hidden /> : null}
-              {entry.label}
-            </parts.SubTrigger>
-            <parts.SubContent className={parts.subContentClassName}>
-              {renderEntries(entry.items, parts)}
-            </parts.SubContent>
-          </parts.Sub>
         )
       }
       case 'radio-group':
@@ -213,6 +160,8 @@ function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts): R
             ))}
           </parts.RadioGroup>
         )
+      case 'submenu':
+        return parts.submenus ? <Fragment key={entry.id}>{entry.menu}</Fragment> : null
       default: {
         const _exhaustive: never = entry
         return _exhaustive
@@ -221,37 +170,27 @@ function renderEntries(entries: readonly ActionMenuEntry[], parts: MenuParts): R
   })
 }
 
+/** These entries inside a dropdown another component opens, such as a menu at the point of a right-click. */
+export function DropdownMenuEntries({ entries }: { entries: readonly ActionMenuEntry[] }): ReactNode {
+  return renderEntries(entries, DROPDOWN_PARTS)
+}
+
+const SUBJECT = 'hidden truncate pb-2 text-section font-medium phone:block'
+
 export interface ActionMenuProps {
   entries: readonly ActionMenuEntry[]
   mode: 'dropdown' | 'context'
-  /** Dropdown trigger (the ⋯). Ignored in context mode. */
   trigger?: ReactNode
-  /** Context-menu target. Ignored in dropdown mode. */
   children?: ReactNode
   contentClassName?: string
   align?: 'start' | 'end'
   side?: 'top' | 'right' | 'bottom' | 'left'
   onOpenChange?: (open: boolean) => void
-  /**
-   * Dropdown mode only: hold the open state outside, for a caller that opens
-   * the menu itself (a row that mounts its menu on the press that asks for it).
-   * Absent leaves it to the trigger.
-   */
   open?: boolean
-  /**
-   * Context mode only: clone the child as the trigger (a `forwardRef` host
-   * such as a table row). Default wraps in a div, which is the safe option
-   * for a card that does not forward a ref.
-   */
   asChild?: boolean
-  /**
-   * Context mode only: keep the context-menu host around the children while
-   * `entries` is empty, for a caller that builds the entries in `onOpenChange`
-   * (the first right-click on a row). Without it an empty list returns the
-   * children bare, and the entries arriving later would wrap them in a new
-   * host, which remounts the card or row under the pointer.
-   */
   keepHost?: boolean
+  /** What the actions are for: a phone's sheet covers the row that was pressed, so it says so itself. */
+  subject?: string
 }
 
 export function ActionMenu({
@@ -266,11 +205,17 @@ export function ActionMenu({
   open,
   asChild = false,
   keepHost = false,
+  subject,
 }: ActionMenuProps): ReactNode {
+  const handedOff = useRef(false)
+  const handOff = (): void => {
+    handedOff.current = true
+  }
+  const keepHandedOffFocus = (event: Event): void => {
+    if (handedOff.current) event.preventDefault()
+    handedOff.current = false
+  }
   if (entries.length === 0 && !(mode === 'context' && keepHost)) {
-    // A context host with nothing to offer is still the listing; swallowing
-    // it would blank the pane. A dropdown with nothing to offer is not a
-    // control.
     return mode === 'context' ? (children ?? null) : null
   }
 
@@ -279,8 +224,14 @@ export function ActionMenu({
     return (
       <DropdownMenu open={open} onOpenChange={onOpenChange}>
         <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-        <DropdownMenuContent align={align} side={side} className={contentClassName}>
-          {renderEntries(entries, DROPDOWN_PARTS)}
+        <DropdownMenuContent
+          align={align}
+          side={side}
+          className={contentClassName}
+          onCloseAutoFocus={keepHandedOffFocus}
+        >
+          {subject && <DropdownMenuLabel className={SUBJECT}>{subject}</DropdownMenuLabel>}
+          {renderEntries(entries, DROPDOWN_PARTS, handOff)}
         </DropdownMenuContent>
       </DropdownMenu>
     )
@@ -291,8 +242,9 @@ export function ActionMenu({
       <ContextMenuTrigger asChild>
         {asChild ? children : <div className="h-full min-w-0">{children}</div>}
       </ContextMenuTrigger>
-      <ContextMenuContent className={contentClassName}>
-        {renderEntries(entries, CONTEXT_PARTS)}
+      <ContextMenuContent className={contentClassName} onCloseAutoFocus={keepHandedOffFocus}>
+        {subject && <ContextMenuLabel className={SUBJECT}>{subject}</ContextMenuLabel>}
+        {renderEntries(entries, CONTEXT_PARTS, handOff)}
       </ContextMenuContent>
     </ContextMenu>
   )

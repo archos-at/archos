@@ -1,0 +1,13 @@
+---
+# area: documents
+# date: 2026-12-03
+fixes:
+  - |
+    Rooms on large, dense plans are read about four times faster.
+  - |
+    Rooms whose windows are drawn as plain gaps in the wall, as on a structural
+    engineer's plan, are now measured too, instead of being left out.
+  - |
+    A count decides every symbol it looked at by itself and no longer hands
+    doubtful ones over to check: only places it could not look at in time are
+    left to check, and a door count leaves toilets and washbasins out.

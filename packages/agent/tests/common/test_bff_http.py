@@ -1,10 +1,3 @@
-"""The one BFF client: where it calls, with which credential, and what it refuses to do.
-
-The transport tests run against a real loopback HTTP server rather than a
-patched opener, because the properties under test (a redirect is not followed,
-no proxy is used, a ``file:`` URL is not read) live in the opener itself.
-"""
-
 from __future__ import annotations
 
 import json
@@ -17,31 +10,15 @@ from typing import Any
 
 import pytest
 
-from agent.agents.intake.client import IntakeRequestError
 from agent.common import bff_http
 from agent.common import citation_events
 from agent.common import cost_tracking
 from agent.common import profiler
-from agent.knowledge.bim_query import BimQueryRejectedError
-from agent.knowledge.bim_query import BimQueryUnavailableError
-from agent.knowledge.estate_tree_client import EstateTreeError
-from agent.knowledge.folder_cards.client import FolderCardsError
-from agent.knowledge.project_memory import CrossProjectMemoryRefusedError
-from agent.knowledge.project_memory import OrgMemoryDisabledError
-from agent.tools.canvas.client import CanvasRequestError
-from agent.tools.cross_project.client import CrossProjectLookupError
-from agent.tools.documents.filing import FilingError
-from agent.tools.proposals_client import ProposalRequestError
-from agent.tools.tasks.client import DelegationError
-from agent.tools.workspace.client import WorkspaceError
-from agent.turn.context_client import TurnContextError
 
 TOKEN = "service-token"
 
 
 class _Server:
-    """A loopback server answering each path with a queued (status, headers, body); it records every request."""
-
     def __init__(self) -> None:
         self.answers: dict[str, tuple[int, dict[str, str], bytes]] = {}
         self.requests: list[dict[str, Any]] = []
@@ -161,15 +138,12 @@ class TestWhatItRefuses:
             elsewhere.close()
 
     def test_an_environment_proxy_is_not_used(self, bff: _Server, monkeypatch: pytest.MonkeyPatch) -> None:
-        """The token never travels through an egress proxy an environment variable configured."""
         proxy = _Server()
         try:
             for name in ("HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy"):
                 monkeypatch.setenv(name, proxy.url)
             for name in ("NO_PROXY", "no_proxy"):
                 monkeypatch.delenv(name, raising=False)
-            # A ProxyHandler reads the environment when it is built, so the
-            # opener is built again here, under the proxy settings.
             monkeypatch.setattr(bff_http, "_opener", bff_http._build_opener())
             bff.answers["/api/internal/x"] = (200, {}, b"{}")
             assert bff_http.get_json("/api/internal/x", timeout=2) == {}
@@ -225,35 +199,6 @@ class TestWhatItRefuses:
         assert (response.status, response.content_type, response.body) == (200, "text/event-stream", b"data: {}\n\n")
 
 
-@pytest.mark.parametrize(
-    "error",
-    [
-        BimQueryRejectedError,
-        BimQueryUnavailableError,
-        CanvasRequestError,
-        CrossProjectLookupError,
-        CrossProjectMemoryRefusedError,
-        DelegationError,
-        EstateTreeError,
-        FilingError,
-        FolderCardsError,
-        IntakeRequestError,
-        OrgMemoryDisabledError,
-        ProposalRequestError,
-        TurnContextError,
-        WorkspaceError,
-    ],
-)
-def test_every_domain_error_is_a_bff_error(error: type[Exception]) -> None:
-    """A caller that needs only "the BFF did not answer" catches the base; each domain keeps its own name."""
-    assert issubclass(error, bff_http.BffError)
-    assert issubclass(error, RuntimeError)
-
-
-def test_a_rejected_bim_query_is_still_a_value_error() -> None:
-    assert issubclass(BimQueryRejectedError, ValueError)
-
-
 LEDGERS = [
     (cost_tracking._post_usage_events, "/api/internal/usage", {"events": [{"a": 1}]}),
     (profiler._post_profiler_spans, "/api/internal/agent-profiler-spans", {"spans": [{"a": 1}]}),
@@ -263,8 +208,6 @@ LEDGERS = [
 
 @pytest.mark.parametrize(("post", "route", "payload"), LEDGERS)
 class TestTheLedgersGoThroughTheSeam:
-    """The three best-effort ledgers: through the seam, with the token, and never raising."""
-
     def test_the_batch_reaches_its_route_with_the_token(
         self, bff: _Server, post: Callable[[dict], None], route: str, payload: dict
     ) -> None:

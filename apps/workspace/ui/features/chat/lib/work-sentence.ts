@@ -1,69 +1,43 @@
-/**
- * The words of one Herleitung row (ADR-0132), in three parts the row lays out
- * apart: the verb („Sucht wörtlich“, muted), the object („„Brandabschnitt“
- * im Projekt“) and the result („14 Treffer · 3 Dokumente“, right-aligned).
- *
- * Built from the typed action, never from a tool's text. Every word is a
- * dictionary key (`chat.thinking.work.*`); this only chooses which, so a count
- * the call does not report drops its clause instead of printing „0“. A search
- * that found nothing says where it looked, because the object already names
- * the place: „Sucht in OIB-RL 2: „Brandabschnitt Tiefgarage“ · kein Treffer“.
- *
- * A call over Piloti's filesystem (ADR-0133) names its place by `mount` and
- * the folder inside it, never by its path, and counts files: „Durchsucht 03
- * Einreichung wörtlich nach „Brandabschnitt“ · 14 Treffer in 3 Dateien“,
- * „Öffnet das Projekt · leer“, „Sucht in allen Ablagen nach PDF-Dateien“. A
- * literal search that could not search everything says so (a dashed shape, and
- * what that means on a line of its own): it never looks complete.
- */
-
 import type { Translator } from '@/i18n'
 import type { ActionMount, StoredAction } from '@/lib/conversations/message-provenance'
-import { bindAbbreviations } from './document-names'
+import { isTextFileName } from '@/lib/documents/text-file-name'
+import { bindAbbreviations, nameForPerson } from './document-names'
+import { draftFileName, draftLinkPath } from './draft-links'
+import { formatOfFile } from './file-format'
+import { asItTurnedOut, isOpenModelCall, openModelWords } from './open-model-words'
+import { isConnectorStep, isKnownChange, operationPhrase, outcomeUnclear, pageOfStep } from './workspace-operations'
 
-/** `interrupted`: a call stored as running whose turn ended (Stop, an error, a closed stream). */
 export type WorkTone = 'ok' | 'running' | 'empty' | 'error' | 'interrupted' | 'incomplete'
 
 export interface WorkParts {
-  /** What was done, muted: „Liest“. Empty when only a fallback sentence is known. */
   verb: string
-  /** What it was done to: „Einreichplan EG.pdf, S. 2–3“. */
   object: string
-  /** What it found, „läuft“, „kein Treffer“, „abgebrochen“ or „fehlgeschlagen“; empty when the call counted nothing. */
   result: string
   tone: WorkTone
-  /**
-   * What the result means for the answer, on a muted line of its own: after
-   * „fehlgeschlagen“ that the answer does not rest on it, after „unvollständig“
-   * that a no is no no. Absent on every other row.
-   */
   note?: string
+  detail?: string
+  times?: number
 }
 
-/** What one row stands for when same-kind calls are folded into it. */
 export interface WorkFold {
-  /** How many calls the row stands for. */
   count: number
-  /** Their counts, summed: what the folded row reports. */
   counts: StoredAction['counts']
 }
 
-const SHELF_KEYS: Record<string, string> = {
+export const SHELF_KEYS: Record<string, string> = {
   project: 'project',
   office: 'office',
   office_shelf: 'office',
+  personal: 'personal',
   base: 'base',
   web: 'web',
   session: 'session',
 }
 
-/** A look's reading longer than this is no row result: the row's right edge holds a figure, not a sentence. */
 export const MAX_READING_RESULT_CHARS = 48
 
-/** Verbs whose empty outcome is a search that hit nothing; the rest found nothing to read. */
 const SEARCHING = new Set<StoredAction['verb']>(['search', 'lookup', 'law', 'web'])
 
-/** „03 Einreichung/Pläne“ as „03 Einreichung › Pläne“. */
 export const breadcrumb = (path: string): string =>
   bindAbbreviations(
     path
@@ -73,16 +47,10 @@ export const breadcrumb = (path: string): string =>
       .join(' › ')
   )
 
-/** Double quotes of either language, opening or closing. */
 const ANY_QUOTE = /["„“”«»]/
 const WRAPPED = /^["„“«](.*)["“”»]$/
 const INNER_PAIR = /["„“«]([^"„“”«»]*)["“”»]/g
 
-/**
- * A query as it sits inside the row's own quotes: the outer quotes a model
- * often adds stripped, and quotes inside it turned into the inner pair
- * (‚…‘, in English ‘…’), so „„Brandabschnitt“ Tiefgarage“ never nests.
- */
 export function quoteQuery(t: Translator, query: string): string {
   const trimmed = query.trim()
   const wrapped = WRAPPED.exec(trimmed)
@@ -92,7 +60,6 @@ export function quoteQuery(t: Translator, query: string): string {
   )
 }
 
-/** The nine places `page_region_words.where_on_the_page` names, by their German words. */
 const REGION_KEYS: Record<string, string> = {
   'oben links': 'topLeft',
   'oben rechts': 'topRight',
@@ -105,7 +72,6 @@ const REGION_KEYS: Record<string, string> = {
   'in der Seitenmitte': 'pageCenter',
 }
 
-/** A look's region in the reader's language: the wire sends the German words. */
 export const regionWords = (t: Translator, where: string): string => {
   const key = REGION_KEYS[where.trim()]
   return key ? t(`thinking.look.region.${key}`) : where
@@ -113,7 +79,6 @@ export const regionWords = (t: Translator, where: string): string => {
 
 const isClause = (pages: string): boolean => /^\s*pkt/i.test(pages)
 
-/** The first page of „2-3“ or „2, 4“; null for a Punkt („Pkt. 3.5“) or nothing. */
 export const firstPage = (pages: string | undefined): number | null => {
   if (!pages || isClause(pages)) return null
   const match = /\d+/.exec(pages)
@@ -121,7 +86,6 @@ export const firstPage = (pages: string | undefined): number | null => {
   return page >= 1 ? page : null
 }
 
-/** A page range as typeset: „2-3“ → „2–3“. */
 export const pageRange = (pages: string): string => pages.replace(/(\d)\s*-\s*(\d)/g, '$1–$2')
 
 const shelfPhrase = (t: Translator, action: StoredAction): string => {
@@ -129,28 +93,19 @@ const shelfPhrase = (t: Translator, action: StoredAction): string => {
   return key ? t(`thinking.work.shelf.${key}`) : ''
 }
 
-/** Where a path-based call looked: its place and the folder inside it (`''` at the place's root). */
 export interface ActionPlace {
   mount: ActionMount
   folder: string
 }
 
-/** The place of a filesystem call, or null for every other call. */
 export const actionPlace = (action: StoredAction): ActionPlace | null =>
   action.mount
     ? { mount: action.mount, folder: (action.target ?? '').replace(/^\/+|\/+$/g, '') }
     : null
 
-/**
- * A project's folders are what an architect means by „the folders“: they go by
- * their breadcrumb alone. A folder of another place is named under that place,
- * in the form the sentence needs: „die Büroablage › Vorlagen“, „in der
- * Büroablage › Vorlagen“, and in quotes „Büroablage › Vorlagen“.
- */
 const bareFolder = (place: ActionPlace): boolean =>
   place.mount === 'project' || place.mount === 'estate'
 
-/** A folder as a name in quotes, without an article: „03 Einreichung“, „Büroablage › Vorlagen“. */
 export const placeLabel = (t: Translator, place: ActionPlace): string => {
   const crumbs = breadcrumb(place.folder)
   if (!place.folder) return t(`thinking.work.place.${place.mount}`)
@@ -162,24 +117,17 @@ export const placeLabel = (t: Translator, place: ActionPlace): string => {
       })
 }
 
-/**
- * A folder of another place after its article: „den Chat › Pläne“, „im Chat ›
- * Pläne“. The crumb, not the place's own phrase, comes before the breadcrumb:
- * „die Dateien dieses Chats › Pläne“ says Dateien twice.
- */
 const placedFolder = (t: Translator, place: ActionPlace, form: 'object' | 'in'): string =>
   t('thinking.work.place.folderIn', {
-    place: `${t(`thinking.work.place.article.${place.mount}.${form}`)} ${t(`thinking.work.place.crumb.${place.mount}`)}`,
+    place: `${t(`thinking.work.place.article.${place.mount}.${form}`)} ${t(`thinking.work.place.crumb.${place.mount}`)}`.trim(),
     folder: breadcrumb(place.folder),
   })
 
-/** The place as the object of a verb: „das Projekt“, „03 Einreichung › Pläne“, „die Büroablage › Vorlagen“. */
 export const placeName = (t: Translator, place: ActionPlace): string => {
   if (!place.folder) return t(`thinking.work.place.${place.mount}`)
   return bareFolder(place) ? breadcrumb(place.folder) : placedFolder(t, place, 'object')
 }
 
-/** The place after its preposition: „im Projekt“, „in 03 Einreichung“, „in der Büroablage › Vorlagen“. */
 export const placeIn = (t: Translator, place: ActionPlace): string => {
   if (!place.folder) return t(`thinking.work.placeIn.${place.mount}`)
   return bareFolder(place)
@@ -187,16 +135,9 @@ export const placeIn = (t: Translator, place: ActionPlace): string => {
     : placedFolder(t, place, 'in')
 }
 
-/** `*.pdf`, `**\/*.dwg`: files of one type. */
 const GLOB_EXTENSION = /^(?:\*\*\/)?\*\.([A-Za-z0-9]{1,5})$/
-/** `*Brandschutz*`, `**\/*Plan*.pdf`: files with a word in their name, of one type or any. */
 const GLOB_WORD = /^(?:\*\*\/)?\*([^*?[\]{}/\\]+)\*(?:\.([A-Za-z0-9]{1,5}))?$/
 
-/**
- * What a file-name search looks for, in words where its pattern is simple
- * („PDF-Dateien“, „Dateien mit „Brandschutz“ im Namen“), and by the pattern
- * itself where it is not („Dateien „EP-0?_*.pdf““).
- */
 export function namePattern(t: Translator, pattern: string): string {
   const trimmed = pattern.trim()
   const typed = GLOB_EXTENSION.exec(trimmed)
@@ -211,10 +152,8 @@ export function namePattern(t: Translator, pattern: string): string {
   return t('thinking.work.object.namesWhat.pattern', { query: quoteQuery(t, trimmed) })
 }
 
-/** A pattern of plain words or'ed together (`EI 90|REI 90`): no character in it means more than itself. */
 const REGEX_WORDS = /^[\p{L}\p{N} -]+(?:\|[\p{L}\p{N} -]+)*$/u
 
-/** The words a regex looks for when it is only words, or'ed; null for a real pattern. */
 export const regexWords = (pattern: string): string[] | null =>
   REGEX_WORDS.test(pattern.trim())
     ? pattern
@@ -223,24 +162,14 @@ export const regexWords = (pattern: string): string[] | null =>
         .filter(Boolean)
     : null
 
-/** „„EI 90““, „„EI 90“ oder „REI 90““, „„a“, „b“ oder „c““. */
 const wordList = (t: Translator, words: readonly string[]): string => {
   const quoted = words.map((word) => t('thinking.work.object.query', { query: word }))
   const last = quoted.pop() ?? ''
   return quoted.length ? `${quoted.join(', ')} ${t('thinking.work.object.or')} ${last}` : last
 }
 
-/**
- * A regex of words matches as the literal search does only where the literal
- * search's folding adds nothing: the store compiles a person's regex
- * case-insensitively (`compile_user_regex`), but never folds „ü“ and „ue“
- * into one as the literal search does. Words with an umlaut, ß or a spelled-out
- * one (ae, oe, ue, ss) are searched for, not „wörtlich“; a word like „Feuer“
- * loses the word too, which is never wrong, only less precise.
- */
 const FOLDED_LETTERS = /[äöüß]|ae|oe|ue|ss/i
 
-/** A filesystem search's object: wörtlich, by the words a simple regex names, or by its pattern. */
 const grepObject = (t: Translator, action: StoredAction, place: ActionPlace): string => {
   const words = action.mode === 'regex' && action.query ? regexWords(action.query) : null
   const where = placeName(t, place)
@@ -258,11 +187,6 @@ const grepObject = (t: Translator, action: StoredAction, place: ActionPlace): st
   )
 }
 
-/**
- * What a row is, finer than its verb where the words differ: a literal search
- * of the filesystem (`grep`) and a search by file name (`glob`, a listing with
- * a pattern) read differently from a ranked search and a folder listing.
- */
 export type WorkSentenceKind = StoredAction['verb'] | 'grep' | 'glob'
 
 export const sentenceKind = (action: StoredAction): WorkSentenceKind => {
@@ -272,7 +196,6 @@ export const sentenceKind = (action: StoredAction): WorkSentenceKind => {
   return action.verb
 }
 
-/** A filesystem call's verb and object; null for any other call. */
 const placeVerbAndObject = (
   t: Translator,
   action: StoredAction
@@ -297,30 +220,27 @@ const placeVerbAndObject = (
   }
 }
 
-/** „Sucht“, „Sucht wörtlich“, „Sucht nach Muster“, and each with „in“ when the search names its document or folder. */
 const searchVerb = (t: Translator, action: StoredAction): string => {
   const mode = action.mode === 'exact' ? 'Exact' : action.mode === 'regex' ? 'Regex' : ''
   return t(`thinking.work.verb.search${mode}${action.target ? 'In' : ''}`)
 }
 
-const searchObject = (t: Translator, action: StoredAction): string => {
-  const { target } = action
-  const query = action.query ? quoteQuery(t, action.query) : ''
-  if (target && query)
-    return t('thinking.work.object.queryIn', { target: breadcrumb(target), query })
-  if (target) return breadcrumb(target)
-  const shelf = shelfPhrase(t, action)
-  if (!query) return shelf
-  return shelf
-    ? t('thinking.work.object.queryShelf', { query, shelf })
-    : t('thinking.work.object.query', { query })
-}
+const searchObject = (t: Translator, action: StoredAction): string =>
+  action.title?.trim() || (action.target ? breadcrumb(action.target) : shelfPhrase(t, action))
 
-/** „„Wiener Garagengesetz““ as the row quotes it, or nothing without a query. */
 const quotedQuery = (t: Translator, query: string | undefined): string =>
   query ? t('thinking.work.object.query', { query: quoteQuery(t, query) }) : ''
 
-/** „Einreichplan EG.pdf, S. 2–3“, „OIB-RL 2, Pkt. 3.1“, „…, S. 2, oben rechts“. */
+const SEARCHED_FOR = new Set<StoredAction['verb']>(['search', 'law', 'lookup', 'web'])
+
+const searchedFor = (t: Translator, action: StoredAction): string | undefined =>
+  SEARCHED_FOR.has(action.verb) && !action.mount ? quotedQuery(t, action.query) || undefined : undefined
+
+export const documentName = (action: Pick<StoredAction, 'title' | 'target'>): string =>
+  action.title?.trim() ||
+  (action.target && draftLinkPath(action.target) ? draftFileName(action.target) : nameForPerson(action.target)) ||
+  ''
+
 const placeObject = (
   t: Translator,
   target: string,
@@ -328,22 +248,22 @@ const placeObject = (
   where?: string
 ): string => {
   const name = bindAbbreviations(target)
+  if (!name) return ''
   if (!pages) return name
   if (isClause(pages))
     return t('thinking.work.object.clause', { target: name, pages: clauseLabel(pages) })
   const range = pageRange(pages)
+  if (formatOfFile(target) === 'powerpoint')
+    return t('thinking.work.object.slides', { target: name, pages: range, count: /\D/.test(range) ? 2 : 1 })
   return where
     ? t('thinking.work.object.where', { target: name, pages: range, where: regionWords(t, where) })
     : t('thinking.work.object.pages', { target: name, pages: range })
 }
 
-/** „Pkt. 3.5“ with a no-break space, so the number never starts a line. */
 const clauseLabel = (pages: string): string => pages.trim().replace(/^(pkt\.?)\s*/i, '$1\u00A0')
 
-/** The verbs that only open, read or look: a folded row keeps the verb („Liest 7 Dokumente“). */
 const FOLD_KEEPS_VERB = new Set<WorkSentenceKind>(['read', 'look', 'list'])
 
-/** The folded object of a search-like verb: no verb, the count says it („4 Suchen im RIS“). */
 const FOLDED_KEYS: Record<WorkSentenceKind, string> = {
   grep: 'searches',
   glob: 'nameSearches',
@@ -356,11 +276,11 @@ const FOLDED_KEYS: Record<WorkSentenceKind, string> = {
   lookup: 'lookupSearches',
   model: 'modelQueries',
   workspace: 'workspaceCalls',
+  measure: 'measures',
 }
 
-/** The folded object: „7 Dokumente“, „3 Ordner“, „4 Suchen“. */
 const foldedObject = (t: Translator, action: StoredAction, count: number): string =>
-  t(`thinking.work.many.${FOLDED_KEYS[sentenceKind(action)]}`, { count })
+  t(`thinking.work.many.${isOpenModelCall(action) ? 'openModelCalls' : FOLDED_KEYS[sentenceKind(action)]}`, { count })
 
 const verbAndObject = (
   t: Translator,
@@ -369,45 +289,55 @@ const verbAndObject = (
 ): { verb: string; object: string } => {
   const placed = placeVerbAndObject(t, action)
   if (placed) return placed
-  const { verb, query, target, pages } = action
+  const { verb, target } = action
+  const pages = isTextFileName(target) && !isClause(action.pages ?? '') ? undefined : action.pages
+  const named = documentName(action)
   switch (verb) {
     case 'search':
       return { verb: searchVerb(t, action), object: searchObject(t, action) }
     case 'list':
       return { verb: t('thinking.work.verb.list'), object: target ? breadcrumb(target) : '' }
     case 'read':
-      return {
-        verb: t('thinking.work.verb.read'),
-        object: target ? placeObject(t, target, pages) : '',
-      }
+      return { verb: t('thinking.work.verb.read'), object: placeObject(t, named, pages) }
     case 'look':
-      return {
-        verb: t('thinking.work.verb.look'),
-        object: target ? placeObject(t, target, pages, where) : '',
-      }
+      return { verb: t('thinking.work.verb.look'), object: placeObject(t, named, pages, where) }
     case 'law':
-      return {
-        verb: t('thinking.work.verb.law'),
-        object: target ? bindAbbreviations(target) : quotedQuery(t, query),
-      }
+      return { verb: t('thinking.work.verb.law'), object: target ? bindAbbreviations(target) : '' }
+    case 'model':
+      return named
+        ? { verb: t('thinking.work.verb.read'), object: placeObject(t, named, pages) }
+        : { verb: t('thinking.work.verb.model'), object: '' }
     case 'lookup':
     case 'web':
-    case 'model':
-      return { verb: t(`thinking.work.verb.${verb}`), object: quotedQuery(t, query) }
-    case 'workspace':
-      return { verb: t('thinking.work.verb.workspace'), object: target ?? '' }
+      return { verb: t(`thinking.work.verb.${verb}`), object: '' }
+    case 'workspace': {
+      const named = openModelWords(t, action, 'doing')
+      if (named) return { verb: '', object: named }
+      const doing = operationPhrase(t, action, 'doing')
+      return doing
+        ? { verb: '', object: doing }
+        : { verb: t('thinking.work.verb.workspace'), object: '' }
+    }
+    case 'measure':
+      return {
+        verb: t(
+          action.measure?.basis === 'printed'
+            ? 'thinking.work.verb.measurePrinted'
+            : 'thinking.work.verb.measure'
+        ),
+        object: placeObject(t, named, pages),
+      }
   }
 }
 
-/** What the call found, from the counts it reported; empty when it reported none worth a clause. */
 const foundOf = (t: Translator, action: StoredAction, counts: StoredAction['counts']): string => {
-  const { hits, documents, files, folders } = counts ?? {}
+  const { hits, documents, files, folders, items } = counts ?? {}
+  if (action.verb === 'workspace' && items !== undefined)
+    return t(isOpenModelCall(action) ? 'thinking.work.found.elements' : 'thinking.work.found.items', { count: items })
   if (action.verb === 'list') {
-    // A folder that is there and holds nothing: found, and empty („Öffnet das Projekt · leer“).
     if (!action.query && files === 0 && !folders) return t('thinking.work.found.emptyFolder')
     if (action.mount === 'estate' && !action.query && files !== undefined && folders !== undefined)
       return t('thinking.work.found.places', { files, folders })
-    // A zero beside a count is noise („9 Dateien, 0 Ordner“): the listing says what is there.
     if (files !== undefined && folders !== undefined && files > 0 && folders > 0)
       return t('thinking.work.found.listing', { files, folders })
     if (folders !== undefined && folders > 0 && !files)
@@ -420,7 +350,6 @@ const foundOf = (t: Translator, action: StoredAction, counts: StoredAction['coun
     return hits !== undefined ? t('thinking.work.found.passages', { count: hits }) : ''
   }
   if (hits !== undefined) {
-    // On the filesystem every count counts files, as its listings do: one noun for one thing.
     const key = action.mount ? 'hitsFiles' : 'hitsDocuments'
     return documents !== undefined
       ? t(`thinking.work.found.${key}`, { hits, documents })
@@ -429,57 +358,78 @@ const foundOf = (t: Translator, action: StoredAction, counts: StoredAction['coun
   return documents !== undefined ? t('thinking.work.found.documents', { count: documents }) : ''
 }
 
-/**
- * The parts of a row. `running` is the row's own state (a stored row that
- * never settled is not running once the turn ended). `reading` is what a look
- * read off, which is its result when it fits a row's right edge.
- */
+const sameWords = (a: string, b: string): boolean => {
+  const bare = (text: string) => bindAbbreviations(text).replace(/["„“”]/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
+  return bare(a) === bare(b)
+}
+
 export function workParts(
   t: Translator,
-  action: StoredAction,
-  options: { running?: boolean; fold?: WorkFold; where?: string; reading?: string } = {}
+  called: StoredAction,
+  options: { running?: boolean; fold?: WorkFold; where?: string; reading?: string; measured?: string } = {}
 ): WorkParts {
-  const { running = false, fold, where, reading } = options
+  const action = asItTurnedOut(called)
+  const { running = false, fold, where, reading, measured } = options
   const folded = fold && fold.count > 1 ? fold : undefined
   const named = verbAndObject(t, action, where)
-  const object = folded ? foldedObject(t, action, folded.count) : named.object
+  const countedInWords = folded !== undefined && !isConnectorStep(action) && !action.proposed && !pageOfStep(action)
+  const object = countedInWords ? foldedObject(t, action, folded.count) : named.object
+  const times = folded && !countedInWords ? { times: folded.count } : {}
   const verb = folded && !FOLD_KEEPS_VERB.has(sentenceKind(action)) ? '' : named.verb
-  // A call known only by its verb reads as one sentence: the fallback, in the object's ink.
-  const parts = object
-    ? { verb, object }
-    : { verb: '', object: t(`thinking.work.fallback.${action.verb}`) }
+  const asked = folded ? undefined : searchedFor(t, action)
+  const detail = asked && sameWords(asked, object) ? undefined : asked
+  const parts = {
+    ...(object ? { verb, object } : { verb: '', object: t(`thinking.work.fallback.${action.verb}`) }),
+    ...(detail ? { detail } : {}),
+    ...times,
+  }
   if (running) return { ...parts, result: t('thinking.work.running'), tone: 'running' }
-  // Stored as running, and the turn is over: it never settled, and is no result.
   if (action.status === 'running')
     return { ...parts, result: t('thinking.work.interrupted'), tone: 'interrupted' }
   if (action.status === 'error')
-    return {
-      ...parts,
-      result: t('thinking.work.failed'),
-      tone: 'error',
-      note: t('thinking.work.failedNote'),
-    }
+    return { ...parts, result: failedResult(t, action), tone: 'error', note: failureNote(t, action) }
+  if (action.proposed)
+    return { verb: '', object: operationName(t, action), result: t('thinking.work.proposed'), tone: 'ok', ...times }
   if (action.status === 'empty') {
     const result = emptyResult(t, action)
-    return action.incomplete
-      ? { ...parts, ...incomplete(t, result, false) }
+    if (action.incomplete) return { ...parts, ...incomplete(t, result, false) }
+    return action.verb === 'measure' && !action.missing
+      ? { ...parts, result, tone: 'empty', note: t('thinking.work.noNumberNote') }
       : { ...parts, result, tone: 'empty' }
   }
   const found = foundOf(t, action, folded ? folded.counts : action.counts)
   if (action.incomplete) return { ...parts, ...incomplete(t, found, true) }
   const short = reading && reading.length <= MAX_READING_RESULT_CHARS ? reading : ''
-  return { ...parts, result: found || (action.verb === 'look' ? short : ''), tone: 'ok' }
+  return { ...parts, result: found || (action.verb === 'look' ? short : '') || (measured ?? ''), tone: 'ok' }
 }
 
-/**
- * What a call that found nothing says: a folder or document the call named
- * that is not there („nicht gefunden“, only when the call says `missing`), a
- * name search that no file matched, a search where it looked („kein Treffer in
- * 41 Dateien“ when it counted them). A folder that is there and empty is no
- * empty call: it settles `ok` and reads „leer“.
- */
+
+const failedWord = (action: StoredAction): 'notOpen' | 'noReply' | 'failed' => {
+  if (action.failure === 'not_open') return 'notOpen'
+  return action.failure === 'not_answering' || outcomeUnclear(action) ? 'noReply' : 'failed'
+}
+
+const failedResult = (t: Translator, action: StoredAction): string => {
+  if (action.failure !== 'other_model') return t(`thinking.work.${failedWord(action)}`)
+  const open = action.openModel
+  return open ? t(`thinking.work.otherModel.${open.link}`, { name: open.name }) : t('thinking.work.otherModel.unnamed')
+}
+
+const failureNote = (t: Translator, action: StoredAction): string => {
+  if (outcomeUnclear(action)) return t('thinking.work.failure.unclear')
+  if (action.failure === 'other_model') return t(`thinking.work.failure.otherModel.${action.openModel?.link ?? 'other_project'}`)
+  if (!action.failure) return t(isOpenModelCall(action) ? 'thinking.work.failure.openModel' : 'thinking.work.failedNote')
+  if (action.failure === 'misfit' && isKnownChange(action)) return t('thinking.work.failure.misfitChange')
+  return t(`thinking.work.failure.${action.failure === 'unclear' ? 'unreachable' : action.failure}`)
+}
+
+export const operationName = (t: Translator, action: StoredAction): string =>
+  operationPhrase(t, action, 'name') ?? t('thinking.work.someChange')
+
 const emptyResult = (t: Translator, action: StoredAction): string => {
   if (action.missing) return t('thinking.work.notFound')
+  if (action.verb === 'measure') return t('thinking.work.noNumber')
+  if (isOpenModelCall(action)) return t('thinking.work.noElement')
   if (sentenceKind(action) === 'glob') return t('thinking.work.noFile')
   if (!SEARCHING.has(action.verb)) return t('thinking.work.nothingFound')
   const searched = action.counts?.searched
@@ -487,11 +437,6 @@ const emptyResult = (t: Translator, action: StoredAction): string => {
   return t(action.mount ? 'thinking.work.noHitInFiles' : 'thinking.work.noHitIn', { count: searched })
 }
 
-/**
- * A search that could not search everything: what it found, and on its own line
- * what that means. The dashed shape and the note mark it; the count stays a
- * count, with „unvollständig“ only where there is no count to show.
- */
 const incomplete = (
   t: Translator,
   found: string,
@@ -502,24 +447,21 @@ const incomplete = (
   note: t(hit ? 'thinking.work.incompleteNote.hits' : 'thinking.work.incompleteNote.noHit'),
 })
 
-/**
- * The settled head of a turn that made one call, in the past: „Gelesen:
- * Brandschutzkonzept“. `name` is the document's short name when a card has
- * one; else the call's own object stands. A call known only by its verb says
- * the past fallback („Ein Dokument gelesen“).
- */
 export function settledHead(t: Translator, action: StoredAction, name?: string): string {
+  if (action.proposed) return t('thinking.work.proposedHead', { name: operationName(t, action) })
+  const done = operationPhrase(t, action, 'done')
+  if (done && !name) return openModelWords(t, action, 'done') ?? done
   const parts = workParts(t, action)
-  const object = name || (parts.verb ? parts.object : '')
+  const searched = SEARCHED_FOR.has(action.verb) && !action.mount
+  const object = name || (parts.verb && !searched ? parts.object : '')
   return object
     ? t(`thinking.work.done.${sentenceKind(action)}`, { name: object })
     : t(`thinking.work.doneFallback.${action.verb}`)
 }
 
-/** The row as one sentence, for its accessible name: „Liest Einreichplan EG.pdf, S. 2–3: 2 Stellen“. */
 export const workPartsText = (parts: WorkParts): string => {
   const head = [parts.verb, parts.object].filter(Boolean).join(' ')
   const said = parts.result ? `${head}: ${parts.result}` : head
-  // „unvollständig“ alone does not say what it means; a screen reader hears the note with it.
-  return parts.tone === 'incomplete' && parts.note ? `${said} (${parts.note})` : said
+  const noted = parts.tone === 'incomplete' && parts.note ? `${said} (${parts.note})` : said
+  return parts.detail ? `${noted} – ${parts.detail}` : noted
 }

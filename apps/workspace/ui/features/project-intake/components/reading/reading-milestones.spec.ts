@@ -1,7 +1,4 @@
-/**
- * The milestones', the documents' and the found values' states, as pure data:
- * what the step claims in each phase.
- */
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
   READING_COMPLETED,
@@ -12,7 +9,7 @@ import {
   READING_SITE_SEARCHING,
   READING_WAITING,
 } from '@/app/dev/_fixtures/project-setup-reading'
-import { documentName, foundValues } from './found-values'
+import { foundValues } from './found-values'
 import { readingDocuments, readingMilestones, readingPhase, valuesFound } from './reading-milestones'
 
 const byId = (view: Parameters<typeof readingMilestones>[0]) =>
@@ -78,16 +75,20 @@ describe('foundValues', () => {
     expect(shown.some((value) => value.fresh)).toBe(false)
   })
 
+  it('names no page of a text file', () => {
+    const sourceIn = (fileName: string) => {
+      const evidence = [{ kind: 'document' as const, fileName, page: 2, quote: 'Frist' }]
+      const groups = READING_READY.groups.map((group) => ({ ...group, items: group.items.map((item) => ({ ...item, evidence })) }))
+      return foundValues({ ...READING_READY, groups, derivations: [] }, new Map())[0]?.source
+    }
+    expect(sourceIn('Baubesprechung.md')).toEqual({ fileName: 'Baubesprechung.md', name: 'Baubesprechung', page: null })
+    expect(sourceIn('Baubeschreibung.pdf')?.page).toBe(2)
+  })
+
   it('puts what arrived while the page was open first, and marks it fresh', () => {
     const last = foundValues(READING_READY, new Map(), 100).at(-1)
     expect(last).toBeDefined()
     const shown = foundValues(READING_READY, new Map([[last?.key ?? '', 1]]))
     expect(shown[0]).toMatchObject({ key: last?.key, fresh: true })
-  })
-
-  it('names a document without its extension', () => {
-    expect(documentName('E-02 Schnitt A-A.pdf')).toBe('E-02 Schnitt A-A')
-    expect(documentName('Wohnungsliste.xlsx')).toBe('Wohnungsliste')
-    expect(documentName('.pdf')).toBe('.pdf')
   })
 })

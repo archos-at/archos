@@ -1,12 +1,6 @@
-/**
- * The title a mermaid source carries in its front matter, read in time linear
- * in the source: the model writes the source, so its whitespace is not ours to
- * bound, and the title is read on every render of a drawn view.
- */
 import { createElement, type ComponentProps } from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { elapsedMs, growthRatio, LINEAR_BOUND } from '@/test-utils/growth'
 import { DiagramFilingProvider } from './diagram-filing-context'
 import { titleFromSource, useDiagramFiling } from './use-diagram-filing'
 
@@ -23,6 +17,20 @@ describe('titleFromSource', () => {
     expect(titleFromSource('---\ntitle:\n---')).toBeNull()
   })
 
+  it.each([
+    ['"Phase 1: Vorentwurf"', 'Phase 1: Vorentwurf'],
+    ["'Phase 1: Vorentwurf'", 'Phase 1: Vorentwurf'],
+    ['"Haus \\"Am Park\\""', 'Haus "Am Park"'],
+    ["'Müller''s Haus'", "Müller's Haus"],
+    ['"', '"'],
+  ])('reads the title %s without the quotes YAML asks for', (written, title) => {
+    expect(titleFromSource(`---\ntitle: ${written}\n---\nflowchart LR`)).toBe(title)
+  })
+
+  it('has none where the quotes hold nothing', () => {
+    expect(titleFromSource('---\ntitle: ""\n---')).toBeNull()
+  })
+
   it('caps a long title', () => {
     expect(titleFromSource(`---\ntitle: ${'x'.repeat(500)}\n---`)).toHaveLength(200)
   })
@@ -30,13 +38,8 @@ describe('titleFromSource', () => {
   it.each([
     ['a long run of blank lines in unclosed front matter', (n: number) => `---\n${'\n'.repeat(n)}x`],
     ['a long run of spaces inside the title', (n: number) => `---\ntitle: a${' '.repeat(n)}b\n---`],
-  ])('is linear in %s', (_, source) => {
-    const time = (n: number) => {
-      const text = source(n)
-      return elapsedMs(() => titleFromSource(text))
-    }
-    // Quadratic, 8 times the run took ~64 times as long; linear, ~8 times.
-    expect(growthRatio(time, { size: 2000, floorMs: 0.05 })).toBeLessThan(LINEAR_BOUND)
+  ])('reads half a million characters of %s, which only a linear reader ever finishes', (_, source) => {
+    expect((titleFromSource(source(500_000)) ?? '').length).toBeLessThanOrEqual(200)
   })
 })
 
@@ -52,8 +55,6 @@ describe('useDiagramFiling — the conversation rides with the filing (ADR-0087)
     )
     const target = { projectId: 'proj-1', answerId: 'msg-1', conversationId: 's_conv_1' }
     const { result } = renderHook(() => useDiagramFiling({ source: 'flowchart LR\n  A --> B', fileSvg: '<svg/>' }), {
-      // `children` travels as createElement's third argument; the props type
-      // requires it, so the props object is asserted to the component's own.
       wrapper: ({ children }) =>
         createElement(DiagramFilingProvider, { target } as ComponentProps<typeof DiagramFilingProvider>, children),
     })

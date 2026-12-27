@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-10-08
 fixes:
   - >
     Long answers and long tables now appear without slowing down. Before,

@@ -1,0 +1,30 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    Opening the files window in a project chat no longer takes the files attached to that chat out of it, and the window
+    no longer keeps loading when you have uploaded to the project before.
+  - >
+    If the files attached to a chat cannot be loaded, the chat now says so and tries again by itself. Until now it looked
+    as if nothing was attached.
+  - >
+    A cancelled upload no longer hides the attached file of the same name.
+  - >
+    Searching the content of your files for words with a hyphen, such as „U-Wert“ or „OIB-Richtlinie“, shows the results
+    again. Until now the list failed.
+  - >
+    When only some files of a filing suggestion could be moved, you are told how many moved and which ones did not. Until
+    now it said that all of them had moved.
+  - >
+    The upload window names the folder the files go to, also after you have opened another folder. The hints on standards
+    above the files always belong to the folder you have open.
+  - >
+    The bin calls a deleted document a document, no longer a folder, and loading more entries no longer brings back one
+    you have just restored.
+  - >
+    Escape in the field for tags and topics drops what you typed instead of saving it. Renaming a topic in the base
+    knowledge always starts from its current name.
+  - >
+    A file named after a „Bauabschnitt“ or a „Durchschnitt“ is no longer shown as a section drawing, and a screen reader
+    now reads out when the preview of a file could not be loaded.

@@ -1,30 +1,16 @@
 'use client'
 
-/**
- * Similar projects: the closed projects most like this one that the person may
- * open, one card each (the project hub's Similar projects section,
- * `/app/projects/{id}/settings/references`). The data is the
- * service's (`getSimilarProjects`); this draws it from the reference atoms and
- * the raised-card shape, and says so when there is none.
- *
- * The page says what it compared before what it found: this project's
- * fingerprint, the facts still open in its briefing, and, for each reference,
- * what the two share. A closed project that shares nothing is still listed,
- * below the alike ones and apart from them, so „ähnlich" never means „neu".
- * Each card offers „Piloti fragen": a new chat in THIS project, its question
- * prefilled, where the agent reads the reference with `project_lookup`.
- */
-
 import type { JSX } from 'react'
 import Link from 'next/link'
 import { Chip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
 import { RaisedCard, RaisedCardBody, RaisedCardFooter } from '@/components/ui/raised-card'
 import { SectionLabel } from '@/components/ui/section-label'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { referencesCopy } from '@/i18n/namespaces/references'
 import type { FingerprintKey } from '@/lib/cross-project/fingerprint'
+import { formatCalendarDay } from '@/lib/format'
 import type { ReferenceBasis, SimilarProject, SimilarProjectsPage } from '@/lib/references/types'
 import {
   ReferenceDecisionItem,
@@ -37,37 +23,37 @@ import {
   periodYears,
 } from './reference-atoms'
 
-/** The composer prefill the project chat consumes (`?new=1&ask=`): a fresh chat about one reference. */
 export function askHref(projectId: string, question: string): string {
   return `/app/projects/${projectId}/chat?new=1&ask=${encodeURIComponent(question)}`
 }
 
-/** What the ranking compared: this project's fingerprint, open facts named, and where to add them. */
 function ComparedBy({ projectId, basis }: { projectId: string; basis: ReferenceBasis }): JSX.Element {
   const t = useTranslations(referencesCopy)
   const tp = useTranslations(projectsCopy)
-  const facts = basis.facts.filter((fact) => fact.applies)
+  const labelOf = (key: FingerprintKey): string => tp(`lifecycle.debrief.fingerprint.labels.${key}`)
+  const applying = basis.facts.filter((fact) => fact.applies)
+  const missing = applying.filter((fact) => fact.editable && fact.value === null).map((fact) => labelOf(fact.key))
   return (
     <section aria-labelledby="references-basis" className="grid max-w-prose gap-2">
       <SectionLabel as="h2" id="references-basis">
         {t('basis.title')}
       </SectionLabel>
       <ul className="flex flex-wrap gap-1.5">
-        {facts.map((fact) => {
-          const label = tp(`lifecycle.debrief.fingerprint.labels.${fact.key satisfies FingerprintKey}`)
-          return (
-            <li key={fact.key} className="inline-flex items-center gap-1">
-              <Chip variant={fact.value === null ? 'muted' : 'secondary'} size="sm">
-                {fact.value === null ? t('basis.open', { label }) : t('basis.fact', { label, value: fact.value })}
-              </Chip>
-              {fact.suggested && <UnconfirmedMark />}
-            </li>
-          )
-        })}
+        {applying.map(
+          (fact) =>
+            fact.value !== null && (
+              <li key={fact.key} className="inline-flex items-center gap-1">
+                <Chip variant="secondary" size="sm">
+                  {t('basis.fact', { label: labelOf(fact.key), value: fact.value })}
+                </Chip>
+                {fact.suggested && <UnconfirmedMark />}
+              </li>
+            )
+        )}
       </ul>
-      {basis.missing > 0 && (
+      {missing.length > 0 && (
         <p className="text-sm text-muted-foreground">
-          {t('basis.missing', { count: basis.missing })}
+          {t('basis.missing', { facts: missing.join(', ') })}
           {/* A closed project's briefing is read-only, and so is it for a reader without `project:edit`. */}
           {basis.editable && (
             <>
@@ -85,6 +71,7 @@ function ComparedBy({ projectId, basis }: { projectId: string; basis: ReferenceB
 
 function SimilarProjectCard({ projectId, project }: { projectId: string; project: SimilarProject }): JSX.Element {
   const t = useTranslations(referencesCopy)
+  const { locale } = useLocale()
   return (
     <RaisedCard interactive className="h-full">
       {/* The body takes the row's height: cards of one row differ a lot, and a short one would leave an empty tray. */}
@@ -94,25 +81,21 @@ function SimilarProjectCard({ projectId, project }: { projectId: string; project
         </h3>
         <dl className="grid gap-1.5">
           <ReferenceRow label={t('fields.period')}>{periodYears(project.period)}</ReferenceRow>
-          <ReferenceRow label={t('fields.bundesland')}>
-            {project.federal_state ? (
+          {project.federal_state && (
+            <ReferenceRow label={t('fields.bundesland')}>
               <ReferenceFactText fact={project.federal_state}>{project.federal_state.value}</ReferenceFactText>
-            ) : (
-              t('fields.notRecorded')
-            )}
-          </ReferenceRow>
-          <ReferenceRow label={t('fields.oibEdition')}>
-            {project.oibEdition ? (
-              <ReferenceFactText fact={project.oibEdition}>
-                {t('fields.oibEditionValue', { edition: project.oibEdition.value })}
+            </ReferenceRow>
+          )}
+          {project.filedOn && (
+            <ReferenceRow label={t('fields.filedOn')}>
+              <ReferenceFactText fact={project.filedOn}>
+                {formatCalendarDay(project.filedOn.value, locale)}
               </ReferenceFactText>
-            ) : (
-              t('fields.notRecorded')
-            )}
-          </ReferenceRow>
+            </ReferenceRow>
+          )}
         </dl>
-        <ReferenceSection title={t('fields.sharedTraits')}>
-          {project.sharedTraits.length > 0 ? (
+        {project.sharedTraits.length > 0 && (
+          <ReferenceSection title={t('fields.sharedTraits')}>
             <ul className="flex flex-wrap gap-1.5">
               {project.sharedTraits.map((trait) => (
                 <li key={trait.value} className="inline-flex items-center gap-1">
@@ -123,35 +106,29 @@ function SimilarProjectCard({ projectId, project }: { projectId: string; project
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">{t('fields.noSharedTraits')}</p>
-          )}
-        </ReferenceSection>
-        <ReferenceSection title={t('decisions.title')}>
-          {project.decisions.length > 0 ? (
+          </ReferenceSection>
+        )}
+        {project.decisions.length > 0 && (
+          <ReferenceSection title={t('decisions.title')}>
             <ul className="grid gap-3">
               {project.decisions.map((decision) => (
                 <ReferenceDecisionItem key={decision.id} decision={decision} />
               ))}
             </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">{t('decisions.empty')}</p>
-          )}
-        </ReferenceSection>
-        <ReferenceSection title={t('permits.title')}>
-          {project.permits.length > 0 ? (
+          </ReferenceSection>
+        )}
+        {project.permits.length > 0 && (
+          <ReferenceSection title={t('permits.title')}>
             <ul className="grid gap-3">
               {project.permits.map((permit) => (
                 <ReferencePermitItem key={permit.id} permit={permit} />
               ))}
             </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">{t('permits.empty')}</p>
-          )}
-        </ReferenceSection>
+          </ReferenceSection>
+        )}
       </RaisedCardBody>
       <RaisedCardFooter className="justify-between">
-        <span>{t('summary', project.counts)}</span>
+        <span>{project.counts.decisions + project.counts.permits > 0 && t('summary', project.counts)}</span>
         {/* Above the stretched project link, so it is its own target. */}
         <Link
           href={askHref(projectId, t('ask.question', { name: project.name }))}

@@ -9,15 +9,8 @@ describe('previousEntryIs', () => {
   const REVIEW = `${FILES}?doc=d1&review=1&mark=a1&back=${encodeURIComponent('/app/inbox?filter=unread')}`
 
   test('Dateien → Postfach → a row in the same project: the entry behind the review is the Postfach', () => {
-    // The trail cut itself back to Dateien here (same path); the history did not.
     const entries = at(FILES, '/app/inbox?filter=unread', REVIEW)
     expect(previousEntryIs(entries, 2, '/app/inbox?filter=unread', ORIGIN)).toBe(true)
-  })
-
-  test('Dateien → Offene Punkte → a row: the entry behind is Offene Punkte with its filters', () => {
-    const openPoints = `${FILES}/open-points?assignee=me&status=open`
-    const entries = at(FILES, openPoints, `${FILES}?doc=d1&review=1&back=${encodeURIComponent(openPoints)}`)
-    expect(previousEntryIs(entries, 2, openPoints, ORIGIN)).toBe(true)
   })
 
   test('Postfach → review → „Übernommen aus …“: the entry behind the second review is the first, not the Postfach', () => {

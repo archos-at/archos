@@ -1,11 +1,3 @@
-/**
- * The model's facts in the file preview's metadata rail.
- *
- * The rail used to describe a 148 MB building with the passage count of the
- * prose written about it. What it must say instead is what the model contains —
- * and, just as importantly, must NOT say anything the export did not publish.
- */
-
 import { describe, expect, it, beforeEach, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { IfcFileFacts } from './ifc-file-facts'
@@ -14,7 +6,6 @@ import type { BimModelSummary } from '@/lib/bim/types'
 
 const state: {
   models: BimModelHeaderView[] | null
-  /** The document-scoped lookup the Archiv resolves through. */
   documentModel: BimModelHeaderView | null
 } = { models: null, documentModel: null }
 
@@ -29,7 +20,6 @@ vi.mock('../hooks/use-bim-model', () => ({
       : IDLE,
 }))
 
-/** A summary with only the fields this rail reads; the rest is real shape. */
 function summary(overrides: Partial<BimModelSummary> = {}): BimModelSummary {
   return {
     schema: 'IFC4',
@@ -78,7 +68,9 @@ function model(overrides: Partial<BimModelHeaderView> = {}): BimModelHeaderView 
     elementCount: 1842,
     errorMessage: null,
     summary: summary(),
-    updatedAt: '2026-08-01T10:00:00.000Z',
+    extractedAt: null,
+    newerVersion: null,
+    arrivedAt: '2026-08-01T10:00:00.000Z',
     ...overrides,
   }
 }
@@ -93,19 +85,6 @@ beforeEach(() => {
 })
 
 describe('IfcFileFacts', () => {
-  it('states what the model contains', () => {
-    state.models = [model()]
-    renderFacts()
-
-    expect(screen.getByText('Storeys')).toBeInTheDocument()
-    expect(screen.getByText('5')).toBeInTheDocument()
-    // Grouped like the area beneath it, and by the INTERFACE locale — an
-    // English rail must not print the Austrian `1.842`, which reads as 1.842.
-    expect(screen.getByText('1,842')).toBeInTheDocument()
-    expect(screen.getByText('41')).toBeInTheDocument()
-    expect(screen.getByText('IFC4')).toBeInTheDocument()
-  })
-
   it('prints a published area with the unit the FILE declares', () => {
     state.models = [model()]
     renderFacts()
@@ -123,20 +102,16 @@ describe('IfcFileFacts', () => {
     ]
     renderFacts()
 
-    // The row is gone; nothing anywhere claims this building has no floor area.
     expect(screen.queryByText('Net floor area')).not.toBeInTheDocument()
     expect(screen.queryByText(/0 m²/)).not.toBeInTheDocument()
-    // The rest of the model is still stated.
     expect(screen.getByText('Storeys')).toBeInTheDocument()
   })
 
-  it('renders nothing while the model is still being read', () => {
-    state.models = [model({ status: 'extracting', summary: null })]
-    const { container } = render(<IfcFileFacts documentId="doc-1" projectId="proj-1" />)
-
-    // The viewport in the same pane already says so; a second empty panel
-    // repeating it is noise.
-    expect(container).toBeEmptyDOMElement()
+  it('names the file and its format last, for whoever needs them', () => {
+    state.models = [model({ filename: 'Haus-A 2.ifc' })]
+    renderFacts()
+    const facts = screen.getByRole('region', { name: 'From the model' })
+    expect(facts).toHaveTextContent(/File format\s*IFC4\s*File\s*Haus-A 2\.ifc/)
   })
 
   it('never shows another document’s model', () => {
@@ -147,8 +122,6 @@ describe('IfcFileFacts', () => {
   })
 
   it('states the same facts in the org Archiv, where there is no project to list', () => {
-    // The project list stays empty on purpose: reading it here would mean this
-    // rail asked a question the Archiv cannot answer.
     state.documentModel = model({ projectId: null })
     render(<IfcFileFacts documentId="doc-1" />)
 

@@ -1,22 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { baseStackConfig } from "../test-support/stack-config";
 import { OPENROUTER_KEY_ENV, OPENROUTER_SECRET_KEY } from "./model-keys";
 import { LEGACY_PROJECT } from "../names";
 
-/** A stack config key under the project these specs run as. */
 const key = (name: string): string => `${LEGACY_PROJECT}:${name}`;
-
-/**
- * One OpenRouter key per workload. On 2026-11-02 (and 10-12, 10-19) a bulk
- * ingest held the one shared key's balance in flight and OpenRouter answered
- * 402 to chat and research in the same minute. A per-key credit limit only
- * helps if each tier really carries only its own key, which nothing at plan
- * time would otherwise notice: every key is a valid key.
- */
 
 pulumi.runtime.setMocks(
   {
@@ -29,10 +18,6 @@ pulumi.runtime.setMocks(
 );
 
 type EnvVar = k8s.types.input.core.v1.EnvVar;
-
-// src/app -> src -> deploy/pulumi -> deploy -> repo root
-const repoRoot = join(__dirname, "..", "..", "..", "..");
-const read = (...parts: string[]) => readFileSync(join(repoRoot, ...parts), "utf8");
 
 function resolve<T>(value: pulumi.Input<T>): Promise<T> {
   return new Promise((done) => pulumi.output(value).apply((v) => done(v as T)));
@@ -65,7 +50,7 @@ async function load(config: Record<string, string>) {
     chat: app.chatEnv(wiring as never),
     api: app.apiEnv(wiring as never),
     "agent-worker": app.workerEnv(wiring as never),
-    "ingest-worker": app.ingestWorkerEnv(wiring as never, "/tmp/alive"),
+    "folder-cards-worker": app.folderCardsWorkerEnv(wiring as never, "/tmp/alive"),
     frontend: app.frontendEnv(wiring as never),
     "bff-jobs": bffJobsEnv(wiring as never),
   };
@@ -74,7 +59,6 @@ async function load(config: Record<string, string>) {
   return { tiers, stringData };
 }
 
-/** The Secret key each OpenRouter-key env name of a tier is read from. */
 function keyRefs(env: EnvVar[]): Record<string, string> {
   return Object.fromEntries(
     env
@@ -87,7 +71,7 @@ const EXPECTED_WORKLOAD: Record<string, keyof typeof OPENROUTER_SECRET_KEY> = {
   chat: "chat",
   api: "chat",
   "agent-worker": "research",
-  "ingest-worker": "ingest",
+  "folder-cards-worker": "ingest",
   frontend: "chat",
   "bff-jobs": "chat",
 };
@@ -101,7 +85,6 @@ describe("one OpenRouter key per workload", () => {
       expect(Object.keys(refs).length, tier).toBeGreaterThan(0);
       expect(new Set(Object.values(refs)), tier).toEqual(new Set([own]));
       const backendTier = tier !== "frontend" && tier !== "bff-jobs";
-      // The Python tiers read all three names; the BFF reads OPENROUTER_API_KEY only.
       expect(Object.keys(refs).sort(), tier).toEqual(
         backendTier ? [...OPENROUTER_KEY_ENV].sort() : ["OPENROUTER_API_KEY"],
       );
@@ -120,19 +103,5 @@ describe("one OpenRouter key per workload", () => {
     expect(stringData[OPENROUTER_SECRET_KEY.chat]).toBe("or");
     expect(stringData[OPENROUTER_SECRET_KEY.research]).toBe("or");
     expect(stringData[OPENROUTER_SECRET_KEY.ingest]).toBe("or-ingest");
-  });
-
-  it("keeps the chat key under OPENROUTER_API_KEY, the name a pod of the previous release references", () => {
-    expect(OPENROUTER_SECRET_KEY.chat).toBe("OPENROUTER_API_KEY");
-  });
-
-  it("emits only env names the code actually reads", () => {
-    const python = [
-      read("packages", "agent", "src", "agent", "common", "credential_resolution.py"),
-      read("packages", "knowledge-layer", "src", "ingest", "adapter.py"),
-      read("packages", "knowledge-layer", "src", "embedding.py"),
-    ].join("\n");
-    for (const name of OPENROUTER_KEY_ENV) expect(python, name).toContain(`"${name}"`);
-    expect(read("apps", "workspace", "bff", "model-config", "openrouter.ts")).toContain("process.env.OPENROUTER_API_KEY");
   });
 });

@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-11
+fixes:
+  - >
+    Dragging on a plan opened as its own page draws a frame again, and after zooming in and back to fit, „Fragen · Anmerkung“ stands right under the frame.
+    Beside a document on a tablet the chat's send button stays in reach, and a letter pressed on the plan brings its letter in the answer into view above the composer.

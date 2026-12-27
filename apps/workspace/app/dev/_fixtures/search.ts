@@ -1,10 +1,3 @@
-/**
- * A search answer as `POST /api/search` gives it, for the `/dev/search`
- * preview and the organism's specs: Lena's Tuesday from
- * `docs/design/document-search.md`, two Wiener projects, the passage on S. 7,
- * the annotation on EP-03, yesterday's conversation about OIB-RL 2.
- */
-
 import type { DocumentHit, SearchResponse } from '@/lib/search/search-wire'
 import type { SavedSearchView } from '@/lib/search/saved-search-client'
 
@@ -25,6 +18,7 @@ function doc(partial: Partial<DocumentHit> & Pick<DocumentHit, 'id' | 'name'>): 
     folderPath: 'Einreichung',
     status: 'success',
     contentType: 'application/pdf',
+    isPage: false,
     uploadedAt: '2026-10-20T08:12:00.000Z',
     uploadedBy: 'user_lena',
     documentType: 'submission_drawing',
@@ -152,6 +146,39 @@ export const SEARCH_FIXTURE_RESPONSE: SearchResponse = {
       totalIsLowerBound: false,
       nextCursor: null,
     },
+    decision: {
+      hits: [
+        {
+          kind: 'decision',
+          id: 'd1000000-0000-4000-8000-000000000001',
+          projectId: PROJECT_LAKE_TOWN,
+          projectName: 'Wohnhaus Seestadt Baufeld J7',
+          number: 12,
+          statement: 'Stiege 2 bekommt einen eigenen Ausgang in den Hof',
+          standing: 'confirmed',
+          folder: 'Brandschutz',
+          appliesTo: null,
+          day: '2026-10-20',
+          excerpt: null,
+        },
+        {
+          kind: 'decision',
+          id: 'd1000000-0000-4000-8000-000000000002',
+          projectId: PROJECT_LAKE_TOWN,
+          projectName: 'Wohnhaus Seestadt Baufeld J7',
+          number: 15,
+          statement: 'Fluchtweg im Erdgeschoß führt durch das Foyer',
+          standing: 'unconfirmed',
+          folder: 'Brandschutz',
+          appliesTo: 'Haus B',
+          day: '2026-10-24',
+          excerpt: null,
+        },
+      ],
+      total: 2,
+      totalIsLowerBound: false,
+      nextCursor: null,
+    },
     folder: {
       hits: [
         {
@@ -173,6 +200,7 @@ export const SEARCH_FIXTURE_RESPONSE: SearchResponse = {
       hits: [
         {
           kind: 'conversation',
+          excerpt: null,
           id: 'c0000000-0000-4000-8000-000000000001',
           title: 'Fluchtweglängen nach OIB-RL 2 für GK 4',
           projectId: PROJECT_LAKE_TOWN,
@@ -226,7 +254,8 @@ export const SEARCH_FIXTURE_RESPONSE: SearchResponse = {
     ],
   },
   setAside: {},
-  unread: 3,
+  withoutDetails: 3,
+  stillReading: 0,
   building: ['office_shelf'],
   contentPartial: false,
 }
@@ -257,11 +286,6 @@ export const SEARCH_FIXTURE_SAVED: SavedSearchView[] = [
 const drawing = (n: number, partial: Partial<DocumentHit> & Pick<DocumentHit, 'name'>): DocumentHit =>
   doc({ id: `d0000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`, matchedOn: ['reading'], ...partial })
 
-/**
- * The rest of the Seestadt Einreichung, for the register at 09:10: a
- * Planliste has more than three rows. Only the register preview reads these;
- * the list's answer stays Lena's 08:55 search.
- */
 export const SEARCH_FIXTURE_REGISTER_DOCUMENTS: DocumentHit[] = [
   drawing(1, { name: 'EP-01_Lageplan', title: 'Lageplan', planNumber: 'EP-01', planIndex: 'A', planDate: '2026-09-12', scale: '1:500' }),
   drawing(2, { name: 'EP-02_Grundriss_KG', title: 'Grundriss Kellergeschoss', planNumber: 'EP-02', planIndex: 'B', planDate: '2026-10-01', scale: '1:100' }),

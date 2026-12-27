@@ -1,0 +1,5 @@
+# area: bim
+# date: 2026-12-16
+features:
+  - |
+    A component picked from the search or zoomed to now keeps the room around it in view, beside any open panel. In 3D the camera looks down on it, so walls in front no longer hide it.

@@ -1,0 +1,12 @@
+---
+# area: agents
+# date: 2026-12-22
+features:
+  - >
+    A connected AI client does work of many steps, such as measuring every room
+    of a floor plan, in one go instead of one call after another, and gets the
+    measured rooms with their areas as data it can compare and add up.
+other:
+  - >
+    The skill for making files is now called making-files. Settings, copies and
+    tasks that used the old name, execute, move along.

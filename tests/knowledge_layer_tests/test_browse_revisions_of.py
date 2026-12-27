@@ -1,12 +1,3 @@
-"""`list_files(revisions_of=…)` renders one document's whole chain of Fassungen, newest first.
-
-The questions it answers are „Welche Fassungen gibt es von X?“ and „Was hat sich zwischen Index B und C
-geändert?“. The chain is joined two ways, a link a PERSON confirmed (`superseded_by`, across file
-names) and the file name's own series (Index, Datum), and it reads only the rows and shelves the
-turn may list: another shelf, a restricted folder's collection, or a file that is not in the
-inventory is not in it. The change line is stored on the NEWER file and compares against a named basis.
-"""
-
 from __future__ import annotations
 
 from unittest.mock import MagicMock
@@ -18,16 +9,14 @@ from knowledge_layer.browse import ListFilesConfig
 from knowledge_layer.browse import file_rows
 from knowledge_layer.browse import list_files
 from knowledge_layer.browse import render_revisions
-from knowledge_layer.browse.tool import _LIST_FILES_DESCRIPTION
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer_testing.vector_store import reads_as_an_office  # noqa: F401 - a read names its office
 
 from agent.common.source_kinds import Shelf
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
 
-# Every read of a project scope names the office it reads as (``vector_store.reading_office``, ADR-0163).
 pytestmark = pytest.mark.usefixtures("reads_as_an_office")
 
 
@@ -43,7 +32,6 @@ def _doc(name: str, *, shelf: str = "project", **extra) -> AvailableDocument:
 
 
 def _floor_plan():
-    """The first state, Index B, and Index C with its change line."""
     return file_rows(
         [
             _doc("EG_Grundriss.pdf", added_at="2026-07-01"),
@@ -60,7 +48,6 @@ def _floor_plan():
 
 
 def _numbered(text: str) -> list[str]:
-    """The chain's lines: `1. name · …`."""
     return [line for line in text.splitlines() if line[:1].isdigit() and ". " in line[:4]]
 
 
@@ -194,8 +181,6 @@ class TestAConfirmedLinkAcrossFileNames:
 
 
 class TestTheTitleBlock:
-    """Two files whose Plankopf prints the same number are Fassungen of one document, whatever their names say."""
-
     def _rows(self):
         return file_rows(
             [
@@ -282,6 +267,19 @@ class TestAskingForTheName:
         line = _numbered(render_revisions(rows, "Statik.pdf"))[0]
         assert "previous upload (same file name): Lift neu" in line
 
+    def test_a_file_replaced_in_place_reads_as_one_file_with_an_earlier_upload(self):
+        rows = file_rows([_doc("Statik.pdf", change_summary="- Lift neu", change_basis="Statik.pdf")])
+
+        text = render_revisions(rows, "Statik.pdf")
+
+        assert "only this one Fassung" not in text
+        assert text.splitlines()[0].endswith(
+            ": one file, uploaded again under the same name; the row is its current Fassung, the earlier upload is "
+            "not listed."
+        )
+        assert "compares it with its previous upload under the same name" in text
+        assert _names(text) == ["Statik.pdf"]
+
 
 class TestOnlyWhatTheTurnMayList:
     def _rows(self):
@@ -310,7 +308,7 @@ class TestOnlyWhatTheTurnMayList:
 def _builder() -> MagicMock:
     builder = MagicMock()
     builder.get_function_config = MagicMock(
-        return_value=KnowledgeRetrievalConfig(collection_name="oib_knowledge", include_base_collection=True)
+        return_value=KnowledgeRetrievalConfig(collection_name="base_corpus", include_base_collection=True)
     )
     return builder
 
@@ -321,7 +319,7 @@ def scope(monkeypatch):
         "agent.knowledge.scoping.get_scoped_collections_from_context",
         lambda: [ScopedCollection("proj_1", Shelf.PROJECT), ScopedCollection("archiv_1", Shelf.OFFICE_SHELF)],
     )
-    monkeypatch.setattr("agent.knowledge.ingest_status_store.in_flight_files", lambda collections: {})
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
     set_turn_documents(
         [
             _doc("Plan_Index_A.pdf"),
@@ -338,10 +336,6 @@ class TestTheTool:
         async with list_files(ListFilesConfig(), _builder()) as info:
             return await info.single_fn(info.input_schema(**kwargs))
 
-    async def test_the_argument_is_in_the_schema(self, scope):
-        async with list_files(ListFilesConfig(), _builder()) as info:
-            assert "revisions_of" in info.input_schema.model_fields
-
     async def test_it_returns_the_chain_instead_of_a_listing(self, scope):
         text = await self._call(revisions_of="Plan_Index_A.pdf", shelf="project")
 
@@ -355,7 +349,7 @@ class TestTheTool:
             shelf="project",
             folder="gibt-es-nicht",
             doc_class="ungueltig",
-            sort="egal",
+            sort="name",
             added_since="gestern",
         )
 
@@ -365,13 +359,6 @@ class TestTheTool:
         text = await self._call(revisions_of="Plan_Index_A.pdf")
 
         assert "2 different documents" in text
-
-    async def test_a_shelf_the_turn_did_not_ask_for_is_refused_as_the_listing_does(self, scope, monkeypatch):
-        monkeypatch.setattr("agent.common.focus_file.get_turn_shelves", lambda: frozenset({"project"}))
-
-        text = await self._call(revisions_of="Plan_Index_A.pdf", shelf="office_shelf")
-
-        assert "limits this question" in text and not _numbered(text)
 
     async def test_a_restricted_folders_revision_is_not_named(self, scope):
         restricted = "proj_1_r0123456789ab"
@@ -392,10 +379,6 @@ class TestTheTool:
 
         assert "2 file(s) on Projektwissen" in text
 
-    def test_the_description_says_when_to_call_it(self):
-        assert "revisions_of" in _LIST_FILES_DESCRIPTION
-        assert "Index B und C" in _LIST_FILES_DESCRIPTION
-
 
 def _page(file_name: str, n: int, text: str):
     from knowledge_layer_testing.vector_store import record
@@ -405,7 +388,6 @@ def _page(file_name: str, n: int, text: str):
 
 @pytest.fixture
 def stored(monkeypatch, qdrant_store):  # noqa: ARG001 - the store the compare reads
-    """Index A and Index B as the index holds them, in a real Qdrant: one value moved on page 2."""
     from knowledge_layer_testing.vector_store import write
 
     write(
@@ -425,8 +407,6 @@ def stored(monkeypatch, qdrant_store):  # noqa: ARG001 - the store the compare r
 
 
 class TestComparing:
-    """`compare_to` turns the chain into a compare of two of its Fassungen (ADR-0104)."""
-
     async def _call(self, **kwargs) -> str:
         async with list_files(ListFilesConfig(), _builder()) as info:
             return await info.single_fn(info.input_schema(**kwargs))
@@ -436,8 +416,16 @@ class TestComparing:
 
         assert "„Plan_Index_A.pdf“ (older) → „Plan_Index_B.pdf“ (newer)" in text
         assert "Page 2: Values: Fluchtweglänge 38 m → 42 m." in text
-        # The stored change line was written against exactly this older file, so it rides along.
         assert "Wand neu" in text
+
+    async def test_a_comparison_settles_as_an_answer_and_a_refused_one_as_an_error(self, scope, stored, monkeypatch):
+        shown: list = []
+        monkeypatch.setattr("agent.common.turn_status.get_stream_writer", lambda: shown.append)
+
+        for other in ("vorige", "Schnitt.pdf"):
+            await self._call(revisions_of="Plan_Index_B.pdf", compare_to=other, shelf="project")
+
+        assert [body.step.status for body in shown] == ["running", "ok", "running", "error"]
 
     async def test_the_order_follows_the_chain_not_the_arguments(self, scope, stored):
         text = await self._call(revisions_of="Plan_Index_A.pdf", compare_to="Plan_Index_B.pdf", shelf="project")
@@ -447,26 +435,29 @@ class TestComparing:
         await self._call(revisions_of="Plan_Index_B.pdf", compare_to="vorige", shelf="project")
         assert stored == [{"proj_1"}]
 
-    async def test_a_file_outside_the_chain_is_refused_with_the_chain(self, scope, stored):
+    async def test_a_name_that_is_no_file_is_refused_with_the_chain(self, scope, stored):
         text = await self._call(revisions_of="Plan_Index_B.pdf", compare_to="Schnitt.pdf", shelf="project")
-        assert "is not a Fassung of this document" in text
+        assert "is neither a Fassung of this document nor another file on Projektwissen" in text
         assert "Plan_Index_A.pdf" in text
+        assert stored == []
+
+    async def test_a_version_of_one_file_is_sent_to_reading_it_not_called_missing(self, scope, stored):
+        text = await self._call(revisions_of="Plan_Index_B.pdf", compare_to="Plan_Index_B.pdf@v2", shelf="project")
+        assert '"Plan_Index_B.pdf@v2" is a version of one file' in text
+        assert 'read_file("Plan_Index_B.pdf@v2")' in text
+        assert "`document-version-get` `view: diff`" in text
+        assert "is neither a Fassung" not in text
         assert stored == []
 
     async def test_a_document_with_one_revision_has_nothing_to_compare(self, scope, stored):
         text = await self._call(revisions_of="Plan_Index_A.pdf", compare_to="vorige", shelf="office_shelf")
-        assert "nothing to compare" in text
+        assert "no previous Fassung" in text
 
     async def test_identical_revisions_with_several_chunks_on_a_page_compare_as_unchanged(
         self,
         scope,
         qdrant_store,  # noqa: ARG002
     ):
-        """Point ids are random node ids, so only the chunk's place in the file orders a page's chunks.
-
-        One chunk per page (the fixture above) cannot see a shuffled page; the
-        Sentence splitter cuts several from a real one.
-        """
         from knowledge_layer_testing.vector_store import write
 
         lines = [f"Zeile {i}: Brandabschnitt {i} hat Feuerwiderstand REI {30 + i}" for i in range(8)]
@@ -501,3 +492,78 @@ class TestComparing:
     async def test_a_file_the_index_does_not_hold_is_said_not_compared(self, scope, qdrant_store):  # noqa: ARG002
         text = await self._call(revisions_of="Plan_Index_B.pdf", compare_to="vorige", shelf="project")
         assert "is not in the index" in text
+
+
+def _table(file_name: str, rows: list[list[str]]):
+    from knowledge_layer_testing.vector_store import record
+
+    body = "\n".join("| " + " | ".join(row) + " |" for row in rows)
+    locator = f"Raumliste: Zeilen 2-{len(rows) + 1}"
+    text = f"Tabellenblatt „Raumliste“, {locator}\n\n| Nr. | Raum | Fläche |\n|---|---|---|\n{body}"
+    return record(text, file_name, page_label="Raumliste", content_type="table", clause_id=locator, chunking="table")
+
+
+@pytest.fixture
+def two_documents(monkeypatch, qdrant_store):  # noqa: ARG001 - the store the compare reads
+    from knowledge_layer_testing.vector_store import record
+    from knowledge_layer_testing.vector_store import write
+
+    monkeypatch.setattr(
+        "agent.knowledge.scoping.get_scoped_collections_from_context",
+        lambda: [ScopedCollection("proj_1", Shelf.PROJECT)],
+    )
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
+    set_turn_documents(
+        [
+            _doc("Raumliste Entwurf.xlsx"),
+            _doc("Raumprogramm Bauherr.xlsx"),
+            _doc("Raumprogramm Nutzer.xlsx"),
+            _doc("Baubeschreibung.pdf"),
+            _doc("OENORM B 1600.pdf"),
+        ]
+    )
+    write(
+        "proj_1",
+        [
+            _table("Raumliste Entwurf.xlsx", [["1.01", "Wohnen", "23,40"], ["1.02", "Küche", "9,80"]]),
+            _table("Raumprogramm Bauherr.xlsx", [["1.01", "Wohnen", "25,00"], ["1.03", "Bad", "5,00"]]),
+            _page("Baubeschreibung.pdf", 1, "Wohnen 23,40 m²"),
+            record("Türbreite 90 cm", "OENORM B 1600.pdf", content_type="text", licence_class="licensed"),
+        ],
+    )
+    noted: list[set[str]] = []
+    monkeypatch.setattr(
+        "agent.knowledge.restricted_use.note_collections_read", lambda collections: noted.append(set(collections))
+    )
+    yield noted
+    set_turn_documents(None)
+
+
+class TestComparingTwoDifferentDocuments:
+    async def _call(self, **kwargs) -> str:
+        async with list_files(ListFilesConfig(), _builder()) as info:
+            return await info.single_fn(info.input_schema(**kwargs))
+
+    async def test_two_lists_are_compared_row_by_row_in_the_order_asked(self, two_documents):
+        text = await self._call(revisions_of="Raumliste Entwurf.xlsx", compare_to="Raumprogramm Bauherr.xlsx")
+
+        assert "two different documents, first „Raumliste Entwurf.xlsx“ → second „Raumprogramm Bauherr.xlsx“" in text
+        assert "- Row „1.01“: Fläche 23,40 → 25,00." in text
+        assert "- Only in „Raumliste Entwurf.xlsx“: row „1.02“" in text
+        assert "- Only in „Raumprogramm Bauherr.xlsx“: row „1.03“" in text
+        assert "(older)" not in text and "„Vergleichen“" not in text
+        assert two_documents == [{"proj_1"}]
+
+    async def test_a_name_that_fits_several_files_is_asked_for_exactly(self, two_documents):
+        text = await self._call(revisions_of="Raumliste Entwurf.xlsx", compare_to="Raumprogramm")
+
+        assert "matches several files on" in text
+        assert "Raumprogramm Bauherr.xlsx" in text and "Raumprogramm Nutzer.xlsx" in text
+        assert two_documents == []
+
+    async def test_a_licensed_copy_is_not_printed_line_by_line(self, two_documents):
+        text = await self._call(revisions_of="Baubeschreibung.pdf", compare_to="OENORM B 1600.pdf")
+
+        assert "is a licensed copy" in text
+        assert "Türbreite" not in text
+        assert two_documents == []

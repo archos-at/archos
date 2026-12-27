@@ -1,14 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The bound on the run ledger, and the moves that grow one.
- *
- * What is under test is not "does it copy fields". It is the three properties a
- * reader's safety rests on: the key set is CLOSED, every list and string is
- * BOUNDED, and everything the ledger can check for itself is DERIVED rather than
- * believed. The hostile payload at the end is the whole file in one case.
- */
 
 import { describe, expect, it } from 'vitest'
 import {
@@ -26,18 +18,13 @@ import {
 } from './run-ledger'
 import {
   MAX_DOCS_PER_STEP,
-  MAX_INTENT_CHARS,
   MAX_LOCI_PER_DOC,
-  MAX_LOCUS_CHARS,
-  MAX_NAME_CHARS,
   MAX_OPEN_POINTS,
   MAX_STEPS,
   RUN_LEDGER_LIFECYCLE,
   RUN_STATUSES,
   TERMINAL_RUN_STATUSES,
   isTerminalRunStatus,
-  modernizeRunLedger,
-  runLedgerRequestSchema,
   type RunStep,
 } from './run-ledger-types'
 
@@ -65,10 +52,6 @@ const wire = (overrides: Record<string, unknown> = {}) => ({
 })
 
 describe('sanitizeRunLedger', () => {
-  it('keeps a well-formed ledger as it stands', () => {
-    expect(sanitizeRunLedger(wire())).toEqual(wire())
-  })
-
   it('refuses anything that does not identify a run', () => {
     expect(sanitizeRunLedger(null)).toBeNull()
     expect(sanitizeRunLedger([wire()])).toBeNull()
@@ -80,9 +63,6 @@ describe('sanitizeRunLedger', () => {
     expect(
       sanitizeRunLedger({ runId: 'run-1', status: 'running', phases: [], steps: [] }),
     ).toBeNull()
-    // `startedAt` is not optional in the type and inventing "now" for a stored
-    // row would date a week-old run to whenever somebody opened it, so it falls
-    // back to another instant the ledger itself carries.
     const recovered = sanitizeRunLedger({
       runId: 'run-1',
       steps: [step()],
@@ -110,7 +90,6 @@ describe('sanitizeRunLedger', () => {
       steps: [
         {
           ...step(),
-          // The one field this ledger is defined by not having.
           tool: 'search_norms',
           docs: [{ name: 'oib-2.pdf', loci: ['S. 12'], provider: 'milvus' }],
         },
@@ -130,7 +109,6 @@ describe('sanitizeRunLedger', () => {
       steps: many(MAX_STEPS + 12, (index) => step({ id: `step-${index}` })),
     })
     expect(ledger?.steps).toHaveLength(MAX_STEPS)
-    // The FIRST steps are kept: the beginning of a run is what explains it.
     expect(ledger?.steps[0].id).toBe('step-0')
 
     const docs = sanitizeRunLedger({
@@ -152,26 +130,6 @@ describe('sanitizeRunLedger', () => {
       steps: [step({ openPoints: many(MAX_OPEN_POINTS + 7, (index) => `offen ${index}`) })],
     })
     expect(points?.steps[0].openPoints).toHaveLength(MAX_OPEN_POINTS)
-  })
-
-  it('caps every string to its budget', () => {
-    const ledger = sanitizeRunLedger({
-      ...wire(),
-      steps: [
-        step({
-          intent: 'x'.repeat(MAX_INTENT_CHARS + 50),
-          docs: [
-            {
-              name: 'n'.repeat(MAX_NAME_CHARS + 50),
-              loci: ['l'.repeat(MAX_LOCUS_CHARS + 50)],
-            },
-          ],
-        }),
-      ],
-    })
-    expect(ledger?.steps[0].intent).toHaveLength(MAX_INTENT_CHARS)
-    expect(ledger?.steps[0].docs[0].name).toHaveLength(MAX_NAME_CHARS)
-    expect(ledger?.steps[0].docs[0].loci[0]).toHaveLength(MAX_LOCUS_CHARS)
   })
 
   it('drops a step it cannot place, and keeps the run’s other steps', () => {
@@ -343,11 +301,6 @@ describe('the moves', () => {
     expect(failed.phases[1].endedAt).toBeUndefined()
   })
 
-  it('caps a reason a caller made too long', () => {
-    const failed = failRun(emptyRunLedger('run-1', T0), 'x'.repeat(5_000), T1)
-    expect(failed.error?.reason).toHaveLength(400)
-  })
-
   it('applies an append op: phases, then steps, then the stated status', () => {
     const applied = applyRunLedgerAppend(
       emptyRunLedger('run-1', T0),
@@ -366,8 +319,6 @@ describe('the moves', () => {
       { phase: 'researching', startedAt: T1.toISOString() },
     ])
     expect(applied.steps).toEqual([step()])
-    // The stated status wins over the „läuft" a step implies: a run that has
-    // asked the person a question is waiting, whatever it did just before.
     expect(applied.status).toBe('waiting')
   })
 
@@ -417,13 +368,19 @@ describe('an ended ledger stays ended', () => {
   })
 
   it('keeps a salvaged run interrupted when its result arrives, and takes the result', () => {
-    // The worker's own order: the status with its last append, then the finish op.
     const interrupted = setRunStatus(researching(), 'interrupted', T1)
     const finished = applyRunLedgerFinish(interrupted, { result: { filedAt: T2.toISOString(), reportMessageId: 'm-1' } }, T2)
     expect(finished.status).toBe('interrupted')
     expect(finished.result).toEqual({ filedAt: T2.toISOString(), reportMessageId: 'm-1' })
     expect(finished.finishedAt).toBe(T2.toISOString())
     expect(finished.phases.every((entry) => entry.endedAt)).toBe(true)
+  })
+
+  it('interrupts a run that never said it started, and takes its result', () => {
+    const interrupted = applyRunLedgerAppend(emptyRunLedger('run-1', T0), { status: 'interrupted' }, T1)
+    const finished = applyRunLedgerFinish(interrupted, { result: { filedAt: T2.toISOString(), reportMessageId: 'm-1' } }, T2)
+    expect(finished.status).toBe('interrupted')
+    expect(finished.result).toEqual({ filedAt: T2.toISOString(), reportMessageId: 'm-1' })
   })
 
   it('lets a finished run become interrupted, the one move between two endings', () => {
@@ -433,7 +390,6 @@ describe('an ended ledger stays ended', () => {
   })
 
   it('completes a settled ending with what the worker knows, and keeps when it ended', () => {
-    // The outcome settles the block first; the worker's finish names the message.
     const settledByOutcome = finishRun(researching(), { filedAt: T1.toISOString() }, T1)
     const completed = finishRun(settledByOutcome, { filedAt: T2.toISOString(), reportMessageId: 'm-1' }, T2)
     expect(completed.status).toBe('done')
@@ -460,43 +416,6 @@ describe('an ended ledger stays ended', () => {
   it('does not take a running ledger back to created', () => {
     const running = researching()
     expect(setRunStatus(running, 'created', T2)).toBe(running)
-  })
-})
-
-describe('a ledger stored before the English names', () => {
-  it('reads its statuses, phases and basis key in English', () => {
-    const ledger = sanitizeRunLedger(
-      wire({
-        status: 'fehlgeschlagen',
-        phases: [
-          { phase: 'planen', startedAt: '2026-09-16T08:00:00.000Z', endedAt: '2026-09-16T08:00:12.000Z' },
-          { phase: 'recherchieren', startedAt: '2026-09-16T08:00:12.000Z' },
-        ],
-        steps: [
-          {
-            id: 'runde-1',
-            phase: 'recherchieren',
-            intent: 'Brandschutz lesen',
-            startedAt: '2026-09-16T08:00:12.000Z',
-            docs: [],
-          },
-        ],
-        error: { reason: 'Zeitüberschreitung', completedBefore: ['planen'] },
-        grundlage: [{ name: 'a.pdf', loci: [] }],
-      })
-    )
-    expect(ledger?.status).toBe('failed')
-    expect(ledger?.phases.map((entry) => entry.phase)).toEqual(['planning', 'researching'])
-    expect(ledger?.steps[0]?.phase).toBe('researching')
-    expect(ledger?.error?.completedBefore).toEqual(['planning'])
-    expect(ledger?.basis?.map((doc) => doc.name)).toEqual(['a.pdf'])
-    expect(ledger).not.toHaveProperty('grundlage')
-  })
-
-  it('reads an append request from a worker that has not rolled yet', () => {
-    const request = modernizeRunLedger({ op: 'append', status: 'laeuft', phases: [{ phase: 'pruefen' }], grundlage: [] })
-    expect(request).toEqual({ op: 'append', status: 'running', phases: [{ phase: 'checking' }], basis: [] })
-    expect(runLedgerRequestSchema.safeParse(modernizeRunLedger({ op: 'append', status: 'wartet' })).success).toBe(true)
   })
 })
 

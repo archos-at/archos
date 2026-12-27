@@ -1,11 +1,3 @@
-"""``apps/agent-host/entrypoint.py`` starts the four roles of the image and refuses every other name (ADR-0082).
-
-``PROCESS_ROLE`` has no default and ``web`` is not a value: a container that does
-not say which job it does stops at once, with the names it may take, instead of
-serving a route set nobody sized it for. Run as a subprocess because ``main()``
-replaces the process (``execvp``) for the roles that start one.
-"""
-
 from __future__ import annotations
 
 import ast
@@ -35,7 +27,7 @@ def test_a_missing_or_unknown_role_exits_non_zero_and_names_the_roles(env):
 
     assert result.returncode != 0
     assert "PROCESS_ROLE" in result.stderr
-    for role in ("chat", "api", "worker", "ingest-worker"):
+    for role in ("chat", "api", "worker", "folder-cards-worker"):
         assert role in result.stderr
 
 
@@ -47,7 +39,7 @@ def test_the_roles_the_entrypoint_accepts_are_the_four_of_the_image():
         if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "ROLES" for t in node.targets)
     )
 
-    assert roles == ("chat", "api", "worker", "ingest-worker")
+    assert roles == ("chat", "api", "worker", "folder-cards-worker")
 
 
 def _entrypoint_module():
@@ -98,7 +90,6 @@ def test_a_colliding_bare_name_takes_a_name_of_its_own(legacy, current):
 
 
 def test_the_ui_image_adopts_the_same_names():
-    """``legacy-env-names.cjs`` is the same table for the UI image's Node processes."""
     module = _entrypoint_module()
     script = (
         "const m = require(process.argv[1]);"

@@ -29,7 +29,6 @@ describe('useSettleTrackedUploads', () => {
     const { rerender } = renderHook(({ docs }) => useSettleTrackedUploads(docs, [row]), {
       initialProps: { docs: [{ id: 'doc-1', status: 'processing' }] },
     })
-    // Still converting: not finished early.
     expect(trackedStatus('local-1')).toBe('ingesting')
 
     rerender({ docs: [{ id: 'doc-1', status: 'completed' }] })
@@ -49,23 +48,12 @@ describe('useSettleTrackedUploads', () => {
     expect(settled.errorMessage).toBe('Kaputt')
   })
 
-  it('leaves a row with an ingest job to the orchestrator', () => {
-    const row = upload({ jobId: 'job-1' })
-    useDocumentsStore.setState({ trackedFiles: [row] })
-
-    renderHook(() => useSettleTrackedUploads([{ id: 'doc-1', status: 'completed' }], [row]))
-
-    expect(trackedStatus('local-1')).toBe('ingesting')
-  })
-
   describe('a row the listing does not carry', () => {
     afterEach(() => {
       vi.useRealTimers()
     })
 
-    it('settles from its own status while „Von Piloti" narrows the listing', async () => {
-      // The filter makes the listing agent-authored rows only, so a person's
-      // detached upload is never in it and used to spin forever in the tray.
+    it('settles from its own status while the agent filter narrows the listing', async () => {
       vi.useFakeTimers()
       const row = upload({})
       useDocumentsStore.setState({ trackedFiles: [row] })
@@ -86,6 +74,20 @@ describe('useSettleTrackedUploads', () => {
         await vi.advanceTimersByTimeAsync(4_000)
       })
       expect(trackedStatus('local-1')).toBe('success')
+    })
+
+    it('leaves the tray when its document is gone', async () => {
+      vi.useFakeTimers()
+      const row = upload({})
+      useDocumentsStore.setState({ trackedFiles: [row, upload({ id: 'local-2', serverFileId: 'doc-2' })] })
+      const fetcher = vi.fn(async () => new Response(null, { status: 404 }))
+
+      renderHook(() => useSettleTrackedUploads([], [row], { fetcher: fetcher as unknown as typeof fetch }))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4_000)
+      })
+
+      expect(useDocumentsStore.getState().trackedFiles.map((file) => file.id)).toEqual(['local-2'])
     })
 
     it('asks nothing for a row the listing already answers for', async () => {

@@ -1,8 +1,3 @@
-/**
- * Assignments repository — who is on the hook for a shareable resource (ADR-0047).
- * No authorization here; the service owns that.
- */
-
 import 'server-only'
 import { and, eq, inArray } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
@@ -104,30 +99,6 @@ export async function deleteAssignmentsForResource(
           eq(resourceAssignments.organizationId, organizationId),
           eq(resourceAssignments.resourceType, resourceType),
           eq(resourceAssignments.resourceId, resourceId),
-        ),
-      )
-      .returning({ id: resourceAssignments.id }),
-  )
-  return rows.length
-}
-
-export async function deleteAssignmentsForSubjectInResources(
-  organizationId: string,
-  resourceType: ShareableResourceType,
-  resourceIds: readonly string[],
-  subjectUserId: string,
-): Promise<number> {
-  if (resourceIds.length === 0) return 0
-  const db = getDb()
-  const rows = await withTenant({ organizationId }, () =>
-    db
-      .delete(resourceAssignments)
-      .where(
-        and(
-          eq(resourceAssignments.organizationId, organizationId),
-          eq(resourceAssignments.resourceType, resourceType),
-          eq(resourceAssignments.subjectUserId, subjectUserId),
-          inArray(resourceAssignments.resourceId, [...resourceIds]),
         ),
       )
       .returning({ id: resourceAssignments.id }),

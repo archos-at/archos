@@ -1,0 +1,39 @@
+---
+# area: agents
+# date: 2026-12-22
+features:
+  - >
+    Your own assistant, connected to ARCHOS, now shows two versions of a plan
+    under a slider, with every change numbered and drawn before and after. The
+    open points of a project stand as pins on their plan, and you settle them
+    there.
+  - >
+    Press a number in an answer and your assistant opens the cited passage,
+    marked on its page. When it answers from your documents itself, it can check
+    each quote and show which ones do not stand in the document.
+  - >
+    Your assistant now draws the building model in 3D, with the elements you
+    asked about in colour, storey by storey. Press a door or a room to read its
+    values.
+  - >
+    Ask your assistant about a parcel in a DXF and it draws the site plan, with
+    the distance of each building to the boundary. Change the setback in the
+    plan and the area that is left is measured again.
+  - >
+    Ask your assistant to measure a PDF drawing and it shows the drawing, with
+    the width or the rooms outlined on it. A room whose printed area differs
+    stands out in red, and one press keeps every room on the drawing.
+  - >
+    Your assistant now takes files from your computer, dropped straight onto a
+    project folder.
+  - >
+    Ask your assistant for the open proposals and you get them all as cards,
+    each with its own buttons.
+fixes:
+  - >
+    Comparing two versions of a plan now lays the older sheet exactly over the
+    newer one when the drawing was moved on the page. Before, the shift between
+    the sheets showed up as if every wall had changed.
+  - >
+    Counting a symbol by its name on a drawing, such as all doors, no longer adds
+    one place too many that covered the whole area counted.

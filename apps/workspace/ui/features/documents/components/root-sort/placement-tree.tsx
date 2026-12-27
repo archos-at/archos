@@ -1,21 +1,9 @@
 'use client'
 
-/**
- * The proposal as a folder tree: what Piloti would file where, with a switch
- * per file and per folder, and a „Verschieben nach …“ per file that picks
- * another folder or the root.
- *
- * Drawn from the model (`../../lib/placement-tree`); it decides nothing. A
- * folder is open when the reader opened it, and an unsure-only review opens the
- * folders that hold something unsure by default. Built from the same atoms the
- * Ablage tree uses (Checkbox, Badge, Button), not a lookalike of its own.
- */
-
 import type { CSSProperties, JSX } from 'react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
-  ChevronDown,
   ChevronRight,
   Folder,
   FolderPlus,
@@ -25,6 +13,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { SectionLabel } from '@/components/ui/section-label'
 import {
   DropdownMenu,
@@ -33,6 +22,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { RootSortFolder } from '@/lib/filing/root-sort-types'
@@ -47,9 +37,7 @@ import {
 
 export interface PlacementTreeViewProps {
   tree: PlacementTree
-  /** Every folder of the shelf: where a file may be sent. */
   folders: readonly RootSortFolder[]
-  /** Only the unsure placements are on screen: folders holding one open by default. */
   onlyUnsure: boolean
   onToggleFile: (documentId: string, kept: boolean) => void
   onToggleFolder: (node: FolderNode, kept: boolean) => void
@@ -58,7 +46,6 @@ export interface PlacementTreeViewProps {
 
 const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' })
 
-/** Room for the chevron (pulled 28px left) plus 8px to the card's edge, then 20px a level. */
 const indent = (depth: number): CSSProperties => ({
   paddingInlineStart: `${36 + (depth - 1) * 20}px`,
 })
@@ -74,7 +61,6 @@ export function PlacementTreeView({
   onRetarget,
 }: PlacementTreeViewProps): JSX.Element {
   const t = useTranslations(filesCopy)
-  // Open state the reader set, by folder path; absent means the default.
   const [opened, setOpened] = useState<ReadonlyMap<string, boolean>>(() => new Map())
   const isOpen = (node: FolderNode): boolean =>
     opened.get(node.path) ?? (onlyUnsure && node.unsureBelow > 0)
@@ -85,8 +71,11 @@ export function PlacementTreeView({
     [folders]
   )
 
+  const frame = useRef<HTMLDivElement>(null)
+  useSwapFade(frame, onlyUnsure)
+
   return (
-    <div className="border-border overflow-hidden rounded-surface border">
+    <div ref={frame} className="border-border overflow-hidden rounded-surface border">
       <ul
         aria-label={t('rootSort.review.treeLabel')}
         className="max-h-[min(60dvh,32rem)] overflow-y-auto"
@@ -154,83 +143,88 @@ function FolderItem({
   const hasChildren = node.children.length > 0 || node.files.length > 0
   const count = node.placedBelow
   return (
-    <li data-path={node.path}>
-      <div
-        className={cn(ROW, node.switchedOff && 'text-muted-foreground')}
-        style={indent(node.depth)}
-      >
-        {hasChildren ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="text-muted-foreground -ml-7 size-7 shrink-0"
-            aria-expanded={open}
-            aria-label={
-              open
-                ? t('rootSort.tree.collapse', { name: node.name })
-                : t('rootSort.tree.expand', { name: node.name })
-            }
-            onClick={() => onFlip(node)}
-          >
-            {open ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
-          </Button>
-        ) : null}
-        <Checkbox
-          checked={kept}
-          onCheckedChange={() => onToggleFolder(node, kept !== true)}
-          aria-label={t('rootSort.tree.keepFolder', { name: node.name })}
-        />
-        {node.isNew ? (
-          <FolderPlus className="text-muted-foreground size-4 shrink-0" aria-hidden />
-        ) : (
-          <Folder className="text-muted-foreground size-4 shrink-0" aria-hidden />
-        )}
-        <span className="min-w-0 truncate">{node.name}</span>
-        {node.isNew && (
-          <Badge variant="info">
-            {t(node.switchedOff ? 'rootSort.tree.switchedOffBadge' : 'rootSort.tree.newBadge')}
-          </Badge>
-        )}
-        {node.switchedOff && node.heldBack > 0 && (
-          <span className="text-muted-foreground min-w-0 truncate text-xs">
-            {t('rootSort.tree.heldBack', { count: node.heldBack })}
-          </span>
-        )}
-        {count > 0 && (
-          <span className="text-muted-foreground ml-auto shrink-0 pl-2 text-xs tabular-nums">
-            {t('rootSort.tree.fileCount', { count })}
-          </span>
-        )}
-      </div>
-      {open && (
-        <ul>
-          {node.children.map((child) => (
-            <FolderItem
-              key={child.path}
-              node={child}
-              open={isOpen(child)}
-              onFlip={onFlip}
-              isOpen={isOpen}
-              onToggleFile={onToggleFile}
-              onToggleFolder={onToggleFolder}
-              onRetarget={onRetarget}
-              targets={targets}
-            />
-          ))}
-          {node.files.map((file) => (
-            <FileRow
-              key={file.id}
-              file={file}
-              depth={node.depth + 1}
-              onToggleFile={onToggleFile}
-              onRetarget={onRetarget}
-              targets={targets}
-            />
-          ))}
-        </ul>
-      )}
-    </li>
+    <Collapsible asChild open={open}>
+      <li data-path={node.path}>
+        <div
+          className={cn(ROW, node.switchedOff && 'text-muted-foreground')}
+          style={indent(node.depth)}
+        >
+          {hasChildren ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="text-muted-foreground -ml-7 size-7 shrink-0"
+              aria-expanded={open}
+              aria-label={
+                open
+                  ? t('rootSort.tree.collapse', { name: node.name })
+                  : t('rootSort.tree.expand', { name: node.name })
+              }
+              onClick={() => onFlip(node)}
+            >
+              <ChevronRight
+                aria-hidden
+                className={cn('transition-transform duration-quick ease-out motion-reduce:transition-none', open && 'rotate-90')}
+              />
+            </Button>
+          ) : null}
+          <Checkbox
+            checked={kept}
+            onCheckedChange={() => onToggleFolder(node, kept !== true)}
+            aria-label={t('rootSort.tree.keepFolder', { name: node.name })}
+          />
+          {node.isNew ? (
+            <FolderPlus className="text-muted-foreground size-4 shrink-0" aria-hidden />
+          ) : (
+            <Folder className="text-muted-foreground size-4 shrink-0" aria-hidden />
+          )}
+          <span className="min-w-0 truncate">{node.name}</span>
+          {node.isNew && (
+            <Badge variant="info">
+              {t(node.switchedOff ? 'rootSort.tree.switchedOffBadge' : 'rootSort.tree.newBadge')}
+            </Badge>
+          )}
+          {node.switchedOff && node.heldBack > 0 && (
+            <span className="text-muted-foreground min-w-0 truncate text-xs">
+              {t('rootSort.tree.heldBack', { count: node.heldBack })}
+            </span>
+          )}
+          {count > 0 && (
+            <span className="text-muted-foreground ml-auto shrink-0 pl-2 text-xs tabular-nums">
+              {t('rootSort.tree.fileCount', { count })}
+            </span>
+          )}
+        </div>
+        <CollapsibleContent>
+          <ul>
+            {node.children.map((child) => (
+              <FolderItem
+                key={child.path}
+                node={child}
+                open={isOpen(child)}
+                onFlip={onFlip}
+                isOpen={isOpen}
+                onToggleFile={onToggleFile}
+                onToggleFolder={onToggleFolder}
+                onRetarget={onRetarget}
+                targets={targets}
+              />
+            ))}
+            {node.files.map((file) => (
+              <FileRow
+                key={file.id}
+                file={file}
+                depth={node.depth + 1}
+                onToggleFile={onToggleFile}
+                onRetarget={onRetarget}
+                targets={targets}
+              />
+            ))}
+          </ul>
+        </CollapsibleContent>
+      </li>
+    </Collapsible>
   )
 }
 

@@ -1,0 +1,5 @@
+# area: bim
+# date: 2026-12-16
+features:
+  - |
+    A click on a room stamp in the Grundriss selects that room and opens its properties. Until now a click on a room's floor only ever reached the slab beneath.

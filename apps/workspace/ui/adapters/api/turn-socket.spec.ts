@@ -1,11 +1,6 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 /**
  * @vitest-environment node
- */
-/**
- * The v2 socket client (`chat-wire-v2.md` §e.2): it asks for v2 and opens
- * only on the server's hello, re-attaches every running turn on reopen, drops a
- * socket that went silent mid-turn, and stops for good on 4426 or a frame it
- * cannot read.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { frameOf } from '@/test-utils/wire-v2-fixtures'
@@ -16,7 +11,7 @@ import {
   type TurnSocketOptions,
   type TurnSocketStatus,
 } from './turn-socket'
-import type { WireEvent } from './wire-v2'
+import type { ClientMessage, WireEvent } from './wire-v2'
 import type { PageLifecycle, PageLifecycleListener } from './page-lifecycle'
 
 class FakeSocket {
@@ -46,7 +41,6 @@ class FakeSocket {
     this.onopen?.()
   }
 
-  /** Opened, and the server said hello: what `ChatSocket.serve` does. */
   greet(): void {
     this.open()
     this.receive(HELLO)
@@ -88,7 +82,6 @@ const setup = (turns: OpenTurn[] = [], extra: Partial<TurnSocketOptions> = {}) =
   return { socket, events, statuses, refreshAuth }
 }
 
-/** Let the connect's awaits (auth refresh, URL) settle. */
 const settle = () => vi.advanceTimersByTimeAsync(0)
 
 beforeEach(() => {
@@ -124,8 +117,7 @@ describe('turn socket', () => {
     await socket.connect()
     latest().greet()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    // A terminal with a code this bundle does not know: dropping it would leave the turn waiting forever.
-    latest().receive(frameOf(4, { type: 'RUN_ERROR', code: 'budget_exhausted', message: 'x' }, 't1'))
+    latest().receive(frameOf(4, { type: 'RUN_ERROR', code: 'workflow_error', message: 5 }, 't1'))
     expect(events).toEqual([])
     expect(latest().closed).toBe(true)
     expect(statuses.at(-1)).toBe('outdated')
@@ -315,8 +307,6 @@ describe('the hello', () => {
   })
 })
 
-// A Stop says how much of the answer was on screen, but the server reads client
-// messages strictly: a pod one release older would refuse the whole cancel.
 describe('optional fields, by what the hello accepts', () => {
   const stop = { type: 'cancel_turn', conversation_id: 'conv_1', turn_id: 't1', shown: { seq: 9, chars: 120 } } as const
   const { shown: _shown, ...bareStop } = stop
@@ -350,26 +340,29 @@ describe('optional fields, by what the hello accepts', () => {
     expect(latest().sent).toEqual([bareStop])
   })
 
-  describe('the PostHog session id on a question', () => {
-    const question = {
-      type: 'user_message',
-      conversation_id: 'conv_1',
-      message_id: 'm1',
-      text: 'Welche Höhe gilt?',
-      posthog_session_id: '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70',
-    } as const
-    const { posthog_session_id: _session, ...bareQuestion } = question
+  describe.each<[string, Record<string, unknown>, string[]]>([
+    ['the PostHog session id', { posthog_session_id: '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70' }, ['posthog_session_id']],
+    ['an element of a model', { focus_element: { global_id: '2O2Fr$t4X7Zf8NOew3FLOH', name: 'Tür T03', ifc_class: 'IfcDoor', storey: 'EG' } }, ['focus_element']],
+    ['a passage of a text', { focus_passage: { text: '§ 3 Abs. 2' } }, ['focus_passage']],
+    ['the wake fields a job sends', { trigger: { kind: 'thread_mention', event_id: 'r-1', annotation_id: 'a-1' }, if_idle: true }, ['trigger', 'if_idle']],
+    ['the frontend tools a page declares (ADR-0144)', { client_tools: ['show_in_viewer'] }, ['client_tools']],
+    ['the plan beside the chat, with its file name', { beside_document_id: 'doc-og', beside_file_name: 'Grundriss_OG.pdf' }, ['beside_document_id']],
+    ['where the asker reads the answer', { answer_read_in: 'cad_window' }, ['answer_read_in']],
+    ['the computer whose CAD program it was typed in', { asked_on_computer: '0b8f2a8e-5a1c-4c62-9f0e-3d7d0e6b1a11' }, ['asked_on_computer']],
+  ])('an optional part of a question: %s', (_what, fields, accepted) => {
+    const bareQuestion = { type: 'user_message', conversation_id: 'conv_1', message_id: 'm1', text: 'Was heißt das?' } as const
+    const question = { ...bareQuestion, ...fields } as ClientMessage
 
     it('goes to a server whose hello names it', async () => {
       const { socket } = setup()
       await socket.connect()
       latest().open()
-      latest().receive({ ...HELLO, value: { build: 'new', accepts: ['user_message.posthog_session_id'] } })
+      latest().receive({ ...HELLO, value: { build: 'new', accepts: accepted.map((field) => `user_message.${field}`) } })
       socket.send(question)
       expect(latest().sent).toEqual([question])
     })
 
-    it('is left out for a server whose hello does not, and the question still goes', async () => {
+    it('is left out for an older server, and the question still goes', async () => {
       const { socket } = setup()
       await socket.connect()
       latest().greet()
@@ -378,37 +371,46 @@ describe('optional fields, by what the hello accepts', () => {
     })
   })
 
-  describe('a box on the review canvas, and the ask to answer in its thread', () => {
+  describe('a place on the document, and the ask to answer in its thread', () => {
+    const corners = [
+      [0.5, 0.5],
+      [0.6, 0.5],
+      [0.6, 0.75],
+      [0.5, 0.75],
+    ]
     const question = {
       type: 'user_message',
       conversation_id: 'conv_1',
       message_id: 'm2',
       text: 'Passt die Türbreite hier?',
-      focus_region: { page: 2, x: 0.5, y: 0.5, w: 0.1, h: 0.1, annotation_id: 'a-1' },
+      focus_region: { page: 2, points: corners, annotation_id: 'a-1' },
       reply_in_thread: true,
-    } as const
+    } satisfies ClientMessage
     const { focus_region: _region, reply_in_thread: _reply, ...bareQuestion } = question
+    const asBox = { page: 2, x: 0.5, y: 0.5, w: expect.closeTo(0.1, 9), h: 0.25, annotation_id: 'a-1' }
 
-    it('goes to a server whose hello names both', async () => {
+    it('goes to a server whose hello names all three', async () => {
       const { socket } = setup()
       await socket.connect()
       latest().open()
       latest().receive({
         ...HELLO,
-        value: { build: 'new', accepts: ['user_message.focus_region', 'user_message.reply_in_thread'] },
+        value: {
+          build: 'new',
+          accepts: ['user_message.focus_region', 'user_message.focus_region.points', 'user_message.reply_in_thread'],
+        },
       })
       socket.send(question)
       expect(latest().sent).toEqual([question])
     })
 
-    it('loses only the field a server does not name', async () => {
+    it('goes as its bounding box to a server that reads a region but not its points', async () => {
       const { socket } = setup()
       await socket.connect()
       latest().open()
       latest().receive({ ...HELLO, value: { build: 'new', accepts: ['user_message.focus_region'] } })
       socket.send(question)
-      const { reply_in_thread: _dropped, ...withRegion } = question
-      expect(latest().sent).toEqual([withRegion])
+      expect(latest().sent).toEqual([{ ...bareQuestion, focus_region: asBox }])
     })
 
     it('is left out for an older server, and the question still goes', async () => {
@@ -441,62 +443,55 @@ describe('optional fields, by what the hello accepts', () => {
       expect(socket.send(note)).toBe(false)
       expect(latest().sent).toEqual([])
     })
-  })
 
-  describe('the wake fields a job sends (trigger, if_idle)', () => {
-    const woken = {
-      type: 'user_message',
-      conversation_id: 'conv_1',
-      message_id: 'w1',
-      text: '@Piloti?',
-      trigger: { kind: 'thread_mention', event_id: 'r-1', annotation_id: 'a-1' },
-      if_idle: true,
-    } as const
-    const { trigger: _trigger, if_idle: _idle, ...bareQuestion } = woken
-
-    it('go to a server whose hello names them', async () => {
+    it('carries its place as a bounding box to a server that does not read points', async () => {
       const { socket } = setup()
       await socket.connect()
       latest().open()
-      latest().receive({ ...HELLO, value: { build: 'new', accepts: ['user_message.trigger', 'user_message.if_idle'] } })
-      socket.send(woken)
-      expect(latest().sent).toEqual([woken])
-    })
-
-    it('are left out for an older server', async () => {
-      const { socket } = setup()
-      await socket.connect()
-      latest().greet()
-      socket.send(woken)
-      expect(latest().sent).toEqual([bareQuestion])
+      latest().receive({ ...HELLO, value: { build: 'new', accepts: ['steer'] } })
+      const placed = {
+        ...note,
+        focus_region: {
+          page: 1,
+          points: [
+            [0.25, 0.5],
+            [0.75, 0.5],
+            [0.5, 0.75],
+          ],
+        },
+      }
+      expect(socket.send(placed)).toBe(true)
+      expect(latest().sent).toEqual([{ ...note, focus_region: { page: 1, x: 0.25, y: 0.5, w: 0.5, h: 0.25 } }])
     })
   })
 
-  describe('the frontend tools a page declares (client_tools, ADR-0144)', () => {
+  describe('the part of an answer a question is about (answer_excerpt)', () => {
     const question = {
       type: 'user_message' as const,
       conversation_id: 'conv_1',
       message_id: 'q1',
-      text: 'Wo steht das?',
-      client_tools: ['show_in_viewer'],
+      text: 'Woher kommt das?',
+      answer_excerpt: 'höchstens 40 m\nje Geschoß',
     }
-    const { client_tools: _tools, ...bareQuestion } = question
 
-    it('go to a server whose hello names them', async () => {
+    it('goes to a server whose hello names it', async () => {
       const { socket } = setup()
       await socket.connect()
       latest().open()
-      latest().receive({ ...HELLO, value: { build: 'new', accepts: ['user_message.client_tools'] } })
+      latest().receive({ ...HELLO, value: { build: 'new', accepts: ['user_message.answer_excerpt'] } })
       socket.send(question)
       expect(latest().sent).toEqual([question])
     })
 
-    it('are left out for an older server, which answers with no viewer actions', async () => {
+    it('is quoted above the question for an older server, so the question keeps what it refers to', async () => {
       const { socket } = setup()
       await socket.connect()
       latest().greet()
       socket.send(question)
-      expect(latest().sent).toEqual([bareQuestion])
+      const { answer_excerpt: _excerpt, ...bareQuestion } = question
+      expect(latest().sent).toEqual([
+        { ...bareQuestion, text: '> höchstens 40 m\n> je Geschoß\n\nWoher kommt das?' },
+      ])
     })
   })
 
@@ -533,10 +528,6 @@ describe('silence', () => {
   })
 })
 
-/**
- * A page the test can lock, unlock, take offline and restore from the
- * back/forward cache, as `browserPageLifecycle` reports a real one.
- */
 const fakePage = () => {
   let listener: PageLifecycleListener | null = null
   const page = {
@@ -570,7 +561,6 @@ const fakePage = () => {
     restore() {
       listener?.resume('pageshow')
     },
-    /** A suspend the page raises while it is still visible and online. */
     nudge() {
       listener?.suspend?.()
     },
@@ -589,7 +579,6 @@ describe('a page away: locked, in the background, offline', () => {
     latest().greet()
 
     page.hide()
-    // iOS kills the socket of a page it froze.
     latest().drop()
     expect(statuses.at(-1)).toBe('suspended')
     await vi.advanceTimersByTimeAsync(TEN_MINUTES)
@@ -619,7 +608,6 @@ describe('a page away: locked, in the background, offline', () => {
     await vi.advanceTimersByTimeAsync(TEN_MINUTES)
     expect(FakeSocket.instances).toHaveLength(1)
 
-    // Back: from the first rung, not from where it was, and the one rung is still there.
     page.show()
     await settle()
     expect(FakeSocket.instances).toHaveLength(2)
@@ -667,7 +655,6 @@ describe('a page away: locked, in the background, offline', () => {
     latest().greet()
     const before = latest()
 
-    // A glance at another app: the socket is kept.
     page.hide()
     await vi.advanceTimersByTimeAsync(5_000)
     page.show()
@@ -675,7 +662,6 @@ describe('a page away: locked, in the background, offline', () => {
     expect(before.closed).toBe(false)
     expect(FakeSocket.instances).toHaveLength(1)
 
-    // Locked past a beat, its close never delivered: it may be dead, so it is reopened.
     page.hide()
     await vi.advanceTimersByTimeAsync(25_000)
     page.show()
@@ -692,7 +678,6 @@ describe('a page away: locked, in the background, offline', () => {
     latest().greet()
     const frozen = latest()
 
-    // Frozen: the clock moves, no timer runs; on the return the due ones fire at once.
     vi.setSystemTime(Date.now() + TEN_MINUTES)
     await vi.advanceTimersByTimeAsync(60_000)
 
@@ -726,13 +711,11 @@ describe('a page away: locked, in the background, offline', () => {
     latest().greet()
     page.hide()
     socket.close()
-    // Visible again while nothing listened: no resume was ever heard.
     page.visible = true
 
     await socket.connect()
     latest().open()
     await vi.advanceTimersByTimeAsync(HELLO_TIMEOUT_MS)
-    // A server that never says hello on a page that was here all along is another dialect.
     expect(statuses.at(-1)).toBe('incompatible')
   })
 
@@ -762,7 +745,6 @@ describe('a page away: locked, in the background, offline', () => {
     page.nudge()
     page.nudge()
     await vi.advanceTimersByTimeAsync(100)
-    // The one rung was still there: the attempt it bought is made.
     expect(FakeSocket.instances).toHaveLength(2)
     expect(statuses).not.toContain('failed')
   })

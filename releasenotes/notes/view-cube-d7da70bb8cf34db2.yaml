@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-15
+features:
+  - |
+    In 3D the IFC viewer shows a small cube at the top right that turns with the model and shows where you look from.
+    A click on Oben, N, S, O or W turns the view to that side.

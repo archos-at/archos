@@ -1,5 +1,3 @@
-"""What a card is built from, and the hash that says whether it must be built again."""
-
 from __future__ import annotations
 
 import pytest
@@ -42,11 +40,6 @@ class TestInputs:
         (child,) = _inputs(cards=cards).folders
 
         assert (child.abstract, child.abstract_hash, child.documents) == ("Bescheide der Behörde.", "h1", ())
-
-    def test_the_persons_description_is_an_input(self):
-        cards = {"Gutachten": {"folder_description": "  Alle   Gutachten  "}}
-
-        assert _inputs(cards=cards).description == "Alle Gutachten"
 
     def test_tiny_and_empty(self):
         assert _inputs(path="Pläne").tiny
@@ -95,7 +88,6 @@ class TestInputHash:
 
 
 def test_a_folder_without_a_card_still_reads_its_description():
-    """The first build of a folder reads what a person wrote about it, before any card exists."""
     from agent.knowledge.folder_cards.inputs import folder_inputs
 
     inputs = folder_inputs("proj_a", "Gutachten", [], {}, {"Gutachten": "Alle   externen Gutachten"})

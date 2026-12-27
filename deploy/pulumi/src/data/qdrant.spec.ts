@@ -5,15 +5,6 @@ import * as pulumi from "@pulumi/pulumi";
 import { baseStackConfig } from "../test-support/stack-config";
 import { snapshotScript } from "./qdrant";
 
-/**
- * The small-stack shape of `data/qdrant.ts`: one peer, no worker groups.
- * `index-qdrant.spec.ts` holds the three-peer cluster on a data group.
- *
- * One peer runs without cluster mode, so it must get no p2p URI, no internal
- * auth (there is no p2p to authenticate) and no disruption budget, and its
- * anti-affinity must stay a preference so it schedules on any node.
- */
-
 type Env = { name: string; value?: string };
 type Pod = {
   affinity: { podAntiAffinity: Record<string, unknown> };
@@ -46,7 +37,6 @@ describe("qdrant, one peer", () => {
     const { installQdrant } = await import("./qdrant");
     pulumi.runtime.setAllConfig({ ...baseStackConfig(), "grid-oib:qdrantReplicas": "1" });
     const qdrant = installQdrant(loadConfig(), new k8s.Provider("test", {}), "grid", "http://seaweedfs:8333");
-    // Registration is asynchronous: wait for the resources themselves.
     await Promise.all([qdrant.statefulSet.id, qdrant.service.id, qdrant.snapshotCronJob.id].map(resolve));
     const sts = RESOURCES.find((r) => r.type === "kubernetes:apps/v1:StatefulSet" && r.name === "qdrant");
     pod = (await resolve(sts!.inputs as { spec: { template: { spec: Pod } } })).spec.template.spec;
@@ -80,16 +70,12 @@ describe("qdrant, one peer", () => {
 });
 
 describe("the snapshot script's collection listing", () => {
-  // Runs the script's own `names` function in a POSIX shell under its own
-  // `set -eu -o pipefail`: a fresh cluster answers with no collections, and
-  // that must read as "nothing to snapshot", not as a failed listing.
   const namesDef = (): string => {
     const line = snapshotScript().split("\n").find((l) => l.startsWith("names()"));
     if (!line) throw new Error("snapshotScript defines no names()");
     return line;
   };
   const run = (answer: string): string =>
-    // bash, not sh: dash has no pipefail; the image's busybox ash does, as bash does.
     execFileSync("bash", ["-c", `set -eu -o pipefail\n${namesDef()}\nprintf '%s' '${answer}' | names\necho END`], {
       encoding: "utf8",
     });
@@ -99,8 +85,130 @@ describe("the snapshot script's collection listing", () => {
   });
 
   it("lists every collection name otherwise", () => {
-    expect(run('{"result":{"collections":[{"name":"piloti_office_v1"},{"name":"piloti_corpus_v1"}]}}')).toBe(
-      "piloti_office_v1\npiloti_corpus_v1\nEND\n",
+    expect(run('{"result":{"collections":[{"name":"office_v1"},{"name":"piloti_corpus_v1"}]}}')).toBe(
+      "office_v1\npiloti_corpus_v1\nEND\n",
     );
+  });
+});
+
+describe("the snapshot script on a retried run", () => {
+  const script = snapshotScript().split("\n");
+  const fn = (name: string): string => {
+    const start = script.findIndex((l) => l.startsWith(`${name}() {`));
+    if (start < 0) throw new Error(`snapshotScript defines no ${name}()`);
+    const end = script.findIndex((l, i) => i > start && l === "}");
+    return script.slice(start, end + 1).join("\n");
+  };
+  const line = (prefix: string): string => {
+    const found = script.find((l) => l.startsWith(prefix));
+    if (!found) throw new Error(`snapshotScript has no line starting ${prefix}`);
+    return found;
+  };
+  const stampOf = (msAgo: number): string => {
+    const d = new Date(Date.now() - msAgo);
+    const p = (n: number) => String(n).padStart(2, "0");
+    return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}-${p(d.getUTCHours())}-${p(d.getUTCMinutes())}-${p(d.getUTCSeconds())}`;
+  };
+  const hasRecent = (snapshotNames: string[]): boolean => {
+    const answer = JSON.stringify({ result: snapshotNames.map((name) => ({ name })) });
+    const program = [
+      "set -eu -o pipefail",
+      line("names()"),
+      line("FRESH_HOURS="),
+      line("fresh_cutoff="),
+      fn("stamp"),
+      fn("recent"),
+      fn("has_recent"),
+      `q() { printf '%s' '${answer}'; }`,
+      'if has_recent "http://peer" office_v1; then echo yes; else echo no; fi',
+    ].join("\n");
+    return execFileSync("bash", ["-c", program], { encoding: "utf8" }).trim() === "yes";
+  };
+  const HOUR = 3600 * 1000;
+
+  it("does not snapshot again when one from the last hours exists", () => {
+    expect(hasRecent([`office_v1-123-${stampOf(2 * HOUR)}.snapshot`])).toBe(true);
+  });
+
+  it("snapshots when the newest is a day old", () => {
+    expect(hasRecent([`office_v1-123-${stampOf(25 * HOUR)}.snapshot`])).toBe(false);
+  });
+
+  it("snapshots a collection that has none", () => {
+    expect(hasRecent([])).toBe(false);
+  });
+});
+
+describe("the snapshot script's sweep of the bucket", () => {
+  const script = snapshotScript().split("\n");
+  const fn = (name: string): string => {
+    const start = script.findIndex((l) => l.startsWith(`${name}() {`));
+    if (start < 0) throw new Error(`snapshotScript defines no ${name}()`);
+    const end = script.findIndex((l, i) => i > start && l === "}");
+    return script.slice(start, end + 1).join("\n");
+  };
+  const stampOf = (daysAgo: number): string => {
+    const d = new Date(Date.now() - daysAgo * 86_400_000);
+    const p = (n: number) => String(n).padStart(2, "0");
+    return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}-${p(d.getUTCHours())}-${p(d.getUTCMinutes())}-${p(d.getUTCSeconds())}`;
+  };
+  const listing = (keys: string[], truncated: boolean): string =>
+    `<ListBucketResult><IsTruncated>${truncated}</IsTruncated>${keys.map((k) => `<Contents><Key>${k}</Key></Contents>`).join("")}</ListBucketResult>`;
+  const linesPrintedBySweep = (pages: string[][], { serverIgnoresStartAfter = false } = {}): string[] => {
+    const answers = pages.map((keys, i) => listing(keys, serverIgnoresStartAfter || i < pages.length - 1));
+    const firstListing = "http://s3/qdrant-snapshots?list-type=2&prefix=qdrant/snapshots/";
+    const expectedListings = pages.map((_, i) => (i === 0 ? firstListing : `${firstListing}&start-after=${pages[i - 1].at(-1)}`));
+    const program = [
+      "set -eu -o pipefail",
+      "RETENTION_DAYS=2",
+      script.find((l) => l.startsWith("cutoff="))!,
+      "failed=0",
+      script.find((l) => l.startsWith("fail()"))!,
+      fn("stamp"),
+      fn("expired"),
+      fn("sweep"),
+      "S3_ENDPOINT=http://s3 S3_BUCKET=qdrant-snapshots SNAPSHOTS_PREFIX=qdrant/snapshots/",
+      // sweep() lists in a subshell: only a file counts the pages served across it.
+      'pages_served_file=$(mktemp); echo 0 > "$pages_served_file"',
+      `answers=(${answers.map((a) => `'${a}'`).join(" ")})`,
+      `expected_listings=(${expectedListings.map((u) => `'${u}'`).join(" ")})`,
+      's3() { if [ "$1" = -X ]; then return 0; fi; n=$(cat "$pages_served_file"); echo $((n + 1)) > "$pages_served_file";',
+      '  [ "$1" = "${expected_listings[$n]:-}" ] || { echo "listed $1, expected ${expected_listings[$n]:-no listing}" >&2; return 1; }',
+      '  printf "%s" "${answers[$n]}"; }',
+      "sweep",
+      'echo "failed=$failed"',
+    ].join("\n");
+    return execFileSync("bash", ["-c", program], { encoding: "utf8" }).trim().split("\n");
+  };
+
+  it("deletes an expired snapshot of a collection Qdrant no longer lists, and keeps a fresh one", () => {
+    const gone = `qdrant/snapshots/office_v0/office_v0-1-${stampOf(9)}.snapshot`;
+    const fresh = `qdrant/snapshots/office_v1/office_v1-1-${stampOf(0.1)}.snapshot`;
+    expect(linesPrintedBySweep([[gone, fresh]])).toEqual([`swept ${gone}`, "failed=0"]);
+  });
+
+  it("deletes a hand-taken shard snapshot and a checksum past the cutoff", () => {
+    const shard = `qdrant/snapshots/office_v1/shards/3/office_v1-shard-3-${stampOf(5)}.snapshot`;
+    const checksum = `qdrant/snapshots/office_v1/office_v1-1-${stampOf(5)}.snapshot.checksum`;
+    expect(linesPrintedBySweep([[shard, checksum]])).toEqual([`swept ${shard}`, `swept ${checksum}`, "failed=0"]);
+  });
+
+  it("leaves a key without a timestamp alone", () => {
+    expect(linesPrintedBySweep([["qdrant/snapshots/office_v1/notes.txt"]])).toEqual(["failed=0"]);
+  });
+
+  it("follows a truncated listing to its next page", () => {
+    const first = `qdrant/snapshots/a/a-1-${stampOf(3)}.snapshot`;
+    const second = `qdrant/snapshots/b/b-1-${stampOf(3)}.snapshot`;
+    expect(linesPrintedBySweep([[first], [second]])).toEqual([`swept ${first}`, `swept ${second}`, "failed=0"]);
+  });
+
+  it("stops with a failure when a listing does not move past its last key", () => {
+    const stuck = `qdrant/snapshots/a/a-1-${stampOf(0.1)}.snapshot`;
+    expect(linesPrintedBySweep([[stuck], [stuck]], { serverIgnoresStartAfter: true }).at(-1)).toBe("failed=1");
+  });
+
+  it("runs only when every snapshot of the run succeeded", () => {
+    expect(script).toContain('if [ "$failed" -eq 0 ]; then sweep; else echo "not sweeping: a snapshot failed"; fi');
   });
 });

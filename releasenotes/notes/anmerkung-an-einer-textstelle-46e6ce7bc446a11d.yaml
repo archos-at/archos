@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-15
+features:
+  - >
+    Select a passage in a Markdown, CSV or text file and choose „Anmerkung“: the Anmerkung sits on exactly those words, which stay shaded with its pin, and it finds them again in a new Fassung.

@@ -1,0 +1,63 @@
+{
+ "pair": "g03-level",
+ "project_id": "cd7aa06f-7f39-4e13-ae2e-f74dfd952c12",
+ "older_id": "589d7749-f692-4a2d-975c-0d1315304347",
+ "newer_id": "1eee2a00-c8db-4be1-af16-b83777475fec",
+ "linked_at": "2026-12-10T12:01:55Z",
+ "compare": {
+  "1": {
+   "seconds": null,
+   "response": {
+    "regions": [
+     {
+      "page": 1,
+      "x": 0.53333,
+      "y": 0.59259,
+      "w": 0.01905,
+      "h": 0.02694,
+      "label": "\"+2,80\" now \"+2,95\"",
+      "triage": {
+       "kind": "dimension",
+       "sure": 0.956,
+       "matters": 0.873
+      }
+     }
+    ],
+    "moves": [],
+    "method": "geometry",
+    "facts": {
+     "places": 1,
+     "anchors": 46
+    }
+   }
+  }
+ },
+ "notice_checked_at": "2026-12-10T12:12:15Z",
+ "annotations": [
+  {
+   "authorKind": "agent",
+   "kind": "change",
+   "status": "open",
+   "page": 1,
+   "x": 0.53333,
+   "y": 0.59259,
+   "w": 0.01905,
+   "h": 0.02694,
+   "title": "+2,95, war +2,80",
+   "change": {
+    "guard": "level"
+   },
+   "createdAt": "2026-12-10T12:04:20Z"
+  }
+ ],
+ "langfuse": [
+  {
+   "name": "decide.revision:triage",
+   "traceId": "a47e7662617ad5d7d155717eba5d2b1f",
+   "totalCost": 8.0472e-05,
+   "startTime": "2026-12-10T12:12"
+  }
+ ],
+ "langfuse_checked": true,
+ "langfuse_window": "2026-12-10T12:02:30Z/12:40:00Z: the four triage calls of these compares, no notice call"
+}

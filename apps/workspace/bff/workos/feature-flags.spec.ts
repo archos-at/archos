@@ -5,12 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const listOrganizationFeatureFlags = vi.fn()
 
-/**
- * The SDK returns an `AutoPaginatable`, not a plain list: `data` is the FIRST
- * page (10 flags by default) and `autoPagination()` follows the cursor. The
- * double mirrors both, so a reader that only maps `data` fails here instead of
- * in production, where it silently reports every flag past the tenth as off.
- */
 function paginated(...pages: { slug: string }[][]) {
   return {
     data: pages[0] ?? [],
@@ -26,18 +20,14 @@ import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import {
   _clearFeatureFlagCache,
   enabledPostAnswerStages,
-  isDeepResearchEnabledForOrg,
   isMemoryReflectionEnabled,
   isOrgFeatureEnabled,
   isTaskAutomationEnabledForOrg,
-  POST_ANSWER_STAGE_FLAGS,
 } from './feature-flags'
 
 const MEMORY_REFLECTION = FEATURE_FLAGS.memoryReflection
 
 beforeEach(async () => {
-  // Where people sign in — every deployed stack. The anonymous deployment is
-  // its own describe block below.
   vi.stubEnv('REQUIRE_AUTH', 'true')
   vi.stubEnv('WORKOS_API_KEY', 'sk_test')
   await _clearFeatureFlagCache('org-1')
@@ -56,9 +46,6 @@ describe('isOrgFeatureEnabled', () => {
   })
 
   it('reads past the first page, because the endpoint returns ten at a time', async () => {
-    // The defect: `data` alone is one page. Production serves an organization
-    // more than ten flags, and a reader that stops at the first page reports
-    // whatever sorts after it as OFF — silently, and per organization.
     listOrganizationFeatureFlags.mockResolvedValue(
       paginated(Array.from({ length: 10 }, (_, i) => ({ slug: `filler-${i}` })), [
         { slug: MEMORY_REFLECTION },
@@ -68,14 +55,6 @@ describe('isOrgFeatureEnabled', () => {
     await expect(isOrgFeatureEnabled(MEMORY_REFLECTION, 'org-1')).resolves.toBe(true)
   })
 
-  it('asks for no explicit limit, or the SDK short-circuits to one page', async () => {
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: MEMORY_REFLECTION }]))
-
-    await isOrgFeatureEnabled(MEMORY_REFLECTION, 'org-1')
-
-    expect(listOrganizationFeatureFlags).toHaveBeenCalledWith({ organizationId: 'org-1' })
-  })
-
   it('is false when the slug is not enabled for the org', async () => {
     listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: 'other' }]))
     await expect(isOrgFeatureEnabled(MEMORY_REFLECTION, 'org-1')).resolves.toBe(false)
@@ -83,7 +62,7 @@ describe('isOrgFeatureEnabled', () => {
 
   it('is false when there is no org, whatever kind the flag is', async () => {
     await expect(isOrgFeatureEnabled(MEMORY_REFLECTION, null)).resolves.toBe(false)
-    await expect(isOrgFeatureEnabled(FEATURE_FLAGS.deepResearch, undefined)).resolves.toBe(false)
+    await expect(isOrgFeatureEnabled(FEATURE_FLAGS.skills, undefined)).resolves.toBe(false)
     expect(listOrganizationFeatureFlags).not.toHaveBeenCalled()
   })
 
@@ -119,65 +98,14 @@ describe('a deployment that authenticates nobody (REQUIRE_AUTH not true)', () =>
     expect(listOrganizationFeatureFlags).not.toHaveBeenCalled()
   })
 
-  it('withholds every entitlement — deep research and tasks included', async () => {
-    await expect(isDeepResearchEnabledForOrg(undefined)).resolves.toBe(false)
+  it('withholds every entitlement — tasks included', async () => {
     await expect(isTaskAutomationEnabledForOrg('org-1')).resolves.toBe(false)
     await expect(isOrgFeatureEnabled(FEATURE_FLAGS.skills, 'org-1')).resolves.toBe(false)
     expect(listOrganizationFeatureFlags).not.toHaveBeenCalled()
   })
-
-  it('ignores a WorkOS key that happens to be configured', async () => {
-    // A key set for Vault or the audit log does not make an anonymous stack a
-    // tenant one: there is still nobody signed in to hold an entitlement.
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: FEATURE_FLAGS.deepResearch }]))
-    await expect(isDeepResearchEnabledForOrg('org-1')).resolves.toBe(false)
-    expect(listOrganizationFeatureFlags).not.toHaveBeenCalled()
-  })
-})
-
-describe('the capabilities the agent reads per turn', () => {
-  it('deep research is OFF for a caller with no organization — it used to fail open', async () => {
-    await expect(isDeepResearchEnabledForOrg(undefined)).resolves.toBe(false)
-    await expect(isDeepResearchEnabledForOrg(null)).resolves.toBe(false)
-    expect(listOrganizationFeatureFlags).not.toHaveBeenCalled()
-  })
-
-  it('tasks are OFF for a caller with no organization, the same way', async () => {
-    await expect(isTaskAutomationEnabledForOrg(undefined)).resolves.toBe(false)
-  })
-
-  it('both follow the organization’s flag', async () => {
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: FEATURE_FLAGS.deepResearch }]))
-    await expect(isDeepResearchEnabledForOrg('org-1')).resolves.toBe(true)
-    await expect(isTaskAutomationEnabledForOrg('org-1')).resolves.toBe(false)
-  })
-})
-
-describe('isMemoryReflectionEnabled', () => {
-  it('follows the per-org WorkOS flag', async () => {
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: MEMORY_REFLECTION }]))
-    await expect(isMemoryReflectionEnabled('org-1')).resolves.toBe(true)
-  })
-
-  it('fails closed when the org lacks the flag', async () => {
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: 'other' }]))
-    await expect(isMemoryReflectionEnabled('org-1')).resolves.toBe(false)
-  })
-
-  it('reads no environment fallback — MEMORY_REFLECTION_ENABLED is gone', async () => {
-    vi.stubEnv('MEMORY_REFLECTION_ENABLED', 'true')
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: 'other' }]))
-    await expect(isMemoryReflectionEnabled('org-1')).resolves.toBe(false)
-  })
 })
 
 describe('enabledPostAnswerStages', () => {
-  it('mirrors the backend stage ids, not the flag slugs', () => {
-    // A stage the backend declares but this registry omits can never be
-    // switched on, so the ids have to be the StageSpec ids verbatim.
-    expect(POST_ANSWER_STAGE_FLAGS.map((stage) => stage.id)).toEqual(['memory_reflection', 'follow_ups'])
-  })
-
   it('lists a stage whose flag is on for the org', async () => {
     listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: MEMORY_REFLECTION }]))
     await expect(enabledPostAnswerStages('org-1')).resolves.toEqual(['memory_reflection'])
@@ -186,11 +114,5 @@ describe('enabledPostAnswerStages', () => {
   it('omits a stage whose flag is off — the kill switch, per turn', async () => {
     listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: 'other' }]))
     await expect(enabledPostAnswerStages('org-1')).resolves.toEqual([])
-  })
-
-  it('agrees with isMemoryReflectionEnabled — one source of truth', async () => {
-    listOrganizationFeatureFlags.mockResolvedValue(paginated([{ slug: 'other' }]))
-    const [viaStages, viaLegacy] = [await enabledPostAnswerStages('org-1'), await isMemoryReflectionEnabled('org-1')]
-    expect(viaStages.includes('memory_reflection')).toBe(viaLegacy)
   })
 })

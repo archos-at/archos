@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-23
+fixes:
+  - >
+    When an answer cited one document many times, the reasoning showed a tall
+    empty area on a phone instead of the document's name. The numbers now wrap
+    onto the next line and the name stands below them.

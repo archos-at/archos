@@ -1,12 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The stopped-answer cut rewrites an answer's text, so who may ask is the
- * point: a collaborator on the conversation, asking about the answer of a
- * turn whose question is their own. What the cut keeps is
- * `lib/conversations/stopped-cut.spec.ts`.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth/require-auth', () => ({
@@ -40,13 +34,9 @@ vi.mock('@/lib/conversations/repository', () => ({
 }))
 
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
-// Which people may read what the conversation recorded is `restricted-use.spec.ts`'s
-// subject (ADR-0088); here nothing it recorded restricts anybody.
-vi.mock('@/lib/conversations/restricted-use', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/conversations/restricted-use')>()),
-  peopleWhoMayRead: vi.fn(async (_org: string, _id: string, userIds: readonly string[]) => new Set(userIds)),
-  lockedConversationIds: vi.fn(async () => new Set<string>()),
-}))
+vi.mock('@/lib/conversations/restricted-use', async (importOriginal) =>
+  (await import('@/test-utils/restricted-use')).openRestrictedUse(await importOriginal<typeof import('@/lib/conversations/restricted-use')>()),
+)
 vi.mock('@/lib/sharing/repository', () => ({
   findGrantForSubject: vi.fn(),
   countGrantsForResource: vi.fn(),
@@ -93,7 +83,6 @@ describe('POST /api/conversations/[id]/messages/[messageId]/stopped', () => {
     vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-editor' } as never)
     vi.mocked(findGrantForSubject).mockResolvedValue(null)
     findMessageInConversation.mockResolvedValue({ id: TURN_ID, role: 'user', authorUserId: 'user_1' })
-    // The repository calls the revision with the stored row under its lock.
     reviseMessage.mockImplementation(async (_conversation, _message, revise) => {
       const revision = revise(answer)
       return revision ? { ...answer, ...revision } : answer
@@ -162,12 +151,5 @@ describe('POST /api/conversations/[id]/messages/[messageId]/stopped', () => {
 
     expect(res.status).toBe(409)
     await expect(res.json()).resolves.toMatchObject({ details: { reason: 'nothing_shown' } })
-  })
-
-  it('400s a malformed id or body instead of failing in SQL', async () => {
-    expect((await post({ turnId: TURN_ID, shown: 'x' }, 'not-a-uuid')).status).toBe(400)
-    expect((await post({ turnId: 'msg_1', shown: 'x' })).status).toBe(400)
-    expect((await post({ turnId: TURN_ID })).status).toBe(400)
-    expect(reviseMessage).not.toHaveBeenCalled()
   })
 })

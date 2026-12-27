@@ -1,6 +1,5 @@
 import type { en } from '../en'
 
-/** chat namespace — populated during component i18n. */
 export const chat: typeof en.chat = {
   actions: {
     dismiss: 'Schließen',
@@ -24,36 +23,27 @@ export const chat: typeof en.chat = {
   sourcePreview: {
     chipAria: 'Quelle ansehen: {label}',
     view: 'Ansehen',
-    projectDocument: 'Projektunterlage',
-    corpusDocument: 'Baurecht & Richtlinien',
     risDocument: 'Rechtsquelle (RIS)',
     citedPassage: 'Fundstelle',
+    readPassage: 'Abgelesen, nicht gemessen',
     cited: 'Zitiert',
     loadFailed: 'Die Quellenvorschau konnte nicht geladen werden. Bitte versuchen Sie es erneut.',
     bindingLabel: 'Bindungswirkung',
-    // Coarse binding classification beside the tier badge. `unbekannt` has no
-    // entry on purpose — an unclassified source shows no pill at all.
     binding: {
       binding: 'Bindend',
       declared_binding: 'Verbindlich erklärt',
       interpretive: 'Auslegend',
     },
-    openExternal: 'Im RIS öffnen',
-    // Office-Dateien (Word, Excel, PowerPoint, ODF, RTF) zeigt der Viewer als
-    // PDF, das Piloti aus dem Original erzeugt (ADR-0070); das Original bleibt
-    // unverändert und herunterladbar.
+    openAtSite: 'Auf {host} öffnen',
+    openInSource: 'In {label} öffnen',
     renditionNote: 'PDF-Vorschau des Originals',
     renditionPending: 'PDF-Vorschau wird erstellt…',
     downloadOriginal: 'Original herunterladen',
     openBesideChat: 'Neben dem Chat öffnen',
-    // Coarse source kind (ADR-0026) shown in the info popover. Preferred
-    // over `origins` because the origin token is kb/ris/web only, so a
-    // knowledge-base copy of a legal text reads as project material.
     kinds: {
       building_law: 'Baurecht & Richtlinien',
-      office: 'Büroablage',
+      office: 'Bürobibliothek',
       project: 'Projektwissen',
-      // Eine Quelle aus einem anderen Projekt, die als Vorbild dient (ADR-0094); gleiche Farbe wie „Projektwissen“.
       praezedenz: 'Präzedenzfall',
       web: 'Webquelle',
     },
@@ -63,8 +53,6 @@ export const chat: typeof en.chat = {
       web: 'Webquelle',
     },
   },
-  // Dokumentraster: echte Projekt-/Büroablage-Dateien, die der Assistent als
-  // anklickbare Vorschaukarten anzeigt (`document_grid`-Karte / `surface_documents`).
   documentAnswer: {
     countOne: '1 Dokument',
     countOther: '{count} Dokumente',
@@ -73,71 +61,52 @@ export const chat: typeof en.chat = {
       project: 'Projekt',
       office: 'Büro',
     },
-    // Eine referenzierte Datei, die sich nicht mehr auf eine Dokumentzeile
-    // auflösen lässt — eine ehrliche, handlungsfähige Karte (in der Büroablage / in den
-    // Projektdateien öffnen) statt einer stummen toten Kachel.
     unresolvedHint: 'Der Assistent hat diese Datei referenziert.',
-    openInOfficeShelf: 'In der Büroablage öffnen',
-    // Die Auswahl zeigt nur die besten Treffer; der Link öffnet dieselbe Suche mit allen.
+    openInOfficeShelf: 'In der Bürobibliothek öffnen',
     openInSearch: 'In der Suche öffnen',
     openInFiles: 'In den Projektdateien öffnen',
-    // Der Auflösungs-Abruf ist fehlgeschlagen — eine Wiederholaktion statt einer
-    // dauerhaft toten Kachel.
     loadError: 'Dokumente konnten nicht geladen werden.',
     retry: 'Erneut versuchen',
     openAria: 'Dokument öffnen: {label}',
     thisFile: 'Diese Unterlage',
     choose: 'Welche Datei?',
-    // Ruhige Quittung, wenn die Karte genau eine Datei neben dem Chat geöffnet hat.
     showing: '{label} wird angezeigt',
   },
-  // Eine Datei, die die Antwort im Fließtext beim Namen nennt („Beginnen Sie mit
-  // pd8280-2.pdf") — kein Beleg, sondern ein Zeiger auf ein Dokument, das die
-  // Leserin besitzt. Der Klick öffnet es neben der Antwort.
+  messageFiles: 'Dateien zu dieser Nachricht',
   fileReference: {
     openAria: 'Datei öffnen: {name}',
-    // Das Dokument, das Piloti lesen kann: Öffnen heißt hier zugleich, dass
-    // sich die nächste Frage darauf bezieht — eine Beschriftung, die nur die
-    // Hälfte davon nennt, überrascht genau die Leserin, für die sie da ist.
     openAskAria: '{name} öffnen und dazu fragen',
     open: 'Neben der Antwort öffnen',
     openAsk: 'Öffnen und dazu fragen',
     pages: '{count, plural, one {# Seite} other {# Seiten}}',
-    // Wenn die Antwort den Namen anders geschrieben hat als die Datei heißt.
     writtenAs: 'Im Text: {name}',
-    // Regal, aus dem die Datei stammt — dieselbe Unterscheidung wie bei den
-    // Quellen: geteiltes Projektwissen, die Büroablage, private Beilage.
     shelf: {
       project: 'Projektdateien',
-      office: 'Büroablage',
+      office: 'Bürobibliothek',
       session: 'Beilage in diesem Chat',
     },
     notIndexed:
       'Abgelegt, nicht gelesen. Sie können die Datei öffnen, aber {productName} zitiert sie nicht.',
     failed: 'Lesen fehlgeschlagen. {productName} kann diese Datei nicht zitieren.',
-    // Von der Inhaltsprüfung zurückgehalten (ADR-0086): nie „freigeben“.
     held: 'Zurückgehalten: Die Inhaltsprüfung hält diese Datei von {productName} fern. {productName} zitiert sie erst, wenn jemand sie zulässt.',
   },
   composer: {
-    /** Shown when the reader holds project:view but not project:chat. */
     noProjectChatPermission:
       '{productName} steht Ihnen in diesem Projekt derzeit nicht zur Verfügung. Wenn Sie nur Lesezugriff haben, kann Ihnen eine Projektadministratorin oder ein Projektadministrator die Rolle „Mitwirkender“ erteilen.',
     placeholder: 'Fragen Sie {productName} zu diesem Projekt …',
-    sources: 'Datengrundlage',
-    sourcesAria: 'Datengrundlage – {enabled} von {total} Quellen aktiv. Öffnet die Datenquellen.',
-    // Mobile-only cue: the source/scope labels collapse to icons on phones, so a
-    // tiny one-line hint under the composer keeps the active source count legible.
-    sourcesActiveMobile: '{count, plural, one {# Quelle} other {# Quellen}} aktiv',
+    placeholderPersonal: 'Fragen Sie {productName} etwas …',
+    placeholderSubject: 'Frage stellen …',
+    placeholderResting: 'Weiterfragen …',
   },
-  // Spracheingabe im Eingabefeld (features/dictation).
   dictation: {
     start: 'Diktieren',
     startHint:
-      'Sprechen Sie, {productName} schreibt es in Ihre Nachricht. Stoppt nach {seconds} Sekunden.',
+      'Sprechen Sie frei, {productName} schreibt es als Ihre Nachricht. Klicken zum Starten und Beenden, oder gedrückt halten, solange Sie sprechen (auch Strg/⌘ + Umschalt + Leertaste im Nachrichtenfeld). Bis zu {minutes} Minuten.',
     starting: 'Wartet auf das Mikrofon. Erneut drücken bricht ab.',
     stop: 'Beenden und einfügen',
+    stopHint: 'Beenden und einfügen. Esc verwirft die Aufnahme.',
     recording: 'Aufnahme, {elapsed}',
-    transcribing: 'Wird verschriftlicht …',
+    transcribing: 'Wird ausformuliert …',
     unavailable: {
       unsupported: 'Dieser Browser kann nicht vom Mikrofon aufnehmen.',
       insecure: 'Spracheingabe braucht eine sichere (https-)Verbindung.',
@@ -157,24 +126,19 @@ export const chat: typeof en.chat = {
       notSaved: 'Die Aufnahme konnte nicht gespeichert werden. Bitte sprechen Sie es noch einmal ein.',
     },
   },
-  // Der Reiter einer Quellenkarte in der Herleitung: die grobe Ebene, wenn der
-  // Server keine feine Lane benannt hat, und das Regal, auf dem das Dokument
-  // laut Wire liegt (ADR-0047: Deutsch ist Darstellung, nie Transport).
   sourceTabs: {
     law: 'Baurecht',
     project: 'Projektwissen',
-    office: 'Büroablage',
+    office: 'Bürobibliothek',
     auto: 'Web',
     model: 'Modellmessung',
     shelves: {
-      office_shelf: 'Büroablage',
+      office_shelf: 'Bürobibliothek',
       project: 'Projektwissen',
       session: 'Private Sitzung',
       base: 'Basiswissen',
+      personal: 'Meine Ablage',
     },
-    // Die feine Spur eines Dokuments (`norm_registry`), in der Sprache der
-    // Lesenden: Das Backend schickt sie nur deutsch (`laneLabel`). Projekt,
-    // Büroablage und Web fehlen hier, sie sagt die Ablage oben.
     lanes: {
       building_law_oib: 'OIB-Richtlinie',
       building_law_oib_guide: 'OIB-Leitfaden',
@@ -190,6 +154,7 @@ export const chat: typeof en.chat = {
       authority: 'Behördliche Information',
       external_standard: 'Externe Norm',
       office_piloti: '{productName}-Dokument',
+      office_agent: '{productName}-Dokument',
       measurement: 'Modellmessung',
     },
   },
@@ -199,35 +164,50 @@ export const chat: typeof en.chat = {
     presets: {
       law: 'Baurecht & Richtlinien',
       project: 'Projektunterlagen',
-      office: 'Büroablage',
+      office: 'Bürobibliothek',
     },
   },
+  projectStarters: {
+    label: 'Erste Fragen an Ihre Dokumente',
+    reading: 'Dokumente werden gelesen. Sie können schon fragen.',
+    short: {
+      decisions: 'Beschlüsse in {document}',
+      conditions: 'Auflagen in {document}',
+      requirements: 'Vorgaben in {document}',
+      agreed: 'Vereinbartes in {document}',
+      shown: 'Räume und Maße in {document}',
+      summary: 'Überblick zu {document}',
+    },
+    questions: {
+      decisions: 'Was wurde laut „{document}“ entschieden, und was ist noch offen?',
+      conditions: 'Welche Auflagen und Fristen enthält „{document}“?',
+      requirements: 'Welche Vorgaben macht „{document}“ für die Planung?',
+      agreed: 'Was ist laut „{document}“ vereinbart, und was ist ausgenommen?',
+      shown: 'Welche Räume, Flächen und Maße stehen in „{document}“?',
+      summary: 'Worum geht es in „{document}“, und was folgt daraus für das Projekt?',
+    },
+  },
+  standing: {
+    label: 'Neu und offen in diesem Projekt',
+    oneDocument: '1 neues Dokument',
+    documents: '{count} neue Dokumente',
+    onePoint: '1 offener Punkt für Sie',
+    points: '{count} offene Punkte für Sie',
+  },
   greeting: {
+    smallHours: 'Hallo',
     morning: 'Guten Morgen',
     afternoon: 'Guten Tag',
     evening: 'Guten Abend',
     withName: '{greeting}, {name}.',
-    // Der leere Chat in einem Projekt sagt EINE Sache über sich: dass Piloti
-    // nicht nur antwortet, sondern schreibt. Sonst entdeckt das nur, wer eine
-    // Bitte zufällig als Auftrag formuliert (Ledger 23). Nur im Projekt, weil
-    // ohne Projekt kein Ablageort existiert, in den ein Entwurf ginge.
-    projectWrites:
-      '{productName} beantwortet nicht nur Fragen – auf Zuruf schreibt {productName} Aktenvermerke, Notizen und Entwürfe direkt in die Projektdateien.',
   },
-  // Wessen Zug eine Nachricht ist, nur für den Screenreader: am Bildschirm
-  // sagen es Blase und Antwortkarte, kein Rollen-Tab (Notion #38, Thema 9).
+  sentAutomatically: 'Automatisch gesendet · {time}',
   roles: {
     input: 'Eingabe',
     result: 'Ergebnis',
-    // Rollen-Tab für eine konversationelle / klärende Antwort (routing_decision
-    // = 'meta' oder answer_meta.kind = 'direct': Begrüßungen, Fähigkeits- und
-    // Rückfragen) — deutlich abgesetzt von einem inhaltlichen Baurecht-'Ergebnis'.
     note: 'Hinweis',
-    // Walkthrough: eine geführte Antwort ohne Urteil — nicht das Ergebnis-Dokument.
     answer: 'Antwort',
   },
-  // Die Befundmatrix über dem Bericht: eine Zeile je Anforderung, die der
-  // Bericht gegen das Projekt gelesen hat.
   findings: {
     label: 'Befunde',
     page: 'S. {page}',
@@ -246,13 +226,6 @@ export const chat: typeof en.chat = {
       not_applicable: 'nicht anwendbar',
     },
     grounding: { sourced: 'belegt', derived: 'abgeleitet', open: 'ohne Beleg' },
-    // Ein offener Befund lässt sich als eigener Auftrag klären; der Lauf
-    // erscheint als Block in diesem Verlauf.
-    clarify: 'Klären',
-    /** Unter der Matrix in einem abgeschlossenen Projekt, wo „Klären“ stünde (ADR-0090). */
-    clarifyClosed: 'Abgeschlossenes Projekt: keine neue Recherche zu offenen Befunden.',
-    commissioned: 'Aufgabe angelegt',
-    // Gegenüber dem vorigen Bericht zum selben Thema.
     change: {
       new: 'neu',
       changed: 'geändert',
@@ -262,34 +235,27 @@ export const chat: typeof en.chat = {
   answerSources: {
     label: 'Belegt durch',
     ariaLabel: 'Quellen, auf die sich diese Antwort stützt',
-    // Ehrliche „Lücke“-Zeile: eine inhaltliche Antwort ohne Quellenangabe zeigt
-    // dies in der neutralen --source-auto-Familie, statt die fehlende Beleglage
-    // zu verbergen (Designsprache — erstklassige Wissenslücken-Behandlung).
     gapLabel: 'Ohne Quellenbeleg',
+    gapLabelShort: 'Ohne Quelle',
     gapAria: 'Diese Antwort nennt keine Quellen',
-    // Die zusammengeführte Liste nummeriert jede Quelle so, wie die [N]-Marker
-    // im Antworttext sie zitieren, und nennt die belegte Seite nach dem Chip.
     sourceNumber: 'Quelle {number}',
     page: 'S. {page}',
     pages: 'S. {pages}',
-    // Die Meldezeile einer Präzedenz aus einem anderen Projekt: Projekt, Status, dann das Bundesland.
     precedentProject: '{name} · {status}',
     projectStatus: { active: 'laufend', paused: 'ruhend', closed: 'abgeschlossen' },
-    // Quellen jenseits der acht Chips falten sich hinter denselben Auslöser wie
-    // die gelesenen Quellen: die Zahl zuerst, jeder Name beim Aufklappen.
-    more: '+{count} weitere',
+    showAll: 'Alle {count} Quellen zeigen',
+    sheetDescription: 'Alle Quellen, die diese Antwort zitiert.',
+    count: '{count, plural, one {# Quelle} other {# Quellen}}',
     less: 'Weniger anzeigen',
-    // Die Fundstelle in der Zählung des Gesetzes selbst: ein Punkt der
-    // Richtlinie, wenn der Chunker einen ermittelt hat, sonst nur die Seite.
     clause: 'Pkt. {clause}',
     clausePage: 'Pkt. {clause} · S. {page}',
-    // Zitate zum Weiterverwenden — je Quelle als Fachtext, für die ganze
-    // Antwort in den Formaten, die externe Werkzeuge einlesen.
     copyCitation: 'Zitat kopieren',
+    citationCopied: 'Zitat kopiert',
     copied: 'Kopiert',
     copyCitationAria: 'Zitat kopieren: {label}',
     copyFailed: 'Das Zitat konnte nicht kopiert werden.',
     citeAll: 'Zitieren',
+    copiedAsPlainList: 'Der Export als {format} ist fehlgeschlagen. Stattdessen wurde eine einfache Quellenliste kopiert.',
     citeAsLabel: 'Alle Quellen kopieren als',
     formats: {
       quotes: { label: 'Zitiertext', hint: 'Die belegten Sätze, als Liste' },
@@ -299,45 +265,20 @@ export const chat: typeof en.chat = {
       ris: { label: 'EndNote/Zotero (.ris)', hint: 'Literaturverwaltung' },
       'csl-json': { label: 'CSL-JSON', hint: 'Zotero, Word, pandoc' },
     },
-    // Hinweis unter der Quellenzeile, wenn die Zitatprüfung nicht belegbare
-    // Quellenangaben entfernt hat (WP-A `citations_removed`).
     citationsRemoved:
       '{count, plural, one {# Quellenangabe entfernt} other {# Quellenangaben entfernt}} (nicht verifizierbar)',
     citationsRemovedReasonsLabel: 'Gründe',
-    // Die Recherche wurde an der Iterationsgrenze abgebrochen, nicht beendet.
-    // Eine Aussage über die BELEGLAGE, keine Fehlermeldung und kein Urteil über
-    // die Antwort — deshalb im selben Register wie die Quellenzeile darüber.
-    // Unabhängig von der Selbsteinschätzung: die bewertet, ob die Aussagen
-    // belegt sind, nicht ob die Suche zu Ende gelaufen ist.
     researchTruncated:
       'Recherche vorzeitig beendet — die Antwort stützt sich auf die bis dahin gefundenen Belege',
-    // Derselbe Sachverhalt, wenn die Antwort gar keine Quellen nennt: der Satz
-    // oben verspräche „die bis dahin gefundenen Belege“, die es nicht gibt.
     researchTruncatedWithoutSources: 'Recherche vorzeitig beendet, bevor Belege gefunden wurden',
-    // Die Suche lief und fand nichts; die Antwort steht trotzdem da (ADR-0125),
-    // und dieser Satz sagt, worauf sie dann beruht.
     lookupFoundNothing:
       'Die Suche hat keine Quellen gefunden. Diese Antwort beruht auf allgemeinem Wissen und ist nicht belegt.',
-    // WOMIT sie endete — als kurzer Zusatz in Klammern hinter dem jeweils
-    // zutreffenden Satz oben. Dass vorzeitig Schluss war, ist der Sachverhalt;
-    // woran es lag, entscheidet, ob eine erneute Anfrage etwas bringt.
-    //
-    // Schlüssel ist wörtlich das stabile Token des Backends, damit die Zuordnung
-    // gegen den Erzeuger prüfbar bleibt. Ein Token ohne Eintrag wird gar nicht
-    // gerendert: `wall_clock` darf nie beim Leser ankommen.
     truncationReason: {
       wall_clock: 'Zeitgrenze erreicht',
-      // Ein Timeout von unten (Anbieter/Transport), nicht das eigene Budget des
-      // Laufs. Für den Leser ist beides dasselbe: die Recherche endete an einer
-      // Zeitgrenze. Getrennt gezählt wird es nur intern.
       upstream_timeout: 'Zeitgrenze erreicht',
       step_limit: 'Schrittgrenze erreicht',
       user_requested: 'auf Ihren Wunsch beendet',
     },
-    // Wodurch diese gerettete Antwort schwächer ist als die eines sauberen
-    // Laufs. Gleiches Register wie oben — leise, sachlich, über die BELEGLAGE —
-    // aber jede Zeile nennt etwas, woran der Leser anknüpfen kann; deshalb
-    // stehen sie da und nicht im Abbruchsatz mit drin.
     degradedReason: {
       no_report_file:
         'Kein Recherchebericht abgelegt — diese Antwort ist die einzige Aufzeichnung des Laufs',
@@ -348,10 +289,6 @@ export const chat: typeof en.chat = {
       basis_unread:
         'Nicht alle als Grundlage benannten Unterlagen wurden gelesen — welche fehlen, steht am Ende des Berichts',
     },
-    // Die Gründe der Zitatprüfung, in der Sprache des Lesers. Das Backend nennt
-    // sie als Token (`url_not_in_registry`, …), und genau so standen sie bisher
-    // im Tooltip; ein nicht zugeordnetes Token entfällt jetzt, statt roh
-    // angezeigt zu werden.
     citationsRemovedReason: {
       url_not_in_registry: 'URL nicht unter den abgerufenen Quellen',
       citation_key_not_in_registry: 'Dokument nicht unter den abgerufenen Quellen',
@@ -361,27 +298,80 @@ export const chat: typeof en.chat = {
       quote_unverified: 'Zitat nicht verifizierbar',
     },
   },
-  // Die Antwort aus Piloti herausbekommen — für Prüfvermerk, Mail, Einreichung.
-  // Zwei Icon-Schaltflächen in der Metazeile der Antwort; die zweite gibt es nur,
-  // wenn die Antwort überhaupt Quellen aufgelöst hat.
+  handOver: {
+    title: 'Als offenen Punkt übergeben',
+    description: 'Alle im Projekt sehen den Punkt und diese eine Antwort mit ihren Quellen, nicht den Rest des Chats.',
+    submit: 'Übergeben',
+    submitting: 'Wird übergeben …',
+    cancel: 'Abbrechen',
+    done: 'Als offener Punkt {number} festgehalten',
+    doneFor: 'Offener Punkt {number} an {name} übergeben',
+    show: 'Ansehen',
+    notAllowed: 'In diesem Projekt dürfen Sie keine Punkte anlegen.',
+    notForTheProject: 'Dieser Chat stützt sich auf Unterlagen, die nicht alle im Projekt öffnen dürfen. Die Antwort lässt sich deshalb nicht übergeben.',
+    assigneeCannotAnswer: 'Diese Person kann in diesem Projekt keine Punkte bearbeiten. Wählen Sie jemand anderen.',
+    readsOnly: 'Sie lesen diesen Chat nur mit. Übergeben kann, wer darin mitarbeitet.',
+    tooMany: 'In diesem Projekt sind schon 200 Punkte aus Chats offen. Erledigen Sie zuerst einige davon.',
+    failed: 'Der Punkt wurde nicht angelegt. Versuchen Sie es noch einmal.',
+    alreadyTitle: 'Schon übergeben',
+    alreadyThisText: 'Genau dieser Text ist im Projekt schon als offener Punkt festgehalten.',
+    fromThisAnswer: 'Aus dieser Antwort: {points}',
+    again: 'Noch einmal übergeben',
+    close: 'Schließen',
+  },
   answerActions: {
+    more: 'Weitere Aktionen',
+    moreAttention: 'Weitere Aktionen, mit Hinweisen zu dieser Antwort',
     copy: 'Antwort kopieren',
     copyWithSources: 'Antwort mit ausgeschriebenen Quellenangaben kopieren',
+    copyMenu: 'Kopieren',
+    copyMenuWithSources: 'Mit Quellen',
+    copyMenuPlain: 'Nur Antwort',
     copied: 'Kopiert',
     copyFailed: 'Die Antwort konnte nicht kopiert werden.',
-    // Überschrift, unter der die ausgeschriebene Quellenliste steht — dieselbe,
-    // die die Antworten selbst schreiben, damit eine eingefügte Antwort gleich
-    // aussieht, egal über welche Schaltfläche sie kopiert wurde.
     sourcesHeading: 'Quellen',
     untitledSource: 'Quelle ohne Titel',
-    downloadDocx: 'Als Word-Dokument herunterladen',
-    downloadFailed: 'Das Word-Dokument konnte nicht erstellt werden.',
-    // Systemdialog „Teilen“ am Telefon: Beschriftung und Titel der geteilten Nachricht.
+    asAnnotation: 'Als Anmerkung',
+    asAnnotationHint: 'Öffnet die Antwort als Entwurf einer Anmerkung am Dokument, zum Bearbeiten und Setzen. Sie bleibt im Büro: Gäste sehen sie nicht.',
+    asAnnotationIsSet: 'Anmerkung {number}',
+    asAnnotationPickPlace: 'Klicken Sie auf die Stelle im Plan, an die die Anmerkung kommt.',
+    asAnnotationNotOpened: 'Das Dokument ließ sich nicht öffnen.',
+    asAnnotationNotAllowed: 'Auf diesem Dokument dürfen Sie keine Anmerkungen setzen.',
+    asAnnotationNotRead: 'Die Antwort ließ sich nicht als Anmerkung lesen. Versuchen Sie es gleich noch einmal.',
+    placeNotOpened: 'Der Plan mit dieser Stelle ließ sich nicht öffnen.',
+    placeRevisionUnknown: 'Diese Antwort sagt nicht, auf welcher Fassung sie die Stelle gelesen hat.',
     share: 'Antwort teilen',
     shareTitle: 'Antwort von {productName}',
   },
-  // Die Abschnittsliste einer langen Antwort (Bericht): auf dem Telefon der Weg zu
-  // einem Abschnitt, ohne bis nach oben zu scrollen.
+  answerPage: {
+    save: 'Als Seite speichern',
+    openSaved: 'Gespeicherte Seite öffnen',
+    add: 'Zu Seite hinzufügen …',
+    more: 'Mehr mit Seiten',
+    open: 'Öffnen',
+    saved: 'Als Seite gespeichert',
+    added: 'Zu „{title}“ hinzugefügt',
+    alreadyAdded: 'Diese Antwort steht schon auf „{title}“',
+    untitled: 'Antwort aus dem Chat',
+    liveCard: 'Diese Ansicht liest das Modell live und steht deshalb nur im Chat.',
+    noLongerThere: 'Diese Seite gibt es nicht mehr.',
+    notSaved: {
+      noRight: 'Hier dürfen Sie keine Seiten anlegen.',
+      screened: 'Ihr Büro hält Dateien mit dem Namen „{title}“ zurück. Fügen Sie die Antwort zu einer Seite mit einem anderen Titel hinzu.',
+      failed: 'Die Seite konnte nicht angelegt werden. Versuchen Sie es noch einmal.',
+    },
+    notAdded: {
+      inReview: '„{title}“ ist in Prüfung. Nach der Prüfung können Sie wieder etwas hinzufügen.',
+      openDraft: 'An „{title}“ schreibt gerade jemand anderes. Sobald dieser Entwurf fertig ist, können Sie etwas hinzufügen.',
+      archived: '„{title}“ ist archiviert. Holen Sie die Seite zurück, bevor Sie etwas hinzufügen.',
+      held: 'Ihr Büro hält „{title}“ zurück, bis die Seite geprüft ist.',
+      busy: '„{title}“ wird gerade geändert. Versuchen Sie es gleich noch einmal.',
+      leftOpen: 'Auf „{title}“ ist der letzte Baustein nicht abgeschlossen. Öffnen Sie die Seite und schließen Sie ihn ab.',
+      noRight: '„{title}“ dürfen Sie lesen, aber nicht ändern.',
+      gone: '„{title}“ gibt es nicht mehr, oder Sie haben keinen Zugriff darauf.',
+      failed: 'Die Antwort konnte nicht zu „{title}“ hinzugefügt werden. Versuchen Sie es noch einmal.',
+    },
+  },
   outline: {
     label: 'Abschnitte',
     count: '{count, plural, one {# Abschnitt} other {# Abschnitte}}',
@@ -389,42 +379,57 @@ export const chat: typeof en.chat = {
     title: 'Abschnitte',
     description: 'Zu einem Abschnitt dieser Antwort springen.',
   },
-  // Der Zitat-Peek: was diese Fundstelle IST, bevor man sie öffnet.
   citationPeek: {
     pageThumbnail: 'Seite {page}',
     thumbnailLoading: 'Die Seite wird gezeichnet',
     wholeDocument: 'Gesamtes Dokument',
     openAtPage: 'An dieser Stelle öffnen',
     notOpenable: 'Zu dieser Quelle liegt in {productName} keine Datei vor.',
-    sheetTitle: 'Quelle {number}',
     sheetDescription: 'Die Fundstelle im Wortlaut und der Weg ins Dokument.',
-    // Das Dokument IST da — nur sein Format kann Piloti nicht zeichnen. Ohne
-    // diesen Satz las sich das Fehlen der Öffnen-Schaltfläche als „die Datei
-    // ist weg", und genau das wurde gemeldet.
     noInlineViewer:
       'Dieses Dateiformat lässt sich in {productName} nicht anzeigen. Sie können das Dokument herunterladen und in Ihrem Programm öffnen.',
     download: 'Dokument herunterladen',
     downloading: 'Wird vorbereitet…',
     copyLink: 'Link kopieren',
+    linkCopied: 'Link kopiert',
     copyLinkAria: 'Link zu dieser Fundstelle kopieren: {label}',
     markerAria: 'Quelle {number}: {label} — Vorschau öffnen',
     pendingAria: 'Quelle {number} — wird geprüft',
     lociLabel: '{count, plural, one {# Fundstelle} other {# Fundstellen}}',
     lociAria: 'Fundstellen in diesem Dokument',
-    lociPosition: '{index}/{count}',
+    loci: 'Fundstellen',
+    closeLoci: 'Fundstellen schließen',
+    lociStep: 'Fundstelle {index} von {count}',
     previousLocus: 'Vorherige Fundstelle',
     nextLocus: 'Nächste Fundstelle',
     retrievedOnly: 'Gelesen',
-    // Das Dokument ist eine Fassung, die eine Person durch eine neuere ersetzt hat. Die Zitation bleibt wahr
-    // für die Datei, die sie nennt; der Leser soll es nur wissen, bevor er sich darauf verlässt.
-    olderRevision: 'Ältere Fassung – aktuell:',
+    olderRevision: 'Ältere Fassung',
+    currentRevision: 'Aktuelle Fassung',
     openCurrentRevisionAria: 'Aktuelle Fassung öffnen: {name}',
     currentRevisionUnavailable: 'Die aktuelle Fassung lässt sich nicht öffnen.',
+    citedVersion: 'Fassung v{number}',
+    currentVersion: 'v{number} ist aktuell',
+    openCurrentVersion: 'v{number} ist aktuell, Fassung öffnen',
+    draftVersion: 'Entwurf',
+    draftVersionNote: 'nicht freigegeben',
+    versionUnchecked: 'Ob diese Fassung noch aktuell ist, ließ sich nicht prüfen',
+  },
+  viewAsk: {
+    replaceTitle: 'Entwurf ersetzen?',
+    replaceDescription: 'Die Ansicht schlägt diese Frage vor: „{text}“. Im Eingabefeld steht schon ein Entwurf.',
+    replace: 'Entwurf ersetzen',
+    keep: 'Entwurf behalten',
+  },
+  draftKept: {
+    title: 'Im Eingabefeld steht noch ein Entwurf',
+    description: 'Nicht eingefügt: „{text}“',
   },
   breadcrumb: {
     ariaLabel: 'Navigationspfad',
     renameAria: 'Sitzung umbenennen – zum Bearbeiten klicken',
+    renameTitled: '„{title}“ umbenennen',
     renameInputAria: 'Sitzungstitel',
+    renameFailed: 'Der neue Titel wurde nicht gespeichert.',
   },
   cards: {
     askAbout: {
@@ -436,9 +441,6 @@ export const chat: typeof en.chat = {
         'Bei „{subject}“ fehlt eine Angabe. Welche Angabe wird dafür benötigt, und woher bekomme ich sie?',
     },
 
-    // ── Gemeinsame Schematik-Chrome ────────────────────────────────────────
-    // `kit.tsx` zeichnet acht Karten. Sein Wortschatz steht hier, weil er
-    // auf jeder einzelnen erscheint: Verdikt, fehlende Angabe, Herkunft.
     kit: {
       eyebrow: 'Skizze',
       status: {
@@ -447,15 +449,12 @@ export const chat: typeof en.chat = {
         warning: 'grenzwertig',
         needsInput: 'Angabe fehlt',
       },
-      // Steht dort, wo eine Zahl stünde, die niemand kennt. Nie eine geratene
-      // Zahl — ein leeres Feld liest sich als Aussage über das Gebäude.
       missingValue: 'fehlende Angabe',
       provenance: {
         declared: 'laut Modell',
         computed: 'gemessen',
         inferred: 'vermutlich',
       },
-      // Langform im Tooltip, wo Platz ist, das Wort zu erklären.
       provenanceTitle: {
         declared: 'Diese Zahl steht so in der IFC-Datei — eine Angabe der Architektin.',
         computed: 'Aus der Geometrie gemessen, nicht deklariert. Die Toleranz gehört zur Aussage.',
@@ -467,13 +466,6 @@ export const chat: typeof en.chat = {
     followUps: {
       eyebrow: 'Weiterfragen',
       groupAria: 'Weiterführende Fragen',
-      // Der eine clientseitige Chip unter einer langen Antwort: das Angebot,
-      // das sonst niemand entdeckt — Piloti schreibt auch (Ledger 23).
-      fileNote: 'Als Aktenvermerk schreiben',
-      // Was der Chip in den Eingabebereich schreibt. Bewusst nicht die
-      // Beschriftung: „Als Aktenvermerk schreiben“ ist ein Satzfragment und
-      // keine Bitte.
-      fileNotePrefill: 'Schreib das als Aktenvermerk in mein Projekt.',
     },
     workReport: {
       eyebrow: 'Arbeitsstand',
@@ -495,7 +487,6 @@ export const chat: typeof en.chat = {
       more: 'Mehr dazu',
       less: 'Weniger',
     },
-    // Ein auf wenige Zeilen gekürzter Text, der sich per Tipp öffnen lässt (ClampedText).
     clamp: {
       more: 'Mehr anzeigen',
       less: 'Weniger anzeigen',
@@ -504,68 +495,45 @@ export const chat: typeof en.chat = {
       eyebrow: 'Rechenweg',
       result: 'Ergebnis',
       limitLabel: 'Grenzwert',
-      // Ein Bereich als Grenzwert, etwa 59–65 cm der Schrittmaßregel. Der
-      // Gedankenstrich wird vom Code gesetzt, also steht die Form hier.
       limitRange: '{lower}–{upper} {unit}',
-      // Ein Operand, der das Ergebnis eines früheren Schritts ist.
       fromStep: 'aus Schritt {step}',
-      // Steht dort, wo das Ergebnis stünde. Nie eine halbe Zahl: einem
-      // Rechenweg ohne alle Werte fehlt das Ergebnis, und eines trotzdem
-      // hinzuschreiben ist genau der Fehler, den diese Karte ausschließt.
       undecidable: 'Mit den vorliegenden Angaben nicht berechenbar.',
       undefinedResult: 'Durch null geteilt — das Ergebnis ist nicht definiert.',
       sourcesMore: 'Woher die Zahlen kommen',
       sourcesLess: 'Weniger',
-      // Steht in der Aufklappung, wo die Eingangswerte ohnehin geprüft werden:
-      // gerechnet hat die Karte, zu prüfen sind die Werte.
       computedNote:
         'Das Ergebnis wird von dieser Karte aus den obigen Werten berechnet, nicht aus der Antwort übernommen.',
     },
-    // Eine benannte Rechenregel, deren Eingangswerte die Lesenden ändern
-    // können (ADR-0143). Gerechnet wird im Browser; eine geänderte Zahl ist
-    // „Ihre Annahme", nicht die der Quelle, und wird nirgends gespeichert.
     formula: {
       eyebrow: 'Was wäre, wenn',
       hint: 'Ändern Sie einen Wert: Das Ergebnis wird sofort neu berechnet. Gespeichert wird nichts.',
       inputsLabel: 'Eingangswerte',
       derivationLabel: 'Rechenweg',
       checksLabel: 'Beurteilung',
-      notesLabel: 'Hinweise',
-      // Neben einem Wert, den die Lesenden geändert haben, und neben jeder
-      // Beurteilung, die auf ihm beruht. Er ist ihre Annahme, nicht die Angabe
-      // der Quelle, und das muss man sehen, bevor man ihn weitergibt.
       yourAssumption: 'Ihre Annahme',
-      // Neben der Beurteilung im Kopf der Karte, wenn sie auf einer Annahme beruht.
       withYourAssumptions: 'mit Ihren Annahmen',
       sourceValue: 'Quelle: {value}',
       sourceMissing: 'Quelle: kein Wert',
-      // Steht in einem leeren Feld, dessen Wert die Quelle nicht nennt.
       missingPlaceholder: 'fehlt',
       fixed: 'vorgegeben',
       reset: 'Zurücksetzen',
       resetLabel: 'Alle Werte auf die Angaben der Quelle zurücksetzen',
       withAssumptions: 'Gerechnet mit Ihren Annahmen, nicht mit den Werten der Quelle.',
       cannotJudge: 'Ein Wert fehlt: Ohne ihn kann die Karte nicht beurteilen.',
-      measureUnknown: 'Neubau oder Renovierung ist nicht angegeben: Ohne das kann die Karte nicht beurteilen.',
-      majorRenovationUndecided:
-        'Eine größere Renovierung wird an Energiekennzahlen gemessen (Pkt. 4.3), nicht am U-Wert eines Bauteils: Die Karte beurteilt das nicht.',
+      noLimit: 'Zu diesem Ergebnis ist keine Anforderung hinterlegt. Die Karte rechnet, beurteilt aber nicht.',
+      uValueScope:
+        'Homogene Schichten nach ÖNORM EN ISO 6946; Luftschichten, inhomogene Schichten und Korrekturen sind nicht berücksichtigt.',
       inputRejected: 'Ein eingegebener Wert ist nicht zulässig: Mit ihm kann die Karte nicht beurteilen.',
       undefinedResult: 'Durch null geteilt: Das Ergebnis ist nicht definiert.',
       zeroNotPossible: '{quantity} = 0 ist nicht möglich.',
       invalidNumber: 'Keine Zahl.',
       outOfRange: 'Zulässig sind {min} bis {max} {unit}.',
-      // Für Screenreader, nachdem das Ergebnis neu berechnet ist: jede
-      // Beurteilung mit Größe, Wert, Grenzwert und Ergebnis.
       recomputed: 'Neu berechnet. {checks}',
       checkSpoken: '{name}: {value}, Grenzwert {bound}, {verdict}.',
-      // Wie checkSpoken, wo statt einer Beurteilung ein Hinweis steht; {reason} endet mit Punkt.
       checkHeldSpoken: '{name}: {value}, Grenzwert {bound}, Hinweis: {reason}',
-      // Statt einer Beurteilung, wo die Ausgabe, aus der die Grenzwerte stammen,
-      // am Standort nicht gilt oder niemand geprüft hat, welche gilt.
       hold: {
         label: 'Hinweis',
         otherEdition: 'Werte aus {edition}; am Standort gilt {binding}. Darum keine Beurteilung.',
-        notBinding: 'Werte aus {edition}; am Standort ist dieses Regelwerk nicht verbindlich. Darum keine Beurteilung.',
         unsettled:
           'Werte aus {edition}; welche Ausgabe am Standort gilt, ist noch nicht geprüft. Darum keine Beurteilung.',
         siteUnknown: 'Werte aus {edition}; welche Ausgabe am Standort gilt, ist nicht bekannt. Darum keine Beurteilung.',
@@ -576,16 +544,6 @@ export const chat: typeof en.chat = {
         external_wall: 'Außenwand gegen Außenluft',
         roof_or_ceiling_to_outside_air: 'Decke oder Dachschräge gegen Außenluft',
         floor_over_outside_air: 'Decke über Außenluft',
-      },
-      measure: {
-        new_build: 'Neubau',
-        renovation: 'Renovierung',
-        major_renovation: 'Größere Renovierung',
-      },
-      stairType: {
-        main: 'Haupttreppe',
-        dwelling: 'Wohnungstreppe',
-        secondary: 'Nebentreppe',
       },
       input: {
         riser: 'Stufenhöhe s',
@@ -598,7 +556,6 @@ export const chat: typeof en.chat = {
         roomDepth: 'Raumtiefe',
         overhangDepth: 'Auskragung',
       },
-      // Wofür „{quantity} = 0 ist nicht möglich." steht.
       zeroQuantity: {
         conductivity: 'λ',
         floorArea: 'Bodenfläche',
@@ -617,12 +574,12 @@ export const chat: typeof en.chat = {
         surfaceOutside: 'R_se',
         layerResistance: 'R {layer}',
         totalResistance: 'R_T',
-        baseShare: 'Grundanforderung (Pkt. 9.1.1)',
-        raisedShare: 'Auskragung über 1,50 m (Pkt. 9.1.3)',
-        overhangIncrement: 'Auskragung über 3,00 m (Pkt. 9.1.3)',
-        overhangIncrementMetres: 'Auskragung über 3,00 m: {metres} angefangene m (Pkt. 9.1.3)',
-        depthIncrement: 'Raumtiefe über 5,00 m (Pkt. 9.1.4)',
-        depthIncrementMetres: 'Raumtiefe über 5,00 m: {metres} angefangene m (Pkt. 9.1.4)',
+        baseShare: 'Grundanforderung',
+        raisedShare: 'Auskragung über {from} m',
+        overhangIncrement: 'Auskragung über {from} m',
+        overhangIncrementMetres: 'Auskragung über {from} m: {metres} angefangene m',
+        depthIncrement: 'Raumtiefe über {from} m',
+        depthIncrementMetres: 'Raumtiefe über {from} m: {metres} angefangene m',
       },
       line: {
         layerResistance: 'Wärmedurchlasswiderstand {layer}',
@@ -634,123 +591,160 @@ export const chat: typeof en.chat = {
         requiredShare: 'Erforderlicher Anteil',
       },
       check: {
-        stepRule: 'Schrittmaßregel 62 ± 3 cm',
+        stepRule: 'Schrittmaß',
         riserMax: 'Stufenhöhe',
         goingMin: 'Stufenauftritt',
         uMax: 'U-Wert',
-      uMaxRenovation: 'U-Wert, ohne Sanierungskonzept',
         routeMax: 'Gehweglänge',
         daylightMin: 'Lichteintrittsfläche',
       },
-      caveat: {
-        uValueNewBuild:
-          'Höchstwert für den Neubau (OIB-Richtlinie 6, Pkt. 4.4.1, Zeile {row}). Bei der Renovierung mittels Einzelmaßnahmen gilt Pkt. 4.5.',
-        uValueRenovation:
-          'Renovierung mittels Einzelmaßnahmen ohne Sanierungskonzept (Pkt. 4.5 b): der Höchstwert der Zeile {row} um mindestens 24 % unterschritten. Mit einem Sanierungskonzept nach Pkt. 4.5 a) bestimmt dieses den Wert; eine größere Renovierung fällt nicht unter Pkt. 4.5.',
-        uValueMeasureUnknown:
-          'Ob Neubau (Pkt. 4.4.1) oder Renovierung (Pkt. 4.5), ist nicht angegeben; davon hängt der Höchstwert ab.',
-        uValueMajorRenovation:
-          'Größere Renovierung: Es gelten die Anforderungen an Energiekennzahlen nach Pkt. 4.3, nicht die Höchstwerte einzelner Bauteile; die Karte rechnet den U-Wert, beurteilt ihn aber nicht.',
-        uValueScope:
-          'Homogene Schichten nach ÖNORM EN ISO 6946; Luftschichten, inhomogene Schichten und Korrekturen sind nicht berücksichtigt.',
-        routeFromRoom: 'Gemessen von der entferntesten Stelle des Raumes (Pkt. 5.1.1).',
-        routeFromDwelling:
-          'Gemessen ab der Wohnungseingangstüre (Pkt. 5.1.2): für eine Wohnung über höchstens zwei Geschoße, deren Fluchtweg zu einem Treppenhaus oder einer Außentreppe führt.',
-        routeOnlyGuideline2:
-          'Abgebildet ist nur OIB-Richtlinie 2. Für Betriebsbauten (2.1), Garagen und Parkdecks (2.2) und Gebäude mit einem Fluchtniveau über 22 m (2.3) gelten deren eigene Bestimmungen.',
-        daylightRoomsOnly:
-          'Gilt für Aufenthaltsräume (Pkt. 9.1.1), nicht für Räume, deren Nutzung eine geringere oder keine natürliche Belichtung erfordert (Pkt. 9.1.6).',
-        daylightAngle:
-          'Vorausgesetzt ist ein freier Lichteinfall unter 45° zur Horizontalen, seitlich höchstens 30° verschwenkt (Pkt. 9.1.2); die Karte prüft ihn nicht.',
-        daylightOtherLaw:
-          'Der Zuschlag für die Raumtiefe gilt, sofern andere Rechtsmaterien (z. B. die Arbeitsstättenverordnung) nichts Abweichendes bestimmen.',
-        daylightWinterGarden:
-          'Ist dem Fenster ein Wintergarten oder eine verglaste Loggia vorgelagert, gilt die Anforderung für die äußere und die innere Lichteintrittsfläche (Pkt. 9.1.5); die Karte prüft nur eine davon.',
-      },
     },
-    // Ein Dokument, das Piloti in den Arbeitsordner dieser Unterhaltung
-    // geschrieben hat. Keine Projektunterlage: nichts davon ist abgelegt,
-    // indexiert oder zitierfähig, bis eine Person es ins Projekt übernimmt —
-    // genau das wird die (noch wirkungslose) Aktion unter der Karte tun.
+    page: {
+      eyebrow: { made: 'Neue Seite', changed: 'Seite geändert' },
+      open: 'Seite öffnen',
+      untitled: 'Seite',
+      shelf: { project: 'Projekt', office_shelf: 'Bürobibliothek', personal: 'Meine Ablage' },
+      gone: 'Diese Seite gibt es nicht mehr, oder Sie haben keinen Zugriff darauf.',
+      documentGone: 'Dieses Dokument gibt es nicht mehr, oder Sie haben keinen Zugriff darauf.',
+      unread: 'Die Seite lässt sich gerade nicht laden.',
+      retry: 'Erneut versuchen',
+      several: '{count} Seiten',
+      showAll: 'Alle {count} Seiten zeigen',
+      showFewer: 'Weniger zeigen',
+    },
     documentDraft: {
+      release: {
+        title: 'Beruht auf vertraulichen Unterlagen',
+        body: 'Nicht alle, die den gewählten Ort sehen, dürfen diese Quellen lesen. Prüfen Sie den Entwurf, bevor Sie ihn dort ablegen:',
+        folder: 'Ordner „{name}“',
+        folderIn: 'Ordner „{name}“ in {project}',
+        project: 'Projekt „{name}“',
+        connector: 'Ein Konnektor, gelesen mit Ihrem Konto',
+        confirm: 'Ich habe den Entwurf geprüft. Er enthält nichts Vertrauliches aus diesen Quellen.',
+        file: 'Freigeben und ablegen',
+        keep: 'Nicht ablegen',
+      },
       eyebrow: 'Entwurf',
-      // Wie oft dieser Pfad in dieser Unterhaltung geschrieben wurde. Eigenes
-      // Token neben der Größe, damit eine Sprache das „v" fallen lassen kann.
       version: 'v{version}',
-      // Der Stand eines einmal geschriebenen Entwurfs: Ein Schreibvorgang ist
-      // keine Geschichte, also nennt die Karte den Zustand, statt ihn zu zählen.
       draftState: 'Entwurf',
-      // Der Entwurf liegt nur in dieser Unterhaltung. „Ins Projekt ablegen"
-      // legt ihn über die Ablagetür des BFF ab, in der Sitzung der Lesenden —
-      // ein Druck, keine Bitte, keine zweite Runde. Ein namensgleiches
-      // Dokument, das schon im Projekt liegt, ist ein 409, den die Karte mit
-      // einer ausdrücklichen Bestätigung beantwortet statt mit einer stillen
-      // zweiten Kopie.
       file: 'Ins Projekt ablegen',
       filing: 'Wird abgelegt …',
       fileError: 'Das Ablegen hat nicht geklappt. Bitte erneut versuchen.',
       fileConflict: 'Ein Dokument mit diesem Namen liegt bereits im Projekt.',
       fileAnyway: 'Trotzdem ablegen',
-      // Die Referenz ist abgelegt und eine Person hat die Fassung
-      // weitergereicht: nichts erneut zu versuchen und nichts zu bestätigen —
-      // ab hier sind die Dateien zuständig.
-      fileSubmitted: 'Dieser Entwurf ist bereits abgelegt. Weiter unter Dateien.',
-      // Die Lesefläche des unabgelegten Entwurfs: Die Bytes liegen im
-      // Arbeitsordner des Agenten und kommen über die Entwurfs-Vorschautür des
-      // BFF. Ein Lesen, also schreibt sie nichts und bleibt presentational.
+      fileSubmitted: 'Dieser Entwurf ist bereits abgelegt. Weiter in der Ablage.',
       preview: 'Entwurf ansehen',
       previewLoading: 'Entwurf wird geladen …',
       previewError: 'Der Entwurf konnte nicht geladen werden.',
       previewRetry: 'Erneut versuchen',
-      // Ab hier liegt das Dokument im Projekt.
-      filed: 'Liegt als Entwurf im Projekt',
+      filed: 'Liegt im Projekt',
       open: 'Im Projekt öffnen',
-      submit: 'Zur Freigabe einreichen',
-      submitting: 'Wird eingereicht …',
-      submitted: 'Zur Freigabe eingereicht – wartet auf eine Person',
-      // Der Zustand, den eine Person schon gesetzt hat. Kein Knopf: Was jetzt
-      // passiert, entscheidet sie unter Dateien.
-      inReview: 'In Prüfung',
-      changesRequested: 'Änderungen angefordert',
-      approved: 'Freigegeben',
-      published: 'Veröffentlicht',
-      // Eine Fassung, die eine neuere überholt hat: weder Entwurf noch
-      // Freigabe — sie ist gelesen, aber nicht mehr die aktuelle.
-      ersetzt: 'Ersetzt',
-      error: 'Das Einreichen hat nicht geklappt. Bitte unter Dateien erneut versuchen.',
+      personal: {
+        file: 'In Meine Ablage legen',
+        fileConflict: 'Eine Datei mit diesem Namen liegt bereits in Meine Ablage.',
+        fileAnyway: 'Unter neuem Namen ablegen',
+        filed: 'Liegt in Meine Ablage',
+        filedIn: 'Liegt in Meine Ablage, Ordner „{folder}“',
+        updated: 'Aktualisiert, liegt in Meine Ablage',
+        update: 'In Meine Ablage aktualisieren',
+        eyebrowFiled: 'In Meine Ablage',
+        open: 'In Meine Ablage öffnen',
+      },
     },
-    // Eine Aufgabe, die Piloti nach diesem Chat selbständig erledigt
-    // (ADR-0051). Die Karte bietet nichts an: die Zeile existiert schon, wenn
-    // sie erscheint, und der Laufblock darunter sagt, wie es steht — die Karte
-    // ist die Quittung (was, welcher Art, bis wann) und nennt keinen Status.
-    // Wo Piloti in einem Dokument hingesehen hat (ADR-0128): je Ansicht die
-    // Seite und die Stelle, und was Piloti in der Runde gezeigt hat.
+    viewDraft: {
+      revised: 'Diese Ansicht wurde weiter unten überarbeitet.',
+      removed: 'Ansicht gelöscht',
+    },
+    fileDraft: {
+      revisedFiledNumbered: 'Liegt als Fassung {number} von „{name}“ im Projekt',
+      removedFiled: 'Was davon im Projekt liegt, bleibt dort.',
+      deleteKeepsFiled: 'Was davon im Projekt abgelegt ist, bleibt dort.',
+      changedSinceFiling: 'Seit dem Ablegen geändert',
+      updateInProject: 'Im Projekt aktualisieren',
+      updating: 'Wird aktualisiert …',
+      updated: 'Aktualisiert, liegt im Projekt',
+      revisedFiled: 'Liegt als neue Fassung von „{name}“ im Projekt',
+      superseded: 'Inzwischen überarbeitet',
+      removed: 'Entwurf gelöscht',
+      removedNote: 'Dieser Entwurf wurde aus diesem Chat gelöscht.',
+      delete: 'Entwurf löschen',
+      deleteTitle: 'Entwurf „{name}“ löschen?',
+      deleteDescription: 'Der Entwurf wird aus diesem Chat gelöscht.',
+      deleteCancel: 'Abbrechen',
+      deleteError: 'Der Entwurf ließ sich nicht löschen. Bitte erneut versuchen.',
+      menu: 'Weitere Aktionen zu {name}',
+      changedInProject: 'Jemand hat „{name}“ im Projekt seit dem Ablegen geändert.',
+      changedInProjectNumbered: 'Jemand hat „{name}“ im Projekt seit dem Ablegen geändert, jetzt Fassung {number}.',
+      overChanges: 'Trotzdem als neue Fassung ablegen',
+      asOwnFile: 'Als eigene Datei ablegen',
+      eyebrow: 'Entwurf in diesem Chat',
+      eyebrowFiled: 'Im Projekt',
+      format: {
+        word: 'Word-Dokument',
+        excel: 'Excel-Arbeitsmappe',
+        powerpoint: 'PowerPoint-Präsentation',
+        pdf: 'PDF-Dokument',
+        image: 'Bild',
+        drawing: 'CAD-Zeichnung',
+        csv: 'CSV-Tabelle',
+        markdown: 'Markdown-Text',
+        html: 'Ansicht',
+        text: 'Textdatei',
+      },
+      open: 'Öffnen',
+      openName: '{name} öffnen',
+      download: 'Herunterladen',
+      downloadName: '{name} herunterladen',
+      filedIn: 'Liegt in „{folder}“',
+      previewPending: 'Vorschau wird erstellt …',
+      previewNone: 'Keine Vorschau',
+      pageAlt: 'Erste Seite von {name}',
+      imageAlt: 'Vorschau von {name}',
+      viewerOffice: 'Vorschau als PDF, noch nicht im Projekt. Herunterladen gibt die Originaldatei ({format}).',
+      viewerDraft: 'Entwurf in diesem Chat, noch nicht im Projekt.',
+      viewerFailed: 'Die Vorschau ließ sich nicht erstellen. Herunterladen geht trotzdem.',
+      notFileable:
+        'Diese Datei lässt sich nicht im Projekt ablegen. Abgelegt werden Word, Excel, PowerPoint, PDF, SVG, PNG und Markdown.',
+      csvNotFileable:
+        'CSV lässt sich nicht im Projekt ablegen, weil die Datei keine Kennzeichnung als KI-Entwurf tragen kann. Als Excel-Arbeitsmappe geht es.',
+      askForExcel: 'Als Excel anfordern',
+      askForExcelPrompt: 'Bitte erstelle {name} als Excel-Arbeitsmappe (.xlsx), damit ich sie im Projekt ablegen kann.',
+    },
     look: {
+      counted: 'Gezählt',
+      countedAll: '{what}: alle {total} auf dem Plan zeigen',
+      countedUnnamed: 'Gefunden',
+      toCheck: '{count} zu prüfen',
+      toCheckAt: '{position} von {of} zu prüfen',
+      toCheckAll: '{what}: {count} unsichere Stellen nacheinander auf dem Plan zeigen',
       eyebrow: 'Angesehen',
       looked: 'S. {page}',
       shown: 'Gezeigt auf S. {page}',
       wholePage: 'ganze Seite',
-      // Was Piloti von der Seite abgelesen hat, nie eine Messung (ADR-0125).
       reading: 'Gelesen: {reading}',
       readingNote: 'Von {productName} abgelesen, nicht gemessen.',
-      // Klappt auf, wonach {productName} gesucht und was es abgelesen hat.
       explanation: 'Erläuterung',
       embeddedImage: 'Bild {index}',
       open: '{document}, S. {page} öffnen',
     },
-    // Zwei Fassungen eines Dokuments, die Änderungen auf jeder eingerahmt (ADR-0128, V10).
     revisionCompare: {
       eyebrow: 'Fassungen verglichen',
-      page: 'S. {page}',
+      title: '{sheet}, Seite {page}',
+      page: 'Seite {page}',
       older: 'Ältere Fassung',
       newer: 'Neuere Fassung',
-      open: '{side}, S. {page}: mit den Änderungen öffnen',
+      side: '{side}, Seite {page}',
+      open: '{side}, Seite {page}: mit den Änderungen öffnen',
+      minor: '{count, plural, one {# kleinere Änderung} other {# kleinere Änderungen}}',
+      openCompare: 'Im Vergleich öffnen',
+      openAllInCompare: 'Alle {count} Änderungen im Vergleich öffnen',
+      against: 'Verglichen mit {name}',
+      openCompareLabel: '{title}: im Vergleich öffnen',
     },
     taskCreated: {
       eyebrow: 'Aufgabe',
       due: 'bis {date}',
       open: 'Chat öffnen',
-      // Die vier Arten, in den Worten, in denen die Nutzerin sie beauftragt hat.
       kind: {
         complianceCheck: 'Normprüfung',
         submissionCheck: 'Einreichcheck',
@@ -758,23 +752,14 @@ export const chat: typeof en.chat = {
         revision: 'Überarbeitung',
       },
     },
-    // Die Änderung an der Ablage, die Piloti VORGESCHLAGEN hat. Bis zum
-    // Annehmen ist nichts geschehen: Der Agent kann gar keine Dokumentzeile
-    // schreiben, die Karte ist also alles, was hinten passiert ist. Das
-    // Annehmen ruft dieselben Routen wie die Dateiablage — in der Sitzung der
-    // Lesenden.
     fileOperationProposal: {
-      // Eine Augenbraue je Verb: Welche Art von Änderung das ist, gehört vor
-      // die erste Zeile und nicht dahinter.
       eyebrow: {
         move: 'Verschieben',
         rename: 'Umbenennen',
         create_folder: 'Neuer Ordner',
         assign: 'Zuweisen',
       },
-      // Eine Verschiebung, die ihren Zielordner erst anlegt: Er steht vor den Zeilen.
       newFolder: 'Neuer Ordner',
-      // Die oberste Ebene hat keinen Pfad, aber einen Namen, den Menschen sagen.
       root: 'Oberste Ebene',
       applied: {
         move: '{count, plural, one {Datei verschoben.} other {# Dateien verschoben.}}',
@@ -782,32 +767,20 @@ export const chat: typeof en.chat = {
         create_folder: '{count, plural, one {Ordner angelegt.} other {# Ordner angelegt.}}',
         assign: '{count, plural, one {Datei zugewiesen.} other {# Dateien zugewiesen.}}',
       },
-      // Einige Einträge einer Karte, die vor den Vorschlägen auf dem Server
-      // entschieden wurde. WELCHE, wird dort nicht gespeichert (eine Entscheidung
-      // ist eine Entscheidung und ein Zeitpunkt) — die Karte sagt, wo man nachsieht,
-      // statt zu raten.
       partial:
-        'Teilweise übernommen. Einige Einträge konnten nicht ausgeführt werden – sehen Sie unter Dateien nach.',
-      // Eine Karte, deren Vorschlag der Server hält, nennt die Zahl der
-      // gelungenen Einträge aus dem Ergebnis je Zeile.
+        'Teilweise übernommen. Einige Einträge konnten nicht ausgeführt werden – sehen Sie in der Ablage nach.',
       partialCount: '{applied} von {total} übernommen.',
       dismissed: 'Verworfen. Es wurde nichts geändert.',
-      // Eine Karte ohne gespeicherten Vorschlag (eine Antwort aus der Zeit
-      // davor, oder einer, den der Agent nicht ablegen konnte). Im Browser wird
-      // nichts mehr ausgeführt: Der Vorschlag bleibt lesbar, übernehmen lässt er
-      // sich nicht, und hier steht warum.
       notStored:
         'Konnte nicht als Vorschlag angelegt werden. Bitten Sie {productName}, die Änderung noch einmal vorzuschlagen.',
     },
-    // Ein Vorschlag, den der Server hält (ADR-0105), gleich welcher Art: Datei-
-    // änderung, Notiz oder Änderung am Projektkontext. Stand, Ergebnis und wer
-    // entschieden hat, kommen aus diesem Objekt — jede Leserin sieht die
-    // Entscheidung der Kollegin.
+    textBeforeDecision: 'Das schrieb {productName} davor:',
     proposalReceipt: {
       prompt: 'Übernehmen?',
       accept: 'Übernehmen',
       reject: 'Verwerfen',
       applying: 'Wird übernommen …',
+      targetGone: 'Was hier geändert werden soll, gibt es nicht mehr oder Sie können es nicht mehr öffnen. Übernehmen geht nicht, verwerfen schon.',
       failed: 'Nichts konnte übernommen werden. Es wurde nichts geändert.',
       applyError: 'Konnte nicht übernommen werden.',
       dismissError: 'Konnte nicht verworfen werden.',
@@ -819,9 +792,7 @@ export const chat: typeof en.chat = {
         failed: 'Versucht von {name} · {when}',
         dismissed: 'Verworfen von {name} · {when}',
       },
-      // Der Name ist dieser Leserin nicht bekannt.
       someone: 'einer Kollegin oder einem Kollegen',
-      // Der Klick kam an, nachdem jemand anderes entschieden hatte.
       overtaken: 'Inzwischen wurde darüber entschieden.',
       readOnly: 'Sie können diesen Vorschlag lesen, in diesem Projekt aber nicht übernehmen.',
       loadError: 'Der Stand dieses Vorschlags konnte nicht geladen werden.',
@@ -835,7 +806,6 @@ export const chat: typeof en.chat = {
         onlyInProject: 'Nur im Projekt merken',
         saving: 'Wird gespeichert …',
         saved: 'Notiz gemerkt.',
-        // Die Überschrift der entschiedenen Karte, wenn bekannt ist, wohin die Notiz kam.
         savedIn: { organization: 'Im Gedächtnis des Büros gemerkt.', project: 'Im Projekt gemerkt.' },
         dismissed: 'Verworfen. Es wurde nichts gemerkt.',
       },
@@ -844,14 +814,111 @@ export const chat: typeof en.chat = {
         dismissed: 'Verworfen. Der Projektkontext blieb unverändert.',
       },
     },
-    // Eine Aktion, die Piloti über die MCP-Schnittstelle VORGESCHLAGEN hat
-    // (ADR-0122). Bis zum Annehmen ist nichts geschehen; das Annehmen führt sie
-    // in der Sitzung der Lesenden aus, die Route prüft die Berechtigung.
+    calibrationProposal: {
+      eyebrow: 'Maßstab bestätigen',
+      question: 'Ist die markierte Strecke {length} lang?',
+      meaning: 'Dann rechnet {productName} alle Messungen in diesem Bereich mit Maßstab {ratio}. Bisher ist er geschätzt.',
+      dismissMeaning: 'Verwerfen: Der Maßstab bleibt geschätzt.',
+      caption: '{document} · Seite {page}',
+      captionPage: 'Seite {page}',
+      captionTail: 'Seite {page}',
+      receipt: '{length} · {place}',
+      picture: 'Seite {page}, Ausschnitt mit der markierten Strecke',
+      drawing: 'Ausschnitt wird geladen',
+      waiting: 'Der Ausschnitt wird noch geladen.',
+      accept: 'Bestätigen',
+      accepting: 'Wird bestätigt …',
+      refused: {
+        denied:
+          'Sie können diese Zeichnung nicht öffnen und den Maßstab deshalb nicht prüfen. Bitten Sie jemanden mit Zugriff, ihn zu bestätigen.',
+        unavailable:
+          'Die Zeichnung lässt sich gerade nicht anzeigen, deshalb können Sie den Maßstab hier nicht prüfen. Laden Sie die Seite später neu oder bitten Sie {productName}, den Maßstab noch einmal vorzuschlagen.',
+        incomplete:
+          'Diesem Vorschlag fehlt, wo die Strecke liegt oder wie lang sie ist. Bitten Sie {productName}, den Maßstab noch einmal vorzuschlagen.',
+      },
+      applied: 'Maßstab bestätigt. Messungen in diesem Bereich gelten jetzt als bestätigt.',
+      appliedRatio: 'Maßstab {ratio} bestätigt. Messungen in diesem Bereich gelten jetzt als bestätigt.',
+      dismissed: 'Maßstab nicht bestätigt. Er bleibt geschätzt.',
+    },
+    decisionProposal: {
+      eyebrow: {
+        record: 'Entscheidung festhalten',
+        decide: 'Offene Frage entscheiden',
+        correct: 'Entscheidung berichtigen',
+        replaces: 'Entscheidung ersetzen',
+        answer: 'Ihre Antwort',
+        attach: 'Unterlagen zur Entscheidung',
+      },
+      before: { question: 'Offene Frage', now: 'Bisher', decision: 'Entscheidung' },
+      facts: {
+        decidedBy: 'Entschieden von',
+        decidedOn: 'Entschieden am',
+        appliesTo: 'Gilt für',
+        folder: 'Ordner',
+        alongside: 'Gilt schon',
+        reason: 'Grund',
+        source: 'Quelle',
+        quote: 'Gefunden in',
+        replaces: 'Ersetzt',
+        replacedUntilNow: 'Ersetzte bisher',
+        stillHolds: 'Gilt weiter',
+        takesItsPlace: 'Stattdessen gilt',
+        beside: 'Gilt daneben weiter',
+        besideUntilNow: 'Galt bisher daneben',
+        note: 'Begründung',
+        newStatement: 'Neuer Wortlaut',
+        documents: 'Liegt dabei',
+        attached: 'Kommt dazu',
+        takenOff: 'Kommt weg',
+      },
+      answers: { yes: 'Ja, so wurde es entschieden', no: 'Nein, das wurde nicht entschieden', someone_else: 'Entschieden hat {name}', outdated: 'Das wurde so entschieden, gilt aber nicht mehr', unsure: 'Davon weiß ich nichts', take_back: 'Meine Bestätigung war ein Versehen', held_again: 'Sie gilt doch noch', says_over: 'Das gilt nicht mehr', still_holds: 'Das gilt weiter' },
+      named: 'Nr. {number}: {statement}',
+      namedPart: 'Nr. {number}: {statement} (nur für {part})',
+      quoted: '„{text}“',
+      hidden: 'eine interne Entscheidung',
+      unseenDocument: 'ein Dokument, das Sie nicht öffnen dürfen',
+      changedDocument: '{name} (seither geändert)',
+      goneDocument: '{name} (gelöscht)',
+      nothing: 'nichts',
+      wholeProject: 'das ganze Projekt',
+      withoutProof: 'Es liegt kein Dokument dabei, das das belegt.',
+      you: 'Ihnen',
+      someone: 'jemand anderem',
+      internal: 'Intern: Nur die Genannten lesen sie. Andere merken höchstens, dass es etwas Internes gibt, etwa wenn sie eine Entscheidung ersetzt.',
+      askedFirst: 'Sie gilt erst, wenn {name} zustimmt.',
+      leadFirst: 'Leiten Sie das Projekt, gilt sie sofort. Sonst gilt sie erst, wenn die Projektleitung zustimmt.',
+      holdsNow: 'Mit Ihrem Ja gilt sie sofort.',
+      reopened: 'Die Frage ist dann wieder offen: {question}',
+      outdated: 'Sie wird nicht bestätigt und ersetzt nichts. Sie bleibt nur zum Nachlesen.',
+      ended: 'Sie gilt ab dann nicht mehr und bleibt nur zum Nachlesen. Was sie ersetzt hat, gilt nicht wieder.',
+      heldAgain: 'Sie gilt dann wieder, wenn keine andere Entscheidung sie ersetzt.',
+      saysOver: '{name} wird gefragt. Bis zur Antwort gilt die Entscheidung weiter.',
+      saysOverUnnamed: 'Die Projektleitung wird gefragt. Bis zur Antwort gilt die Entscheidung weiter.',
+      readsWhileAsked: 'Sie ist intern. {name} liest sie dann, bis die Antwort da ist.',
+      stillHolds: '{name} meint, sie gilt nicht mehr. Mit dieser Antwort ist das erledigt.',
+      stillHoldsUnnamed: 'Jemand meint, sie gilt nicht mehr. Mit dieser Antwort ist das erledigt.',
+      unsure: '{name} wird gefragt, woher das kommt. Bis zur Bestätigung gilt sie nicht.',
+      unsureUnnamed: 'Wer sie festgehalten hat, wird gefragt, woher das kommt. Bis zur Bestätigung gilt sie nicht.',
+      takenBack: 'Sie gilt dann nicht mehr und wartet wieder auf eine Bestätigung. Was sie ersetzt hat, gilt wieder, wenn es keine andere Entscheidung ersetzt.',
+      internalTo: 'Intern: Nur {names} lesen sie. Andere merken höchstens, dass es etwas Internes gibt, etwa wenn sie eine Entscheidung ersetzt.',
+      internalAfter: 'Intern: Danach lesen sie nur noch {names}. Wer hier nicht steht, liest sie dann nicht mehr, auch Sie nicht.',
+      projectLead: 'die Projektleitung',
+      youAsReader: 'Sie',
+      unreadable: 'Diese Entscheidung lässt sich hier nicht anzeigen. Deshalb können Sie ihr hier auch nicht zustimmen.',
+      moved: 'Die Entscheidung hat sich inzwischen geändert. Bitten Sie um einen neuen Vorschlag.',
+      applied: {
+        record: 'Festgehalten.',
+        decide: 'Die Frage ist entschieden.',
+        correct: 'Berichtigt.',
+        replaces: 'Eingetragen, was ersetzt wird.',
+        answer: 'Ihre Antwort ist eingetragen.',
+        attach: 'Eingetragen, was bei der Entscheidung liegt.',
+      },
+      dismissed: 'Nicht übernommen. An den Entscheidungen hat sich nichts geändert.',
+    },
     operationProposal: {
       eyebrow: 'Aktion',
-      // „{operation}“ ist der technische Name der Aktion, er bleibt unübersetzt.
-      operation: 'Aktion: {operation}',
-      // Die Eingabefelder, die die meisten Aktionen haben, wie die Karte sie nennt (`NAMED_INPUT_KEYS`).
+      destructive: 'Entfernt oder ersetzt etwas. Prüfen Sie die Angaben, bevor Sie übernehmen.',
       inputKeys: {
         id: 'ID',
         name: 'Name',
@@ -898,7 +965,6 @@ export const chat: typeof en.chat = {
         permissions: 'Berechtigungen',
         sortOrder: 'Reihenfolge',
       },
-      // Eine Pfad-ID, nach dem Objekt benannt, das sie bezeichnet.
       targetType: {
         project: 'Projekt',
         document: 'Dokument',
@@ -910,10 +976,18 @@ export const chat: typeof en.chat = {
         member: 'Person',
       },
       inputLabel: 'Eingaben',
-      // Ein langer Wert ist erst gekürzt; „Übernehmen“ wartet, bis jeder ganz gelesen ist.
       showAll: 'Ganz anzeigen ({length} Zeichen)',
       showLess: 'Weniger anzeigen',
       readAllFirst: '{count, plural, one {Lies den gekürzten Wert ganz, bevor du übernimmst.} other {Lies die # gekürzten Werte ganz, bevor du übernimmst.}}',
+      group: {
+        title: '{count, plural, one {# Aktion vorgeschlagen} other {# Aktionen vorgeschlagen}}',
+        acceptAll: 'Alle übernehmen',
+        applying: 'Wird übernommen …',
+        nothingReady: 'Noch nichts übernehmbar: lies zuerst die gekürzten Werte unten.',
+        refused: '{count, plural, one {# Aktion konnte nicht übernommen werden:} other {# Aktionen konnten nicht übernommen werden:}}',
+        unknown: 'Die Anfrage kam nicht zurück; jede Aktion unten zeigt, was mit ihr geschehen ist.',
+        note: 'Jede Aktion wird einzeln übernommen; eine Aktion mit gekürztem Wert wartet, bis du ihn gelesen hast.',
+      },
       targetsLabel: 'Betrifft',
       target: {
         project: 'Projekt {name}',
@@ -930,23 +1004,16 @@ export const chat: typeof en.chat = {
       applied: 'Die Aktion wurde ausgeführt.',
       dismissed: 'Verworfen. Die Aktion wurde nicht ausgeführt.',
     },
-    // Die Vorschlagskarte im Chat eines anderen Assistenten (Claude, ChatGPT,
-    // VS Code), als MCP App von Pilotis MCP-Server gezeichnet (ADR-0142). Dieselbe
-    // Quittung wie in Piloti; hier nur die Zeilen, die dieser Rahmen braucht.
     mcpApp: {
       source: 'Von {productName}',
       fileTitle: '{count, plural, one {Eine Änderung an einer Datei} other {# Änderungen an Dateien}}',
       memoryTitle: 'Eine Notiz, die {productName} sich merken soll',
-      // Eine Profiländerung zeigt Vorher und Nachher am aktuellen Profil, das der
-      // Rahmen nicht lesen kann: Darüber wird in Piloti entschieden.
       decideInAgent: 'Dieser Vorschlag ändert den Projektkontext. Öffnen Sie das Projekt in {productName}, um ihn mit den aktuellen Werten zu vergleichen und zu entscheiden.',
+      connectorCall: 'Dieser Aufruf geht an einen Dienst außerhalb von {productName}. Öffnen Sie {productName}, um zu sehen, was gesendet wird, und dort zu entscheiden.',
       unreadable: 'Dieser Vorschlag konnte nicht angezeigt werden.',
       waiting: 'Der Vorschlag wird geladen …',
+      none: 'Keine offenen Vorschläge.',
     },
-    // Was Piloti an einem Dokument getan hat: Anmerkungen gesetzt, in einem
-    // Thread geantwortet. Je Anmerkung ein „Übernehmen“ oder „Verwerfen“, und
-    // der Weg in die Prüfansicht an genau diese Stelle. Eine Datei heißt hier
-    // Dokument, nie „Plan“.
     canvasActivity: {
       headline: {
         proposed: '{count, plural, one {# Anmerkung vorgeschlagen} other {# Anmerkungen vorgeschlagen}}',
@@ -982,8 +1049,6 @@ export const chat: typeof en.chat = {
       },
       error: 'Konnte nicht gespeichert werden.',
       forbidden: 'Sie können diese Anmerkung nicht ändern.',
-      // Was Piloti auf Bitte der Person an einer Anmerkung geändert hat, in
-      // ihren Worten: „#4 erledigt“, „#4 Anna zugewiesen“.
       change: {
         taken: 'übernommen',
         reopened: 'wieder geöffnet',
@@ -1009,12 +1074,9 @@ export const chat: typeof en.chat = {
       undone: 'Rückgängig gemacht',
       movedSince: 'Seitdem geändert, jetzt {state}',
       deleted: 'Anmerkung #{number} gelöscht',
-      // Who the turn acted for, and why an undo did not happen (ADR-0109).
       forPerson: 'für {name}',
       movedOn: 'Jemand hat das inzwischen geändert, daher bleibt es, wie es ist.',
       alreadyUndone: 'Das wurde bereits rückgängig gemacht.',
-      // Mehrere Vorschläge auf einmal (Übernehmen oder Verwerfen je Anmerkung
-      // bleibt) und der Stand des Threads auf einen Blick.
       batch: {
         acceptAll: 'Alle übernehmen',
         accepting: 'Wird übernommen …',
@@ -1036,22 +1098,13 @@ export const chat: typeof en.chat = {
         someone: 'jemand',
       },
     },
-    verdictHeader: {
-      confidenceHigh: 'hohe Sicherheit',
-      confidenceMedium: 'mittlere Sicherheit',
-      confidenceLow: 'geringe Sicherheit',
-    },
-    // ── Beschriftungen in den Zeichnungen ──────────────────────────────────
-    // Was in der Skizze selbst steht. Symbole (±0,00, Ø, N), Einheiten und
-    // Normbezeichnungen (A++ … G, DnT,w) stehen bewusst nicht hier: sie sind
-    // in jeder Sprache dasselbe Zeichen.
     schematics: {
       daylight: {
         glassArea: 'Lichteintrittsfläche',
         window: 'Fenster',
         obstruction: 'Lichteinfall 45° — {label}',
         requiredArea:
-          'Bodenfläche {floor} m² → erforderliche Lichteintrittsfläche ≥ {required} m² (10 %).',
+          'Bodenfläche {floor} m² → erforderliche Lichteintrittsfläche ≥ {required} m² ({share} %).',
         obstructionPierces: 'Die Verschattung durchdringt den 45°-Lichteinfallskegel.',
       },
       egress: {
@@ -1108,19 +1161,28 @@ export const chat: typeof en.chat = {
       stair: {
         section: 'SCHNITT',
         plan: 'GRUNDRISS',
-        // Stufennotation, wie sie im Schnitt eines Einreichplans steht.
         stepNotation: '{count} Stg · {rise}/{going} cm',
-        // Ohne Steigung und Auftritt bleibt nur die Anzahl.
         stepCount: '{count, plural, one {# Stufe} other {# Stufen}}',
       },
     },
   },
   agentPrompt: {
+    questions: {
+      progress: '{current} von {total}',
+      own: 'Etwas anderes …',
+      free: 'Ihre Antwort …',
+      recommended: 'Empfohlen',
+      back: 'Vorige Frage',
+      next: 'Nächste Frage',
+      skip: 'Überspringen',
+      answerLater: 'Später antworten',
+      runWaits: 'Der Lauf wartet auf Ihre Antwort',
+      skipped: 'Entscheiden Sie',
+      skipRest: 'Alle Fragen {productName} überlassen',
+      upload: 'Datei hochladen',
+    },
     plan: {
       points: 'Abschnitte',
-      addPoint: 'Abschnitt ergänzen',
-      addPlaceholder: 'Weiteren Abschnitt eintragen …',
-      removePoint: 'Abschnitt streichen: {point}',
       genre: 'Art des Berichts',
       genres: {
         inspection_report: 'Prüfbericht',
@@ -1135,70 +1197,44 @@ export const chat: typeof en.chat = {
         label: 'Unterlagen',
         basis: 'Vollständig lesen:',
         excluded: 'Ausgeschlossen:',
-        none: 'Keine Unterlagen benannt – die Recherche liest, was sie findet.',
-        choose: 'Unterlagen wählen',
-        removeRead: 'Nicht mehr vollständig lesen: {name}',
-        removeExcluded: 'Nicht mehr ausgeschlossen: {name}',
       },
-      frame: 'Datengrundlage',
-      frameNote: 'Die im Eingabefeld gewählten Quellen. Ändern Sie sie dort, bevor Sie den Plan genehmigen.',
     },
     awaitingOther: '{productName} wartet auf {name}',
     awaitingSomeone: '{productName} wartet auf eine andere Person',
     needsInput: '{productName} benötigt Ihre Eingabe',
     receivedInput: '{productName} hat Ihre Eingabe erhalten',
-    approvePlan: 'Plan genehmigen',
-    // The current three-way plan decision (start / answer briefly / cancel).
-    startResearch: 'Recherche starten',
-    answerShallow: 'Kurz beantworten',
-    answerShallowAria: 'Frage kurz beantworten, ohne Deep Research',
-    cancelResearch: 'Abbrechen',
-    cancelResearchAria: 'Recherche abbrechen',
-    selectOption: 'Option auswählen: {option}',
     yourResponse: 'Ihre Antwort:',
-    approvalInstructionThreeWay:
-      'Starten Sie die Recherche, lassen Sie Ihre Frage stattdessen kurz beantworten, oder brechen Sie ab.',
-    durationHint:
-      'Die Deep-Research-Ausführung kann mehrere Minuten dauern und verbraucht Kontingent.',
-    // The plan bubble's scaffolding, localized in place of the backend's
-    // byte-stable English headers.
     planPreviewHeading: 'Rechercheplan',
     planTitleLabel: 'Titel:',
     planSectionsLabel: 'Abschnitte:',
-    // What the answered bubble echoes for a clicked decision — the wire
-    // keywords (approve/shallow/cancel/reject) never reach the reader.
     responseApproved: 'Recherche gestartet',
     responseShallow: 'Kurze Antwort angefordert',
     responseCancelled: 'Recherche abgebrochen',
-    // An answered plan folds to one line; the plan as approved is behind it.
     planRecord: 'Plan freigegeben · {count, plural, one {# Abschnitt} other {# Abschnitte}}',
     showPlan: 'Plan anzeigen',
     hidePlan: 'Plan ausblenden',
   },
-  // Die einzelne Aufklappung in der Antwortfußzeile für alles hinter der
-  // Quellenzeile und den Kopieraktionen (Konfidenz, Merknotiz, Skills,
-  // Prüfhinweise, Bewertung, Zeitstempel).
-  // Under an answer the reader stopped, where the writing ended.
   answerStoppedMarker: 'Gestoppt',
   answerDetails: {
+    sheetDescription: 'Wie diese Antwort zustande kam.',
     trigger: 'Antwortdetails',
     triggerAria: 'Details zu dieser Antwort anzeigen',
-    // The trigger when the details hold a warning (cut-off, salvaged run,
-    // stripped citations, low confidence): the dot beside it says so visually.
     triggerAriaAttention: 'Details zu dieser Antwort anzeigen, mit Hinweisen zur Antwort',
-    // How long the turn took, question sent to answer final.
     duration: 'Antwort nach {duration}',
-    // What the answer cost in the organization's unit: the credits billed for
-    // it, or tokens on the organization's own provider key.
     costCredits: '{value} Punkte',
     costTokens: '{value} Tokens',
     costBreakdown: 'Eingabe {prompt} · Ausgabe {completion} · davon Nachdenken {reasoning} Tokens',
-    // Gelesen, aber nicht zitiert: was die Recherche sonst noch gelesen hat.
-    // Nur Dokument-Chips — keine Stellen, keine neuen Aussagen.
     readSources: {
       label: 'Gelesen, nicht zitiert',
       more: '+{count} weitere',
       less: 'Weniger anzeigen',
+    },
+    trail: {
+      label: 'Gelesen in',
+      withheldProject: 'Ein Projekt, das Sie nicht öffnen dürfen',
+      withheldFolder: 'Ein Ordner, den Sie nicht öffnen dürfen',
+      personalShelf: 'Meine Ablage',
+      personalMemory: 'Persönliches Gedächtnis',
     },
   },
   profilePatchCard: {
@@ -1228,13 +1264,21 @@ export const chat: typeof en.chat = {
       'Nicht gespeichert: Dieser Chat ist temporär, {productName} merkt sich daraus nichts. Speichern geht, sobald „Temporär“ ausgeschaltet ist.',
   },
   thinking: {
-    // Eine Zeile je Dokument, das Piloti angesehen hat (ADR-0128); die
-    // Vorschaubilder öffnen die Stelle.
+    measure: {
+      basis: {
+        confirmed: 'Maßstab 1:{ratio}, bestätigt',
+        estimated: 'Maßstab 1:{ratio}, geschätzt, noch nicht bestätigt',
+        confirmedPlain: 'Maßstab bestätigt',
+        estimatedPlain: 'Maßstab geschätzt, noch nicht bestätigt',
+        printed: 'abgelesen, nicht gemessen',
+      },
+      open: 'In der Zeichnung zeigen: {document}, S.\u00A0{page}',
+      show: 'In der Zeichnung zeigen',
+    },
     look: {
       place: 'S.\u00A0{page}, {where}',
       placeWhole: 'S.\u00A0{page}',
-      // Die Stelle einer Seite in Worten: Das Backend schickt sie deutsch
-      // (`page_region_words.py`), hier steht sie in der Sprache der Lesenden.
+      slideWhole: 'Folie\u00A0{page}',
       region: {
         topLeft: 'oben links',
         topRight: 'oben rechts',
@@ -1247,47 +1291,115 @@ export const chat: typeof en.chat = {
         pageCenter: 'in der Seitenmitte',
       },
     },
-    // Die Arbeitsliste der Herleitung (ADR-0132): eine Zeile je Aufruf, in
-    // Runden gruppiert. Die Sätze setzen sich aus den getypten Werten des
-    // Aufrufs zusammen, nie aus dem Text des Werkzeugs.
     work: {
       label: 'Arbeitsschritte',
-      // Der barrierefreie Name einer Zeile, die ein Dokument öffnet: der Satz der Zeile.
       open: '{target} – öffnen',
       running: 'läuft',
-      // Ein Aufruf, unter dem der Zug endete (Stopp, Fehler, Verbindung weg): kein Ergebnis.
       interrupted: 'abgebrochen',
       noHit: 'kein Treffer',
-      // Eine wörtliche Suche ohne Treffer, mit dem, was sie durchsucht hat.
       noHitIn: 'kein Treffer in {count, plural, one {#\u00A0Dokument} other {#\u00A0Dokumenten}}',
-      // Dasselbe im Dateisystem, wo jede Zahl Dateien zählt: „kein Treffer in 41 Dateien“.
       noHitInFiles: 'kein Treffer in {count, plural, one {#\u00A0Datei} other {#\u00A0Dateien}}',
       nothingFound: 'nichts gefunden',
-      // Ein Ordner oder Dokument, das es nicht gibt (ein gesperrter Ordner antwortet genauso).
       notFound: 'nicht gefunden',
-      // Eine Suche nach Dateinamen, auf die keine Datei passt.
+      noElement: 'kein passendes Element',
       noFile: 'keine Datei',
       failed: 'fehlgeschlagen',
-      // Eine wörtliche Suche, die nicht alles durchsuchen konnte: ihre Zahl ist eine Untergrenze.
-      // Nur ohne Zahl; mit einer Zahl sagen die gestrichelte Form und die Notiz darunter, dass sie eine Untergrenze ist.
       incomplete: 'unvollständig',
       incompleteNote: {
         hits: 'nicht alles durchsucht – es kann weitere Treffer geben',
         noHit: 'nicht alles durchsucht – das ist kein Nein',
       },
-      // Hinter „fehlgeschlagen“: was daraus für die Antwort folgt.
       failedNote: 'die Antwort stützt sich nicht darauf',
-      // Mehr als fünf Aufrufe in einem Schritt: die schwersten zuerst, der Rest gefaltet.
+      failure: {
+        unavailable: 'nicht vorhanden oder kein Zugriff',
+        unreachable: 'nicht erreichbar, die Antwort stützt sich nicht darauf',
+        busy: 'zu viele Abrufe auf einmal, die Antwort stützt sich nicht darauf',
+        unclear: 'die Änderung kann trotzdem erfolgt sein, bitte prüfen',
+        not_open: 'Öffnen Sie das Modell in Archicad und fragen Sie noch einmal.',
+        otherModel: {
+          other_project: 'Öffnen Sie das Modell dieses Projekts in Archicad und fragen Sie noch einmal.',
+          no_project: 'Verknüpfen Sie es mit diesem Projekt, wenn es dazugehört, oder öffnen Sie das Modell dieses Projekts, und fragen Sie noch einmal.',
+        },
+        not_answering: 'In Archicad ist wahrscheinlich ein Dialog oder Befehl offen. Beenden Sie ihn und fragen Sie noch einmal.',
+        openModel: 'Archicad konnte das so nicht ausführen.',
+        misfit: 'das Ergebnis fehlt in der Antwort',
+        misfitChange: 'es wurde nichts geändert',
+      },
+      noReply: 'ohne Rückmeldung',
+      notOpen: 'Modell nicht offen',
+      otherModel: {
+        other_project: '„{name}“ gehört zu einem anderen Projekt',
+        no_project: '„{name}“ ist mit keinem Projekt verknüpft',
+        unnamed: 'anderes Modell offen',
+      },
+      openModel: {
+        reads: { doing: 'Liest in Archicad: {what}', done: 'In Archicad gelesen: {what}', weighing: 'Wertet aus: {what}' },
+        readsSelection: { doing: 'Liest Ihre Auswahl in Archicad', done: 'Auswahl in Archicad gelesen', weighing: 'Wertet Ihre Auswahl aus' },
+        looksUp: { doing: 'Sucht im Modell die Eigenschaft „{property}“', done: 'Eigenschaft „{property}“ im Modell gesucht', weighing: 'Wertet „{property}“ aus' },
+        findsCommand: { doing: 'Sucht den Befehl in Archicad', done: 'Befehl in Archicad gesucht', weighing: 'Bereitet den nächsten Schritt in Archicad vor' },
+        showedNothing: { doing: 'Nichts in Archicad hervorgehoben', done: 'Nichts in Archicad hervorgehoben' },
+        clears: { doing: 'Beendet die Hervorhebung in Archicad', done: 'Hervorhebung in Archicad beendet' },
+        weighing: {
+          openModelRead: 'Wertet das Modell aus',
+          openModelPreview: 'Fasst die Vorschau zusammen',
+          openModelCheck: 'Wertet die Prüfung aus',
+          openModelShow: 'Beschreibt das Gezeigte',
+        },
+        types: {
+          Wall: 'Wände',
+          Column: 'Stützen',
+          Beam: 'Unterzüge',
+          Window: 'Fenster',
+          Door: 'Türen',
+          Object: 'Objekte',
+          Lamp: 'Lampen',
+          Slab: 'Decken',
+          Roof: 'Dächer',
+          Mesh: 'Freiflächen',
+          Zone: 'Räume',
+          CurtainWall: 'Fassaden',
+          Shell: 'Schalen',
+          Skylight: 'Dachfenster',
+          Morph: 'Morphs',
+          Stair: 'Treppen',
+          Railing: 'Geländer',
+          Opening: 'Öffnungen',
+        },
+      },
+      proposed: 'vorgeschlagen',
+      proposedHead: 'Vorgeschlagen: {name}',
+      someChange: 'Änderung im Arbeitsbereich',
       more: '+{count} weitere',
       moreAllFound: '+{count} weitere, alle mit Ergebnis',
       fewer: 'Weniger anzeigen',
-      // Gleichartige Aufrufe in einer Zeile.
+      gist: '{count, plural, one {#\u00A0Aktion} other {#\u00A0Aktionen}}',
+      gistMore: '+{count}\u00A0weitere',
+      gistMisses: '{count, plural, one {#\u00A0ohne Ergebnis} other {#\u00A0ohne Ergebnis}}',
+      failedKind: {
+        openModel: '{count, plural, one {#\u00A0Abfrage in Archicad} other {#\u00A0Abfragen in Archicad}}',
+        search: '{count, plural, one {#\u00A0Suche} other {#\u00A0Suchen}}',
+        list: '{count, plural, one {#\u00A0Ordneransicht} other {#\u00A0Ordneransichten}}',
+        read: '{count, plural, one {#\u00A0Lesevorgang} other {#\u00A0Lesevorgänge}}',
+        look: '{count, plural, one {#\u00A0Seitenansicht} other {#\u00A0Seitenansichten}}',
+        lookup: '{count, plural, one {#\u00A0Suche in anderen Projekten} other {#\u00A0Suchen in anderen Projekten}}',
+        law: '{count, plural, one {#\u00A0Rechtsabfrage} other {#\u00A0Rechtsabfragen}}',
+        web: '{count, plural, one {#\u00A0Websuche} other {#\u00A0Websuchen}}',
+        model: '{count, plural, one {#\u00A0Modellabfrage} other {#\u00A0Modellabfragen}}',
+        workspace: '{count, plural, one {#\u00A0Arbeitsschritt} other {#\u00A0Arbeitsschritte}}',
+        measure: '{count, plural, one {#\u00A0Messung} other {#\u00A0Messungen}}',
+      },
+      failedSteps: '{count, plural, one {#\u00A0Schritt fehlgeschlagen} other {#\u00A0Schritte fehlgeschlagen}}: {kinds}',
+      failedStepsShort: '{count, plural, one {#\u00A0Schritt fehlgeschlagen} other {#\u00A0Schritte fehlgeschlagen}}',
+      failedOnly: '{kinds} fehlgeschlagen',
+      openEveryStep: 'Alle Schritte aufklappen',
+      foldEveryStep: 'Schritte zusammenfassen',
       times: '×{count}',
-      // Anführungszeichen in einer Suchanfrage, die selbst in „…“ steht.
       innerQuote: '‚{text}‘',
-      // Unter dem Ausschnitt eines Blicks: abgelesen ist keine Messung.
       readOff: 'abgelesen, nicht gemessen',
-      // Die Art eines Schritts, aus den Verben seiner Aufrufe.
+      currentDraft: 'aktueller Stand der Datei',
+      noNumber: 'keine Zahl',
+      noNumberNote:
+        'Meist ist der Maßstab dieser Seite unbekannt. Legen Sie ihn in der Zeichnung fest: „Messen“, dann „Maßstab festlegen“.',
       kind: {
         search: 'Suchen',
         read: 'Lesen',
@@ -1295,47 +1407,51 @@ export const chat: typeof en.chat = {
         look: 'Betrachten',
         model: 'Modell abfragen',
         workspace: 'Arbeitsbereich',
+        measure: 'Messen',
+        readMeasure: 'Lesen und Messen',
       },
       shelf: {
         project: 'im Projekt',
-        office: 'in der Büroablage',
+        office: 'in der Bürobibliothek',
+        personal: 'in Meine Ablage',
         base: 'im Basiswissen',
         web: 'im Web',
         session: 'in diesem Chat',
       },
-      // Die Ablagen des Dateisystems (ADR-0133), wie eine Zeile sie nennt: als Gegenstand eines Verbs …
       place: {
         project: 'das Projekt',
-        office: 'die Büroablage',
+        office: 'die Bürobibliothek',
+        personal: 'Meine Ablage',
         chat: 'die Dateien dieses Chats',
         law: 'die OIB-Richtlinien',
+        decisions: 'die Entscheidungen des Projekts',
         estate: 'alle Ablagen',
-        // … ein Ordner einer anderen Ablage unter ihrem Namen: als Gegenstand „die Büroablage › Vorlagen“,
-        // nach „in“ „in der Büroablage › Vorlagen“, in Anführungszeichen ohne Artikel „Büroablage › Vorlagen“.
         folderIn: '{place} ›\u00A0{folder}',
         crumb: {
-          office: 'Büroablage',
+          office: 'Bürobibliothek',
+          personal: 'Meine Ablage',
           chat: 'Chat',
           law: 'OIB-Richtlinien',
+          decisions: 'Entscheidungen',
         },
-        // Der Artikel vor dem Namen, wenn ein Ordner folgt: „den Chat › Pläne“, „im Chat › Pläne“.
         article: {
           office: { object: 'die', in: 'in der' },
+          personal: { object: '', in: 'in' },
           chat: { object: 'den', in: 'im' },
           law: { object: 'die', in: 'in den' },
+          decisions: { object: 'die', in: 'in den' },
         },
       },
-      // … und nach „in“: „Sucht Dateien „*.pdf“ im Projekt“.
       placeIn: {
         project: 'im Projekt',
-        office: 'in der Büroablage',
+        office: 'in der Bürobibliothek',
+        personal: 'in Meine Ablage',
         chat: 'in den Dateien dieses Chats',
         law: 'in den OIB-Richtlinien',
+        decisions: 'in den Entscheidungen des Projekts',
         estate: 'in allen Ablagen',
-        // Ein Ordner des Projekts: „in 03 Einreichung“.
         folder: 'in {folder}',
       },
-      // Das Verb steht gedämpft vor seinem Gegenstand: „Sucht wörtlich“ „„Brandabschnitt“ im Projekt“.
       verb: {
         search: 'Sucht',
         searchExact: 'Sucht wörtlich',
@@ -1343,21 +1459,19 @@ export const chat: typeof en.chat = {
         searchIn: 'Sucht in',
         searchExactIn: 'Sucht wörtlich in',
         searchRegexIn: 'Sucht nach Muster in',
-        // Ein Ordner, den Piloti aufmacht, um zu sehen, was darin liegt: „Öffnet 03 Einreichung“.
         list: 'Öffnet',
-        // Die wörtliche Suche im Dateisystem: „Durchsucht 03 Einreichung wörtlich nach „Brandabschnitt““.
         grep: 'Durchsucht',
-        // Die Suche nach Dateinamen: „Sucht im Projekt nach PDF-Dateien“.
         glob: 'Sucht',
         read: 'Liest',
         look: 'Betrachtet',
-        lookup: 'Sucht in anderen Projekten:',
+        lookup: 'Sucht in anderen Projekten',
         law: 'Sucht im RIS:',
-        web: 'Sucht im Web:',
-        model: 'Fragt das Gebäudemodell ab:',
+        web: 'Sucht im Web',
+        model: 'Fragt das Gebäudemodell ab',
         workspace: 'Arbeitsbereich:',
+        measure: 'Misst',
+        measurePrinted: 'Liest Maßzahl in',
       },
-      // Der Kopf eines fertigen Zugs mit genau einem Aufruf: was getan WURDE.
       done: {
         search: 'Gesucht: {name}',
         list: 'Geöffnet: {name}',
@@ -1368,8 +1482,9 @@ export const chat: typeof en.chat = {
         lookup: 'In anderen Projekten gesucht: {name}',
         law: 'Im RIS gesucht: {name}',
         web: 'Im Web gesucht: {name}',
-        model: 'Gebäudemodell abgefragt: {name}',
+        model: 'Gelesen: {name}',
         workspace: 'Im Arbeitsbereich: {name}',
+        measure: 'Gemessen: {name}',
       },
       doneFallback: {
         search: 'In den Dokumenten gesucht',
@@ -1381,20 +1496,385 @@ export const chat: typeof en.chat = {
         web: 'Im Web gesucht',
         model: 'Gebäudemodell abgefragt',
         workspace: 'Im Arbeitsbereich gearbeitet',
+        measure: 'In einer Zeichnung gemessen',
+      },
+      connectorTool: {
+        doing: 'Verwendet „{tool}“ in {connector}',
+        done: '„{tool}“ in {connector} verwendet',
+        name: '„{tool}“ in {connector} verwenden',
+      },
+      ofConnector: {
+        connectorCall: { doing: 'Verwendet {connector}', done: '{connector} verwendet', name: '{connector} verwenden' },
+        connectorToolFind: { doing: 'Sucht ein Werkzeug von {connector}', done: 'Werkzeug von {connector} gesucht', name: 'Werkzeug von {connector} suchen' },
+      },
+      ofPage: {
+        pageRead: { doing: 'Liest die Seite „{title}“', done: 'Seite „{title}“ gelesen', name: 'Seite „{title}“ lesen' },
+        pageCreate: { doing: 'Legt die Seite „{title}“ an', done: 'Seite „{title}“ angelegt', name: 'Seite „{title}“ anlegen' },
+        pageEdit: { doing: 'Schreibt in die Seite „{title}“', done: 'Seite „{title}“ bearbeitet', name: 'Seite „{title}“ bearbeiten' },
+        pageDuplicate: { doing: 'Dupliziert die Seite „{title}“', done: 'Seite „{title}“ dupliziert', name: 'Seite „{title}“ duplizieren' },
+      },
+      operation: {
+        noteSave: { doing: 'Speichert eine Notiz', done: 'Notiz gespeichert', name: 'Notiz speichern' },
+        notesRead: { doing: 'Liest die Notizen', done: 'Notizen gelesen', name: 'Notizen lesen' },
+        noteDelete: { doing: 'Löscht eine Notiz', done: 'Notiz gelöscht', name: 'Notiz löschen' },
+        noteUpdate: { doing: 'Ändert eine Notiz', done: 'Notiz geändert', name: 'Notiz ändern' },
+        noteTopicRename: { doing: 'Benennt ein Notizthema um', done: 'Notizthema umbenannt', name: 'Notizthema umbenennen' },
+        noteTopicDelete: { doing: 'Löscht ein Notizthema', done: 'Notizthema gelöscht', name: 'Notizthema löschen' },
+        notesClear: { doing: 'Löscht alle persönlichen Notizen', done: 'Alle persönlichen Notizen gelöscht', name: 'Alle persönlichen Notizen löschen' },
+        experienceExtract: { doing: 'Hält die Erfahrungen aus dem Projekt fest', done: 'Erfahrungen festgehalten', name: 'Erfahrungen aus dem Projekt festhalten' },
+        taskCreate: { doing: 'Legt eine Aufgabe an', done: 'Aufgabe angelegt', name: 'Aufgabe anlegen' },
+        tasksRead: { doing: 'Liest die Aufgaben', done: 'Aufgaben gelesen', name: 'Aufgaben lesen' },
+        taskUpdate: { doing: 'Ändert eine Aufgabe', done: 'Aufgabe geändert', name: 'Aufgabe ändern' },
+        taskDelete: { doing: 'Löscht eine Aufgabe', done: 'Aufgabe gelöscht', name: 'Aufgabe löschen' },
+        taskRun: { doing: 'Startet eine Aufgabe jetzt', done: 'Aufgabe gestartet', name: 'Aufgabe jetzt starten' },
+        taskRunCancel: { doing: 'Stoppt einen Lauf', done: 'Lauf gestoppt', name: 'Lauf stoppen' },
+        taskRunReview: { doing: 'Nimmt einen Lauf ab', done: 'Lauf abgenommen', name: 'Lauf abnehmen' },
+        taskTemplatesRead: { doing: 'Liest die Aufgabenvorlagen', done: 'Aufgabenvorlagen gelesen', name: 'Aufgabenvorlagen lesen' },
+        taskTemplateSave: { doing: 'Speichert eine Aufgabe als Vorlage', done: 'Vorlage gespeichert', name: 'Aufgabe als Vorlage speichern' },
+        taskTemplateUpdate: { doing: 'Ändert eine Aufgabenvorlage', done: 'Vorlage geändert', name: 'Aufgabenvorlage ändern' },
+        taskTemplateDelete: { doing: 'Löscht eine Aufgabenvorlage', done: 'Vorlage gelöscht', name: 'Aufgabenvorlage löschen' },
+        annotationsRead: { doing: 'Liest die Anmerkungen', done: 'Anmerkungen gelesen', name: 'Anmerkungen lesen' },
+        annotationsSet: { doing: 'Setzt Anmerkungen', done: 'Anmerkungen gesetzt', name: 'Anmerkungen setzen' },
+        annotationsUpdate: { doing: 'Ändert eine Anmerkung', done: 'Anmerkung geändert', name: 'Anmerkung ändern' },
+        annotationsDelete: { doing: 'Löscht eine Anmerkung', done: 'Anmerkung gelöscht', name: 'Anmerkung löschen' },
+        annotationsReply: { doing: 'Antwortet auf eine Anmerkung', done: 'Auf eine Anmerkung geantwortet', name: 'Auf eine Anmerkung antworten' },
+        replyTakeBack: { doing: 'Zieht eine Antwort zurück', done: 'Antwort zurückgezogen', name: 'Antwort zurückziehen' },
+        replyReword: { doing: 'Formuliert eine Antwort um', done: 'Antwort umformuliert', name: 'Antwort umformulieren' },
+        annotationsRecheck: { doing: 'Prüft offene Anmerkungen einer älteren Fassung', done: 'Ältere Anmerkungen geprüft', name: 'Ältere Anmerkungen prüfen' },
+        annotationPhotoRead: { doing: 'Sieht ein Foto an einer Anmerkung an', done: 'Foto angesehen', name: 'Foto ansehen' },
+        annotationPhotoRemove: { doing: 'Entfernt ein Foto', done: 'Foto entfernt', name: 'Foto entfernen' },
+        setAside: { doing: 'Stellt einen Befund zurück', done: 'Befund zurückgestellt', name: 'Befund zurückstellen' },
+        setAsideUndo: { doing: 'Nimmt einen zurückgestellten Befund wieder auf', done: 'Befund wieder aufgenommen', name: 'Befund wieder aufnehmen' },
+        annotationsExport: { doing: 'Exportiert die Anmerkungen', done: 'Anmerkungen exportiert', name: 'Anmerkungen exportieren' },
+        annotationRemind: { doing: 'Erinnert an eine Anmerkung', done: 'Erinnerung geschickt', name: 'An eine Anmerkung erinnern' },
+        annotationsSendDone: { doing: 'Gibt Erledigtes zur Kontrolle zurück', done: 'Zur Kontrolle zurückgegeben', name: 'Erledigtes zur Kontrolle zurückgeben' },
+        sitePhotoCheck: { doing: 'Gleicht ein Baustellenfoto mit offenen Anmerkungen ab', done: 'Baustellenfoto abgeglichen', name: 'Baustellenfoto abgleichen' },
+        sitePhotoRead: { doing: 'Liest den Abgleich eines Baustellenfotos', done: 'Abgleich gelesen', name: 'Abgleich lesen' },
+        sitePhotoDecide: { doing: 'Entscheidet über ein Baustellenfoto', done: 'Über Baustellenfoto entschieden', name: 'Über Baustellenfoto entscheiden' },
+        bcfExport: { doing: 'Exportiert als BCF', done: 'Als BCF exportiert', name: 'Als BCF exportieren' },
+        bcfImport: { doing: 'Übernimmt BCF-Themen ins Modell', done: 'BCF-Themen übernommen', name: 'BCF-Themen übernehmen' },
+        modelQuery: { doing: 'Fragt das Gebäudemodell ab', done: 'Gebäudemodell abgefragt', name: 'Gebäudemodell abfragen' },
+        documentLook: { doing: 'Sieht eine Seite an', done: 'Seite angesehen', name: 'Seite ansehen' },
+        filesBrowse: { doing: 'Sieht die Dateien durch', done: 'Dateien durchgesehen', name: 'Dateien durchsehen' },
+        passageRead: { doing: 'Liest eine Stelle im Dokument', done: 'Stelle im Dokument gelesen', name: 'Stelle im Dokument lesen' },
+        knowledgeSearch: { doing: 'Durchsucht die Dokumente', done: 'Dokumente durchsucht', name: 'Dokumente durchsuchen' },
+        modelMeasure: { doing: 'Misst im Gebäudemodell', done: 'Im Gebäudemodell gemessen', name: 'Im Gebäudemodell messen' },
+        drawingMeasure: { doing: 'Misst in einem Plan', done: 'Im Plan gemessen', name: 'In einem Plan messen' },
+        siteMeasure: { doing: 'Misst im Lageplan', done: 'Im Lageplan gemessen', name: 'Im Lageplan messen' },
+        modelRead: { doing: 'Liest das Gebäudemodell', done: 'Gebäudemodell gelesen', name: 'Gebäudemodell lesen' },
+        openModelRead: { doing: 'Liest das offene Modell', done: 'Offenes Modell gelesen', name: 'Offenes Modell lesen' },
+        openModelPreview: { doing: 'Erstellt die Vorschau in Archicad', done: 'Vorschau in Archicad erstellt', name: 'Vorschau in Archicad erstellen' },
+        openModelWithdraw: { doing: 'Zieht den Vorschlag zurück', done: 'Vorschlag zurückgezogen', name: 'Vorschlag zurückziehen' },
+        openModelRevert: { doing: 'Nimmt die Änderung zurück', done: 'Änderung zurückgenommen', name: 'Änderung zurücknehmen' },
+        openModelChange: { doing: 'Ändert das offene Modell', done: 'Offenes Modell geändert', name: 'Offenes Modell ändern' },
+        openModelCheck: { doing: 'Prüft das offene Modell', done: 'Offenes Modell geprüft', name: 'Offenes Modell prüfen' },
+        openModelShow: { doing: 'Hebt Elemente in Archicad hervor', done: 'Elemente in Archicad hervorgehoben', name: 'Bauteile in Archicad zeigen' },
+        openModelFile: { doing: 'Legt das offene Modell als IFC ab', done: 'Offenes Modell als IFC abgelegt', name: 'Offenes Modell als IFC ablegen' },
+        openModelLink: { doing: 'Ordnet das offene Modell dem Projekt zu', done: 'Modell zugeordnet', name: 'Modell dem Projekt zuordnen' },
+        openModelSharing: { doing: 'Schaltet das Kopieren ins Projekt um', done: 'Kopieren ins Projekt umgeschaltet', name: 'Modell ins Projekt kopieren ein- oder ausschalten' },
+        modelCopiesRead: { doing: 'Liest, was aus Archicad kopiert wird', done: 'Kopien aus Archicad gelesen', name: 'Kopien aus Archicad lesen' },
+        modelCopiesDelete: { doing: 'Löscht alle Kopien des Modells', done: 'Alle Kopien des Modells gelöscht', name: 'Alle Kopien des Modells löschen' },
+        cadUpdatesRead: { doing: 'Liest, wann die Rechner des Büros eine neue Version nehmen', done: 'Gelesen, wann die Rechner des Büros eine neue Version nehmen', name: 'Lesen, wann die Rechner eine neue Version nehmen' },
+        cadUpdatesSet: { doing: 'Legt fest, wann die Rechner des Büros eine neue Version nehmen', done: 'Festgelegt, wann die Rechner des Büros eine neue Version nehmen', name: 'Festlegen, wann die Rechner eine neue Version nehmen' },
+        cadReportsRead: { doing: 'Liest, was die Rechner des Büros melden', done: 'Gelesen, was die Rechner des Büros melden', name: 'Lesen, was die Rechner melden' },
+        cadReportsSet: { doing: 'Legt fest, was die Rechner des Büros melden', done: 'Festgelegt, was die Rechner des Büros melden', name: 'Festlegen, was die Rechner melden' },
+        computersRead: { doing: 'Liest die verbundenen Rechner', done: 'Verbundene Rechner gelesen', name: 'Verbundene Rechner lesen' },
+        computerEnd: { doing: 'Beendet die Verbindung des Rechners', done: 'Verbindung des Rechners beendet', name: 'Verbindung des Rechners beenden' },
+        openModelUnlink: { doing: 'Hebt die Zuordnung zum Projekt auf', done: 'Zuordnung zum Projekt aufgehoben', name: 'Zuordnung des Modells zum Projekt aufheben' },
+        viewpointRead: { doing: 'Sieht die Ansicht einer Anmerkung im Modell an', done: 'Ansicht angesehen', name: 'Ansicht ansehen' },
+        bimCheckConfirm: { doing: 'Bestätigt einen Prüfpunkt am Modell', done: 'Prüfpunkt bestätigt', name: 'Prüfpunkt bestätigen' },
+        bimCheckWithdraw: { doing: 'Zieht einen bestätigten Prüfpunkt zurück', done: 'Bestätigung zurückgezogen', name: 'Bestätigten Prüfpunkt zurückziehen' },
+        bimChecksRead: { doing: 'Liest die Werte der Modellprüfung', done: 'Werte der Modellprüfung gelesen', name: 'Werte der Modellprüfung lesen' },
+        draftFiled: { doing: 'Legt den Entwurf im Projekt ab', done: 'Entwurf im Projekt abgelegt', name: 'Entwurf im Projekt ablegen' },
+        draftRead: { doing: 'Liest einen Entwurf', done: 'Entwurf gelesen', name: 'Entwurf lesen' },
+        draftDelete: { doing: 'Löscht einen Entwurf aus dem Chat', done: 'Entwurf gelöscht', name: 'Entwurf löschen' },
+        diagramFile: { doing: 'Legt ein Diagramm im Projekt ab', done: 'Diagramm abgelegt', name: 'Diagramm im Projekt ablegen' },
+        otherProjects: { doing: 'Sieht in anderen Projekten nach', done: 'In anderen Projekten nachgesehen', name: 'In anderen Projekten nachsehen' },
+        projectsRead: { doing: 'Liest die Projekte', done: 'Projekte gelesen', name: 'Projekte lesen' },
+        decisionsRead: { doing: 'Liest die Entscheidungen', done: 'Entscheidungen gelesen', name: 'Entscheidungen lesen' },
+        decisionRead: { doing: 'Liest eine Entscheidung', done: 'Entscheidung gelesen', name: 'Entscheidung lesen' },
+        decisionRecord: { doing: 'Hält eine Entscheidung fest', done: 'Entscheidung festgehalten', name: 'Entscheidung festhalten' },
+        decisionCorrect: { doing: 'Berichtigt eine Entscheidung', done: 'Entscheidung berichtigt', name: 'Entscheidung berichtigen' },
+        decisionDecide: { doing: 'Hält fest, was entschieden wurde', done: 'Offene Frage entschieden', name: 'Offene Frage entscheiden' },
+        decisionReplaces: { doing: 'Hält fest, was ersetzt wird', done: 'Ersetzte Entscheidung vermerkt', name: 'Entscheidung ersetzen' },
+        decisionAnswer: { doing: 'Gibt Ihre Antwort weiter', done: 'Antwort zur Entscheidung gegeben', name: 'Entscheidung bestätigen oder zurückweisen' },
+        decisionAttach: { doing: 'Legt etwas zur Entscheidung', done: 'Unterlagen der Entscheidung geändert', name: 'Dateien und Seiten zu einer Entscheidung legen' },
+        decisionFolders: { doing: 'Liest die Ordner der Entscheidungen', done: 'Ordner der Entscheidungen gelesen', name: 'Ordner der Entscheidungen lesen' },
+        decisionFolderRename: { doing: 'Benennt einen Ordner der Entscheidungen um', done: 'Ordner der Entscheidungen umbenannt', name: 'Ordner der Entscheidungen umbenennen' },
+        projectRead: { doing: 'Liest das Projekt', done: 'Projekt gelesen', name: 'Projekt lesen' },
+        projectRecordRead: { doing: 'Liest den Steckbrief', done: 'Steckbrief gelesen', name: 'Steckbrief lesen' },
+        projectProfileRead: { doing: 'Liest die Projektdaten', done: 'Projektdaten gelesen', name: 'Projektdaten lesen' },
+        projectCreate: { doing: 'Legt ein Projekt an', done: 'Projekt angelegt', name: 'Projekt anlegen' },
+        projectDelete: { doing: 'Löscht ein Projekt', done: 'Projekt gelöscht', name: 'Projekt löschen' },
+        projectRestore: { doing: 'Stellt ein Projekt wieder her', done: 'Projekt wiederhergestellt', name: 'Projekt wiederherstellen' },
+        projectRename: { doing: 'Benennt das Projekt um', done: 'Projekt umbenannt', name: 'Projekt umbenennen' },
+        projectStatus: { doing: 'Ändert den Projektstatus', done: 'Projektstatus geändert', name: 'Projektstatus ändern' },
+        projectUpdate: { doing: 'Ändert die Projektdaten', done: 'Projektdaten geändert', name: 'Projektdaten ändern' },
+        projectPeople: { doing: 'Ändert die Beteiligten im Steckbrief', done: 'Beteiligte geändert', name: 'Beteiligte im Steckbrief ändern' },
+        projectPersonErase: { doing: 'Entfernt eine Person aus dem Steckbrief', done: 'Person entfernt', name: 'Person aus dem Steckbrief entfernen' },
+        projectSummary: { doing: 'Schreibt die Projektzusammenfassung', done: 'Projektzusammenfassung geschrieben', name: 'Projektzusammenfassung schreiben' },
+        consistencyCheck: { doing: 'Prüft die Angaben auf Widersprüche', done: 'Angaben auf Widersprüche geprüft', name: 'Angaben auf Widersprüche prüfen' },
+        intakeRead: { doing: 'Liest die Projekterfassung', done: 'Projekterfassung gelesen', name: 'Projekterfassung lesen' },
+        intakeStart: { doing: 'Lässt die Unterlagen für die Projekterfassung lesen', done: 'Lesen der Unterlagen gestartet', name: 'Unterlagen für die Projekterfassung lesen lassen' },
+        intakeRecord: { doing: 'Trägt gefundene Werte in die Projekterfassung ein', done: 'Werte eingetragen', name: 'Werte in die Projekterfassung eintragen' },
+        intakeWithdraw: { doing: 'Zieht vorgeschlagene Werte zurück', done: 'Vorgeschlagene Werte zurückgezogen', name: 'Vorgeschlagene Werte zurückziehen' },
+        intakePropose: { doing: 'Schlägt ein Bauwerk vor', done: 'Bauwerk vorgeschlagen', name: 'Bauwerk vorschlagen' },
+        intakeDecide: { doing: 'Entscheidet über Vorschläge der Projekterfassung', done: 'Über Vorschläge entschieden', name: 'Über Vorschläge der Projekterfassung entscheiden' },
+        intakeBuilding: { doing: 'Ändert die Bauwerke des Projekts', done: 'Bauwerke geändert', name: 'Bauwerke ändern' },
+        intakeComplete: { doing: 'Schließt die Projekterfassung ab', done: 'Projekterfassung abgeschlossen', name: 'Projekterfassung abschließen' },
+        siteResolve: { doing: 'Gleicht die Adresse mit den amtlichen Registern ab', done: 'Adresse abgeglichen', name: 'Adresse abgleichen' },
+        cleanupPropose: { doing: 'Sucht, was sich aufräumen lässt', done: 'Aufräumen vorgeschlagen', name: 'Aufräumen vorschlagen' },
+        cleanupConfirm: { doing: 'Verschiebt die gewählten Dokumente in den Papierkorb', done: 'Dokumente in den Papierkorb verschoben', name: 'Dokumente in den Papierkorb verschieben' },
+        documentsRead: { doing: 'Liest die Dokumentliste', done: 'Dokumentliste gelesen', name: 'Dokumentliste lesen' },
+        documentRead: { doing: 'Liest ein Dokument', done: 'Dokument gelesen', name: 'Dokument lesen' },
+        documentLink: { doing: 'Holt einen Link zur Datei', done: 'Link zur Datei geholt', name: 'Link zur Datei holen' },
+        documentsFind: { doing: 'Sucht Dokumente', done: 'Dokumente gesucht', name: 'Dokumente suchen' },
+        documentsSearch: { doing: 'Durchsucht den Arbeitsbereich', done: 'Arbeitsbereich durchsucht', name: 'Arbeitsbereich durchsuchen' },
+        similarPassages: { doing: 'Sucht ähnliche Stellen', done: 'Ähnliche Stellen gesucht', name: 'Ähnliche Stellen suchen' },
+        searchExport: { doing: 'Exportiert ein Planverzeichnis', done: 'Planverzeichnis exportiert', name: 'Planverzeichnis exportieren' },
+        sheetsRead: { doing: 'Liest den Planindex', done: 'Planindex gelesen', name: 'Planindex lesen' },
+        uploadsRead: { doing: 'Liest die Uploads', done: 'Uploads gelesen', name: 'Uploads lesen' },
+        heldListRead: { doing: 'Liest die zurückgehaltenen Uploads', done: 'Zurückgehaltene Uploads gelesen', name: 'Zurückgehaltene Uploads lesen' },
+        heldRead: { doing: 'Liest, warum ein Upload zurückgehalten ist', done: 'Grund gelesen', name: 'Grund der Zurückhaltung lesen' },
+        allowRequest: { doing: 'Bittet um Zulassung eines Uploads', done: 'Zulassung angefragt', name: 'Zulassung anfragen' },
+        deletionsRead: { doing: 'Liest die ausstehenden Löschungen', done: 'Ausstehende Löschungen gelesen', name: 'Ausstehende Löschungen lesen' },
+        documentArchive: { doing: 'Archiviert ein Dokument', done: 'Dokument archiviert', name: 'Dokument archivieren' },
+        documentUnarchive: { doing: 'Hebt die Archivierung eines Dokuments auf', done: 'Archivierung aufgehoben', name: 'Archivierung aufheben' },
+        documentBin: { doing: 'Verschiebt ein Dokument in den Papierkorb', done: 'Dokument in den Papierkorb verschoben', name: 'Dokument in den Papierkorb verschieben' },
+        documentDelete: { doing: 'Löscht ein Dokument endgültig', done: 'Dokument endgültig gelöscht', name: 'Dokument endgültig löschen' },
+        documentRestore: { doing: 'Stellt ein Dokument wieder her', done: 'Dokument wiederhergestellt', name: 'Dokument wiederherstellen' },
+        documentMove: { doing: 'Verschiebt ein Dokument', done: 'Dokument verschoben', name: 'Dokument verschieben' },
+        documentRename: { doing: 'Benennt ein Dokument um', done: 'Dokument umbenannt', name: 'Dokument umbenennen' },
+        documentTags: { doing: 'Setzt die Schlagwörter eines Dokuments', done: 'Schlagwörter gesetzt', name: 'Schlagwörter setzen' },
+        documentRoleSet: { doing: 'Legt die Rolle eines Dokuments fest', done: 'Rolle festgelegt', name: 'Rolle des Dokuments festlegen' },
+        documentRoleClear: { doing: 'Hebt die Rolle eines Dokuments auf', done: 'Rolle aufgehoben', name: 'Rolle des Dokuments aufheben' },
+        documentRolesRead: { doing: 'Liest die Rollen der Dokumente', done: 'Rollen gelesen', name: 'Rollen der Dokumente lesen' },
+        findingsRead: { doing: 'Liest die Befunde der Dokumente', done: 'Befunde gelesen', name: 'Befunde lesen' },
+        documentUpload: { doing: 'Lädt eine Datei hoch', done: 'Datei hochgeladen', name: 'Datei hochladen' },
+        pageRead: { doing: 'Liest eine Seite', done: 'Seite gelesen', name: 'Seite lesen' },
+        pageCreate: { doing: 'Legt eine Seite an', done: 'Seite angelegt', name: 'Seite anlegen' },
+        pageEdit: { doing: 'Schreibt in eine Seite', done: 'Seite bearbeitet', name: 'Seite bearbeiten' },
+        pageDuplicate: { doing: 'Dupliziert eine Seite', done: 'Seite dupliziert', name: 'Seite duplizieren' },
+        pageArrange: { doing: 'Ordnet eine Seite ein', done: 'Seite eingeordnet', name: 'Seite einordnen oder ihr ein Symbol geben' },
+        uploadOpen: { doing: 'Öffnet einen Upload', done: 'Upload geöffnet', name: 'Upload öffnen' },
+        uploadSeal: { doing: 'Schließt einen Upload ab', done: 'Upload abgeschlossen', name: 'Upload abschließen' },
+        documentReingest: { doing: 'Liest ein Dokument neu ein', done: 'Dokument neu eingelesen', name: 'Dokument neu einlesen' },
+        ingestCancel: { doing: 'Bricht das Einlesen eines Dokuments ab', done: 'Einlesen abgebrochen', name: 'Einlesen abbrechen' },
+        reindex: { doing: 'Baut den Dokumentindex neu auf', done: 'Dokumentindex neu aufgebaut', name: 'Dokumentindex neu aufbauen' },
+        reingestFailed: { doing: 'Liest fehlgeschlagene Dokumente neu ein', done: 'Fehlgeschlagene Dokumente neu eingelesen', name: 'Fehlgeschlagene Dokumente neu einlesen' },
+        connectorCall: { doing: 'Verwendet einen Konnektor', done: 'Konnektor verwendet', name: 'Konnektor verwenden' },
+        connectorDirectorySearch: { doing: 'Sucht Dienste zum Verbinden', done: 'Dienste zum Verbinden gesucht', name: 'Dienste zum Verbinden suchen' },
+        connectorsRead: { doing: 'Liest die Konnektoren', done: 'Konnektoren gelesen', name: 'Konnektoren lesen' },
+        connectorRemove: { doing: 'Entfernt einen Konnektor', done: 'Konnektor entfernt', name: 'Konnektor entfernen' },
+        connectorSignOut: { doing: 'Meldet Sie bei einem Konnektor ab', done: 'Bei einem Konnektor abgemeldet', name: 'Bei einem Konnektor abmelden' },
+        connectorToolFind: { doing: 'Sucht ein Werkzeug in den Konnektoren', done: 'Werkzeug in den Konnektoren gesucht', name: 'Werkzeug in den Konnektoren suchen' },
+        connectorToolsRefresh: { doing: 'Liest die Werkzeuge eines Konnektors neu', done: 'Werkzeuge eines Konnektors neu gelesen', name: 'Werkzeuge eines Konnektors neu lesen' },
+        savedSearchesRead: { doing: 'Liest die gespeicherten Suchen', done: 'Gespeicherte Suchen gelesen', name: 'Gespeicherte Suchen lesen' },
+        savedSearchSave: { doing: 'Speichert eine Suche', done: 'Suche gespeichert', name: 'Suche speichern' },
+        savedSearchUpdate: { doing: 'Ändert eine gespeicherte Suche', done: 'Gespeicherte Suche geändert', name: 'Gespeicherte Suche ändern' },
+        savedSearchDelete: { doing: 'Löscht eine gespeicherte Suche', done: 'Gespeicherte Suche gelöscht', name: 'Gespeicherte Suche löschen' },
+        holdPlace: { doing: 'Setzt eine Aufbewahrungssperre', done: 'Aufbewahrungssperre gesetzt', name: 'Aufbewahrungssperre setzen' },
+        holdsRead: { doing: 'Liest die Aufbewahrungssperren', done: 'Aufbewahrungssperren gelesen', name: 'Aufbewahrungssperren lesen' },
+        foldersRead: { doing: 'Liest die Ordner', done: 'Ordner gelesen', name: 'Ordner lesen' },
+        binRead: { doing: 'Sieht in den Papierkorb', done: 'Papierkorb angesehen', name: 'Papierkorb ansehen' },
+        folderCreate: { doing: 'Legt einen Ordner an', done: 'Ordner angelegt', name: 'Ordner anlegen' },
+        folderEnsure: { doing: 'Legt fehlende Ordner an', done: 'Fehlende Ordner angelegt', name: 'Fehlende Ordner anlegen' },
+        folderUpdate: { doing: 'Ändert einen Ordner', done: 'Ordner geändert', name: 'Ordner ändern' },
+        folderBin: { doing: 'Verschiebt einen Ordner in den Papierkorb', done: 'Ordner in den Papierkorb verschoben', name: 'Ordner in den Papierkorb verschieben' },
+        folderRestore: { doing: 'Stellt einen Ordner wieder her', done: 'Ordner wiederhergestellt', name: 'Ordner wiederherstellen' },
+        folderPurge: { doing: 'Löscht einen Ordner endgültig', done: 'Ordner endgültig gelöscht', name: 'Ordner endgültig löschen' },
+        filesMove: { doing: 'Verschiebt mehrere Dateien', done: 'Dateien verschoben', name: 'Dateien verschieben' },
+        filesCopy: { doing: 'Kopiert Dateien in einen Ordner', done: 'Dateien kopiert', name: 'Dateien kopieren' },
+        filesBin: { doing: 'Verschiebt mehrere Dateien in den Papierkorb', done: 'Dateien in den Papierkorb verschoben', name: 'Dateien in den Papierkorb verschieben' },
+        binEntries: { doing: 'Stellt aus dem Papierkorb wieder her oder leert ihn', done: 'Papierkorb bearbeitet', name: 'Papierkorb wiederherstellen oder leeren' },
+        rootSort: { doing: 'Sortiert lose Dateien in die Ordner', done: 'Lose Dateien einsortiert', name: 'Lose Dateien einsortieren' },
+        fileRunRead: { doing: 'Sieht nach, wie weit ein Dateivorgang ist', done: 'Dateivorgang nachgesehen', name: 'Dateivorgang nachsehen' },
+        rootRead: { doing: 'Liest, was lose in der obersten Ebene liegt', done: 'Oberste Ebene gelesen', name: 'Oberste Ebene lesen' },
+        binTermsRead: { doing: 'Liest, wie lange Gelöschtes wiederherstellbar bleibt', done: 'Frist gelesen', name: 'Wiederherstellungsfrist lesen' },
+        nameConflicts: { doing: 'Löst Namenskonflikte', done: 'Namenskonflikte gelöst', name: 'Namenskonflikte lösen' },
+        fileRunUndo: { doing: 'Macht einen Dateivorgang rückgängig', done: 'Dateivorgang rückgängig gemacht', name: 'Dateivorgang rückgängig machen' },
+        rootSortApply: { doing: 'Übernimmt die Einsortierung', done: 'Einsortierung übernommen', name: 'Einsortierung übernehmen' },
+        rootSortCancel: { doing: 'Bricht die Einsortierung ab', done: 'Einsortierung abgebrochen', name: 'Einsortierung abbrechen' },
+        accessRead: { doing: 'Liest, wer Zugriff hat', done: 'Zugriff gelesen', name: 'Zugriff lesen' },
+        membersRead: { doing: 'Liest die Projektmitglieder', done: 'Projektmitglieder gelesen', name: 'Projektmitglieder lesen' },
+        peopleRead: { doing: 'Liest die Personen', done: 'Personen gelesen', name: 'Personen lesen' },
+        rolesRead: { doing: 'Liest die Rollen', done: 'Rollen gelesen', name: 'Rollen lesen' },
+        reviewersRead: { doing: 'Liest, wer prüfen kann', done: 'Prüfende gelesen', name: 'Prüfende lesen' },
+        guestLinksRead: { doing: 'Liest die Gastlinks', done: 'Gastlinks gelesen', name: 'Gastlinks lesen' },
+        assign: { doing: 'Weist eine Person zu', done: 'Person zugewiesen', name: 'Person zuweisen' },
+        unassign: { doing: 'Entbindet eine Person', done: 'Person entbunden', name: 'Person entbinden' },
+        assigneesRead: { doing: 'Liest die Zuständigen', done: 'Zuständige gelesen', name: 'Zuständige lesen' },
+        mailAddressRead: { doing: 'Liest die E-Mail-Adresse des Projekts', done: 'E-Mail-Adresse gelesen', name: 'E-Mail-Adresse lesen' },
+        mailAddressCreate: { doing: 'Richtet eine E-Mail-Adresse für das Projekt ein', done: 'E-Mail-Adresse eingerichtet', name: 'E-Mail-Adresse einrichten' },
+        mailAddressOff: { doing: 'Schaltet die E-Mail-Adresse des Projekts ab', done: 'E-Mail-Adresse abgeschaltet', name: 'E-Mail-Adresse abschalten' },
+        mailAddressRotate: { doing: 'Ersetzt die E-Mail-Adresse des Projekts', done: 'E-Mail-Adresse ersetzt', name: 'E-Mail-Adresse ersetzen' },
+        mailForwards: { doing: 'Legt die Weiterleitungen fest', done: 'Weiterleitungen festgelegt', name: 'Weiterleitungen festlegen' },
+        mailInRead: { doing: 'Liest den E-Mail-Eingang', done: 'E-Mail-Eingang gelesen', name: 'E-Mail-Eingang lesen' },
+        mailFile: { doing: 'Legt eine E-Mail im Projekt ab', done: 'E-Mail abgelegt', name: 'E-Mail im Projekt ablegen' },
+        mailDismiss: { doing: 'Verwirft eine E-Mail', done: 'E-Mail verworfen', name: 'E-Mail verwerfen' },
+        mailRestore: { doing: 'Stellt eine E-Mail wieder her', done: 'E-Mail wiederhergestellt', name: 'E-Mail wiederherstellen' },
+        mailImportsRead: { doing: 'Liest die E-Mail-Importe', done: 'E-Mail-Importe gelesen', name: 'E-Mail-Importe lesen' },
+        mailImportCancel: { doing: 'Bricht einen E-Mail-Import ab', done: 'E-Mail-Import abgebrochen', name: 'E-Mail-Import abbrechen' },
+        mailThreadsRead: { doing: 'Liest die E-Mail-Verläufe', done: 'E-Mail-Verläufe gelesen', name: 'E-Mail-Verläufe lesen' },
+        mailDetach: { doing: 'Löst eine E-Mail aus ihrem Verlauf heraus', done: 'E-Mail herausgelöst', name: 'E-Mail herauslösen' },
+        knowledgeRead: { doing: 'Liest das Basiswissen', done: 'Basiswissen gelesen', name: 'Basiswissen lesen' },
+        lawLookup: { doing: 'Schlägt im Gesetz nach', done: 'Im Gesetz nachgeschlagen', name: 'Im Gesetz nachschlagen' },
+        normsRead: { doing: 'Liest die Normen', done: 'Normen gelesen', name: 'Normen lesen' },
+        citationStyle: { doing: 'Liest die Zitierweise', done: 'Zitierweise gelesen', name: 'Zitierweise lesen' },
+        worksListed: { doing: 'Listet die Werke, die das Büro liest', done: 'Werke aufgelistet', name: 'Werke auflisten' },
+        editionAsOf: { doing: 'Ermittelt die anzuwendende Ausgabe', done: 'Anzuwendende Ausgabe ermittelt', name: 'Anzuwendende Ausgabe ermitteln' },
+        knowledgeUpload: { doing: 'Lädt eine Norm oder Richtlinie ins Basiswissen', done: 'Ins Basiswissen hochgeladen', name: 'Ins Basiswissen hochladen' },
+        knowledgeEdition: { doing: 'Lädt eine neuere Ausgabe hoch', done: 'Neuere Ausgabe hochgeladen', name: 'Neuere Ausgabe hochladen' },
+        knowledgeFolder: { doing: 'Legt einen Ordner im Basiswissen an', done: 'Ordner im Basiswissen angelegt', name: 'Ordner im Basiswissen anlegen' },
+        knowledgeCheck: { doing: 'Vermerkt die Prüfung eines Eintrags', done: 'Prüfung vermerkt', name: 'Prüfung vermerken' },
+        knowledgeUpdate: { doing: 'Ändert einen Eintrag im Basiswissen', done: 'Eintrag geändert', name: 'Eintrag im Basiswissen ändern' },
+        knowledgeBulk: { doing: 'Bearbeitet mehrere Einträge im Basiswissen', done: 'Einträge bearbeitet', name: 'Einträge im Basiswissen bearbeiten' },
+        knowledgePropose: { doing: 'Schlägt ein Dokument als Basiswissen vor', done: 'Als Basiswissen vorgeschlagen', name: 'Als Basiswissen vorschlagen' },
+        knowledgeUnlist: { doing: 'Nimmt ein Dokument aus dem Basiswissen', done: 'Aus dem Basiswissen genommen', name: 'Aus dem Basiswissen nehmen' },
+        knowledgeRemove: { doing: 'Entfernt einen Eintrag aus dem Basiswissen', done: 'Eintrag entfernt', name: 'Eintrag aus dem Basiswissen entfernen' },
+        knowledgeReport: { doing: 'Meldet einen Fehler im Basiswissen', done: 'Fehler gemeldet', name: 'Fehler im Basiswissen melden' },
+        normsRecognize: { doing: 'Erkennt die Normen in der Bürobibliothek', done: 'Normen erkannt', name: 'Normen erkennen' },
+        normsPlace: { doing: 'Ordnet Projektnormen der Bürobibliothek zu', done: 'Projektnormen zugeordnet', name: 'Projektnormen zuordnen' },
+        classify: { doing: 'Bestimmt die Gebäudeklasse', done: 'Gebäudeklasse bestimmt', name: 'Gebäudeklasse bestimmen' },
+        roomsDetect: { doing: 'Erkennt die Räume eines Plans', done: 'Räume erkannt', name: 'Räume erkennen' },
+        roomsRead: { doing: 'Liest die Räume des Plans', done: 'Räume gelesen', name: 'Räume lesen' },
+        roomsKeep: { doing: 'Übernimmt erkannte Räume in den Plan', done: 'Räume übernommen', name: 'Erkannte Räume übernehmen' },
+        roomsExport: { doing: 'Exportiert das Raumbuch', done: 'Raumbuch exportiert', name: 'Raumbuch exportieren' },
+        calibrationsRead: { doing: 'Liest die Maßstäbe des Plans', done: 'Maßstäbe gelesen', name: 'Maßstäbe lesen' },
+        calibrationSet: { doing: 'Setzt den Maßstab eines Planbereichs', done: 'Maßstab gesetzt', name: 'Maßstab setzen' },
+        calibrationWithdraw: { doing: 'Nimmt einen Maßstab zurück', done: 'Maßstab zurückgenommen', name: 'Maßstab zurücknehmen' },
+        reviewQueueRead: { doing: 'Liest, was zur Prüfung wartet', done: 'Prüfliste gelesen', name: 'Prüfliste lesen' },
+        reviewRead: { doing: 'Liest die Prüfrunde', done: 'Prüfrunde gelesen', name: 'Prüfrunde lesen' },
+        reviewStart: { doing: 'Startet eine Prüfrunde', done: 'Prüfrunde gestartet', name: 'Prüfrunde starten' },
+        reviewChange: { doing: 'Ändert die Prüfrunde', done: 'Prüfrunde geändert', name: 'Prüfrunde ändern' },
+        meetingRead: { doing: 'Liest die Besprechung', done: 'Besprechung gelesen', name: 'Besprechung lesen' },
+        meetingPlan: { doing: 'Schlägt Pläne und Teilnehmende vor', done: 'Besprechung vorbereitet', name: 'Besprechung vorbereiten' },
+        meetingStart: { doing: 'Startet eine Besprechung', done: 'Besprechung gestartet', name: 'Besprechung starten' },
+        meetingChange: { doing: 'Ändert die Besprechung', done: 'Besprechung geändert', name: 'Besprechung ändern' },
+        meetingRecord: { doing: 'Hält einen Beschluss der Besprechung fest', done: 'Beschluss festgehalten', name: 'Beschluss festhalten' },
+        minutesRead: { doing: 'Liest das Protokoll', done: 'Protokoll gelesen', name: 'Protokoll lesen' },
+        minutesSave: { doing: 'Speichert das Protokoll', done: 'Protokoll gespeichert', name: 'Protokoll speichern' },
+        revisionsRead: { doing: 'Liest die Fassungen', done: 'Fassungen gelesen', name: 'Fassungen lesen' },
+        revisionCompare: { doing: 'Vergleicht zwei Fassungen', done: 'Fassungen verglichen', name: 'Fassungen vergleichen' },
+        revisionChangesRead: { doing: 'Liest die Änderungen zur Vorfassung', done: 'Änderungen gelesen', name: 'Änderungen lesen' },
+        revisionChangesSeen: { doing: 'Vermerkt Änderungen als gesehen', done: 'Als gesehen vermerkt', name: 'Als gesehen vermerken' },
+        revisionCompareAgain: { doing: 'Vergleicht zwei Fassungen erneut', done: 'Vergleich neu gestartet', name: 'Fassungen erneut vergleichen' },
+        revisionAlign: { doing: 'Richtet zwei Fassungen aneinander aus', done: 'Fassungen ausgerichtet', name: 'Fassungen ausrichten' },
+        revisionLink: { doing: 'Ändert eine Fassungsverknüpfung', done: 'Fassungsverknüpfung geändert', name: 'Fassungsverknüpfung ändern' },
+        revisionUpload: { doing: 'Lädt eine neue Fassung hoch', done: 'Neue Fassung hochgeladen', name: 'Neue Fassung hochladen' },
+        revisionAnswer: { doing: 'Beantwortet, ob es eine neue Fassung ist', done: 'Fassungsfrage beantwortet', name: 'Fassungsfrage beantworten' },
+        versionsRead: { doing: 'Liest die Versionen', done: 'Versionen gelesen', name: 'Versionen lesen' },
+        versionDiff: { doing: 'Vergleicht zwei Versionen', done: 'Versionen verglichen', name: 'Versionen vergleichen' },
+        versionEdit: { doing: 'Überarbeitet den Entwurf', done: 'Entwurf überarbeitet', name: 'Entwurf überarbeiten' },
+        versionDiscard: { doing: 'Verwirft einen Entwurf', done: 'Entwurf verworfen', name: 'Entwurf verwerfen' },
+        versionFork: { doing: 'Beginnt einen neuen Entwurf', done: 'Neuer Entwurf begonnen', name: 'Neuen Entwurf beginnen' },
+        versionRestore: { doing: 'Beginnt einen Entwurf aus einer älteren Version', done: 'Entwurf aus älterer Version begonnen', name: 'Entwurf aus älterer Version beginnen' },
+        versionSubmit: { doing: 'Gibt einen Entwurf zur Freigabe', done: 'Zur Freigabe gegeben', name: 'Zur Freigabe geben' },
+        versionWithdraw: { doing: 'Holt einen Entwurf aus der Freigabe zurück', done: 'Aus der Freigabe zurückgeholt', name: 'Aus der Freigabe zurückholen' },
+        versionApprove: { doing: 'Gibt eine Version frei', done: 'Version freigegeben', name: 'Version freigeben' },
+        versionReject: { doing: 'Lehnt eine Version ab', done: 'Version abgelehnt', name: 'Version ablehnen' },
+        versionRequestChanges: { doing: 'Bittet um Änderungen an einer Version', done: 'Änderungen erbeten', name: 'Um Änderungen bitten' },
+        versionPublish: { doing: 'Legt den Entwurf als aktuelle Version ab', done: 'Als aktuelle Version abgelegt', name: 'Als aktuelle Version ablegen' },
+        chatsList: { doing: 'Liest die Chats', done: 'Chats gelesen', name: 'Chats lesen' },
+        chatRead: { doing: 'Liest den Chat', done: 'Chat gelesen', name: 'Chat lesen' },
+        answerChangesRead: { doing: 'Liest, was eine Antwort geändert hat', done: 'Änderungen der Antwort gelesen', name: 'Änderungen der Antwort lesen' },
+        answerExport: { doing: 'Exportiert eine Antwort als Word-Dokument', done: 'Antwort exportiert', name: 'Antwort als Word-Dokument exportieren' },
+        chatCreate: { doing: 'Beginnt einen neuen Chat', done: 'Neuer Chat begonnen', name: 'Neuen Chat beginnen' },
+        chatUpdate: { doing: 'Ändert den Chat', done: 'Chat geändert', name: 'Chat ändern' },
+        chatDelete: { doing: 'Löscht einen Chat', done: 'Chat gelöscht', name: 'Chat löschen' },
+        chatsDeleteAll: { doing: 'Löscht alle Ihre Chats', done: 'Alle Ihre Chats gelöscht', name: 'Alle Ihre Chats löschen' },
+        documentChatOpen: { doing: 'Öffnet den Chat zum Dokument', done: 'Chat zum Dokument geöffnet', name: 'Chat zum Dokument öffnen' },
+        messageAdd: { doing: 'Speichert eine Nachricht im Chat', done: 'Nachricht gespeichert', name: 'Nachricht speichern' },
+        messageUpdate: { doing: 'Hält eine Entscheidung an der Antwort fest', done: 'An der Antwort festgehalten', name: 'An der Antwort festhalten' },
+        attachmentsRead: { doing: 'Liest die Dateien im Chat', done: 'Dateien im Chat gelesen', name: 'Dateien im Chat lesen' },
+        attachmentAdd: { doing: 'Hängt eine Datei an den Chat', done: 'Datei angehängt', name: 'Datei an den Chat hängen' },
+        attachmentRemove: { doing: 'Entfernt eine Datei aus dem Chat', done: 'Datei aus dem Chat entfernt', name: 'Datei aus dem Chat entfernen' },
+        awaitingRead: { doing: 'Sieht nach, auf wen der Chat wartet', done: 'Nachgesehen, auf wen der Chat wartet', name: 'Nachsehen, auf wen der Chat wartet' },
+        mentionRelease: { doing: 'Macht ohne die erwähnte Person weiter', done: 'Ohne die erwähnte Person weitergemacht', name: 'Ohne die erwähnte Person weitermachen' },
+        votesRead: { doing: 'Liest die Bewertungen', done: 'Bewertungen gelesen', name: 'Bewertungen lesen' },
+        vote: { doing: 'Bewertet eine Antwort', done: 'Antwort bewertet', name: 'Antwort bewerten' },
+        voteRetract: { doing: 'Nimmt eine Bewertung zurück', done: 'Bewertung zurückgenommen', name: 'Bewertung zurücknehmen' },
+        feedbackRead: { doing: 'Liest die Rückmeldungen', done: 'Rückmeldungen gelesen', name: 'Rückmeldungen lesen' },
+        feedbackSend: { doing: 'Schickt eine Rückmeldung an das Produktteam', done: 'Rückmeldung geschickt', name: 'Rückmeldung schicken' },
+        feedbackReply: { doing: 'Antwortet auf eine Rückmeldung', done: 'Auf Rückmeldung geantwortet', name: 'Auf eine Rückmeldung antworten' },
+        inboxRead: { doing: 'Liest das Postfach', done: 'Postfach gelesen', name: 'Postfach lesen' },
+        proposalCreate: { doing: 'Schlägt eine Änderung vor', done: 'Änderung vorgeschlagen', name: 'Änderung vorschlagen' },
+        proposalsRead: { doing: 'Liest die Vorschläge', done: 'Vorschläge gelesen', name: 'Vorschläge lesen' },
+        skillsRead: { doing: 'Liest die Skills', done: 'Skills gelesen', name: 'Skills lesen' },
+        skillCreate: { doing: 'Schreibt einen Skill', done: 'Skill geschrieben', name: 'Skill schreiben' },
+        skillUpdate: { doing: 'Ändert einen Skill', done: 'Skill geändert', name: 'Skill ändern' },
+        skillDelete: { doing: 'Löscht einen Skill', done: 'Skill gelöscht', name: 'Skill löschen' },
+        skillCategoryCreate: { doing: 'Legt eine Skill-Kategorie an', done: 'Skill-Kategorie angelegt', name: 'Skill-Kategorie anlegen' },
+        skillCategoryUpdate: { doing: 'Ändert eine Skill-Kategorie', done: 'Skill-Kategorie geändert', name: 'Skill-Kategorie ändern' },
+        skillCategoryDelete: { doing: 'Löscht eine Skill-Kategorie', done: 'Skill-Kategorie gelöscht', name: 'Skill-Kategorie löschen' },
+        designRead: { doing: 'Liest das Erscheinungsbild', done: 'Erscheinungsbild gelesen', name: 'Erscheinungsbild lesen' },
+        designCheck: { doing: 'Prüft ein Erscheinungsbild', done: 'Erscheinungsbild geprüft', name: 'Erscheinungsbild prüfen' },
+        designImport: { doing: 'Leitet ein Erscheinungsbild aus den Bürodateien ab', done: 'Erscheinungsbild abgeleitet', name: 'Erscheinungsbild ableiten' },
+        designDraftPreview: { doing: 'Setzt ein Muster im Entwurf', done: 'Muster im Entwurf gesetzt', name: 'Entwurf als Muster setzen' },
+        designPreview: { doing: 'Erstellt ein Muster im Erscheinungsbild', done: 'Muster erstellt', name: 'Muster erstellen' },
+        designCreate: { doing: 'Legt ein Erscheinungsbild an', done: 'Erscheinungsbild angelegt', name: 'Erscheinungsbild anlegen' },
+        designUpdate: { doing: 'Ändert das Erscheinungsbild', done: 'Erscheinungsbild geändert', name: 'Erscheinungsbild ändern' },
+        designDelete: { doing: 'Löscht ein Erscheinungsbild', done: 'Erscheinungsbild gelöscht', name: 'Erscheinungsbild löschen' },
+        designFilePut: { doing: 'Legt eine Schrift, ein Logo oder eine Vorlage ab', done: 'Datei im Erscheinungsbild abgelegt', name: 'Datei im Erscheinungsbild ablegen' },
+        designFileRemove: { doing: 'Entfernt eine Datei aus dem Erscheinungsbild', done: 'Datei entfernt', name: 'Datei aus dem Erscheinungsbild entfernen' },
+        designAssign: { doing: 'Legt das Erscheinungsbild des Projekts fest', done: 'Erscheinungsbild des Projekts festgelegt', name: 'Erscheinungsbild des Projekts festlegen' },
+        conventionsRead: { doing: 'Liest die Bürokonventionen', done: 'Bürokonventionen gelesen', name: 'Bürokonventionen lesen' },
+        conventionDecide: { doing: 'Entscheidet über eine Bürokonvention', done: 'Über Bürokonvention entschieden', name: 'Über eine Bürokonvention entscheiden' },
+        downloadLogRead: { doing: 'Liest das Download-Protokoll', done: 'Download-Protokoll gelesen', name: 'Download-Protokoll lesen' },
+        storageRead: { doing: 'Liest den Speicherverbrauch', done: 'Speicherverbrauch gelesen', name: 'Speicherverbrauch lesen' },
+        helpRead: { doing: 'Liest in der Hilfe nach', done: 'In der Hilfe nachgelesen', name: 'Hilfe lesen' },
+        releaseNotesRead: { doing: 'Liest, was sich im Produkt geändert hat', done: 'Neuerungen gelesen', name: 'Neuerungen lesen' },
+        projectBaseConfirm: { doing: 'Bestätigt das Basiswissen des Projekts', done: 'Basiswissen des Projekts bestätigt', name: 'Basiswissen des Projekts bestätigen' },
+        openPointHandOver: { doing: 'Übergibt die Antwort als offenen Punkt', done: 'Antwort als offener Punkt übergeben', name: 'Antwort als offenen Punkt übergeben' },
+        openPointRead: { doing: 'Liest einen offenen Punkt', done: 'Offener Punkt gelesen', name: 'Offenen Punkt lesen' },
+        openPointReply: { doing: 'Antwortet zu einem offenen Punkt', done: 'Zu offenem Punkt geantwortet', name: 'Zu offenem Punkt antworten' },
+        openPointsOfChat: { doing: 'Sieht nach, was aus diesem Chat übergeben wurde', done: 'Übergebene Punkte gelesen', name: 'Übergebene Punkte lesen' },
+        openPointUpdate: { doing: 'Ändert einen offenen Punkt', done: 'Offener Punkt geändert', name: 'Offenen Punkt ändern' },
+        answerAnnotationDraft: { doing: 'Entwirft eine Anmerkung aus der Antwort', done: 'Anmerkung entworfen', name: 'Anmerkung aus der Antwort entwerfen' },
+        answerAnnotationSet: { doing: 'Setzt die Antwort als Anmerkung', done: 'Antwort als Anmerkung gesetzt', name: 'Antwort als Anmerkung setzen' },
+        annotationPhotoAdd: { doing: 'Fügt ein Foto hinzu', done: 'Foto hinzugefügt', name: 'Foto hinzufügen' },
+        roomCorrect: { doing: 'Korrigiert den Umriss eines Raums', done: 'Raumumriss korrigiert', name: 'Raumumriss korrigieren' },
+        roomRevert: { doing: 'Nimmt eine Raumkorrektur zurück', done: 'Raumkorrektur zurückgenommen', name: 'Raumkorrektur zurücknehmen' },
+        skillsSearch: { doing: 'Sucht die passenden Arbeitsweisen des Büros', done: 'Arbeitsweisen gesucht', name: 'Arbeitsweisen des Büros suchen' },
+        skillRead: { doing: 'Liest eine Arbeitsweise des Büros', done: 'Arbeitsweise gelesen', name: 'Arbeitsweise lesen' },
+        mailUnfollow: { doing: 'Folgt einem E-Mail-Verlauf nicht mehr', done: 'Verlauf nicht mehr gefolgt', name: 'Verlauf nicht mehr folgen' },
+        topicMailRead: { doing: 'Liest die E-Mail zum Zitieren', done: 'E-Mail gelesen', name: 'E-Mail eines Themas lesen' },
+        topicAgreementPropose: { doing: 'Schlägt einen vereinbarten Stand vor', done: 'Stand vorgeschlagen', name: 'Vereinbarten Stand vorschlagen' },
+        topicAgreementConfirm: { doing: 'Bestätigt den vereinbarten Stand', done: 'Stand bestätigt', name: 'Vereinbarten Stand bestätigen' },
+        topicAgreementRevoke: { doing: 'Widerruft den vereinbarten Stand', done: 'Stand widerrufen', name: 'Vereinbarten Stand widerrufen' },
+        topicsRead: { doing: 'Liest die Themen des Projekts', done: 'Themen gelesen', name: 'Themen lesen' },
+        topicRead: { doing: 'Liest ein Thema', done: 'Thema gelesen', name: 'Thema lesen' },
+        topicCreate: { doing: 'Legt ein Thema an', done: 'Thema angelegt', name: 'Thema anlegen' },
+        topicUpdate: { doing: 'Ändert ein Thema', done: 'Thema geändert', name: 'Thema ändern' },
+        topicDelete: { doing: 'Löscht ein Thema', done: 'Thema gelöscht', name: 'Thema löschen' },
+        topicMerge: { doing: 'Führt Themen zusammen', done: 'Themen zusammengeführt', name: 'Themen zusammenführen' },
+        topicSplit: { doing: 'Teilt ein Thema', done: 'Thema geteilt', name: 'Thema teilen' },
+        topicThreadAdd: { doing: 'Stellt einen Verlauf unter ein Thema', done: 'Verlauf unter das Thema gestellt', name: 'Verlauf unter ein Thema stellen' },
+        topicThreadRemove: { doing: 'Nimmt einen Verlauf aus einem Thema', done: 'Verlauf aus dem Thema genommen', name: 'Verlauf aus einem Thema nehmen' },
+        topicMailAdd: { doing: 'Stellt eine E-Mail unter ein Thema', done: 'E-Mail unter das Thema gestellt', name: 'E-Mail unter ein Thema stellen' },
+        topicMailRemove: { doing: 'Nimmt eine E-Mail aus einem Thema', done: 'E-Mail aus dem Thema genommen', name: 'E-Mail aus einem Thema nehmen' },
+        partiesRead: { doing: 'Liest die Parteien des Projekts', done: 'Parteien gelesen', name: 'Parteien lesen' },
+        partyCreate: { doing: 'Legt eine Partei an', done: 'Partei angelegt', name: 'Partei anlegen' },
+        partyUpdate: { doing: 'Ändert eine Partei', done: 'Partei geändert', name: 'Partei ändern' },
+        partyDelete: { doing: 'Entfernt eine Partei', done: 'Partei entfernt', name: 'Partei entfernen' },
+        partyAddressCreate: { doing: 'Ordnet einen Absender einer Partei zu', done: 'Absender zugeordnet', name: 'Absender zuordnen' },
+        partyAddressDelete: { doing: 'Hebt die Zuordnung eines Absenders auf', done: 'Zuordnung aufgehoben', name: 'Zuordnung aufheben' },
+        mailImportStart: { doing: 'Startet einen Outlook-Import', done: 'Outlook-Import gestartet', name: 'Outlook-Import starten' },
+        mailImportPart: { doing: 'Lädt einen Teil des Outlook-Archivs hoch', done: 'Teil hochgeladen', name: 'Teil des Outlook-Archivs hochladen' },
+        mailImportComplete: { doing: 'Schließt den Outlook-Import ab', done: 'Outlook-Import abgeschlossen', name: 'Outlook-Import abschließen' },
+        knowledgeConfirm: { doing: 'Bestätigt einen Eintrag im Basiswissen', done: 'Eintrag bestätigt', name: 'Eintrag im Basiswissen bestätigen' },
+        knowledgeLicence: { doing: 'Ändert die Lizenz eines Eintrags', done: 'Lizenz geändert', name: 'Lizenz ändern' },
+        normsSettle: { doing: 'Bestätigt oder verwirft erkannte Normen', done: 'Erkannte Normen entschieden', name: 'Über erkannte Normen entscheiden' },
+        folderNormsDecide: { doing: 'Entscheidet über die Normen eines Ordners', done: 'Über Normen des Ordners entschieden', name: 'Über die Normen eines Ordners entscheiden' },
       },
       object: {
         query: '„{query}“',
-        queryShelf: '„{query}“ {shelf}',
-        queryIn: '{target}: „{query}“',
         grepExact: '{place} wörtlich nach „{query}“',
         grepRegex: '{place} nach dem Muster „{query}“',
-        // Ein Muster, das nur Wörter verodert: „das Projekt wörtlich nach „EI 90“ oder „REI 90““.
-        // Dieselben Wörter mit Umlaut: die Mustersuche faltet „ü“ nicht wie die wörtliche Suche.
         grepWords: '{place} nach {words}',
         grepAny: '{place} wörtlich nach {words}',
         or: 'oder',
         names: '{place} nach {what}',
-        // Was eine Suche nach Dateinamen sucht, in Worten, wo das Muster einfach ist.
         namesWhat: {
           ext: '{ext}-Dateien',
           word: 'Dateien mit „{word}“ im Namen',
@@ -1404,8 +1884,8 @@ export const chat: typeof en.chat = {
         pages: '{target}, S.\u00A0{pages}',
         clause: '{target}, {pages}',
         where: '{target}, S.\u00A0{pages}, {where}',
+        slides: '{target}, {count, plural, one {Folie} other {Folien}}\u00A0{pages}',
       },
-      // Gleichartige Aufrufe in einer Zeile. Suchen tragen kein Verb: „4 Suchen im RIS“.
       many: {
         documents: '{count, plural, one {#\u00A0Dokument} other {#\u00A0Dokumente}}',
         folders: '{count, plural, one {#\u00A0Ordner} other {#\u00A0Ordner}}',
@@ -1418,8 +1898,9 @@ export const chat: typeof en.chat = {
           '{count, plural, one {#\u00A0Suche in anderen Projekten} other {#\u00A0Suchen in anderen Projekten}}',
         modelQueries:
           '{count, plural, one {#\u00A0Abfrage am Gebäudemodell} other {#\u00A0Abfragen am Gebäudemodell}}',
-        workspaceCalls:
-          '{count, plural, one {#\u00A0Aufruf im Arbeitsbereich} other {#\u00A0Aufrufe im Arbeitsbereich}}',
+        workspaceCalls: '{count, plural, one {#\u00A0Arbeitsschritt} other {#\u00A0Arbeitsschritte}}',
+        openModelCalls: '{count, plural, one {#\u00A0Abfrage in Archicad} other {#\u00A0Abfragen in Archicad}}',
+        measures: '{count, plural, one {#\u00A0Messung} other {#\u00A0Messungen}}',
       },
       fallback: {
         search: 'Sucht in den Dokumenten',
@@ -1431,47 +1912,34 @@ export const chat: typeof en.chat = {
         web: 'Sucht im Web',
         model: 'Fragt das Gebäudemodell ab',
         workspace: 'Arbeitet im Arbeitsbereich',
+        measure: 'Misst in einer Zeichnung',
       },
       found: {
         hits: '{count, plural, one {#\u00A0Treffer} other {#\u00A0Treffer}}',
         hitsDocuments:
           '{hits, plural, one {#\u00A0Treffer} other {#\u00A0Treffer}} in {documents, plural, one {#\u00A0Dokument} other {#\u00A0Dokumenten}}',
-        // Im Dateisystem zählt jede Zahl Dateien, wie die Ablage sie zählt.
         hitsFiles:
           '{hits, plural, one {#\u00A0Treffer} other {#\u00A0Treffer}} in {documents, plural, one {#\u00A0Datei} other {#\u00A0Dateien}}',
         documents: '{count, plural, one {#\u00A0Dokument} other {#\u00A0Dokumente}}',
-        // Ein Ordner, den es gibt und der nichts enthält: ein neues Projekt, ein Chat ohne Upload.
         emptyFolder: 'leer',
         passages: '{count, plural, one {#\u00A0Stelle} other {#\u00A0Stellen}}',
-        // Die Ablagen selbst (`ls /`): wie viele es gibt und was sie halten.
         places:
           '{folders, plural, one {#\u00A0Ablage} other {#\u00A0Ablagen}}, {files, plural, one {#\u00A0Datei} other {#\u00A0Dateien}}',
         listing:
           '{files, plural, one {#\u00A0Datei} other {#\u00A0Dateien}}, {folders, plural, one {#\u00A0Ordner} other {#\u00A0Ordner}}',
         files: '{count, plural, one {#\u00A0Datei} other {#\u00A0Dateien}}',
         folders: '{count, plural, one {#\u00A0Ordner} other {#\u00A0Ordner}}',
+        elements: '{count, plural, one {#\u00A0Element} other {#\u00A0Elemente}}',
+        items: '{count, plural, one {#\u00A0Eintrag} other {#\u00A0Einträge}}',
       },
     },
     inProgress: 'Denkvorgang läuft',
     working: 'Antwort wird erstellt …',
+    evaluating: 'Wertet die Ergebnisse aus …',
     waiting: 'Warten auf Antwort',
     elapsedAria: 'Vergangen: {seconds, plural, one {# Sekunde} other {# Sekunden}}',
-    // ── Turn-Events: die Worte zu dem, was das Backend GEMELDET hat ───────
-    //
-    // Der Agent erzählt sich selbst über `status:<slot>`-Schritte — und zwar in
-    // SCHLÜSSELN: eine stabile Punkt-ID plus Interpolationswerte. Alles, was
-    // Lesende sehen, steht hier, in ihrer Sprache. Früher stand es im Python
-    // und ging als fertiger deutscher Satz über die Leitung — genau so las eine
-    // englische Oberfläche Deutsch.
-    //
-    // Ein Schlüssel ohne Eintrag hier zeigt NICHTS — die Live-Zeile fällt auf
-    // die vorige sinnvolle Phrase zurück. Nie den Schlüssel, nie einen
-    // internen Bezeichner.
     turnStatus: {
-      // Korpus-NAMEN: „im Wissen“ ist Produkttext mit angeschweißter
-      // Präposition, kein Eigenname. Das Backend schickt die ID.
       corpus: {
-        // Dieselben Worte wie die Zeilen der Herleitung („Sucht in den Dokumenten“).
         knowledge: 'in den Dokumenten',
         ris: 'im RIS',
         web: 'im Web',
@@ -1479,145 +1947,150 @@ export const chat: typeof en.chat = {
         ifc: 'im Gebäudemodell',
         otherProjects: 'in anderen Projekten',
       },
-      // Verbindet zwei Korpora in einer Zeile. Grammatik, also auch hier.
       corpusJoin: ' und ',
       status: {
-        // Welche der eigenen Unterlagen gerade gesichtet werden. Ein
-        // Schlüssel pro Ebene statt einer Vorlage mit Platzhalter: Deutsch
-        // braucht den Dativ („aus der Büroablage“), Englisch gar keinen
-        // Artikel, also lässt sich der Name nicht in EINEN Satz einsetzen.
-        // Jede Zeile nennt den Namen, den die Lesenden im Produkt sehen —
-        // Büroablage, Projekt, Unterhaltung. Für mehrere Ebenen zugleich gibt
-        // es keinen: der Sammelbegriff dafür ist unser Wort, nicht ihres, also
-        // sagt `several` schlicht, WAS gelesen wird.
         documents: {
-          officeShelf: 'Unterlagen aus der Büroablage werden gesichtet …',
-          project: 'Unterlagen aus dem Projekt werden gesichtet …',
-          session: 'Unterlagen aus diesem Chat werden gesichtet …',
-          several: 'Ihre Unterlagen werden gesichtet …',
-          // Eine gerade hochgeladene Datei ist noch nicht fertig indiziert;
-          // die Antwort wartet kurz darauf, statt ohne sie zu antworten.
+          officeShelf: 'Sieht nach, was in der Bürobibliothek liegt …',
+          project: 'Sieht nach, was im Projekt liegt …',
+          session: 'Sieht nach, was in diesem Chat liegt …',
+          several: 'Sieht nach, welche Unterlagen da sind …',
+          openWork: 'Sieht nach, was im Projekt offen ist und welche Unterlagen da sind …',
           waiting: 'Eine neue Datei wird noch gelesen — die Antwort wartet darauf …',
         },
-        // `{query}` sind die eigenen Worte der Lesenden, zurückgespiegelt —
-        // nie übersetzt, und vom Backend gekürzt, damit die Zeile passt.
         retrieval: {
-          withQuery: 'Sucht {corpus}: „{query}“',
+          withQuery: 'Sucht {corpus} …',
+          query: 'Sucht nach „{query}“ …',
           plain: 'Sucht {corpus} …',
-          // Die Fundstelle steht schon fest und wird GELESEN — deshalb nennt
-          // die Zeile das Dokument statt eines Korpus. `{document}` ist der
-          // Name, den Herausgeber oder Büro vergeben haben: ein Eigenname, der
-          // unübersetzt durchgereicht wird.
           clause: 'Liest {document}, Pkt.\u00A0{clause} …',
-          page: 'Liest {document}, S.\u00A0{page} …',
-          // Es wird mit anderen Formulierungen weitergesucht — die Aktion,
-          // nicht das Urteil: Die Zeile sagt, was GERADE geschieht, und sie
-          // ersetzt dabei die Suchzeile der Runde, also darf sie nicht mit
-          // einem Misserfolg eröffnen. Dass die erste Trefferliste nicht
-          // reichte, steht im Schlüssel (`requery`), nicht im Satz. Die
-          // Formulierungen selbst sind die des Modells und stehen deshalb
-          // nicht in der Zeile.
+          page: 'Liest {document} …',
+          read: 'Liest ein Dokument …',
           requery: 'Sucht mit anderen Begriffen weiter …',
         },
-        // Werkzeuge, die keine Recherche sind, aber vom Nutzer gewollt waren.
-        // Ein Werkzeug ohne Eintrag bekommt gar keine Zeile: sein interner
-        // Name ist kein Status.
         action: {
-          remember: 'Notiz wird gespeichert …',
-          card: 'Ergebniskarte wird erstellt …',
-          // Der Arbeitsordner dieser Unterhaltung: ein Verb, eine Zeile. Kein
-          // „sucht“ — hier wird nichts gelesen, was eine Antwort belegen
-          // könnte, sondern am Dokument gearbeitet, das gerade entsteht.
-          draftList: 'Entwürfe werden durchgesehen …',
-          draftRead: 'Entwurf wird gelesen …',
-          draftWrite: 'Entwurf wird geschrieben …',
-          draftEdit: 'Entwurf wird überarbeitet …',
-          // Eine vorgeschlagene Änderung an der Ablage. Kein Verb und kein
-          // Dateiname: Die Karte sagt gleich darauf, welcher Vorgang welche
-          // Datei betrifft — mit den Schaltflächen daneben.
-          fileProposal: 'Vorschlag für Ihre Ablage wird vorbereitet …',
-          // Die zwei Schritte, die die Unterhaltung verlassen. Eigene Zeilen,
-          // weil sich hier nicht der Entwurf ändert, sondern wo er liegt — und
-          // weil Ablegen und Einreichen für die Lesenden zwei verschiedene
-          // Dinge sind: das eine legt etwas hin, das andere bittet jemanden.
-          draftFiled: 'Entwurf wird im Projekt abgelegt …',
-          draftSubmitted: 'Entwurf wird zur Freigabe eingereicht …',
-          taskCreated: 'Aufgabe wird angelegt …',
-          // Anmerkungen in einem Dokument. Eigene Befunde schlägt Piloti nur
-          // vor: Erst eine Person übernimmt oder verwirft sie. Setzen, ändern
-          // und löschen tut Piloti nur, worum die Person bittet.
-          annotationsRead: 'Anmerkungen werden gelesen …',
-          annotationsPropose: 'Anmerkungen werden vorgeschlagen …',
-          annotationsSet: 'Anmerkungen werden gesetzt …',
-          annotationsUpdate: 'Anmerkung wird geändert …',
-          annotationsDelete: 'Anmerkung wird gelöscht …',
-          annotationsReply: 'Antwort auf eine Anmerkung wird geschrieben …',
-          // Piloti sieht sich eine Seite oder einen Ausschnitt an (ADR-0128).
+          remember: 'Speichert eine Notiz …',
+          card: 'Erstellt eine Ergebniskarte …',
+          draftList: 'Sieht die Entwürfe durch …',
+          draftRead: 'Liest den Entwurf …',
+          draftWrite: 'Schreibt den Entwurf …',
+          draftEdit: 'Überarbeitet den Entwurf …',
+          fileProposal: 'Bereitet einen Vorschlag für Ihre Ablage vor …',
+          draftFiled: 'Legt den Entwurf im Projekt ab …',
+          draftPresented: 'Stellt den Entwurf bereit …',
+          viewShown: 'Baut die Ansicht auf …',
+          codeRun: 'Bereitet die Arbeit vor …',
+          fileMake: 'Erstellt {file} …',
+          filesMake: 'Erstellt {count, plural, one {#\u00A0Datei} other {#\u00A0Dateien}} …',
+          fileEdit: 'Überarbeitet {file} …',
+          fileCheck: 'Prüft {file} …',
+          fileRetry: 'Erstellt {file} – noch ein Versuch …',
+          calculation: 'Arbeitet daran …',
+          taskCreated: 'Legt eine Aufgabe an …',
+          annotationsRead: 'Liest die Anmerkungen …',
+          annotationsPropose: 'Schlägt Anmerkungen vor …',
+          annotationsSet: 'Setzt Anmerkungen …',
+          annotationsUpdate: 'Ändert eine Anmerkung …',
+          annotationsDelete: 'Löscht eine Anmerkung …',
+          annotationsReply: 'Antwortet auf eine Anmerkung …',
           look: 'Betrachtet das Dokument …',
-          // Ein Aufruf im Arbeitsbereich über Piloti selbst: Lesen läuft,
-          // Schreiben kommt als Vorschlag zurück.
+          modelQuery: 'Fragt das Gebäudemodell ab …',
+          openModelRead: 'Liest das offene Modell …',
+          openModelShow: 'Hebt Elemente in Archicad hervor …',
+          openModelCheck: 'Prüft das offene Modell …',
+          openModelPreview: 'Erstellt die Vorschau in Archicad …',
+          otherProjects: 'Sieht in anderen Projekten nach …',
           workspaceCall: 'Arbeitet im Arbeitsbereich …',
+          deepResearch: 'Übergibt die Frage an die Tiefenrecherche …',
         },
-        // Die Werkzeuge sind durch, die Antwort wird geschrieben. Dieselben
-        // Worte wie `activity.composing` darüber: ein Vokabular für dieselbe
-        // Sache — ob die Zeile aus einem Turn-Event oder aus der
-        // Legacy-Klassifikation kommt, darf man ihr nicht ansehen.
-        synthesis: 'Antwort wird formuliert …',
-        // Das Vertrauensversprechen des Produkts, laut ausgesprochen: geprüft
-        // wird nicht „irgendetwas an den Belegen“, sondern jede Fundstelle
-        // gegen das, was tatsächlich abgerufen wurde.
-        citations: 'Belege werden gegen die Quellen geprüft …',
-        // Ein Zitat steht so in keiner Passage; es wird an Ort und Stelle auf
-        // den Wortlaut der zitierten Passage korrigiert (ADR-0067). Keine
-        // Nachrecherche, keine Neuformulierung; was nicht korrigiert werden
-        // kann, bleibt markiert.
-        repair: 'Ein Zitat weicht vom Wortlaut der Quelle ab — wird am Original korrigiert …',
+        synthesis: 'Formuliert die Antwort …',
+        citations: 'Prüft die Belege an den Quellen …',
+        repair: 'Ein Zitat weicht vom Wortlaut der Quelle ab — korrigiert es am Original …',
         escalation: 'Kurzrecherche reicht nicht — Tiefenrecherche startet',
-        // Eine Ergänzung, die die Person getippt hat, während Piloti
-        // arbeitet. `{text}` sind ihre eigenen Worte; `{round}` die Runde,
-        // in der Piloti sie gelesen hat.
         steer: {
           received: 'Ergänzt: „{text}“ — wird berücksichtigt …',
           applied: 'Ergänzung übernommen in Runde {round}: „{text}“',
         },
       },
     },
-    // Das eine Skill-Ereignis, das Lesende sehen, danach unterschieden, WER
-    // entschieden hat. Zwei Sätze statt eines mit getauschtem Verb — dieser
-    // Unterschied ist nicht in jeder Sprache ein Wort. `{skill}` ist der vom
-    // Büro vergebene `grid-title` und reist unverändert: es ist ihr Name für
-    // ihre eigene Arbeitsweise.
     skill: {
-      activated: 'Skill „{skill}“ wird angewendet',
+      activated: 'Schaut nach, wie das am besten geht',
     },
-    // Kompakte Chips „was tatsächlich gelaufen ist" in der Herleitung-Basis —
-    // ein Chip pro ausgeführtem Agenten/Tool, ohne Technik-Opt-in.
+    files: {
+      heading: {
+        files: 'Dateien',
+        calculations: 'Arbeitsschritte',
+        both: 'Dateien und Arbeitsschritte',
+      },
+      format: {
+        word: 'Word-Dokument',
+        excel: 'Excel-Tabelle',
+        powerpoint: 'Präsentation',
+        pdf: 'PDF',
+        image: 'Grafik',
+        drawing: 'CAD-Zeichnung',
+        csv: 'CSV-Tabelle',
+        markdown: 'Textentwurf',
+        text: 'Datei',
+      },
+      running: {
+        make: '{file} wird erstellt',
+        edit: '{file} wird überarbeitet',
+        check: '{file} wird geprüft',
+        calculate: 'Arbeitet daran',
+      },
+      retrying: 'wird noch einmal versucht',
+      settled: {
+        made: '{file} erstellt',
+        edited: '{file} überarbeitet',
+        checked: '{file} geprüft',
+        calculated: 'Berechnung erledigt',
+      },
+      failed: {
+        make: '{file} konnte nicht erstellt werden',
+        edit: '{file} konnte nicht überarbeitet werden',
+        check: '{file} konnte nicht geprüft werden',
+        calculate: 'Eine Berechnung ist nicht gelungen',
+      },
+      failedNote: {
+        file: 'Die Datei ließ sich diesmal nicht fertigstellen.',
+        tooLarge: 'Die Datei ist größer, als die Dateien eines Chats zusammen sein dürfen.',
+        calculate: 'Es ist kein verlässliches Ergebnis entstanden.',
+      },
+      retry: 'Noch einmal versuchen',
+      retryPrompt: {
+        make: 'Bitte versuche noch einmal, {file} zu erstellen.',
+        edit: 'Bitte versuche noch einmal, {file} zu überarbeiten.',
+        check: 'Bitte prüfe {file} noch einmal.',
+        calculate: 'Bitte versuche das noch einmal.',
+      },
+      steps: '{count, plural, one {#\u00A0Schritt} other {#\u00A0Schritte}}',
+      result: 'Ergebnis: {result}',
+      inputs: 'Grundlage:',
+      openInput: '{name} öffnen',
+      phase: {
+        prepare: { done: 'Vorbereitet', running: 'Wird vorbereitet …', failed: 'Nicht vorbereitet' },
+        make: { done: 'Erstellt', running: 'Wird erstellt …', failed: 'Nicht erstellt' },
+        edit: { done: 'Überarbeitet', running: 'Wird überarbeitet …', failed: 'Nicht überarbeitet' },
+        check: { done: 'Geprüft', running: 'Wird geprüft …', failed: 'Nicht geprüft' },
+        calculate: { done: 'Erledigt', running: 'Läuft …', failed: 'Nicht gelungen' },
+        ready: 'Liegt als Entwurf in diesem Chat',
+      },
+      summary: '{count, plural, one {#\u00A0Datei erstellt} other {#\u00A0Dateien erstellt}}',
+    },
     executedSteps: 'Ausgeführt:',
     stepName: {
       webSearch: 'Websuche',
       ris: 'RIS',
       corpus: 'Wissen',
-      // In anderen Projekten des Büros nachgeschlagen (ADR-0094), meist in den
-      // abgeschlossenen Referenzprojekten.
       otherProjects: 'Andere Projekte',
       reading: 'Lesen',
-      // Das Arbeitsverzeichnis der Unterhaltung: schreiben, lesen, ändern,
-      // auflisten — ein Wort für alle vier. Was Lesende interessiert, ist dass
-      // an einem Entwurf gearbeitet wurde, nicht wie oft.
       draft: 'Entwurf',
-      // Der Entwurf verlässt das Arbeitsverzeichnis: als Projektdokument
-      // abgelegt oder zur Freigabe eingereicht.
       filing: 'Ablage',
+      view: 'Ansicht',
       task: 'Aufgabe',
-      // Anmerkungen im Dokument: gelesen, vorgeschlagen oder beantwortet.
       annotations: 'Anmerkungen',
-      // Die Dateiaktionen SCHLAGEN vor und schreiben nichts (ADR-0003).
+      presence: 'Im Dokument',
       fileProposal: 'Ablagevorschlag',
-      // Gelesen oder vorgeschlagen im Arbeitsbereich (Mitglieder, Freigaben, Aufträge).
       workspace: 'Arbeitsbereich',
-      // Ein Chip pro Skill, den dieser Turn tatsächlich angewendet hat.
-      // `{name}` liefert die einzige Label-Instanz
-      // (features/skills/lib/skill-activity).
       skill: 'Skill: {name}',
       model: 'Gebäudemodell',
       measure: 'Messung',
@@ -1626,65 +2099,66 @@ export const chat: typeof en.chat = {
       note: 'Notiz',
       card: 'Karte',
       compliance: 'Normprüfung',
+      deepResearch: 'Tiefenrecherche',
+      project: 'Projekt',
+      connectors: 'Konnektoren',
+      mail: 'E-Mail',
+      review: 'Prüfung',
+      revisions: 'Fassungen',
+      versions: 'Freigabe',
+      conversation: 'Chat',
+      people: 'Personen',
+      skills: 'Skills',
+      designSystem: 'Erscheinungsbild',
+      office: 'Büro',
+      feedback: 'Rückmeldung',
+      inbox: 'Postfach',
     },
-    // Die Namen im Technik-Panel für die zwei Schrittarten ohne eigenes
-    // Werkzeug oder eigenen Slot. Werkzeuge nutzen `stepName.*` oben.
     nodeName: {
       clarification: 'Rückfrage',
       skillSelection: 'Skill-Auswahl',
     },
     interrupted: 'Unterbrochen',
-    // Kompakter Inline-Hinweis auf einer unterbrochenen Antwort, statt nur des
-    // stummen „Unterbrochen“-Chips. Erst, wenn der Server bestätigt hat, dass er
-    // keine Antwort hat und der Zug nicht mehr läuft: vorher ist sie nicht
-    // verloren, nur unterwegs. Die Verbindung ist dann nicht die Ursache.
-    interruptedNotice: 'Diese Antwort wurde nicht fertig, und auf dem Server liegt keine. Bitte die Frage erneut senden.',
-    // Vorübergehender „Wird geprüft“-Zustand (FIX 3): angezeigt, solange der
-    // Wiederherstellungs-Abruf nach einer Wiederverbindung läuft, damit ein
-    // Zug, der nur unterbrochen AUSSIEHT, nicht sofort den „verloren“-Hinweis
-    // zeigt, bevor bestätigt ist, dass die Antwort wirklich fehlt.
+    interruptedNotice: 'Diese Antwort wurde nicht fertig.',
+    restartedNotice: 'Ein Neustart hat die Arbeit unterbrochen. Was schon fertig ist, bleibt erhalten.',
+    continue: 'Weiterarbeiten',
+    continuePrompt: 'Bitte mach dort weiter, wo du unterbrochen wurdest.',
     recovering: 'Antwort wird geholt',
     recoveringNotice:
       '{productName} arbeitet weiter — die Antwort erscheint hier, sobald sie fertig ist …',
     done: 'Fertig',
-    // Die Lesenden haben die Antwort angehalten: kein grünes Häkchen, kein
-    // „Fertig“ — so steht es auch an einem abgebrochenen Lauf.
     stopped: 'Gestoppt',
-    // Der Zug hat einen Auftrag angelegt: die Arbeit hat erst begonnen, im
-    // Laufblock darunter. Kein grünes Häkchen, kein „Fertig“.
-    // Der Zug ist gescheitert; die Fehlerkarte darunter sagt wie.
     failed: 'Fehlgeschlagen',
     handedOff: 'Aufgabe angelegt',
-    // Piloti hat die Frage nicht bearbeitet (abgelehnt oder nicht angenommen):
-    // das Banner darunter sagt warum. Neutral, kein „Fertig“.
     refused: 'Nicht bearbeitet',
     showThinking: 'Denkschritte anzeigen ({count})',
     showThinkingSteps: 'Denkschritte anzeigen ({count})',
-    // Die Kopfzeile der Herleitung. Keine Schrittzahl: gezählt wurden rohe
-    // Ereignisnamen der Agent-Laufzeit, nicht Züge oder Aufrufe (siehe ChatThinking). Die
-    // Quellen-Klausel FEHLT, wenn es keine gibt: „0 Quellen“ ist eine wahre
-    // Zahl, die sich wie ein Fehlschlag liest, und eine Antwort aus einer
-    // Messung am Modell hat zu Recht keine Zitate.
-    // Kopfzeile der Herleitung: Schritte, zitierte Quellen und höchstens EINE Warnung, die schwerste.
     derivationSteps: '{count, plural, one {#\u00A0Schritt} other {#\u00A0Schritte}}',
     derivationCited: '{count, plural, one {#\u00A0Quelle zitiert} other {#\u00A0Quellen zitiert}}',
     derivationWarning: {
-      failed: '{count, plural, one {#\u00A0Abruf fehlgeschlagen} other {#\u00A0Abrufe fehlgeschlagen}}',
+      files: '{count, plural, one {#\u00A0Datei nicht fertig} other {#\u00A0Dateien nicht fertig}}',
       open: '{count, plural, one {#\u00A0Punkt offen} other {#\u00A0Punkte offen}}',
+      contradicted:
+        '{count, plural, one {#\u00A0Aussage widerspricht ihrer Quelle} other {#\u00A0Aussagen widersprechen ihrer Quelle}}',
     },
-    // Ein Zug ohne jede Recherche: eine Zeile, nichts zum Aufklappen.
-    noResearch: 'Ohne Recherche beantwortet',
-    noResearchNote: 'Allgemeines Fachwissen, keine Quelle zitiert',
-    // Ein Zug mit genau einem Aufruf: die Kopfzeile ist die Herleitung.
+    noResearch: 'Nichts nachgeschlagen',
+    openWorkRead: 'Offene Arbeit im Projekt angesehen',
+    noResearchNote: 'Keine Quelle zitiert',
+    askedBack: 'R\u00FCckfrage',
+    flagged: 'Mit Hinweis',
+    askedBackHeadline: 'R\u00FCckfrage gestellt',
+    askedBackNote: 'F\u00FCr eine belegte Antwort fehlt noch eine Angabe von Ihnen',
     singleCited: 'zitiert {markers}',
     derivationSummary: 'Herleitung',
     derivationSummaryWithSources: 'Herleitung\u00A0· {count, plural, one {#\u00A0Quelle} other {#\u00A0Quellen}}',
-    // aria-label naming the reasoning graph as one region for screen readers.
     reasoningGraphLabel: 'Herleitung',
     stepsLabel: 'Denkschritte',
     stepsHeading: 'Zwischenschritte',
-    // Teilagenten, die ein Zug laufen ließ (AG-UI 1.0 SUBAGENT_*): heute die
-    // Tiefenrecherche im Chat mit ihrer Planung, ihren Recherchen und dem Bericht.
+    todos: {
+      heading: 'To-do-Liste',
+      progress: '{done} von {total} erledigt',
+      status: { pending: 'offen', in_progress: 'in Arbeit', completed: 'erledigt' },
+    },
     subagents: {
       heading: 'Teilagenten',
       steps: '{count, plural, one {# Schritt} other {# Schritte}}',
@@ -1707,18 +2181,13 @@ export const chat: typeof en.chat = {
     hitCount: '{count} Treffer',
     hitCountOne: '1 Treffer',
     gapHit: 'Nicht im Bestand',
-    // Ein Dokument, das die Recherche gelesen, die Antwort aber nicht zitiert
-    // hat — ein echtes Rechercheergebnis, keine Lücke.
     readNotUsed: 'abgerufen, nicht zitiert',
     moreSources: '+{count} weitere',
-    // Einzeiler, wenn dieser Turn von der Kurz- zur Tiefenrecherche eskaliert ist.
     escalationNarration: 'Eskaliert zur Tiefenrecherche: {reason}',
     node: {
       framingTab: 'Einordnung',
       framingTitle: 'Frage verstanden',
       framingQuestion: 'Sie fragen: „{question}“',
-      // Die letzte Karte der Herleitung: worauf die Antwort steht, als Entwurf.
-      // Nie „nachgewiesen“: Piloti listet die Grundlagen, das Urteil bleibt beim Büro.
       basis: {
         label: 'Grundlagen · Entwurf',
         pendingLabel: 'Grundlagen',
@@ -1728,28 +2197,43 @@ export const chat: typeof en.chat = {
         open: 'Offen',
         clause: 'Pkt.\u00A0{clause}',
         page: 'S.\u00A0{page}',
-        // Aus einem Aufruf ohne Treffer: wo gesucht wurde und wonach. Nie „Keine Informationen gefunden“.
+        pages: 'S.\u00A0{pages}',
+        more: '+{count} weitere',
+        binding: 'verbindlich über {act}',
+        bindingSince: 'verbindlich über {act} seit {since}',
+        unchecked: 'laut Plattformdaten, noch nie an der Quelle geprüft',
+        checkedOn: 'laut Plattformdaten, zuletzt am {date} an der Quelle geprüft',
+        uncurated: 'amtliche Quelle, nicht kuratiert',
+        withRecord: '{name} ({record})',
+        date: '{day}.{month}.{year}',
         openNoHitIn: 'Nicht beurteilbar, weil die Suche in {target} nach „{query}“ keine Fundstelle ergab.',
         openNoHitShelf: 'Nicht beurteilbar, weil die Suche {shelf} nach „{query}“ keine Fundstelle ergab.',
         openNoHit: 'Nicht beurteilbar, weil die Suche nach „{query}“ keine Fundstelle ergab.',
-        openEmpty: 'Nicht beurteilbar, weil ein Aufruf nichts ergab: {what}.',
-        // Aus einem fehlgeschlagenen oder abgebrochenen Aufruf: der Aufruf als Hauptwort.
+        openEmpty: 'Nicht beurteilbar, weil ein Arbeitsschritt nichts ergab: {what}.',
+        openUnclear: 'Unklar, ob die Änderung erfolgt ist: {name}. Bitte prüfen.',
+        openFailedOperation: 'Fehlgeschlagen: {name}.',
+        openModelNotOpen: 'Das Modell war in Archicad nicht offen. Öffnen Sie es und fragen Sie noch einmal.',
+        openOtherModel: {
+          other_project: 'In Archicad war „{name}“ offen, ein Modell eines anderen Projekts. Öffnen Sie das Modell dieses Projekts und fragen Sie noch einmal.',
+          no_project: 'In Archicad war „{name}“ offen, ein Modell, das mit keinem Projekt verknüpft ist. Verknüpfen Sie es mit diesem Projekt, wenn es dazugehört, oder öffnen Sie das Modell dieses Projekts, und fragen Sie noch einmal.',
+          unnamed: 'In Archicad war nicht das Modell dieses Projekts offen. Öffnen Sie es und fragen Sie noch einmal.',
+        },
+        openModelNotAnswering: 'Archicad hat nicht geantwortet, wahrscheinlich war dort ein Dialog oder Befehl offen. Beenden Sie ihn und fragen Sie noch einmal.',
         openFailed: 'Nicht beurteilbar, weil {call} fehlgeschlagen ist.',
-        // Eine wörtliche Suche ohne Treffer, die nicht alles durchsuchen konnte: kein Nein.
+        openMisfit: 'In der Antwort fehlt, was {call} ergeben hätte.',
+        openMisfitChange: 'Nicht ausgeführt: {name}. Es wurde nichts geändert.',
         openIncomplete: 'Nicht beurteilbar, weil {call} nicht alles durchsuchen konnte.',
-        // Ein Ordner oder Dokument, das es nicht gibt.
         openNotFoundFolder: 'Nicht beurteilbar, weil der Ordner „{name}“ nicht gefunden wurde.',
         openNotFoundDocument: 'Nicht beurteilbar, weil die Datei „{name}“ nicht gefunden wurde.',
-        // Eine Suche nach Dateinamen ohne Treffer: `{place}` mit Präposition, `{what}` wie in der Zeile.
         openNoFile: 'Nicht beurteilbar, weil {place} keine {what} gefunden wurden.',
-        // Eine Suche im Dateisystem ohne Treffer: `{call}` sagt wie, wo und wonach.
         openNoHitPlace: 'Nicht beurteilbar, weil {call} keine Fundstelle ergab.',
         openInterrupted: 'Nicht beurteilbar, weil {call} abgebrochen wurde.',
+        callConnector: 'die Anfrage an {connector}',
+        callConnectorTool: 'die Anfrage „{tool}“ an {connector}',
         callQuery: '{call} nach „{query}“',
         callTarget: '{call} „{target}“',
         callPlace: '{call} {place}',
         callPlaceQuery: '{call} {place} nach „{query}“',
-        // Eine Mustersuche: „die Suche in der Büroablage › Vorlagen nach dem Muster „EI\s?90““.
         callPlacePattern: 'die Suche {place} nach dem Muster „{query}“',
         call: {
           search: 'die Suche',
@@ -1763,12 +2247,60 @@ export const chat: typeof en.chat = {
           law: 'die Abfrage im RIS',
           web: 'die Suche im Web',
           model: 'die Abfrage des Gebäudemodells',
-          workspace: 'ein Aufruf im Arbeitsbereich',
+          workspace: 'ein Arbeitsschritt im Arbeitsbereich',
+          connector: 'die Anfrage an einen Konnektor',
+          measure: 'das Messen in der Zeichnung',
+        },
+        reading: {
+          sheet: 'Blatt und Maßstab',
+          figures: 'Beschriftung',
+          rooms: 'Raumstempel',
+          text_overlaps: 'Überlappende Beschriftung',
+          scale_check: 'Maßstabsprüfung',
+          clearance: 'Lichte Weite',
+          distance: 'Abstand',
+          path: 'Länge',
+          area: 'Fläche',
+          room: 'Raumfläche',
+          rooms_detected: 'Räume und Flächen',
+          count: 'Zählung',
+          overview: 'Übersicht',
+          parcels: 'Grundstücke',
+          parcel: 'Grundstück',
+          setbacks: 'Grenzabstände',
+          buildable: 'Bebaubare Fläche',
+          texts: 'Beschriftung',
+          layers: 'Layer',
+          briefing: 'Modellübersicht',
+          find_elements: 'Bauteilsuche',
+          element: 'Bauteil',
+          relations: 'Bauteilbezüge',
+          measure: 'Maß',
+          survey: 'Maße mehrerer Bauteile',
+          element_profile: 'Maße eines Bauteils',
+          sun_position: 'Sonnenstand',
+          storey_heights: 'Geschosshöhen',
+          room_inventory: 'Raumnutzungen',
+          draw: 'Grundriss als Datei',
+          view: 'Grundriss',
+          shopping_list: 'Fehlende Modellangaben',
+          fire: 'Brandschutz',
+          envelope: 'Gebäudehülle',
+          overhang: 'Auskragung',
+          light_incidence: 'Lichteinfall',
+          health: 'Modellqualität',
+          schedule: 'Bauteilliste',
+          takeoff: 'Mengen',
+          profile: 'Modellprofil',
+          types: 'Bauteiltypen',
+          elements: 'Bauteile',
+          properties: 'Eigenschaften',
+          aggregate: 'Summen',
+          compare: 'Vergleich',
+          compliance: 'Anforderungsprüfung',
         },
       },
-      cardLink: 'Aufrufe zu {name} hervorheben',
-      // Die nicht zitierten Quellen eines Schritts, in einer gestrichelten Karte.
-      // Solange die Antwort läuft, weiß niemand, was sie zitiert: dann „weitere“.
+      cardLink: 'Arbeitsschritte zu {name} hervorheben',
       uncited: {
         pill: 'Nicht zitiert',
         pillLive: 'Abgerufen',
@@ -1776,104 +2308,43 @@ export const chat: typeof en.chat = {
         nameLive: '+{count} weitere',
         hide: 'Nicht zitierte Quellen ausblenden',
       },
-      // Jede Abrufschicht auf der Herleitungs-Achse, in Ausführungsreihenfolge:
-      // ein Zähler, ein Wort. Die alte Zwei-Wort-Folge (`Suche 1`, dann
-      // `Folgerung 2…`) las sich als ein Lauf, zählte aber zwei Dinge — die
-      // Werkzeugaufrufe und die Schlussfolgerungen —, sodass die Nummern eine
-      // Schicht doppelt belegen konnten. WAS die Schicht getan hat, steht als
-      // typisierte Unterzeile dabei, nie als Nummer.
       stepTab: 'Schritt {n}',
-      // Die typisierte Unterzeile neben `stepTab`: was diese Schicht getan
-      // hat, aus Folgerung × Dateien der Runde gelesen, die die Achse ohnehin
-      // besitzt. Eine Schicht, die auf Grundlage des Abgerufenen folgert, ist
-      // ein Befund; ein nackter Abruf ohne Treffer ist eine Suche. `Lesen`
-      // übernimmt bewusst das Wort von `stepName.reading`: ein Vokabular,
-      // nicht zwei.
       stepKindSearch: 'Suche',
       stepKindRead: 'Lesen',
       stepKindFinding: 'Befund',
       stepKindConclusion: 'Schluss',
-      // Ein Abruf, den das Backend gesehen hat und der nichts zurückgab. Nicht
-      // „Suche": eine Schicht ohne Fächer las sich wie eine, die nichts
-      // fand, und war oft nur eine, deren Treffer der alte Draht nie stempelte.
-      // Erst das Ledger macht den Unterschied benennbar.
       stepKindNoHits: 'Kein Treffer',
-      // Eine Runde, die nur Ordner geöffnet hat: sie sucht keine Dokumente, also
-      // ist leer ausgehen kein Fehlschlag (ADR-0132).
       stepKindBrowse: 'Ordner öffnen',
-      // Eine Schicht, die ausschließlich Passagen bereits gefundener Dateien
-      // aufgeschlagen hat: sie hat nichts Neues gesucht. Genau diese Runde von
-      // einem frischen Abruf zu unterscheiden, ist der Sinn des Wortes.
       stepKindOpen: 'Öffnen',
-      // Zugeklappte Schicht: die Spur ihres Fächers — Anzahl plus oberste
-      // Dateinamen, nie eine nackte Zahl. Eine Zahl allein liest sich als
-      // „kein Beleg“. Weiterhin nie die Suchanfrage (PF-12).
       roundFoldOne: '{name} · {locus}',
       roundFoldOneBare: '{name}',
       roundFoldTwo: '{first} · {second}',
       roundFoldMany: '{count} Dateien · {first} u.a.',
-      // Die Fundstellen-Hälfte von `roundFoldOne`, in den Worten der Antwort
-      // (vgl. `answerSources.punktPage`): die Stelle, nicht der Mechanismus.
       roundFoldLocusPage: 'S.\u00A0{page}',
       roundFoldLocusClause: 'Pkt.\u00A0{clause}',
       roundFoldLocusClausePage: 'Pkt.\u00A0{clause}\u00A0· S.\u00A0{page}',
-      // Barrierefreier Name der Schaltfläche, die die Schicht auf- und zuklappt.
-      // Der Kartentext selbst ist eine Folgerung und taugt nicht als Name.
       roundFold: 'Schritt {n} zuklappen',
       roundUnfold: 'Schritt {n} aufklappen',
-      // Eine Datei, die eine frühere Runde schon gezeigt hat, steht an der
-      // Stelle der Trefferzahl. Die Zahl ist die Bilanz des ganzen Turns und
-      // damit bei jeder Wiederholung dieselbe — genau das ließ ein erneutes
-      // Aufschlagen wie einen zweiten Abruf aussehen.
       roundDocRepeat: 'bereits abgerufen',
+      roundDocReread: 'erneut',
       workspaceRead: 'Aus dem Arbeitsbereich gelesen',
       contextLabel: 'Kontext',
       sourcesTab: 'Quellen',
       sourcesTitle: 'Geprüfte Quellen',
-      // Die Recherche lief nicht zu Ende, sondern gegen ihre Iterationsgrenze.
-      // Im Stand-Knoten, weil er die Frage „was lag der Antwort
-      // zugrunde?“ beantwortet — und dazu gehört, wo die Kette abbrach.
-      // {tool} ist der zuletzt AUSGEFÜHRTE Schritt, nicht der nächste: welchen
-      // das Modell als Nächstes gewählt hätte, weiß niemand — es kam nicht mehr
-      // dazu, ihn vorzuschlagen.
       findingsTruncatedStep: 'Recherche hier beendet — zuletzt gelaufen: {tool}',
-      // Wenn kein Schritt zu benennen ist (das Budget war vor dem ersten
-      // Werkzeug erschöpft): lieber weniger sagen als etwas erfinden.
       findingsTruncated: 'Recherche hier beendet: das Budget war aufgebraucht',
-      // ── Was die Antwort NICHT ist ───────────────────────────────────────
-      //
-      // Zwei Aufzeichnungen, die die Tiefenrecherche über ihre eigenen Grenzen
-      // führt — beide auf dem technischen Kanal, beide bislang unsichtbar: ein
-      // Lauf, der in die Zeit- oder Schrittgrenze lief, und eine Antwort, die
-      // erkennbar schwächer ausgeliefert wurde. Bis sie hier standen, sah eine
-      // nach zwei von zehn geplanten Suchen abgebrochene Antwort genauso aus
-      // wie eine vollständige.
-      //
-      // Formuliert als Aussagen, mit denen Planende etwas anfangen können, nie
-      // als die Telemetrie, aus der sie stammen. Die Aufzeichnung führt auch
-      // die Berichtslänge in Zeichen mit; dafür gibt es bewusst keine Zeile —
-      // eine Zeichenzahl benennt einen Mechanismus, sonst nichts.
       limits: {
         label: 'Einschränkungen',
         deepCutoff: {
-          // Woran der Lauf endete. `other` deckt einen Grund ab, den dieser
-          // Build nicht kennt — DASS vorzeitig Schluss war, stimmt in jedem Fall.
           time: 'Die Tiefenrecherche erreichte die Zeitgrenze.',
           steps: 'Die Tiefenrecherche erreichte ihre Schrittgrenze.',
           other: 'Die Tiefenrecherche wurde vorzeitig beendet.',
-          // …und ob etwas davon zu retten war. Diese Hälfte entscheidet, wie
-          // viel Gewicht die Antwort darüber tragen kann.
           salvaged: 'Was bis dahin belegt war, ist in die Antwort eingegangen.',
           nothing: 'Ergebnisse lagen zu diesem Zeitpunkt keine vor.',
-          // Wie weit sie kam. Nur genannt, wenn es etwas zu nennen gibt: null
-          // Quellen ist eine wahre Zahl, die sich wie ein Urteil liest — und
-          // `nothing` oben sagt bereits die ehrliche Fassung davon.
           sources:
             '{count, plural, one {# Quelle war bis dahin gesichtet} other {# Quellen waren bis dahin gesichtet}}.',
           after: 'Abbruch nach {minutes, plural, one {# Minute} other {# Minuten}}.',
         },
-        // Die Antwort ging schwächer raus als ein sauberer Lauf. Diese Zeilen
-        // sind der Hinweis, vor dem Verlassen darauf selbst nachzusehen.
         degraded: {
           noReport:
             'Es wurde kein Recherchebericht abgelegt — die Antwort steht nur hier im Verlauf.',
@@ -1888,26 +2359,26 @@ export const chat: typeof en.chat = {
       branchesTab: 'Folgewege',
     },
   },
-  // Die leise Zeile über der Eingabe, während die Seite die Verbindung zum
-  // Chat von selbst wiederherstellt und eine Antwort oder eine Rückfrage
-  // darauf wartet. Ihre Nachbarn („Verbindung unterbrochen“, „Wieder
-  // verbunden“) stehen unter `research.chatArea.connection`.
   connection: {
-    restoring: 'Verbindung wird wiederhergestellt …',
+    restoring: 'Verbindung wird hergestellt …',
+    unsaved: 'Noch nicht gespeichert, nur hier zu sehen.',
+    chatDeleted: 'Dieser Chat wurde gelöscht.',
+    messageLost: 'Eine Nachricht konnte nicht gespeichert werden.',
   },
   error: {
     showDetails: 'Details anzeigen',
     hideDetails: 'Details ausblenden',
-    // Wiederholaktion bei einer fehlgeschlagenen Antwort (Designsprache:
-    // „hilfreiche Meldung + erneut versuchen“).
     retry: 'Erneut versuchen',
-    // Die Kennung der fehlgeschlagenen Anfrage. Angezeigt werden die ersten
-    // acht Zeichen – genau die, die im Log stehen –, kopiert wird die ganze.
-    reference: 'Referenz für den Support',
-    referenceCopyAria: 'Referenz {id} kopieren',
-    referenceCopied: 'Referenz kopiert',
   },
   errorRegistry: {
+    answerTimedOut: {
+      title: 'Antwort hat zu lange gedauert',
+      message: 'Die Antwort hat zu lange gedauert und wurde abgebrochen. Bitte fragen Sie noch einmal, am besten enger gefasst.',
+    },
+    providerBusy: {
+      title: 'KI-Anbieter ausgelastet',
+      message: 'Der KI-Anbieter ist gerade ausgelastet, deshalb gibt es keine Antwort. Bitte fragen Sie in einer Minute noch einmal.',
+    },
     connectionLost: {
       title: 'Verbindung getrennt',
       message: 'Die Verbindung zum Server wurde getrennt. Bitte überprüfen Sie Ihr Netzwerk.',
@@ -1933,15 +2404,19 @@ export const chat: typeof en.chat = {
       title: 'Sitzung abgelaufen',
       message: 'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
     },
+    accessLost: {
+      title: 'Kein Zugriff mehr',
+      message:
+        'Ihre Frage wurde nicht beantwortet. Sie haben auf diesen Chat keinen Zugriff mehr, oder er wurde gelöscht. Ihr Zugriff auf das Büro oder das Projekt kann sich geändert haben.',
+    },
     unauthorized: {
       title: 'Nicht autorisiert',
       message: 'Sie haben keine Berechtigung, diese Aktion auszuführen.',
     },
     responseFailed: {
       title: 'Antwort fehlgeschlagen',
-      message: 'Beim Erstellen einer Antwort ist beim Assistenten ein Fehler aufgetreten.',
+      message: '{productName} konnte die Antwort wegen eines Fehlers nicht fertig schreiben. Bitte senden Sie die Frage erneut.',
     },
-    // Erst, wenn der Server bestätigt hat, dass er keine Antwort hat.
     responseInterrupted: {
       title: 'Antwort unterbrochen',
       message:
@@ -1954,26 +2429,21 @@ export const chat: typeof en.chat = {
     zdrRefused: {
       title: 'Modell unter Zero Data Retention nicht verfügbar',
       message:
-        'Die Zero-Data-Retention-Einstellung Ihrer Organisation erlaubt nur Modelle mit einem Zero-Data-Retention-Endpunkt, und das Modell für diese Aufgabe hat keinen. Eine Administratorin oder ein Administrator der Organisation muss unter Organisation → Modelle ein solches Modell wählen.',
+        'Die Zero-Data-Retention-Einstellung Ihrer Organisation erlaubt nur Modelle mit einem Zero-Data-Retention-Endpunkt, und das Modell für diese Aufgabe hat keinen. Eine Administratorin oder ein Administrator der Organisation muss unter Organisation → Künstliche Intelligenz ein solches Modell wählen.',
     },
     workflowError: {
       title: 'Anfrage fehlgeschlagen',
       message:
-        'Beim Bearbeiten Ihrer Anfrage ist beim Assistenten ein unerwarteter Fehler aufgetreten. Bitte versuchen Sie es erneut.',
+        'Beim Bearbeiten Ihrer Frage ist bei {productName} ein unerwarteter Fehler aufgetreten. Bitte versuchen Sie es erneut.',
     },
     unknown: {
       title: 'Etwas ist schiefgelaufen',
       message: 'Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.',
     },
-    // Deep-Research-Auftrag wurde abgelehnt, weil die Warteschlange voll ist
-    // (WP-A `job_admission_rejected`). Warnung, nicht Fehler: erneut senden hilft.
     researchQueueFull: {
       title: 'Recherche ausgelastet',
-      full: 'Die Recherche-Warteschlange ist gerade voll.',
       message:
         'Die Recherche-Warteschlange ist gerade voll. Bitte senden Sie Ihre Anfrage in einem Moment erneut.',
-      retryHint:
-        'Bitte in etwa {seconds, plural, one {# Sekunde} other {# Sekunden}} erneut senden.',
     },
   },
   budgetExhausted: {
@@ -1983,10 +2453,6 @@ export const chat: typeof en.chat = {
     adminMessage:
       'Das Nutzungsbudget ist aufgebraucht, daher können derzeit keine neuen Nachrichten gesendet werden. Erhöhen Sie die Limits unter Organisation → Verbrauch & Budgets.',
   },
-  /**
-   * Der Verbrauchshinweis über dem Eingabefeld (`UsageNotice.tsx`). `{budget}`
-   * ist eine der `budget.*`-Wendungen und steht immer am Satzanfang.
-   */
   usageNotice: {
     budget: {
       organization: { day: 'Das Tagesbudget des Büros', month: 'Das Monatsbudget des Büros' },
@@ -2041,12 +2507,12 @@ export const chat: typeof en.chat = {
       model: 'Modellansicht geöffnet',
     },
     refused: {
-      // Neutral: ein 404 sagt nicht, ob es das Dokument gibt.
       unavailable: 'Nicht geöffnet: Dokument nicht verfügbar',
       notRevisions: 'Nicht geöffnet: keine zwei Fassungen desselben Dokuments',
     },
     offered: {
       off: '{productName} schlägt diese Stelle vor',
+      elsewhere: 'Nicht geöffnet, während ein anderer Chat offen war',
       typing: 'Nicht geöffnet, während Sie geschrieben haben',
       leaves: 'Öffnet sich über dem Chat',
       model: 'Öffnet die Modellansicht',
@@ -2064,16 +2530,12 @@ export const chat: typeof en.chat = {
   memory: {
     noted: '{productName} hat sich gemerkt',
     notedAria: '{productName} hat sich {count, plural, one {# Notiz} other {# Notizen}} gemerkt',
-    // Die Überschrift nennt das Gedächtnis, in das die Notizen kamen; „mixed“,
-    // wenn sie in mehr als eines kamen.
     addedTo: {
       project: 'In das Projektgedächtnis aufgenommen',
       organization: 'In das Gedächtnis des Büros aufgenommen',
       personal: 'In Ihr Gedächtnis aufgenommen',
       mixed: 'In das Gedächtnis aufgenommen',
     },
-    // Mindestens eine Notiz hat eine frühere ersetzt (`supersedes`): das
-    // wichtigere Ereignis, daher eigenes Wort und eigenes Symbol am Chip.
     updated: 'Gedächtnis aktualisiert',
     updatedAria:
       '{productName} hat das Gedächtnis aktualisiert: {count, plural, one {# Notiz} other {# Notizen}}, davon {corrected} korrigiert',
@@ -2085,27 +2547,20 @@ export const chat: typeof en.chat = {
     correctedLabel: 'Korrigiert',
     replaced: 'Ersetzt:',
     manageHint: 'Diese Notizen können Sie im Projektgedächtnis verwalten und löschen.',
-    // Der Hinweis als Tür: führt zum Gedächtnis des Projekts (Einstellungen → Gedächtnis).
     manageLink: 'Im Projektgedächtnis verwalten',
-    // Dieselbe Tür für die eigenen Notizen („Mein Gedächtnis“).
     manageLinkPersonal: 'In „Mein Gedächtnis“ verwalten',
-    // Eine Notiz dort zurücknehmen, wo sie gezeigt wird (ADR-0180). Das löscht sie.
     remove: 'Entfernen',
     removeAria: 'Notiz entfernen: {note}',
     removing: 'Wird entfernt …',
     removed: 'Entfernt. Die Notiz ist gelöscht.',
-    // Die Notiz wurde bereits an anderer Stelle entfernt, verworfen oder ersetzt.
     gone: 'Nicht mehr im Gedächtnis.',
     removeFailed: 'Konnte nicht entfernt werden.',
     removeRetry: 'Erneut versuchen',
-    // Eine Notiz, die eine frühere ersetzt hat, wird hier nicht zurückgenommen: die frühere bliebe ersetzt.
     replacedNotRemovable: 'Hat eine frühere Notiz ersetzt und lässt sich hier nicht zurücknehmen.',
     openMemory: 'Gedächtnis öffnen',
-    // Wer eine Notiz liest, folgt aus ihrem Ort (ADR-0180): eigenes Gedächtnis, Projekt oder Büro.
     audience: {
       personal: 'Nur Sie',
       project: 'Liest das Projektteam',
-      // Projektgedächtnis, das auf einem eingeschränkten Ordner beruht (ADR-0087).
       restricted: 'Liest, wer den Ordner lesen darf',
       organization: 'Lesen alle im Büro',
     },
@@ -2114,24 +2569,25 @@ export const chat: typeof en.chat = {
       inTurn: 'während der Antwort notiert',
     },
   },
-  // Temporärer Chat (ADR-0180): aus ihm kommt nichts in ein Gedächtnis.
   temporary: {
     label: 'Temporär',
-    switchOn: 'Temporären Chat einschalten',
-    switchOff: 'Temporären Chat ausschalten',
+    switchOn: 'Temporär chatten: einschalten',
+    switchOff: 'Temporär chatten: ausschalten',
     switchOnTitle: 'Temporären Chat einschalten: {productName} merkt sich aus diesem Chat nichts.',
     switchOffTitle:
       'Temporären Chat ausschalten: Ab jetzt kann {productName} sich wieder etwas merken. Was bisher gesagt wurde, bleibt außen vor.',
     statement: 'Temporärer Chat. {productName} merkt sich aus diesem Chat nichts.',
-    // Solange der Server die Umstellung noch nicht bestätigt hat: nie „merkt sich nichts“, bevor es stimmt.
     turningOn: 'Temporärer Chat wird eingeschaltet …',
     turningOff: 'Temporärer Chat wird ausgeschaltet …',
     ownerOnly: 'Das kann nur ändern, wem der Chat gehört.',
     switchFailed: 'Die Einstellung wurde nicht gespeichert. Versuchen Sie es noch einmal.',
+    welcomeTitle: 'Temporärer Chat',
+    welcomeBody: 'Nur Sie sehen diesen Chat, und {productName} merkt sich aus ihm nichts.',
   },
-  // Wer den Chat liest: die Zeile unter dem Eingabefeld.
   privacy: {
     onlyYou: 'Nur Sie sehen diesen Chat, bis Sie ihn teilen.',
+    onlyYouShort: 'Nur Sie',
+    newChat: 'Nur Sie sehen diesen Chat.',
   },
   confidence: {
     label: 'Einschätzung: {level}',
@@ -2143,41 +2599,77 @@ export const chat: typeof en.chat = {
     ariaLabel: 'Selbsteinschätzung des Assistenten: {level}',
     tooltip:
       'Die eigene Einschätzung des Assistenten, wie gut diese Antwort durch seine Quellen gestützt ist. Sie kann falsch sein.',
-    // Was jede Stufe BEDEUTET — im Tooltip gezeigt, damit der Leser den Chip einordnen kann.
     levelMeanings: {
       high: 'Hoch: die Antwort ist direkt durch die abgerufenen Quellen belegt, die sie klar und konsistent stützen.',
       medium:
         'Mittel: teilweise belegt — Quellen stützen Teile, aber eine Lücke, eine Schlussfolgerung oder eine kleine Mehrdeutigkeit bleibt.',
       low: 'Niedrig: Quellen fehlen, widersprechen sich oder reichen nicht aus; die Antwort extrapoliert aus Allgemeinwissen.',
     },
-    // Label vor der eigenen Kurzbegründung des Modells (wortgetreu).
     reasonLabel: 'Begründung des Assistenten',
-    // Dasselbe Label, wenn die Einschätzung danach gedeckelt wurde: die
-    // Begründung beschreibt die Stufe VOR der Begrenzung, nicht die gezeigte.
     reasonLabelBeforeCap: 'Begründung des Assistenten vor der Begrenzung',
-    // Zusatzsatz, der im Tooltip erklärt, WARUM die Einschätzung gedeckelt
-    // wurde, je nach `answer_confidence_capped_reason` (WP-A, PB-9).
     cappedReasons: {
       ungrounded: 'Geringe Sicherheit: Antwort nicht durch Quellen belegt.',
       quoteUnverified:
         'Ein Zitat konnte nicht wörtlich in der Quelle bestätigt werden; die Einschätzung ist entsprechend begrenzt.',
       lawUnsettled:
         'Mittlere Sicherheit: die Antwort stützt sich auf Baurecht, dessen verbindliche Fassung für diesen Standort noch nicht geprüft feststeht.',
-      // Die Messung belegt die Zahl, nicht die Rechtsaussage daneben — deshalb
-      // bleibt die gemischte Antwort auf „gering", und der Tooltip sagt warum.
+      openPoint:
+        'Begrenzt durch die Antwort selbst: einen offenen Punkt, den sie nennt, oder ihre eigene niedrigere Einschätzung.',
       normativeClaimUncited:
         'Geringe Sicherheit: die Maße stammen aus dem Modell, die normative Aussage dazu ist aber nicht durch eine Quelle belegt.',
-      // Gemessen ist nicht zitiert: die Zahl ist nachvollziehbar, „hoch" bleibt
-      // aber der Antwort mit geprüfter Quellenangabe vorbehalten.
       measurementOnly:
         'Mittlere Sicherheit: die Angabe ist am Modell gemessen (mit Toleranz und Methode), aber nicht durch eine Quelle belegt.',
-      // Die Quelle stammt aus dem Gespräch, nicht aus dieser Antwort — sie
-      // belegt daher nur so viel wie eine Messung.
       citationFallback:
         'Mittlere Sicherheit: die angeführte Quelle wurde ergänzt, nicht von der Antwort selbst zitiert.',
     },
-    // Die Einschätzung seit ADR-0139: ein Prüfmodell liest die Antwort gegen
-    // alles, was die Antwort abgerufen hat, und nennt, was nicht belegt ist.
+    cited: {
+      ariaLabel: 'Einschätzung: {level}, Quellenprüfung der Antwort',
+      tooltip:
+        'Ein Prüfmodell liest jede zitierte Stelle gegen ihre Quelle und sucht Rechtsaussagen ohne Fundstelle. Angaben über Sie, Ihr Büro oder das Projekt prüft es nicht. Es kann irren.',
+      sourcesChecked:
+        '{count, plural, one {#\u00A0zitierte Quelle geprüft.} other {#\u00A0zitierte Quellen geprüft.}}',
+      nothingCited: 'Keine Quelle zitiert.',
+      ownLevel: 'Die Antwort zitiert keine Quelle. Die Stufe ist die eigene Einschätzung des Assistenten.',
+      levelMeanings: {
+        high: 'Hoch: jede zitierte Stelle ist durch ihre Quelle gedeckt, und jede Rechtsaussage hat eine Fundstelle.',
+        medium:
+          'Mittel: eine Quelle sagt zu einer zitierten Stelle nichts, eine Rechtsaussage hat keine Fundstelle, oder die Antwort nennt selbst einen offenen Punkt.',
+        low: 'Niedrig: eine Quelle sagt etwas anderes als die Antwort.',
+      },
+      findingsLabel: 'Bitte prüfen',
+      problems: {
+        contradicted: 'Die Quelle sagt etwas anderes',
+        sourceSilent: 'Die Quelle sagt dazu nichts',
+        lawUncited: 'Rechtsaussage ohne Fundstelle',
+      },
+      checkedAgainst: 'Geprüft gegen {source}',
+    },
+    againstRead: {
+      ariaLabel: 'Einschätzung: {level}, Quellenprüfung der Antwort',
+      tooltip:
+        'Ein Prüfmodell liest die Antwort gegen das, was für sie gelesen wurde: zitierte Stellen, Rechtsaussagen ohne Fundstelle und Aussagen, dass etwas fehlt oder vollständig ist. Es kann irren.',
+      sourcesChecked:
+        '{count, plural, one {Gegen #\u00A0Quelle geprüft.} other {Gegen #\u00A0Quellen geprüft.}}',
+      noSource: 'Keine Quelle, gegen die sich prüfen ließ.',
+      notChecked: 'Nicht geprüft',
+      notCheckedTooltip:
+        'In dieser Antwort ließ sich nichts gegen eine gelesene Quelle oder einen Eintrag prüfen. {productName} zeigt deshalb keine Einschätzung.',
+      levelMeanings: {
+        high: 'Hoch: was sich an den gelesenen Quellen prüfen ließ, stimmt mit ihnen überein.',
+        medium: 'Mittel: keine Quelle sagt etwas anderes, aber ein Punkt ist nicht belegt oder noch offen.',
+        low: 'Niedrig: eine Quelle sagt etwas anderes als die Antwort.',
+      },
+      findingsLabel: 'Bitte prüfen',
+      notesLabel: 'Auch zu beachten',
+      problems: {
+        contradicted: 'Die Quelle sagt etwas anderes',
+        sourceSilent: 'Die Quelle belegt das nicht',
+        lawUncited: 'Rechtsaussage ohne Fundstelle',
+        uncovered: 'Dafür wurde nicht alles gelesen',
+        omitted: 'Bedingung, die die Antwort nicht nennt',
+      },
+      checkedAgainst: 'Geprüft gegen {source}',
+    },
     checked: {
       ariaLabel: 'Belegprüfung der Antwort: {level}',
       tooltip:
@@ -2187,21 +2679,19 @@ export const chat: typeof en.chat = {
         medium: 'Mittel: die Kernaussage ist belegt, Nebenaussagen sind es nicht.',
         low: 'Niedrig: die Kernaussage ist nicht belegt, oder eine Quelle widerspricht der Antwort.',
       },
-      findingsLabel: 'Nicht belegt',
-      problems: { unbacked: 'nicht belegt', contradicted: 'widerspricht der Quelle' },
-      // „{source}" ist die Quelle, wie das Prüfmodell sie benannt hat.
-      checkedAgainst: 'geprüft gegen {source}',
-      noSource: 'keine Quelle',
       quoteUnverified:
         'Ein Zitat konnte nicht wörtlich in der Quelle bestätigt werden; die Einschätzung ist deshalb begrenzt.',
       lawUnsettled:
         'Welche Fassung hier verbindlich ist, steht für diesen Standort noch nicht geprüft fest; die Einschätzung ist deshalb höchstens mittel.',
+      openPoint:
+        'Begrenzt durch die Antwort selbst: einen offenen Punkt, den sie nennt, oder ihre eigene niedrigere Einschätzung. Die Prüfung hebt die Stufe nicht darüber.',
+      pending: 'Belegprüfung läuft …',
+      pendingTooltip:
+        'Die Antwort ist fertig. {productName} prüft noch, ob ihre Quellen sie tragen; die Einschätzung erscheint hier, sobald die Prüfung steht.',
       unavailable: 'Belegprüfung nicht verfügbar',
       unavailableTooltip:
         'Die Belegprüfung konnte für diese Antwort nicht laufen. {productName} zeigt deshalb keine Einschätzung; die Antwort selbst ist unverändert.',
     },
-    // Die Einschätzung seit ADR-0125: pro Aussage gerechnet, nicht pro Antwort.
-    // Ältere Antworten behalten die Texte oben, unter denen sie berechnet wurden.
     byClaim: {
       tooltip:
         'Die eigene Einschätzung des Assistenten, begrenzt durch die schwächste tragende Aussage der Antwort. Sie kann falsch sein.',
@@ -2217,8 +2707,7 @@ export const chat: typeof en.chat = {
           'Ein Zitat konnte nicht wörtlich in der Quelle bestätigt werden; die Einschätzung ist entsprechend begrenzt.',
         lawUnsettled:
           'Begrenzt durch Baurecht, dessen verbindliche Fassung für diesen Standort noch nicht geprüft feststeht.',
-        // Ein Eintrag im Arbeitsbereich oder eine Messung belegt Fakten über
-        // das Büro und das Gebäude, nie eine Aussage über das Recht.
+        openPoint: 'Begrenzt durch die Antwort selbst: einen offenen Punkt, den sie nennt, oder ihre eigene Einschätzung.',
         normativeClaimUncited:
           'Begrenzt durch eine Rechtsaussage ohne zitierte Quelle. Ein Eintrag im Arbeitsbereich oder eine Messung belegt keine Rechtsaussage.',
         measurementOnly:
@@ -2228,7 +2717,6 @@ export const chat: typeof en.chat = {
       },
     },
   },
-  // Antwort-Feedback per Daumen (WS-7).
   feedback: {
     question: 'War das hilfreich?',
     helpfulAria: 'Diese Antwort als hilfreich markieren',
@@ -2241,38 +2729,35 @@ export const chat: typeof en.chat = {
       other: 'Sonstiges',
     },
     thanks: 'Danke für Ihr Feedback.',
-    // States what the press COMMITTED rather than thanking: the vote is
-    // persisted on the press, so the reason and note are a second, optional
-    // act, and "danke" beside an open "Was war das Problem?" reads as if
-    // the exchange were already over.
     voteRecorded: 'Bewertung gespeichert.',
     commentLabel: 'Noch etwas?',
     commentPlaceholder: 'Optional — was ist schiefgelaufen?',
     expectedLabel: 'Was hätte in einer guten Antwort stehen sollen?',
     expectedPlaceholder: 'z. B. Brüstungshöhe 1,00 m laut OIB-RL 4',
     commentSubmit: 'Hinweis senden',
+    noteNotSaved: 'Ihr Hinweis konnte nicht gespeichert werden. Der Text steht noch da, bitte senden Sie ihn erneut.',
   },
-  // Nach einem Daumen nach unten: dieselbe Frage mit mehr Aufwand erneut stellen.
   retryThorough: {
     action: 'Gründlicher neu beantworten',
     aria: 'Dieselbe Frage mit höherem Aufwand erneut beantworten lassen',
   },
-  // Schaltfläche „Nachricht kopieren" auf den Nutzernachrichtenblasen
+  answerExcerpt: {
+    handOver: 'Als offenen Punkt',
+    ask: 'Dazu fragen',
+    askingAbout: 'Frage bezieht sich auf diesen Teil der Antwort:',
+    clear: 'Markierten Teil entfernen',
+    inMessage: 'Bezogen auf:',
+  },
   copyMessage: {
     copy: 'Nachricht kopieren',
     copied: 'Kopiert',
     failed: 'Nachricht konnte nicht kopiert werden',
   },
-  /**
-   * Sensible Daten im Chat (ADR-0086): was der Composer vor dem Senden meldet.
-   * Die Platzhalter selbst sind Fachdaten und kommen aus `content-screen.ts`.
-   */
-  /** The notice once a chat's answers drew on another project (ADR-0094). */
   otherProjects: {
     chip: '{count, plural, one {Ein anderes Projekt} other {# andere Projekte}}',
     title: 'Dieser Chat stützt sich auf andere Projekte: {projects}.',
     gone: 'ein Projekt, das es nicht mehr gibt',
-    body: 'Er lässt sich nur mit Personen teilen, die diese Projekte öffnen dürfen. Aus ihm geht nichts ins Projektgedächtnis, in Aufgaben, in eine Tiefenrecherche oder in die Projektablage.',
+    body: 'Er lässt sich nur mit Personen teilen, die diese Projekte öffnen dürfen. Aus ihm geht nichts ins Projektgedächtnis, in Aufgaben oder in eine Tiefenrecherche. In die Projektablage kommt ein Entwurf nur, wenn Sie ihn geprüft und freigegeben haben, sofern Ihr Büro das nicht verbietet.',
   },
   screening: {
     title: 'Enthält {items} (Sensible Daten).',

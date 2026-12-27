@@ -4,8 +4,7 @@
  * Which files the closing extraction may read (`readable-files.ts`), against a
  * REAL Postgres through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/project-experience/readable-files.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/project-experience/readable-files.integration.spec.ts
  *
  * What it proves, each a claim about SQL a mocked handle cannot disagree with:
  * the extraction is offered a file of the project's main collection only while
@@ -20,7 +19,6 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now()
@@ -59,10 +57,6 @@ describe.skipIf(!url)('the files the closing extraction may read, against live P
     )
   }
 
-  let keys = 0
-  const storageKey = () => `k/${STAMP}/${(keys += 1)}`
-
-  /** An upload the ingest read to the end and the screen let through. */
   async function document(
     organizationId: string,
     owner: string,
@@ -72,9 +66,9 @@ describe.skipIf(!url)('the files the closing extraction may read, against live P
     return idOf(
       await inOrg(organizationId, () =>
         db.execute<{ id: string }>(sql`
-          insert into documents (organization_id, project_id, scope, filename, storage_key, collection_name, created_by,
+          insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
                                  status, screening_outcome)
-          values (${organizationId}, ${owner}::uuid, 'project', ${filename}, ${storageKey()},
+          values (${organizationId}, ${owner}::uuid, 'project', ${filename}, gen_random_uuid(),
                   ${extra.collection ?? collection}, ${USER}, ${extra.status ?? 'completed'},
                   ${extra.outcome === undefined ? 'clean' : extra.outcome}) returning id`)
       )
@@ -89,10 +83,8 @@ describe.skipIf(!url)('the files the closing extraction may read, against live P
     )
   }
 
-  /** A folder with its own access list (one role, not every member): it restricts reading. */
   async function restrictedFolder(name: string): Promise<string> {
     return idOf(
-      // Its own list; who is on it is WorkOS's (ADR-0097).
       await inserted(sql`
         insert into project_folders (organization_id, project_id, name, path, access_mode, access_changed_by, access_changed_at)
         values (${ORG}, ${projectId}::uuid, ${name}, ${name}, 'custom', ${USER}, now())
@@ -107,7 +99,7 @@ describe.skipIf(!url)('the files the closing extraction may read, against live P
     inOrg(organizationId, () => readable.extractableFileNames(organizationId, owner, collection))
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     withPlatformAccess = context.withPlatformAccess
@@ -118,16 +110,13 @@ describe.skipIf(!url)('the files the closing extraction may read, against live P
 
     await document(ORG, projectId, 'Baubeschreibung.pdf')
     await fileTo(await document(ORG, projectId, 'Bescheid.pdf'), await folder(`Behoerde_${STAMP}`))
-    // Moved into a folder with its own list; placement has not re-pointed its collection yet.
     await fileTo(await document(ORG, projectId, 'Honorare.pdf'), await restrictedFolder(`Vertraulich_${STAMP}`))
-    // Held by the upload screen, and one still being read, whose verdict is to come.
     await document(ORG, projectId, 'Gesperrt.pdf', { status: 'quarantined', outcome: 'quarantined' })
     await document(ORG, projectId, 'Ungeprueft.pdf', { status: 'processing', outcome: null })
     await change(sql`update documents set lifecycle = 'archived' where id = ${await document(ORG, projectId, 'Archiviert.pdf')}::uuid`)
     const bin = await folder(`Papierkorb_${STAMP}`)
     await fileTo(await document(ORG, projectId, 'Weggeworfen.pdf'), bin)
     await change(sql`update project_folders set deleted_at = now(), bin_root_id = id where id = ${bin}::uuid`)
-    // A restricted folder's own collection, and another organization's document of the same collection name.
     await document(ORG, projectId, 'Eigene_Sammlung.pdf', { collection: `${collection}_r0123456789ab` })
     await document(OTHER_ORG, foreignProjectId, 'Fremd.pdf')
   })

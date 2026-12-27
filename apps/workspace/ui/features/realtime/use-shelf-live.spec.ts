@@ -1,9 +1,3 @@
-/**
- * A workspace kept current over its shelf's live channel, against a scripted
- * link: a burst of hints is one re-read, the folder flag survives the burst,
- * and the channel coming up (first, or after a drop) reads everything again.
- */
-
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChannelFrame, ChannelLink } from './use-channel'
@@ -32,7 +26,10 @@ function scriptedLink() {
 }
 
 const SHELF = { kind: 'project', projectId: 'proj-1' } as const
-const settle = () => act(() => vi.advanceTimersByTime(LIVE_HINT_COALESCE_MS + LIVE_HINT_JITTER_MS))
+const settle = () =>
+  act(() => {
+    vi.advanceTimersByTime(LIVE_HINT_COALESCE_MS + LIVE_HINT_JITTER_MS)
+  })
 
 beforeEach(() => {
   vi.useFakeTimers()

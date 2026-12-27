@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-02
+fixes:
+  - >
+    Going back in the browser after starting a new chat now returns you to the
+    chat you had open. Before, the page could break with „Etwas ist
+    schiefgelaufen“.

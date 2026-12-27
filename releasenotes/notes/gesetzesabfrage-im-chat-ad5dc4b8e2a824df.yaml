@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-17
+fixes:
+  - >
+    Law questions in the chat look up the law again instead of failing at the
+    first step; since the move to the shared door every lookup from the chat
+    was refused.

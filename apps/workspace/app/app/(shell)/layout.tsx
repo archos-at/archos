@@ -1,48 +1,29 @@
-/**
- * The persistent application frame.
- *
- * Everything the reader sees that is not the page itself lives here: the
- * chrome (project rail or org header — see {@link AppShellChrome}), the
- * `<main>` landmark, the scroll container, the route-change focus move, and
- * the `@overlay` slot that lets the Archiv and the Postfach rise as sheets
- * above the current page. It is a ROUTE GROUP layout — `(shell)` contributes
- * nothing to any URL — which is what lets its sibling segments share one frame
- * without a single link changing (`lib/navigation/app-routes.spec.ts` holds
- * that line).
- *
- * WHY THE CHROME IS HERE AND NOT LOWER. The rail used to be mounted in
- * `projects/[id]/layout.tsx`, so it existed only inside a project, and stepping
- * out of one unmounted the whole chrome mid-navigation. Mounted in the common
- * ancestor, Next.js does not re-render it on navigation, so the frame is the
- * same DOM before and after. The org↔project chrome SWAP is the one deliberate
- * exception, executed by the mounted component rather than by a remount.
- *
- * DELIBERATELY NOT A GATE. It resolves the session TOLERANTLY
- * ({@link resolveShellChrome} never throws and never redirects) because
- * `/app/platform` sits underneath it and ADR-0016 requires a break-glass owner
- * with zero org memberships to reach that page — an org-requiring redirect here
- * would lock them out of the one surface that can fix their environment. Every
- * page below still runs its own guard.
- *
- * ONE SCROLL MODEL. The frame is `h-[var(--visual-viewport-height,100dvh)]
- * overflow-hidden` (`useVisualViewport`: iOS keeps the layout viewport behind
- * the keyboard); `<main>` is
- * `min-h-0 flex-1 overflow-y-auto`. No surface below may set `min-h-dvh` — the
- * document itself never scrolls, so the scrollbar cannot appear and disappear
- * between sections. `<main id="main-content">` and `<RouteFocus />` are declared
- * exactly once, here, rather than in the eight places that each used to.
- */
-
 import type { JSX } from 'react'
 import { type ReactNode } from 'react'
+import { cookies } from 'next/headers'
 import { AppShellChrome } from '@/components/shell/app-shell-chrome'
 import { RailChatsProvider } from '@/features/layout/components/rail-chats-provider'
-import { InboxDock } from '@/features/collaboration/components'
-import { WhatsNewNoticeInShell } from '@/features/whats-new/components'
+import { ChatResumeRecorder } from '@/features/chat/components/chat-resume-recorder'
+import { WaitingTextField } from '@/features/chat/components/WaitingTextField'
+import { FeatureOffersProvider } from '@/features/feature-offers/offers-provider'
+import { CadOfferProvider } from '@/features/cad'
+import { UnseenNewsProvider } from '@/components/shell/unseen-news'
 import { RouteFocus } from '@/shared/components/route-focus'
+import { LoadingHandover } from '@/components/shell/loading-handover'
+import { PageArrivals } from '@/components/shell/page-arrivals'
 import { MainScrollMemory } from '@/components/shell/main-scroll-memory'
+import { PAGE_SCROLL } from '@/components/shell/page-scroll'
+import { LAST_PLACE_COOKIE } from '@/components/shell/landing'
+import { sideOfLastPlace } from '@/components/shell/shell-side'
 import { resolveShellChrome } from '@/lib/shell/chrome'
 import { runWithTenantSlot } from '@/lib/db/tenant-context'
+import { OwnPageOffer } from '@/features/documents/components/own-page-offer'
+import { RecentlyDeleted } from '@/features/projects/components/recently-deleted'
+import { CadWayIn } from '@/components/shell/cad-way-in'
+import { OfficeLookProvider } from '@/features/design-systems/office-look'
+import { ShellNormDialog } from './shell-norm-dialog'
+import { PhoneMenuMark } from './phone-menu-mark'
+import { PersonInks } from '@/components/ui/person-inks'
 
 export default async function AppShellLayout({
   children,
@@ -51,32 +32,40 @@ export default async function AppShellLayout({
   children: ReactNode
   overlay: ReactNode
 }): Promise<JSX.Element> {
-  // Its own tenant slot: React renders each layout as its own entry point, so
-  // a slot opened by the `/app` layout above does not survive down to here
-  // (issues #342/#344 — the same bug twice).
   const chrome = await runWithTenantSlot(resolveShellChrome)
+  const projectIds = chrome.projects.map((project) => project.id)
+  const lastSide = sideOfLastPlace((await cookies()).get(LAST_PLACE_COOKIE)?.value, projectIds)
 
   return (
-    // The rail's last chats come from the chat's side, so the shell imports no feature (`rail-chats.tsx`).
-    <RailChatsProvider>
+    <RailChatsProvider projectIds={projectIds} lastSide={lastSide}>
+    <OfficeLookProvider officeName={chrome.organizationName} rights={chrome.officeLook}>
+    <UnseenNewsProvider state={chrome.whatsNew}>
+    <ShellNormDialog>
+    <CadOfferProvider offered={chrome.cadSetupOffered}>
+    <FeatureOffersProvider offers={chrome.featureOffers}>
+    <CadWayIn open={chrome.cadAvailable}>
     <AppShellChrome
       projects={chrome.projects}
+      projectsFailed={chrome.projectsFailed}
+      projectActivity={chrome.projectActivity}
+      openSetups={chrome.openSetups}
+      projectOverviewAfter={<RecentlyDeleted canManageCompliance={chrome.navFlags.canManageCompliance} />}
+      phoneMenuMark={<PhoneMenuMark canAccessInbox={chrome.navFlags.canAccessInbox} />}
       user={chrome.user}
       organizationName={chrome.organizationName}
+      officeCountry={chrome.officeCountry}
       authRequired={chrome.authRequired}
       organizations={chrome.organizations}
       canManageOrganization={chrome.navFlags.canManageOrganization}
-      canViewOrganization={chrome.navFlags.canViewOrganization}
       canManagePlatform={chrome.navFlags.canManagePlatform}
       canAccessOfficeShelf={chrome.navFlags.canAccessOfficeShelf}
+      canAccessOfficeStandards={chrome.navFlags.canAccessOfficeStandards}
       canAccessInbox={chrome.navFlags.canAccessInbox}
-      showSkills={chrome.showSkills}
-      showModels={chrome.showModels}
+      showAutomation={chrome.showAutomation}
       inboundMail={chrome.inboundMail}
       tours={chrome.tours}
+      lastSide={lastSide}
       overlay={overlay}
-      // What may dock beside the page: the Postfach, for a reader who may open it.
-      startDock={{ inbox: chrome.navFlags.canAccessInbox ? <InboxDock /> : undefined }}
     >
       {/* `relative` is load-bearing for the docked chat panels: they position
           against this box, so "the inner edge of the rail" is true by
@@ -87,15 +76,25 @@ export default async function AppShellLayout({
       <main
         id="main-content"
         tabIndex={-1}
-        className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto outline-none"
+        className={`page-slot bg-background relative flex min-h-0 min-w-0 flex-1 flex-col ${PAGE_SCROLL}`}
       >
         <RouteFocus />
+        <PageArrivals />
+        <LoadingHandover />
         <MainScrollMemory />
         {children}
       </main>
-      {/* The newest weekly summary, once (ADR-0156): inside the chrome, so it can wait out a tour. */}
-      <WhatsNewNoticeInShell state={chrome.whatsNew} />
+      <ChatResumeRecorder />
+      <WaitingTextField />
+      <OwnPageOffer />
+      <PersonInks inks={chrome.personInks} />
     </AppShellChrome>
+    </CadWayIn>
+    </FeatureOffersProvider>
+    </CadOfferProvider>
+    </ShellNormDialog>
+    </UnseenNewsProvider>
+    </OfficeLookProvider>
     </RailChatsProvider>
   )
 }

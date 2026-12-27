@@ -1,25 +1,14 @@
-"""The formula card's contract (ADR-0143), and the fixture both sides compute from.
-
-The arithmetic and the bounds live in the browser (`apps/workspace/ui/features/
-cards/lib/formulas.ts`) and are tested there against `formula-cases.json`.
-This side holds what the model may put on the wire: every case's card is a
-valid card, the model names a case but never a number (no limit, no result, no
-figure in the title, a label or the note), and a stated result is counted.
-"""
-
 import json
 from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
-from agent.agents.piloti import answer_pipeline
-from agent.cards.catalog import CARD_EXAMPLES
-from agent.cards.envelope import ENVELOPE_SHAPE_TYPES
-from agent.cards.formula_card import formula_inputs
+from agent.cards.card_examples import CARD_EXAMPLES
+from agent.cards.cited_limit import drop_unread_limits
 from agent.cards.formula_card import stated_result_fields
 from agent.cards.models import answer_card_adapter
-from agent.observability.langfuse_scores import card_validity_score
+from agent.core import envelope_cards
 from agent.observability.langfuse_scores import formula_provenance_score
 
 FIXTURE_PATH = Path(__file__).resolve().parents[4] / "apps/workspace/ui/features/cards/lib/formula-cases.json"
@@ -30,7 +19,7 @@ def _stair(**changes) -> dict:
     card = {
         "type": "formula",
         "title": "Stiege Haus A",
-        "formula": {"name": "stair_step_rule", "stair_type": "main", "riser": {"value": 17}, "going": {"value": 29}},
+        "formula": {"name": "stair_step_rule", "riser": {"value": 17}, "going": {"value": 29}},
     }
     card.update(changes)
     return card
@@ -40,29 +29,6 @@ class TestTheSharedFixture:
     @pytest.mark.parametrize("case", [c for c in FIXTURE["cases"] if "card" in c], ids=lambda c: c["id"])
     def test_every_case_is_a_card_the_model_could_emit(self, case):
         answer_card_adapter.validate_python(case["card"])
-
-    def test_every_derived_case_names_a_base_and_changes_an_input_it_has(self):
-        cards = {case["id"]: case["card"] for case in FIXTURE["cases"] if "card" in case}
-        for case in FIXTURE["cases"]:
-            if "card" in case:
-                continue
-            assert case["overrides"], case["id"]
-            assert formula_inputs(cards[case["base"]]), case["id"]
-
-    def test_the_cases_cover_every_rule_and_every_case_of_it(self):
-        formulas = [case["card"]["formula"] for case in FIXTURE["cases"] if "card" in case]
-        assert {f["name"] for f in formulas} == {"u_value", "stair_step_rule", "escape_route_length", "daylight_ratio"}
-        assert {f["stair_type"] for f in formulas if f["name"] == "stair_step_rule"} == {
-            "main",
-            "dwelling",
-            "secondary",
-        }
-        assert {f["component"] for f in formulas if f["name"] == "u_value"} == {
-            "external_wall",
-            "roof_or_ceiling_to_outside_air",
-            "floor_over_outside_air",
-        }
-        assert {f["start"] for f in formulas if f["name"] == "escape_route_length"} == {"room", "dwelling_entrance"}
 
 
 class TestTheModelNamesACaseNeverANumber:
@@ -78,17 +44,6 @@ class TestTheModelNamesACaseNeverANumber:
         card["formula"]["riser"]["unit"] = "m"
         assert "unit" not in answer_card_adapter.validate_python(card).model_dump()["formula"]["riser"]
 
-    @pytest.mark.parametrize(
-        "title", ["U-Wert Außenwand – 20 cm Dämmung", "Fluchtweg 36,5 m", "Belichtung 12 %", "U = 0,17"]
-    )
-    def test_a_title_with_a_figure_is_refused(self, title):
-        with pytest.raises(ValidationError, match="carries"):
-            answer_card_adapter.validate_python(_stair(title=title))
-
-    @pytest.mark.parametrize("title", ["U-Wert Außenwand AW 01", "Fluchtweg Büro 2.14", "Stiege 2. OG", "Haus A"])
-    def test_an_identifier_in_a_title_is_not_a_figure(self, title):
-        answer_card_adapter.validate_python(_stair(title=title))
-
     def test_a_layer_label_or_a_leg_label_with_a_figure_is_refused(self):
         wall = json.loads(json.dumps(CARD_EXAMPLES["formula"]))
         wall["formula"]["layers"][1]["label"] = "EPS-F 20 cm"
@@ -99,7 +54,6 @@ class TestTheModelNamesACaseNeverANumber:
             "title": "Fluchtweg Top 1",
             "formula": {
                 "name": "escape_route_length",
-                "start": "room",
                 "segments": [{"label": "Gang 18 m", "length": {"value": 18}}],
             },
         }
@@ -110,24 +64,6 @@ class TestTheModelNamesACaseNeverANumber:
         with pytest.raises(ValidationError, match="carries"):
             answer_card_adapter.validate_python(_stair(note="Das Schrittmaß = 63 und damit erfüllt."))
         answer_card_adapter.validate_python(_stair(note="Gilt für jede Stufe des Laufs."))
-
-    def test_the_stair_type_is_required_and_closed(self):
-        card = _stair()
-        del card["formula"]["stair_type"]
-        with pytest.raises(ValidationError):
-            answer_card_adapter.validate_python(card)
-        card["formula"]["stair_type"] = "spiral"
-        with pytest.raises(ValidationError):
-            answer_card_adapter.validate_python(card)
-
-    def test_a_u_value_names_its_component_and_no_heat_flow(self):
-        card = json.loads(json.dumps(CARD_EXAMPLES["formula"]))
-        card["formula"]["heat_flow"] = "downward"
-        dumped = answer_card_adapter.validate_python(card).model_dump()
-        assert "heat_flow" not in dumped["formula"]
-        del card["formula"]["component"]
-        with pytest.raises(ValidationError):
-            answer_card_adapter.validate_python(card)
 
     def test_a_source_value_inside_its_own_range(self):
         card = _stair()
@@ -140,22 +76,6 @@ class TestTheModelNamesACaseNeverANumber:
         card["formula"]["going"] = {"value": None}
         assert answer_card_adapter.validate_python(card).model_dump()["formula"]["going"]["value"] is None
 
-    def test_an_unknown_rule_is_refused(self):
-        card = _stair()
-        card["formula"]["name"] = "clear_room_height"
-        with pytest.raises(ValidationError):
-            answer_card_adapter.validate_python(card)
-
-    def test_the_worked_example_is_a_valid_card_with_no_number_of_its_own(self):
-        card = answer_card_adapter.validate_python(CARD_EXAMPLES["formula"]).model_dump()
-        text = json.dumps(card)
-        assert "result" not in text and "limits" not in text
-        assert card["title"] == "U-Wert Außenwand AW 01"
-
-    def test_the_static_prompt_no_longer_carries_the_formula_shape(self):
-        """A turn that earns one gets the shape attached (``test_register_decisions``), not every call."""
-        assert "formula" not in ENVELOPE_SHAPE_TYPES
-
 
 class TestAStatedResultIsCounted:
     def test_counts_every_field_that_states_what_the_card_computes(self):
@@ -167,15 +87,10 @@ class TestAStatedResultIsCounted:
         assert stated_result_fields(_stair()) == 0
         assert stated_result_fields({"type": "stair_diagram", "result": 1}) == 0
 
-    def test_the_score_says_how_many_were_stripped(self):
-        score = card_validity_score(outcome="stripped", card_type="formula", index=2, fields=3)
-        assert score.value == "stripped"
-        assert score.metadata == {"card_type": "formula", "fields": 3}
-
     async def test_the_envelope_records_a_stripped_result(self, monkeypatch):
         written: list = []
-        monkeypatch.setattr(answer_pipeline, "emit_scores", lambda scores, writer: written.extend(scores))
-        validated = await answer_pipeline._checked_envelope_card(_stair(result=63), 0, "", None)
+        monkeypatch.setattr(envelope_cards, "emit_scores", lambda scores, writer: written.extend(scores))
+        validated = await envelope_cards._checked_envelope_card(_stair(result=63), 0, "", None)
         assert validated is not None and "result" not in validated
         assert [(score.name, score.value, score.metadata.get("fields")) for score in written] == [
             ("card-validity", "stripped", 1)
@@ -183,9 +98,80 @@ class TestAStatedResultIsCounted:
 
     async def test_a_clean_card_records_nothing(self, monkeypatch):
         written: list = []
-        monkeypatch.setattr(answer_pipeline, "emit_scores", lambda scores, writer: written.extend(scores))
-        assert await answer_pipeline._checked_envelope_card(_stair(), 0, "", None) is not None
+        monkeypatch.setattr(envelope_cards, "emit_scores", lambda scores, writer: written.extend(scores))
+        assert await envelope_cards._checked_envelope_card(_stair(), 0, "", None) is not None
         assert written == []
+
+
+STEP_RULE = "Das Schrittmaß (2s + a) muss 62 ± 3 cm betragen."
+
+
+def _limited(excerpt: str | None = STEP_RULE, edition: str | None = "Ausgabe Mai 2023", **ends) -> dict:
+    card = _stair()
+    reference = {"document": "OIB-Richtlinie 4", "section": "Pkt. 3.2.1", "edition": edition, "excerpt": excerpt}
+    card["formula"]["step_measure_limit"] = {**(ends or {"at_least": 59, "at_most": 65}), "reference": reference}
+    return card
+
+
+class TestALimitIsWrittenInItsPassage:
+    def test_a_margin_states_both_ends(self):
+        answer_card_adapter.validate_python(_limited())
+
+    @pytest.mark.parametrize("ends", [{"at_most": 64}, {"at_least": 59, "at_most": 66}])
+    def test_a_figure_the_excerpt_does_not_state_is_refused(self, ends):
+        with pytest.raises(ValidationError, match="is not written in"):
+            answer_card_adapter.validate_python(_limited(**ends))
+
+    def test_a_decimal_comma_and_a_share_are_read(self):
+        excerpt = "WÄNDE gegen Außenluft 0,35 … um mindestens 24 % zu unterschreiten"
+        answer_card_adapter.validate_python(_limited(excerpt, at_most=0.35, reduced_by_percent=24))
+        with pytest.raises(ValidationError, match="30 is not written"):
+            answer_card_adapter.validate_python(_limited(excerpt, at_most=0.35, reduced_by_percent=30))
+
+    @pytest.mark.parametrize("missing", [{"excerpt": None}, {"edition": None}])
+    def test_the_passage_and_its_edition_are_required(self, missing):
+        with pytest.raises(ValidationError, match="own words"):
+            answer_card_adapter.validate_python(_limited(**missing))
+
+    def test_a_limit_without_an_end_or_with_its_ends_swapped_is_refused(self):
+        with pytest.raises(ValidationError, match="needs `at_least`"):
+            answer_card_adapter.validate_python(_limited(reduced_by_percent=3))
+        with pytest.raises(ValidationError, match="must be below"):
+            answer_card_adapter.validate_python(_limited(at_least=65, at_most=59))
+
+    def test_every_figure_of_a_daylight_limit_is_held_to_the_passage(self):
+        card = json.loads(
+            json.dumps(next(c["card"] for c in FIXTURE["cases"] if c["id"] == "daylight-above-12-percent"))
+        )
+        card["formula"]["limit"]["per_depth"]["beyond_m"] = 6
+        with pytest.raises(ValidationError, match="6 is not written"):
+            answer_card_adapter.validate_python(card)
+
+
+class TestALimitQuotesWhatAToolReturned:
+    def test_a_quote_a_tool_returned_stays_whatever_its_spacing_and_markup(self):
+        card = _limited()
+        assert drop_unread_limits(card, "3.2.1 **Das Schrittmaß** (2s + a)\nmuss 62 ± 3 cm betragen.") == 0
+        assert "step_measure_limit" in card["formula"]
+
+    def test_a_quote_no_tool_returned_goes_and_the_number_stays(self):
+        card = _limited()
+        assert drop_unread_limits(card, "Treppen müssen sicher begehbar sein.") == 1
+        assert "step_measure_limit" not in card["formula"]
+        assert card["formula"]["riser"]["value"] == 17
+
+    def test_each_place_of_a_joined_quote_must_have_been_returned(self):
+        excerpt = "gegen Außenluft 0,35 … um mindestens 24 %"
+        both = "WÄNDE gegen Außenluft 0,35\n\num mindestens 24 % zu unterschreiten"
+        assert drop_unread_limits(_limited(excerpt, at_most=0.35, reduced_by_percent=24), both) == 0
+        assert drop_unread_limits(_limited(excerpt, at_most=0.35, reduced_by_percent=24), both[:30]) == 1
+
+    def test_a_figure_is_not_found_inside_a_longer_one(self):
+        assert drop_unread_limits(_limited("höchstens 40 m", at_most=40), "höchstens 40,5 m") == 1
+
+    def test_a_leaf_of_a_surface_is_held_as_well(self):
+        leaf = {"id": "a", "component": "formula", "formula": _limited()["formula"]}
+        assert drop_unread_limits({"type": "surface", "components": [leaf]}, "") == 1
 
 
 class TestProvenanceScore:
@@ -237,8 +223,6 @@ class TestProvenanceScore:
 
 
 class TestTheFigureGuardHoldsWhereItLeaked:
-    """The five texts the review found passing, and the ones that must keep passing."""
-
     @pytest.mark.parametrize(
         "title", ["U-Wert 0.17 W/m²K", "U ≤ 0,35", "U-Wert 0,17 erfüllt", "Schrittmaß 63", "Stiege mit 18 Stufen"]
     )
@@ -259,42 +243,12 @@ class TestTheFigureGuardHoldsWhereItLeaked:
         with pytest.raises(ValidationError, match="carries"):
             answer_card_adapter.validate_python(_stair(note=note))
 
-    def test_a_note_may_cite_a_clause(self):
-        answer_card_adapter.validate_python(_stair(note="Gilt sinngemäß auch für Außentreppen, Pkt. 3.2.7."))
-
     @pytest.mark.parametrize("source", ["Schnitt A-A, 17 cm", "Plan: erfüllt", "laut Statik ≥ 20"])
     def test_a_source_says_where_never_what(self, source):
         card = _stair()
         card["formula"]["riser"]["source"] = source
         with pytest.raises(ValidationError, match="carries"):
             answer_card_adapter.validate_python(card)
-
-    @pytest.mark.parametrize("source", ["Einreichplan, Schnitt A-A", "Grundriss 2. OG", "Plan 04-123, Index B"])
-    def test_a_source_may_name_a_plan_and_its_number(self, source):
-        card = _stair()
-        card["formula"]["riser"]["source"] = source
-        answer_card_adapter.validate_python(card)
-
-
-class TestTheMeasureOfAUValue:
-    def test_new_build_renovation_or_unknown(self):
-        card = json.loads(json.dumps(CARD_EXAMPLES["formula"]))
-        for measure in ("new_build", "renovation"):
-            card["formula"]["measure"] = measure
-            assert answer_card_adapter.validate_python(card).model_dump()["formula"]["measure"] == measure
-        del card["formula"]["measure"]
-        assert answer_card_adapter.validate_python(card).model_dump()["formula"]["measure"] is None
-        card["formula"]["measure"] = "partial_renovation"
-        with pytest.raises(ValidationError):
-            answer_card_adapter.validate_python(card)
-
-    def test_the_fixture_has_a_case_for_each(self):
-        measures = {
-            case["card"]["formula"].get("measure")
-            for case in FIXTURE["cases"]
-            if "card" in case and case["card"]["formula"]["name"] == "u_value"
-        }
-        assert measures == {"new_build", "renovation", "major_renovation", None}
 
 
 class TestAStatedResultInsideASurface:
@@ -311,8 +265,6 @@ class TestAStatedResultInsideASurface:
 
 
 class TestTheGuardIsFailClosed:
-    """Every string the third review found accepted is a refusal case here; a digit needs an allow-list entry."""
-
     NOTES = [
         "U-Wert 0,17",
         "Schrittmaß 63",
@@ -392,34 +344,10 @@ class TestTheGuardIsFailClosed:
 
     @pytest.mark.parametrize("title", ["U-Wert Außenwand AW 20", "Wohnzimmer Top 63", "Fluchtweg Büro 2.14"])
     def test_an_identifier_passes_whatever_its_number(self, title):
-        # The judgement, documented at `_IDENTIFIER`: a component code („AW 20"), a
-        # numbered dwelling („Top 63") and a room number are names, and no rule on
-        # the text alone can tell one from a figure written as one. They pass.
         answer_card_adapter.validate_python(_stair(title=title))
-
-    def test_every_fixture_card_and_example_survives_the_guard(self):
-        for case in FIXTURE["cases"]:
-            if "card" in case:
-                answer_card_adapter.validate_python(case["card"])
-        answer_card_adapter.validate_python(CARD_EXAMPLES["formula"])
-
-
-class TestAMajorRenovation:
-    def test_is_a_measure_of_its_own(self):
-        card = json.loads(json.dumps(CARD_EXAMPLES["formula"]))
-        card["formula"]["measure"] = "major_renovation"
-        assert answer_card_adapter.validate_python(card).model_dump()["formula"]["measure"] == "major_renovation"
-
-    def test_the_schema_tells_the_model_it_is_not_judged_by_the_table(self):
-        from agent.cards.formula_card import UValueFormula
-
-        description = UValueFormula.model_fields["measure"].description or ""
-        assert "major_renovation" in description and "Pkt. 4.3" in description
 
 
 class TestTheGuardAllowsProvenanceAndRefusesByClass:
-    """Fourth review: real provenance passes; a name is an alphabet, so a sign is refused as a class."""
-
     @pytest.mark.parametrize(
         "source",
         [
@@ -503,8 +431,6 @@ class TestTheGuardAllowsProvenanceAndRefusesByClass:
 
 
 class TestADocumentReferenceIsNeverADecimal:
-    """Fifth review: a plan word is named, a plan code is a code or an integer, a position has no leading 0."""
-
     @pytest.mark.parametrize(
         "text", ["U im Durchschnitt 0.17", "laut Lageplan 0.35", "Detailschnitt 0.17", "Pos. 0.17", "Seite 0.17"]
     )

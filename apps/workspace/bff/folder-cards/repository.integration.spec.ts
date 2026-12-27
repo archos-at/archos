@@ -4,8 +4,7 @@
  * The folder cards against a REAL Postgres (migration 0180, ADR-0127), through
  * the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     bunx vitest run bff/folder-cards/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/folder-cards/repository.integration.spec.ts
  *
  * Proves the SQL the route rests on: a path resolves to its folder inside the
  * organization and shelf; another organization neither reads nor writes the
@@ -18,7 +17,6 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_fc_${Date.now()}`
@@ -49,7 +47,7 @@ describe.skipIf(!url)('folder cards against Postgres', () => {
     withTenant({ organizationId, userId: null }, run)
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     withPlatformAccess = context.withPlatformAccess
@@ -90,7 +88,6 @@ describe.skipIf(!url)('folder cards against Postgres', () => {
     expect((await as(OTHER_ORG, () => repo.getFolderCards(OTHER_ORG, SHELF))).cards).toEqual([])
     expect((await as(OTHER_ORG, () => repo.getFolderCards(ORG, SHELF))).cards).toEqual([])
     const folder = (await as(ORG, () => repo.findCardFolder(ORG, SHELF, 'Vertraege')))!
-    // Stating the other organization's id inside this one's scope is refused by WITH CHECK or finds nothing.
     await expect(as(OTHER_ORG, () => repo.upsertFolderCard(ORG, folder, body()))).rejects.toThrow()
   })
 

@@ -1,22 +1,8 @@
-/**
- * What one attachment of a held mail is, for the row that shows it: its
- * state, the facts the reader must see before filing it, and whether it is
- * offered checked (DECISION §9, the case table).
- *
- * Whether it is offered checked is the server's (`part.preselected`,
- * `lib/inbound-mail/review-defaults.ts`): a part is offered checked only when
- * filing it needs nothing from the person, and nothing of an impersonation
- * is. This module says why a part is not, as notes the row words, or that it
- * is not offered at all when it cannot be filed (still in the original `.eml`).
- *
- * Pure.
- */
-
 import type { InboundMailPartView, InboundMailView } from '@/lib/inbound-mail/inbound-mail-wire'
 import type { NotStagedReason, PartRiskFlag } from '@/lib/inbound-mail/inbound-mail-vocabulary'
-import { isImageInMail, revisionVouched, senderFactsOfView } from '@/lib/inbound-mail/review-defaults'
+import { isImageInMail, revisionVouchedInThread, senderFactsOfView } from '@/lib/inbound-mail/review-defaults'
+import { indexChange, revisionByDefault, type IndexChange } from './plan-index'
 
-/** Where the attachment stands. Only `waiting` can be decided. */
 export type AttachmentStatus =
   | 'waiting'
   | 'filing'
@@ -28,13 +14,20 @@ export type AttachmentStatus =
   | 'scan_infected'
   | 'not_offered'
 
-/** The risk flags filing needs the person's explicit yes for (`acknowledgeRisk`). */
 export type AcknowledgedRisk = Extract<PartRiskFlag, 'macro' | 'type_mismatch' | 'unverified_thread'>
 
-/** One fact about a waiting attachment, worded by the row. */
 export type AttachmentNote =
   | { kind: 'duplicate'; name: string; folderPath: string | null; documentId: string }
-  | { kind: 'revision'; name: string; folderPath: string | null; nextVersion: number; documentId: string; verified: boolean }
+  | {
+      kind: 'revision'
+      name: string
+      folderPath: string | null
+      nextVersion: number
+      documentId: string
+      verified: boolean
+      likely: boolean
+      index: IndexChange | null
+    }
   | { kind: 'revision_hidden' }
   | { kind: 'name_stop'; terms: string[] }
   | { kind: 'risk'; flag: 'macro' | 'type_mismatch' }
@@ -46,19 +39,19 @@ export type AttachmentNote =
 export interface AttachmentCase {
   part: InboundMailPartView
   status: AttachmentStatus
-  /** The person may check it: waiting, scanned clean, a type the office files, and the project open. */
   selectable: boolean
-  /** Offered checked: the server's `preselected`. */
+  /** Filed unless the person says otherwise: everything but what the server keeps out for a reason it names. */
   defaultChecked: boolean
+  /** Might be the next Fassung of a document, and nothing vouches for it: asked as three choices, never a tick. */
+  unsureRevision: boolean
+  /** An unsure next Fassung of a plan with a later index of the same number: „Als Fassung …“ is its default answer (`revisionByDefault`). */
+  revisionDefault: boolean
   notes: AttachmentNote[]
-  /** The risk filing it would need acknowledged, if any (beyond a chosen earlier Fassung). */
   risk: AcknowledgedRisk | null
-  /** Whether a thumbnail may be drawn: an image or a PDF whose scan was clean (RT-S19). */
   previewable: boolean
 }
 
 const PREVIEW_TYPES = /^(?:image\/(?:png|jpe?g|gif|webp|avif)|application\/pdf)$/i
-/** A thumbnail needs the bytes in the browser; past this it is not worth the download. */
 export const PREVIEW_MAX_BYTES = 20 * 1024 * 1024
 
 function statusOf(part: InboundMailPartView): AttachmentStatus {
@@ -72,7 +65,7 @@ function statusOf(part: InboundMailPartView): AttachmentStatus {
 
 export function attachmentCase(
   part: InboundMailPartView,
-  mail: Pick<InboundMailView, 'projectClosed' | 'sender'> & Partial<Pick<InboundMailView, 'onlySenderReleases'>>,
+  mail: Pick<InboundMailView, 'projectClosed' | 'sender' | 'threadCandidates'> & Partial<Pick<InboundMailView, 'onlySenderReleases' | 'riskLevel'>>,
 ): AttachmentCase {
   const status = statusOf(part)
   const notes: AttachmentNote[] = []
@@ -81,7 +74,8 @@ export function attachmentCase(
   if (part.duplicateOf) {
     notes.push({ kind: 'duplicate', name: part.duplicateOf.name, folderPath: part.duplicateOf.folderPath, documentId: part.duplicateOf.documentId })
   }
-  const revisionVerified = revisionVouched(part, senderFactsOfView(mail))
+  const revisionVerified = revisionVouchedInThread(part, senderFactsOfView(mail), mail.threadCandidates)
+  const revisionLikely = !revisionVerified && part.revisionCandidate !== null && revisionByDefault(part.filename, part.revisionCandidate.name)
   if (part.revisionCandidate) {
     notes.push({
       kind: 'revision',
@@ -90,6 +84,8 @@ export function attachmentCase(
       nextVersion: part.revisionCandidate.nextVersion,
       documentId: part.revisionCandidate.documentId,
       verified: revisionVerified,
+      likely: revisionLikely,
+      index: indexChange(part.filename, part.revisionCandidate.name),
     })
   } else if (part.revisionCandidateHidden) {
     notes.push({ kind: 'revision_hidden' })
@@ -105,24 +101,29 @@ export function attachmentCase(
   if (part.riskFlags.includes('forwarded_inner')) notes.push({ kind: 'forwarded_inner' })
   if (isImageInMail(part)) notes.push({ kind: 'image_in_mail' })
 
-  // A mail only its member may file is no reader's to check (`sender_only`): nothing of it is selectable.
   const selectable = status === 'waiting' && !mail.projectClosed && !mail.onlySenderReleases
+  const unsureRevision = selectable && part.revisionCandidate !== null && !revisionVerified
   return {
     part,
     status,
     selectable,
-    defaultChecked: selectable && part.preselected,
+    defaultChecked: selectable && (part.preselected || (mail.riskLevel !== 'impersonation' && !keptOutForAReason(notes))),
+    unsureRevision,
+    revisionDefault: unsureRevision && revisionLikely,
     notes,
     risk,
     previewable: part.scan === 'clean' && PREVIEW_TYPES.test(part.contentType) && part.sizeBytes <= PREVIEW_MAX_BYTES && status !== 'filed',
   }
 }
 
-/** The files of the mail that never became parts, grouped as the detail lists them; layout images are only counted. */
+const KEPT_OUT: ReadonlySet<AttachmentNote['kind']> = new Set(['duplicate', 'image_in_mail', 'name_stop', 'risk'])
+
+function keptOutForAReason(notes: readonly AttachmentNote[]): boolean {
+  return notes.some((note) => KEPT_OUT.has(note.kind))
+}
+
 export interface NotStagedSummary {
-  /** Shown one per line with why: they are only in the original. */
   listed: Array<{ filename: string; reason: Exclude<NotStagedReason, 'embedded' | 'signature' | 'empty'> }>
-  /** Signature logos and pasted layout images, counted. */
   layoutImages: number
 }
 

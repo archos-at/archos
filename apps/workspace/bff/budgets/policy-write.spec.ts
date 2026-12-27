@@ -1,27 +1,11 @@
 /**
  * @vitest-environment node
  */
-/**
- * A member-scope budget policy must name a member of the organization.
- *
- * The failure this pins is the quiet kind: an admin types (or pastes, or
- * autocompletes wrongly) a user id that is not in this organization, the write
- * succeeds, the settings page lists a limit, and the limit does nothing — spend
- * is joined on the member's id and no row ever matches. Nothing is thrown,
- * nothing is logged, and the organization believes it has a cap it does not
- * have. That is worse than the write being refused, which is why this is a
- * validation error and not a silent normalization.
- *
- * The clear path is deliberately NOT roster-checked, and that asymmetry has its
- * own test below: the one member-scope row an admin most wants to remove is the
- * one whose subject has since left.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { BudgetPolicy } from '@/lib/db/schema/budgets'
 
-vi.mock('server-only', () => ({}))
 
 const canManageBudgets = vi.fn(() => true)
 vi.mock('@/lib/authz/organizations', () => ({ canManageBudgets: () => canManageBudgets() }))
@@ -67,7 +51,6 @@ vi.mock('./repository', () => ({
   insertPolicySuperseding: (values: unknown) => insertPolicySuperseding(values),
   supersedeActivePolicy: (...args: unknown[]) => supersedeActivePolicy(...(args as [])),
   listActivePolicies: async () => [],
-  listPolicyHistory: async () => [],
   utcDayStart: () => new Date(0),
   utcMonthStart: () => new Date(0),
   sumSpendWindows: () => ({}),
@@ -129,6 +112,17 @@ describe('setBudgetPolicy, expected unit', () => {
     expect(invalidateCached).toHaveBeenCalledWith('budgetlimits:org_1:token:organization:')
   })
 
+  it('refuses a limit the column cannot hold before anything is written', async () => {
+    const { BudgetValidationError, setBudgetPolicy } = await import('./service')
+    const limits = { organizationId: 'org_1', scope: 'organization', subjectId: null, actorUserId: 'user_admin' } as const
+    await expect(
+      setBudgetPolicy({ ...limits, dailyLimit: null, monthlyLimit: 100_000_000 })
+    ).rejects.toBeInstanceOf(BudgetValidationError)
+    expect(insertPolicySuperseding).not.toHaveBeenCalled()
+    await setBudgetPolicy({ ...limits, dailyLimit: null, monthlyLimit: 99_999_999 })
+    expect(insertPolicySuperseding).toHaveBeenCalledWith(expect.objectContaining({ monthlyLimit: '99999999.0000' }))
+  })
+
   it.each([
     { allowance: 0, remaining: 0, blocked: true },
     { allowance: 10000, remaining: 0, blocked: true },
@@ -165,8 +159,6 @@ describe('saveBudgetPolicy, member scope', () => {
       ),
     ).rejects.toBeInstanceOf(BadRequestError)
 
-    // The roster check runs BEFORE the write, so nothing is stored and no audit
-    // event claims something happened.
     expect(insertPolicySuperseding).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
     expect(resolveSubjectMembership).toHaveBeenCalledWith('org_1', 'user_from_another_org')
@@ -188,9 +180,6 @@ describe('saveBudgetPolicy, member scope', () => {
   })
 
   it('asks the roster of THIS organization, never of the subject', async () => {
-    // The membership resolver takes (organizationId, userId) in that order, and
-    // swapping them is the mistake that would make every check pass in dev,
-    // where an admin's own id is also an org id in nobody's roster.
     const { saveBudgetPolicy } = await import('./service')
     resolveSubjectMembership.mockResolvedValue({ organizationMembershipId: 'om_1', role: 'member' })
 
@@ -227,8 +216,6 @@ describe('saveBudgetPolicy, member scope', () => {
 
 describe('removeBudgetPolicy, member scope', () => {
   it('removes a departed member’s stale policy without consulting the roster', async () => {
-    // The cure for the row this ticket is about. A roster check here would make
-    // it permanent: the subject is exactly the person who is no longer a member.
     const { removeBudgetPolicy } = await import('./service')
     resolveSubjectMembership.mockResolvedValue(null)
 

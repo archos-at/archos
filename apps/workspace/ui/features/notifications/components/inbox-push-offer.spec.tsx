@@ -1,7 +1,3 @@
-/**
- * The shell's notification offer: the inbox prompt's offer, made once as a
- * toast when something first waits on a person who may never open the inbox.
- */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, render, waitFor } from '@/test-utils'
 
@@ -10,13 +6,11 @@ vi.mock('sonner', () => ({ toast: toastMock }))
 
 const badge = vi.hoisted(() => ({ pending: 0 }))
 vi.mock('@/features/collaboration/hooks/use-inbox', () => ({
-  useInboxBadge: () => ({ pending: badge.pending, connected: true, refresh: () => undefined }),
+  useInboxBadge: () => ({ pending: badge.pending, unread: 0 }),
 }))
 
 const push = vi.hoisted(() => ({ current: null as null | Record<string, unknown> }))
 vi.mock('../hooks/use-push-notifications', () => ({ usePushNotifications: () => push.current }))
-
-import { I18nProvider } from '@/i18n'
 import type { InboxClient } from '@/lib/inbox/client'
 import type { InboxItemView } from '@/lib/inbox/types'
 import { pushFixture } from './fixtures'
@@ -29,7 +23,7 @@ function client(newest: Partial<InboxItemView> | null): InboxClient {
     list: vi.fn(async () => ({
       items: newest ? [newest as InboxItemView] : [],
       pending: 1,
-      counts: { requests: 1, unread: 1 },
+      counts: { requests: 1, news: 0, unread: 1, later: 0 },
       hasMore: false,
       nextCursor: null,
     })),
@@ -58,7 +52,6 @@ describe('InboxPushOffer', () => {
     badge.pending = 2
     view.rerender(<InboxPushOffer enabled client={inbox} />)
     await waitFor(() => expect(toastMock).toHaveBeenCalledTimes(1))
-    // Named from the requests waiting on the person, never from an FYI.
     expect(inbox.list).toHaveBeenCalledWith({ filter: 'requests' })
     const [message, options] = toastMock.mock.calls[0] as [string, { action: { label: string; onClick: () => void }; cancel: { label: string } }]
     expect(message).toBe('Anna Weber mentioned you. Do you want to be notified on this device?')
@@ -68,7 +61,6 @@ describe('InboxPushOffer', () => {
     act(() => options.action.onClick())
     expect(enable).toHaveBeenCalledTimes(1)
 
-    // Once: a later step from nothing to something does not ask again.
     badge.pending = 0
     view.rerender(<InboxPushOffer enabled client={inbox} />)
     badge.pending = 1
@@ -85,27 +77,11 @@ describe('InboxPushOffer', () => {
     )
   })
 
-  // Piloti's Rückfrage is Piloti's: „someone needs you" hid who was asking.
-  test('when Piloti asked, says Piloti has a question, never that someone needs them', async () => {
+  test('when the agent asked, says the agent has a question, never that someone needs them', async () => {
     badge.pending = 1
-    render(<InboxPushOffer enabled client={client({ actorName: null, type: 'piloti.asks_you' })} />)
+    render(<InboxPushOffer enabled client={client({ actorName: null, type: 'agent.asks_you' })} />)
     await waitFor(() =>
       expect(toastMock).toHaveBeenCalledWith(`${PRODUCT_NAME} has a question for you. Do you want to be notified on this device?`, expect.anything())
-    )
-  })
-
-  test('says Piloti asked in German too', async () => {
-    badge.pending = 1
-    render(
-      <I18nProvider initialLocale="de" fixedLocale>
-        <InboxPushOffer enabled client={client({ actorName: null, type: 'piloti.asks_you' })} />
-      </I18nProvider>
-    )
-    await waitFor(() =>
-      expect(toastMock).toHaveBeenCalledWith(
-        `${PRODUCT_NAME} hat eine Rückfrage an Sie. Möchten Sie auf diesem Gerät benachrichtigt werden?`,
-        expect.anything()
-      )
     )
   })
 

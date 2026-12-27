@@ -13,11 +13,6 @@ import {
 } from "./former-domain";
 import { LEGACY_PROJECT, objectName } from "../names";
 
-/**
- * The domain move's redirect (`app/former-domain.ts`, docs/deployment/domain-cutover.md).
- * Off by default; set, the former apex and app host answer 301 to their new twins.
- */
-
 type Resource = { kind?: string; metadata: { name: string }; spec: Record<string, unknown> };
 const ROUTES: Resource[] = [];
 const POLICIES: Resource[] = [];
@@ -103,7 +98,6 @@ describe("agents on the former host", () => {
     });
     expect(formerMcpGatewayHost(moving, { ...gateway, enabled: false })).toBeUndefined();
     expect(formerMcpGatewayHost(hosts, gateway)).toBeUndefined();
-    // An overridden host off the stack's apex has no derivable twin.
     expect(formerMcpGatewayHost(moving, { enabled: true, domain: "mcp.elsewhere.org" })).toBeUndefined();
     expect(formerHostnames(moving, gateway)).toEqual([
       "old.example.org",
@@ -126,7 +120,7 @@ describe("a stack with formerBaseDomain set", () => {
     const provider = new k8s.Provider("test", { kubeconfig: "apiVersion: v1" });
     const cfg = loadConfig();
     const routes = installHttpRoutes(cfg, provider, objectName("namespace"), []);
-    const { gateway } = installGatewayResources(cfg, provider, objectName("namespace"), "issuer", []);
+    const { gateway } = installGatewayResources(cfg, provider, objectName("namespace"), "issuer", [], []);
     await Promise.all([...Object.values(routes), gateway].map((r) => new Promise((resolve) => r.id.apply(resolve))));
     await new Promise((resolve) => setTimeout(resolve, 50));
   });

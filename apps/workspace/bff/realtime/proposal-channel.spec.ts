@@ -1,23 +1,16 @@
 /**
  * @vitest-environment node
  */
-/**
- * A proposal as a live channel (`proposal:<id>`): who may be in it (whoever may
- * read the proposal, by the service's own rule), what travels on it (one hint,
- * from the server), and that a decision published by the service reaches a
- * listener of the channel's topic.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/proposals/service', () => ({ requireReadableProposal: vi.fn() }))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn() }))
 
 import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { proposalChannelKey, proposalEventSchema, proposalTopic } from '@/lib/proposals/live-events'
+import { proposalChannelKey, proposalTopic } from '@/lib/proposals/live-events'
 import { publishProposalDecided } from '@/lib/proposals/live'
 import { requireReadableProposal } from '@/lib/proposals/service'
 import { __setHubTransportForTests, subscribe } from './hub'
@@ -78,12 +71,5 @@ describe('publishProposalDecided', () => {
 
   it('does not publish a status that is not a decision', async () => {
     await expect(publishProposalDecided(ID, 'proposed' as never)).rejects.toThrow()
-  })
-})
-
-describe('proposalEventSchema', () => {
-  it('drops a hint that is not a decision', () => {
-    expect(proposalEventSchema.safeParse({ kind: 'proposal.decided', proposalId: ID, status: 'proposed' }).success).toBe(false)
-    expect(proposalEventSchema.safeParse({ kind: 'other', proposalId: ID, status: 'applied' }).success).toBe(false)
   })
 })

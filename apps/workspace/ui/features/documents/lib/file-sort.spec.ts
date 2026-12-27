@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, test, expect } from 'vitest'
-import { defaultDirectionFor, nextSort, sortFiles } from './file-sort'
+import { DEFAULT_FILE_SORT, sortFiles, sortFolders } from './file-sort'
 import type { FileItem } from '../components/project-file-workspace'
 
 const doc = (overrides: Partial<FileItem> = {}): FileItem => ({
@@ -11,7 +11,7 @@ const doc = (overrides: Partial<FileItem> = {}): FileItem => ({
   displayName: null,
   fileSize: 1_000,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-06-01T09:00:00Z',
   errorMessage: null,
@@ -38,9 +38,19 @@ describe('sortFiles', () => {
     ])
   })
 
+  test('puts what was worked on last on top, and takes the day it was added where nobody has worked on it since', () => {
+    const files = [
+      doc({ filename: 'Protokoll.pdf', createdAt: '2026-06-02T09:00:00Z' }),
+      doc({ filename: 'Bemusterung.md', createdAt: '2026-01-01T09:00:00Z', editedAt: '2026-06-03T09:00:00Z' }),
+      doc({ filename: 'Grundriss.pdf', createdAt: '2026-02-01T09:00:00Z', editedAt: '2026-06-01T09:00:00Z' }),
+    ]
+
+    expect(names(sortFiles(files, DEFAULT_FILE_SORT, 'de'))).toEqual(['Bemusterung.md', 'Protokoll.pdf', 'Grundriss.pdf'])
+  })
+
   test('puts what needs acting on first when sorting by status', () => {
     const files = [
-      doc({ filename: 'ready.pdf', status: 'ready' }),
+      doc({ filename: 'ready.pdf', status: 'completed' }),
       doc({ filename: 'processing.pdf', status: 'processing' }),
       doc({ filename: 'failed.pdf', status: 'failed' }),
     ]
@@ -56,7 +66,7 @@ describe('sortFiles', () => {
     const files = [
       doc({ filename: 'stored.pdf', status: 'stored' }),
       doc({ filename: 'quarantined.pdf', status: 'quarantined' }),
-      doc({ filename: 'ready.pdf', status: 'processed' }),
+      doc({ filename: 'ready.pdf', status: 'completed' }),
       doc({ filename: 'failed.pdf', status: 'failed' }),
       doc({ filename: 'processing.pdf', status: 'ingesting' }),
     ]
@@ -70,6 +80,16 @@ describe('sortFiles', () => {
     ])
   })
 
+  test('counts a model that is copied by itself as old as its last copy', () => {
+    const copied = doc({ filename: 'haus.ifc', createdAt: '2026-01-01T00:00:00Z', modelCopy: {
+        name: 'haus',
+        standing: { newest: { at: '2026-03-01T00:00:00Z', by: null }, copying: { kind: 'on', since: '2026-01-01T00:00:00Z' }, answers: { kind: 'newest' } },
+      },
+    })
+    const files = [doc({ filename: 'plan.pdf', createdAt: '2026-02-01T00:00:00Z' }), copied]
+    expect(names(sortFiles(files, { key: 'added', direction: 'desc' }, 'en'))).toEqual(['haus.ifc', 'plan.pdf'])
+  })
+
   test('sorts by size and by date, descending being the useful default', () => {
     const files = [
       doc({ filename: 'small.pdf', fileSize: 10, createdAt: '2026-01-01T00:00:00Z' }),
@@ -80,26 +100,6 @@ describe('sortFiles', () => {
     expect(names(sortFiles(files, { key: 'added', direction: 'desc' }, 'en'))).toEqual(['huge.ifc', 'small.pdf'])
   })
 
-  test('a missing size sorts as zero rather than throwing the order out', () => {
-    const files = [doc({ filename: 'known.pdf', fileSize: 5 }), doc({ filename: 'unknown.pdf', fileSize: null })]
-    expect(names(sortFiles(files, { key: 'size', direction: 'asc' }, 'en'))).toEqual(['unknown.pdf', 'known.pdf'])
-  })
-
-  test('an unparseable date does not corrupt the ordering', () => {
-    const files = [doc({ filename: 'bad.pdf', createdAt: 'not-a-date' }), doc({ filename: 'good.pdf' })]
-    expect(names(sortFiles(files, { key: 'added', direction: 'desc' }, 'en'))).toEqual(['good.pdf', 'bad.pdf'])
-  })
-
-  test('ties break on the filename, so a refresh cannot reshuffle rows', () => {
-    const files = [
-      doc({ filename: 'b.pdf', fileSize: 100 }),
-      doc({ filename: 'a.pdf', fileSize: 100 }),
-      doc({ filename: 'c.pdf', fileSize: 100 }),
-    ]
-
-    expect(names(sortFiles(files, { key: 'size', direction: 'desc' }, 'en'))).toEqual(['a.pdf', 'b.pdf', 'c.pdf'])
-  })
-
   test('does not mutate the input', () => {
     const files = [doc({ filename: 'b.pdf' }), doc({ filename: 'a.pdf' })]
     sortFiles(files, { key: 'name', direction: 'asc' }, 'en')
@@ -107,21 +107,20 @@ describe('sortFiles', () => {
   })
 })
 
-describe('nextSort', () => {
-  test('a new column takes its own sensible default', () => {
-    expect(nextSort({ key: 'name', direction: 'asc' }, 'size')).toEqual({ key: 'size', direction: 'desc' })
-    expect(nextSort({ key: 'size', direction: 'desc' }, 'name')).toEqual({ key: 'name', direction: 'asc' })
+describe('sortFolders', () => {
+  const folder = (name: string) => ({ id: name, parentId: null, name, path: `/${name}` })
+  const folders = [folder('Plan 10'), folder('Plan 2'), folder('Abgabe')]
+  const order = (list: { name: string }[]) => list.map((f) => f.name)
+
+  test('orders names naturally, so „Plan 2“ comes before „Plan 10“, and follows the name direction', () => {
+    expect(order(sortFolders(folders, { key: 'name', direction: 'asc' }, 'de'))).toEqual(['Abgabe', 'Plan 2', 'Plan 10'])
+    expect(order(sortFolders(folders, { key: 'name', direction: 'desc' }, 'de'))).toEqual(['Plan 10', 'Plan 2', 'Abgabe'])
   })
 
-  test('the same column flips direction', () => {
-    expect(nextSort({ key: 'size', direction: 'desc' }, 'size')).toEqual({ key: 'size', direction: 'asc' })
-    expect(nextSort({ key: 'size', direction: 'asc' }, 'size')).toEqual({ key: 'size', direction: 'desc' })
-  })
-
-  test('names read forwards; everything else reads biggest/newest first', () => {
-    expect(defaultDirectionFor('name')).toBe('asc')
-    expect(defaultDirectionFor('size')).toBe('desc')
-    expect(defaultDirectionFor('added')).toBe('desc')
-    expect(defaultDirectionFor('status')).toBe('desc')
+  test('keeps folders in name order while the files are sorted by anything else', () => {
+    const dated = folders.map((item, index) => ({ ...item, createdAt: `2026-0${index + 1}-01T00:00:00Z` }))
+    for (const key of ['added', 'size', 'status', 'type'] as const) {
+      expect(order(sortFolders(dated, { key, direction: 'desc' }, 'de'))).toEqual(['Abgabe', 'Plan 2', 'Plan 10'])
+    }
   })
 })

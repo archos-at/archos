@@ -1,13 +1,8 @@
-/**
- * The narrow forms of the diagram views: what a reader on a phone gets when a
- * graph would not fit. jsdom has no container queries, so both forms mount;
- * these read the list form only.
- */
-import { render, screen, within } from '@/test-utils'
+import { render, screen } from '@/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { FlowModel, HandoffModel, ScheduleModel, SharesModel } from '../model'
-import { FlowDiagram, HandoffDiagram, ScheduleDiagram, SharesDiagram } from './diagram-views'
+import type { FlowModel, ScheduleModel, SharesModel } from '../model'
+import { FlowDiagram, ScheduleDiagram, SharesDiagram, flowNodeWidth } from './diagram-views'
 
 const FLOW: FlowModel = {
   kind: 'flow',
@@ -38,23 +33,14 @@ describe('the flow outline', () => {
   })
 })
 
-describe('the handoff list', () => {
-  it('numbers each step with who hands what to whom', () => {
-    const model: HandoffModel = {
-      kind: 'handoff',
-      parties: [
-        { id: 'Planer', label: 'Planer' },
-        { id: 'Behörde', label: 'Behörde' },
-      ],
-      steps: [
-        { from: 'Planer', to: 'Behörde', label: 'Bauansuchen', reply: false },
-        { from: 'Behörde', to: 'Planer', label: 'Verbesserungsauftrag', reply: true },
-      ],
-    }
-    const { container } = render(<HandoffDiagram model={model} />)
-    const list = container.querySelector('ol') as HTMLElement
-    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
-    expect(list.textContent).toContain('Verbesserungsauftrag')
+describe('the boxes of a flow', () => {
+  it.each([
+    ['three from left to right', 708, 3, 40],
+    ['two beside each other', 420, 2, 28],
+  ])('fill the width and stay inside it: %s', (_, width, across, gap) => {
+    const drawn = flowNodeWidth({ width, across, gap, longestWord: 11 }) * across + gap * (across - 1)
+    expect(drawn).toBeLessThanOrEqual(width - 16)
+    expect(drawn).toBeGreaterThan(width - 16 - across)
   })
 })
 
@@ -83,10 +69,5 @@ describe('the schedule axis', () => {
     expect(ticks()).toEqual(expected)
     expect(error).not.toHaveBeenCalled()
     error.mockRestore()
-  })
-
-  it('spreads five whole-day dates over a long schedule', () => {
-    render(<ScheduleDiagram model={schedule([{ label: 'Verfahren', start: '2026-10-01', end: '2026-10-15', milestone: false }])} />)
-    expect(ticks()).toEqual(['01.10.', '05.10.', '08.10.', '12.10.', '15.10.'])
   })
 })

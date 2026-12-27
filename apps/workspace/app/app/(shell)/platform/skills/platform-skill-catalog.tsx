@@ -1,39 +1,12 @@
 'use client'
 
-/**
- * Platform → Skills: the fleet-wide catalogue, and where it is written.
- *
- * One row here reaches every organization at once. That is the whole point of
- * the tier, and it is what replaced the "clone a platform skill" button
- * organizations used to get: a clone copied the instruction into one tenant and
- * froze it there, so every improvement we shipped afterwards went to a skill
- * nobody was running. The body lives in this catalogue and only here.
- *
- * TWO states per row, and they are not the same question:
- *
- *   published   Whether the skill is live at all. Ours. A draft is invisible
- *               fleet-wide, which is what makes this usable as a writing
- *               surface rather than a publish-on-save wire.
- *   switched on Whether a given organization RUNS it. Theirs, on their own
- *               Skills tab. Nothing here can decide it.
- *
- * There used to be a third, `delivery`, choosing between offering a skill and
- * imposing it on the whole fleet (`standard`). It is gone with migration 0088:
- * a `standard` skill was FORCED onto every run, which is an instruction wearing
- * a capability's clothes. What the platform wants applied to every turn belongs
- * in the platform prompt; what a tenant wants applied belongs in that tenant's
- * own instruction block. Publishing a skill offers it, and an organization
- * decides.
- *
- * Publishing is still fleet-wide (every organization's Skills tab shows it at
- * once), so turning the switch ON asks first. Turning it OFF does not: a
- * withdrawal is the safe direction and is undone by the same switch.
- */
-
 import type { JSX } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Lock, Pencil, Plus, Sparkles, Tags, Trash2 } from 'lucide-react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { FileArchive, Lock, Plus, Sparkles, Tags, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -50,14 +23,18 @@ import {
   createPlatformSkillCategory,
   deletePlatformSkillCategory,
   deletePlatformSkill,
+  folderProblemsOf,
+  importPlatformSkill,
   listPlatformSkillCategories,
+  SkillApiError,
   listPlatformSkills,
   updatePlatformSkillCategory,
   updatePlatformSkill,
   type PlatformSkillItem,
   type SkillCategoryListItem,
 } from '@/adapters/api/skills-client'
-import { PlatformSkillEditorDialog } from './platform-skill-editor-dialog'
+import { PlatformSkillCreateDialog } from './platform-skill-create-dialog'
+import { bytesToBase64, readFileBytes } from './skill-folder'
 import { SkillCategoryManager } from '@/features/skills/components/skill-category-manager'
 
 export function PlatformSkillCatalog(): JSX.Element {
@@ -66,40 +43,24 @@ export function PlatformSkillCatalog(): JSX.Element {
   const canManage = usePlatformCan(PLATFORM_PERMISSIONS.settingsManage)
   const [skills, setSkills] = useState<PlatformSkillItem[] | null>(null)
   const [categories, setCategories] = useState<SkillCategoryListItem[]>([])
-  /** A failed category read degrades the catalogue rather than failing it (see load). */
   const [categoriesFailed, setCategoriesFailed] = useState(false)
   const [error, setError] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
-  const [editorOpen, setEditorOpen] = useState(false)
-  const [editing, setEditing] = useState<PlatformSkillItem | null>(null)
-  /** Fresh mount per open — the editor seeds its fields in state initialisers. */
-  const [editorKey, setEditorKey] = useState(0)
+  const router = useRouter()
+  const [createOpen, setCreateOpen] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [replaceZip, setReplaceZip] = useState<string | null>(null)
+  const zipInput = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<string[]>([])
   const [categoriesOpen, setCategoriesOpen] = useState(false)
-  /**
-   * The row a deletion is pending on.
-   *
-   * Deleting is not the same act as unpublishing, and the two sat next to each
-   * other looking identical: the switch withdraws the offer and is reversible,
-   * this destroys the only copy of an authored SKILL.md. It gets a confirm
-   * step and the plainer word.
-   */
   const [confirmDelete, setConfirmDelete] = useState<PlatformSkillItem | null>(null)
-  /** The draft a fleet-wide publish is waiting on the owner's yes for. */
   const [confirmPublish, setConfirmPublish] = useState<PlatformSkillItem | null>(null)
   const loaded = useRef(false)
 
   const load = useCallback(() => {
-    // The first load has nothing to keep; every later one (after a save, a
-    // category change, a retry) refreshes the rows in place instead of
-    // dropping them for skeletons.
     if (loaded.current) setRefreshing(true)
     setCategoriesFailed(false)
     setError(false)
-    // The categories are arrangement, not the catalogue: a category read that
-    // fails must not hide skills that loaded fine. Skills stay fatal; without
-    // categories the badges and the picker simply read unsorted, and the manager
-    // button hides itself rather than opening onto an error.
     listPlatformSkills()
       .then((rows) => {
         setSkills(rows)
@@ -119,17 +80,32 @@ export function PlatformSkillCatalog(): JSX.Element {
     load()
   }, [load])
 
-  const openEditor = (skill: PlatformSkillItem | null) => {
-    setEditing(skill)
-    setEditorKey((key) => key + 1)
-    setEditorOpen(true)
+  const importZip = async (zipBase64: string, replace: boolean) => {
+    setImporting(true)
+    try {
+      const skill = await importPlatformSkill(replace ? { zipBase64, replace } : { zipBase64 })
+      toast.success(t(replace ? 'skills.importReplaced' : 'skills.imported', { name: skill.name }))
+      router.push(`/app/platform/skills/${encodeURIComponent(skill.id)}`)
+    } catch (error) {
+      const problems = folderProblemsOf(error)
+      if (!replace && error instanceof SkillApiError && error.status === 409) {
+        setReplaceZip(zipBase64)
+      } else if (problems) {
+        toast.error(t('skills.importInvalid'), {
+          description: problems.map(({ path, message }) => (path ? `${path}: ${message}` : message)).join('\n'),
+        })
+      } else {
+        toast.error(error instanceof SkillApiError && error.serverMessage ? error.serverMessage : t('skills.importError'))
+      }
+    } finally {
+      setImporting(false)
+    }
   }
 
-  /**
-   * Publish or withdraw. Optimistic and reverted on failure — the same
-   * treatment the org-side switch gets, for the same reason: it is cheap to
-   * undo, and a control that waits for a round trip is one you press twice.
-   */
+  const pickZip = async (file: File) => {
+    void importZip(bytesToBase64(await readFileBytes(file)), false)
+  }
+
   const setPublished = async (skill: PlatformSkillItem, published: boolean) => {
     setPending((current) => [...current, skill.id])
     setSkills(
@@ -155,7 +131,6 @@ export function PlatformSkillCatalog(): JSX.Element {
     else void setPublished(skill, false)
   }
 
-  /** Delete, keeping the confirm open (and pending) until the server answers. */
   const remove = async (skill: PlatformSkillItem) => {
     setPending((current) => [...current, skill.id])
     try {
@@ -185,20 +160,42 @@ export function PlatformSkillCatalog(): JSX.Element {
   }, [skills])
 
   const newButton = (
-    <Button size="sm" onClick={() => openEditor(null)}>
+    <Button size="sm" onClick={() => setCreateOpen(true)}>
       <Plus aria-hidden />
       {t('skills.new')}
     </Button>
   )
 
+  const importButton = (
+    <>
+      <Button size="sm" variant="secondary" onClick={() => zipInput.current?.click()} loading={importing} disabled={importing}>
+        <FileArchive aria-hidden />
+        {t('skills.importZip')}
+      </Button>
+      <input
+        ref={zipInput}
+        type="file"
+        accept=".zip,application/zip"
+        className="hidden"
+        data-testid="platform-skill-zip-input"
+        onChange={(event) => {
+          const chosen = event.target.files?.[0]
+          event.target.value = ''
+          if (chosen) void pickZip(chosen)
+        }}
+      />
+    </>
+  )
+
   const headerActions = canManage ? (
     <div className="flex flex-wrap items-center gap-2">
       {!categoriesFailed ? (
-        <Button size="sm" variant="outline" onClick={() => setCategoriesOpen(true)}>
+        <Button size="sm" variant="secondary" onClick={() => setCategoriesOpen(true)}>
           <Tags aria-hidden />
           {tSkills('toolbox.categories.button')}
         </Button>
       ) : null}
+      {importButton}
       {newButton}
     </div>
   ) : undefined
@@ -228,12 +225,14 @@ export function PlatformSkillCatalog(): JSX.Element {
         emptyAction={canManage ? newButton : undefined}
         testId="platform-skill-catalog"
       >
-        {!canManage ? (
-          <Alert className="mb-2">
-            <Lock aria-hidden />
-            <AlertDescription>{t('skills.readOnly')}</AlertDescription>
-          </Alert>
-        ) : null}
+        <Arrival>
+          {!canManage ? (
+            <Alert className="mb-2">
+              <Lock aria-hidden />
+              <AlertDescription>{t('skills.readOnly')}</AlertDescription>
+            </Alert>
+          ) : null}
+        </Arrival>
         <ul className="flex flex-col divide-y" data-testid="platform-skill-list">
           {(skills ?? []).map((skill) => {
             const busy = pending.includes(skill.id)
@@ -251,18 +250,32 @@ export function PlatformSkillCatalog(): JSX.Element {
                   )}
                 >
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <p className="text-foreground min-w-0 truncate font-mono text-sm font-medium">
+                    <Link
+                      href={`/app/platform/skills/${encodeURIComponent(skill.id)}`}
+                      className="text-foreground min-w-0 truncate font-mono text-sm font-medium hover:underline"
+                      aria-label={t('skills.openAria', { name: skill.name })}
+                    >
                       <span aria-hidden className="text-muted-foreground">
                         /
                       </span>
                       {skill.name}
-                    </p>
+                    </Link>
+                    {skill.delivery === 'always' ? (
+                      <Badge variant="outline" title={t('skills.page.deliveryAlwaysHint')}>
+                        {t('skills.page.deliveryAlways')}
+                      </Badge>
+                    ) : null}
                     {/* The category, and only when there is one: most rows
                         start unsorted, and a badge every row carries tells
                         you nothing anyway. */}
                     {category ? <Badge variant="secondary">{category}</Badge> : null}
                   </div>
                   <p className="text-muted-foreground line-clamp-2 text-sm">{skill.description}</p>
+                  {skill.fileCount !== undefined ? (
+                    <p className="text-meta text-muted-foreground" data-testid="platform-skill-file-count">
+                      {t('skills.fileCount', { count: skill.fileCount })}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <Switch
@@ -278,15 +291,6 @@ export function PlatformSkillCatalog(): JSX.Element {
                   </span>
                   {canManage ? (
                     <>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => openEditor(skill)}
-                        aria-label={t('skills.editAria', { name: skill.name })}
-                      >
-                        <Pencil aria-hidden />
-                        {t('skills.edit')}
-                      </Button>
                       <Button
                         size="icon"
                         variant="ghost"
@@ -336,15 +340,20 @@ export function PlatformSkillCatalog(): JSX.Element {
         }}
       />
 
-      <PlatformSkillEditorDialog
-        key={editorKey}
-        open={editorOpen}
-        onOpenChange={setEditorOpen}
-        skill={editing}
-        categories={categories}
-        onSaved={() => {
-          setEditorOpen(false)
-          load()
+      <PlatformSkillCreateDialog open={createOpen} onOpenChange={setCreateOpen} />
+
+      <ConfirmDialog
+        open={replaceZip !== null}
+        onOpenChange={(open) => !open && setReplaceZip(null)}
+        tone="warning"
+        title={t('skills.importReplaceTitle')}
+        description={t('skills.importReplaceDescription')}
+        confirmLabel={t('skills.importReplaceConfirm')}
+        cancelLabel={t('skills.cancel')}
+        onConfirm={() => {
+          const zip = replaceZip
+          setReplaceZip(null)
+          if (zip) void importZip(zip, true)
         }}
       />
 

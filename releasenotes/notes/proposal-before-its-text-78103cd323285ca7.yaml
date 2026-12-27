@@ -1,0 +1,10 @@
+---
+# area: answers
+# date: 2026-12-23
+improvements:
+  - >
+    A change the agent proposes now stands at the top of its answer and keeps its place while the text
+    below it is still being written, so you find the button without scrolling.
+fixes:
+  - >
+    In a narrow window a table no longer breaks a long word while the answer is still being written.

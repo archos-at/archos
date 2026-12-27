@@ -1,114 +1,202 @@
-"""[6] The grounding block.
-
-A lookup states its passages as :class:`~agent.common.grounding_block.GroundingHit`
-records and hands them to the one renderer every evidence tool shares
-(ADR-0061). There is no layout of its own: the ``--- Result N ---`` blocks, the
-header lines and the ``## Trace-Lanes`` object are the knowledge layer's, which
-is the whole reason a law source is evidence rather than a URL in prose. The
-same reader that reads a corpus hit reads this.
-"""
-
 from __future__ import annotations
 
+from collections.abc import Sequence
 from types import SimpleNamespace
 
-from knowledge_layer.search import trace_lanes_for_chunks as _trace_lanes_for_chunks
+from knowledge_layer.search import trace_lanes_for_chunks
+from knowledge_layer.search import trace_lanes_for_hits
 
-from agent.common.grounding_block import TRUNCATION_MARKER
+from agent.common.door_calls import LAW_LOOKUP
+from agent.common.door_calls import door_call
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import SourceRevision
 from agent.common.grounding_block import render_grounding_block
+from agent.common.passage_print import TRUNCATION_MARKER
+from agent.common.quoted_lines import quote
 from agent.common.source_kinds import Shelf
-from agent.common.wire_v2 import TraceLane
+from agent.common.source_records import InForceSaid
+from agent.common.wire_steps import TraceLane
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.address import territory_sentence
 from agent.knowledge.law_lookup.as_of import parse_day
+from agent.knowledge.law_lookup.as_of import today
+from agent.knowledge.law_lookup.edition_in_force import BindingLaw
+from agent.knowledge.law_lookup.edition_in_force import EditionAnswer
 from agent.knowledge.law_lookup.passages import DOC_CLASS
+from agent.knowledge.law_lookup.passages import IN_FORCE_TODAY
+from agent.knowledge.law_lookup.passages import SCORE_ADDRESSED
 from agent.knowledge.law_lookup.passages import Passage
 from agent.knowledge.law_lookup.source import LawSource
+from agent.knowledge.law_lookup.trace import LookupTrace
 
 
 def format_passages(
-    passages: list[Passage], ingested_name: str | None, address: Address, law: LawSource, tool: str
+    passages: list[Passage],
+    address: Address,
+    law: LawSource,
+    tool: str,
+    notes: Sequence[str] = (),
+    facts: Sequence[str] = (),
+    trace: LookupTrace | None = None,
 ) -> str:
-    """Every selected passage as one grounding block.
-
-    The preamble carries the facts that are about the CALL rather than about a
-    passage: the jurisdiction it assumed, and the document it left in the
-    session collection. It sits before the first ``--- Result N ---``, so the
-    citation reader never sees it as a hit's field.
-    """
+    asked = trace or LookupTrace()
+    hits = tuple(_hit(passage, law, _read_on(passage, address, law, asked)) for passage in passages)
     return render_grounding_block(
         GroundingBlock(
-            preamble="\n".join(_preamble_lines(passages, ingested_name, address, law)),
+            preamble="\n".join([*notes, *_preamble_lines(passages, address, law), *facts]),
             degraded_banner="",
-            hits=tuple(_hit(passage, law) for passage in passages),
-            lanes=_trace_lanes(passages),
+            hits=hits,
+            lanes=citation_lanes(hits),
             tool=tool,
         )
     )
 
 
-def _preamble_lines(passages: list[Passage], ingested_name: str | None, address: Address, law: LawSource) -> list[str]:
-    """The count, the jurisdiction the call assumed, and what it ingested."""
-    documents = len({passage.url for passage in passages})
-    lines = [f"Found {len(passages)} relevant passage(s) in {documents} document(s):"]
+def format_edition_answer(answer: EditionAnswer, law: LawSource, tool: str, notes: Sequence[str]) -> str:
+    text = "\n".join([*notes, answer.text])
+    if not answer.laws:
+        return text
+    hits = tuple(_binding_hit(binding, law) for binding in answer.laws)
+    return render_grounding_block(
+        GroundingBlock(preamble=text, degraded_banner="", hits=hits, lanes=citation_lanes(hits), tool=tool)
+    )
+
+
+BINDING_RECORD_NOTE = "Binding record of the base knowledge, not the wording of the law."
+
+
+def _binding_hit(binding: BindingLaw, law: LawSource) -> GroundingHit:
+    named = binding.address and binding.title in binding.address
+    citation = binding.address if named else ", ".join(part for part in (binding.title, binding.address) if part)
+    url = law.public_host(binding.source_url) if binding.source_url else ""
+    return GroundingHit(
+        citation_key=citation,
+        file_name=citation,
+        page=None,
+        shelf=Shelf.BASE,
+        collection="/".join((law.namespace, law.lookup.unplaced_collection, binding.territory)),
+        doc_class=DOC_CLASS,
+        display_title=binding.title,
+        folder_path=None,
+        clause=binding.address,
+        score=SCORE_ADDRESSED,
+        content_type="text",
+        provenance=None,
+        stored_image_index=None,
+        status_note=BINDING_RECORD_NOTE,
+        body=binding.statement,
+        public_url=url if law.addressable(url) else None,
+        work_id=binding.work_id,
+    )
+
+
+def _preamble_lines(passages: list[Passage], address: Address, law: LawSource) -> list[str]:
+    documents = len({(passage.collection, passage.title) for passage in passages})
+    found = f"{len(passages)} passage" + ("s" if len(passages) != 1 else "")
+    lines = [f"{found} in {documents} document" + ("s." if documents != 1 else ".")]
     if address.territory:
         lines.append(territory_sentence(address, law))
     if address.unread:
         lines.append(unread_sentence(address, law))
-    if ingested_name:
-        lines.append(
-            f'[The complete document was added to the knowledge base as "{ingested_name}" — '
-            f"read_passage reopens any other {law.section_sign} of it.]"
-        )
     return lines
 
 
+def format_listing(listings: dict[str, str], address: Address, law: LawSource, tool: str, notes: Sequence[str]) -> str:
+    sign, plural = law.section_sign, law.section_plural
+    lines = [*notes, *listing_notes(listings, law)]
+    if address.territory:
+        lines.append(territory_sentence(address, law))
+    return render_grounding_block(
+        GroundingBlock(
+            preamble="\n".join(lines),
+            degraded_banner="",
+            hits=(),
+            lanes=(),
+            tool=tool,
+            coverage_gap=(
+                f"no {sign} text was read, only the table of contents of the instrument; ask for one {sign} of it "
+                f"by name, e.g. instrument='{sign} 1 <its title>'"
+            ),
+            trailer=f"Its {plural} (an index, not evidence):\n" + quote("\n\n".join(listings.values())),
+        )
+    )
+
+
+def listing_notes(listings: dict[str, str], law: LawSource) -> list[str]:
+    return [
+        f"[{url} is the table of contents of its instrument: it names its {law.section_plural} and holds none of "
+        "their text, so nothing of it is a passage.]"
+        for url in listings
+    ]
+
+
+def unread_versions(trace, law: LawSource) -> list[str]:
+    if not trace.as_of:
+        return []
+    unread = [c for c in trace.candidates if c.fetchable and not c.read_in(trace.fetched)]
+    if not unread:
+        return []
+    labels = ", ".join(c.provision or c.citation_url for c in unread)
+    return [
+        f"Versions of {trace.as_of} found and not read in this call: {labels}. "
+        f"Ask for each in a call of its own, with the same as_of; {law.wording.source} holds each as its own document."
+    ]
+
+
 def unread_sentence(address: Address, law: LawSource) -> str:
-    """The provisions a list named past the lookup's budget: named, so the caller can ask for them."""
-    sign = law.display_sign(address.kind)
     to = law.grammar.range_word
     runs = _runs(address.unread)
-    named = ", ".join(f"{sign} {r[0]}" if len(r) == 1 else f"{sign} {r[0]} {to} {sign} {r[-1]}" for r in runs)
+    named = ", ".join(_run_label(run, law, to) for run in runs)
     return (
-        f"[Only the first {len(address.sections)} of the listed sections were addressed; not read: {named}. "
+        f"[Only the first {len(address.provisions)} of the listed provisions were addressed; not read: {named}. "
         "Ask for them in a second call.]"
     )
 
 
-def _runs(numbers: tuple[str, ...]) -> list[list[str]]:
-    """``numbers`` grouped into runs of consecutive plain integers; a lettered one is a run of its own."""
-    runs: list[list[str]] = []
-    for number in numbers:
+def _runs(provisions: tuple) -> list[list]:
+    runs: list[list] = []
+    for provision in provisions:
         last = runs[-1][-1] if runs else None
-        if last is not None and number.isdigit() and last.isdigit() and int(number) == int(last) + 1:
-            runs[-1].append(number)
+        consecutive = (
+            last is not None
+            and last.kind == provision.kind
+            and last.subsection == provision.subsection
+            and provision.number.isdigit()
+            and last.number.isdigit()
+            and int(provision.number) == int(last.number) + 1
+        )
+        if consecutive:
+            runs[-1].append(provision)
         else:
-            runs.append([number])
+            runs.append([provision])
     return runs
 
 
-def _hit(passage: Passage, law: LawSource) -> GroundingHit:
-    """One passage as a record.
+def _run_label(run: list, law: LawSource, to: str) -> str:
+    first = run[0]
+    sign = law.display_sign(first.kind)
+    tail = f" {law.grammar.subsection_label} {first.subsection}" if first.subsection else ""
+    if len(run) == 1:
+        return f"{sign} {first.number}{tail}"
+    return f"{sign} {first.number}{tail} {to} {sign} {run[-1].number}{tail}"
 
-    ``file_name`` is the citation rather than a filename because the source
-    holds no file: the key the answer copies IS this passage's identity. The
-    shelf is stated (``base``) because a law source is the base corpus of law,
-    and the doc_class puts the hit in the statute lane.
 
-    No URL is PRINTED. The one the source has is the WHOLE law, the same for
-    every provision, and printed beside the citation it was what the answer
-    copied, naming no provision the lookup returned. The address still travels
-    as the record's ``public_url`` (and the day the text is in force from as
-    ``revision``): fields the renderer prints nowhere, for a reader to open.
+def _read_on(passage: Passage, address: Address, law: LawSource, asked: LookupTrace) -> str | None:
+    if not passage.rest:
+        return None
+    place = address.territory or (law.source.territory if address.national else passage.territory)
+    return door_call(
+        LAW_LOOKUP,
+        instrument=passage.title,
+        provisions=list(passage.rest),
+        jurisdiction=place or None,
+        application=asked.collection or None,
+        as_of=asked.as_of or None,
+    )
 
-    The passage also states the knowledge record it is a text of (``work_id``,
-    ``edition_id``): the work whose record carries the identifier this source's
-    record reads off the document's address (:func:`_record_of`). A citation's
-    role is resolved by that id.
-    """
+
+def _hit(passage: Passage, law: LawSource, read_on: str | None = None) -> GroundingHit:
     work_id, edition_id = _record_of(passage.url, law)
     body, truncated = _cut_body(passage.body)
     return GroundingHit(
@@ -120,30 +208,23 @@ def _hit(passage: Passage, law: LawSource) -> GroundingHit:
         doc_class=DOC_CLASS,
         display_title=passage.title,
         folder_path=None,
-        # The locus as a lawyer reads it: the same string the citation key carries and the chip shows.
         clause=passage.clause_label or None,
         score=passage.score,
         content_type="text",
         provenance=None,
         stored_image_index=None,
-        # The consolidated-text note rides as its own header line, never inside a quotable body.
         status_note=passage.status_note or None,
         body=body,
         body_truncated=truncated,
+        read_on=read_on,
         public_url=passage.url or None,
-        revision=_revision(passage.version_date),
+        revision=_revision(passage.version_date, passage.in_force),
         work_id=work_id,
         edition_id=edition_id,
     )
 
 
 def _record_of(url: str, law: LawSource) -> tuple[str | None, str | None]:
-    """The work (and held edition, if any) the document at ``url`` is a text of, by the turn's records.
-
-    The source's own record says how a document's address states each identifier (``identifiers``); the
-    turn's knowledge context says which work carries that identifier. No identifier, or no work that carries
-    it: no record, and the citation states no role.
-    """
     from agent.common.knowledge_context import turn_knowledge_context
     from agent.common.knowledge_context import use_for_source_ref
 
@@ -156,38 +237,34 @@ def _record_of(url: str, law: LawSource) -> tuple[str | None, str | None]:
     return None, None
 
 
-def _revision(stated: str) -> SourceRevision | None:
-    """The day the source says this text is in force from, as a record; None when it stated none or not a day."""
-    day = parse_day(stated)
-    return SourceRevision(date=day.isoformat()) if day else None
+def _revision(stated: str, in_force: str) -> SourceRevision | None:
+    since = parse_day(stated)
+    said = InForceSaid(on=today().isoformat(), in_force=in_force == IN_FORCE_TODAY) if in_force else None
+    if since is None and said is None:
+        return None
+    return SourceRevision(date=since.isoformat() if since else None, in_force_said=said)
 
 
 def _cut_body(body: str) -> tuple[str, bool]:
-    """The passage text, and whether it was cut: the marker is protocol, and the renderer appends it."""
     if not body.endswith(TRUNCATION_MARKER):
         return body, False
     return body[: -len(TRUNCATION_MARKER)], True
 
 
-def _trace_lanes(passages: list[Passage]) -> tuple[TraceLane, ...]:
-    """The lane fan-out, through the knowledge layer's own helper.
+def lanes_for_hits(hits: Sequence[GroundingHit]) -> tuple[TraceLane, ...]:
+    return trace_lanes_for_hits(list(hits))
 
-    The SAME function as corpus lanes, instead of a second table that would
-    eventually disagree with it. The two resolver maps are EMPTY on purpose: a
-    law passage is not in the metadata store. The fan-out is fed the CITATION
-    as the name and no title: the citation key already reads as the law and its
-    provision, and a short title there would replace the provision in the
-    derivation with the law's name alone.
-    """
+
+def citation_lanes(hits: Sequence[GroundingHit]) -> tuple[TraceLane, ...]:
     chunks = [
         SimpleNamespace(
-            file_name=passage.citation,
-            page_number=None,
-            content=passage.body,
-            content_type=SimpleNamespace(value="text"),
-            score=passage.score,
-            metadata={"collection": passage.collection, "shelf": "base", "doc_class": DOC_CLASS},
+            file_name=hit.file_name,
+            page_number=hit.page,
+            content=hit.body,
+            content_type=SimpleNamespace(value=hit.content_type),
+            score=hit.score,
+            metadata={"collection": hit.collection, "shelf": str(hit.shelf or Shelf.BASE), "doc_class": hit.doc_class},
         )
-        for passage in passages
+        for hit in hits
     ]
-    return _trace_lanes_for_chunks(chunks, {}, {})
+    return trace_lanes_for_chunks(chunks)

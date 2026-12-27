@@ -1,27 +1,22 @@
 'use client'
 
-/**
- * The sections of one country's page (Platform → Länder → a country), in the
- * order the work runs: overview, works and editions with their texts, sources,
- * rules, review, quality. Each reads a route the platform door also offers, and
- * each empty state says what to do. Every change goes through a change request:
- * a text is attached inside a draft, never uploaded beside one.
- */
-
 import type { JSX } from 'react'
 import { useState } from 'react'
 import Link from 'next/link'
-import { BookOpen, FilePlus2, FileText, Gauge, ListChecks, Plug, Scale, ShieldCheck } from 'lucide-react'
+import { BookOpen, FilePlus2, FileText, Gauge, ListChecks, Lock, Plug, Scale, ShieldCheck } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { StatCard } from '@/components/ui/stat-card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { SectionCard } from '@/features/platform/components/section-card'
-import { useTranslations } from '@/i18n'
+import { usePlatformCan } from '@/features/platform/platform-access'
+import { useLocale, useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
+import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import type { ChangeRequestSummary, CountryCoverage } from '@/lib/base-knowledge/platform/wire'
 import type { TextPlacementList, TextPlacementView } from '@/lib/base-knowledge/platform/text-wire'
 import type { SourceStatusView } from '@/lib/base-knowledge/platform/source-service'
+import { formatDate } from '@/lib/format'
 import { AddDocumentDialog } from './add-document-dialog'
 import { NextStepText } from './country-atoms'
 import { REQUEST_GROUPS, requestGroup, sectionOf, type CountryNextStep, type CountrySection } from './country-state'
@@ -29,16 +24,39 @@ import type { Load } from './use-platform-json'
 
 const AGENTS_HREF = '/app/platform/agents'
 
-/** Where to go when nothing is there yet: the operator's own assistant on the platform door proposes records. */
 function ConnectAssistant(): JSX.Element {
   const t = useTranslations(platformCopy)
   return (
-    <Button asChild size="sm" variant="outline">
+    <Button asChild size="sm" variant="secondary">
       <Link href={AGENTS_HREF}>
         <Plug className="size-3.5" aria-hidden />
         {t('countryPages.connectAssistant')}
       </Link>
     </Button>
+  )
+}
+
+const hasQuality = (coverage: CountryCoverage): boolean => (coverage.released.golden_case ?? 0) > 0 || Boolean(coverage.lastGoldenRun)
+
+function QualityState({ coverage }: { coverage: CountryCoverage }): JSX.Element {
+  const t = useTranslations(platformCopy)
+  const { locale } = useLocale()
+  const run = coverage.lastGoldenRun
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      <p>{t('countryPages.quality.questions', { count: coverage.released.golden_case ?? 0 })}</p>
+      <p className="text-muted-foreground">
+        {run
+          ? t(run.finishedAt ? 'countryPages.quality.finished' : 'countryPages.quality.running', {
+              date: formatDate(run.startedAt, locale),
+              cases: run.cases,
+              settled: run.settled,
+              passed: run.passed,
+            })
+          : t('countryPages.quality.noRun')}
+        {run?.inPreview ? ` ${t('countryPages.quality.inPreview')}` : null}
+      </p>
+    </div>
   )
 }
 
@@ -92,13 +110,12 @@ export function OverviewSection({
         />
       </div>
       <SectionCard title={t('countryPages.overview.qualityTitle')}>
-        <p className="text-muted-foreground text-sm">{t('countryPages.quality.none')}</p>
+        {hasQuality(coverage) ? <QualityState coverage={coverage} /> : <p className="text-muted-foreground text-sm">{t('countryPages.quality.none')}</p>}
       </SectionCard>
     </div>
   )
 }
 
-/** The texts grouped by work, then edition: what offices read, and what a draft still holds. */
 function byWork(texts: readonly TextPlacementView[]): { work: string; editions: { edition: string; texts: TextPlacementView[] }[] }[] {
   const works = new Map<string, Map<string, TextPlacementView[]>>()
   for (const text of texts) {
@@ -131,24 +148,32 @@ export function WorksSection({
   onReview: (id: string) => void
 }): JSX.Element {
   const t = useTranslations(platformCopy)
+  const canAdd = usePlatformCan(PLATFORM_PERMISSIONS.knowledgeWrite)
   const [adding, setAdding] = useState(false)
   const ready = texts.state === 'ready' ? texts.value.texts : null
   return (
     <div className="flex flex-col gap-6" data-testid="country-section-works">
       <SectionCard title={t('countryPages.works.addTitle')} description={t('countryPages.works.addDescription')}>
         <div className="flex flex-col gap-3">
-          <div>
-            <Button size="sm" onClick={() => setAdding(true)} data-testid="country-add-document">
-              <FilePlus2 className="size-3.5" aria-hidden />
-              {t('countryPages.addDocument.open')}
-            </Button>
-          </div>
+          {canAdd ? (
+            <div>
+              <Button size="sm" onClick={() => setAdding(true)} data-testid="country-add-document">
+                <FilePlus2 className="size-3.5" aria-hidden />
+                {t('countryPages.addDocument.open')}
+              </Button>
+            </div>
+          ) : (
+            <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
+              <Lock className="size-3.5 shrink-0" aria-hidden />
+              {t('countryPages.works.readOnly')}
+            </p>
+          )}
           {drafts.length > 0 ? (
             <ul className="flex flex-col gap-2" data-testid="country-works-drafts">
               {drafts.map((draft) => (
                 <li key={draft.id} className="flex items-center justify-between gap-3">
                   <span className="font-medium">{draft.title}</span>
-                  <Button size="sm" variant="outline" onClick={() => onOpen(draft.id)}>
+                  <Button size="sm" variant="secondary" onClick={() => onOpen(draft.id)}>
                     {t('countryPages.works.attach')}
                   </Button>
                 </li>
@@ -156,7 +181,7 @@ export function WorksSection({
             </ul>
           ) : null}
         </div>
-        <AddDocumentDialog countryId={countryId} open={adding} onOpenChange={setAdding} onAdded={onAdded} onReview={onReview} />
+        {canAdd ? <AddDocumentDialog countryId={countryId} open={adding} onOpenChange={setAdding} onAdded={onAdded} onReview={onReview} /> : null}
       </SectionCard>
       <SectionCard
         title={t('countryPages.works.title')}
@@ -331,7 +356,7 @@ export function ReviewSection({
                           {t('countryPages.review.records', { count: request.revisionCount })}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button size="sm" variant={group === 'waiting' ? 'default' : 'outline'} onClick={() => onOpen(request.id)}>
+                          <Button size="sm" variant={group === 'waiting' ? 'default' : 'secondary'} onClick={() => onOpen(request.id)}>
                             {t(`countryPages.review.open.${group}`)}
                           </Button>
                         </TableCell>
@@ -348,17 +373,19 @@ export function ReviewSection({
   )
 }
 
-export function QualitySection(): JSX.Element {
+export function QualitySection({ coverage }: { coverage: CountryCoverage }): JSX.Element {
   const t = useTranslations(platformCopy)
   return (
     <SectionCard
       testId="country-section-quality"
       title={t('countryPages.quality.title')}
       description={t('countryPages.quality.description')}
-      empty
+      empty={!hasQuality(coverage)}
       emptyIcon={ShieldCheck}
       emptyTitle={t('countryPages.quality.emptyTitle')}
       emptyDescription={t('countryPages.quality.none')}
-    />
+    >
+      <QualityState coverage={coverage} />
+    </SectionCard>
   )
 }

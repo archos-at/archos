@@ -1,4 +1,4 @@
-// @disk-inputs: ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json, ../../configs/knowledge-packs/at-golden-cases.json
+// @disk-inputs: ../../configs/knowledge-packs/at-golden-cases.json, ../../configs/knowledge-packs/at-setup.json, ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json
 /**
  * @vitest-environment node
  *
@@ -8,21 +8,20 @@
  * built from nothing.
  */
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import type { EditionBindings } from './resolve'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/project-intake/setup-records', async () => ({
-  // The records an operator publishes for Austria, as `readSetupRecords` hands them over (the database read is its own spec).
   readSetupRecords: async () => (await import('@/lib/project-intake/at-setup.fixtures')).AT_SETUP_RECORDS,
 }))
-const { findProjectProfileInOrg, loadGraph, officeTimeZone, readOrganizationCountries, cache, getCached } =
+const { findProjectProfileInOrg, loadGraph, loadEditionBindings, officeTimeZone, readOrganizationCountries, cache, getCached } =
   vi.hoisted(() => {
     const cache = new Map<string, unknown>()
     return {
       findProjectProfileInOrg: vi.fn(),
       loadGraph: vi.fn(),
+      loadEditionBindings: vi.fn<(organizationId: string, countries: readonly string[]) => Promise<EditionBindings>>(async () => ({ editions: [], bindings: [], territoryNames: new Map() })),
       officeTimeZone: vi.fn(),
       readOrganizationCountries: vi.fn(),
       cache,
@@ -32,21 +31,27 @@ const { findProjectProfileInOrg, loadGraph, officeTimeZone, readOrganizationCoun
       }),
     }
   })
-const { unavailableAdd } = vi.hoisted(() => ({ unavailableAdd: vi.fn() }))
+const { unavailableAdd, releasedJurisdictions } = vi.hoisted(() => ({
+  unavailableAdd: vi.fn(),
+  releasedJurisdictions: vi.fn(async () => [{ territoryId: 'AT', name: 'Österreich', aliases: [] as string[] }]),
+}))
+vi.mock('./released-jurisdictions', () => ({ releasedJurisdictions }))
 vi.mock('@opentelemetry/api', () => ({ metrics: { getMeter: () => ({ createCounter: () => ({ add: unavailableAdd }) }) } }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectProfileInOrg }))
 vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone }))
 vi.mock('@/lib/cache', () => ({ getCached }))
 vi.mock('@/lib/db/tenant-context', () => ({ withPlatformAccess: async () => [] }))
-vi.mock('../chain/load', () => ({ loadGraph }))
+vi.mock('../chain/load', () => ({ loadGraph, loadEditionBindings }))
 vi.mock('../platform/entitlements', () => ({ readOrganizationCountries }))
 const { rememberTurnContext, lastAnswerPackSeqs } = vi.hoisted(() => ({ rememberTurnContext: vi.fn(), lastAnswerPackSeqs: vi.fn() }))
 vi.mock('./turn-snapshot', () => ({ rememberTurnContext }))
 vi.mock('./last-answer', async (original) => ({ ...(await original<typeof import('./last-answer')>()), lastAnswerPackSeqs }))
 
 import { graphFromProposals } from '../chain/from-proposals'
-import { proposedRecordSchema } from '../platform/wire'
-import { contextCacheKey, contextDigest, knowledgeContextForStatedSite, knowledgeContextForTurn, referenceDateOf } from './service'
+import { editionBindingsOf } from './resolve'
+import { packRecords, readPack } from '../platform/testing/packs'
+import { contextCacheKey, contextDigest, contextForPage, knowledgeContextForJurisdiction, knowledgeContextForStatedSite, knowledgeContextForTurn, referenceDateOf, shapeOf } from './service'
+import { knowledgeContextSchema } from './wire'
 
 const AUSTRIA = {
   territories: new Map([['AT', { id: 'AT', kind: 'country', name: 'AT', parents: [], validFrom: null, validTo: null, coverageLevel: 'core' }]]),
@@ -65,14 +70,6 @@ describe('knowledgeContextForTurn', () => {
     loadGraph.mockResolvedValue({ graph: AUSTRIA, truncated: false })
   })
 
-  it('times the knowledge phase on every turn, with no switch to ask', async () => {
-    const time = vi.fn((_name: string, load: () => Promise<unknown>) => load())
-    const context = await knowledgeContextForTurn('org_a', 'project_1', time as never)
-    expect(time).toHaveBeenCalledWith('knowledge', expect.any(Function))
-    expect(context?.gate.state).toBe('core')
-    expect(loadGraph).toHaveBeenCalledWith('org_a', 'AT-9')
-  })
-
   it('gives two organizations with equal digests two cache keys, and reads each one’s own graph', async () => {
     await knowledgeContextForTurn('org_a', 'project_1')
     await knowledgeContextForTurn('org_b', 'project_1')
@@ -85,12 +82,37 @@ describe('knowledgeContextForTurn', () => {
     expect(loadGraph.mock.calls.map(([organizationId]) => organizationId)).toEqual(['org_a', 'org_b'])
   })
 
+  it('carries the time zone of the office’s place, so the agent’s today is the day on the office’s wall', async () => {
+    officeTimeZone.mockResolvedValue('Europe/Lisbon')
+    expect((await knowledgeContextForTurn('org_a', 'project_1')).timeZone).toBe('Europe/Lisbon')
+    officeTimeZone.mockResolvedValue('Europe/Vienna')
+    expect((await knowledgeContextForTurn('org_a', 'project_1')).timeZone).toBe('Europe/Vienna')
+  })
+
+  it('names the context’s shape in its cache key, so a deploy that changes the shape reads no context the old code cached', () => {
+    const grown = knowledgeContextSchema.extend({ periods: z.array(z.string()).optional() })
+    expect(shapeOf(grown)).not.toBe(shapeOf(knowledgeContextSchema))
+    expect(contextCacheKey('org_a', 'project_1', 'digest')).toBe(`knowledge-context-${shapeOf(knowledgeContextSchema)}:org_a:project_1:digest`)
+  })
+
   it('keeps what a conversation’s turn was answered on, so its answer records that (E42)', async () => {
     lastAnswerPackSeqs.mockResolvedValue(null)
     const context = await knowledgeContextForTurn('org_a', 'project_1', undefined, 'conv_1')
     expect(rememberTurnContext).toHaveBeenCalledWith('org_a', 'conv_1', expect.objectContaining({ gate: context?.gate }))
     await knowledgeContextForTurn('org_a', 'project_1')
     expect(rememberTurnContext).toHaveBeenCalledTimes(1)
+  })
+
+  it('names, while no site is stated, only the entitled countries a place can be named in: none when nothing is released', async () => {
+    findProjectProfileInOrg.mockResolvedValue({ profile: { facts: {}, assumptions: {}, goals: {}, unknowns: [] } })
+    const released = await knowledgeContextForTurn('org_a', 'project_1')
+    expect(released.gate.state).toBe('site_unknown')
+    expect(released.retrieval.countries).toEqual(['AT'])
+
+    releasedJurisdictions.mockResolvedValueOnce([])
+    const nothing = await knowledgeContextForTurn('org_b', 'project_1')
+    expect(nothing.gate.state).toBe('site_unknown')
+    expect(nothing.retrieval.countries).toEqual([])
   })
 
   it('fails closed to knowledge_unavailable when a read throws', async () => {
@@ -113,7 +135,7 @@ describe('knowledgeContextForTurn', () => {
 })
 
 describe('contextDigest', () => {
-  const inputs = { homeCountry: 'AT', entitled: ['AT', 'DE'], sites: [], date: '2026-12-14', packSeqs: { AT: 4, EU: 1 }, procedures: [] }
+  const inputs = { homeCountry: 'AT', entitled: ['AT', 'DE'], released: ['AT'], sites: [], date: '2026-12-14', packSeqs: { AT: 4, EU: 1 }, procedures: [] }
 
   it('is the same for the same inputs in any order', () => {
     expect(contextDigest(inputs)).toBe(contextDigest({ ...inputs, entitled: ['DE', 'AT'], packSeqs: { EU: 1, AT: 4 } }))
@@ -123,10 +145,19 @@ describe('contextDigest', () => {
     expect(contextDigest(inputs)).not.toBe(contextDigest({ ...inputs, packSeqs: { AT: 5, EU: 1 } }))
   })
 
+  it('changes when a country’s first territory is released, so the next turn may name a place in it', () => {
+    expect(contextDigest(inputs)).not.toBe(contextDigest({ ...inputs, released: ['AT', 'DE'] }))
+  })
+
   it('changes with an office record or a platform check, which move no pack sequence', () => {
     const stamped = { ...inputs, recordsStamp: '2026-12-14T09:00:00.000Z/2026-12-01T00:00:00.000Z' }
     expect(contextDigest(stamped)).not.toBe(contextDigest({ ...stamped, recordsStamp: '2026-12-14T10:00:00.000Z/2026-12-01T00:00:00.000Z' }))
     expect(contextDigest(stamped)).not.toBe(contextDigest({ ...stamped, recordsStamp: '2026-12-14T09:00:00.000Z/2026-12-14T08:00:00.000Z' }))
+  })
+
+  it('changes with a day a caller asks about, so that day never shares the turn’s cached context', () => {
+    expect(contextDigest({ ...inputs, asOf: '2026-10-01' })).not.toBe(contextDigest(inputs))
+    expect(contextDigest({ ...inputs, asOf: '2026-10-01' })).not.toBe(contextDigest({ ...inputs, asOf: '2026-10-02' }))
   })
 
   it('changes with the project’s buildings, so a new use is read by each edition’s scope on the next turn (ADR-0178)', () => {
@@ -138,11 +169,8 @@ describe('contextDigest', () => {
   })
 })
 
-const packs = join(process.cwd(), '..', '..', 'configs', 'knowledge-packs')
-const records = (name: string) => (JSON.parse(readFileSync(join(packs, name), 'utf8')) as { records: Record<string, unknown>[] }).records
-const AUSTRIA_PACKS = graphFromProposals(proposedRecordSchema.array().parse([...records('eu.json'), ...records('at.json')]))
-/** Golden case A8: the edition of OIB-RL 2 binding in Wien for a filing on 2023-06-01. */
-const A8 = records('at-golden-cases.json').find((record) => record.key === 'at-a8-edition-on-filing-day-with-interval') as {
+const AUSTRIA_PACKS = graphFromProposals([...packRecords('eu.json'), ...packRecords('at.json')])
+const A8 = readPack('at-golden-cases.json').records.find((record) => record.key === 'at-a8-edition-on-filing-day-with-interval') as {
   context: { territoryId: string; referenceDate: string }
   expected: { edition: { editionKey: string; role: string }; citations: { alsoKnownAs: string[] }[] }
 }
@@ -185,7 +213,6 @@ describe('a filed project’s context resolves on its filing day (country-as-dat
   it('answers golden case A8 the same way through the stated site a golden run reads', async () => {
     const context = await knowledgeContextForStatedSite('org_a', { territoryId: A8.context.territoryId, filedOn: A8.context.referenceDate })
     expect(context.date).toBe(A8.context.referenceDate)
-    // The expectation is the golden case's own, so the spec follows the record if a reviewer rewrites it.
     const { edition, citations } = A8.expected
     const use = context.uses.find((candidate) => candidate.editionId === `edition:${edition.editionKey}`)
     expect(use).toMatchObject({ role: edition.role })
@@ -203,5 +230,105 @@ describe('a filed project’s context resolves on its filing day (country-as-dat
     expect(context.date >= '2026-11-11').toBe(true)
     expect(oibRl2(context)['edition:oib-rl-2-2023']?.role).toBe('binding')
     expect(context.text).not.toContain('filing day')
+  })
+})
+
+describe('where each edition binds, on every turn that reads a country’s law', () => {
+  const rl6 = (context: Awaited<ReturnType<typeof knowledgeContextForTurn>>) =>
+    Object.fromEntries((context.editions ?? []).filter((edition) => edition.editionId.startsWith('edition:oib-rl-6-')).map((edition) => [edition.label, edition.bindings.map((binding) => binding.territory)]))
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    cache.clear()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-12T09:00:00Z'))
+    officeTimeZone.mockResolvedValue('Europe/Vienna')
+    readOrganizationCountries.mockResolvedValue({ homeCountry: 'AT', entitled: [{ countryId: 'AT', source: 'home', entitledAt: null }] })
+    loadGraph.mockResolvedValue({ graph: AUSTRIA_PACKS, truncated: false })
+    loadEditionBindings.mockImplementation(async (_organizationId: string, countries: readonly string[]) => editionBindingsOf(AUSTRIA_PACKS, countries))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('names every edition of an OIB guideline with the Länder it binds in today, read for the site’s country', async () => {
+    findProjectProfileInOrg.mockResolvedValue({ profile: { facts: { country: { value: 'at' }, federal_state: { value: 'vienna' } }, assumptions: {}, goals: {}, unknowns: [] } })
+    const context = await knowledgeContextForTurn('org_a', 'project_1')
+    expect(loadEditionBindings).toHaveBeenCalledWith('org_a', ['AT'])
+    expect(rl6(context)).toMatchObject({
+      'Ausgabe September 2025': ['Burgenland', 'Tirol', 'Wien'],
+      'Ausgabe März 2015': ['Salzburg'],
+    })
+  })
+
+  it('names them where no site is stated too, for the office’s entitled countries', async () => {
+    const context = await knowledgeContextForStatedSite('org_a', { territoryId: null, filedOn: null })
+    expect(context.gate.state).toBe('site_unknown')
+    expect(loadEditionBindings).toHaveBeenCalledWith('org_a', ['AT'])
+    expect(rl6(context)['Ausgabe September 2025']).toEqual(['Burgenland', 'Tirol', 'Wien'])
+  })
+})
+
+describe('a project’s context on a day a question names (`asOf`)', () => {
+  const eisenstadt = (facts: Record<string, { value: string }> = {}) => ({
+    profile: { facts: { country: { value: 'at' }, federal_state: { value: 'burgenland' }, ...facts }, assumptions: {}, goals: {}, unknowns: [] },
+  })
+  const bindingRl6 = (context: Awaited<ReturnType<typeof contextForPage>>) =>
+    context.uses.filter((use) => use.workId === 'work:oib-rl-6' && use.role === 'binding').map((use) => use.editionId)
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    cache.clear()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-12T09:00:00Z'))
+    officeTimeZone.mockResolvedValue('Europe/Vienna')
+    readOrganizationCountries.mockResolvedValue({ homeCountry: 'AT', entitled: [{ countryId: 'AT', source: 'home', entitledAt: null }] })
+    loadGraph.mockResolvedValue({ graph: AUSTRIA_PACKS, truncated: false })
+    findProjectProfileInOrg.mockResolvedValue(eisenstadt())
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('binds OIB-RL 6 April 2019 in Burgenland on 1 October 2026, labelled with that day, and September 2025 today', async () => {
+    const then = await contextForPage('org_a', 'project_1', '2026-10-01')
+    expect(then.date).toBe('2026-10-01')
+    expect(bindingRl6(then)).toEqual(['edition:oib-rl-6-2019'])
+    expect(then.text).toContain('on 2026-10-01')
+    expect(then.text).not.toContain('filing day')
+
+    const today = await contextForPage('org_a', 'project_1')
+    expect(today.date).toBe('2026-11-12')
+    expect(bindingRl6(today)).toEqual(['edition:oib-rl-6-2025'])
+    expect(today.uses.find((use) => use.editionId === 'edition:oib-rl-6-2025')?.roleSince).toBe('2026-11-05')
+  })
+
+  it('reads the day asked before a filing day, and says nothing of the filing day', async () => {
+    findProjectProfileInOrg.mockResolvedValue(eisenstadt({ 'filed_on@p1': { value: '2026-11-06' } }))
+    const context = await contextForPage('org_a', 'project_1', '2026-10-01')
+    expect(context.date).toBe('2026-10-01')
+    expect(bindingRl6(context)).toEqual(['edition:oib-rl-6-2019'])
+    expect(context.text).not.toContain('filing day')
+  })
+})
+
+describe('knowledgeContextForJurisdiction', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    cache.clear()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-12T09:00:00Z'))
+    officeTimeZone.mockResolvedValue('Europe/Vienna')
+    readOrganizationCountries.mockResolvedValue({ homeCountry: 'AT', entitled: [{ countryId: 'AT', source: 'home', entitledAt: null }] })
+    loadGraph.mockResolvedValue({ graph: AUSTRIA_PACKS, truncated: false })
+    findProjectProfileInOrg.mockResolvedValue({ profile: { facts: { country: { value: 'at' }, federal_state: { value: 'vienna' } }, assumptions: {}, goals: {}, unknowns: [] } })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('resolves the binding editions at the explicit Land, not the project site', async () => {
+    const context = await knowledgeContextForJurisdiction('org_a', 'project_1', 'AT-6')
+
+    expect(context.gate.leaves[0]).toMatchObject({ territoryId: 'AT-6', basis: 'jurisdiction', certainty: 'verified' })
+    expect(context.gate.leaves[0]?.places).toContain('Steiermark')
+    expect(context.uses.filter((use) => use.workId === 'work:oib-rl-2' && use.role === 'binding').map((use) => use.editionId)).toEqual([
+      'edition:oib-rl-2-2019',
+    ])
+    expect(context.procedures).toEqual([])
   })
 })

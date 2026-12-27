@@ -1,13 +1,6 @@
 'use client'
 
-/**
- * A project's mail address as the dialog and the settings card read it, with
- * the three things a manager may do to it. Reading never mints one
- * (`inbound-mail-address-get`); creating, replacing and switching off are
- * their own requests, each answered with the address as it now stands.
- */
-
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { InboundMailAddressView } from '@/lib/inbound-mail/inbound-mail-wire'
 import { inboundMailAddressClient, type InboundMailAddressClient } from '../lib/client'
 
@@ -19,26 +12,34 @@ export interface UseInboundMailAddress {
   create: () => Promise<InboundMailAddressView>
   rotate: () => Promise<InboundMailAddressView>
   remove: () => Promise<InboundMailAddressView>
+  setForwardedFrom: (forwardedFrom: readonly string[]) => Promise<InboundMailAddressView>
 }
 
 export function useInboundMailAddress(
   projectId: string,
   enabled: boolean,
   client: InboundMailAddressClient = inboundMailAddressClient,
+  initial: AddressState = { kind: 'loading' },
 ): UseInboundMailAddress {
-  const [state, setState] = useState<AddressState>({ kind: 'loading' })
+  const [state, setState] = useState<AddressState>(initial)
+  const seeded = useRef(initial.kind !== 'loading')
 
   const reload = useCallback(async () => {
     setState((current) => (current.kind === 'ready' ? current : { kind: 'loading' }))
     try {
       setState({ kind: 'ready', address: await client.get(projectId) })
     } catch {
-      setState({ kind: 'error' })
+      setState((current) => (current.kind === 'ready' ? current : { kind: 'error' }))
     }
   }, [client, projectId])
 
   useEffect(() => {
-    if (enabled) void reload()
+    if (!enabled) return
+    if (seeded.current) {
+      seeded.current = false
+      return
+    }
+    void reload()
   }, [enabled, reload])
 
   const act = useCallback(
@@ -56,5 +57,6 @@ export function useInboundMailAddress(
     create: () => act(client.create),
     rotate: () => act(client.rotate),
     remove: () => act(client.remove),
+    setForwardedFrom: (forwardedFrom) => act((id) => client.setForwardedFrom(id, forwardedFrom)),
   }
 }

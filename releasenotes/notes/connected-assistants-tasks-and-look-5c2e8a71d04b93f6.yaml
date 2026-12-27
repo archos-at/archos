@@ -1,0 +1,15 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    An assistant connected to your workspace now asks before deleting a task or
+    stopping a run, and no longer before renaming, rescheduling or pausing one.
+  - >
+    An assistant connected to your workspace now reads the colours, type and
+    rules of your office's design system in one step, so the files it makes
+    take your office's look.
+  - >
+    An assistant connected to your workspace now knows that work beyond a
+    building-law check, a submission check, a document or a revision can be
+    handed over as a task with its own instructions.

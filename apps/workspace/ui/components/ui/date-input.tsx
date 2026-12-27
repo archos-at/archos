@@ -1,44 +1,31 @@
 'use client'
 
-/**
- * A day, typed in the page's locale and held as `YYYY-MM-DD`.
- *
- * Not `<input type="date">`: Chrome draws its segments in the browser's
- * language, not the page's, so a German page in an English Chrome asked for
- * `mm/dd/yyyy` (the search's Planstand did). Here the order and the separator
- * come from `Intl` in the page's locale (`27.10.2026`, `10/27/2026`), and the
- * placeholder names the parts in the reader's words (`TT.MM.JJJJ`).
- *
- * The value is committed on Enter or blur, as the other typed filters are: a
- * day half typed is no question yet. Empty commits `''`; a day that does not
- * exist, or lies outside `min`/`max`, is marked invalid and not sent.
- * A two-digit year is this century's. The separators come as the reader
- * types (`maskDateDraft`), so „27102026“ typed on a number pad reads
- * „27.10.2026“; eight digits pasted without them are read too.
- *
- * No calendar popover: the kit has no Calendar, and a day picker is a
- * dependency (react-day-picker) for a filter that is mostly a Planstand
- * typed off a title block.
- */
+import { useEffect, useId, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 
-import { useState, type JSX, type KeyboardEvent } from 'react'
-
+import { Arrival } from '@/components/motion/height-arrival'
+import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { useLocale, useTranslations } from '@/i18n'
+import { commonCopy } from '@/i18n/namespaces/common'
+import { calendarDaySchema } from '@/lib/calendar-day'
+import { localCalendarDay } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 type Part = 'day' | 'month' | 'year'
 
+/** `next`: a day typed without a year is the next such day, today included. `required`: it is asked for its year. */
+export type YearRule = 'next' | 'required'
+
 export interface DateInputProps {
-  /** `YYYY-MM-DD`, or `''` for none. */
   value: string
   onChange: (value: string) => void
-  locale: string
-  /** How the placeholder names each part: `{ day: 'TT', month: 'MM', year: 'JJJJ' }`. */
-  tokens: Record<Part, string>
-  /** Before the pattern in the placeholder, where no label sits beside the field: „Von“ → „Von TT.MM.JJJJ“. */
+  year?: YearRule
+  required?: boolean
+  disabled?: boolean
   placeholderPrefix?: string
   id?: string
+  className?: string
   'aria-label'?: string
-  /** Inclusive bounds, `YYYY-MM-DD`. */
   min?: string
   max?: string
   'data-testid'?: string
@@ -49,7 +36,6 @@ interface Pattern {
   separator: string
 }
 
-/** The order of day, month and year and the separator between them, as the locale writes a date. */
 export function datePattern(locale: string): Pattern {
   const parts = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).formatToParts(
     new Date(Date.UTC(2026, 10, 27))
@@ -59,7 +45,6 @@ export function datePattern(locale: string): Pattern {
   return { order: order.length === 3 ? order : ['day', 'month', 'year'], separator }
 }
 
-/** `YYYY-MM-DD` as the locale writes it; `''` for anything else. */
 export function formatDateValue(value: string, locale: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
   if (!match) return ''
@@ -68,23 +53,59 @@ export function formatDateValue(value: string, locale: string): string {
   return order.map((part) => byPart[part]).join(separator)
 }
 
-/** What the reader typed, as `YYYY-MM-DD`; `''` for nothing; null when it is no day. */
-export function parseDateText(text: string, locale: string): string | null {
+export type DateProblem = 'noSuchDay' | 'noYear' | 'notADate'
+export type DateReading = { day: string } | { problem: DateProblem }
+
+const LEAP_CYCLE_YEARS = 8
+
+const calendarDay = (year: number, month: number, day: number): string | null => {
+  const text = [String(year).padStart(4, '0'), String(month).padStart(2, '0'), String(day).padStart(2, '0')].join('-')
+  return calendarDaySchema.safeParse(text).success ? text : null
+}
+
+function nextSuchDay(month: number, day: number, today: string): string | null {
+  const thisYear = Number(today.slice(0, 4))
+  for (let year = thisYear; year <= thisYear + LEAP_CYCLE_YEARS; year += 1) {
+    const candidate = calendarDay(year, month, day)
+    if (candidate && candidate >= today) return candidate
+  }
+  return null
+}
+
+const SELF_ORDERED_WRITINGS: ReadonlyArray<{ written: RegExp; order: Part[] }> = [
+  { written: /^\d{4}-\d{1,2}-\d{1,2}$/, order: ['year', 'month', 'day'] },
+  { written: /^\d{1,2}\.\d{1,2}(\.\d*)?$/, order: ['day', 'month', 'year'] },
+]
+
+const writtenOrder = (text: string): Part[] | null => SELF_ORDERED_WRITINGS.find(({ written }) => written.test(text))?.order ?? null
+
+export function readDateText(text: string, locale: string, { year: rule = 'required', today = localCalendarDay() }: { year?: YearRule; today?: string } = {}): DateReading {
   const trimmed = text.trim()
-  if (trimmed === '') return ''
-  const { order } = datePattern(locale)
+  if (trimmed === '') return { day: '' }
+  const order = writtenOrder(trimmed) ?? datePattern(locale).order
+  if (/[^\d\s./-]/.test(trimmed)) return { problem: 'notADate' }
   const numbers = splitDigitsOnly(trimmed, order) ?? trimmed.split(/\D+/).filter(Boolean)
-  if (numbers.length !== 3) return null
-  const byPart = Object.fromEntries(order.map((part, index) => [part, Number(numbers[index])])) as Record<Part, number>
-  const year = numbers[order.indexOf('year')].length <= 2 ? 2000 + byPart.year : byPart.year
-  const date = new Date(Date.UTC(year, byPart.month - 1, byPart.day))
-  if (year < 1000 || date.getUTCFullYear() !== year || date.getUTCMonth() !== byPart.month - 1 || date.getUTCDate() !== byPart.day) return null
-  return date.toISOString().slice(0, 10)
+  const yearless = numbers.length === 2
+  const named = yearless ? order.filter((part) => part !== 'year') : order
+  if (numbers.length !== named.length) return { problem: 'notADate' }
+  const typed = Object.fromEntries(named.map((part, index) => [part, numbers[index]])) as Record<Part, string>
+  if (typed.day.length > 2 || typed.month.length > 2) return { problem: 'notADate' }
+  const month = Number(typed.month)
+  const day = Number(typed.day)
+  if (yearless) {
+    const next = nextSuchDay(month, day, today)
+    if (!next) return { problem: 'noSuchDay' }
+    return rule === 'next' ? { day: next } : { problem: 'noYear' }
+  }
+  if (typed.year.length !== 2 && typed.year.length !== 4) return { problem: 'notADate' }
+  const year = typed.year.length === 2 ? 2000 + Number(typed.year) : Number(typed.year)
+  if (year < 1000) return { problem: 'notADate' }
+  const read = calendarDay(year, month, day)
+  return read ? { day: read } : { problem: 'noSuchDay' }
 }
 
 const PART_DIGITS: Record<Part, number> = { day: 2, month: 2, year: 4 }
 
-/** Eight digits typed without separators („27102026“), or six with a short year, cut in the locale's order. */
 function splitDigitsOnly(text: string, order: Part[]): string[] | null {
   if (!/^\d+$/.test(text)) return null
   const yearDigits = text.length === 8 ? 4 : text.length === 6 ? 2 : null
@@ -98,18 +119,15 @@ function splitDigitsOnly(text: string, order: Part[]): string[] | null {
   })
 }
 
-/**
- * The draft after one keystroke, with the separator the locale writes put in
- * as the reader types: a part filled to its width („27“) gets its separator
- * („27.“), a digit typed past it starts the next part, and a separator typed
- * where one was just put in is not doubled. Only a digit or a separator typed
- * at the end is touched: a paste, a deletion or an edit in the middle is the
- * reader's own and stays as typed, so „1.2.26“ is never regrouped.
- */
+const DATE_SEPARATORS = ['.', '-', '/']
+
+const onlyDigitsAndSeparator = (text: string, separator: string): boolean => text.split(separator).every((part) => /^\d*$/.test(part))
+
 export function maskDateDraft(previous: string, next: string, { order, separator }: Pattern): string {
   if (next.length !== previous.length + 1 || !next.startsWith(previous)) return next
   const typed = next.slice(-1)
   if (typed === separator) return previous.endsWith(separator) || previous === '' ? previous : next
+  if (DATE_SEPARATORS.includes(typed)) return onlyDigitsAndSeparator(previous, separator) ? `${previous.replaceAll(separator, '')}${typed}` : next
   if (!/\d/.test(typed)) return next
   const parts = previous.split(separator)
   const index = parts.length - 1
@@ -122,25 +140,45 @@ export function maskDateDraft(previous: string, next: string, { order, separator
   return next
 }
 
-export function DateInput(props: DateInputProps): JSX.Element {
-  // Keyed to the committed value, so a change from outside (a chip removed, Back) resets the draft.
-  return <DateInputField key={props.value} {...props} />
-}
-
-function DateInputField({ value, onChange, locale, tokens, placeholderPrefix, id, min, max, ...rest }: DateInputProps): JSX.Element {
+/** A date typed as the reader's language writes it. While the text is no date, the field is invalid and its form cannot be sent. */
+export function DateInput({ value, onChange, year = 'required', required = false, placeholderPrefix, id, className, min, max, ...rest }: DateInputProps): JSX.Element {
+  const t = useTranslations(commonCopy)
+  const { locale } = useLocale()
+  const errorId = useId()
+  const input = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState(() => formatDateValue(value, locale))
-  const [invalid, setInvalid] = useState(false)
+  const [shown, setShown] = useState({ value, locale })
+  const [complains, setComplains] = useState(false)
+  if (shown.value !== value || shown.locale !== locale) {
+    setShown({ value, locale })
+    setDraft(formatDateValue(value, locale))
+    setComplains(false)
+  }
   const pattern = datePattern(locale)
-  const { order, separator } = pattern
+  const shape = pattern.order.map((part) => t(`dateInput.${part}`)).join(pattern.separator)
+  const reading = readDateText(draft, locale, { year })
+
+  const problemOf = (): string | null => {
+    if ('problem' in reading) return t(`dateInput.${reading.problem}`, { typed: draft.trim(), shape })
+    if (reading.day === '' || reading.day === value) return null
+    if (min !== undefined && reading.day < min) return t('dateInput.tooEarly', { day: formatDateValue(min, locale) })
+    if (max !== undefined && reading.day > max) return t('dateInput.tooLate', { day: formatDateValue(max, locale) })
+    return null
+  }
+  const problem = problemOf()
+  useEffect(() => {
+    input.current?.setCustomValidity(problem ?? '')
+  }, [problem])
+
   const commit = (): void => {
-    const parsed = parseDateText(draft, locale)
-    const outside = parsed !== null && parsed !== '' && ((min !== undefined && parsed < min) || (max !== undefined && parsed > max))
-    if (parsed === null || outside) {
-      setInvalid(true)
+    if (problem !== null || 'problem' in reading) {
+      setComplains(true)
       return
     }
-    setInvalid(false)
-    if (parsed !== value) onChange(parsed)
+    const day = reading.day === '' && required ? value : reading.day
+    setComplains(false)
+    setDraft(formatDateValue(day, locale))
+    if (day !== value) onChange(day)
   }
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === 'Enter') {
@@ -148,21 +186,43 @@ function DateInputField({ value, onChange, locale, tokens, placeholderPrefix, id
       commit()
     }
   }
+  const complaint = complains ? problem : null
   return (
-    <Input
-      id={id}
-      inputMode="numeric"
-      autoComplete="off"
-      placeholder={[placeholderPrefix, order.map((part) => tokens[part]).join(separator)].filter(Boolean).join(' ')}
-      value={draft}
-      aria-invalid={invalid || undefined}
-      onChange={(event) => {
-        setDraft(maskDateDraft(draft, event.target.value, pattern))
-        if (invalid) setInvalid(false)
-      }}
-      onBlur={commit}
-      onKeyDown={onKeyDown}
-      {...rest}
-    />
+    <>
+      <Input
+        ref={input}
+        id={id}
+        className={cn('tabular-nums', className)}
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder={[placeholderPrefix, shape].filter(Boolean).join(' ')}
+        value={draft}
+        aria-invalid={complaint !== null || undefined}
+        aria-describedby={complaint !== null ? errorId : undefined}
+        onChange={(event) => {
+          setDraft(maskDateDraft(draft, event.target.value, pattern))
+          setComplains(false)
+        }}
+        onBlur={commit}
+        onKeyDown={onKeyDown}
+        onInvalid={(event) => {
+          event.preventDefault()
+          setComplains(true)
+          event.currentTarget.focus()
+        }}
+        {...rest}
+      />
+      <Arrival>
+        {complaint !== null && (
+          <FieldError id={errorId} data-testid={rest['data-testid'] && `${rest['data-testid']}-error`}>
+            {complaint}
+          </FieldError>
+        )}
+      </Arrival>
+    </>
   )
 }
+
+/** For a press outside a form: true when every field in there can be read, otherwise the first that cannot says why. */
+export const everyFieldReads = (within: HTMLElement | null): boolean =>
+  [...(within?.querySelectorAll('input') ?? [])].every((field) => field.reportValidity())

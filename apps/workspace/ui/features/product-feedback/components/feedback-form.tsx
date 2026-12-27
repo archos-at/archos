@@ -1,29 +1,10 @@
 'use client'
 
-/**
- * The feedback form — the one door a member has to the people who run Piloti.
- * It is the „Neues Feedback" pane of „Mein Feedback" (`feedback-threads.tsx`),
- * and every „Feedback senden" in the shell opens it there.
- *
- * Built to be finished in under a minute: pick what it is (four tiles, a bug
- * pre-selected because that is what most people come to report), write a few
- * sentences against a placeholder that asks the right question for that kind,
- * send. Everything a triager needs that the reporter would not know to type —
- * the page, the browser, the screen size — is captured automatically and shown
- * before sending, so nothing leaves the browser unseen.
- *
- * Mounted fresh for every new report, so the context it captures describes the
- * page the reporter opened it from. What happens after sending is the host's
- * (`onSent`): the modal opens the new case's thread.
- *
- * Distinct from the thumbs on an answer (`AnswerFeedback`): that rates one
- * reply, this reaches a person.
- */
-
 import type { JSX } from 'react'
 import * as React from 'react'
 import { Bug, ChevronDown, CircleHelp, Heart, Lightbulb, type LucideIcon } from 'lucide-react'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ChoiceCard, ChoiceCardGroup } from '@/components/ui/choice-card'
@@ -34,18 +15,22 @@ import { Label } from '@/components/ui/label'
 import { isCoarsePointer } from '@/components/ui/overlay-focus'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
-import { Textarea } from '@/components/ui/textarea'
+import { RichTextEditor, type RichTextImageRefusal } from '@/components/ui/rich-text-editor'
 import { useModifierLabel } from '@/components/shell/shortcut-keys'
 import { useTranslations } from '@/i18n'
 import { feedbackCopy } from '@/i18n/namespaces/feedback'
 import { capturePosthog, getPosthogSupportContext } from '@/lib/analytics/posthog'
 import {
   captureFeedbackContext,
+  uploadFeedbackImage,
   type SubmitProductFeedbackRequest,
   type SubmitProductFeedbackResult,
 } from '@/lib/product-feedback/client'
 import {
   type SubmittedProductFeedbackView,
+  PRODUCT_FEEDBACK_IMAGE_ACCEPT,
+  PRODUCT_FEEDBACK_IMAGE_BYTES_MAX,
+  PRODUCT_FEEDBACK_IMAGES_MAX,
   PRODUCT_FEEDBACK_KINDS,
   PRODUCT_FEEDBACK_MESSAGE_MAX,
   PRODUCT_FEEDBACK_MESSAGE_MIN,
@@ -60,35 +45,17 @@ export const FEEDBACK_KIND_ICONS: Record<ProductFeedbackKind, LucideIcon> = {
   question: CircleHelp,
 }
 
-/**
- * Radix's scroll viewport wraps its children in a `display: table` box that
- * grows to its widest child; block layout makes the content take the pane's
- * width. See `components/ui/scroll-area.tsx`.
- */
 export const FIT_VIEWPORT = '[&>[data-radix-scroll-area-viewport]>div]:!block'
 
 export interface FeedbackFormProps {
-  /** The kind pre-selected. */
   defaultKind?: ProductFeedbackKind
-  /** Shown in the contact hint, so the reporter knows where a reply goes. */
   userEmail?: string | null
   submit: (request: SubmitProductFeedbackRequest) => Promise<SubmitProductFeedbackResult>
-  /** The report is stored; its id, for the host to open its thread. */
   onSent: (reportId: string) => void
-  /** „Abbrechen". */
   onCancel: () => void
-  /** Told while a send is in flight, so the host can refuse to close mid-send. */
   onSendingChange?: (sending: boolean) => void
 }
 
-/**
- * After the first-party record exists, tell PostHog the product event: the kind
- * only, never the words. The Support ticket is not opened here: the SERVER
- * opens it for every report, with the masked text the office's „Sensible
- * Daten" policy allows (ADR-0086); the browser only hands over its replay
- * session id with the submit (`getPosthogSupportContext`). No-op while
- * PostHog is off.
- */
 function relayToPosthog(report: SubmittedProductFeedbackView): void {
   capturePosthog('product_feedback_submitted', { kind: report.kind })
 }
@@ -113,15 +80,9 @@ export function FeedbackForm({
   const [error, setError] = React.useState<string | null>(null)
   const [showLengthHint, setShowLengthHint] = React.useState(false)
   const [captured] = React.useState(() => captureFeedbackContext())
-  const textareaRef = React.useRef<HTMLTextAreaElement>(null)
-
-  // A mouse or a keyboard came here to write: the message takes the focus. On
-  // a phone a focused field raises the keyboard over the kinds and the send
-  // button before the reporter has chosen anything; they tap it when ready.
-  // This runs before the dialog's own open focus, which then leaves it alone.
-  React.useEffect(() => {
-    if (!isCoarsePointer()) textareaRef.current?.focus()
-  }, [])
+  const [focusEditor] = React.useState(() => !isCoarsePointer())
+  const [imageNote, setImageNote] = React.useState<RichTextImageRefusal | null>(null)
+  const [imagesUploading, setImagesUploading] = React.useState(false)
 
   const setBusy = (next: boolean): void => {
     setSending(next)
@@ -130,14 +91,15 @@ export function FeedbackForm({
 
   const trimmedLength = message.trim().length
   const tooShort = trimmedLength < PRODUCT_FEEDBACK_MESSAGE_MIN
+  const tooLong = message.length > PRODUCT_FEEDBACK_MESSAGE_MAX
 
   async function send(): Promise<void> {
     if (sending) return
     if (tooShort) {
       setShowLengthHint(true)
-      textareaRef.current?.focus()
       return
     }
+    if (tooLong || imagesUploading) return
     setError(null)
     setBusy(true)
     const result = await submit({
@@ -163,6 +125,7 @@ export function FeedbackForm({
   }
 
   function handleKeyDown(event: React.KeyboardEvent): void {
+    if ((event.target as HTMLElement).isContentEditable) return
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
       event.preventDefault()
       void send()
@@ -211,30 +174,45 @@ export function FeedbackForm({
                 {t('dialog.counter', { count: message.length, max: PRODUCT_FEEDBACK_MESSAGE_MAX })}
               </span>
             </div>
-            <Textarea
+            <RichTextEditor
               id={messageId}
-              ref={textareaRef}
               value={message}
-              onChange={(event) => setMessage(event.target.value)}
-              onBlur={() => trimmedLength > 0 && setShowLengthHint(true)}
+              onChange={(next) => {
+                setMessage(next)
+                setImageNote(null)
+              }}
               placeholder={t(`kinds.${kind}.placeholder`)}
-              maxLength={PRODUCT_FEEDBACK_MESSAGE_MAX}
               disabled={sending}
-              aria-invalid={showLengthHint && tooShort}
-              aria-describedby={`${messageId}-hint`}
-              className="max-h-[40dvh] min-h-32"
-              data-testid="feedback-message"
+              autoFocus={focusEditor}
+              invalid={(showLengthHint && tooShort) || tooLong}
+              ariaLabel={t('dialog.messageLabel')}
+              ariaDescribedBy={`${messageId}-hint`}
+              className="max-h-[50dvh]"
+              testId="feedback-message"
+              uploadImage={uploadFeedbackImage}
+              acceptImages={PRODUCT_FEEDBACK_IMAGE_ACCEPT}
+              maxImages={PRODUCT_FEEDBACK_IMAGES_MAX}
+              maxImageBytes={PRODUCT_FEEDBACK_IMAGE_BYTES_MAX}
+              onImageRefused={setImageNote}
+              onUploadingChange={setImagesUploading}
+              onSubmitShortcut={() => void send()}
             />
+            {imageNote && (
+              <p role="status" className="text-warning text-xs" data-testid="feedback-image-note">
+                {t(`dialog.images.${imageNote}`, { max: PRODUCT_FEEDBACK_IMAGES_MAX })}
+              </p>
+            )}
             {showLengthHint && tooShort ? (
               <FieldError id={`${messageId}-hint`}>{t('dialog.tooShort', { min: PRODUCT_FEEDBACK_MESSAGE_MIN })}</FieldError>
             ) : (
-              // A keyboard shortcut is noise on a device with no such keys.
               <FieldDescription id={`${messageId}-hint`} className="pointer-coarse:hidden flex items-center gap-1.5">
                 <KbdGroup>
                   <Kbd>{mod}</Kbd>
                   <Kbd>↵</Kbd>
                 </KbdGroup>
                 {t('dialog.shortcut')}
+                <span aria-hidden>·</span>
+                {t('dialog.imagesHint')}
               </FieldDescription>
             )}
           </Field>
@@ -259,11 +237,13 @@ export function FeedbackForm({
             </div>
           </div>
 
-          {error && (
-            <p role="alert" className="text-destructive text-sm font-medium">
-              {error}
-            </p>
-          )}
+          <Arrival>
+            {error && (
+              <p role="alert" className="text-destructive text-sm font-medium">
+                {error}
+              </p>
+            )}
+          </Arrival>
         </div>
       </ScrollArea>
       {/* The actions stay at the pane's foot while the fields scroll, clear of
@@ -272,7 +252,12 @@ export function FeedbackForm({
         <Button type="button" variant="ghost" onClick={onCancel} disabled={sending}>
           {t('dialog.cancel')}
         </Button>
-        <Button type="submit" disabled={sending} data-testid="feedback-send">
+        <Button
+          type="submit"
+          disabled={sending || imagesUploading}
+          title={imagesUploading ? t('dialog.imagesUploading') : undefined}
+          data-testid="feedback-send"
+        >
           {sending && <Spinner className="size-4" />}
           {sending ? t('dialog.sending') : t('dialog.send')}
         </Button>
@@ -281,10 +266,6 @@ export function FeedbackForm({
   )
 }
 
-/**
- * What is sent along without being typed, shown before it is sent. Collapsed:
- * it is disclosure, not a question, and most reporters never need to open it.
- */
 function CapturedContext({ pagePath, context }: ReturnType<typeof captureFeedbackContext>): JSX.Element {
   const t = useTranslations(feedbackCopy)
   const rows: Array<[string, string | undefined | null]> = [
@@ -294,7 +275,7 @@ function CapturedContext({ pagePath, context }: ReturnType<typeof captureFeedbac
   ]
   return (
     <Collapsible className="bg-muted/40 rounded-lg border">
-      <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium">
+      <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group flex w-full items-center justify-between gap-2 rounded-[7px] px-3 py-2 text-xs font-medium">
         {t('dialog.context.summary')}
         <ChevronDown
           aria-hidden

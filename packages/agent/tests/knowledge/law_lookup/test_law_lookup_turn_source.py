@@ -1,11 +1,9 @@
-"""A lookup reads the source the turn carries; without one it reads its fallback and says what it could not read."""
-
 from __future__ import annotations
 
 import logging
 
 import pytest
-from agent_testing.law_lookup_parity import CASES
+from agent_testing.law_lookup_parity import Case
 from agent_testing.law_lookup_parity import Upstream
 from agent_testing.law_lookup_parity import released_record
 from agent_testing.law_lookup_parity import run_law_lookup
@@ -16,7 +14,7 @@ from agent.common.knowledge_context import set_turn_knowledge_context
 from agent.knowledge.law_lookup import turn_source as turn_source_module
 from agent.knowledge.law_lookup.turn_source import turn_source
 
-_MISS = next(case for case in CASES if case.id == "live-unplanned")
+_MISS = Case("live-unplanned", {"instrument": "Hundehaltegesetz", "provisions": ["§ 5"], "jurisdiction": "Wien"})
 
 
 def _renamed(name: str) -> dict:
@@ -76,7 +74,6 @@ def test_the_site_country_s_source_is_read_before_another_country_s():
             KnowledgeContext(gate="core", sources=(source("xa-gazette", "XA"), source("xb-portal", "XB")))
         )
         assert turn_source() is None
-        # A site's law is its own country's: the one record carried, of another country, does not answer for it.
         set_turn_knowledge_context(
             KnowledgeContext(gate="core", site_country="XC", sources=(source("xa-gazette", "XA"),))
         )
@@ -87,7 +84,6 @@ def test_the_site_country_s_source_is_read_before_another_country_s():
 
 @pytest.mark.asyncio
 async def test_the_fallback_is_no_way_past_the_gate():
-    """A turn whose own sources are not chosen falls back only where its gate reads the fallback's country."""
     other = TurnSource(key="xa-gazette", revision_id="r-xa", country="XA", config={"lookup": {}})
     more = TurnSource(key="xb-portal", revision_id="r-xb", country="XB", config={"lookup": {}})
     set_turn_knowledge_context(
@@ -127,7 +123,6 @@ def test_the_chat_binding_is_gated_by_whether_the_turn_reads_law_and_deep_resear
     ids=["licensed", "unknown-field", "hosts-off-the-access"],
 )
 async def test_a_record_this_build_cannot_read_falls_back_and_answers(break_it, caplog):
-    """One bad released record must not take its country's lookup down: the fallback answers, and it is logged."""
     record = released_record()
     break_it(record)
     with caplog.at_level(logging.ERROR):
@@ -135,14 +130,3 @@ async def test_a_record_this_build_cannot_read_falls_back_and_answers(break_it, 
 
     assert output.output.startswith("No RIS passage answered")
     assert any("[law_source_record_unreadable=true]" in r.message for r in caplog.records)
-
-
-def test_the_span_names_the_record_that_answered_and_how_it_was_reached():
-    from agent.knowledge.law_lookup.address import Address
-    from agent.knowledge.law_lookup.telemetry import _span_context
-    from agent.knowledge.law_lookup.trace import LookupTrace
-
-    trace = LookupTrace(source="at-ris-ogd", source_revision="r1", source_origin="turn")
-    context = _span_context("q", Address(), trace, [], "ris_lookup")
-
-    assert (context["source"], context["source_revision"], context["source_origin"]) == ("at-ris-ogd", "r1", "turn")

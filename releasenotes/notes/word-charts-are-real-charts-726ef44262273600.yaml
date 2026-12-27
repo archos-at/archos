@@ -1,0 +1,9 @@
+---
+# area: documents
+# date: 2026-12-15
+fixes:
+  - >
+    A chart ARCHOS puts in a Word file is now always a real chart, with its
+    axis, the office's series colours and faces, even when it compares only
+    two values; before, a short comparison could come out as plain dark bars
+    without an axis.

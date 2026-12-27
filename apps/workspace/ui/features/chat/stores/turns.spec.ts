@@ -1,9 +1,5 @@
-/**
- * The store holds a turn (docs/design/chat-wire-v2.md §e.3): the recorded v2
- * turns (`contracts/wire/v2/`) folded through `applyTurnEvents`, and what the
- * thread shows and persists for each.
- */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { WireEvent } from '@/adapters/api/wire-v2'
 import { wireEvents } from '@/test-utils/wire-v2-fixtures'
 
@@ -19,6 +15,7 @@ const client = vi.hoisted(() => ({
   list: vi.fn().mockResolvedValue([]),
   get: vi.fn().mockResolvedValue(undefined),
   create: vi.fn().mockResolvedValue(undefined),
+  delete: vi.fn().mockResolvedValue(undefined),
   listMessages: vi.fn().mockResolvedValue([]),
   createMessage: vi.fn().mockResolvedValue(undefined),
   updateMessageProvenance: vi.fn().mockResolvedValue(undefined),
@@ -27,9 +24,15 @@ const client = vi.hoisted(() => ({
   generateTitle: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient: client }))
+vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 
+import { capturePosthog } from '@/lib/analytics/posthog'
 import { useChatStore } from '../store'
+import { startSavingChats } from '../save-chats'
+import { resetUnsaved } from '../lib/unsaved-chats'
+import { chatActivityOf } from '../chat-activity'
 import { registerStopStreamingHandler } from './messages-store'
+import { endFailedTurn } from '../lib/turn-endings'
 import { registerShownText } from './answer-reveal-store'
 import type { ChatMessage, Conversation } from '../types'
 
@@ -42,7 +45,6 @@ const RESULT = finished.type === 'RUN_FINISHED' ? finished.result : undefined!
 const upTo = (events: WireEvent[], seq: number) => events.filter((event) => event.seq <= seq)
 const from = (events: WireEvent[], seq: number) => events.filter((event) => event.seq >= seq)
 
-/** Open `events`' conversation with the question its turn answers, and start folding the turn. */
 const ask = (events: WireEvent[]): { turnId: string; conversationId: string } => {
   const { turn_id: turnId, conversation_id: conversationId } = events[0]!
   const question: ChatMessage = {
@@ -69,6 +71,15 @@ const messages = () => useChatStore.getState().currentConversation!.messages
 const answerOf = (id: string) => messages().find((message) => message.id === id)
 const questionOf = (id: string) => messages().find((message) => message.id === id)!
 
+let stopSaving: () => void
+beforeEach(() => {
+  stopSaving = startSavingChats()
+})
+afterEach(() => {
+  stopSaving()
+  resetUnsaved()
+})
+
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
@@ -77,6 +88,8 @@ beforeEach(() => {
     conversations: [],
     currentConversation: null,
     turns: {},
+    unseenAnswers: {},
+    chatOnScreen: null,
     isStreaming: false,
     isLoading: false,
     pendingInteraction: null,
@@ -95,7 +108,6 @@ describe('a turn folded into its thread', () => {
     useChatStore.getState().applyTurnEvents(upTo(answered, 1))
 
     expect(useChatStore.getState()).toMatchObject({ isStreaming: true, isLoading: false })
-    // Nothing to draw yet: no empty bubble in place of the typing cue.
     expect(messages()).toHaveLength(1)
   })
 
@@ -160,19 +172,18 @@ describe('a turn folded into its thread', () => {
     expect(answerOf(RESULT.message_id)!.answerDurationMs).toBeGreaterThanOrEqual(4_000)
   })
 
-  it('records the Aufwand the question was sent with on its answer, and mirrors it', async () => {
+  it('tells PostHog the answer completed once, with the time from send to its terminal event', () => {
     ask(answered)
-    useChatStore.getState().beginTurn(CONVERSATION, TURN, 'low')
+    useChatStore.setState({ currentTurnStartedAt: Date.now() - 4_000 })
+    useChatStore.getState().applyTurnEvents(answered)
     useChatStore.getState().applyTurnEvents(answered)
 
-    expect(answerOf(RESULT.message_id)!.reasoningEffort).toBe('low')
-    await vi.waitFor(() =>
-      expect(client.updateMessageProvenance).toHaveBeenCalledWith(
-        CONVERSATION,
-        RESULT.message_id,
-        expect.objectContaining({ reasoningEffort: 'low' })
-      )
-    )
+    const completed = vi.mocked(capturePosthog).mock.calls.filter(([event]) => event === 'answer_completed')
+    expect(completed).toHaveLength(1)
+    const properties = completed[0]![1] as { message_id: string; duration_ms: number; outcome: string }
+    expect(properties).toMatchObject({ message_id: RESULT.message_id, outcome: 'ok' })
+    expect(properties.duration_ms).toBeGreaterThanOrEqual(4_000)
+    expect(properties.duration_ms).toBeLessThan(60_000)
   })
 
   it('records no Aufwand for a turn this page did not open with one', () => {
@@ -187,7 +198,6 @@ describe('a turn folded into its thread', () => {
     useChatStore.getState().applyTurnEvents(answered)
 
     expect(answerOf(RESULT.message_id)!.stages?.followUps).toBeUndefined()
-    // Mirrored all the same: the refusal guards the reader's scroll, not the record.
     await vi.waitFor(() => expect(client.updateMessageStages).toHaveBeenCalled())
   })
 
@@ -221,8 +231,6 @@ describe('Stop', () => {
     useChatStore.getState().stopStreaming()
 
     expect(cancel).toHaveBeenCalledWith(turnId, { seq: 4, chars: Array.from(partial).length })
-    // Cut by the server's rule (`stopped-answer.ts`), which trims: the row
-    // either side writes is the same text.
     expect(answerOf(id)).toMatchObject({ content: partial.trim(), stopped: true })
     expect(answerOf(id)!.isStreaming).toBeUndefined()
     expect(useChatStore.getState().isStreaming).toBe(false)
@@ -243,8 +251,6 @@ describe('Stop', () => {
 
 const CONVERSATION_OF = (events: WireEvent[]) => events[0]!.conversation_id
 
-// L23: what the reader saw at the press is what is kept, in the thread and in
-// the stored message, whatever the stream still had in flight.
 describe('Stop, what was on screen', () => {
   const cancelled = wireEvents('turn-cancelled.jsonl')
   const delta = cancelled.find((event) => event.type === 'TEXT_MESSAGE_CONTENT')!
@@ -262,9 +268,7 @@ describe('Stop, what was on screen', () => {
 
     useChatStore.getState().stopStreaming()
     unregister()
-    // The server's rule trims the cut, so the stored row is the same text.
     expect(answerOf(id)!.content).toBe(shown.trim())
-    // The server is told the same cut, so the row it stores is this text too.
     expect(cancel).toHaveBeenCalledWith(turnId, { seq: 4, chars: shown.length })
 
     const late = { ...delta, seq: 5, delta: ' und noch mehr' } as WireEvent
@@ -291,8 +295,6 @@ describe('Stop, what was on screen', () => {
     expect(client.cutStoppedAnswer).not.toHaveBeenCalled()
   })
 
-  // The Stop crossed the server's finished answer: its terminal is
-  // `answered`, and the server stored the whole of it.
   describe('when the Stop crossed the finished answer', () => {
     const settled = RESULT.text.slice(0, RESULT.text.indexOf('[[card:1]]'))
     const stopBeforeTheTerminal = (): { turnId: string; conversationId: string; id: string } => {
@@ -318,7 +320,6 @@ describe('Stop, what was on screen', () => {
       await vi.waitFor(() =>
         expect(client.cutStoppedAnswer).toHaveBeenCalledWith(conversationId, id, { turnId, shown: settled })
       )
-      // After this browser's own insert, so the row exists whichever write lands first.
       expect(client.createMessage.mock.invocationCallOrder[0]).toBeLessThan(
         client.cutStoppedAnswer.mock.invocationCallOrder[0]!
       )
@@ -326,7 +327,6 @@ describe('Stop, what was on screen', () => {
         conversationId,
         expect.objectContaining({ id, content: settled.trim(), metadata: expect.objectContaining({ provenance: { stopped: true } }) })
       )      // And before the provenance mirror, whose stopped mark would otherwise
-      // reach the server's whole row first.
       await vi.waitFor(() =>
         expect(client.updateMessageProvenance).toHaveBeenCalledWith(conversationId, id, expect.objectContaining({ stopped: true }))
       )
@@ -359,7 +359,6 @@ describe('Stop, what was on screen', () => {
   })
 })
 
-// L17-L20: a RUN_ERROR under a written answer keeps the words, marked failed.
 describe('a turn that fails mid-answer', () => {
   const failure = wireEvents('turn-error.jsonl').find((event) => event.type === 'RUN_ERROR')!
   const failAt = (seq: number) =>
@@ -390,7 +389,6 @@ describe('a turn that fails mid-answer', () => {
   })
 
   it('shows a turn ended from outside the fold as failed before it forgets it, as RUN_ERROR does', () => {
-    // A question the server never acknowledged: no frame, no answer row.
     ask(answered)
     const phases: (string | undefined)[] = []
     const unsubscribe = useChatStore.subscribe((state) => phases.push(state.turns[TURN]?.phase))
@@ -408,51 +406,168 @@ describe('a turn that fails mid-answer', () => {
     useChatStore.getState().failTurn(TURN)
     const send = vi.fn()
     useChatStore.setState({ chatSendFn: send })
+    const asked = messages().findLast((message) => message.messageType === 'user')!.id
 
     useChatStore.getState().retryLastUserMessage()
 
     expect(answerOf(RESULT.message_id)).toBeUndefined()
-    expect(send).toHaveBeenCalledWith('Wie lang darf der Fluchtweg sein?')
+    expect(send).toHaveBeenCalledWith('Wie lang darf der Fluchtweg sein?', { replacesMessageId: asked })
+  })
+
+  it('sends the retried question with the part of the answer it was asked about', () => {
+    ask(answered)
+    const answerExcerpt = { messageId: 'earlier-answer', text: 'Der Fluchtweg darf höchstens 40 m lang sein.' }
+    const conversation = useChatStore.getState().currentConversation!
+    useChatStore.setState({
+      currentConversation: {
+        ...conversation,
+        messages: conversation.messages.map((message) =>
+          message.role === 'user' ? { ...message, answerExcerpt } : message
+        ),
+      },
+    })
+    const send = vi.fn()
+    useChatStore.setState({ chatSendFn: send })
+
+    useChatStore.getState().retryLastUserMessage()
+
+    expect(send).toHaveBeenCalledWith('Wie lang darf der Fluchtweg sein?', {
+      answerExcerpt,
+      replacesMessageId: conversation.messages.findLast((message) => message.role === 'user')!.id,
+    })
   })
 })
 
-describe('a question for the asker, then a run', () => {
-  const hitl = wireEvents('turn-hitl-handoff.jsonl')
+describe('a turn that ends on a question for the asker', () => {
+  const hitl = wireEvents('turn-hitl.jsonl')
 
-  it('opens a prompt card and the pending question, and closes the question when it is resolved', async () => {
-    const { turnId } = ask(hitl)
-    useChatStore.getState().applyTurnEvents(upTo(hitl, 4))
-
-    const prompt = messages().find((message) => message.messageType === 'prompt')!
-    expect(prompt).toMatchObject({ promptId: 'ask_01J9Z6', promptParentId: turnId, promptInputType: 'choice' })
-    expect(prompt.promptOptions?.[0]).toEqual({ id: '1', label: expect.any(String) })
-    expect(useChatStore.getState().pendingInteraction).toEqual({
-      turnId,
-      interactionId: 'ask_01J9Z6',
-      input: 'choice',
-    })
-    // The composer answers the question; the turn is not "streaming" meanwhile.
-    expect(useChatStore.getState().isStreaming).toBe(false)
-    await vi.waitFor(() =>
-      expect(client.createMessage).toHaveBeenCalledWith(CONVERSATION_OF(hitl), expect.objectContaining({ id: prompt.id }))
-    )
-
-    useChatStore.getState().applyTurnEvents(from(upTo(hitl, 6), 5))
-    expect(useChatStore.getState().pendingInteraction).toBeNull()
-    expect(useChatStore.getState().isStreaming).toBe(true)
-  })
-
-  // The run's block takes the answer's place at the terminal, under the id the
-  // server wrote the run's message with, so the turn is never drawn without a
-  // response while that message is fetched (`turn-projection.ts`).
-  it('draws the run’s block, not an answer, for a turn that handed off to a run', () => {
+  it('draws it as a prompt in the answer’s place and ends the stream', () => {
     ask(hitl)
     useChatStore.getState().applyTurnEvents(hitl)
-    const responses = messages().filter((message) => message.messageType === 'agent_response')
-    expect(responses).toHaveLength(1)
-    expect(responses[0]!.runLedger).toBeDefined()
-    expect(responses[0]!.content).toBe('')
+
+    const prompt = messages().find((message) => message.messageType === 'prompt')!
+    expect(prompt).toMatchObject({ promptId: 'ask_01J9Z6', promptInputType: 'choice' })
+    expect(prompt.promptOptions?.[0]).toEqual({ id: '1', label: expect.any(String) })
+    expect(messages().some((message) => message.messageType === 'agent_response')).toBe(false)
     expect(useChatStore.getState().isStreaming).toBe(false)
+  })
+})
+
+describe('a turn in a chat the reader left', () => {
+  const hitl = wireEvents('turn-hitl.jsonl')
+  const OTHER = 'conv-other'
+
+  const leave = () => {
+    const other: Conversation = {
+      id: OTHER,
+      userId: 'user-1',
+      title: 'Stellplätze',
+      messages: [],
+      createdAt: new Date('2026-09-25T09:05:00.000Z'),
+      updatedAt: new Date('2026-09-25T09:05:00.000Z'),
+    }
+    useChatStore.setState((state) => ({ conversations: [...state.conversations, other] }))
+    useChatStore.getState().selectConversation(OTHER)
+    useChatStore.getState().showChat(OTHER)
+  }
+  const left = (conversationId: string) =>
+    useChatStore.getState().conversations.find((conversation) => conversation.id === conversationId)!
+  const activity = (conversationId: string) => {
+    return chatActivityOf(left(conversationId), useChatStore.getState())
+  }
+
+  it('keeps folding into its own thread, settles there whole, and is stored under its own conversation', async () => {
+    ask(answered)
+    useChatStore.getState().applyTurnEvents(upTo(answered, 9))
+    leave()
+    expect(useChatStore.getState().isStreaming).toBe(false)
+    expect(activity(CONVERSATION)).toBe('working')
+
+    useChatStore.getState().applyTurnEvents(from(answered, 10))
+
+    const answer = left(CONVERSATION).messages.find((message) => message.id === RESULT.message_id)!
+    expect(answer).toMatchObject({ messageType: 'agent_response', content: RESULT.text })
+    expect(answer.isStreaming).toBeFalsy()
+    expect(messages()).toEqual([])
+    expect(useChatStore.getState().isStreaming).toBe(false)
+    await vi.waitFor(() =>
+      expect(client.createMessage).toHaveBeenCalledWith(CONVERSATION, expect.objectContaining({ id: RESULT.message_id }))
+    )
+    for (const call of [...client.createMessage.mock.calls, ...client.updateMessageProvenance.mock.calls]) {
+      expect(call[0]).toBe(CONVERSATION)
+    }
+  })
+
+  it('is marked as answered until the reader sees that chat, and never for the chat on the screen', () => {
+    ask(answered)
+    leave()
+    useChatStore.getState().applyTurnEvents(answered)
+    expect(activity(CONVERSATION)).toBe('answered')
+    expect(activity(OTHER)).toBeNull()
+
+    useChatStore.getState().selectConversation(CONVERSATION)
+    useChatStore.getState().showChat(CONVERSATION)
+    expect(activity(CONVERSATION)).toBeNull()
+
+    useChatStore.setState({ turns: {} })
+    ask(answered)
+    useChatStore.getState().applyTurnEvents(answered)
+    expect(activity(CONVERSATION)).toBeNull()
+  })
+
+  it('is marked in the open chat too when nobody is looking: the person is on another page or in another tab', () => {
+    ask(answered)
+    useChatStore.getState().showChat(null)
+    useChatStore.getState().applyTurnEvents(answered)
+    expect(activity(CONVERSATION)).toBe('answered')
+  })
+
+  it('files a question for the asker in its own thread, not the one now open, and reads as waiting', () => {
+    const { conversationId } = ask(hitl)
+    leave()
+    useChatStore.getState().applyTurnEvents(hitl)
+
+    const prompt = left(conversationId).messages.find((message) => message.messageType === 'prompt')!
+    expect(prompt).toMatchObject({ promptId: 'ask_01J9Z6' })
+    expect(messages()).toEqual([])
+    expect(activity(conversationId)).toBe('waiting')
+  })
+
+  it('is marked as failed, not as answered, when it fails, and its error card lands in its own thread', async () => {
+    ask(answered)
+    useChatStore.getState().applyTurnEvents(upTo(answered, 9))
+    leave()
+
+    endFailedTurn(useChatStore.getState().turns[TURN]!, { code: 'agent.no_response' })
+
+    expect(activity(CONVERSATION)).toBe('failed')
+    await vi.waitFor(() =>
+      expect(left(CONVERSATION).messages.at(-1)).toMatchObject({ errorData: { errorCode: 'agent.no_response' } })
+    )
+    expect(messages()).toEqual([])
+  })
+
+  it('is marked as answered after all when the server holds the answer of a turn that failed here', async () => {
+    const stored = {
+      id: 'stored-answer',
+      conversationId: CONVERSATION,
+      role: 'assistant',
+      content: 'Höchstens 40 m.',
+      metadata: { messageType: 'agent_response' },
+      createdAt: '2026-09-25T09:01:00.000Z',
+    }
+    client.listMessages.mockImplementation(async (conversationId: string) => (conversationId === CONVERSATION ? [stored] : []))
+    onTestFinished(() => void client.listMessages.mockReset().mockResolvedValue([]))
+    ask(answered)
+    useChatStore.getState().applyTurnEvents(upTo(answered, 9))
+    leave()
+
+    endFailedTurn(useChatStore.getState().turns[TURN]!, { code: 'agent.no_response' })
+    expect(activity(CONVERSATION)).toBe('failed')
+
+    await vi.waitFor(() => expect(activity(CONVERSATION)).toBe('answered'))
+    expect(left(CONVERSATION).messages.at(-1)).toMatchObject({ id: 'stored-answer' })
+    expect(left(CONVERSATION).messages.some((message) => message.messageType === 'error')).toBe(false)
   })
 })
 

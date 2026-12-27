@@ -1,17 +1,3 @@
-"""Only ``knowledge_layer/vector_store/`` talks to Qdrant, and nothing talks to Chroma (ADR-0115, ADR-0116).
-
-The scope filter is the boundary between offices' documents. It holds by
-construction only while every read goes through ``knowledge_layer.vector_store``,
-whose filters cannot be built without a scope; a second client elsewhere
-would be a read path that never asked for one. Tests may import the client to
-drive and inspect the server.
-
-Chroma is gone: Qdrant is the one vector store. The only code that may still
-read a Chroma store is the one-off migration that exports it
-(:data:`CHROMA_ALLOWED`), which carries its own dependencies; a ``chromadb``
-import anywhere else would be a second store creeping back in.
-"""
-
 from __future__ import annotations
 
 import functools
@@ -20,35 +6,24 @@ import pathlib
 import re
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
-ALLOWED = REPO / "packages" / "knowledge-layer" / "src" / "vector_store"
-SEARCHED = ("src", "packages", "apps/agent-host/src", "scripts")
+ALLOWED = REPO / "packages" / "knowledge-layer" / "src" / "knowledge_layer" / "vector_store"
+SEARCHED = ("packages", "apps/agent-host/src", "scripts", "evals")
+MEASURES_THE_STORE = "evals/oib-retrieval"
 IMPORT = re.compile(r"^\s*(from\s+qdrant_client\b|import\s+qdrant_client\b)", re.MULTILINE)
 
-#: The migration tool that exports an old Chroma store (``docs/deployment/qdrant-runbook.md``).
-CHROMA_ALLOWED = ("deploy/migration",)
-#: Trees that are not this repo's code.
 NOT_OURS = frozenset({".venv", "node_modules", ".git", ".claude", ".agents"})
-#: An import, or a test's ``pytest.importorskip("chromadb")``: the second one
-#: skipped quietly once ``chromadb`` left the environment, and took its
-#: assertions with it (``test_browse.py``'s exact-mode store tests did).
 CHROMA_IMPORT = re.compile(
     r"^\s*(from\s+(chromadb|llama_index\.vector_stores\.chroma)\b"
     r"|import\s+(chromadb|llama_index\.vector_stores\.chroma)\b)"
     r"|importorskip\(\s*[\"'](chromadb|llama_index\.vector_stores\.chroma)\b",
     re.MULTILINE,
 )
-#: Chroma's client reached without importing it: looked up by name on the
-#: retriever (``getattr(retriever, "_get_chroma_client", None)``) or called by
-#: its collection API. A develop merge brought the first one in after Chroma
-#: was gone; the Fassung compare then read nothing and said the file was not
-#: in the index, with every test green against a faked client.
 CHROMA_CLIENT_USE = re.compile(
     r"_get_chroma_client|\bchroma_client\b|\.get_collection\(\s*name=|include=\[\s*[\"']documents[\"']"
 )
 
 
 def _python_files(repo: pathlib.Path) -> list[pathlib.Path]:
-    """Every ``.py`` under ``repo`` outside :data:`NOT_OURS`, without descending into those trees."""
     found: list[pathlib.Path] = []
     for directory, subdirs, names in os.walk(repo):
         subdirs[:] = [name for name in subdirs if name not in NOT_OURS]
@@ -65,12 +40,13 @@ def _offenders(repo: pathlib.Path = REPO) -> list[str]:
     offenders: list[str] = []
     files = _real_python_files() if repo == REPO else _python_files(repo)
     roots = tuple(repo / root for root in SEARCHED)
-    allowed = repo / "packages" / "knowledge-layer" / "src" / "vector_store"
+    allowed = repo / "packages" / "knowledge-layer" / "src" / "knowledge_layer" / "vector_store"
     for path in files:
         relative = path.relative_to(repo)
-        # Tests and their support packages (`testing/`) may reach the client.
         test_code = {"tests", "testing"} & set(relative.parts)
         if not any(root in path.parents for root in roots) or allowed in path.parents or test_code:
+            continue
+        if relative.is_relative_to(MEASURES_THE_STORE):
             continue
         if IMPORT.search(path.read_text(encoding="utf-8", errors="ignore")):
             offenders.append(str(relative))
@@ -81,13 +57,10 @@ def _chroma_users(pattern: re.Pattern[str], repo: pathlib.Path = REPO) -> list[s
     offenders: list[str] = []
     files = _real_python_files() if repo == REPO else _python_files(repo)
     for path in files:
-        relative = path.relative_to(repo)
-        if str(relative).startswith(CHROMA_ALLOWED):
-            continue
         if path == pathlib.Path(__file__).resolve():  # this file plants the strings it looks for
             continue
         if pattern.search(path.read_text(encoding="utf-8", errors="ignore")):
-            offenders.append(str(relative))
+            offenders.append(str(path.relative_to(repo)))
     return offenders
 
 
@@ -100,7 +73,6 @@ def test_only_the_qdrant_package_imports_qdrant_client():
 
 
 def _plant(root: pathlib.Path, relative: str, text: str) -> pathlib.Path:
-    """Write a file under a scratch repo, never the real one: parallel workers scan that tree."""
     path = root / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
@@ -108,12 +80,11 @@ def _plant(root: pathlib.Path, relative: str, text: str) -> pathlib.Path:
 
 
 def test_the_boundary_check_would_see_an_offender(tmp_path):
-    """The check is not vacuous: a planted import outside the package is found."""
     _plant(tmp_path, "scripts/_planted_qdrant_import_check.py", "from qdrant_client import QdrantClient\n")
     assert "scripts/_planted_qdrant_import_check.py" in _offenders(tmp_path)
 
 
-def test_nothing_but_the_migration_imports_chromadb():
+def test_nothing_imports_chromadb():
     assert _chroma_importers() == []
 
 
@@ -132,7 +103,6 @@ def test_the_chroma_check_sees_an_offender_in_code_and_tests_alike(tmp_path):
 
 
 def test_nothing_reaches_for_a_chroma_client_by_name():
-    """No code, test fakes included, asks for Chroma's client or calls its collection API."""
     assert _chroma_users(CHROMA_CLIENT_USE) == []
 
 
@@ -143,3 +113,36 @@ def test_the_client_check_would_see_a_lookup_by_name(tmp_path):
         'client_of = getattr(retriever, "_get_chroma_client", None)\n',
     )
     assert "scripts/_planted_chroma_client_check.py" in _chroma_users(CHROMA_CLIENT_USE, tmp_path)
+
+
+STORE_ONLY = {
+    re.compile(r"\.(?:query_points|query_points_groups|query_batch_points|search_groups)\("): (
+        "ask through QdrantStore.query, which refuses the shapes Qdrant answers with a wrong ranking; "
+        "group a flat fused ranking in order (search.grouped_search), a group query fuses again per round"
+    ),
+    re.compile(r"\bQdrantClient\("): (
+        "build it with make_client: without cloud_inference the client embeds a BM25 document locally"
+    ),
+}
+
+
+def _past_the_store(repo: pathlib.Path = REPO) -> list[str]:
+    package = repo / "packages" / "knowledge-layer" / "src" / "knowledge_layer" / "vector_store"
+    return [
+        f"{path.relative_to(repo)}: {fix}"
+        for path in sorted(package.rglob("*.py"))
+        if path != package / "store.py"
+        for pattern, fix in STORE_ONLY.items()
+        if pattern.search(path.read_text(encoding="utf-8"))
+    ]
+
+
+def test_every_ranked_query_and_every_client_goes_through_the_store():
+    assert _past_the_store() == []
+
+
+def test_the_store_check_sees_a_group_query_and_a_client_of_its_own(tmp_path):
+    package = "packages/knowledge-layer/src/knowledge_layer/vector_store"
+    _plant(tmp_path, f"{package}/groups.py", "client.query_points_groups(alias, group_by='scope')\n")
+    _plant(tmp_path, f"{package}/own.py", "client = QdrantClient(url)\n")
+    assert [line.split(": ")[0].rsplit("/", 1)[-1] for line in _past_the_store(tmp_path)] == ["groups.py", "own.py"]

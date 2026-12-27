@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { PlatformAccessProvider } from '@/features/platform/platform-access'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
@@ -10,16 +11,10 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }))
-// The person who proposed the records, as on dev where one operator does it all.
 vi.mock('@/adapters/auth/use-auth', () => ({ useAuth: () => ({ user: { id: 'author' } }) }))
 
-/**
- * The owner's path on dev, end to end in the law map and nowhere else: confirm every unit (ticking the source
- * check where a page was pasted), approve alone with a reason, publish to preview, publish to stable. The server
- * here is a stand-in that keeps state the way the routes do on a deployment that runs one operator alone.
- */
-
 const ID = '0b8f6d2e-6a51-4d6c-9a0e-4b2f9f1c2d3e'
+const ALL_CONFIRMED = /^Everything in this request is confirmed\./
 const BASE = `/api/platform/knowledge/change-requests/${ID}`
 
 const revision = (type: string, recordId: string, body: Record<string, unknown>, captureId?: string) => ({
@@ -59,6 +54,7 @@ function server() {
     approval: state.approval,
     secondReview: null,
     secondReviewRoles: [],
+    awaiting: state.status === 'submitted' ? ['domain_expert'] : [],
     approvals: state.approvals,
     releases: state.releases,
     texts: [],
@@ -100,7 +96,7 @@ function server() {
   }
 }
 
-const PERMISSIONS = [PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeWrite, PLATFORM_PERMISSIONS.knowledgeApproveAlone]
+const PERMISSIONS = [PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeWrite, PLATFORM_PERMISSIONS.knowledgeApproveAsDomainExpert, PLATFORM_PERMISSIONS.knowledgeApproveAlone]
 
 let stub: ReturnType<typeof server>
 
@@ -118,9 +114,8 @@ describe('the owner’s path through the law map', () => {
       </PlatformAccessProvider>,
     )
 
-    // Confirm what waits, one unit after another, ticking the source check where a page was pasted.
     for (let round = 0; round < 10; round += 1) {
-      const next = await screen.findByTestId('next-to-confirm').catch(() => null)
+      const next = await waitFor(() => (screen.queryByText(ALL_CONFIRMED) ? null : screen.getByTestId('next-to-confirm')))
       if (!next) break
       await user.click(next)
       const yes = (await screen.findAllByTestId(/^confirm-/))[0]!
@@ -132,14 +127,12 @@ describe('the owner’s path through the law map', () => {
     expect(stub.state.revisions.flatMap((rev) => rev.claims).every((claim) => claim.decision === 'accepted')).toBe(true)
     expect(stub.state.sourceChecked).toBe(true)
 
-    // Approve alone, with the reason the audit keeps.
     await user.click(await screen.findByRole('button', { name: 'Approve without a second review' }))
     const alone = await screen.findByRole('dialog', { name: 'Approve without a second review?' })
     await user.type(within(alone).getByTestId('approve-alone-reason'), 'One operator on dev; nobody else can approve it.')
     await user.click(within(alone).getByRole('button', { name: 'Approve without a second review' }))
     await waitFor(() => expect(stub.state.status).toBe('approved'))
 
-    // Preview, then stable.
     await user.click(await screen.findByRole('button', { name: 'Publish to preview' }))
     await user.click(within(await screen.findByRole('dialog', { name: 'Publish to the preview?' })).getByRole('button', { name: 'Publish to preview' }))
     await waitFor(() => expect(stub.state.releases).toEqual([{ channel: 'preview', action: 'publish' }]))
@@ -150,5 +143,53 @@ describe('the owner’s path through the law map', () => {
     expect(stub.calls.map((call) => call.path).filter((path) => path !== '/review')).toEqual(['/decision', '/publish', '/publish'])
     expect(stub.calls.find((call) => call.path === '/decision')?.body).toMatchObject({ decision: 'approve', role: 'domain_expert', override: { reason: 'One operator on dev; nobody else can approve it.' } })
     expect(await screen.findByRole('button', { name: 'Roll back' })).toBeInTheDocument()
+  })
+
+  test('says so when the connection is lost while confirming, and lets the reviewer try again', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') throw new TypeError('Failed to fetch')
+      return stub.fetch(url, init)
+    }))
+    const user = userEvent.setup()
+    render(
+      <PlatformAccessProvider permissions={PERMISSIONS}>
+        <LawMapPage countryId="XA" today="2026-11-11" />
+      </PlatformAccessProvider>,
+    )
+    await user.click(await screen.findByTestId('next-to-confirm'))
+    const yes = (await screen.findAllByTestId(/^confirm-/))[0]!
+    const tick = screen.queryByRole('checkbox')
+    if (tick) await user.click(tick)
+    await user.click(yes)
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('No answer from the server. Check here what is saved before you try again.'))
+    expect(yes).toBeEnabled()
+  })
+
+  test('marks the row of regions outside the request while a statute in it waits', async () => {
+    stub.state.revisions.push(revision('work', 'work:building-act-s', { kind: 'statute', title: 'Building Act Suedland', territoryIds: ['XA-2'] }))
+    render(
+      <PlatformAccessProvider permissions={PERMISSIONS}>
+        <LawMapPage countryId="XA" today="2026-11-11" />
+      </PlatformAccessProvider>,
+    )
+    expect(await screen.findByTestId('unplaced')).toHaveTextContent('waits for review')
+  })
+
+  test('says in words why an edition was refused', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) =>
+      url === '/api/platform/knowledge/countries/XA/documents' ? Response.json({ code: 'EDITION_EXISTS', detail: 'server words' }, { status: 409 }) : stub.fetch(url, init),
+    ))
+    const user = userEvent.setup()
+    render(
+      <PlatformAccessProvider permissions={PERMISSIONS}>
+        <LawMapPage countryId="XA" today="2026-11-11" />
+      </PlatformAccessProvider>,
+    )
+    await user.click(await screen.findByTestId('works'))
+    await user.click(await screen.findByTestId('add-edition-work:mc-2'))
+    await user.type(screen.getByLabelText('Edition, as printed'), '2023')
+    await user.type(screen.getByLabelText('The PDF at its publisher (address)'), 'https://gazette.xa.example/mc-2.pdf')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    expect(await screen.findByText(/This work already has that edition/)).toBeInTheDocument()
   })
 })

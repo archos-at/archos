@@ -1,4 +1,4 @@
-// @disk-inputs: tests/fixtures/address-register/bev/*.csv
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json, tests/fixtures/address-register/bev/*.csv
 /**
  * @vitest-environment node
  *
@@ -6,8 +6,7 @@
  * importer writes the BEV fixture as a release, and the resolver reads it as
  * the restricted runtime role, under row-level security, as the route does.
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/site-resolution/site-resolution.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/site-resolution/site-resolution.integration.spec.ts
  *
  * What S12 is measured by, each with its control:
  * - before any import, a typed address resolves `unverified: no_register`, and
@@ -26,11 +25,10 @@ import { join } from 'node:path'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { insertOfficeRuleset } from '@/lib/base-knowledge/store/testing/office-ruleset'
 import { AT_FACT_DEFINITIONS_VALUES, BEV_ADDRESS_REGISTER } from '@/lib/project-intake/at-setup.fixtures'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: async () => true }))
-// Project access is WorkOS FGA; the tenant boundary under it is what this spec reads through.
 vi.mock('@/lib/authz/projects', async (original) => ({
   ...(await original<typeof import('@/lib/authz/projects')>()),
   requireProjectAccess: async () => undefined,
@@ -46,6 +44,7 @@ const FIXTURE = join(process.cwd(), 'tests/fixtures/address-register/bev')
 
 describe.skipIf(!url)('site resolution against Postgres', () => {
   let service: typeof import('./service')
+  let search: typeof import('./search')
   let importer: typeof import('./import')
   let bev: typeof import('./bev')
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
@@ -57,7 +56,6 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
   const now = new Date('2026-11-10T10:00:00Z')
   const authorityKey = `graz-building-${RUN}`
 
-  /** The fixture as entries, `keep` of them: the whole archive the importer reads, or a truncated one. */
   function fixtureEntries(keep = Number.POSITIVE_INFINITY) {
     const lines = (name: string) => readFileSync(join(FIXTURE, name), 'utf8').split('\n')
     const lookups = bev.bevLookups({
@@ -77,7 +75,6 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
       entries: [...fixtureEntries(keep), ...extra],
     })
 
-  /** A `Hauptplatz 1` in each of `count` synthetic Gemeinden of Lower Austria, all sorting before Styria's. */
   const commonStreet = (count: number): import('./bev').RegisterEntry[] =>
     Array.from({ length: count }, (_, index) => ({
       addressId: `synthetic-${index}`,
@@ -95,7 +92,6 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
       crs: null,
     }))
 
-  /** Austria's territories and Graz's building authority, through a change request, as every platform row is. */
   async function publishGrazAuthority(): Promise<void> {
     const store = await import('@/lib/base-knowledge/platform/store')
     const release = await import('@/lib/base-knowledge/platform/release')
@@ -138,10 +134,8 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
     await release.publishChangeRequest(id, 'stable', { by: EXPERT, decisionSource: 'app' })
   }
 
-  /** The office's own competence ruleset for Styria: Graz's authority for Graz, nothing for any other Gemeinde. */
   async function grazCompetence(): Promise<void> {
-    const rulesets = await import('@/lib/base-knowledge/store/rulesets')
-    await rulesets.insertOfficeRuleset(
+    await insertOfficeRuleset(
       ORG,
       {
         purpose: 'competence',
@@ -171,11 +165,12 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
   }
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     db = (await import('@/lib/db')).getDb()
     service = await import('./service')
+    search = await import('./search')
     importer = await import('./import')
     bev = await import('./bev')
     const postgres = (await import('postgres')).default
@@ -186,7 +181,6 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
         await scope.enterPlatformScope(tx)
         return fn(tx)
       }) as ReturnType<typeof fn>
-    // Earlier runs on the same database leave releases behind: start from none active.
     await withPlatform((tx) => tx`DELETE FROM address_register_releases WHERE register = 'at-bev'`.then(() => undefined))
     await withTenant({ organizationId: ORG }, () =>
       db.execute(sql`INSERT INTO organizations (workos_organization_id, home_country) VALUES (${ORG}, 'AT')`),
@@ -200,8 +194,6 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
       ),
     )
     projectId = String(created.id)
-    // The register's rules are Austria's released record, read as the office reads it (country-as-data, step 3).
-    const { insertOfficeRuleset } = await import('@/lib/base-knowledge/store/rulesets')
     await insertOfficeRuleset(ORG, AT_FACT_DEFINITIONS_VALUES, { createdBy: USER, provenance: { proposedBy: 'person' }, inForce: true })
   })
 
@@ -218,7 +210,6 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
   it('places an address by the build’s register where no record is released, as by the released one', async () => {
     await importFixture('2025-10-01')
     try {
-      // An office with no released setup records: the release is the cell's, the register's rules the build's seed.
       const unpublished = { organizationId: `${ORG}_unpublished`, userId: USER } as import('@/lib/auth/types').AuthorizedSession
       const fromBuild = await service.resolveSite(unpublished, 'Herrengasse 16, 8010 Graz', now)
       const fromRecord = await service.resolveSite(session, 'Herrengasse 16, 8010 Graz', now)
@@ -236,9 +227,6 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
   })
 
   it('verifies the address and places it nowhere while no territory record holds its Gemeinde (no_territory)', async () => {
-    // Knittelfeld: a Gemeinde no spec publishes a territory for. Graz would depend on
-    // the order of the suites, since platform.integration.spec.ts publishes AT:gkz:60101
-    // into the same database.
     const resolution = await service.resolveSite(session, 'Hauptplatz 1, 8720 Knittelfeld', now)
     expect(resolution).toMatchObject({
       status: 'verified',
@@ -274,7 +262,6 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
       territoryId: 'AT-6',
       citation: 'synthetic: § 95 Stmk. BauG',
     })
-    // The same ruleset decides nothing for Leoben, in the same Land; its chain keeps the Bezirk the records name.
     const leoben = await service.resolveSite(session, 'Hauptplatz 1, 8700 Leoben', now)
     expect(leoben.status === 'verified' && leoben.site.chain).toEqual(['AT:gkz:61108', 'AT:bezirk:611', 'AT-6', 'AT'])
     expect(leoben.status === 'verified' && leoben.site.authority).toEqual({ status: 'undetermined', reason: 'no_row_applies' })
@@ -289,12 +276,9 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
   it('never takes the postcode\'s address when the place or the postcode says otherwise', async () => {
     expect(await service.resolveSite(session, 'Herrengasse 16, 8010 Wien', now)).toMatchObject({ status: 'unverified', reason: 'conflict' })
     expect(await service.resolveSite(session, 'Herrengasse 16, 8010 Zürich', now)).toMatchObject({ status: 'unverified', reason: 'conflict' })
-    // A German postcode outside the Kleinwalsertal and Jungholz is evidence of Germany: Austria's register is not searched.
     expect(await service.resolveSite(session, 'Herrengasse 16, 01010 Wien', now)).toMatchObject({ status: 'unverified', reason: 'no_register' })
-    // A postcode and no place could be Switzerland's or Liechtenstein's.
     expect(await service.resolveSite(session, 'Herrengasse 16, 8010', now)).toMatchObject({ status: 'unverified', reason: 'incomplete' })
     expect(await service.resolveSite(session, 'Herrengasse 16, 1010 Wien-Innere Stadt', now)).toMatchObject({ status: 'verified', site: { municipality: { name: 'Wien' } } })
-    // A place that only begins with another's name is another place: Wiener Neudorf is not Wien.
     expect(await service.resolveSite(session, 'Stephansplatz 1, Wiener Neudorf', now)).toMatchObject({ status: 'unverified', reason: 'no_register_hit' })
     expect(await service.resolveSite(session, 'Stephansplatz 1, 2351 Wiener Neudorf', now)).toMatchObject({ status: 'unverified' })
   })
@@ -324,7 +308,6 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
     expect(typed.assumptions.site_address).toMatchObject({ value: 'Herrengasse 999, 8010 Graz', status: 'unconfirmed' })
     expect(typed.assumptions.federal_state).toMatchObject({ value: 'styria', status: 'unconfirmed' })
 
-    // A Land a person confirmed outlives an unverified line.
     const { patchProjectProfile } = await import('@/lib/project-profile/profile-service')
     await patchProjectProfile(session, projectId, [{ op: 'add', path: '/facts/federal_state', value: 'styria' }])
     await service.setProjectSite(session, projectId, { typed: 'Herrengasse 998, 8010 Graz' }, now)
@@ -347,12 +330,10 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
       evidence: [{ kind: 'register', addressId: 'at-bev:5925325', label: 'Hauptplatz 1, 8700 Leoben', referenceDate: '2025-10-01', resolvedAt: now.toISOString() }],
     }
     await expect(patchProjectProfile(session, projectId, [{ op: 'replace', path: '/facts/municipality', value: forged }])).rejects.toThrow(/Register evidence/)
-    // Keeping the register's own evidence under another value is the same forgery.
     const stored = (await read()).facts.municipality
     await expect(
       patchProjectProfile(session, projectId, [{ op: 'replace', path: '/facts/municipality', value: { ...stored, value: 'Leoben' } }]),
     ).rejects.toThrow(/Register evidence/)
-    // An unrelated patch leaves the register's own evidence where it is.
     await expect(patchProjectProfile(session, projectId, [{ op: 'add', path: '/goals/note', value: 'x' }])).resolves.toBeTruthy()
   })
 
@@ -390,6 +371,81 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
     const alone = await service.resolveSite(session, 'Walserstraße 54', now)
     expect(alone).toMatchObject({ status: 'unverified', reason: 'incomplete' })
     expect(alone.status === 'unverified' && alone.candidates.map((candidate) => candidate.addressId)).toEqual(['at-bev:7370068'])
+  })
+
+  it('suggests streets by prefix, then addresses once a number follows, however the line is written', async () => {
+    const streets = await search.searchSites(session, 'Hauptpl', now)
+    expect(streets.register).toBe(true)
+    expect(streets.suggestions[0]).toMatchObject({ kind: 'street', street: { streetName: 'Hauptplatz' } })
+    expect(streets.suggestions.length).toBeLessThanOrEqual(8)
+    for (const typed of ['Hauptplatz 1 Leoben', 'Hauptplatz 1 8700 Leoben', '8700 Leoben Hauptplatz 1', 'Hauptplatz 1, 8700 Leoben']) {
+      const found = await search.searchSites(session, typed, now)
+      expect(found.suggestions[0], typed).toMatchObject({ kind: 'address', site: { label: 'Hauptplatz 1, 8700 Leoben' } })
+    }
+  })
+
+  it('finds the building under a typed unit and a shortened street name, and keeps the unit in the line', async () => {
+    const entry = (houseNumber: string, addressId: string): import('./bev').RegisterEntry => ({
+      ...commonStreet(1)[0],
+      addressId,
+      municipalityCode: '31022',
+      municipalityName: 'Hollabrunn',
+      postcode: '2020',
+      streetName: 'Waldweg Hollabrunn',
+      streetKey: 'waldweghollabrunn',
+      houseNumber,
+      houseKey: houseNumber,
+      placeKeys: ['hollabrunn'],
+    })
+    await importFixture('2027-05-01', undefined, [...commonStreet(60), entry('28', 'wald-28'), entry('280', 'wald-280')])
+    for (const typed of ['Waldweg 28/2 Hollabrunn', 'Waldweg 28/2, 2020 Hollabrunn', 'Waldweg Hollabrunn 28/2, 2020 Hollabrunn']) {
+      const found = await search.searchSites(session, typed, now)
+      expect(found.suggestions[0], typed).toMatchObject({ kind: 'address', site: { label: 'Waldweg Hollabrunn 28/2, 2020 Hollabrunn', unit: '/2' } })
+    }
+    for (const typed of ['Waldweg 28, 2020 Hollabrunn', 'Waldweg 28 Stiege 2 Top 5, 2020 Hollabrunn', 'Waldweg Hollabrunn 28/Top 3, 2020 Hollabrunn']) {
+      const resolved = await service.resolveSite(session, typed, now)
+      expect(resolved, typed).toMatchObject({ status: 'verified', site: { addressId: 'at-bev:wald-28' } })
+    }
+    for (const short of ['W 28, 2020 Hollabrunn', 'S 1, 3753 Geras']) expect(await service.resolveSite(session, short, now), short).toMatchObject({ status: 'unverified' })
+    expect(await service.resolveSite(session, 'Waldweg 28/2-3, 2020 Hollabrunn', now)).toMatchObject({ status: 'verified', site: { addressId: 'at-bev:wald-28' } })
+    expect(await service.resolveSite(session, 'Waldweg 28 Stiege 2 Top 5, 2020 Hollabrunn', now)).toMatchObject({
+      site: { label: 'Waldweg Hollabrunn 28 Stiege 2 Top 5, 2020 Hollabrunn' },
+    })
+    expect(await service.resolveSite(session, 'Waldweg28-2, 2020 Hollabrunn', now)).toMatchObject({
+      status: 'verified',
+      site: { label: 'Waldweg Hollabrunn 28/2, 2020 Hollabrunn', unit: '/2' },
+    })
+  })
+
+  it('finds something for a door behind a hyphen, a missing space, a typo or a number the register lacks', async () => {
+    for (const typed of ['Waldweg 28-2', 'Waldweg28-2', 'waldweg28 top 2 hollabrunn', 'Waldwek 28/2, 2020 Hollabrunn', 'Waldweg 28/2 Holabrunn', 'Waldweg 28/2, 2020-Hollabrunn']) {
+      const { suggestions } = await search.searchSites(session, typed, now, { widely: true })
+      expect(suggestions[0], typed).toMatchObject({ kind: 'address', site: { addressId: 'at-bev:wald-28', label: expect.stringContaining('2, 2020 Hollabrunn') } })
+    }
+    const { suggestions } = await search.searchSites(session, 'Waldweg 99, 2020 Hollabrunn', now, { widely: true })
+    expect(suggestions[0]).toMatchObject({ kind: 'street', street: { fill: 'Waldweg Hollabrunn 99, 2020 Hollabrunn', caret: 21 } })
+  })
+
+  it('answers a place or a postcode alone with the place, then its streets', async () => {
+    for (const typed of ['2020 Hollabrunn', 'Hollabrunn', '2020 Holla', '2020-Hollabrunn', 'Holabrunn', '2020-Hollabunnen']) {
+      const { suggestions } = await search.searchSites(session, typed, now, { widely: true })
+      expect(suggestions[0], typed).toMatchObject({ kind: 'place', place: { fill: '2020 Hollabrunn', municipality: 'Hollabrunn' } })
+      expect(suggestions, typed).toContainEqual(expect.objectContaining({ kind: 'street', street: expect.objectContaining({ streetName: 'Waldweg Hollabrunn' }) }))
+    }
+    const { suggestions } = await search.searchSites(session, '2020', now, { widely: true })
+    expect(suggestions).toContainEqual(expect.objectContaining({ kind: 'place', place: expect.objectContaining({ fill: '2020 Hollabrunn' }) }))
+    for (const typed of ['qqqqqqq', 'Hauptplatz 1, 80331 München']) expect((await search.searchSites(session, typed, now, { widely: true })).suggestions, typed).toEqual([])
+  })
+
+  it('looks no further once the caller has gone', async () => {
+    const signal = AbortSignal.abort()
+    expect((await search.searchSites(session, 'Holabrunn', now, { widely: true, signal })).suggestions).toEqual([])
+  })
+
+  it('keeps to streets and addresses as typed when it does not search widely', async () => {
+    for (const typed of ['2020', 'Holabrunn', 'Waldwek 28, 2020 Hollabrunn']) expect((await search.searchSites(session, typed, now)).suggestions, typed).toEqual([])
+    const { suggestions } = await search.searchSites(session, 'Waldweg 28/2 Hollabrunn', now)
+    expect(suggestions[0]).toMatchObject({ kind: 'address', site: { addressId: 'at-bev:wald-28' } })
   })
 
   it('lets a tenant read the register but not write it', async () => {

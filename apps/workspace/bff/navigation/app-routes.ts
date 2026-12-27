@@ -1,39 +1,32 @@
-/**
- * The URL surface of the authenticated `/app` area, checked in.
- *
- * This list exists because the app shell is assembled out of ROUTE GROUPS.
- * A group directory — `(shell)` — is how Next.js lets several sibling segments
- * share one layout without that layout appearing in the URL, and it is the only
- * mechanism that can put a persistent frame above Archiv, Postfach,
- * Organisation, Plattform, Profil and the projects without moving any of them.
- *
- * The whole point is that the URLs do NOT change. A group is invisible in the
- * URL, so a directory renamed from `(shell)` to `shell` — or a page dragged one
- * level too deep while refactoring — changes every link, bookmark and redirect
- * in the product and NOTHING in the type system notices. `app-routes.spec.ts`
- * walks `app/app` on disk, strips the `(…)` groups exactly as the router
- * does, and asserts the result equals this list.
- *
- * Adding a page? Add its URL here in the same commit. That is the point: the
- * list is a decision record, not a mirror of the filesystem.
- */
-export const APP_ROUTE_URLS: readonly string[] = [
+export const APP_ROUTE_URLS = [
   '/app',
   '/app/office-shelf',
+  '/app/base-knowledge',
+  '/app/cad',
   '/app/chat',
+  '/app/help',
+  '/app/help/[useCase]',
+  '/app/help/features/[area]/[feature]',
   '/app/inbox',
   '/app/memory',
+  '/app/minutes/[documentId]',
   '/app/onboarding/organization',
   '/app/organization',
   '/app/organization/access',
   '/app/organization/budgets',
+  '/app/organization/cad',
   '/app/organization/compliance',
+  '/app/organization/connectors',
+  '/app/organization/design',
   '/app/organization/download-log',
   '/app/organization/enterprise',
   '/app/organization/models',
   '/app/organization/quarantine',
   '/app/organization/screening',
   '/app/organization/storage',
+  '/app/personal',
+  '/app/personal-shelf',
+  '/app/personal/chat',
   '/app/platform',
   '/app/platform/agents',
   '/app/platform/cards',
@@ -48,34 +41,44 @@ export const APP_ROUTE_URLS: readonly string[] = [
   '/app/platform/quality',
   '/app/platform/retrieval',
   '/app/platform/skills',
+  '/app/platform/skills/[skillId]',
   '/app/platform/storage',
   '/app/profile',
+  '/app/profile/connectors',
   '/app/projects',
   '/app/projects/[id]',
   '/app/projects/[id]/automation',
+  '/app/projects/[id]/automation/recommended',
   '/app/projects/[id]/chat',
   '/app/projects/[id]/files',
   '/app/projects/[id]/files/bin',
+  '/app/projects/[id]/files/decisions/[[...place]]',
   '/app/projects/[id]/files/mail',
   '/app/projects/[id]/files/mail/[mailId]',
-  '/app/projects/[id]/files/open-points',
   '/app/projects/[id]/history',
   '/app/projects/[id]/intake',
   '/app/projects/[id]/jobs',
   '/app/projects/[id]/knowledge',
   '/app/projects/[id]/members',
   '/app/projects/[id]/model',
+  '/app/projects/[id]/open-points',
   '/app/projects/[id]/referenzen',
   '/app/projects/[id]/research',
   '/app/projects/[id]/settings',
+  '/app/projects/[id]/settings/design',
   '/app/projects/[id]/settings/documents',
   '/app/projects/[id]/settings/members',
   '/app/projects/[id]/settings/memory',
   '/app/projects/[id]/settings/references',
+  '/app/projects/[id]/settings/skills',
   '/app/projects/[id]/settings/usage',
   '/app/projects/[id]/setup',
   '/app/projects/[id]/skills',
+  '/app/projects/[id]/topics',
+  '/app/projects/[id]/topics/[topicId]',
   '/app/search',
   '/app/uploads/[id]',
   '/app/whats-new',
-]
+] as const
+
+export type AppRoute = (typeof APP_ROUTE_URLS)[number]

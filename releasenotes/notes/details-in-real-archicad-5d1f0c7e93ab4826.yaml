@@ -1,0 +1,14 @@
+---
+# area: bim
+# date: 2026-12-26
+fixes:
+  - >
+    ARCHOS now compares your details with the open Archicad model where the
+    marker cut them out. Before, the comparison stopped with an error in every
+    model.
+  - >
+    The fills of rooms inside a detail are no longer reported as layers that
+    differ from the model.
+  - >
+    A variant beside a detail is drawn in Archicad 30, and notes take the
+    scale of the open window.

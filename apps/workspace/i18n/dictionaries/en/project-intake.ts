@@ -1,8 +1,3 @@
-/**
- * projectIntake namespace: the setup page (`/app/projects/[id]/setup`), where
- * Piloti reads a project's documents and the person reviews what it found
- * (ADR-0111). German is the office's language; this is the English twin.
- */
 export const projectIntake = {
   status: {
     waiting: 'Waiting for documents',
@@ -61,17 +56,11 @@ export const projectIntake = {
     discardAria: 'Discard {value} for {label}',
   },
   questions: {
-    heading: 'Questions',
-    description: 'These answers change the Gebäudeklasse, and none of the documents read so far states them.',
     foundIn: 'Usually found in: {documents}',
     answer: 'Use answer',
     answerAria: 'Use this answer for {label}',
     unknown: 'Not known',
     unknownAria: '{label}: not known',
-    dropTitle: 'Hand in a document',
-    dropHint: 'Drop it here or choose it. {productName} reads it and closes the question when the value is in it.',
-    pick: 'Choose',
-    pickAria: 'Choose a document that answers: {label}',
   },
   review: {
     heading: 'Review',
@@ -87,7 +76,6 @@ export const projectIntake = {
     decisiveHint: 'Decides the Gebäudeklasse',
     empty: 'Nothing found yet. {productName} lists its suggestions here once it has read a document.',
   },
-  // Filing: the project's open filing suggestions, the same ones Files shows.
   filing: {
     heading: 'Filing',
     description:
@@ -114,11 +102,9 @@ export const projectIntake = {
     geocoder: 'Address search',
     register: 'Address register',
     derivation: 'Derived',
-    person: 'Your answer',
+    person: 'Entered by hand',
   },
   interview: {
-    heading: 'More details',
-    description: 'What the documents do not say, one question at a time. Everything is optional; fill in the rest later.',
     position: 'Question {index} of {total}',
     skip: 'Skip',
     allSkipped: '{count, plural, one {# question skipped.} other {# questions skipped.}}',
@@ -130,7 +116,7 @@ export const projectIntake = {
     classConfirmed: 'GK {value}, confirmed',
     classSuggested: 'GK {value}, suggested',
     classOf: '{bauwerk}: {value}',
-    highRise: 'Hochhaus',
+    highRise: 'High-rise',
     classOpen: 'still open',
     rulesLabel: 'Rule sets',
     rules: {
@@ -142,7 +128,7 @@ export const projectIntake = {
     unconfirmedWhere: 'stay suggestions in the project briefing',
     open: 'Open',
     contradictionsWhere: 'decided at the top of the profile',
-    questionsWhere: 'answered in the Rückfragen step',
+    questionsWhere: 'answered in the Questions step',
     later: 'Anything unconfirmed or open stays visible in the project briefing, where you can complete it at any time.',
     resolve: 'Resolve the open items now',
   },
@@ -156,10 +142,11 @@ export const projectIntake = {
     confirmDescriptionClosing: 'The review ends and the project is closed: outcome “{outcome}”, period {period}.',
     confirm: 'Finish setup',
     cancel: 'Cancel',
-    done: 'The setup is finished.',
     doneClosing: 'The setup is finished and the project is closed.',
     doneHint: 'The confirmed values are now in the Project Brief.',
-    openProject: 'To the overview',
+    doneOpenHint: 'You can still answer. Until then {productName} says what it is missing.',
+    answerOpen: 'Answer the questions',
+    openProject: 'To the project',
     period: '{from} to {to}',
     periodEnd: '{to}',
   },
@@ -170,6 +157,7 @@ export const projectIntake = {
     refused: '{count, plural, one {# decision was not taken.} other {# decisions were not taken.}}',
     start: 'We could not start reading.',
     complete: 'We could not finish the setup.',
+    building: 'The building could not be changed. Please try again.',
   },
   empty: {
     title: 'This project has no setup by {productName}',

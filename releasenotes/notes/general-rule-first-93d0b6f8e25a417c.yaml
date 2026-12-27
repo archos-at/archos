@@ -1,0 +1,13 @@
+---
+# area: building-law
+# date: 2026-12-23
+improvements:
+  - >
+    A general building-law question shows the general rule first, with the guideline for particular
+    buildings right after it.
+  - >
+    A source line that names a whole section now opens the subsection the answer read.
+fixes:
+  - >
+    Asking for one subsection, such as § 63 Abs 1, returns only that subsection and names the others,
+    instead of printing the whole section again.

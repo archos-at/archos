@@ -1,5 +1,8 @@
 'use client'
 
+import { PresentRows } from '@/components/motion/presence-list'
+import { Arrival } from '@/components/motion/height-arrival'
+import { undoable } from '@/components/ui/undo-toast'
 import type { FormEvent, JSX } from 'react'
 import { useId, useState } from 'react'
 import { Bookmark, BookmarkPlus, MoreHorizontal, Pencil, Share2, Trash2, UserX } from 'lucide-react'
@@ -19,42 +22,24 @@ import { useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import type { SavedSearchView } from '@/lib/search/saved-search-client'
 import { SAVED_SEARCH_NAME_MAX } from '@/lib/search/saved-search-wire'
-import { SAVED_SEARCH_UNDO_MS, type SavedSearchRenameOutcome } from '../hooks/use-saved-searches'
+import type { SavedSearchRenameOutcome, SavedSearchSaveOutcome } from '../hooks/use-saved-searches'
 import { useSavedSearchSummary } from '../hooks/use-saved-search-summary'
+import type { FilterNames } from '../lib/active-filters'
 import { ColleagueMark, DialogForm, PanelBody, QuietLine, RailAction, SavedSearchList, SavedSearchRow } from './search-atoms'
 
 export interface SavedSearchesMenuProps {
-  /** null while the list is read. */
   items: readonly SavedSearchView[] | null
   failed: boolean
   onApply: (item: SavedSearchView) => void
   onToggleShare: (item: SavedSearchView) => void
-  /** Renames one's own; the dialog says so under the field when the name is taken. */
   onRename: (item: SavedSearchView, name: string) => Promise<SavedSearchRenameOutcome>
-  /** Takes it out of the list; the delete is sent when the undo toast's window closes. */
   onDelete: (item: SavedSearchView) => void
-  /** „Rückgängig“ in the toast, inside the window. */
   onUndoDelete: (item: SavedSearchView) => void
-  /** Save the current search; resolves whether it was saved. */
-  onSave: (draft: { name: string; shared: boolean }) => Promise<boolean>
-  /** The name the save dialog opens with: the words and the chips of this search. */
+  onSave: (draft: { name: string; shared: boolean }) => Promise<SavedSearchSaveOutcome>
   suggestedName?: string
-  /** How long „Rückgängig“ is offered; the caller's undo window. */
-  undoMs?: number
+  names?: FilterNames
 }
 
-/**
- * The reader's saved searches and the ones colleagues shared, behind one
- * toolbar button: a name applies one, and under it one line says what it asks
- * (`savedSearchSummary`). The person who saved it shares, renames or deletes
- * it (with „Rückgängig“ in a toast) in the row's ⋯, the house's `ActionMenu`
- * as on a Dateien row; a colleague's names the colleague. Saving the current search is the list's
- * own last action, „Diese Suche speichern“, under a name it already proposes:
- * there is no second button beside the first for it.
- *
- * Wide, the list is a popover at the button; on a phone, the kit's bottom
- * sheet, where the thumb is.
- */
 export function SavedSearchesMenu(props: SavedSearchesMenuProps): JSX.Element {
   const t = useTranslations(searchCopy, 'saved')
   const phone = useMediaQuery(PHONE_QUERY)
@@ -120,27 +105,23 @@ export function SavedSearchesMenu(props: SavedSearchesMenuProps): JSX.Element {
   )
 }
 
-/** The list and the save action, in whichever container the width gives them. */
 function SavedSearchesBody({
   items,
   failed,
+  names,
   onApply,
   onToggleShare,
   onDelete,
   onUndoDelete,
-  undoMs = SAVED_SEARCH_UNDO_MS,
   onApplied,
   onSaveRequested,
   onRenameRequested,
 }: SavedSearchesMenuProps & { onApplied: () => void; onSaveRequested: () => void; onRenameRequested: (item: SavedSearchView) => void }): JSX.Element {
   const t = useTranslations(searchCopy, 'saved')
-  const summary = useSavedSearchSummary()
+  const summary = useSavedSearchSummary(names)
   const remove = (item: SavedSearchView): void => {
     onDelete(item)
-    toast(t('deleted', { name: item.name }), {
-      duration: undoMs,
-      action: { label: t('undo'), onClick: () => onUndoDelete(item) },
-    })
+    toast(t('deleted', { name: item.name }), undoable(t('undo'), () => onUndoDelete(item)))
   }
   const detail = (item: SavedSearchView): string | undefined => {
     if (item.ownedByMe) return item.shared ? t('shared') : undefined
@@ -154,30 +135,32 @@ function SavedSearchesBody({
         <QuietLine>{t('empty')}</QuietLine>
       ) : (
         <SavedSearchList>
-          {(items ?? []).map((item) => (
-            <SavedSearchRow
-              key={item.id}
-              name={item.name}
-              summary={summary(item)}
-              detail={detail(item)}
-              onApply={() => {
-                onApplied()
-                onApply(item)
-              }}
-              controls={
-                item.ownedByMe ? (
-                  <SavedSearchItemMenu
-                    item={item}
-                    onToggleShare={() => onToggleShare(item)}
-                    onRename={() => onRenameRequested(item)}
-                    onDelete={() => remove(item)}
-                  />
-                ) : (
-                  <ColleagueMark />
-                )
-              }
-            />
-          ))}
+          <PresentRows>
+            {(items ?? []).map((item) => (
+              <SavedSearchRow
+                key={item.id}
+                name={item.name}
+                summary={summary(item)}
+                detail={detail(item)}
+                onApply={() => {
+                  onApplied()
+                  onApply(item)
+                }}
+                controls={
+                  item.ownedByMe ? (
+                    <SavedSearchItemMenu
+                      item={item}
+                      onToggleShare={() => onToggleShare(item)}
+                      onRename={() => onRenameRequested(item)}
+                      onDelete={() => remove(item)}
+                    />
+                  ) : (
+                    <ColleagueMark />
+                  )
+                }
+              />
+            ))}
+          </PresentRows>
         </SavedSearchList>
       )}
       <RailAction>
@@ -190,10 +173,6 @@ function SavedSearchesBody({
   )
 }
 
-/**
- * One's own saved search's ⋯: share or stop sharing, rename, and delete set
- * apart, as a Dateien row orders its operations.
- */
 function SavedSearchItemMenu({
   item,
   onToggleShare,
@@ -232,7 +211,6 @@ function SavedSearchItemMenu({
   )
 }
 
-/** „Umbenennen“: the name in a field, ready to type over; a name already taken is said under the field. */
 function RenameSearchDialog({
   item,
   onClose,
@@ -304,7 +282,9 @@ function RenameSearchForm({
           autoFocus
           data-testid="saved-search-rename-name"
         />
-        {problem ? <FieldError id={`${id}-name-error`}>{problem === 'missing' ? t('nameRequired') : t('nameTaken')}</FieldError> : null}
+        <Arrival>
+          {problem ? <FieldError id={`${id}-name-error`}>{problem === 'missing' ? t('nameRequired') : t('nameTaken')}</FieldError> : null}
+        </Arrival>
       </Field>
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onDone}>
@@ -327,7 +307,7 @@ function SaveSearchDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
   suggestedName: string
-  onSave: (draft: { name: string; shared: boolean }) => Promise<boolean>
+  onSave: (draft: { name: string; shared: boolean }) => Promise<SavedSearchSaveOutcome>
 }): JSX.Element {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -339,18 +319,13 @@ function SaveSearchDialog({
   )
 }
 
-/**
- * The dialog's form. It opens with the name filled from the search, so
- * „Speichern“ is ready at once; the button is never disabled for an empty
- * name (a disabled button cannot say why), it says so under the field instead.
- */
 function SaveSearchForm({
   suggestedName,
   onSave,
   onDone,
 }: {
   suggestedName: string
-  onSave: (draft: { name: string; shared: boolean }) => Promise<boolean>
+  onSave: (draft: { name: string; shared: boolean }) => Promise<SavedSearchSaveOutcome>
   onDone: () => void
 }): JSX.Element {
   const t = useTranslations(searchCopy, 'saved')
@@ -358,19 +333,20 @@ function SaveSearchForm({
   const [name, setName] = useState(suggestedName.slice(0, SAVED_SEARCH_NAME_MAX))
   const [shared, setShared] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [missing, setMissing] = useState(false)
+  const [problem, setProblem] = useState<'missing' | 'taken' | null>(null)
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
     const trimmed = name.trim()
     if (busy) return
     if (!trimmed) {
-      setMissing(true)
+      setProblem('missing')
       return
     }
     setBusy(true)
-    const saved = await onSave({ name: trimmed.slice(0, SAVED_SEARCH_NAME_MAX), shared })
+    const outcome = await onSave({ name: trimmed.slice(0, SAVED_SEARCH_NAME_MAX), shared })
     setBusy(false)
-    if (saved) onDone()
+    if (outcome === 'saved') onDone()
+    else if (outcome === 'taken') setProblem('taken')
   }
   return (
     <DialogForm onSubmit={(event) => void submit(event)}>
@@ -388,15 +364,17 @@ function SaveSearchForm({
             placeholder={t('namePlaceholder')}
             onChange={(event) => {
               setName(event.target.value)
-              if (event.target.value.trim()) setMissing(false)
+              if (problem === 'taken' || event.target.value.trim()) setProblem(null)
             }}
             onFocus={(event) => event.currentTarget.select()}
-            aria-invalid={missing || undefined}
-            aria-describedby={missing ? `${id}-name-error` : undefined}
+            aria-invalid={problem !== null || undefined}
+            aria-describedby={problem ? `${id}-name-error` : undefined}
             autoFocus
             data-testid="saved-search-name"
           />
-          {missing ? <FieldError id={`${id}-name-error`}>{t('nameRequired')}</FieldError> : null}
+          <Arrival>
+            {problem ? <FieldError id={`${id}-name-error`}>{problem === 'missing' ? t('nameRequired') : t('nameTaken')}</FieldError> : null}
+          </Arrival>
         </Field>
         <Field orientation="horizontal">
           <div>

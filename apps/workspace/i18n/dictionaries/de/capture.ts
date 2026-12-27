@@ -1,9 +1,5 @@
 import type { en } from '../en'
 
-/**
- * Erfassen, wo man gerade steht: das Anhängen-Menü des Eingabefelds, Fotos aus
- * Kamera und Mediathek, und die sichtbaren Zustände der Spracheingabe.
- */
 export const capture: typeof en.capture = {
   attach: {
     menuLabel: 'Zu diesem Chat hinzufügen',
@@ -13,7 +9,8 @@ export const capture: typeof en.capture = {
     photoLibraryHint: 'Fotos auf diesem Gerät',
     chooseFile: 'Datei auswählen',
     chooseFileHint: 'PDF, Office und weitere',
-    destinationChat: 'Landet nur in diesem Chat. Für die Projektdateien unter „Dateien“ hochladen.',
+    destinationChat: 'Landet nur in diesem Chat. Für das Projekt in der Ablage hochladen.',
+    destinationPersonalChat: 'Landet nur in diesem Chat. Zum Aufbewahren in Meine Ablage hochladen.',
   },
   photos: {
     fileNamePrefix: 'Foto',
@@ -28,7 +25,7 @@ export const capture: typeof en.capture = {
     recording: 'Aufnahme läuft',
     tapToInsert: 'Tippen zum Einfügen',
     elapsedOfLimit: '{elapsed} von {limit}',
-    transcribing: 'Wird verschriftlicht …',
+    transcribing: 'Wird ausformuliert …',
     dismiss: 'Ausblenden',
   },
 }

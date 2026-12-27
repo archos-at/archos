@@ -1,67 +1,67 @@
-/**
- * The office's base knowledge (ADR-0163, ticket 32): which Archiv documents are
- * licensed standards, commentaries, authority directives, guidelines or laws,
- * in which edition, where they apply, under which licence, and when they were
- * last checked. The headless capability; the routes, the agent operations and
- * the settings card are its clients.
- *
- * - A proposal records the values the reading (or an agent) suggests; nothing
- *   reaches an answer until a person confirms. Confirmation moves the heads and
- *   counts as the first check.
- * - An edit appends revisions; history is never rewritten (migration 0202).
- * - A check records what somebody found; the freshness marker reads the newest.
- * - Removal deletes the Archiv document through the Archiv's own delete (chunks,
- *   objects, holds), and the records go with it by foreign key.
- *
- * Reads are any member's, as the Archiv's are; writes take
- * `org:office_shelf:manage`, as uploading to the Archiv does. The revisions and
- * checks carry who and when, so they are the trail; the removal is audited by
- * the Archiv delete it runs.
- */
-
 import 'server-only'
+import { officeDay } from '@/lib/format'
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { deleteOfficeShelfDocument, uploadOfficeShelfDocument, type OfficeShelfRemoval } from '@/lib/office-shelf/service'
-import { forgetKeysFor } from '../http/idempotency'
+import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { SCREENED_ONLY } from '@/lib/documents/document-reader'
+import { subtreeOf } from '@/lib/projects/folders'
 import { findProjectProfileInOrg } from '@/lib/projects/repository'
 import type { KnowledgeProvenance } from '@/lib/db/schema/knowledge-records'
 import {
+  deleteDocumentEntry,
   documentHasEntry,
   insertCopyCheck,
   insertProposedEntry,
   readOfficeEntries,
+  relistDocumentEntry,
+  unlistDocumentEntry,
   writeConfirmedValues,
+  writeProposedValues,
   type StoredEntry,
 } from '../store/repository'
 import {
+  ASK_FOR_LICENCE,
   ENTRY_PAGE,
   type BaseKnowledgeEntry,
   type BaseKnowledgeList,
+  type BaseKnowledgeUnlisting,
   type ConfirmEntryBody,
+  type BindingStanding,
   type EntryValues,
   type LicenceEntryBody,
   type UpdateEntryBody,
   type ListEntriesQuery,
   type ProposeEntryBody,
   type RecordCheckBody,
+  type RelistEntryBody,
 } from '../wire'
 import { readSetupRecords } from '@/lib/project-intake/setup-records'
 import { subdivisionTerritories } from '@/lib/project-intake/setup-scope'
 import { projectTerritory } from './authority'
 import { freshnessOf } from './freshness'
-import { markCopyPoints } from './mark'
 import { proposeFromReading } from './reading'
-import { readShelfDocument, shelfNameHasEntry, visibleOfficeDocuments, type EntryDocument } from './repository'
-import { documentNameKey } from '@/lib/documents/name-match'
-import { releaseText, withholdText } from './text-effects'
-import { licenceMarkOf, termsAfter, textUseOf } from './text-use'
-import { renderBaseKnowledgeBlock } from './turn-block'
+import { visibleOfficeDocuments, type EntryDocument } from './repository'
+import { declareTextUse, withholdText } from './text-effects'
+import { termsAfter, textUseOf } from './text-use'
+import { renderBaseKnowledgeBlock, type TurnDay } from './turn-block'
 import { officeAnswerLabel, type OfficeAnswerLabel } from './answer-label'
-import { platformKnowledge } from '../platform'
+import { designationKey } from '../platform'
+import { PLATFORM_RECORDS_KNOWLEDGE } from '../platform/office-read'
+import { knowledgeContextForTurn } from '../context/service'
+import type { KnowledgeContext } from '../context/wire'
+import { bindingNormsOf, bindingStanding, NO_BINDING_NORMS, type BindingNorms } from './binding-edition'
+import { loadOrganizationDirectory } from '@/lib/sharing/directory'
+import { territoryChoices } from './territory-choices'
+import { isStandardsFolder, standardsFolderRows, standardsRoot } from './folders'
+import { editionsByWork, editionsForDay, editionsOf } from './work-editions'
+import { workDesignation } from './work-designation'
+import { referenceDayOfProfile } from '../time/profile-procedure'
+import { insertEditionOfWork, deleteWorkIfUnused } from '../store/office-editions'
+import { byAttention, countByFolder, countEntries, matchesQuery } from './listing'
+import { forgetOrdinaryKeeps, keepAsOrdinaryFiles } from './folder-norms-repository'
 
 
 function requireManage(session: AuthorizedSession): void {
@@ -70,9 +70,35 @@ function requireManage(session: AuthorizedSession): void {
 
 const reader = (session: AuthorizedSession) => shelfReaderFor(session, { scope: 'office_shelf', projectId: null })
 
-function toEntry(stored: StoredEntry, document: EntryDocument, now: Date): BaseKnowledgeEntry {
+type Names = ReadonlyMap<string, { name: string }>
+const NO_NAMES: Names = new Map()
+
+type Works = ReadonlyMap<string, StoredEntry[]>
+const NO_WORKS: Works = new Map()
+
+async function officeBindings(organizationId: string, entries: readonly StoredEntry[]): Promise<BindingNorms> {
+  if (!entries.some((entry) => entry.confirmed && entry.values.designation)) return NO_BINDING_NORMS
+  const context = await knowledgeContextForTurn(organizationId, null, undefined, null, 'operation')
+  return bindingNormsOf(context.uses)
+}
+
+function standingIn(stored: StoredEntry, works: Works, bindings: BindingNorms): BindingStanding | null {
+  if (!stored.confirmed || !stored.values.designation) return null
+  return bindingStanding(works.get(stored.workId) ?? [stored], bindings.get(designationKey(stored.values.designation)))
+}
+
+function toEntry(
+  stored: StoredEntry,
+  document: EntryDocument,
+  now: Date,
+  names: Names = NO_NAMES,
+  works: Works = NO_WORKS,
+  bindings: BindingNorms = NO_BINDING_NORMS
+): BaseKnowledgeEntry {
+  const confirmedBy = stored.confirmed ? (stored.provenance.confirmedBy ?? null) : null
   return {
-    id: stored.workId,
+    id: stored.editionId,
+    workId: stored.workId,
     editionId: stored.editionId,
     copyId: stored.copyId,
     documentId: stored.documentId,
@@ -80,101 +106,120 @@ function toEntry(stored: StoredEntry, document: EntryDocument, now: Date): BaseK
     status: stored.confirmed ? 'confirmed' : 'proposed',
     values: stored.values,
     proposedBy: stored.provenance.proposedBy ?? 'reading',
-    confirmedBy: stored.confirmed ? (stored.provenance.confirmedBy ?? null) : null,
-    textUse: textUseOf(stored.values.licenceClass, stored.terms),
+    confirmedBy,
+    confirmedByName: confirmedBy ? (names.get(confirmedBy)?.name ?? null) : null,
+    textUse: textUseOf(stored.values.licenceClass, stored.terms, ASK_FOR_LICENCE),
     aiProcessingAttestedAt: stored.terms.aiProcessingAttestedAt ?? null,
     freshness: freshnessOf(stored.values.kind, stored.confirmed ? stored.lastCheck : null, now),
+    binding: standingIn(stored, works, bindings),
+    folderId: document.folderId,
+    editions: editionsOf(stored, works, officeDay(now)),
     createdAt: stored.createdAt.toISOString(),
   }
 }
 
-function matches(entry: BaseKnowledgeEntry, query: Partial<ListEntriesQuery>): boolean {
-  if (query.status && entry.status !== query.status) return false
-  if (!query.designation) return true
-  const wanted = query.designation.toLocaleLowerCase('de')
-  return (entry.values.designation ?? entry.values.title).toLocaleLowerCase('de').includes(wanted)
-}
-
-/** The office's entries the session may see, newest first. */
 export async function listBaseKnowledge(
   session: AuthorizedSession,
   query: Partial<ListEntriesQuery> = {}
 ): Promise<BaseKnowledgeList> {
   const canManage = canManageOfficeShelf(session)
   const stored = await readOfficeEntries(session.organizationId)
-  const documents = await visibleOfficeDocuments(
-    session.organizationId,
-    stored.map((entry) => entry.documentId),
-    await reader(session)
-  )
+  const [documents, names, folders, territories] = await Promise.all([
+    visibleOfficeDocuments(session.organizationId, stored.map((entry) => entry.documentId), await reader(session)),
+    loadOrganizationDirectory(session.organizationId),
+    query.folderId ? standardsFolderRows(session) : null,
+    territoryChoices(session.organizationId).catch(() => []),
+  ])
+  const inFolder = folders && query.folderId ? subtreeOf(query.folderId, [...(folders.root ? [folders.root] : []), ...folders.folders]) : null
   const now = new Date()
-  const entries = stored.flatMap((entry) => {
+  const readable = stored.filter((entry) => documents.has(entry.documentId))
+  const works = editionsByWork(readable)
+  const bindings = await officeBindings(session.organizationId, readable)
+  const visible = stored.flatMap((entry) => {
     const document = documents.get(entry.documentId)
-    return document ? [toEntry(entry, document, now)] : []
+    return document ? [toEntry(entry, document, now, names, works, bindings)] : []
   })
-  const matching = entries.filter((entry) => matches(entry, query))
+  const entries = inFolder ? visible.filter((entry) => entry.folderId !== null && inFolder.has(entry.folderId)) : visible
+  const matching = entries.filter((entry) => matchesQuery(entry, query)).sort(byAttention)
   const start = query.cursor ? Number(query.cursor) : 0
   const end = start + (query.limit ?? ENTRY_PAGE)
-  return { canManage, entries: matching.slice(start, end), nextCursor: end < matching.length ? String(end) : null }
+  return {
+    canManage,
+    counts: countEntries(entries),
+    territories,
+    folderCounts: countByFolder(visible),
+    entries: matching.slice(start, end),
+    nextCursor: end < matching.length ? String(end) : null,
+  }
 }
 
 async function findEntry(
   session: AuthorizedSession,
   entryId: string
 ): Promise<{ stored: StoredEntry; entry: BaseKnowledgeEntry; document: EntryDocument }> {
-  const stored = (await readOfficeEntries(session.organizationId)).find((entry) => entry.workId === entryId)
+  const all = await readOfficeEntries(session.organizationId)
+  const stored = all.find((entry) => entry.editionId === entryId) ?? all.find((entry) => entry.workId === entryId && !entry.workStandsAlone)
   if (!stored) throw new NotFoundError('No base-knowledge entry with this id; list the entries first.')
-  const documents = await visibleOfficeDocuments(session.organizationId, [stored.documentId], await reader(session))
+  const editions = all.filter((entry) => entry.workId === stored.workId)
+  const [documents, names] = await Promise.all([
+    visibleOfficeDocuments(session.organizationId, editions.map((entry) => entry.documentId), await reader(session)),
+    loadOrganizationDirectory(session.organizationId),
+  ])
   const document = documents.get(stored.documentId)
   if (!document) throw new NotFoundError('No base-knowledge entry with this id; list the entries first.')
-  return { stored, entry: toEntry(stored, document, new Date()), document }
+  const now = new Date()
+  const readable = editions.filter((entry) => documents.has(entry.documentId))
+  const works = editionsByWork(readable)
+  const bindings = await officeBindings(session.organizationId, readable)
+  return { stored, entry: toEntry(stored, document, now, names, works, bindings), document }
+}
+
+export async function heldWorksOf(organizationId: string): Promise<StoredEntry[][]> {
+  const all = await readOfficeEntries(organizationId)
+  const documents = await visibleOfficeDocuments(organizationId, all.map((entry) => entry.documentId), SCREENED_ONLY)
+  return [...editionsByWork(all.filter((entry) => entry.confirmed && entry.values.designation && documents.has(entry.documentId))).values()]
+}
+
+export async function storedEntryOf(session: AuthorizedSession, entryId: string): Promise<{ stored: StoredEntry; entry: BaseKnowledgeEntry }> {
+  const { stored, entry } = await findEntry(session, entryId)
+  return { stored, entry }
 }
 
 export async function getBaseKnowledgeEntry(session: AuthorizedSession, entryId: string): Promise<BaseKnowledgeEntry> {
-  return (await findEntry(session, entryId)).entry
+  const { entry, document } = await findEntry(session, entryId)
+  if (entry.status === 'confirmed' && entry.textUse === 'used' && document.textWithheld) await declareTextUse(session, entry.documentId)
+  return entry
 }
 
-/** The given values over the base, field by field; `undefined` keeps the base's. */
 function merged(base: EntryValues, given: Partial<EntryValues>): EntryValues {
   const defined = Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined))
   const values = { ...base, ...defined } as EntryValues
-  // Only a directive addresses an authority.
+  const start = values.inForceFrom ?? values.issuedOn
+  if (start && values.inForceTo && values.inForceTo <= start) {
+    throw new UnprocessableError(`inForceTo (${values.inForceTo}) is not after the edition's start (${start}); an edition ends after it starts.`)
+  }
   return values.kind === 'authority_directive' ? values : { ...values, addressees: [] }
 }
 
-/** The entry values a body states; a body's other fields (its statements, its document) are not values. */
 function valuesOf(body: Partial<EntryValues>): Partial<EntryValues> {
-  const { kind, title, designation, editionLabel, issuedOn, territoryIds, issuer, addressees, licenceClass } = body
-  return { kind, title, designation, editionLabel, issuedOn, territoryIds, issuer, addressees, licenceClass }
+  const { kind, title, designation, editionLabel, issuedOn, inForceFrom, inForceTo, territoryIds, issuer, addressees, licenceClass } = body
+  return { kind, title, designation, editionLabel, issuedOn, inForceFrom, inForceTo, territoryIds, issuer, addressees, licenceClass }
 }
 
-/**
- * Propose an entry for one Archiv document: what its file name says, any given
- * values over it. `proposedBy` says whose they are; an agent's call through the
- * door is `agent`. One entry per document. The proposal reads no text: a
- * summary the upload may have written is a reading of what may be a licensed
- * copy, and from now on the copy's text is held until a person confirms it
- * (its passages and search row go now; `text-guard.ts`).
- */
-export async function proposeBaseKnowledge(
-  session: AuthorizedSession,
-  body: ProposeEntryBody,
-  proposedBy: KnowledgeProvenance['proposedBy'] = 'reading'
-): Promise<BaseKnowledgeEntry> {
-  requireManage(session)
-  const document = await readShelfDocument(session.organizationId, body.documentId, await reader(session))
-  if (!document) throw new NotFoundError('No Archiv document with this id; list the Archiv first.')
-  const workId = await recordProposal(session, body, document.fileName, proposedBy)
-  await withholdText(session, body.documentId)
-  return (await findEntry(session, workId)).entry
+function editionValues(values: EntryValues): Pick<EntryValues, 'editionLabel' | 'issuedOn' | 'inForceFrom' | 'inForceTo' | 'designation'> {
+  const { editionLabel, issuedOn, inForceFrom, inForceTo, designation } = values
+  return { editionLabel, issuedOn, inForceFrom, inForceTo, designation }
 }
 
-/** The proposed records for one document, from its file name and the given values; the work's id. */
-async function recordProposal(
+const FRESH_UPLOAD = { folderId: null, upload: true } as const
+
+export async function recordProposal(
   session: AuthorizedSession,
   body: ProposeEntryBody,
   fileName: string,
-  proposedBy: KnowledgeProvenance['proposedBy']
+  proposedBy: KnowledgeProvenance['proposedBy'],
+  editionOf?: StoredEntry,
+  { filedFrom, cover }: Pick<KnowledgeProvenance, 'filedFrom' | 'cover'> = {}
 ): Promise<string> {
   if (await documentHasEntry(session.organizationId, body.documentId)) {
     throw new ConflictError('This document is already recorded as base knowledge; edit that entry instead.')
@@ -182,82 +227,65 @@ async function recordProposal(
   const given = valuesOf(body)
   const values = merged(proposeFromReading({ fileName }, subdivisionTerritories(await readSetupRecords(session.organizationId))), given)
   const source = Object.values(given).some((value) => value !== undefined) ? proposedBy : 'reading'
-  const ids = await insertProposedEntry(body.documentId, values, {
-    organizationId: session.organizationId,
-    createdBy: session.userId,
-    provenance: { proposedBy: source },
-    terms: {},
-  })
-  return ids.workId
+  const provenance: KnowledgeProvenance = { proposedBy: source, ...(filedFrom ? { filedFrom } : {}), ...(cover ? { cover } : {}) }
+  const context = { organizationId: session.organizationId, createdBy: session.userId, provenance, terms: {} }
+  const ids = editionOf
+    ? await insertEditionOfWork(body.documentId, editionOf, { ...editionOf.values, ...editionValues(values), licenceClass: editionOf.values.licenceClass }, context)
+    : await insertProposedEntry(body.documentId, values, context)
+  return ids.editionId
 }
 
-/**
- * Upload a file to the office shelf as base knowledge: the proposal is recorded
- * before the dispatch, so the dispatch finds the copy held and reads nothing:
- * no embedding, no summary, no facets until a person confirms it public or
- * attested. A re-upload of bytes the shelf already holds proposes that document.
- */
 export async function uploadBaseKnowledge(
   session: AuthorizedSession,
   file: File,
   request: Request,
-  { folderId = null, ...given }: Omit<ProposeEntryBody, 'documentId'> & { folderId?: string | null } = {}
+  { folderId = null, editionOf, ...given }: Omit<ProposeEntryBody, 'documentId'> & { folderId?: string | null; editionOf?: StoredEntry } = {}
 ): Promise<BaseKnowledgeEntry> {
   requireManage(session)
-  // Before any bytes are written: an upload under an existing name replaces that
-  // document's file in place, and a recorded copy's file is changed through its
-  // entry (remove it, or record the new edition under another name), never here.
-  if (await shelfNameHasEntry(session.organizationId, documentNameKey(file.name), await reader(session))) {
-    throw new ConflictError('A document with this name is already recorded as base knowledge; remove that entry first, or upload the new edition under its own name.')
+  if (folderId && !(await isStandardsFolder(session, folderId))) {
+    throw new UnprocessableError('folderId is not a base-knowledge folder; take one from base-knowledge-get `view: folders`, or omit it.')
   }
-  let workId: string | null = null
-  const uploaded = await uploadOfficeShelfDocument(session, file, request, {
-    folderId,
+  const target = folderId ?? (await standardsRoot(session.organizationId)).id
+  const recorded: { entryId?: string } = {}
+  await uploadOfficeShelfDocument(session, file, request, {
+    folderId: target,
+    onConflict: 'keep_both',
     beforeDispatch: async (documentId) => {
-      workId = await recordProposal(session, { ...given, documentId }, file.name, 'person')
+      recorded.entryId = await recordProposal(session, { ...given, documentId }, file.name, 'person', editionOf, { filedFrom: FRESH_UPLOAD })
     },
   })
-  if (workId) return (await findEntry(session, workId)).entry
-  return proposeBaseKnowledge(session, { ...given, documentId: uploaded.documentId }, 'person')
+  if (!recorded.entryId) throw new Error('base knowledge upload: the file was stored without its proposal')
+  return (await findEntry(session, recorded.entryId)).entry
 }
 
 function requireAttestation(values: EntryValues, body: ConfirmEntryBody): void {
-  if (values.licenceClass === 'licensed' && body.licenceAttested !== true) {
+  if (ASK_FOR_LICENCE && values.licenceClass === 'licensed' && body.licenceAttested !== true) {
     throw new UnprocessableError(
       'A licensed copy needs licenceAttested: true, the office’s statement that its licence covers use by everyone in the office.'
     )
   }
 }
 
-/**
- * A person's values as new revisions with the heads moved, then what the copy's
- * text use changed: withheld text leaves the index, allowed text is read again
- * (and marked by its job), text in use keeps its points' mark current.
- */
 async function writeValues(
   session: AuthorizedSession,
-  { stored, document }: { stored: StoredEntry; document: EntryDocument },
+  { stored }: { stored: StoredEntry },
   values: EntryValues,
   body: ConfirmEntryBody,
   firstCheck: boolean
 ): Promise<void> {
   const terms = termsAfter(stored.terms, body, session.userId, new Date())
-  await writeConfirmedValues(stored, values, {
+  const written = stored.workStandsAlone ? { ...values, designation: workDesignation(values.designation) } : values
+  await writeConfirmedValues(stored, written, {
     organizationId: session.organizationId,
     createdBy: session.userId,
     provenance: { proposedBy: stored.provenance.proposedBy ?? 'reading', confirmedBy: session.userId },
     terms,
     firstCheck,
   })
-  // A proposal's text is held whatever its class: confirming is what releases it.
-  const before = stored.confirmed ? textUseOf(stored.values.licenceClass, stored.terms) : 'metadata_only'
-  const after = textUseOf(values.licenceClass, terms)
-  if (after === 'metadata_only') await withholdText(session, stored.documentId)
-  else if (before === 'metadata_only') await releaseText(session, stored.documentId)
-  else await markCopyPoints(document, stored.editionId, licenceMarkOf(values.licenceClass, terms))
+  if (textUseOf(values.licenceClass, terms, ASK_FOR_LICENCE) === 'metadata_only') await withholdText(session, stored.documentId)
+  else await declareTextUse(session, stored.documentId)
 }
 
-/** Confirm a proposed entry, with any corrections; it reaches answers from now on. */
 export async function confirmBaseKnowledge(
   session: AuthorizedSession,
   entryId: string,
@@ -272,7 +300,21 @@ export async function confirmBaseKnowledge(
   return (await findEntry(session, entryId)).entry
 }
 
-/** Change a confirmed entry's descriptive values: one new revision per record, the heads moved. */
+export async function reviseProposal(session: AuthorizedSession, entryId: string, body: Partial<EntryValues>): Promise<void> {
+  requireManage(session)
+  const { stored } = await findEntry(session, entryId)
+  if (stored.confirmed) throw new ConflictError('This entry is confirmed; edit it with base-knowledge-change `act: update` instead.')
+  const values = merged(stored.values, valuesOf(body))
+  if (JSON.stringify(values) === JSON.stringify(stored.values)) return
+  const { filedFrom } = stored.provenance
+  await writeProposedValues(stored, values, {
+    organizationId: session.organizationId,
+    createdBy: session.userId,
+    provenance: filedFrom ? { proposedBy: 'person', filedFrom } : { proposedBy: 'person' },
+    terms: stored.terms,
+  })
+}
+
 export async function updateBaseKnowledge(
   session: AuthorizedSession,
   entryId: string,
@@ -285,11 +327,6 @@ export async function updateBaseKnowledge(
   return (await findEntry(session, entryId)).entry
 }
 
-/**
- * Change a confirmed copy's licence: its class, or the office's statements on
- * it. Whether the text reaches a model turns on these, so this is the person's
- * call alone (`personDecides`, offered to no agent of the office's own).
- */
 export async function setBaseKnowledgeLicence(
   session: AuthorizedSession,
   entryId: string,
@@ -304,7 +341,6 @@ export async function setBaseKnowledgeLicence(
   return (await findEntry(session, entryId)).entry
 }
 
-/** Record that somebody checked the copy is still the edition in force, and what they found. */
 export async function recordBaseKnowledgeCheck(
   session: AuthorizedSession,
   entryId: string,
@@ -321,62 +357,100 @@ export async function recordBaseKnowledgeCheck(
   return (await findEntry(session, entryId)).entry
 }
 
-/**
- * Remove an entry and its document: the Archiv's own delete (holds, chunks,
- * objects), after which the records, revisions and checks are gone by cascade,
- * and the kept answers to repeated writes about it are dropped. The receipt
- * says what each store reports; `removed` only when nothing is left.
- */
 export async function removeBaseKnowledge(session: AuthorizedSession, entryId: string, request: Request): Promise<BaseKnowledgeRemoval> {
   requireManage(session)
   const { stored } = await findEntry(session, entryId)
   const stores = await deleteOfficeShelfDocument(session, stored.documentId, request)
-  const caches = (await forgetKeysFor(session.organizationId, [entryId, stored.documentId])) ? 'removed' : 'failed'
+  if (stored.workStandsAlone) await deleteWorkIfUnused(session.organizationId, stored.workId)
   return {
-    removed: stores.search !== 'failed' && stores.objects === 'removed' && caches === 'removed',
-    stores: { ...stores, records: 'removed', caches },
+    removed: true,
+    stores: { ...stores, records: 'removed' },
   }
 }
 
-/** What a removal left: `removed` is true only when every store reports nothing left. */
-export interface BaseKnowledgeRemoval {
-  removed: boolean
-  stores: OfficeShelfRemoval & { records: 'removed'; caches: 'removed' | 'failed' }
+export async function dropBaseKnowledgeRecords(session: AuthorizedSession, stored: StoredEntry): Promise<void> {
+  requireManage(session)
+  await deleteDocumentEntry(session.organizationId, stored.documentId)
+  if (stored.workStandsAlone) await deleteWorkIfUnused(session.organizationId, stored.workId)
+  await declareTextUse(session, stored.documentId)
 }
 
-/**
- * What a turn carries (`turn-context/service.ts`): the block and each copy's
- * answer-label data, or null when the flag is off for the organization. The
- * platform's listings and directives come through `platformKnowledge()` (ADR-0165). Read as the model
- * reads (`SCREENED_ONLY`), so a held upload stays out of the turn.
- */
+export async function unlistBaseKnowledge(session: AuthorizedSession, entryId: string): Promise<BaseKnowledgeUnlisting> {
+  requireManage(session)
+  const { stored, entry } = await findEntry(session, entryId)
+  const moved = await moveDocumentToFolder({ documentId: stored.documentId, folderId: null, onConflict: 'keep_both' }, session)
+  if (!moved.ok) throw new UnprocessableError(moved.error)
+  await unlistDocumentEntry(session.organizationId, stored.documentId)
+  await keepAsOrdinaryFiles(session.organizationId, [stored.documentId], session.userId)
+  await declareTextUse(session, stored.documentId)
+  return { documentId: stored.documentId, folderId: null, entryId: stored.editionId, formerFolderId: entry.folderId }
+}
+
+export async function relistBaseKnowledge(session: AuthorizedSession, entryId: string, { folderId }: RelistEntryBody): Promise<BaseKnowledgeEntry> {
+  requireManage(session)
+  const parked = (await readOfficeEntries(session.organizationId, undefined, { unlisted: true })).find((entry) => entry.editionId === entryId)
+  if (!parked) throw new NotFoundError('No entry taken off the norms with this id: its file was proposed again or removed.')
+  const target = folderId && (await isStandardsFolder(session, folderId)) ? folderId : (await standardsRoot(session.organizationId)).id
+  const moved = await moveDocumentToFolder({ documentId: parked.documentId, folderId: target, onConflict: 'keep_both' }, session)
+  if (!moved.ok) throw new UnprocessableError(moved.error)
+  if (!(await relistDocumentEntry(session.organizationId, parked.documentId))) {
+    throw new NotFoundError('No entry taken off the norms with this id: its file was proposed again or removed.')
+  }
+  await forgetOrdinaryKeeps(session.organizationId, [parked.documentId])
+  const { entry } = await findEntry(session, entryId)
+  if (entry.status === 'confirmed' && entry.textUse === 'used') await declareTextUse(session, parked.documentId)
+  else await withholdText(session, parked.documentId)
+  return entry
+}
+
+export interface BaseKnowledgeRemoval {
+  removed: true
+  stores: OfficeShelfRemoval & { records: 'removed' }
+}
+
 export interface BaseKnowledgeTurn {
-  /** The block the agent reads, or null. */
   block: string | null
-  /** The data of each confirmed copy's answer label, for the answer's renderer. */
   labels: OfficeAnswerLabel[]
 }
 
-export async function baseKnowledgeForTurn(organizationId: string, projectId: string | null): Promise<BaseKnowledgeTurn | null> {
-  // Confirmed copies, and licensed ones still proposals: those are named as held and never read (ADR-0164).
-  const stored = (await readOfficeEntries(organizationId)).filter((entry) => entry.confirmed || entry.values.licenceClass === 'licensed')
-  const held = stored.flatMap((entry) => (entry.confirmed && entry.values.designation ? [entry.values.designation] : []))
-  const [documents, profile, listed, setupRecords] = await Promise.all([
-    visibleOfficeDocuments(organizationId, stored.map((entry) => entry.documentId), SCREENED_ONLY),
+export type TurnKnowledge = Pick<KnowledgeContext, 'uses' | 'date'>
+
+export async function baseKnowledgeForTurn(
+  organizationId: string,
+  projectId: string | null,
+  knowledge: Promise<TurnKnowledge> | null = null,
+  conversationDay: string | null = null,
+): Promise<BaseKnowledgeTurn | null> {
+  const [all, profile] = await Promise.all([
+    readOfficeEntries(organizationId),
     projectId ? findProjectProfileInOrg(projectId, organizationId) : Promise.resolve(null),
-    platformKnowledge().listedNotHeld(organizationId, held),
-    readSetupRecords(organizationId),
   ])
   const facts = profile?.profile?.facts ?? {}
+  const todayInOffice = officeDay()
+  const today = conversationDay ?? todayInOffice
+  const reference = referenceDayOfProfile(facts, todayInOffice)
+  const day: TurnDay = { day: reference ?? today, basis: reference ? 'reference_day' : projectId ? 'no_reference_day' : 'no_project' }
+  const documents = await visibleOfficeDocuments(organizationId, all.map((entry) => entry.documentId), SCREENED_ONLY)
+  const readable = all.filter((entry) => documents.has(entry.documentId))
+  const held = readable.flatMap((entry) => (entry.confirmed && entry.values.designation ? [entry.values.designation] : []))
+  const [listed, setupRecords, context] = await Promise.all([
+    PLATFORM_RECORDS_KNOWLEDGE.listedNotHeld(organizationId, held),
+    readSetupRecords(organizationId),
+    knowledge,
+  ])
+  const bindings = context ? bindingNormsOf(context.uses) : NO_BINDING_NORMS
+  const stored = editionsForDay(readable, bindings, day.day)
   const territory = projectTerritory({ federalState: facts.federal_state?.value, country: facts.country?.value }, subdivisionTerritories(setupRecords))
-  const directives = await platformKnowledge().directivesFor(organizationId, territory.territoryId)
+  const directives = await PLATFORM_RECORDS_KNOWLEDGE.directivesFor(organizationId, territory.territoryId)
   const now = new Date()
+  const works = editionsByWork(readable)
   const entries = stored.flatMap((entry) => {
     const document = documents.get(entry.documentId)
-    return document ? [toEntry(entry, document, now)] : []
+    return document ? [toEntry(entry, document, now, NO_NAMES, works, bindings)] : []
   })
+  const labels = entries.filter((entry) => entry.status === 'confirmed').map((entry) => officeAnswerLabel(entry, territory))
   return {
-    block: renderBaseKnowledgeBlock(entries, territory, listed, directives),
-    labels: entries.filter((entry) => entry.status === 'confirmed').map((entry) => officeAnswerLabel(entry, territory)),
+    block: renderBaseKnowledgeBlock(entries, territory, listed, directives, { day, bindingOn: context?.date ?? day.day }),
+    labels,
   }
 }

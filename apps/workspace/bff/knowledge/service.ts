@@ -1,19 +1,10 @@
-/**
- * Knowledge-base service — read-only transparency over the RAG corpus.
- *
- * Fetches the merged OIB corpus report from the Python backend
- * (`GET /v1/oib/status`) and maps it to the camelCase shape the UI consumes.
- * A dedicated service (instead of the generic `/api/v1` proxy) is required
- * because the proxy's collection authz deliberately rejects any request that
- * names the base corpus collection.
- */
-
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { internalServiceHeaders } from '@/lib/internal-auth'
 import { ApiError, BadRequestError, NotFoundError, UpstreamError } from '@/lib/api/errors'
+import { BASE_CORPUS_COLLECTION } from '@/lib/retrieval-scope/collection-scope'
 
-/** Lifecycle of a corpus file relative to what the RAG has indexed. */
 export type KnowledgeFileState = 'ingested' | 'stale' | 'pending' | 'failed' | 'removed' | 'inconsistent'
 
 export interface KnowledgeFile {
@@ -23,17 +14,11 @@ export interface KnowledgeFile {
   chunkCount: number
   ingestedSha256: string | null
   currentSha256: string | null
-  /** The country a release marked the file with (ADR-0173); null when none did or a rollback left it unreleased; `ZZ` for a rollback from before the released flag. */
   countryId: string | null
   ingestedAt: string | null
   summary: string | null
   docClass: string | null
-  /**
-   * A Dokumentart the decision model read from the text when the file name gave
-   * no hint (ADR-0064, use 8). Offered, never applied; cleared once a person sets one.
-   */
   docClassSuggestion: string | null
-  /** Effective user-facing name: stored admin override, else derived default. */
   displayTitle: string | null
 }
 
@@ -103,23 +88,34 @@ function mapFile(entry: BackendFileEntry): KnowledgeFile {
   }
 }
 
-/**
- * Fetch the OIB corpus status from the backend. Read-only; every
- * authenticated user may see it — the corpus is the shared, non-tenant
- * regulatory knowledge every chat answer is grounded on.
- */
-export async function getKnowledgeBaseStatus(): Promise<KnowledgeBaseStatus> {
-  let res: Response
+const BACKEND_REASON_CHARS = 300
+
+async function backendFailure(res: Response): Promise<UpstreamError> {
+  const text = await res.text().catch(() => '')
+  let reason = text
   try {
-    res = await fetch(`${getBackendUrl()}/v1/oib/status`, {
-      signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
-    })
+    const detail = (JSON.parse(text) as { detail?: unknown })?.detail
+    if (typeof detail === 'string') reason = detail
+  } catch {
+    // Not JSON: the body as it came.
+  }
+  reason = reason.replace(/\s+/g, ' ').trim().slice(0, BACKEND_REASON_CHARS)
+  return new UpstreamError(reason ? `Knowledge backend returned ${res.status}: ${reason}` : `Knowledge backend returned ${res.status}`)
+}
+
+export async function askKnowledgeBackend(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await agentHostFetch(url, init)
   } catch (error) {
     throw new UpstreamError('Knowledge backend unreachable', error instanceof Error ? error.message : undefined)
   }
-  if (!res.ok) {
-    throw new UpstreamError(`Knowledge backend returned ${res.status}`)
-  }
+}
+
+export async function getKnowledgeBaseStatus(): Promise<KnowledgeBaseStatus> {
+  const res = await askKnowledgeBackend(`${getBackendUrl()}/v1/oib/status`, {
+    signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await backendFailure(res)
 
   const body = await res.json().catch(() => {
     throw new UpstreamError('Knowledge backend returned malformed JSON')
@@ -146,15 +142,6 @@ export async function getKnowledgeBaseStatus(): Promise<KnowledgeBaseStatus> {
   }
 }
 
-/**
- * The base corpus as a reader of `countries` sees it (ADR-0173): the files a
- * release marked with one of them, and counts over those alone. A file no
- * release marked, one a rollback withdrew and another country's file are not
- * listed, by the rule that keeps their chunks out of every search
- * (`corpus_country_condition`) and their PDF out of the viewer
- * (`streamReleasedKnowledgeBaseDocument`). A reader of no country reads nothing.
- * `getKnowledgeBaseStatus` is the whole corpus, for the platform's own readers.
- */
 export async function getReleasedKnowledgeBaseStatus(countries: readonly string[]): Promise<KnowledgeBaseStatus> {
   const status = await getKnowledgeBaseStatus()
   const files = status.files.filter((file) => file.countryId !== null && countries.includes(file.countryId))
@@ -175,17 +162,11 @@ export async function getReleasedKnowledgeBaseStatus(countries: readonly string[
   }
 }
 
-/**
- * Admin-token header for the backend's `/v1/admin/oib/*` endpoints. The token
- * is optional in dev (the backend fails open when its own token is unset);
- * production deployments must set ADMIN_TOKEN on both services.
- */
 export function adminHeaders(): Record<string, string> {
   const token = process.env.ADMIN_TOKEN
   return token ? { 'X-Admin-Token': token } : {}
 }
 
-/** Basename-only, `.pdf`-only — anything else is rejected before it travels. */
 export function requirePdfBasename(fileName: string): string {
   const name = fileName.trim()
   if (!name || name !== name.replace(/[/\\]/g, '') || !name.toLowerCase().endsWith('.pdf')) {
@@ -194,7 +175,6 @@ export function requirePdfBasename(fileName: string): string {
   return name
 }
 
-/** Basename-only, `.pdf`- OR `.zip`-only — the two shapes the upload accepts. */
 function requireUploadBasename(fileName: string): string {
   const name = fileName.trim()
   const lower = name.toLowerCase()
@@ -204,7 +184,6 @@ function requireUploadBasename(fileName: string): string {
   return name
 }
 
-/** One PDF queued from a ZIP bulk upload (or rejected during extraction). */
 export interface KnowledgeUploadMember {
   fileName: string
   status: 'pending' | 'rejected'
@@ -223,17 +202,10 @@ export interface KnowledgeUploadResult {
   members: KnowledgeUploadMember[] | null
 }
 
-/** Upload options: an optional explicit doc_class for a single-PDF upload. */
 export interface KnowledgeUploadOptions {
   docClass?: string
 }
 
-/**
- * Upload a PDF — or a ZIP of PDFs — into the shared base corpus. Ingestion runs
- * in the background on the backend, so this returns promptly with status
- * `pending`; the caller polls the corpus status for the terminal lifecycle.
- * Platform-owner authorization happens in the route.
- */
 export async function uploadKnowledgeBaseDocument(
   file: File,
   options: KnowledgeUploadOptions = {},
@@ -245,21 +217,13 @@ export async function uploadKnowledgeBaseDocument(
     form.append('doc_class', options.docClass)
   }
 
-  let res: Response
-  try {
-    res = await fetch(`${getBackendUrl()}/v1/admin/oib/documents`, {
-      method: 'POST',
-      headers: adminHeaders(),
-      body: form,
-      // The upload is non-blocking (ingestion is backgrounded), but a large ZIP
-      // still travels + extracts; keep a generous ceiling.
-      signal: AbortSignal.timeout(660_000),
-    })
-  } catch (error) {
-    throw new UpstreamError('Knowledge backend unreachable', error instanceof Error ? error.message : undefined)
-  }
+  const res = await askKnowledgeBackend(`${getBackendUrl()}/v1/admin/oib/documents`, {
+    method: 'POST',
+    headers: adminHeaders(),
+    body: form,
+    signal: AbortSignal.timeout(660_000),
+  })
   if (res.status === 409) {
-    // The api tier keeps other bytes under this name, and a corpus file's bytes never change (ADR-0165).
     throw new ApiError(409, 'NAME_TAKEN', `The base corpus keeps other bytes as ${name}; nothing is replaced.`, {
       hint: 'Remove that file from the base corpus first if no record names it, or upload it under another name.',
     })
@@ -296,23 +260,14 @@ export async function uploadKnowledgeBaseDocument(
   }
 }
 
-/**
- * Reclassify a base-corpus document's Dokumentart (doc_class). Because retrieval
- * is store-authoritative, the change reflects immediately with no re-ingest.
- */
 export async function updateKnowledgeBaseDocClass(fileName: string, docClass: string): Promise<void> {
   const name = requirePdfBasename(fileName)
-  let res: Response
-  try {
-    res = await fetch(`${getBackendUrl()}/v1/admin/oib/documents/${encodeURIComponent(name)}/doc-class`, {
-      method: 'PATCH',
-      headers: { ...adminHeaders(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ doc_class: docClass }),
-      signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
-    })
-  } catch (error) {
-    throw new UpstreamError('Knowledge backend unreachable', error instanceof Error ? error.message : undefined)
-  }
+  const res = await askKnowledgeBackend(`${getBackendUrl()}/v1/admin/oib/documents/${encodeURIComponent(name)}/doc-class`, {
+    method: 'PATCH',
+    headers: { ...adminHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ doc_class: docClass }),
+    signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
+  })
   if (res.status === 400) {
     const detail = await res.text().catch(() => '')
     throw new BadRequestError(detail.slice(0, 500) || 'Invalid doc_class')
@@ -320,63 +275,37 @@ export async function updateKnowledgeBaseDocClass(fileName: string, docClass: st
   if (res.status === 404) {
     throw new NotFoundError('No summary found for that document')
   }
-  if (!res.ok) {
-    throw new UpstreamError(`Knowledge backend returned ${res.status}`)
-  }
+  if (!res.ok) throw await backendFailure(res)
 }
 
-/**
- * Rename a base-corpus document (user-facing display title). Store-authoritative,
- * so the new name reflects on citation chips immediately with no re-ingest. Pass
- * an empty string / null to clear the override and restore the derived default.
- */
 export async function updateKnowledgeBaseDisplayTitle(
   fileName: string,
   displayTitle: string | null,
 ): Promise<void> {
   const name = requirePdfBasename(fileName)
-  let res: Response
-  try {
-    res = await fetch(`${getBackendUrl()}/v1/admin/oib/documents/${encodeURIComponent(name)}/display-title`, {
-      method: 'PATCH',
-      headers: { ...adminHeaders(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ display_title: displayTitle }),
-      signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
-    })
-  } catch (error) {
-    throw new UpstreamError('Knowledge backend unreachable', error instanceof Error ? error.message : undefined)
-  }
+  const res = await askKnowledgeBackend(`${getBackendUrl()}/v1/admin/oib/documents/${encodeURIComponent(name)}/display-title`, {
+    method: 'PATCH',
+    headers: { ...adminHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ display_title: displayTitle }),
+    signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
+  })
   if (res.status === 404) {
     throw new NotFoundError('No summary found for that document')
   }
-  if (!res.ok) {
-    throw new UpstreamError(`Knowledge backend returned ${res.status}`)
-  }
+  if (!res.ok) throw await backendFailure(res)
 }
 
-/**
- * Delete a base-corpus document: its indexed chunks, its stored file and its
- * corpus entry. There is one kind of removal and it deletes; uploading the same
- * file again adds it back.
- */
 export async function deleteKnowledgeBaseDocument(fileName: string): Promise<void> {
   const name = requirePdfBasename(fileName)
-  let res: Response
-  try {
-    res = await fetch(`${getBackendUrl()}/v1/admin/oib/documents/${encodeURIComponent(name)}`, {
-      method: 'DELETE',
-      headers: adminHeaders(),
-      signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
-    })
-  } catch (error) {
-    throw new UpstreamError('Knowledge backend unreachable', error instanceof Error ? error.message : undefined)
-  }
+  const res = await askKnowledgeBackend(`${getBackendUrl()}/v1/admin/oib/documents/${encodeURIComponent(name)}`, {
+    method: 'DELETE',
+    headers: adminHeaders(),
+    signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
+  })
   if (res.status === 404) {
     throw new NotFoundError('No base-corpus document with that name')
   }
-  if (!res.ok) {
-    throw new UpstreamError(`Knowledge backend returned ${res.status}`)
-  }
+  if (!res.ok) throw await backendFailure(res)
 }
 
 export interface KnowledgeSyncResult {
@@ -385,22 +314,13 @@ export interface KnowledgeSyncResult {
   message: string
 }
 
-/** Trigger an incremental corpus re-sync (new/changed PDFs are re-ingested). */
 export async function syncKnowledgeBase(): Promise<KnowledgeSyncResult> {
-  let res: Response
-  try {
-    res = await fetch(`${getBackendUrl()}/v1/admin/oib/sync`, {
-      method: 'POST',
-      headers: adminHeaders(),
-      // A full first-time sync embeds the whole corpus; give it 10 minutes.
-      signal: AbortSignal.timeout(660_000),
-    })
-  } catch (error) {
-    throw new UpstreamError('Knowledge backend unreachable', error instanceof Error ? error.message : undefined)
-  }
-  if (!res.ok) {
-    throw new UpstreamError(`Knowledge backend returned ${res.status}`)
-  }
+  const res = await askKnowledgeBackend(`${getBackendUrl()}/v1/admin/oib/sync`, {
+    method: 'POST',
+    headers: adminHeaders(),
+    signal: AbortSignal.timeout(660_000),
+  })
+  if (!res.ok) throw await backendFailure(res)
   const body = await res.json().catch(() => ({}))
   return {
     filesAdded: asCount(body?.files_added),
@@ -416,22 +336,6 @@ export interface KnowledgeReingestResult {
   message: string
 }
 
-/**
- * Force a rebuild of specific base-corpus documents' chunks.
- *
- * `syncKnowledgeBase` is incremental and gates on the sha256 of the PDF bytes, so it does
- * nothing for a document whose file has not changed. That is correct for "has anything new
- * arrived" and useless after a change to how chunks are BUILT rather than what they are
- * built from — a chunking change, a new embedding model, a half-failed ingest. This is the
- * targeted remedy, so an admin does not have to re-ingest the whole corpus (39 PDFs,
- * including VLM captioning) to rebuild three of them.
- *
- * Returns as soon as the work is QUEUED, like an upload: the backend ingests in the
- * background and the caller polls `/api/platform/knowledge/documents`, where each queued document reads
- * `pending` until its chunks exist again. Unknown names come back in `unknown` rather than
- * failing the call — one stale name must not discard a selection of twenty.
- */
-/** The platform record a corpus file is the text of (ADR-0173): what its chunks carry as `country_id` and `knowledge_edition_id`. */
 export interface CorpusFileMark {
   countryId: string | null
   editionId: string | null
@@ -445,30 +349,20 @@ export async function reingestKnowledgeBaseDocuments(
   if (names.length === 0) {
     throw new BadRequestError('Select at least one document to re-ingest')
   }
-  let res: Response
-  try {
-    res = await fetch(`${getBackendUrl()}/v1/admin/oib/reingest`, {
-      method: 'POST',
-      headers: { ...adminHeaders(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        file_names: names,
-        ...(Object.keys(marks).length > 0
-          ? { marks: Object.fromEntries(Object.entries(marks).map(([name, mark]) => [name, { country_id: mark.countryId, edition_id: mark.editionId }])) }
-          : {}),
-      }),
-      // Queueing only — the ingestion itself runs in the background.
-      signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
-    })
-  } catch (error) {
-    throw new UpstreamError('Knowledge backend unreachable', error instanceof Error ? error.message : undefined)
-  }
-  if (!res.ok) {
-    throw new UpstreamError(`Knowledge backend returned ${res.status}`)
-  }
+  const res = await askKnowledgeBackend(`${getBackendUrl()}/v1/admin/oib/reingest`, {
+    method: 'POST',
+    headers: { ...adminHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      file_names: names,
+      ...(Object.keys(marks).length > 0
+        ? { marks: Object.fromEntries(Object.entries(marks).map(([name, mark]) => [name, { country_id: mark.countryId, edition_id: mark.editionId }])) }
+        : {}),
+    }),
+    signal: AbortSignal.timeout(KNOWLEDGE_STATUS_TIMEOUT_MS),
+  })
+  if (!res.ok) throw await backendFailure(res)
   const body = await res.json().catch(() => ({}))
   const queued: string[] = Array.isArray(body?.queued) ? body.queued.map(String) : []
-  // A release mark must land as released: a backend from before the flag records the country and leaves a
-  // withdrawn row withdrawn, so its answer is refused and the indexing job retries (ADR-0173).
   const released = new Set(Array.isArray(body?.released) ? body.released.map(String) : [])
   const unreleased = queued.filter((name) => Object.hasOwn(marks, name) && !released.has(name))
   if (unreleased.length > 0) throw new UpstreamError(`Knowledge backend did not release ${unreleased.join(', ')}`)
@@ -480,23 +374,11 @@ export async function reingestKnowledgeBaseDocuments(
   }
 }
 
-/**
- * The whole base corpus as one .tar.gz. Its only consumer was the answer-suite
- * CI workflow, which has been removed; the export stays until someone decides
- * to delete it. The backend builds it from exactly the PDFs its sync ingests
- * and refuses without a configured admin token; this passes the stream through.
- */
 export async function streamKnowledgeBaseCorpus(): Promise<Response> {
-  let res: Response
-  try {
-    res = await fetch(`${getBackendUrl()}/v1/admin/oib/corpus.tar.gz`, {
-      headers: adminHeaders(),
-      // Tens of MB, tarred before the first byte: minutes, not seconds.
-      signal: AbortSignal.timeout(600_000),
-    })
-  } catch (error) {
-    throw new UpstreamError('Knowledge backend unreachable', error instanceof Error ? error.message : undefined)
-  }
+  const res = await askKnowledgeBackend(`${getBackendUrl()}/v1/admin/oib/corpus.tar.gz`, {
+    headers: adminHeaders(),
+    signal: AbortSignal.timeout(600_000),
+  })
   if (!res.ok || !res.body) {
     throw new UpstreamError(`Knowledge backend returned ${res.status}`)
   }
@@ -510,19 +392,11 @@ export async function streamKnowledgeBaseCorpus(): Promise<Response> {
   })
 }
 
-/**
- * Withdraw a base-corpus file (ADR-0173): mark its chunks and its corpus row
- * unreleased (`released: false`), so no office reads it and a later re-ingest
- * stamps it again; its country and licence fields stay as they are. The backend
- * writes the row even for a file with no chunks and answers 200 then. Throws on
- * any failure, a 404 included, and on an answer that does not echo the flag:
- * a backend from before the flag ignores it, so the job retries it.
- */
 export async function withdrawCorpusFile(fileName: string): Promise<void> {
   const name = requirePdfBasename(fileName)
   const backendUrl = getBackendUrl()
-  const collection = process.env.BASE_COLLECTION_NAME || 'oib_knowledge'
-  const res = await fetch(`${backendUrl}/v1/collections/${encodeURIComponent(collection)}/knowledge-mark`, {
+  const collection = BASE_CORPUS_COLLECTION
+  const res = await askKnowledgeBackend(`${backendUrl}/v1/collections/${encodeURIComponent(collection)}/knowledge-mark`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...internalServiceHeaders(backendUrl) },
     body: JSON.stringify({ file_name: name, released: false }),

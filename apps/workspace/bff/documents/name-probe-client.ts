@@ -1,14 +1,3 @@
-/**
- * The typed client for the name probe (ADR-0055): the one place the paths,
- * the verbs and the response parsing of "which of these names exist" live.
- *
- * The upload planner calls it; the route specs drive the real handlers through
- * it, so the client and the routes cannot disagree about a path or a field.
- * Responses are PARSED, not cast — see `lifecycle-client.ts` for why.
- *
- * No `server-only` and no drizzle: the browser imports this.
- */
-
 import {
   NAME_PROBE_MAX_NAMES,
   revisionCandidatesResponseSchema,
@@ -19,7 +8,6 @@ import {
 
 export type NameProbeFetch = (path: string, init?: RequestInit) => Promise<Response>
 
-/** A probe the API refused; the status says whether it is worth retrying. */
 export class NameProbeError extends Error {
   constructor(readonly status: number) {
     super(`Name probe failed (${status})`)
@@ -30,33 +18,21 @@ export class NameProbeError extends Error {
 export const NAME_PROBE_PATH = '/api/documents/name-matches'
 export const REVISION_CANDIDATES_PATH = '/api/documents/revision-candidates'
 const OFFICE_SHELF = { scope: 'office_shelf' } as const
+const PERSONAL_SHELF = { scope: 'personal' } as const
 
 export interface DocumentNameProbeClient {
-  /** Matches on a project's shelf. */
   project: (projectId: string, names: readonly string[]) => Promise<DocumentNameMatch[]>
-  /** Matches in the organization's Archiv. */
   officeShelf: (names: readonly string[]) => Promise<DocumentNameMatch[]>
-  /**
-   * What the names continue on a project's shelf: the documents they would be
-   * the next Fassung of (ADR-0099). `landsIn` says where each name lands (the
-   * existing folder, or the nearest existing one above a folder the upload
-   * creates; null is the root), so only documents of the collection that
-   * folder files into are offered (ADR-0087).
-   */
   projectRevisions: (
     projectId: string,
     names: readonly string[],
     landsIn?: ReadonlyMap<string, string | null>,
   ) => Promise<RevisionCandidateMatch[]>
-  /** What the names continue in the Archiv. */
   officeShelfRevisions: (names: readonly string[]) => Promise<RevisionCandidateMatch[]>
+  personalShelf: (names: readonly string[]) => Promise<DocumentNameMatch[]>
+  personalShelfRevisions: (names: readonly string[]) => Promise<RevisionCandidateMatch[]>
 }
 
-/**
- * The names in probes the route accepts: unique, non-empty, at most
- * {@link NAME_PROBE_MAX_NAMES} each. One POST with every name refused the whole
- * pick with a 400 past the cap, and nothing was uploaded.
- */
 function chunks(names: readonly string[]): string[][] {
   const unique = [...new Set(names.filter((name) => name.length > 0))]
   const out: string[][] = []
@@ -66,7 +42,6 @@ function chunks(names: readonly string[]): string[][] {
   return out
 }
 
-/** One document per id: a rename can match a name in one batch and the filename in another. */
 function uniqueById(matches: readonly DocumentNameMatch[]): DocumentNameMatch[] {
   return [...new Map(matches.map((match) => [match.id, match])).values()]
 }
@@ -87,14 +62,12 @@ export function createDocumentNameProbeClient(
     nameProbeResponseSchema.parse(await send(path, body)).documents
   const batched = async (path: string, names: readonly string[], extra: Record<string, unknown>) =>
     uniqueById((await Promise.all(chunks(names).map((batch) => post(path, { ...extra, names: batch })))).flat())
-  /** One answer per dropped name: two batches never answer for the same name. */
   const candidates = async (
     path: string,
     names: readonly string[],
     extra: Record<string, unknown>,
     landsIn?: ReadonlyMap<string, string | null>
   ) => {
-    /** Where the batch's names land, for the names the caller said; nothing when it said none. */
     const foldersOf = (batch: readonly string[]) =>
       landsIn
         ? { folders: Object.fromEntries(batch.filter((name) => landsIn.has(name)).map((name) => [name, landsIn.get(name) ?? null])) }
@@ -111,5 +84,7 @@ export function createDocumentNameProbeClient(
     officeShelf: (names) => batched(NAME_PROBE_PATH, names, OFFICE_SHELF),
     projectRevisions: (projectId, names, landsIn) => candidates(REVISION_CANDIDATES_PATH, names, { projectId }, landsIn),
     officeShelfRevisions: (names) => candidates(REVISION_CANDIDATES_PATH, names, OFFICE_SHELF),
+    personalShelf: (names) => batched(NAME_PROBE_PATH, names, PERSONAL_SHELF),
+    personalShelfRevisions: (names) => candidates(REVISION_CANDIDATES_PATH, names, PERSONAL_SHELF),
   }
 }

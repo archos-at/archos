@@ -6,25 +6,22 @@ import { ExternalLink, MessageSquareText } from 'lucide-react'
 import { Chip } from '@/components/ui/chip'
 import { HoverPeekPanel } from '@/components/ui/hover-peek-panel'
 import { useHoverPopover } from '@/hooks/use-hover-popover'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { intakeProfileStepCopy } from '@/i18n/namespaces/intake-profile-step'
-import type { ProjectLawUse } from '@/lib/base-knowledge/wire/project-law'
+import type { ProjectLawUse, ProjectReferenceDate } from '@/lib/base-knowledge/wire/project-law'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { cn } from '@/lib/utils'
 
 type Law = NonNullable<IntakeView['applicableLaw']>
 type Role = ProjectLawUse['role']
 
-/** The gate states that name no law; each says why instead (`projectLawFor`). */
 const REFUSALS = ['organization_unplaced', 'site_unknown', 'not_entitled', 'knowledge_unavailable', 'none'] as const
 type Refusal = (typeof REFUSALS)[number]
 const isRefusal = (gate: Law['gate']): gate is Refusal => (REFUSALS as readonly string[]).includes(gate)
 
-/** Binding first, then guidance, then the rest: the order a person weighs them in. */
 const ROLE_ORDER: readonly Role[] = ['binding', 'guidance', 'interpretation', 'authority_practice', 'information']
 const legendOf = (role: Role): 'binding' | 'guidance' | 'other' => (role === 'binding' || role === 'guidance' ? role : 'other')
 
-/** The role as a dot: filled binds, a ring guides, a dashed ring interprets or informs. */
 function RoleDot({ role }: { role: Role }): JSX.Element {
   return (
     <span
@@ -39,16 +36,11 @@ function RoleDot({ role }: { role: Role }): JSX.Element {
   )
 }
 
-const nameOf = (use: ProjectLawUse): string =>
-  [use.designation ?? use.workId, use.editionLabel].filter(Boolean).join(' ')
+const nameOf = (use: ProjectLawUse): string => {
+  const name = use.designation ?? use.title
+  return use.editionLabel && use.editionLabel !== name ? `${name} ${use.editionLabel}` : name
+}
 
-/**
- * „Was für dieses Projekt gilt": the law at the project's site from the
- * platform's records (ADR-0175), one chip per edition the chain names, its role
- * in the dot. The server's read (`projectLawFor`), the same the turn reads, so
- * the page and the answer name the same law. Where the gate refuses, it says
- * why and what would change it; it never falls back to a list for every site.
- */
 export function RulesCard({ view }: { view: IntakeView }): JSX.Element | null {
   const t = useTranslations(intakeProfileStepCopy)
   const law = view.applicableLaw
@@ -59,13 +51,14 @@ export function RulesCard({ view }: { view: IntakeView }): JSX.Element | null {
   return (
     <section
       aria-labelledby="profile-rules-heading"
-      className="bg-card border-border min-w-0 rounded-[14px] border px-4 py-4 md:px-[22px] md:py-[18px]"
+      className="bg-card border-border min-w-0 rounded-[12px] border px-4 py-4 md:px-[22px] md:py-[18px]"
       data-testid="profile-rules"
       data-gate={law.gate}
     >
       <h2 id="profile-rules-heading" className="text-sm font-medium">
         {t('rules.heading')}
       </h2>
+      {!refusal && law.referenceDate && <ReferenceDateLine referenceDate={law.referenceDate} />}
       {refusal ? (
         <p className="text-muted-foreground mt-3 text-[13px]" data-testid="profile-rules-gate">
           {t(`rules.gate.${refusal}`)}
@@ -88,10 +81,17 @@ export function RulesCard({ view }: { view: IntakeView }): JSX.Element | null {
   )
 }
 
-/**
- * Why a work applies to this project, or what would decide it (ADR-0178): the
- * building facts in the country's terms, then the provision the record cites.
- */
+function ReferenceDateLine({ referenceDate }: { referenceDate: ProjectReferenceDate }): JSX.Element {
+  const t = useTranslations(intakeProfileStepCopy)
+  const { locale } = useLocale()
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${referenceDate.date}T00:00:00Z`))
+  return (
+    <p className="text-muted-foreground mt-1.5 text-xs" data-testid="profile-rules-as-of" data-basis={referenceDate.basis}>
+      {t(`rules.asOf.${referenceDate.basis}`, { date })}
+    </p>
+  )
+}
+
 function ApplicabilityNote({ use, factLabels }: { use: ProjectLawUse; factLabels: Record<string, string> }): JSX.Element | null {
   const t = useTranslations(intakeProfileStepCopy)
   const applicability = use.applicability
@@ -118,7 +118,6 @@ function LawChip({ projectId, use, factLabels }: { projectId: string; use: Proje
   const peek = useHoverPopover()
   const name = nameOf(use)
   const toCheck = use.applicability?.verdict === 'check'
-  // The qualifier the turn reads goes with the role: „verbindlich, nicht kuratiert“; an open scope says „zu prüfen“.
   const role = [
     t(`rules.role.${use.role}`),
     use.qualifier ? t(`rules.qualifier.${use.qualifier}`) : null,
@@ -133,7 +132,7 @@ function LawChip({ projectId, use, factLabels }: { projectId: string; use: Proje
         asChild
         interactive
         variant="outline"
-        className="bg-card h-7 gap-1.5 rounded-lg px-2.5 text-[13px] font-normal pointer-coarse:h-9"
+        className="bg-card h-auto min-h-7 gap-1.5 rounded-lg px-2.5 py-1 text-left text-[13px] font-normal whitespace-normal pointer-coarse:min-h-9"
       >
         <button
           type="button"
@@ -145,7 +144,7 @@ function LawChip({ projectId, use, factLabels }: { projectId: string; use: Proje
           {...peek.triggerProps}
         >
           <RoleDot role={use.role} />
-          <span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">
             {name}
             {(use.role !== 'binding' || use.qualifier || toCheck) && <span className="text-muted-foreground">, {role}</span>}
           </span>

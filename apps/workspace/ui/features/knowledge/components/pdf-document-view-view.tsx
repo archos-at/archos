@@ -2,6 +2,7 @@
 
 import { AlertTriangle } from 'lucide-react'
 
+import { InsetStage } from '@/components/ui/inset-stage'
 import { FloatingNote } from '@/components/ui/floating-toolbar'
 
 import { Spinner } from '@/components/ui/spinner'
@@ -13,25 +14,29 @@ import { SIMILAR_PASSAGE_TEXT_MIN } from '@/lib/similar-passages/types'
 import { MIN_SEARCH_QUERY, normalizePassage } from '../lib/passage-highlight'
 import { stepZoom } from '../lib/pdf-zoom'
 
-import { PageSheet } from './pdf-viewer-atoms'
-import { PdfThumbnailRail } from './pdf-thumbnail-rail'
+import { PageAhead } from './page-ahead'
+import { PdfThumbnailRail, THUMBNAIL_RAIL_WIDTH } from './pdf-thumbnail-rail'
 import { PdfControls, PdfSearchBar } from './pdf-viewer-toolbar'
 
-import { PLACEHOLDER_PAGE_ASPECT } from './pdf-document-view-helpers'
+import { didNotOpen } from './pdf-document-view-helpers'
 import { PdfFailure, PdfPasswordPrompt, QuoteBar } from './pdf-document-view-chrome'
 import { PdfPageCanvas } from './pdf-page-canvas'
 
 import type { PdfDocumentViewController } from './use-pdf-document-view-controller'
 
+const FOOT_CLEAR_PX = 16
+const RAIL_HIDES = '@max-3xl:hidden phone:hidden'
+
 export function PdfDocumentViewView({ controller }: { controller: PdfDocumentViewController }) {
-  const { Ground, activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, openSearch, page, pageOverlay, pages, passageMissing, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, title, toolbarLead, viewSignal, zoom, zoomRef, zoomTo } = controller
-  if (loadState === 'failed' && onLoadError) return null
-  if (loadState === 'failed' || loadState === 'locked' || loadState === 'wrong-password') {
+  const { isInPlace, activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, onPaint, openSearch, page, namedPages, pageOverlay, pages, passageMissing, passagePage, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, stageHead, stageCorner, stageOverlay, onStageMenu, coveredFootPx, title, toolbarLead, toolbarNote, controls, toolbarZoomLead, toolbarTrail, viewSignal, zoom, zoomRef, zoomTo } = controller
+  if (didNotOpen(loadState) && onLoadError) return null
+  if (didNotOpen(loadState) || loadState === 'locked' || loadState === 'wrong-password') {
     return (
       <div className={cn('@container flex min-h-0 min-w-0 flex-1 flex-col', REPLAY_BLOCK_CLASS, className)}>
-        <Ground className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-4">
-          {loadState === 'failed' ? (
+        <InsetStage className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-4">
+          {didNotOpen(loadState) ? (
             <PdfFailure
+              missing={loadState === 'missing'}
               href={page ? `${src}#page=${page}` : src}
               onRetry={() => setAttempt((value) => value + 1)}
             />
@@ -44,32 +49,43 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
               }}
             />
           )}
-        </Ground>
+        </InsetStage>
       </div>
     )
   }
+
+  const isHere = Boolean(doc) && isInPlace
+  const showsRail = railOpen && controls !== 'compact'
+  const expectsPages = !doc && (page ?? 1) > 1
 
   return (
     <div
       className={cn('@container flex min-h-0 min-w-0 flex-1 flex-col', REPLAY_BLOCK_CLASS, className)}
       onKeyDown={onKeyDown}
     >
-      <Ground className={cn('flex min-h-0 flex-1 flex-row', bleed && 'phone:rounded-none phone:border-0')}>
+      <InsetStage className={cn('flex min-h-0 flex-1 flex-row', bleed && 'phone:rounded-none phone:border-0')}>
         {/* A rail of one thumbnail is a 150px column that says „1". */}
-        {doc && railOpen && doc.numPages > 1 && (
+        {showsRail && expectsPages && <div aria-hidden className={cn(THUMBNAIL_RAIL_WIDTH, 'border-border border-r', RAIL_HIDES)} />}
+        {doc && showsRail && doc.numPages > 1 && (
           <PdfThumbnailRail
             doc={doc}
             pages={pages}
+            names={namedPages?.names ?? null}
             currentPage={currentPage}
             defaultAspect={defaultAspect}
             onSelect={goToPage}
-            // Not on a phone, not even on its side: 150px of an 852px-wide,
-            // 393px-high screen is a column of thumbnails standing where the
-            // drawing should be, and the page field turns the pages.
-            className="@max-3xl:hidden phone:hidden"
+            className={RAIL_HIDES}
           />
         )}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <PageAhead isHere={isHere} bleed={bleed}>
+            {!doc && (
+              <span className="animate-in fade-in-0 fill-mode-backwards inline-flex items-center gap-2 self-start text-sm text-muted-foreground delay-700 motion-reduce:animate-none">
+                <Spinner size="sm" />
+                {t('viewer.loading')}
+              </span>
+            )}
+          </PageAhead>
           {/* Focusable on purpose. A bare scrollable div is not reachable by
               keyboard in most engines, so without a tabindex a keyboard-only
               reader could tab to the zoom buttons and still have no way to move
@@ -78,44 +94,34 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
           <div
             ref={scrollRef}
             data-testid="pdf-scroll"
+            data-page-keys=""
             tabIndex={0}
             role="group"
             aria-label={title}
+            aria-keyshortcuts="Plus - Control+0 Meta+0 Control+F Meta+F"
             className={cn(
-              // A column flex, so a sheet shorter than the frame sits in its
-              // middle (`my-auto` below) rather than at its top over an empty
-              // stage, and still scrolls from its top edge once it is taller.
-              'isolate flex min-h-0 w-full flex-1 flex-col touch-pan-x touch-pan-y overflow-auto overscroll-contain px-3 pt-4 pb-16 outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset',
+              'isolate flex min-h-0 w-full flex-1 flex-col touch-pan-x touch-pan-y overflow-auto overscroll-contain px-3 pt-4 pb-16 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset',
               bleed &&
                 'phone:pt-2 phone:pr-[max(0.25rem,env(safe-area-inset-right))] phone:pl-[max(0.25rem,env(safe-area-inset-left))]',
             )}
+            style={coveredFootPx > 0 ? { paddingBottom: coveredFootPx + FOOT_CLEAR_PX } : undefined}
+            onContextMenu={
+              onStageMenu
+                ? (event) => {
+                    if (event.target instanceof Element && event.target.closest('[data-page]')) return
+                    event.preventDefault()
+                    const stage = event.currentTarget.parentElement?.getBoundingClientRect()
+                    onStageMenu({ x: event.clientX - (stage?.left ?? 0), y: event.clientY - (stage?.top ?? 0) }, fitAgain)
+                  }
+                : undefined
+            }
           >
-            {/* PAGE-SHAPED while it loads: the same sheet a page is drawn on,
-                at the width the first page will take and the ISO 216 proportion
-                most documents here have, so the document arrives INTO it. */}
-            {!doc && (
-              <div className="my-auto flex flex-col items-center">
-                <PageSheet
-                  data-testid="pdf-page-placeholder"
-                  className="flex w-full justify-center pt-16"
-                  style={{
-                    width: targetWidth || undefined,
-                    aspectRatio: `1 / ${PLACEHOLDER_PAGE_ASPECT}`,
-                  }}
-                >
-                  <span className="inline-flex items-center gap-2 self-start text-sm text-muted-foreground">
-                    <Spinner size="sm" />
-                    {t('viewer.loading')}
-                  </span>
-                </PageSheet>
-              </div>
-            )}
             {/* `relative`: the quote bar is positioned against this stack, so it
                 travels with the words it is offering to quote. `w-fit min-w-full`:
                 zoomed past the frame, the stack is as wide as its widest page and
                 scrolls sideways from its left edge instead of being clipped on
                 both. */}
-            <div ref={setContentNode} className="relative mx-auto my-auto flex w-fit min-w-full shrink-0 flex-col items-center gap-3">
+            <div ref={setContentNode} className={cn('relative mx-auto my-auto flex w-fit min-w-full shrink-0 flex-col items-center gap-3', isInPlace ? 'duration-base transition-opacity ease-out motion-reduce:transition-none' : 'opacity-0')}>
               {quote && (quoteFormat || onFindSimilar) && (
                 <QuoteBar
                   selection={quote}
@@ -135,9 +141,12 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
                     doc={doc}
                     pageNumber={number}
                     label={t('viewer.pageLabel', { page: number })}
+                    name={namedPages?.names[number - 1]}
+                    size={namedPages?.sizes[number - 1]}
                     targetWidth={targetWidth}
+                    zoom={zoom}
                     defaultAspect={defaultAspect}
-                    highlight={page && Math.abs(number - page) <= radius ? highlight : null}
+                    highlight={passagePage && Math.abs(number - passagePage) <= radius ? highlight : null}
                     highlightColor={highlightColor}
                     marks={hit?.page === number ? hit.rects : null}
                     searchMarks={searchMarks.get(number) ?? null}
@@ -148,6 +157,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
                     onPassage={handlePassage}
                     onMiss={handleMiss}
                     onBase={registerWidth}
+                    onPaint={onPaint}
                     registerRef={registerPage}
                     frameRef={scrollRef}
                     viewSignal={viewSignal}
@@ -161,8 +171,9 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
               thing worth saying about a citation — that its passage could not
               be found. Over the document rather than in a row above it, so the
               row never steals the document's height. */}
-          {(searchOpen || passageMissing) && (
+          {(searchOpen || passageMissing || stageHead) && (
             <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex flex-col items-center gap-2 px-3">
+              {!searchOpen && !passageMissing && stageHead}
               {searchOpen && (
                 <PdfSearchBar
                   key={searchFocus}
@@ -176,10 +187,6 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
                 />
               )}
               {passageMissing && !searchOpen && (
-                // The reader clicked a Fundstelle and nothing lit up. Without
-                // this the viewer let them conclude what they liked from that.
-                // It is none of those: the page is right and the sentence
-                // could not be located on it.
                 <FloatingNote data-testid="pdf-passage-missing">
                   <AlertTriangle aria-hidden />
                   {t('viewer.passageNotFound')}
@@ -188,7 +195,17 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
             </div>
           )}
 
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-3">
+          {stageCorner && <div className="absolute top-3 left-3 z-30">{stageCorner}</div>}
+          {stageOverlay}
+
+          <div
+            data-testid="pdf-controls-dock"
+            data-controls-dock=""
+            className={cn(
+              'pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-3',
+              coveredFootPx > 0 && 'invisible',
+            )}
+          >
             <PdfControls
               pageCount={doc ? doc.numPages : null}
               currentPage={currentPage}
@@ -211,10 +228,14 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
               hasRail={doc ? doc.numPages > 1 : false}
               onToggleRail={() => setRailOpen((open) => !open)}
               lead={toolbarLead}
+              note={toolbarNote}
+              mode={controls}
+              zoomLead={toolbarZoomLead}
+              trail={toolbarTrail}
             />
           </div>
         </div>
-      </Ground>
+      </InsetStage>
       <span className="sr-only" role="status" aria-live="polite" data-testid="pdf-page-announcement">
         {announced}
       </span>

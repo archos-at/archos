@@ -1,8 +1,9 @@
 'use client'
 
 import type { CSSProperties, JSX, ReactNode } from 'react'
-import { useState } from 'react'
-import { ChevronDown, ChevronRight, FileText } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { ChevronRight, FileText } from 'lucide-react'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -17,45 +18,31 @@ import { folderState, type ChoiceSummary, type ChosenTree, type ExcludedFolders,
 export interface FolderChoiceTreeProps {
   tree: ChosenTree
   excluded: ExcludedFolders
-  /** Why Piloti proposed to leave a folder out, by its path. */
   proposed: ReadonlyMap<string, ExclusionReason>
-  /** Files the sensitive-data list holds back in each folder and below. */
   heldIn: ReadonlyMap<string, number>
   summary: ChoiceSummary
   onToggle: (path: string) => void
 }
 
-/**
- * The folder the card is headed by: the one project folder when the choice is
- * that (as it is when it comes from the office server), else the choice itself.
- */
 function headOf(tree: ChosenTree): FolderNode | null {
   const [only] = tree.root.children
   return tree.root.children.length === 1 && only && tree.root.ownFiles === 0 ? only : null
 }
 
-/** The folders on screen, in order, with the ones inside a closed folder left out. */
 function visibleRows(node: FolderNode, open: ReadonlySet<string>): FolderNode[] {
   return node.children.flatMap((child) => [child, ...(open.has(child.path) ? visibleRows(child, open) : [])])
 }
 
-/** 16px to the card's edge, 24px a level: a subfolder's chevron sits in its parent's indent. */
 const indent = (level: number): CSSProperties => ({ paddingInlineStart: `${16 + level * 24}px` })
 
 const ROW = 'border-border/60 flex min-h-11 items-center gap-2.5 border-t pr-4 text-sm md:min-h-[42px]'
 
-/**
- * The chosen project folder as the mockup's card: a head row with what is
- * switched on of it, one row per folder below with its files and size, one
- * switch for the whole subtree, why Piloti proposes to leave it out, and how
- * many of its files the sensitive-data list keeps on the server. Files are
- * counted, never listed: a folder is confirmed whole. A folder with subfolders
- * opens with the chevron in its indent.
- */
 export function FolderChoiceTree({ tree, excluded, proposed, heldIn, summary, onToggle }: FolderChoiceTreeProps): JSX.Element {
   const t = useTranslations(intakeFilingStepCopy)
   const { locale } = useLocale()
   const [open, setOpen] = useState<Set<string>>(() => new Set())
+  const rowsRef = useRef<HTMLUListElement>(null)
+  useHeightGlide(rowsRef, open)
   const flip = (path: string): void =>
     setOpen((current) => {
       const next = new Set(current)
@@ -71,7 +58,7 @@ export function FolderChoiceTree({ tree, excluded, proposed, heldIn, summary, on
 
   return (
     <FilingCard aria-label={t('tree.label')} data-testid="filing-choice">
-      <div className={cn(ROW, 'bg-muted/40 rounded-t-[14px] border-t-0 font-medium')} style={indent(0)}>
+      <div className={cn(ROW, 'bg-muted/40 rounded-t-[12px] border-t-0 font-medium')} style={indent(0)}>
         {head && headState ? (
           <Checkbox
             checked={headState === 'in' ? true : headState === 'partial' ? 'indeterminate' : false}
@@ -88,7 +75,7 @@ export function FolderChoiceTree({ tree, excluded, proposed, heldIn, summary, on
           })}
         </Meta>
       </div>
-      <ul data-testid="filing-tree">
+      <ul ref={rowsRef} data-testid="filing-tree">
         {rows.map((node) => {
           const state = folderState(excluded, node.path)
           const reason = proposed.get(node.path)
@@ -113,7 +100,10 @@ export function FolderChoiceTree({ tree, excluded, proposed, heldIn, summary, on
                   aria-label={t(isOpen ? 'tree.collapse' : 'tree.expand', { name: node.name })}
                   onClick={() => flip(node.path)}
                 >
-                  {isOpen ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
+                  <ChevronRight
+                    aria-hidden
+                    className={cn('transition-transform duration-quick ease-out motion-reduce:transition-none', isOpen && 'rotate-90')}
+                  />
                 </Button>
               )}
               <Checkbox

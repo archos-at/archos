@@ -1,24 +1,10 @@
-"""Write the Plan job's decisions to the run summary, as Markdown on stdout.
-
-Every other job in ci.yml runs or skips on the Plan job's answers, and a skipped
-job reads as passed. So the run page states those answers and the reason for
-each: which commit the change was diffed against and why, whether a green pull
-request run was reused, which tiers run, which images are built and which are
-re-tagged, which pins trivy scans. A reviewer asking "why did the backend not
-run?" reads it here instead of in a step log.
-
-Reads the Plan job's step outputs from the environment (ci.yml passes them):
-EVENT, BASE, BASE_REASON, REUSED, TIERS (JSON object), BUILD, IMAGES, PINS
-(JSON lists).
-"""
-
 from __future__ import annotations
 
 import json
 import os
 import sys
 
-TIER_ORDER = ("backend", "workspace", "site", "infra", "packages", "sast")
+TIER_ORDER = ("backend", "workspace", "site", "cms", "infra", "packages", "files", "files_memory", "runner_e2e", "sast")
 
 
 def _short(sha: str) -> str:
@@ -29,14 +15,22 @@ def render(env: dict[str, str]) -> str:
     event = env.get("EVENT", "")
     reused = env.get("REUSED") == "true"
     tiers = json.loads(env.get("TIERS") or "{}")
+    touched = json.loads(env.get("TOUCHED") or "{}")
     build = {entry["name"] for entry in json.loads(env.get("BUILD") or "[]")}
     images = json.loads(env.get("IMAGES") or "[]")
     pins = json.loads(env.get("PINS") or "[]")
 
     lines = ["## Plan", ""]
+    if env.get("DEPTH") == "light":
+        lines += [
+            f"**Light run** ({env.get('DEPTH_REASON')}). The image builds and the agent-to-engine tests "
+            "run on the push to develop. Label the pull request `ci:full`, then push or use "
+            "Re-run all jobs, to run them here.",
+            "",
+        ]
     if event == "pull_request":
         base = _short(env.get("BASE", ""))
-        lines.append(f"Diffed against the pull request's base, {base}: the whole PR, every push.")
+        lines.append(f"Diffed against the pull request's base, {base}. What passed on the same files is not run again.")
     else:
         reason = env.get("BASE_REASON") or "no reason recorded"
         lines.append(f"Diffed against {_short(env.get('BASE', ''))}: {reason}.")
@@ -44,12 +38,14 @@ def render(env: dict[str, str]) -> str:
 
     if reused:
         lines.append(
-            "**Reused.** A green pull request run already tested this exact tree on a green parent, "
-            "so every check skips."
+            "**Reused.** The pull request passed on this exact tree, "
+            "so only the whole isolation suite and the engine tests run."
         )
     else:
         lines += ["| Tier | Runs |", "|---|---|"]
-        lines += [f"| {tier} | {'yes' if tiers.get(tier) == 'true' else 'no'} |" for tier in TIER_ORDER]
+        for tier in TIER_ORDER:
+            skipped = "passed before on these files" if touched.get(tier) == "true" else "not touched"
+            lines.append(f"| {tier} | {'yes' if tiers.get(tier) == 'true' else skipped} |")
     lines.append("")
 
     if images:

@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-16
+fixes:
+  - >
+    When two files share a name, such as an IFC model in the project and one on
+    the office shelf, the assistant now lists them with where each lives and
+    its date instead of picking one silently. When a name did resolve to one of
+    several, the answer says which file it read.

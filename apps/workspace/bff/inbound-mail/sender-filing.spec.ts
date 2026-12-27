@@ -1,8 +1,4 @@
-/**
- * What a verified writer's direct filing files, and where (`./sender-filing.ts`):
- * what the review offers that member checked, minus anything a person weighs,
- * and nothing without a confident place.
- */
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { DOCUMENT_ID, FILE_PART_ID, filePart, FOLDER_ID, MAIL_ID, PROJECT_ID, TEXT_PART_ID, textPart, THREAD_ID } from './__fixtures__/review'
 import type { InboundMailPartView, InboundMailThreadCandidateView, InboundMailView } from './inbound-mail-wire'
@@ -63,6 +59,7 @@ function view(parts: InboundMailPartView[], overrides: Partial<InboundMailView> 
     ifMatch: 'if-1',
     subject: 'AW: Statik Einreichung',
     sender: { name: 'Anna', address: 'anna@buero.at', domain: 'buero.at', signerDomain: 'buero.at', trust: 'member_verified', reason: 'dkim_pass', flags: [] },
+    senderParty: null,
     participants: [],
     sentAt: null,
     receivedAt: '2026-11-03T08:00:00.000Z',
@@ -75,6 +72,7 @@ function view(parts: InboundMailPartView[], overrides: Partial<InboundMailView> 
     threadCandidates: [],
     hiddenThreadCandidates: 0,
     followedBy: null,
+    senderFolders: [],
     needsSenderAcknowledgement: false,
     incompleteReason: null,
     updatedAt: '2026-11-03T08:00:00.000Z',
@@ -83,6 +81,7 @@ function view(parts: InboundMailPartView[], overrides: Partial<InboundMailView> 
     senderClass: 'verified_writer',
     waitReason: null,
     onlySenderReleases: false,
+    ownClaimedMail: false,
     ...overrides,
   }
 }
@@ -112,7 +111,6 @@ describe('senderDecision', () => {
   })
 
   it('files attachments without a suggestion where the text goes: the text’s suggested folder, else correspondence, else the root', () => {
-    // The agent's suggestion is off, out of budget or failed: nothing is suggested for any part.
     const unsuggested = partView({ suggestion: null })
     expect(senderDecision(view([textView(), unsuggested]), rows, { folderId: FOLDER_ID })?.parts).toEqual([
       { partId: FILE_PART_ID, folderId: FOLDER_ID, newFolderPath: null, name: 'S-101_C.pdf', documentType: undefined },
@@ -124,9 +122,17 @@ describe('senderDecision', () => {
     expect(senderDecision(view([textSuggested, unsuggested]), rows, { folderId: FOLDER_ID })?.parts).toEqual([
       expect.objectContaining({ partId: FILE_PART_ID, folderId: null, newFolderPath: 'Korrespondenz/Statik' }),
     ])
-    // The risk-flag and name checks hold without a suggestion too.
     expect(senderDecision(view([unsuggested]), [textPart(), filePart({ riskFlags: ['encrypted'] })], null)).toBeNull()
     expect(senderDecision(view([partView({ suggestion: null, filename: null })]), rows, null)).toBeNull()
+  })
+
+  it('never files unseen into a folder only the sender’s earlier mails point to: the text’s place takes it', () => {
+    const memory = partView({ suggestion: { folderId: DOCUMENT_ID, folderPath: 'Planung/Fassade', newFolder: false, documentType: null, reason: '', source: 'sender_memory' } })
+    expect(senderDecision(view([textView(), memory]), rows, { folderId: FOLDER_ID })?.parts).toEqual([
+      { partId: FILE_PART_ID, folderId: FOLDER_ID, newFolderPath: null, name: 'S-101_C.pdf', documentType: undefined },
+    ])
+    const textMemory = textView({ suggestion: { folderId: DOCUMENT_ID, folderPath: 'Planung/Fassade', newFolder: false, documentType: null, reason: '', source: 'sender_memory' } })
+    expect(senderDecision(view([textMemory]), [textPart()], { folderId: FOLDER_ID })?.message?.thread).toMatchObject({ folderId: FOLDER_ID, newFolderPath: null })
   })
 
   it('leaves for the member what has a flag, a finding, no name, or was not offered checked', () => {

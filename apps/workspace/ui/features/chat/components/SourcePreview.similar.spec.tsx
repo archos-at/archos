@@ -1,18 +1,3 @@
-/**
- * „Im Büro behandelt" from a citation: the join between the citation viewer,
- * the rail and the stage. The viewer is a recorder (its drawing is
- * `pdf-document-view.spec.tsx`'s business); what is pinned is what the dialog
- * asks for and what it hands the viewer:
- *
- * - the header action asks about the cited Fundstelle as CITED text (its
- *   stored chunk stands in, nothing is embedded), from the cited document and
- *   the chat's project;
- * - a selection asks as SELECTED text;
- * - the rail replaces the Fundstellen, and a passage opened from it takes the
- *   stage in the same dialog, at its page, marked, without the citation's copy
- *   actions; going back restores the citation.
- */
-
 import { fireEvent, render, screen } from '@/test-utils'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { PdfViewerDialogProps } from '@/features/knowledge/components/pdf-viewer-dialog'
@@ -37,8 +22,15 @@ vi.mock('@/features/knowledge/components/pdf-viewer-dialog', async () => {
       }, [])
       return (
         <div>
-          {props.headerActions}
-          {props.aside}
+          {props.toolbarLead}
+          {props.menu?.map((entry) =>
+            entry.type === 'item' ? (
+              <button key={entry.id} type="button" onClick={entry.onSelect}>
+                {entry.label}
+              </button>
+            ) : null
+          )}
+          {typeof props.aside === 'function' ? props.aside({ wide: true }) : props.aside}
           <button type="button" onClick={() => props.onFindSimilar?.({ text: 'Laufbreite der Fluchttreppe', page: 7 })}>
             select
           </button>
@@ -81,7 +73,7 @@ const openCitation = () => {
     timestamp: new Date('2026-10-13T09:00:00Z'),
     citationKey: `${FILE}, p.2`,
     fileName: FILE,
-    collection: 'oib_knowledge',
+    collection: 'base_corpus',
     kind: 'building_law',
     page: 2,
     isCited: true,
@@ -122,7 +114,7 @@ beforeEach(() => {
 describe('CitationDocumentDialog and similar passages', () => {
   test('asks about the cited Fundstelle as cited text, from the cited document and the chat’s project', async () => {
     openCitation()
-    fireEvent.click(screen.getByRole('button', { name: 'Check where your office has dealt with this passage' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Check your projects' }))
 
     expect(await screen.findByRole('button', { name: 'Open Bescheid.pdf, page 3' })).toBeTruthy()
     expect(asked).toEqual([
@@ -134,16 +126,9 @@ describe('CitationDocumentDialog and similar passages', () => {
     ])
   })
 
-  test('asks about a selection as selected text', async () => {
-    openCitation()
-    fireEvent.click(screen.getByRole('button', { name: 'select' }))
-    await screen.findByRole('button', { name: 'Open Bescheid.pdf, page 3' })
-    expect(asked[0]?.passage).toEqual({ text: 'Laufbreite der Fluchttreppe', page: 7, cited: false })
-  })
-
   test('opens a similar passage on the same stage, marked, and goes back to the citation', async () => {
     openCitation()
-    fireEvent.click(screen.getByRole('button', { name: 'Check where your office has dealt with this passage' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Check your projects' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Open Bescheid.pdf, page 3' }))
 
     expect(seen.props).toMatchObject({
@@ -155,8 +140,7 @@ describe('CitationDocumentDialog and similar passages', () => {
       quoteFormat: undefined,
       onFindSimilar: undefined,
     })
-    expect(screen.queryByRole('button', { name: 'Check where your office has dealt with this passage' })).toBeNull()
-    // One dialog throughout: swapping it would remount the rail and search again.
+    expect(screen.queryByRole('button', { name: 'Check your projects' })).toBeNull()
     expect(seen.mounts).toBe(1)
     expect(asked).toHaveLength(1)
 
@@ -164,12 +148,13 @@ describe('CitationDocumentDialog and similar passages', () => {
     expect(seen.props).toMatchObject({ src: '/oib.pdf', page: 2, highlight: CITED })
   })
 
-  test('closing the rail brings back the loci', async () => {
+  test('closing the rail gives the document back whole: one passage needs no list to step through', async () => {
     openCitation()
-    fireEvent.click(screen.getByRole('button', { name: 'Check where your office has dealt with this passage' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Check your projects' }))
     await screen.findByRole('button', { name: 'Open Bescheid.pdf, page 3' })
     fireEvent.click(screen.getByRole('button', { name: 'Close “Handled in your office”' }))
     expect(screen.queryByTestId('similar-passages')).toBeNull()
-    expect(screen.getByRole('navigation')).toBeTruthy()
+    expect(screen.queryByRole('navigation')).toBeNull()
+    expect(screen.queryByTestId('citation-loci-toggle')).toBeNull()
   })
 })

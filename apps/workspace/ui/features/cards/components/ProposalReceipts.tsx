@@ -1,52 +1,33 @@
 'use client'
 
-/**
- * The three receipts: one per kind of proposed change (ADR-0105), each a small
- * body inside the shared {@link ProposalReceipt} frame. A card with a
- * `proposal_id` is drawn by one of these; the card components
- * (`FileOperationProposalCard`, `MemoryProposalCard`, `ProjectProfilePatchCard`)
- * pick it, and keep their older path only for answers without one.
- *
- * Every receipt draws the card's own copy of the proposal until the server's
- * object has been read, then the object, so the first paint is never empty and
- * what a reader decides is what is stored.
- */
-
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { SectionLabel } from '@/components/ui/section-label'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { useMemoryKindLabels } from '@/components/memory/memory-kinds'
-import { invalidateProjectFacts } from '@/features/chat/hooks/use-project-facts'
+import { FactLine } from '@/components/ui/fact-line'
+import { OPERATION_WORDING } from '@/shared/operation-wording'
+import { AlertTriangle } from 'lucide-react'
+import { invalidateProjectFacts } from '@/hooks/use-project-facts'
+import { intakeDefinitionIn } from '@/lib/project-profile/intake-words'
 import { buildPatchPreviewRows } from '@/lib/project-profile/patch-preview'
 import type { ProjectProfilePatchOperation } from '@/lib/project-profile/types'
-import type { MemoryPayload, OperationTargetView, ProposedChangeResult } from '@/lib/proposals/types'
+import type { MemoryPayload, OperationTargetView } from '@/lib/proposals/types'
+import { humanizeKey } from '@/lib/text/humanize-key'
 import { useCurrentProfile } from '../hooks/use-current-profile'
 import { useServerProposal } from '../hooks/use-server-proposal'
 import { notifyIfAnyApplied, type FileOperationItem, type FileOperationKind } from '../lib/file-operations'
-import { humanizeKey, isNamedInputKey, operationInputRows, previewOf, rowKey, type OperationInputRow } from '../lib/operation-input'
+import { isNamedInputKey, operationInputRows, previewOf, rowKey, type OperationInputRow } from '../lib/operation-input'
 import { OperationList } from './FileOperationRows'
+import { useProposalGroup } from './OperationProposalGroup'
 import { ProfilePatchTable } from './ProfilePatchTable'
+import { FailureReasons } from './FailureReasons'
 import { ProposalReceipt } from './ProposalReceipt'
 
-/** Why a decided proposal changed nothing, in the service's own words, one line per failed item. */
-function FailureReasons({ results }: { results: readonly ProposedChangeResult[] | null }) {
-  const reasons = (results ?? []).filter((result) => !result.ok && result.reason)
-  if (reasons.length === 0) return null
-  return (
-    <ul className="flex flex-col gap-1" data-testid="proposal-failures">
-      {reasons.map((result, index) => (
-        <li key={`${result.label}-${index}`} className="card-caption text-muted-foreground">
-          {result.reason}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-// ── Files ────────────────────────────────────────────────────────────────
+export { DecisionReceipt } from './DecisionReceipt'
 
 export function FileOperationReceipt({
   proposalId,
@@ -62,7 +43,6 @@ export function FileOperationReceipt({
   note?: string | null
 }) {
   const t = useTranslations(chatCopy)
-  // A colleague's apply changed files too: the Files list is told either way.
   const server = useServerProposal(proposalId, 'file_operation', (next) => notifyIfAnyApplied(next.results))
   const { proposal } = server
   const verb = proposal?.payload.operation ?? operation
@@ -111,9 +91,6 @@ export function FileOperationReceipt({
   )
 }
 
-// ── Operation ────────────────────────────────────────────────────────────
-
-/** What the call names, by name where this reader may read it (`targets` on the server's view), else by id. */
 function OperationTargets({ targets }: { targets: readonly OperationTargetView[] }) {
   const t = useTranslations(chatCopy)
   if (targets.length === 0) return null
@@ -125,11 +102,6 @@ function OperationTargets({ targets }: { targets: readonly OperationTargetView[]
   )
 }
 
-/**
- * Every input of the action, whole: what it will be called with. A long value
- * is shown in part until the reader unfolds it (`operation-input.ts`), and the
- * receipt keeps „Übernehmen“ waiting until every one has been unfolded.
- */
 function OperationInput({
   rows,
   targets,
@@ -142,8 +114,9 @@ function OperationInput({
   onToggle: (key: string) => void
 }) {
   const t = useTranslations(chatCopy)
+  const rowsRef = useRef<HTMLDListElement>(null)
+  useHeightGlide(rowsRef, [...unfolded].join())
   if (rows.length === 0) return null
-  // A path id is the object the action acts on: named after what it resolved to ("Project"), not "ID".
   const labelOf = (row: OperationInputRow): string => {
     const id = row.ids ?? row.value
     const target = row.source === 'params' && row.key === 'id' ? targets.find((candidate) => candidate.id === id) : undefined
@@ -152,6 +125,7 @@ function OperationInput({
   }
   return (
     <dl
+      ref={rowsRef}
       className="card-caption text-muted-foreground flex flex-col gap-0.5"
       aria-label={t('cards.operationProposal.inputLabel')}
       data-testid="operation-input"
@@ -204,15 +178,13 @@ export function OperationReceipt({
   const t = useTranslations(chatCopy)
   const server = useServerProposal(proposalId, 'operation')
   const { proposal } = server
-  const shownOperation = proposal?.payload.operation ?? operation
+  const wording = OPERATION_WORDING[proposal?.payload.operation ?? operation]
   const shownInput = proposal?.payload.input ?? input
   const targets = proposal?.targets
-  // An id the server named for this reader reads as that name, in the inputs as on „Betrifft“.
   const rows = useMemo(() => {
     const names = new Map((targets ?? []).flatMap((target) => (target.name ? [[target.id, target.name] as const] : [])))
     return operationInputRows(shownInput, (id) => names.get(id))
   }, [shownInput, targets])
-  // Unfolded once is read: folding it again does not make „Übernehmen“ wait again.
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set())
   const [read, setRead] = useState<ReadonlySet<string>>(() => new Set())
   const toggle = (key: string) => {
@@ -225,17 +197,31 @@ export function OperationReceipt({
     setRead((now) => new Set(now).add(key))
   }
   const unread = rows.filter((row, index) => row.long && !read.has(rowKey(row, index))).length
+  const group = useProposalGroup()
+  const appliable = proposal?.status === 'proposed' && proposal.canDecide
+  const readiness = !appliable ? 'closed' : unread === 0 ? 'ready' : 'waiting'
+  useEffect(() => {
+    group?.report(proposalId, readiness)
+  }, [group, proposalId, readiness])
+  const refresh = useRef(server.refresh)
+  refresh.current = server.refresh
+  const applied = group?.applied ?? 0
+  useEffect(() => {
+    if (applied > 0) refresh.current()
+  }, [applied])
 
   return (
     <ProposalReceipt
       server={server}
       eyebrow={<SectionLabel>{t('cards.operationProposal.eyebrow')}</SectionLabel>}
-      title={proposal?.payload.summary ?? title}
+      title={wording ? t(`thinking.work.operation.${wording.phrase}.name`) : (proposal?.payload.summary ?? title)}
       open={
         <>
-          <p className="card-caption text-muted-foreground" data-testid="operation-name">
-            {t('cards.operationProposal.operation', { operation: shownOperation })}
-          </p>
+          {wording?.destructive && (
+            <FactLine icon={AlertTriangle} tone="warning" className="card-caption" testId="operation-destructive">
+              {t('cards.operationProposal.destructive')}
+            </FactLine>
+          )}
           <OperationTargets targets={targets ?? []} />
           <OperationInput rows={rows} targets={targets ?? []} unfolded={unfolded} onToggle={toggle} />
         </>
@@ -252,13 +238,10 @@ export function OperationReceipt({
             return t('cards.operationProposal.dismissed')
         }
       }}
-      // A failed apply says why in the route's own words (`FailureReasons`).
       decidedBody={(decided) => <FailureReasons results={decided.results} />}
     />
   )
 }
-
-// ── Memory ───────────────────────────────────────────────────────────────
 
 export function MemoryReceipt({
   proposalId,
@@ -314,7 +297,6 @@ export function MemoryReceipt({
         switch (decided.status) {
           case 'applied':
           case 'partially_applied': {
-            // A row decided before the scope was recorded has none.
             const scope = decided.results?.find((result) => result.ok)?.scope
             return scope ? t(`cards.proposalReceipt.memory.savedIn.${scope}`) : t('cards.proposalReceipt.memory.saved')
           }
@@ -325,9 +307,6 @@ export function MemoryReceipt({
         }
       }}
       decidedBody={(decided) => <FailureReasons results={decided.results} />}
-      // Only an office note has a narrower place to go. The other way round is
-      // refused by the server: a project note does not become the office's by a
-      // click on a proposal that did not ask for it.
       alternative={
         note.scope === 'organization'
           ? {
@@ -341,8 +320,6 @@ export function MemoryReceipt({
   )
 }
 
-// ── Project profile ──────────────────────────────────────────────────────
-
 export function ProfilePatchReceipt({
   proposalId,
   title,
@@ -354,13 +331,10 @@ export function ProfilePatchReceipt({
   title: string
   rationale: string
   patch: readonly ProjectProfilePatchOperation[]
-  /** The chat's project, until the object says which project it is for. */
   projectId?: string | null
 }) {
   const t = useTranslations(chatCopy)
-  // Every answer in the thread binds the profile (`:project[key]`): the value
-  // it asked for appears in each of them now, not on a reload. A colleague's
-  // apply counts too.
+  const { locale } = useLocale()
   const server = useServerProposal(proposalId, 'project_profile', (next) => {
     if (next.status === 'applied' || next.status === 'partially_applied') invalidateProjectFacts(next.projectId)
   })
@@ -369,17 +343,15 @@ export function ProfilePatchReceipt({
   const shownTitle = proposal?.payload.title ?? title
   const shownRationale = proposal ? proposal.payload.rationale : rationale
 
-  // „Before“ is the profile as it is while the proposal is open. Once decided
-  // the profile holds the change, so the receipt shows the „after“ alone.
   const open = !proposal || proposal.status === 'proposed'
   const profile = useCurrentProfile(open ? (proposal?.projectId ?? projectId) : null)
   const openRows = useMemo(
-    () => buildPatchPreviewRows(shownPatch as ProjectProfilePatchOperation[], profile),
-    [shownPatch, profile]
+    () => buildPatchPreviewRows(shownPatch as ProjectProfilePatchOperation[], profile, intakeDefinitionIn(locale)),
+    [shownPatch, profile, locale]
   )
   const decidedRows = useMemo(
-    () => buildPatchPreviewRows(shownPatch as ProjectProfilePatchOperation[], null),
-    [shownPatch]
+    () => buildPatchPreviewRows(shownPatch as ProjectProfilePatchOperation[], null, intakeDefinitionIn(locale)),
+    [shownPatch, locale]
   )
 
   const rationaleLine = (text: string | null | undefined): ReactNode =>

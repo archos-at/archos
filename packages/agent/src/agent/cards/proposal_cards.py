@@ -1,69 +1,53 @@
-"""The proposal cards, each waiting for the person's yes.
-
-A project-profile patch, a memory and a workspace operation.
-"""
-
 from typing import Any
 from typing import Literal
 
+from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import field_validator
+from pydantic import model_validator
 
 from agent.cards.card_model import CardModel
+from agent.profile_fact_names import fact_key_refusal
+from agent.profile_fact_names import fact_value_refusal
+from agent.profile_fact_names import render_profile_fact_names
 
-# Canonical project-profile fact keys (mirrors the intake definition in
-# apps/workspace/bff/project-profile/intake-definition.ts). Included in the
-# emit_card guidance so the model patches known keys with valid values instead
-# of inventing near-duplicates ("gebaeudeklasse" vs "building_class").
-PROFILE_FACT_VOCABULARY = (
-    "main_use: residential|office|lodging|assembly|healthcare|agriculture|manufacturing|storage|other; "
-    "building_class: GK1|GK2|GK3|GK4|GK5; "
-    "escape_level: <=7m|7-11m|11-22m|>22m; "
-    "existing_or_new: existing|new_build|extension_and_conversion; "
-    "land_designation: building_land|traffic_area|open_land|core|mixed; "
-    "development_pattern: open|semi_detached|closed; "
-    "safety_category: low|medium|high; "
-    "existing_age: <10|10-30|30-50|>50; "
-    "storeys_above_ground / storeys_below_ground / bed_count / unit_count: number; "
-    "plot_boundary / building_line / protection_zone / deviating_development_plan: boolean; "
-    "high_rise_details: free text"
-)
-
-
-#: A server proposal's id (``POST /api/internal/proposals``, ADR-0105).
 PROPOSAL_ID_PATTERN = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 
 
-#: Fields of a model-composed card that only the server may fill. Stripped from
-#: whatever the model writes (``cards/envelope.validate_model_card``) and hidden
-#: from the shapes the model is taught (``cards/catalog._shape``): an id the model
-#: made up would point a person's Accept at somebody else's proposal.
 SERVER_FILLED_CARD_FIELDS = frozenset({"proposal_id"})
 
 
-#: Fields the server stamps while a card validates (``FormulaCard.site_binding``): replaced whatever the model
-#: wrote, and hidden from the shapes like the fields above.
 SERVER_SET_CARD_FIELDS = SERVER_FILLED_CARD_FIELDS | {"site_binding"}
 
 
+ProfileValue = str | int | float | bool | list[str] | None
+
+
 class ProjectProfilePatchOperation(CardModel):
-    """A JSON Patch operation targeting a project profile section."""
+    model_config = ConfigDict(
+        json_schema_extra={"description": "A JSON Patch operation targeting a project profile section."}
+    )
 
     op: Literal["add", "replace", "remove"]
     path: str = Field(
         description=(
             'For a confirmed hard fact use "/facts/<key>" with op "add" (works for both new and changed '
-            'values). For an uncertain inference use "/assumptions/<key>". Known fact keys and values: '
-            + PROFILE_FACT_VOCABULARY
+            'values). For an uncertain inference use "/assumptions/<key>". The key is a fact the workspace '
+            "reads, written as it reads it; any other key is refused. " + render_profile_fact_names()
         )
     )
-    value: Any = Field(
+    value: ProfileValue = Field(
         default=None,
         description=(
             'The PLAIN value only (e.g. "GK4", 3, true) — never wrap it in an object; the app adds '
             "provenance metadata when the user accepts."
         ),
     )
+
+    @field_validator("value", mode="before")
+    @classmethod
+    def _plain_value_of_a_fact(cls, v: Any) -> Any:
+        return v["value"] if isinstance(v, dict) and "value" in v else v
 
     @field_validator("path")
     @classmethod
@@ -76,9 +60,21 @@ class ProjectProfilePatchOperation(CardModel):
             raise ValueError("Patch path must not contain '..' segments")
         return v
 
+    @model_validator(mode="after")
+    def _a_fact_the_workspace_reads(self) -> ProjectProfilePatchOperation:
+        section, _, rest = self.path.removeprefix("/").partition("/")
+        key = rest.split("/")[0].replace("~1", "/").replace("~0", "~")
+        if self.op == "remove" or section not in ("facts", "assumptions") or key in ("", "-"):
+            return self
+        plain = "/" not in rest or rest.endswith("/value")
+        refusal = fact_key_refusal(key) or (fact_value_refusal(key, self.value) if plain else None)
+        if refusal:
+            raise ValueError(refusal)
+        return self
+
 
 class ProjectProfilePatchPreviewItem(CardModel):
-    """A before/after preview for a single patched field."""
+    model_config = ConfigDict(json_schema_extra={"description": "A before/after preview for a single patched field."})
 
     label: str
     before: str
@@ -86,7 +82,13 @@ class ProjectProfilePatchPreviewItem(CardModel):
 
 
 class ProjectProfilePatchCard(CardModel):
-    """Propose an update to the project brief (hard project facts) — applied only if the user accepts."""
+    model_config = ConfigDict(
+        json_schema_extra={
+            "description": (
+                "Propose an update to the project brief (hard project facts) — applied only if the user accepts."
+            )
+        }
+    )
 
     type: Literal["project_profile_patch"] = "project_profile_patch"
     title: str = Field(description='Short action title, e.g. "Projektkontext aktualisieren: Fluchtniveau"')
@@ -107,7 +109,7 @@ class ProjectProfilePatchCard(CardModel):
         default=None,
         pattern=PROPOSAL_ID_PATTERN,
         description=(
-            "The server proposal this card shows (POST /api/internal/proposals), set where the answer's "
+            "The server proposal this card shows (proposal-create), set where the answer's "
             "cards become final and never by the model. Absent: the browser applies the patch, as before "
             "proposals were server objects"
         ),
@@ -115,13 +117,19 @@ class ProjectProfilePatchCard(CardModel):
 
 
 class MemoryProposalCard(CardModel):
-    """A proposal to save a finding to long-term memory, confirmed by the user.
-
-    System-emitted by the `remember` tool when an org-scoped write needs human
-    authorization. With `proposal_id` the note is a stored proposal (kind
-    `memory`) the server files in the accepting person's session, org-wide or,
-    if they choose, in the project; without one the browser writes it through the
-    reader's own session."""
+    model_config = ConfigDict(
+        json_schema_extra={
+            "description": (
+                "A proposal to save a finding to long-term memory, confirmed by the user.\n"
+                "\n"
+                "System-emitted by `organization-memory-create` when an org-scoped write needs human\n"
+                "authorization. With `proposal_id` the note is a stored proposal (kind\n"
+                "`memory`) the server files in the accepting person's session, org-wide or,\n"
+                "if they choose, in the project; without one the browser writes it through the\n"
+                "reader's own session."
+            )
+        }
+    )
 
     type: Literal["memory_proposal"]
     title: str = Field(min_length=1, description="Short title for the memory proposal")
@@ -133,27 +141,37 @@ class MemoryProposalCard(CardModel):
         max_length=500,
         description="The earlier note this one corrects, quoted verbatim; accepting the proposal retires it",
     )
+    topic: str | None = Field(
+        default_factory=lambda: None,
+        max_length=40,
+        description="The subject the note is filed under on its shelf; the browser sends it with the note",
+    )
     proposal_id: str | None = Field(
         default=None,
         pattern=PROPOSAL_ID_PATTERN,
         description=(
-            "The server proposal this card shows (POST /api/internal/proposals). Absent: the browser "
+            "The server proposal this card shows (proposal-create). Absent: the browser "
             "writes the note through the reader's own session, as before proposals were server objects"
         ),
     )
 
 
 class OperationProposalCard(CardModel):
-    """A workspace operation the agent PROPOSES through the MCP surface and a person runs.
-
-    System-emitted for a write operation the agent called on the product's own MCP
-    server (ADR-0122): the call changed nothing, it stored an ``operation``
-    proposal (ADR-0105) and this card shows it. Accepting runs the operation
-    as the ACCEPTING person through the operation's own route, so that route's
-    authorization decides; dismissing runs nothing. ``proposal_id`` is
-    required: a call that stored no proposal has no card, and says so in its
-    own result text.
-    """
+    model_config = ConfigDict(
+        json_schema_extra={
+            "description": (
+                "A workspace operation the agent PROPOSES through the MCP surface and a person runs.\n"
+                "\n"
+                "System-emitted for a write operation the agent called on the product's own MCP\n"
+                "server (ADR-0122): the call changed nothing, it stored an ``operation``\n"
+                "proposal (ADR-0105) and this card shows it. Accepting runs the operation\n"
+                "as the ACCEPTING person through the operation's own route, so that route's\n"
+                "authorization decides; dismissing runs nothing. ``proposal_id`` is\n"
+                "required: a call that stored no proposal has no card, and says so in its\n"
+                "own result text."
+            )
+        }
+    )
 
     type: Literal["operation_proposal"] = "operation_proposal"
     title: str = Field(min_length=1, description="The one-line English description of what accepting would do")

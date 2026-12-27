@@ -1,0 +1,15 @@
+---
+# area: documents
+# date: 2026-12-03
+fixes:
+  - >
+    "Check photo" now appears only on a photo from the building site. The side
+    panel of a report or a drawing no longer offers to compare it with the
+    open marks.
+  - >
+    A revision that is approved but not yet published now says that
+    {productName} answers from it once it is published, not once it is
+    approved.
+  - >
+    On a phone, the button to discuss a sheet with annotations fits its bar
+    again instead of running over its edges.

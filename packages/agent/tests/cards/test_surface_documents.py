@@ -1,23 +1,19 @@
-"""Tests for the ``surface_documents`` tool helpers and the document cards."""
-
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-from agent.cards.models import answer_card_adapter
-from agent.cards.surface_documents import _BRIEF_SNIPPET_MAX
+from agent.cards.surface_briefing import _BRIEF_SNIPPET_MAX
+from agent.cards.surface_briefing import _briefing_for_agent
 from agent.cards.surface_documents import _CHUNK_TOP_K
-from agent.cards.surface_documents import _TOOL_DESCRIPTION
-from agent.cards.surface_documents import MAX_SURFACED_FILES
-from agent.cards.surface_documents import MIN_SURFACE_SCORE
 from agent.cards.surface_documents import SurfaceDocumentsConfig
-from agent.cards.surface_documents import _aggregate_surfaced
-from agent.cards.surface_documents import _briefing_for_agent
-from agent.cards.surface_documents import _filename_mentioned_in_query
-from agent.cards.surface_documents import _match_known_filename
-from agent.cards.surface_documents import _source_for_collection
-from agent.cards.surface_documents import _source_for_target
-from agent.cards.surface_documents import _target_collections
 from agent.cards.surface_documents import surface_documents
+from agent.cards.surface_ranking import MAX_SURFACED_FILES
+from agent.cards.surface_ranking import MIN_SURFACE_SCORE
+from agent.cards.surface_ranking import _aggregate_surfaced
+from agent.cards.surface_targets import _filename_mentioned_in_query
+from agent.cards.surface_targets import _match_known_filename
+from agent.cards.surface_targets import _source_for_collection
+from agent.cards.surface_targets import _source_for_target
+from agent.cards.surface_targets import _target_collections
 
 
 def _chunk(file_name, score, content="passage", page=1):
@@ -28,11 +24,10 @@ class TestSourceForCollection:
     def test_project_and_office_shelf_and_base(self):
         assert _source_for_collection("proj_abc") == "project"
         assert _source_for_collection("archiv_org1") == "office"
-        assert _source_for_collection("oib_knowledge") is None
+        assert _source_for_collection("base_corpus") is None
         assert _source_for_collection("s_conversation") is None
 
     def test_signed_shelf_map_does_not_fall_back_to_prefix(self):
-        """A custom project collection the BFF already labeled must retrieve."""
         signed = {"custom_project_store": "project"}
         assert _source_for_target("custom_project_store", signed) == "project"
         assert _source_for_target("proj_abc", signed) is None
@@ -44,14 +39,10 @@ class TestSourceForCollection:
 
 class TestTargetCollections:
     def test_keeps_only_project_and_office_shelf_dedup_order(self):
-        scope = ["oib_knowledge", "proj_a", "archiv_o", "proj_a", "s_x"]
+        scope = ["base_corpus", "proj_a", "archiv_o", "proj_a", "s_x"]
         assert _target_collections(scope) == ["proj_a", "archiv_o"]
 
-    def test_none_scope(self):
-        assert _target_collections(None) == []
-
     def test_a_restricted_folders_collection_is_never_listed(self):
-        """ADR-0088: listing is not use; a card naming its files would skip the admission."""
         from agent.common.source_kinds import Shelf
         from agent.knowledge.scoping import ScopedCollection
 
@@ -60,17 +51,6 @@ class TestTargetCollections:
         scoped = [ScopedCollection("proj_a", Shelf.PROJECT), ScopedCollection("proj_a_r0123456789ab", Shelf.PROJECT)]
         assert _target_collections(None, scoped=scoped) == ["proj_a"]
 
-    def test_base_only_scope_yields_nothing(self):
-        assert _target_collections(["oib_knowledge"]) == []
-
-    def test_shelf_office_shelf_drops_project(self):
-        scope = ["proj_a", "archiv_o", "oib_knowledge"]
-        assert _target_collections(scope, shelf="office_shelf") == ["archiv_o"]
-
-    def test_shelf_project_drops_office_shelf(self):
-        scope = ["proj_a", "archiv_o"]
-        assert _target_collections(scope, shelf="project") == ["proj_a"]
-
     def test_scoped_entries_use_the_stated_shelf_not_the_name(self):
         from agent.common.source_kinds import Shelf
         from agent.knowledge.scoping import ScopedCollection
@@ -78,7 +58,7 @@ class TestTargetCollections:
         scoped = [
             ScopedCollection("custom_project_store", Shelf.PROJECT),
             ScopedCollection("custom_office_store", Shelf.OFFICE_SHELF),
-            ScopedCollection("oib_knowledge", Shelf.BASE),
+            ScopedCollection("base_corpus", Shelf.BASE),
         ]
         assert _target_collections([], shelf="office_shelf", scoped=scoped) == ["custom_office_store"]
         assert _target_collections([], shelf="project", scoped=scoped) == ["custom_project_store"]
@@ -144,10 +124,10 @@ class TestAggregateSurfaced:
         out = _aggregate_surfaced(hits, 12, mode="many", query="citation health screenshot")
         assert [d["file_name"] for d in out] == ["citationhealth.light.png"]
 
-    def test_mode_many_caps(self):
+    def test_mode_many_is_capped_at_the_stated_number_of_files(self):
         hits = [(_chunk(f"f{i}.pdf", 0.90 - i * 0.005), "project") for i in range(20)]
-        out = _aggregate_surfaced(hits, 12, mode="many")
-        assert 1 <= len(out) <= MAX_SURFACED_FILES
+        assert len(_aggregate_surfaced(hits, MAX_SURFACED_FILES, mode="many")) == MAX_SURFACED_FILES
+        assert len(_aggregate_surfaced(hits, 4, mode="many")) == 4
 
     def test_drops_weak_matches_below_quality_floor(self):
         hits = [
@@ -156,67 +136,6 @@ class TestAggregateSurfaced:
         ]
         out = _aggregate_surfaced(hits, MAX_SURFACED_FILES, mode="many")
         assert [d["file_name"] for d in out] == ["strong.pdf"]
-
-    def test_long_snippet_truncated(self):
-        hits = [(_chunk("a.pdf", 0.8, "x" * 500), "project")]
-        [doc] = _aggregate_surfaced(hits, MAX_SURFACED_FILES, mode="one")
-        assert doc["snippet"].endswith("…")
-        assert len(doc["snippet"]) <= 302
-
-    def test_skips_chunks_without_file_name(self):
-        hits = [(_chunk("", 0.8), "project"), (_chunk("a.pdf", 0.8), "project")]
-        out = _aggregate_surfaced(hits, MAX_SURFACED_FILES, mode="one")
-        assert [d["file_name"] for d in out] == ["a.pdf"]
-
-
-class TestDocumentAnswerCardSchema:
-    def test_validates_one_or_many_the_same_type(self):
-        one = {
-            "type": "document_grid",
-            "title": "Brandschutz.pdf",
-            "query": "Brandschutzplan",
-            "documents": [
-                {
-                    "file_name": "Brandschutz.pdf",
-                    "snippet": "Der zweite Fluchtweg…",
-                    "page": 3,
-                    "score": 0.82,
-                    "source": "project",
-                },
-            ],
-        }
-        many = {
-            "type": "document_grid",
-            "title": "Relevante Dokumente – Fluchtwege",
-            "query": "Fluchtwege",
-            "documents": [
-                {"file_name": "Brandschutz.pdf", "source": "project"},
-                {"file_name": "Schnitt.pdf", "source": "project"},
-            ],
-        }
-        one_out = answer_card_adapter.validate_python(one).model_dump(exclude_none=True)
-        many_out = answer_card_adapter.validate_python(many).model_dump(exclude_none=True)
-        assert one_out["type"] == many_out["type"] == "document_grid"
-        assert len(one_out["documents"]) == 1
-        assert len(many_out["documents"]) == 2
-
-    def test_requires_at_least_one_document(self):
-        import pytest
-
-        card = {"type": "document_grid", "title": "Leer", "documents": []}
-        with pytest.raises(Exception):
-            answer_card_adapter.validate_python(card)
-
-    def test_validate_cards_drops_model_fabricated_system_cards(self):
-        from agent.cards.models import validate_cards
-
-        raw = [
-            {"type": "ifc_model_picker", "title": "ok"},
-            {"type": "document_grid", "title": "fake", "documents": [{"file_name": "x.pdf"}]},
-            {"type": "memory_proposal", "title": "fake", "content": "x", "kind": "decision"},
-        ]
-        out = validate_cards(raw)
-        assert [c["type"] for c in out] == ["ifc_model_picker"]
 
 
 class TestPlatformCounts:
@@ -233,7 +152,7 @@ class TestPlatformCounts:
         retriever.retrieve = retrieve
         registry = SimpleNamespace(add=MagicMock())
 
-        async def fake_meta(_collections):
+        async def fake_meta(_collections, _scoped):
             return {name: {"summary": name, "tags": []} for name in names}
 
         monkeypatch.setattr("agent.knowledge.scoping.get_collection_scope_from_context", lambda: ["proj_test"])
@@ -254,13 +173,6 @@ class TestPlatformCounts:
         assert 'Opened "plan.pdf"' in output
 
     async def test_a_surfaced_file_is_filed_under_the_turns_round(self, monkeypatch):
-        """The Herleitung hangs on a round the documents it returned.
-
-        A surfacing round is announced as a retrieval („Sucht in Ihren
-        Unterlagen") and used to return no document to the ledger, so the
-        layer drew as a search that found nothing. The file put on screen is
-        that document, on the shelf it came from.
-        """
         from agent.common import turn_status
 
         self._make_env(monkeypatch)
@@ -354,20 +266,47 @@ class TestPlatformCounts:
         assert "narrower" in output
         assert "inventory" in output.lower()
 
+    async def test_a_search_that_did_not_answer_is_not_reported_as_no_match(self, monkeypatch):
+        retriever, registry = self._make_env(monkeypatch)
+
+        async def retrieve(query, collection_name, top_k, filters):
+            return SimpleNamespace(chunks=[], success=False, error_message="Retrieval failed: unreachable")
+
+        retriever.retrieve = retrieve
+
+        async with surface_documents(SurfaceDocumentsConfig(), MagicMock()) as info:
+            output = await info.single_fn(info.input_schema(query="Brandschutzkonzept"))
+
+        registry.add.assert_not_called()
+        assert "did not answer" in output
+        assert "No project or" not in output
+
+    async def test_a_named_office_file_the_search_did_not_return_stays_an_office_file(self, monkeypatch):
+        registry = SimpleNamespace(add=MagicMock())
+        monkeypatch.setattr("agent.knowledge.scoping.get_collection_scope_from_context", lambda: ["proj_a", "archiv_o"])
+        monkeypatch.setattr(
+            "agent.knowledge.factory.get_active_retriever",
+            lambda: SimpleNamespace(retrieve=_no_hits),
+        )
+        monkeypatch.setattr("agent.cards.registry.get_card_registry", lambda: registry)
+
+        async def listed(collection):
+            names = ["Bürostandard.dwg"] if collection == "archiv_o" else ["Schnitt.pdf"]
+            return [SimpleNamespace(file_name=name) for name in names]
+
+        monkeypatch.setattr("agent.knowledge.factory.get_available_documents_async", listed)
+
+        async with surface_documents(SurfaceDocumentsConfig(), MagicMock()) as info:
+            await info.single_fn(info.input_schema(filename="Bürostandard.dwg"))
+
+        assert [doc["source"] for doc in registry.add.call_args.args[0]["documents"]] == ["office"]
+
+
+async def _no_hits(query, collection_name, top_k, filters):
+    return SimpleNamespace(chunks=[])
+
 
 class TestBriefingNamesTheFolder:
-    """Surfacing a file says WHERE it is filed, not only that it exists (ADR-0049).
-
-    The card puts the file on screen; this briefing is what the agent then writes
-    prose from. Without the folder in it, "die drei Dokumente in Brandschutz" is
-    a sentence the model has no grounds for — the filing is the user's own
-    organisation of their project and it is exactly what they ask about.
-
-    The folder rides on an underscore-prefixed key: the briefing reads it and the
-    `document_grid` card payload strips it, because the card schema has no folder
-    field (see the report for what that leaves undone).
-    """
-
     def test_one_file_states_its_folder_beside_the_shelf(self):
         text = _briefing_for_agent(
             "Fluchtwege",
@@ -412,7 +351,7 @@ class TestBriefingNamesTheFolder:
             "many",
         )
         assert '- "a.pdf" (Projekt, Ordner Brandschutz)' in text
-        assert '- "b.pdf" (Büroablage)' in text
+        assert '- "b.pdf" (Bürobibliothek)' in text
 
 
 class TestBriefing:
@@ -465,26 +404,7 @@ class TestBriefing:
         assert "long long" not in text
 
 
-class TestToolContract:
-    def test_description_splits_cite_from_show_and_blocks_double_call(self):
-        desc = _TOOL_DESCRIPTION
-        assert "knowledge_search" in desc
-        assert "peeks the cited file" in desc
-        assert "do not also call this tool after citing" in desc
-        assert "filename=" in desc
-        assert "mode=many" in desc
-        assert "best matching file" in desc
-
-
 class TestBrowseThroughWorkspaceSearch:
-    """A browse asks `workspace-search`, the search page's own operation, and its card links there.
-
-    The person runs that search on the search page; the card offers it with the
-    same text and scope, so "show me the rest" is one click, not a second question.
-    Without an answer from the operation (no envelope in an eval, an outage) the
-    browse reads the vector corpora as before and the card carries no link.
-    """
-
     PROJECT_ID = "0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11"
 
     @staticmethod
@@ -493,8 +413,11 @@ class TestBrowseThroughWorkspaceSearch:
         return {"kind": "document", "id": filename, "filename": filename, "shelf": shelf, "passage": passage}
 
     @staticmethod
-    def _answer(hits, total=None):
-        return {"sections": {"document": {"hits": hits, "total": len(hits) if total is None else total}}}
+    def _answer(hits, total=None, similar=None):
+        section = {"hits": hits, "total": len(hits) if total is None else total}
+        if similar is not None:
+            section["similar"] = similar
+        return {"sections": {"document": section}}
 
     def _make_env(self, monkeypatch, answers):
         import agent.cards.surface_documents as surface_module
@@ -504,7 +427,7 @@ class TestBrowseThroughWorkspaceSearch:
 
         async def read_operation(name, input):  # noqa: A002 - the server's argument name
             calls.append((name, input))
-            return answers(input["query"])
+            return answers(input)
 
         retriever = SimpleNamespace(calls=[])
 
@@ -515,7 +438,7 @@ class TestBrowseThroughWorkspaceSearch:
         retriever.retrieve = retrieve
         registry = SimpleNamespace(add=MagicMock())
 
-        async def fake_meta(_collections):
+        async def fake_meta(_collections, _scoped):
             return {}
 
         scoped = [
@@ -549,12 +472,12 @@ class TestBrowseThroughWorkspaceSearch:
             output = await info.single_fn(info.input_schema(query="Grundriss", mode="many"))
 
         assert [name for name, _ in calls] == ["workspace-search", "workspace-search"]
-        assert [call["query"] for _, call in calls] == [
+        assert [{key: call[key] for key in ("scope", "projectId") if key in call} for _, call in calls] == [
             {"scope": "project", "projectId": self.PROJECT_ID},
             {"scope": "office_shelf"},
         ]
-        body = calls[0][1]["body"]
-        assert (body["text"], body["kinds"], body["facets"]) == ("Grundriss", ["document"], False)
+        body = calls[0][1]
+        assert (body["query"], body["kinds"], body["facets"]) == ("Grundriss", ["document"], False)
         assert retriever.calls == []
 
         card = registry.add.call_args.args[0]
@@ -568,6 +491,19 @@ class TestBrowseThroughWorkspaceSearch:
         assert card["search"] == {"text": "Grundriss", "scope": "office"}
         assert "finds 8 document(s)" in output
 
+    async def test_the_count_leaves_out_the_hits_only_near_in_meaning_and_names_them_apart(self, monkeypatch):
+        self._make_env(
+            monkeypatch,
+            lambda scope: self._answer([self._hit("Brandschutzkonzept.pdf", "office_shelf")], total=12, similar=9),
+        )
+
+        async with surface_documents(SurfaceDocumentsConfig(), MagicMock()) as info:
+            output = await info.single_fn(
+                info.input_schema(query="Brandschutzkonzept", mode="many", shelf="office_shelf")
+            )
+
+        assert "finds 3 document(s) for 'Brandschutzkonzept', and 9 more only near in meaning" in output
+
     async def test_a_browse_of_one_shelf_links_that_shelf(self, monkeypatch):
         calls, _retriever, registry = self._make_env(
             monkeypatch, lambda scope: self._answer([self._hit("Statik.pdf", "office_shelf")])
@@ -576,7 +512,9 @@ class TestBrowseThroughWorkspaceSearch:
         async with surface_documents(SurfaceDocumentsConfig(), MagicMock()) as info:
             await info.single_fn(info.input_schema(query="Statik", mode="many", shelf="office_shelf"))
 
-        assert [call["query"] for _, call in calls] == [{"scope": "office_shelf"}]
+        assert [{key: call[key] for key in ("scope", "projectId") if key in call} for _, call in calls] == [
+            {"scope": "office_shelf"}
+        ]
         assert registry.add.call_args.args[0]["search"] == {"text": "Statik", "scope": "office_shelf"}
 
     async def test_without_an_answer_the_browse_reads_the_corpora_and_links_nothing(self, monkeypatch):

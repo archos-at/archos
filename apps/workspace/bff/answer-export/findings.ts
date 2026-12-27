@@ -1,11 +1,6 @@
-/**
- * The Befundmatrix as document blocks: one table, the same four columns the
- * screen shows, in the reader's words. Read defensively like the cards — a
- * stored payload from any build still exports.
- */
-
 import type { DocBlock } from './blocks'
 import { cell } from './blocks'
+import { pageForReader } from '@/lib/documents/text-file-name'
 import { sanitizeFindings } from '@/lib/conversations/message-findings'
 
 type Translator = (key: string, values?: Record<string, string | number>) => string
@@ -14,11 +9,12 @@ export function findingsBlocks(findings: unknown, t: Translator): DocBlock[] {
   const sanitized = sanitizeFindings(findings)
   if (!sanitized) return []
   const rows = sanitized.items.map((item) => {
+    const page = pageForReader(item.reference?.document, item.reference?.page)
     const reference = item.reference
       ? [
           item.reference.document,
           item.reference.section,
-          item.reference.page ? `S. ${item.reference.page}` : undefined,
+          page ? t('page', { page }) : undefined,
         ]
           .filter(Boolean)
           .join(' · ')

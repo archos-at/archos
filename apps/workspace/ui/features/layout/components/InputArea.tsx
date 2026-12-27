@@ -1,19 +1,10 @@
-/**
- * InputArea Component
- *
- * Chat input area at the bottom of the chat view.
- * Includes text input, tool buttons, and send action.
- * Uses WebSocket (useWebSocketChat) for full HITL support.
- *
- * When there's a pending interaction (HITL prompt), the input switches
- * to response mode and uses respondToInteraction instead of sendMessage.
- *
- * Disabled state when user is not authenticated.
- */
-
 'use client'
 
 import { type FC, memo } from 'react'
+import { useChatStarted } from '../hooks/use-chat-started'
+import { useComposerRest } from '../hooks/use-composer-rest'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { useKeyboardUp } from '@/components/shell/use-keyboard-up'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 
@@ -27,46 +18,48 @@ import { MentionPicker } from '@/features/collaboration/components/MentionPicker
 import { SlashCommandPicker } from '@/features/skills/components/SlashCommandPicker'
 import { ComposerSearchPicker } from '@/features/search'
 import { useInputAreaController } from './input-area/use-input-area-controller'
+import { useComposerArriving } from '../hooks/use-composer-arrival'
 import type { InputAreaProps } from './input-area/use-input-area-controller'
-import { ComposerAboveField } from './input-area/composer-above-field'
+import { ComposerAboveField, ComposerApproval } from './input-area/composer-above-field'
 import { ComposerField } from './input-area/composer-field'
 import { ComposerControls } from './input-area/composer-controls'
+import { composerHoldsMaterial, composerSaysSomething } from './input-area/composer-contents'
 
-export type { ConnectionMode } from './input-area/use-input-area-controller'
+import { useTemporarySwitch } from '@/features/chat/conversation-privacy'
 
-/**
- * Chat input component with text area and action buttons.
- * Positioned at the bottom of the chat area.
- *
- * Uses WebSocket connection for full HITL (human-in-the-loop) support.
- * Set connectionMode='sse' to disable auto-connect (useful for testing).
- *
- * When pendingInteraction exists, input switches to response mode:
- * - Different placeholder text
- * - Uses respondToInteraction instead of sendMessage
- * - Shows visual indicator
- */
 export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
   const controller = useInputAreaController(props)
+  const chatStarted = useChatStarted()
+  const arriving = useComposerArriving(props.isAuthenticated ?? false)
+  const temporary = useTemporarySwitch(controller.currentConversationId).pressed
+  const keyboardUp = useKeyboardUp()
+  const { resting, engage } = useComposerRest(controller.composerRef, {
+    chatStarted,
+    message: controller.message,
+    holdsMaterial: composerHoldsMaterial(controller),
+    saysSomething: composerSaysSomething(controller),
+  })
+  useHeightGlide(controller.composerRef, resting)
 
   return (
     <div
       ref={controller.composerRootRef}
+      data-arriving={arriving || undefined}
+      data-testid="composer-root"
       className={cn(
         THREAD_COLUMN,
         THREAD_GUTTER,
-        'flex flex-col pt-3 pb-[max(0.75rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))] sm:pt-4 sm:pb-4'
+        'flex flex-col pt-3 pb-[max(0.75rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))] sm:pt-4 sm:pb-4',
+        'data-arriving:**:transition-none'
       )}
     >
       {/* The mention picker is anchored to the composer CARD and opens above it,
           spanning its full width — the Slack/Linear placement. Caret-pixel tracking
           inside a textarea is fragile and buys nothing here. */}
       <Popover
-        open={controller.mentionPickerOpen || controller.slash.open || controller.reference.open}
+        open={!controller.coversField && (controller.mentionPickerOpen || controller.slash.open || controller.reference.open)}
         onOpenChange={(open) => {
           if (open) return
-          // Dismiss whichever panel was showing. All can be told to close: only
-          // one of them is open, and the others' flags are already false.
           controller.setMentionDismissed(true)
           controller.slash.dismiss()
           controller.reference.dismiss()
@@ -75,50 +68,31 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
         <PopoverAnchor asChild>
           <div
             ref={controller.composerRef}
+            data-temporary={temporary || undefined}
+            data-resting={resting || undefined}
+            onFocus={(event) => {
+              if (event.target instanceof HTMLTextAreaElement) engage()
+            }}
             className={cn(
-              // Composer card: a glass surface, not an opaque card — `bg-card/90`
-              // + `backdrop-blur-md` so it reads as floating OVER the transcript
-              // (the same language the toolbar pills and the bottom fade scrim
-              // use) rather than as one more opaque block stacked under the last
-              // message. The `supports-` step is the no-blur fallback. A single
-              // hairline `border-input` — the same alpha-ink grey every text
-              // field in the kit carries, one step up from the generic
-              // `border` — draws the edge of the card so it reads as a field to
-              // type into rather than as a floating patch of glass. Focus is
-              // that edge turning to `--ring` (`FIELD_FOCUS_WITHIN_RING`, the
-              // focus every field in the app takes), never a ring around it:
-              // the 2px ring it had was the "too thick" mark of Notion #38.
-              // `@container`: the control row folds by the CARD's width, not the
-              // window's (a split view narrows it on a wide screen).
-              // Textarea on top, control row below with no rule
-              // between them: a hairline there read as a stray line across the
-              // card, and the card's own edge already groups the two.
-              // The focus is neutral ink. It was `accent-pop` — a green glow
-              // meant to read as "live" — and the accent was withdrawn: on the
-              // one surface where a colour is on screen for the whole time
-              // somebody is composing, green did not read as liveness so much as
-              // as a status, competing with the provenance greens the answer
-              // below it uses to mean something. See the design doc §"Accent
-              // pop" for what the accent was for and why it is gone.
-              // NOT `active:scale-95`: the press response belongs on the controls a
-              // reader actually presses (the chips and buttons in the row below), and
-              // this div is the card that HOLDS them. With it here, putting the caret
-              // in the textarea shrank the whole composer — text, chips and all — on
-              // every mousedown, which reads as the surface flinching away from the
-              // click rather than as a control acknowledging a press.
-              '@container bg-card/90 supports-[backdrop-filter]:bg-card/85 border-input relative flex flex-col rounded-xl border px-3 py-2.5 shadow-md backdrop-blur-md sm:px-4',
+              'group/composer @container bg-card/90 supports-[backdrop-filter]:bg-card/85 phone:py-1.5 relative flex flex-col rounded-xl px-3 py-2.5 backdrop-blur-md @min-[40rem]/chat:px-4',
+              // Solid on a phone: Safari's blur is not a cover the thread can be trusted under.
+              'phone:data-resting:flex-row phone:data-resting:items-end phone:data-resting:py-1',
+              'max-md:bg-card max-md:supports-[backdrop-filter]:bg-card max-md:backdrop-blur-none',
+              'outline-1 -outline-offset-1 outline-dashed transition-[outline-color,box-shadow] duration-quick ease-out motion-reduce:transition-none',
+              temporary ? 'outline-foreground shadow-none' : 'outline-transparent shadow-md',
               FIELD_FOCUS_WITHIN_RING,
               controller.isDisabledByAuth && 'opacity-60'
             )}
           >
-            <ComposerAboveField controller={controller} />
-            <ComposerField controller={controller} />
-            <ComposerControls controller={controller} />
+            <ComposerApproval controller={controller} />
+            <div className={controller.coversField ? 'hidden' : 'contents'} data-testid="composer-writing">
+              <ComposerAboveField controller={controller} />
+              <ComposerField controller={controller} resting={resting} />
+              <ComposerControls controller={controller} />
 
-            {/* Single hint slot: the first applicable helper line, announced
-                politely. The Deep-Research intent echo was deleted — the pill's
-                title carries it — so an armed pill shows no line at all. */}
-            <div aria-live="polite">{controller.composerHint}</div>
+              {/* One slot: the first applicable hint, announced politely. */}
+              <div aria-live="polite">{controller.composerHint}</div>
+            </div>
           </div>
         </PopoverAnchor>
 
@@ -126,6 +100,7 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
             nothing but placement and width. Focus must NOT move here: the user is
             typing, and the textarea forwards the navigation keys. */}
         <PopoverContent
+          anchoredOnPhone
           side="top"
           align="start"
           sideOffset={8}
@@ -133,18 +108,9 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
           onFocusOutside={(event) => event.preventDefault()}
-          // A tap on a row must not take the focus from the textarea. Focus
-          // moves on the press, before the row's click; once the field has
-          // blurred, iOS drops the keyboard, and the caret restored after the
-          // insertion (an effect, not a gesture) cannot raise it again. The
-          // reader picked a name and lost the keyboard they were typing on.
-          // Cancelling the press keeps the focus where it is; the click still
-          // arrives, and scrolling the list is a touch-action, not a press.
           onPointerDown={(event) => event.preventDefault()}
           onMouseDown={(event) => event.preventDefault()}
           onInteractOutside={(event) => {
-            // Clicking inside the composer (e.g. moving the caret) is not
-            // "clicking away" — only a click outside it dismisses the picker.
             const target = event.target as Node | null
             if (target && controller.composerRef.current?.contains(target)) event.preventDefault()
           }}
@@ -160,6 +126,7 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
           ) : controller.slash.open ? (
             <SlashCommandPicker
               ref={controller.slash.pickerRef}
+              instant
               query={controller.slash.query}
               skills={controller.slash.skills}
               loading={controller.slash.loading}
@@ -169,6 +136,7 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
           ) : (
             <MentionPicker
               ref={controller.mentionPickerRef}
+              instant
               query={controller.mentionQuery?.query ?? ''}
               candidates={controller.mentionData?.candidates ?? []}
               canInvite={controller.mentionData?.canInvite ?? false}
@@ -180,24 +148,21 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
         </PopoverContent>
       </Popover>
 
-      {/* AI-transparency disclosure (EU AI Act Art. 50): users must know they
-          interact with an AI system and that answers can be wrong. Kept to a
-          single compact line so it costs minimal vertical space on both mobile
-          and desktop, while staying persistently visible, legible and not
-          hidden behind a click, per the Art. 50(5) "clear and distinguishable"
-          standard. That standard is carried by the SENTENCE, which is
-          unabridged, always rendered and never collapsed; it used to be led by
-          a spark glyph as well, and the glyph was reinforcement rather than the
-          disclosure. The composer floats over the scrolling chat, so a light
-          blurred pill keeps it readable over messages behind it. */}
-      <div className="mt-1.5 flex justify-center">
-        {/* Frosted, not hand-derived: this hint sits ON the transcript, and the
-            alpha pair is what `backdrop-blur-sm` has to blur (the `supports-`
-            step is the no-blur fallback). */}
-        <p className="text-muted-foreground bg-muted/70 supports-[backdrop-filter]:bg-muted/45 inline-flex max-w-[calc(100%-1rem)] items-center rounded-lg px-2.5 py-1 text-center text-xs leading-snug backdrop-blur-sm">
-          {controller.t('inputArea.aiDisclosure')}
-        </p>
-      </div>
+      {/* Its row stands on an empty chat too, unseen: mounted with the first
+          message, it grew the composer by a line in the frame the chat started. */}
+      <p
+        className={cn(
+          'text-muted-foreground mt-1.5 px-2 text-center text-xs leading-snug',
+          'transition-opacity duration-quick ease-out motion-reduce:transition-none',
+          !chatStarted && 'opacity-0 max-md:opacity-100',
+          keyboardUp && 'phone:hidden'
+        )}
+        data-testid="ai-disclosure"
+        data-shown={chatStarted || undefined}
+      >
+        <span className="phone:hidden">{controller.t('inputArea.aiDisclosure')}</span>
+        <span className="phone:inline hidden">{controller.t('inputArea.aiDisclosureShort')}</span>
+      </p>
 
       {/* Manage-files dialog — one controlled instance shared by the desktop
           button and the mobile text entry. Mobile: a bottom sheet that slides up

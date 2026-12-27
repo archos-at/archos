@@ -1,0 +1,9 @@
+---
+# area: bim
+# date: 2026-12-15
+improvements:
+  - >
+    A cut through a model now fills the walls, slabs and columns it passes through in solid ink and its windows and doors in white, and the rest of the model fades back, so the cut reads like a drawn plan.
+fixes:
+  - >
+    On a model placed at its real height above sea level, the cut of a storey now lands a metre above that storey's floor instead of somewhere else in the building.

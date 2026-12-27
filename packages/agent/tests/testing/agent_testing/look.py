@@ -1,15 +1,18 @@
-"""The look tool suites' stored PDF and canvas room."""
-
 from __future__ import annotations
 
 import io
 
-import knowledge_layer.ingest.adapter as llm_adapter
 import knowledge_layer.view_image as view
 import pypdfium2 as pdfium
 import pytest
 
+from agent.common.stored_file import StoredFile
 from agent_testing.canvas import answering
+from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import JPEG
+from agent_testing.file_service import ORGANISATION
+from agent_testing.file_service import stand_in_file_service
+from agent_testing.file_service import words
 
 
 def _pdf() -> bytes:
@@ -22,25 +25,24 @@ def _pdf() -> bytes:
 
 @pytest.fixture
 def stored(monkeypatch):
-    """A project PDF the lookup finds in ``proj_1`` (or wherever asked) and the store hands back."""
     asked: list[tuple[str, str]] = []
+    service = stand_in_file_service(monkeypatch)
+    service.hold(data=_pdf(), pictures={1: JPEG, 2: JPEG}, words={1: words(), 2: words()})
 
-    async def locate(collection, file_name, organization_id=None, image_index=None):
+    async def locate(collection, file_name, organization_id=None, document_id=None, version=None, strict=False):
         asked.append((collection, file_name))
-        return ("key", None) if collection == "proj_1" else None
+        return StoredFile(ORGANISATION, FILE_ID) if collection == "proj_1" else None
 
     monkeypatch.setenv("VIEW_IMAGES_ENABLED", "true")
-    monkeypatch.setattr(llm_adapter, "_get_vlm_api_key", lambda: "sk-test")
-    monkeypatch.setattr(view, "_find_pdf", lambda _name: None)
-    monkeypatch.setattr(view, "_resolve_storage_location", locate)
-    monkeypatch.setattr(view, "_fetch_seaweed_bytes", lambda *_: _pdf())
+    monkeypatch.setenv("VLM_API_KEY", "sk-test")
+    monkeypatch.setattr(view, "_corpus_file", lambda _name: None)
+    monkeypatch.setattr(view, "locate", locate)
     monkeypatch.setattr(view, "turn_sees", _sees)
     return asked
 
 
 @pytest.fixture(autouse=True)
 def room(monkeypatch, calls):
-    """The canvas route answers every glow; a test that needs another answer calls ``answering`` again."""
     answering(monkeypatch, calls, {"ok": True})
     return calls
 

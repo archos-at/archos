@@ -1,16 +1,5 @@
 'use client'
 
-/**
- * Organisation → what Piloti has learned about the office's conventions
- * (ADR-0129): each counted line in German, with the count behind it, and a
- * button to confirm or decline it. Confirmed lines are kept for Piloti even
- * when later counts fall short; declined lines never reach it again. Taking a
- * decision back is the same button on the decided line.
- *
- * The lines are the server's (`GET /api/organization/office-conventions`); a
- * decision is one POST that returns the updated list.
- */
-
 import { type FC, useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -31,11 +20,6 @@ import type {
 
 type Translate = ReturnType<typeof useTranslations>
 
-/**
- * One line as a sentence; the folder and shape are the office's own words. The
- * Dokumentart is a stored tag, read through `labelOf` (`tagLabel` with the
- * `files` translator) so a token such as `correspondence` reads as its label.
- */
 export function conventionSentence(
   t: Translate,
   line: ConventionLine,
@@ -82,15 +66,15 @@ const LineRow: FC<LineRowProps> = ({ view, busy, onDecide }) => {
         {decision === 'declined' && <Badge variant="secondary">{t('officeConventions.declined')}</Badge>}
         {decision === null ? (
           <>
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => onDecide(line.key, 'confirmed')}>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => onDecide(line.key, 'confirmed')} data-attr="office-convention-confirm">
               {t('officeConventions.confirm')}
             </Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => onDecide(line.key, 'declined')}>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => onDecide(line.key, 'declined')} data-attr="office-convention-decline">
               {t('officeConventions.decline')}
             </Button>
           </>
         ) : (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => onDecide(line.key, 'undecided')}>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => onDecide(line.key, 'undecided')} data-attr="office-convention-undo">
             {t('officeConventions.undo')}
           </Button>
         )}
@@ -99,13 +83,15 @@ const LineRow: FC<LineRowProps> = ({ view, busy, onDecide }) => {
   )
 }
 
-export const OfficeConventionsCard: FC = () => {
+export const OfficeConventionsCard: FC<{ initial?: OfficeConventionsView }> = ({ initial }) => {
   const t = useTranslations(organizationCopy)
-  const [view, setView] = useState<OfficeConventionsView | null>(null)
+  const [view, setView] = useState<OfficeConventionsView | null>(initial ?? null)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
 
+  const known = initial !== undefined
   useEffect(() => {
+    if (known) return
     let cancelled = false
     getOfficeConventions()
       .then((body) => {
@@ -117,7 +103,7 @@ export const OfficeConventionsCard: FC = () => {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [known])
 
   const decide = useCallback(
     async (lineKey: string, decision: 'confirmed' | 'declined' | 'undecided') => {

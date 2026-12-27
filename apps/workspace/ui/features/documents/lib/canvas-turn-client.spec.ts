@@ -1,23 +1,15 @@
-/**
- * The canvas's turn client against a scripted socket and a recorded `fetch`.
- *
- * What is pinned: the conversation exists before the socket opens, the
- * question is stored as a row of it, and the `user_message` carries the
- * document, the box and the thread; answer events fold into one view; every
- * question ends (refused, unanswered twice, silent twice, stopped); one turn
- * at a time; a gap in the stream is attached from the last seq folded; a
- * question whose server reads neither its box nor its thread says so.
- */
-
+// @vitest-environment node
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CONNECTION_WAIT_NOTE_AFTER_MS } from '@/adapters/api/connection-wait'
 import type { TurnSocket, TurnSocketOptions } from '@/adapters/api/turn-socket'
 import type { ClientMessage } from '@/adapters/api/wire-v2'
-import type { TurnView } from '@/features/chat/lib/turn-fold'
+import type { TurnView } from '@/lib/turns/turn-fold'
+import { focusRegionOf } from '@/features/chat/lib/canvas-bridge'
 import { eventOf, frameOf } from '@/test-utils/wire-v2-fixtures'
-import { CANVAS_ACK_TIMEOUT_MS, CanvasTurnError, canvasDegradations, createCanvasTurnClient } from './canvas-turn-client'
+import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
+import { CANVAS_ACK_TIMEOUT_MS, CanvasTurnError, canvasDegradations, canvasUserMessage, createCanvasTurnClient } from './canvas-turn-client'
 
-/** A socket the test plays: opens on connect, records what is sent, delivers frames on cue. */
 function scriptedSocket() {
   const sent: ClientMessage[] = []
   let options: TurnSocketOptions | null = null
@@ -51,7 +43,6 @@ function scriptedSocket() {
   }
 }
 
-/** A `fetch` that answers 201 (or what `status` says) and records each request. */
 function recordedFetch(status: (path: string) => number = () => 201) {
   const calls: Array<{ path: string; body: unknown }> = []
   const run = vi.fn(async (path: string, init?: RequestInit) => {
@@ -72,7 +63,7 @@ function setup(status?: (path: string) => number) {
     conversationId: 'conv_1',
     projectId: 'proj_1',
     documentId: 'doc_1',
-    title: 'Grundriss.pdf · Prüfansicht',
+    title: 'Grundriss.pdf',
     onTurn: (view) => views.push(view),
     onConversation,
     createSocket: socket.create,
@@ -106,7 +97,7 @@ describe('the canvas turn client', () => {
         path: '/api/conversations',
         body: {
           id: 'conv_1',
-          title: 'Grundriss.pdf · Prüfansicht',
+          title: 'Grundriss.pdf',
           projectId: 'proj_1',
           subjectResourceType: 'document',
           subjectResourceId: 'doc_1',
@@ -131,7 +122,7 @@ describe('the canvas turn client', () => {
         focus_document_id: 'doc_1',
         focus_version_id: null,
         focus_version_state: 'in_review',
-        focus_region: { ...REGION, annotation_id: 'ann_7' },
+        focus_region: focusRegionOf({ ...REGION, annotation_id: 'ann_7' }),
         reply_in_thread: true,
         reasoning_effort: 'low',
       },
@@ -189,7 +180,6 @@ describe('the canvas turn client', () => {
 
     await vi.advanceTimersByTimeAsync(CANVAS_ACK_TIMEOUT_MS)
     expect(socket.socket.reconnect).toHaveBeenCalledTimes(1)
-    // The reopened socket said hello: the question went out again.
     expect(socket.sent.filter((message) => message.type === 'user_message')).toHaveLength(2)
     expect(last().phase).toBe('running')
 
@@ -230,7 +220,6 @@ describe('the canvas turn client', () => {
       shown: { seq: 2, chars: 8 },
     })
     expect(last()).toMatchObject({ phase: 'finished', outcome: 'cancelled', text: 'Eine Tür' })
-    // Free again.
     await expect(client.ask({ text: 'Noch eine', region: REGION }, 'turn-2')).resolves.toBeUndefined()
   })
 
@@ -247,7 +236,7 @@ beforeEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('a note for the turn Piloti is working on', () => {
+describe('a note for the turn the agent is working on', () => {
   const started = () => ({ type: 'RUN_STARTED', message_id: 'answer-1' })
   const finishedBody = { type: 'RUN_FINISHED', outcome: 'answered', result: { message_id: 'answer-1', text: 'Die Treppe.' } }
 
@@ -260,7 +249,7 @@ describe('a note for the turn Piloti is working on', () => {
 
     expect(client.steer('nicht die Tür, die Treppe', { region: REGION, onLeftover: leftover })).toBe(true)
     const note = socket.sent.find((message) => message.type === 'steer') as Record<string, unknown>
-    expect(note).toMatchObject({ turn_id: 'turn-1', text: 'nicht die Tür, die Treppe', focus_region: REGION })
+    expect(note).toMatchObject({ turn_id: 'turn-1', text: 'nicht die Tür, die Treppe', focus_region: focusRegionOf(REGION) })
 
     socket.deliver(2, { type: 'CUSTOM', name: 'steer_received', value: { steer_id: note.steer_id, text: 'nicht die Tür, die Treppe' } })
     socket.deliver(3, { type: 'CUSTOM', name: 'steer_applied', value: { steer_id: note.steer_id, round: 2 } })
@@ -306,7 +295,7 @@ describe('a question its server cannot read whole', () => {
       conversation_id: 'c',
       message_id: 't',
       text: 'x',
-      focus_region: { ...REGION },
+      focus_region: focusRegionOf(REGION),
       reply_in_thread: true,
     }
     expect(canvasDegradations(message, () => false)).toEqual(['region', 'thread'])
@@ -367,16 +356,25 @@ describe('a turn that goes silent', () => {
     socket.deliver(1, { type: 'RUN_STARTED', message_id: 'a-1' })
     expect(views.at(-1)?.phase).toBe('running')
 
-    // The socket drops under the turn: nothing for a drop the first attempt mends.
     socket.options()?.onStatus?.('reconnecting')
     vi.advanceTimersByTime(CONNECTION_WAIT_NOTE_AFTER_MS - 1)
     expect(restoring).toEqual([])
     socket.options()?.onStatus?.('connecting')
     vi.advanceTimersByTime(1)
     expect(restoring).toEqual([true])
-    // The turn is still the person's to wait on: the client has not failed it.
     expect(views.at(-1)?.phase).toBe('running')
     socket.options()?.onStatus?.('open')
     expect(restoring).toEqual([true, false])
+  })
+})
+
+describe('where the answer to a question on a document is read', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('goes with the question as the page knows it, and not at all where the page cannot look', () => {
+    vi.stubGlobal('window', { matchMedia: (query: string) => ({ matches: query === PHONE_QUERY }) })
+    expect(canvasUserMessage('conv_1', 'doc_1', 'turn-1', { text: 'Was ist das?' })).toMatchObject({ answer_read_in: 'phone' })
+    vi.unstubAllGlobals()
+    expect(canvasUserMessage('conv_1', 'doc_1', 'turn-1', { text: 'Was ist das?' })).not.toHaveProperty('answer_read_in')
   })
 })

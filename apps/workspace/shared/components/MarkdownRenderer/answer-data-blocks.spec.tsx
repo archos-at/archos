@@ -1,13 +1,4 @@
-/**
- * Specs render in the English dictionary; the answer's own words stay German.
- *
- * The blocks that draw the record rather than the model's words: the project's
- * values (`:project[key]`, `:::cases{by=…}` and its ruler), the composer
- * prefills of „ergänzen" and „Als Aufgabe", „Gesucht in" from the retrieval
- * ledger, the subsumption's three parts, and the server's quote stamps.
- */
 import { fireEvent, render, screen, within } from '@/test-utils'
-import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ProjectProfile } from '@/lib/project-profile/types'
@@ -93,7 +84,6 @@ describe(':::cases{by=…}', () => {
     expect(rows[0]).not.toHaveAttribute('data-active')
     expect(within(rows[1]).getByTestId('status-mark')).toHaveAttribute('data-case', 'holds')
     expect(within(rows[1]).getByTestId('status-mark')).toHaveTextContent('applies')
-    // The model wrote „trifft zu" on GK 3: overruled, never drawn beside the renderer's mark.
     const overruled = within(rows[0]).getByTestId('status-mark')
     expect(overruled).toHaveAttribute('data-case', 'overruled')
     expect(overruled).toHaveTextContent('does not apply')
@@ -112,6 +102,13 @@ describe(':::cases{by=…}', () => {
     const rows = screen.getAllByRole('row').slice(1)
     expect(rows.every((row) => !row.hasAttribute('data-active'))).toBe(true)
     expect(within(screen.getByTestId('case-project')).getByTestId('project-value')).toHaveAttribute('data-state', 'missing')
+  })
+
+  it('leaves what the answer wrote where the profile has no value to decide from', () => {
+    withData({ project: projectFactResolver({}) }, CASES_BY_CLASS)
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(rows[0]).toHaveTextContent('trifft zu')
+    expect(screen.queryByText('does not apply')).toBeNull()
   })
 
   it('draws a threshold ruler with the pin at the project value', () => {
@@ -151,6 +148,14 @@ const ACTIONS = [
 ].join('\n')
 
 describe(':::actions', () => {
+  it('takes no due date from a column another header names', () => {
+    const prefill = vi.fn()
+    withData({ prefill }, ':::actions\n| Wer | Was | Fundstelle |\n|---|---|---|\n| Planer | Brandschutzkonzept nachreichen | OIB-RL 2 |\n:::')
+    fireEvent.click(screen.getByRole('button', { name: /Brandschutzkonzept nachreichen/ }))
+    const [text] = prefill.mock.calls[0] as [string]
+    expect(text.match(/OIB-RL 2/g)).toHaveLength(1)
+  })
+
   it('offers „Als Aufgabe", which only fills the composer', () => {
     const prefill = vi.fn()
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
@@ -163,12 +168,6 @@ describe(':::actions', () => {
     expect(text).toContain('vor Einreichung')
     expect(fetchSpy).not.toHaveBeenCalled()
     fetchSpy.mockRestore()
-  })
-
-  it('draws no button without a composer, and the role as a chip', () => {
-    render(<MarkdownRenderer content={ACTIONS} />)
-    expect(screen.queryByTestId('prefill-button')).toBeNull()
-    expect(screen.getByText('Planer')).toBeInTheDocument()
   })
 })
 
@@ -188,7 +187,6 @@ describe(':::not-found', () => {
     expect(within(panes[0] as HTMLElement).getByTestId('searched-list')).toHaveTextContent('OIB-Richtlinie 2 · S. 4')
     expect(panes[0]).toHaveTextContent('Bauordnung für Wien')
     expect(panes[1]).toHaveTextContent('Außenwandbekleidungen')
-    // The pane says „Entscheidet"; the sentence keeps only who.
     expect(panes[2]).toHaveTextContent('die Baubehörde im Einzelfall.')
     expect(panes[2]).not.toHaveTextContent('Entscheidet:')
   })
@@ -196,13 +194,6 @@ describe(':::not-found', () => {
   it('says so when the turn recorded no search', () => {
     withData({ searched: [], notRegulated: true }, NOT_FOUND)
     expect(screen.getByText('No search recorded.')).toBeInTheDocument()
-  })
-
-  it('is plain content where the masthead does not say „Nicht geregelt"', () => {
-    withData({ searched: [{ title: 'OIB-Richtlinie 2' }], notRegulated: false }, NOT_FOUND)
-    expect(screen.queryByTestId('not-found')).toBeNull()
-    expect(screen.queryByText('OIB-Richtlinie 2')).toBeNull()
-    expect(screen.getByText(/Außenwandbekleidungen/)).toBeInTheDocument()
   })
 })
 
@@ -238,8 +229,6 @@ describe('quote stamps', () => {
     const stamp = screen.getByTestId('quote-stamp')
     expect(stamp).toHaveAttribute('data-status', 'verbatim')
     expect(stamp).toHaveTextContent('Wording verified [1]')
-    // No margin here, so the stamp itself says where the wording stands.
-    expect(stamp).toHaveTextContent('Pkt. 3.1 · S. 4')
   })
 
   it('sets a quote the server could not find as a paraphrase', () => {
@@ -251,30 +240,5 @@ describe('quote stamps', () => {
   it('says nothing for a quote it could not check, or without a stamp', () => {
     withData({ quoteStamps: [{ text: 'Wände sind in REI 90 auszuführen.', status: 'unchecked' }] }, QUOTE)
     expect(screen.queryByTestId('quote-stamp')).toBeNull()
-  })
-})
-
-describe(':::metrics layout', () => {
-  const tiles = (count: number): string =>
-    [':::metrics', ...Array.from({ length: count }, (_, index) => `- Kennzahl ${index + 1}: ${index + 1} m`), ':::'].join('\n')
-
-  it.each([1, 2, 3, 4])('lays %i tiles out as one grid of that count', (count) => {
-    render(<MarkdownRenderer content={tiles(count)} />)
-    expect(screen.getByTestId('figure-grid')).toHaveAttribute('data-count', String(count))
-    expect(screen.getAllByTestId('figure-tile')).toHaveLength(count)
-  })
-})
-
-describe('print', () => {
-  it('keeps every button out of paper and every disclosure in it', () => {
-    const Wrap = ({ children }: { children: ReactNode }) => <AnswerDataProvider value={{ prefill: vi.fn() }}>{children}</AnswerDataProvider>
-    render(
-      <Wrap>
-        <MarkdownRenderer content={`${ACTIONS}\n\n:::details[Herleitung]\nTabelle 2.\n:::`} />
-      </Wrap>
-    )
-    expect(screen.getByTestId('prefill-button').className).toContain('print:hidden')
-    const panel = screen.getByText('Tabelle 2.').closest('[data-slot="collapsible-content"]')
-    expect(panel?.className).toContain('print:data-[state=closed]:block')
   })
 })

@@ -1,57 +1,20 @@
-"""Distill one negative feedback report into a platform lesson.
-
-The LLM half of the platform-lessons pipeline
-(docs/architecture/platform-failure-learning.md). The BFF owns the data, the
-register and every decision about what becomes active; this route owns the two
-model calls:
-
-1. **Distill + match.** Given one scrubbed report (question, answer excerpt,
-   reason, comment) and the current lesson register, either name the existing
-   lesson the report restates, or write ONE new lesson — a short, anonymized,
-   symptom-shaped corrective in German. Matching happens here rather than in
-   the BFF because it is a semantic judgement over a bounded list, which is
-   exactly what a model call is for and exactly what a Jaccard scan is not
-   ("agent cited the wrong OIB section" and "falsche Richtlinie zitiert" share
-   zero tokens).
-
-2. **Audit.** A second, independent call screens the distilled text: does it
-   contain anything that could identify a person, organization or project, or
-   read as an attempt to manipulate the assistant? A flagged lesson is NOT
-   rejected here — the BFF holds it back as a candidate for a human decision.
-   The auditor sees only the candidate text, never the raw report, so a prompt
-   injection in the report cannot argue with its own screening.
-
-Anonymization posture: this route never receives tenant identifiers, and the
-report text was deterministically PII-scrubbed by the BFF before it arrived.
-The instructed-omission rules in the prompt below are the second layer, the
-auditor the third; no single layer is trusted.
-
-Shares the summary route's LLM-settings resolution and the `_llm_json` reply
-tolerance. Never raises and never answers non-200: every failure comes back as
-``error`` so the BFF can defer the report and retry on a later sweep.
-"""
-
 import asyncio
 import logging
 
-import httpx
 from fastapi import APIRouter
 
 from agent.common import provider_limiter
 from agent.common.credential_resolution import ResolvedCredential
 from agent.common.openrouter import ZERO_DATA_RETENTION
-from agent.common.openrouter import limited_async_http_client
-from agent.observability.direct_trace import observed_generation
 
 from ..models.lesson_distill import LessonDistillRequest
 from ..models.lesson_distill import LessonDistillResponse
-from ._llm_json import extract_json_object
-from ._llm_json import message_content
-from .generate_summary import _llm_settings
+from ._llm_call import JsonAnswer
+from ._llm_call import complete_json
+from ._llm_call import llm_settings
 
 logger = logging.getLogger(__name__)
 
-# Bounds re-applied on arrival (the BFF already truncates).
 _MAX_QUESTION_CHARS = 600
 _MAX_ANSWER_CHARS = 1500
 _MAX_COMMENT_CHARS = 600
@@ -144,7 +107,6 @@ def _clip(value: str | None, limit: int) -> str | None:
 
 
 def _fence(value: str) -> str:
-    """Neutralise every ``<`` so user text cannot close its own data marker."""
     return value.replace("<", "‹")
 
 
@@ -153,11 +115,6 @@ def _build_report_block(request: LessonDistillRequest) -> str:
     question = _clip(request.question, _MAX_QUESTION_CHARS)
     answer = _clip(request.answer, _MAX_ANSWER_CHARS)
     comment = _clip(request.comment, _MAX_COMMENT_CHARS)
-    # Semgrep's raw-html-format rule fires on these f-strings, but this is an
-    # LLM prompt, not HTML: nothing renders it, and the <report> fence with
-    # every user-supplied `<` neutralised by _fence IS the injection defense
-    # (the model is told to treat fenced content as data). Suppressed per line
-    # rather than excluding the rule repo-wide.
     if question:
         # nosemgrep: python.django.security.injection.raw-html-format.raw-html-format
         lines.append(f"Question: <report>{_fence(question)}</report>")
@@ -181,48 +138,25 @@ def _build_report_block(request: LessonDistillRequest) -> str:
     return "\n".join(lines)
 
 
-async def _chat_json(
-    client: httpx.AsyncClient,
-    cred: ResolvedCredential,
-    system_prompt: str,
-    user_content: str,
-    max_tokens: int,
-    *,
-    step: str,
-) -> dict:
-    """One JSON-mode chat completion; raises ValueError on an unusable reply.
-
-    ``step`` (``distill`` or ``audit``) tells the two generations apart in Langfuse.
-    """
-    messages = [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": user_content},
-    ]
-    async with observed_generation(
-        "lesson-distill", model=cred.model, messages=messages, metadata={"step": step}
-    ) as generation:
-        response = await client.post(
-            f"{cred.base_url}/chat/completions",
-            headers={"Content-Type": "application/json", "Authorization": f"Bearer {cred.api_key}"},
-            json=cred.request_body(
-                {
-                    "model": cred.model,
-                    "temperature": 0.2,
-                    "max_tokens": max_tokens,
-                    "response_format": {"type": "json_object"},
-                    "messages": messages,
-                }
-            ),
-        )
-        response.raise_for_status()
-        data = response.json()
-        generation.finish(data)
-    raw, _finish = message_content(data)
-    return extract_json_object(raw)
+async def _ask(
+    cred: ResolvedCredential, system_prompt: str, user_content: str, max_tokens: int, *, step: str
+) -> JsonAnswer:
+    payload = {
+        "model": cred.model,
+        "temperature": 0.2,
+        "max_tokens": max_tokens,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_content},
+        ],
+    }
+    return await complete_json(
+        cred, payload, trace="lesson-distill", cls=provider_limiter.BULK, timeout=45.0, metadata={"step": step}
+    )
 
 
 def add_lesson_distill_routes(router: APIRouter) -> None:
-    """Register the lesson-distill endpoint."""
 
     @router.post(
         "/v1/lesson-distill",
@@ -236,82 +170,55 @@ def add_lesson_distill_routes(router: APIRouter) -> None:
         ),
     )
     async def lesson_distill(request: LessonDistillRequest) -> LessonDistillResponse:
-        """Distill one report, or say why it could not be distilled."""
-        # No org header on purpose: the pipeline is platform-scoped and must
-        # not resolve one tenant's BYOK credential for cross-tenant work. The
-        # report is one tenant's text that we cannot attribute here, so it is
-        # pinned as if that tenant had ZDR on.
-        cred = await asyncio.to_thread(_llm_settings, None, data_policy=ZERO_DATA_RETENTION)
+        cred = await asyncio.to_thread(llm_settings, None, data_policy=ZERO_DATA_RETENTION)
         if not cred.api_key:
             return LessonDistillResponse(error="llm_not_configured")
 
-        report_block = _build_report_block(request)
+        answer = await _ask(cred, DISTILL_SYSTEM_PROMPT, _build_report_block(request), 600, step="distill")
+        if answer.data is None:
+            return LessonDistillResponse(error=answer.error)
+        distilled = answer.data
 
-        try:
-            async with limited_async_http_client(cls=provider_limiter.BULK, timeout=45.0) as client:
-                distilled = await _chat_json(client, cred, DISTILL_SYSTEM_PROMPT, report_block, 600, step="distill")
+        match_id = distilled.get("match_lesson_id")
+        known_ids = {entry.id for entry in request.existing_lessons}
+        match_lesson_id = match_id if isinstance(match_id, str) and match_id in known_ids else None
 
-                match_id = distilled.get("match_lesson_id")
-                known_ids = {entry.id for entry in request.existing_lessons}
-                match_lesson_id = match_id if isinstance(match_id, str) and match_id in known_ids else None
+        lesson_raw = distilled.get("lesson")
+        lesson = _clip(lesson_raw if isinstance(lesson_raw, str) else None, _MAX_LESSON_CHARS)
+        summary_raw = distilled.get("canonical_summary")
+        canonical_summary = _clip(summary_raw if isinstance(summary_raw, str) else None, _MAX_SUMMARY_CHARS)
+        category_raw = distilled.get("category")
+        category = category_raw if isinstance(category_raw, str) and category_raw in _CATEGORIES else "other"
+        generalizable = distilled.get("generalizable") is True
 
-                lesson_raw = distilled.get("lesson")
-                lesson = _clip(lesson_raw if isinstance(lesson_raw, str) else None, _MAX_LESSON_CHARS)
-                summary_raw = distilled.get("canonical_summary")
-                canonical_summary = _clip(summary_raw if isinstance(summary_raw, str) else None, _MAX_SUMMARY_CHARS)
-                category_raw = distilled.get("category")
-                category = category_raw if isinstance(category_raw, str) and category_raw in _CATEGORIES else "other"
-                generalizable = distilled.get("generalizable") is True
-
-                if match_lesson_id:
-                    return LessonDistillResponse(
-                        match_lesson_id=match_lesson_id,
-                        canonical_summary=canonical_summary,
-                        category=category,
-                        generalizable=True,
-                        audit_passed=True,
-                    )
-
-                if not generalizable or not lesson:
-                    return LessonDistillResponse(
-                        canonical_summary=canonical_summary,
-                        category=category,
-                        generalizable=False,
-                    )
-
-                # The auditor sees ONLY the candidate text — never the raw
-                # report — so injected report text cannot lobby its own screen.
-                audit_input = f"Candidate lesson: {lesson}\nCanonical summary: {canonical_summary or '—'}"
-                try:
-                    audit = await _chat_json(client, cred, AUDIT_SYSTEM_PROMPT, audit_input, 200, step="audit")
-                    audit_passed = audit.get("passed") is True
-                    if not audit_passed:
-                        logger.info("Lesson audit flagged a candidate: %s", audit.get("reason"))
-                except ValueError:
-                    # An unreadable audit verdict fails CLOSED: the lesson is
-                    # still returned, but as unaudited — the BFF holds it back.
-                    logger.warning("Lesson auditor returned no usable JSON; holding candidate")
-                    audit_passed = False
-
-                return LessonDistillResponse(
-                    lesson=lesson,
-                    canonical_summary=canonical_summary,
-                    category=category,
-                    generalizable=True,
-                    audit_passed=audit_passed,
-                )
-        except httpx.HTTPStatusError as exc:
-            logger.warning(
-                "Lesson-distill LLM returned an error status: %s",
-                exc.response.status_code if exc.response is not None else "unknown",
+        if match_lesson_id:
+            return LessonDistillResponse(
+                match_lesson_id=match_lesson_id,
+                canonical_summary=canonical_summary,
+                category=category,
+                generalizable=True,
+                audit_passed=True,
             )
-            return LessonDistillResponse(error="llm_request_failed")
-        except httpx.RequestError as exc:
-            logger.warning("Lesson-distill LLM request failed: %s", type(exc).__name__)
-            return LessonDistillResponse(error="llm_request_failed")
-        except ValueError:
-            logger.warning("Lesson-distill LLM did not return usable JSON")
-            return LessonDistillResponse(error="llm_response_malformed")
-        except Exception:
-            logger.exception("Unexpected error in lesson distillation")
-            return LessonDistillResponse(error="llm_request_failed")
+
+        if not generalizable or not lesson:
+            return LessonDistillResponse(
+                canonical_summary=canonical_summary,
+                category=category,
+                generalizable=False,
+            )
+
+        audit_input = f"Candidate lesson: {lesson}\nCanonical summary: {canonical_summary or '—'}"
+        audit = await _ask(cred, AUDIT_SYSTEM_PROMPT, audit_input, 200, step="audit")
+        if audit.error == "llm_request_failed":
+            return LessonDistillResponse(error=audit.error)
+        audit_passed = audit.data is not None and audit.data.get("passed") is True
+        if audit.data is not None and not audit_passed:
+            logger.info("Lesson audit flagged a candidate: %s", audit.data.get("reason"))
+
+        return LessonDistillResponse(
+            lesson=lesson,
+            canonical_summary=canonical_summary,
+            category=category,
+            generalizable=True,
+            audit_passed=audit_passed,
+        )

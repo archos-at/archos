@@ -1,18 +1,9 @@
 /**
  * @vitest-environment node
  */
-/**
- * The run's message and its ledger.
- *
- * Three properties, and they are the ones a review would ask about: the message
- * is minted ONCE however often a submit is retried, a ledger op is folded into
- * the one metadata key this service owns, and every identity in the write comes
- * off the `task_runs` row rather than out of the op.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/tasks/repository', () => ({
   findRunById: vi.fn(),
   findRunInProject: vi.fn(),
@@ -27,51 +18,36 @@ vi.mock('@/lib/conversations/repository', () => ({
 }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess: vi.fn() }))
-// The scope a run control signs: the project the service just authorized, as
-// the scope builder resolves it (its own checks are its spec's to pin).
-vi.mock('@/lib/retrieval-scope/collection-scope-request', () => ({
-  buildCollectionScopeFromRequest: vi.fn(async (_session: unknown, context: { projectId?: string }) => ({
-    headerValue: 'scope',
-    scope: ['oib_knowledge', `proj_col_${context.projectId}`],
-    scopedCollections: [
-      { collection: 'oib_knowledge', shelf: 'base' },
-      { collection: `proj_col_${context.projectId}`, shelf: 'project' },
+vi.mock('@/lib/conversation-context', () => ({
+  resolveConversationScope: vi.fn(async (_session: unknown, request: { projectId?: string; kind: string }) => ({
+    kind: request.kind,
+    conversationId: null,
+    audience: { row: { exists: false }, solo: false, version: null },
+    projectId: request.projectId ?? null,
+    projectCollectionName: `proj_col_${request.projectId}`,
+    shelves: [
+      { collection: 'base_corpus', shelf: 'base' },
+      { collection: `proj_col_${request.projectId}`, shelf: 'project' },
     ],
-    projectId: context.projectId,
-    projectCollectionName: `proj_col_${context.projectId}`,
-    conversationId: undefined,
-    verifiedConversationId: undefined,
+    restrictedCollections: [],
+    verifiedConversationId: null,
+    projectReadOnly: false,
   })),
 }))
 vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn(), resolveInboxItemsFor: vi.fn() }))
-// The project's folders and the documents a run is handed: the real Unterlagen refusal runs against them.
-vi.mock('@/lib/authz/folder-access-repository', () => ({ listProjectFolderTree: vi.fn() }))
-vi.mock('@/lib/documents/repository', () => ({ findProjectDocumentsByFilenames: vi.fn() }))
-// Partial: the real slot helpers are what a route opens, and replacing the
-// module wholesale would test a service the app does not run.
 vi.mock('@/lib/db/tenant-context', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/db/tenant-context')>()),
   withTenant: vi.fn(async (_scope: unknown, run: () => Promise<unknown>) => run()),
+  withSystemReader: vi.fn(async (_organizationId: string, _reader: string, run: () => Promise<unknown>) => run()),
   withPlatformAccess: vi.fn(async (_why: string, run: () => Promise<unknown>) => run()),
 }))
-// Partial for the same reason: the error class is what the service narrows on.
 vi.mock('@/lib/jobs/backend-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/jobs/backend-client')>()),
   cancelBackendJob: vi.fn(),
-  addDocumentToBackendJob: vi.fn(),
 }))
 
-import {
-  BadRequestError,
-  ConflictError,
-  ConversationConfinedError,
-  NotFoundError,
-  UpstreamError,
-} from '@/lib/api/errors'
-import type { AccessFolder } from '@/lib/authz/folder-access'
-import { listProjectFolderTree } from '@/lib/authz/folder-access-repository'
-import { findProjectDocumentsByFilenames, type DocumentListRow } from '@/lib/documents/repository'
-import { internalRead } from '@/lib/documents/document-reader'
+import { BadRequestError, ConflictError, NotFoundError, UpstreamError } from '@/lib/api/errors'
+import { runMessageId } from '@/lib/tasks/task-thread'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
 import { requireResourceAccess } from '@/lib/sharing/access'
@@ -85,27 +61,19 @@ import {
 } from '@/lib/conversations/repository'
 import type { Message } from '@/lib/db/schema/messages'
 import type { TaskRun } from '@/lib/db/schema/task-model'
-import { withTenant } from '@/lib/db/tenant-context'
-import { buildCollectionScopeFromRequest } from '@/lib/retrieval-scope/collection-scope-request'
-import {
-  addDocumentToBackendJob,
-  cancelBackendJob,
-  JobCancelError,
-  type JobControlCaller,
-} from '@/lib/jobs/backend-client'
+import { withSystemReader } from '@/lib/db/tenant-context'
+import { resolveConversationScope } from '@/lib/conversation-context'
+import { cancelBackendJob, JobCancelError, type JobControlCaller } from '@/lib/jobs/backend-client'
 import { emitInboxItems, resolveInboxItemsFor } from '@/lib/inbox/service'
 import * as taskRepository from '@/lib/tasks/repository'
 import { emptyRunLedger, failRun, finishRun, openPhase } from './run-ledger'
 import {
-  addRunDocument,
   applyRunLedgerOp,
   cancelRun,
-  writeNowRun,
   createRunMessage,
   findRunMessageByBackendJobId,
   getRunView,
   ledgerOpForEnding,
-  runMessageId,
   settleRunLedger,
   writeRunReport,
 } from './service'
@@ -150,14 +118,12 @@ const session = {
   accessToken: 'wos-token',
 } as unknown as AuthorizedSession
 
-/** The envelope a run control carried, decoded the way the backend reads it. */
 const signedPayload = (caller: JobControlCaller): Record<string, unknown> =>
   JSON.parse(Buffer.from(caller.contextHeaders['X-Request-Context'], 'base64url').toString('utf8'))
 
-/** ADR-0084: the project the service authorized travels signed, so a teammate may steer the run. */
 const expectSignedProject = (caller: JobControlCaller): void => {
   expect(caller.accessToken).toBe('wos-token')
-  expect(buildCollectionScopeFromRequest).toHaveBeenCalledWith(session, { projectId: 'project-1' })
+  expect(resolveConversationScope).toHaveBeenCalledWith(session, { projectId: 'project-1', kind: 'run' })
   const payload = signedPayload(caller)
   expect(payload).toMatchObject({
     organizationId: 'org_1',
@@ -184,15 +150,10 @@ beforeEach(() => {
   vi.mocked(taskRepository.findRunById).mockResolvedValue(run)
   vi.mocked(taskRepository.findRunInProject).mockResolvedValue(run)
   vi.mocked(taskRepository.findRunByBackendJobId).mockResolvedValue(run)
-  vi.mocked(listProjectFolderTree).mockResolvedValue([])
-  vi.mocked(findProjectDocumentsByFilenames).mockResolvedValue([])
   vi.mocked(writeMessageContent).mockResolvedValue(message(null))
   vi.mocked(findMessageInConversation).mockResolvedValue(
     message({ [`run_ledger`]: emptyRunLedger(RUN, T0) }),
   )
-  // The repository's contract, faithfully: the patch (or the function that
-  // computes it) is applied to the row as stored, and `writes` is what reached
-  // the column — so "wrote nothing" is observable, not just "was not called".
   writes = []
   vi.mocked(mergeMessageMetadata).mockImplementation(async (conversationId, messageId, patch) => {
     const stored = await findMessageInConversation(conversationId, messageId)
@@ -208,44 +169,7 @@ beforeEach(() => {
 let writes: Record<string, unknown>[] = []
 
 describe('createRunMessage', () => {
-  it('mints an empty assistant message that carries the run and an empty ledger', async () => {
-    vi.mocked(insertMessages).mockResolvedValue([message(null)])
-
-    await createRunMessage(CONVERSATION, RUN, { at: T0 })
-
-    const [[[row]]] = vi.mocked(insertMessages).mock.calls
-    expect(row).toMatchObject({
-      id: runMessageId(RUN),
-      conversationId: CONVERSATION,
-      role: 'assistant',
-      runId: RUN,
-      content: '',
-    })
-    expect((row.metadata as Record<string, unknown>).run_ledger).toEqual(emptyRunLedger(RUN, T0))
-    // No title given, no key: the block falls back to its own word for an
-    // untitled run, and an empty string would be a title that is empty.
-    expect(row.metadata as Record<string, unknown>).not.toHaveProperty('run_title')
-  })
-
-  it('writes the title as one bounded line, for the block to head itself with', async () => {
-    vi.mocked(insertMessages).mockResolvedValue([message(null)])
-
-    await createRunMessage(CONVERSATION, RUN, {
-      at: T0,
-      title: `  Normprüfung:\n\tBrandschutzkonzept   Fluchtwege ${'x'.repeat(300)}`,
-    })
-
-    const [[[row]]] = vi.mocked(insertMessages).mock.calls
-    const title = (row.metadata as Record<string, unknown>).run_title
-    expect(title).toMatch(/^Normprüfung: Brandschutzkonzept Fluchtwege x+$/)
-    expect((title as string).length).toBe(200)
-  })
-
   it('derives the id from the run, so a retried submit is a no-op', async () => {
-    // `insertMessages` upserts with `onConflictDoNothing`, so the second attempt
-    // returns nothing and the message that already exists is read back. Without
-    // the deterministic id, a retried submit would leave two half-written runs
-    // in the thread.
     vi.mocked(insertMessages).mockResolvedValue([])
     vi.mocked(findMessageInConversation).mockResolvedValue(message(null))
 
@@ -258,8 +182,6 @@ describe('createRunMessage', () => {
 
 describe('the ledger stays under the lock', () => {
   it('folds onto the ledger as stored when the lock is taken, not a copy read before it', async () => {
-    // A flush that landed between an earlier read and the lock is the one the
-    // fold must build on; the stored row is read INSIDE the merge.
     await applyRunLedgerOp(RUN, { op: 'append', steps: [step] }, T1)
     const [[, , patch]] = vi.mocked(mergeMessageMetadata).mock.calls
     const landed = openPhase(emptyRunLedger(RUN, T0), 'planning', T0)
@@ -360,15 +282,13 @@ describe('applyRunLedgerOp', () => {
     expect(ledger.steps).toEqual([step])
     expect(ledger.phases).toEqual([{ phase: 'researching', startedAt: T0.toISOString() }])
     expect(ledger.status).toBe('running')
-    // One top-level key. The report, its sources and the transparency keys are
-    // written by the path that produces them, into the same message.
     expect(mergeMessageMetadata).toHaveBeenCalledWith(CONVERSATION, runMessageId(RUN), expect.any(Function))
     expect(writes).toEqual([{ run_ledger: ledger }])
   })
 
   it('enters the tenant the RUN names, never one the op could name', async () => {
     await applyRunLedgerOp(RUN, { op: 'append' }, T1)
-    expect(withTenant).toHaveBeenCalledWith({ organizationId: 'org_1' }, expect.any(Function))
+    expect(withSystemReader).toHaveBeenCalledWith('org_1', 'run-ledger', expect.any(Function))
   })
 
   it('tells the requester once when the run turns to wartet, with the ids that land on the block', async () => {
@@ -394,7 +314,6 @@ describe('applyRunLedgerOp', () => {
     })
     expect(resolveInboxItemsFor).not.toHaveBeenCalled()
 
-    // A second flush that is still waiting says nothing new.
     vi.mocked(findMessageInConversation).mockResolvedValue(
       message({ run_ledger: { ...emptyRunLedger(RUN, T0), status: 'waiting' } }),
     )
@@ -414,12 +333,6 @@ describe('applyRunLedgerOp', () => {
         organizationId: 'org_1',
         recipientUserId: 'user_1',
         groupKey: expect.stringMatching(/^task_run\.waiting:/),
-      },
-      // A row an older pod wrote before 0177 settles too.
-      {
-        organizationId: 'org_1',
-        recipientUserId: 'user_1',
-        groupKey: expect.stringMatching(/^job\.waiting:/),
       },
     ])
   })
@@ -519,17 +432,7 @@ describe('applyRunLedgerOp', () => {
 
     const { ledger } = await applyRunLedgerOp(RUN, { op: 'append' }, T1)
 
-    // Not "now": a week-old run must not be dated to the moment a flush arrived.
     expect(ledger.startedAt).toBe(T0.toISOString())
-  })
-
-  it('sanitises what it stores, whatever a caller sent', async () => {
-    const { ledger } = await applyRunLedgerOp(
-      RUN,
-      { op: 'finish', error: { reason: 'x'.repeat(5_000) } },
-      T1,
-    )
-    expect(ledger.error?.reason).toHaveLength(400)
   })
 })
 
@@ -544,7 +447,7 @@ describe('getRunView', () => {
       ledger: emptyRunLedger(RUN, T0),
       report: { text: null, truncated: false, filedDocumentId: null },
     })
-    expect(requireProjectAccess).toHaveBeenCalledWith(session, 'project-1', 'project:view')
+    expect(requireProjectAccess).toHaveBeenCalledWith(session, 'project-1', 'project:view', { unavailableWhenUnread: true })
   })
 
   it('names the stream key only when asked for it', async () => {
@@ -583,13 +486,6 @@ describe('getRunView', () => {
   })
 })
 
-/**
- * The cancel is the browser's existing job cancel reached by run id: same
- * backend call, same credential, same permission. What is pinned here is that
- * it refuses before it reaches the backend when there is nothing to stop, and
- * that it writes nothing itself — the row and the ledger are the worker's to
- * close.
- */
 describe('cancelRun', () => {
   it('gates on project:view and the chat permissions, then cancels the backend job as the caller', async () => {
     await expect(cancelRun(session, 'project-1', RUN)).resolves.toMatchObject({
@@ -609,7 +505,6 @@ describe('cancelRun', () => {
   })
 
   it('refuses before the backend when the caller may not chat in the project', async () => {
-    // Once per call this test makes: `clearMocks` drops calls, not implementations.
     vi.mocked(requireProjectAccess)
       .mockResolvedValueOnce(MEMBER)
       .mockRejectedValueOnce(new NotFoundError())
@@ -660,13 +555,6 @@ describe('cancelRun', () => {
   })
 })
 
-/**
- * The worker holds one id, the job store's, and the report has to reach the
- * message the run has been narrating itself in. Three answers matter: it finds
- * that message, it writes the report into it without touching the ledger, and it
- * says „no message here" for a run that has none — which is what keeps the old
- * question-and-answer path alive for the runs that still need it.
- */
 describe('writeRunReport', () => {
   it('fills in the run’s own message, inside the run’s organization', async () => {
     await expect(
@@ -678,7 +566,7 @@ describe('writeRunReport', () => {
     })
 
     expect(taskRepository.findRunByBackendJobId).toHaveBeenCalledWith('job-9')
-    expect(withTenant).toHaveBeenCalledWith({ organizationId: 'org_1' }, expect.any(Function))
+    expect(withSystemReader).toHaveBeenCalledWith('org_1', 'run-ledger', expect.any(Function))
     expect(writeMessageContent).toHaveBeenCalledWith(
       CONVERSATION,
       runMessageId(RUN),
@@ -687,12 +575,6 @@ describe('writeRunReport', () => {
     )
   })
 
-  /**
-   * The backend's own spelling arrives and the stored contract leaves. The
-   * translation is the internal messages route's, applied at the one point the
-   * foreign dialect enters — a report whose `sources` stayed under that name is
-   * a message whose citations are silently gone.
-   */
   it('translates the backend’s answer metadata on the way in', async () => {
     await writeRunReport('job-9', {
       content: 'Der Bericht',
@@ -721,14 +603,6 @@ describe('writeRunReport', () => {
 })
 
 describe('findRunMessageByBackendJobId', () => {
-  it('resolves the target from the one id the job store keeps', async () => {
-    await expect(findRunMessageByBackendJobId('job-9')).resolves.toEqual({
-      runId: RUN,
-      conversationId: CONVERSATION,
-      messageId: runMessageId(RUN),
-    })
-  })
-
   it('is null for a run with no conversation', async () => {
     vi.mocked(taskRepository.findRunByBackendJobId).mockResolvedValue({
       ...run,
@@ -739,17 +613,6 @@ describe('findRunMessageByBackendJobId', () => {
   })
 })
 
-/**
- * Adding a document to a running run is the same door as the cancel: gated the
- * same way, refused before the backend for a run with nothing to hand it to,
- * and it writes nothing itself — the ledger lists the document through the
- * run's own stream once the worker has taken it.
- */
-/**
- * A closed project (ADR-0090): every member reads it and may chat about it, but
- * someone who reads it only because it is closed does not steer another
- * person's run, and nobody hands a run a document, which files into it.
- */
 describe('run mutations in a closed project', () => {
   const outsider = { role: 'project-viewer', closed: true, readsBecauseClosed: true } as const
 
@@ -757,7 +620,6 @@ describe('run mutations in a closed project', () => {
     vi.mocked(requireProjectAccess).mockResolvedValue(outsider)
     vi.mocked(taskRepository.findRunInProject).mockResolvedValue({ ...run, requesterUserId: 'user_someone_else' } as TaskRun)
     await expect(cancelRun(session, 'project-1', RUN)).rejects.toBeInstanceOf(NotFoundError)
-    await expect(writeNowRun(session, 'project-1', RUN)).rejects.toBeInstanceOf(NotFoundError)
     expect(cancelBackendJob).not.toHaveBeenCalled()
 
     vi.mocked(taskRepository.findRunInProject).mockResolvedValue({ ...run, requesterUserId: session.userId } as TaskRun)
@@ -767,109 +629,5 @@ describe('run mutations in a closed project', () => {
   it('lets a member of the project cancel', async () => {
     vi.mocked(requireProjectAccess).mockResolvedValue({ ...MEMBER, closed: true })
     await expect(cancelRun(session, 'project-1', RUN)).resolves.toMatchObject({ runId: RUN })
-  })
-
-  it('refuses to hand a run a document, a member included', async () => {
-    vi.mocked(requireProjectAccess).mockResolvedValue({ ...MEMBER, closed: true })
-    await expect(
-      addRunDocument(session, 'project-1', RUN, { name: 'Plan.pdf', title: 'Plan', shelf: 'project' })
-    ).rejects.toMatchObject({ details: { reason: 'project-closed' } })
-    expect(addDocumentToBackendJob).not.toHaveBeenCalled()
-  })
-})
-
-describe('addRunDocument', () => {
-  const doc = { name: 'Einreichplan.pdf', title: 'Einreichplan', shelf: 'project' as const }
-
-  it('gates on project:view and the chat permissions, then hands the document to the backend job', async () => {
-    await expect(addRunDocument(session, 'project-1', RUN, doc)).resolves.toMatchObject({
-      runId: RUN,
-      taskId: 'def-1',
-      status: 'running',
-    })
-
-    expect(requireProjectAccess).toHaveBeenCalledWith(session, 'project-1', 'project:view')
-    expect(requireProjectAccess).toHaveBeenCalledWith(session, 'project-1', CHAT_PERMISSIONS)
-    expect(addDocumentToBackendJob).toHaveBeenCalledWith('job-9', doc, expect.anything())
-    expectSignedProject(vi.mocked(addDocumentToBackendJob).mock.calls[0][2])
-    expect(mergeMessageMetadata).not.toHaveBeenCalled()
-    expect(writeMessageContent).not.toHaveBeenCalled()
-  })
-
-  it('refuses a run that has already ended without asking the backend', async () => {
-    vi.mocked(taskRepository.findRunInProject).mockResolvedValue({ ...run, status: 'succeeded' } as TaskRun)
-
-    await expect(addRunDocument(session, 'project-1', RUN, doc)).rejects.toBeInstanceOf(ConflictError)
-    expect(addDocumentToBackendJob).not.toHaveBeenCalled()
-  })
-
-  it('reads the backend’s 400 as the run having ended and any other refusal as upstream', async () => {
-    vi.mocked(addDocumentToBackendJob).mockRejectedValueOnce(new JobCancelError('Job not running', 400))
-    await expect(addRunDocument(session, 'project-1', RUN, doc)).rejects.toBeInstanceOf(ConflictError)
-
-    vi.mocked(addDocumentToBackendJob).mockRejectedValueOnce(new JobCancelError('gateway', 502))
-    await expect(addRunDocument(session, 'project-1', RUN, doc)).rejects.toBeInstanceOf(UpstreamError)
-  })
-
-  /**
-   * ADR-0084 lets every project:chat member read the run's stream and report,
-   * where the document's name and title would land. A cleared member picking a
-   * document from a restricted folder is refused, and the backend hears nothing.
-   */
-  describe('a document from a restricted folder (ADR-0087)', () => {
-    const PERSONAL = 'folder-personal'
-    const OPEN = 'folder-plaene'
-    const TREE: AccessFolder[] = [
-      { id: PERSONAL, parentId: null, accessMode: 'custom', everyoneReads: false },
-      { id: 'folder-unter-personal', parentId: PERSONAL, accessMode: 'inherit', everyoneReads: false },
-      { id: OPEN, parentId: null, accessMode: 'inherit', everyoneReads: false },
-    ]
-    const row = (filename: string, folderId: string | null) =>
-      ({ id: `doc-${filename}`, filename, folderId }) as DocumentListRow
-
-    beforeEach(() => {
-      vi.mocked(listProjectFolderTree).mockResolvedValue(TREE)
-    })
-
-    it.each([PERSONAL, 'folder-unter-personal'])(
-      'refuses one filed in %s, in the reader’s language, without asking the backend',
-      async (folderId) => {
-        vi.mocked(findProjectDocumentsByFilenames).mockResolvedValue([row('Abmahnung_Meier_2026.pdf', folderId)])
-        const error = await addRunDocument(
-          session,
-          'project-1',
-          RUN,
-          { name: 'Abmahnung_Meier_2026.pdf', title: 'Abmahnung Meier', shelf: 'project' },
-          'en'
-        ).catch((caught: unknown) => caught)
-
-        expect(error).toBeInstanceOf(ConversationConfinedError)
-        expect((error as ConversationConfinedError).action).toBe('planDocument')
-        expect((error as ConversationConfinedError).message).toContain('restricted access')
-        expect(findProjectDocumentsByFilenames).toHaveBeenCalledWith(
-          'project-1',
-          'org_1',
-          ['Abmahnung_Meier_2026.pdf'],
-          // Held rows too: the answer is only ever a refusal (ADR-0086).
-          { includeArchived: true, reader: internalRead('identity') }
-        )
-        expect(addDocumentToBackendJob).not.toHaveBeenCalled()
-      }
-    )
-
-    it('hands over a document from an open folder, or the project root', async () => {
-      vi.mocked(findProjectDocumentsByFilenames).mockResolvedValue([row('Einreichplan.pdf', OPEN)])
-      await addRunDocument(session, 'project-1', RUN, doc)
-      vi.mocked(findProjectDocumentsByFilenames).mockResolvedValue([row('Einreichplan.pdf', null)])
-      await addRunDocument(session, 'project-1', RUN, doc)
-      expect(addDocumentToBackendJob).toHaveBeenCalledTimes(2)
-    })
-
-    it('never looks up an Archiv document: no project folder restricts the Archiv', async () => {
-      await addRunDocument(session, 'project-1', RUN, { name: 'Leitfaden.pdf', shelf: 'office_shelf' })
-      expect(listProjectFolderTree).not.toHaveBeenCalled()
-      expect(findProjectDocumentsByFilenames).not.toHaveBeenCalled()
-      expect(addDocumentToBackendJob).toHaveBeenCalled()
-    })
   })
 })

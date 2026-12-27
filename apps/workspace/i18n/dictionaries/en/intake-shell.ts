@@ -1,12 +1,9 @@
-/**
- * intakeShell namespace: the five-step setup frame: the stepper, step navigation, the page head (`/app/projects/[id]/setup`, ticket 26,
- * `docs/design/project-setup-five-steps.md`), and the overview's way back into it. German is the product language; this is the English twin.
- */
 export const intakeShell = {
   head: {
     eyebrow: 'Setup',
     later: 'Continue later',
-    laterAria: 'Leave the setup for the project overview. {productName} keeps reading, and the setup waits there.',
+    laterNote: 'Closes the window. The setup waits in the sidebar.',
+    laterAria: 'Close the setup. The evaluation goes on, and the setup waits in the sidebar.',
     stepMenu: 'Step {current} of {total}: {step}. Choose another step',
   },
   steps: {
@@ -14,7 +11,7 @@ export const intakeShell = {
     progress: 'Step {current} of {total}',
     project: 'Project',
     filing: 'Filing',
-    reading: 'Reading',
+    reading: 'Evaluation',
     questions: 'Questions',
     profile: 'Profile',
   },
@@ -22,18 +19,40 @@ export const intakeShell = {
     next: 'On to {step}',
   },
   notes: {
-    documents: '{count, plural, one {# document} other {# documents}}',
-    read: '{count} read',
-    readOf: '{read} of {total}',
+    documents: '{count, plural, one {# file} other {# files}}',
+    read: '{count} evaluated',
+    readOf: '{read} of {total} evaluated',
     failed: 'interrupted',
     open: '{count} open',
     values: '{count, plural, one {# value} other {# values}}',
     done: 'finished',
   },
-  overview: {
-    reading: '{productName} is still reading',
+  sheet: {
+    title: 'Set up {project}',
+  },
+  entry: {
+    label: 'Setup',
+    position: '{current} of {total}',
+    aria: 'Continue the setup, step {current} of {total}: {step}',
+    ariaResume: 'Continue the setup',
+  },
+  resume: {
+    paused: 'Setup: {step}',
+    position: 'Step {current} of {total}',
+    open: 'Setup not finished yet',
+    openNote: 'Pick up where you left off',
     questions: '{count, plural, one {# question open} other {# questions open}}',
-    contradictions: '{count, plural, one {# contradiction open} other {# contradictions open}}',
+    documents: '{read} of {total} documents evaluated for the profile',
+    continue: 'Continue',
+    reading: 'Documents are being read',
+    read: 'Documents have been read',
+    startNote: 'First questions and project details',
+    start: 'Open',
+  },
+  overview: {
+    profile: 'Project details',
+    reading: '{productName} is still evaluating',
+    questions: '{count, plural, one {# question open} other {# questions open}}',
     review: 'Profile to check',
   },
 }

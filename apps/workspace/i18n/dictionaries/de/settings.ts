@@ -1,6 +1,5 @@
 import type { en } from '../en'
 
-/** The right-side settings panel + the project Settings page. */
 export const settings: typeof en.settings = {
   title: 'Einstellungen',
   loading: 'Einstellungen werden geladen …',
@@ -15,75 +14,52 @@ export const settings: typeof en.settings = {
     ariaLabel: 'Sprache der Oberfläche',
   },
   openProfile: 'Vollständiges Profil öffnen',
-  /**
-   * Die Projekt-Einstellungen: eine Route je Bereich, verbunden über eine
-   * Bereichsnavigation (wie bei der Organisation). Jeder Bereich beantwortet
-   * eine Frage zum Projekt; die Texte sind genauso gruppiert.
-   */
   project: {
     nav: {
       label: 'Projekteinstellungen',
       overview: 'Übersicht',
       members: 'Mitglieder',
       memory: 'Projektgedächtnis',
+      skills: 'Skills',
       usage: 'Nutzung & Budget',
       documents: 'Dokumente & Index',
+      design: 'Erscheinungsbild',
       references: 'Ähnliche Projekte',
     },
     overview: {
-      createdOn: 'Erstellt am {date}',
-      documentsCount: '{count, plural, one {# Dokument} other {# Dokumente}}',
-      summaryEmpty: 'Noch kein Briefing. Richten Sie eines ein, damit {productName} weiß, worum es in diesem Projekt geht, bevor es antwortet.',
-      setUpBrief: 'Briefing einrichten',
-      editBrief: 'Briefing bearbeiten',
+      about: 'Projekt',
+      sections: 'Bereiche',
+      name: 'Name',
+      briefing: 'Briefing',
+      briefingEmpty: 'Noch keines',
       openSetup: 'Einrichtung fortsetzen',
-      askAgent: '{productName} fragen',
-      openFiles: 'Dateien öffnen',
-      actions: 'Projektaktionen',
-      rename: 'Umbenennen',
-      delete: 'Projekt löschen',
+      unreadable: 'Nicht geladen',
       activity: {
         label: 'Aktivität',
         thisMonth: 'Diesen Monat',
-        questionsWord: '{count, plural, one {Frage} other {Fragen}}',
+        asked: '{questions, plural, one {# Frage} other {# Fragen}} · {people, plural, one {# Person} other {# Personen}}',
+        none: 'Keine Fragen',
         questions: '{count, plural, one {# Frage} other {# Fragen}}',
-        peopleLabel: 'Fragende Personen',
-        empty: 'In den letzten 30 Tagen keine Fragen. Fragen Sie {productName} etwas zu diesem Projekt, um loszulegen.',
+        empty: 'In den letzten 30 Tagen keine Fragen.',
       },
       similar: {
-        label: 'Ähnliche Projekte',
-        open: '{count, plural, one {Ähnliches Projekt öffnen} other {Alle # ähnlichen Projekte}}',
-        openOthers: 'Abgeschlossene Projekte ansehen',
-        openMore: 'Weitere ähnliche Projekte ansehen',
-        empty: 'Noch kein abgeschlossenes Projekt im Büro. Es erscheint hier, sobald eines abgeschlossen ist.',
+        none: 'Keine',
       },
       usage: {
-        label: 'Verbrauch diesen Monat',
-        noLimit: 'Kein Monatslimit',
-        blocked: 'Limit erreicht, Anfragen werden blockiert',
-        open: 'Nutzung & Budget',
+        ofLimit: '{spent} von {limit}',
+        blocked: 'Limit erreicht',
       },
       documents: {
-        label: 'Dokumente',
-        storage: '{size} gespeichert',
-        empty: 'Noch keine Dokumente. Ziehen Sie Dateien irgendwo ins Projekt, um sie hinzuzufügen.',
-        open: 'Dokumente & Index',
+        count: '{count, plural, one {# Dokument} other {# Dokumente}}',
+        empty: 'Noch keine',
       },
       memory: {
-        label: 'Projektgedächtnis',
-        notes: '{count, plural, one {Notiz} other {Notizen}}',
-        toReview: '{count, plural, one {# zu prüfen} other {# zu prüfen}}',
-        allReviewed: 'Alles bestätigt',
-        empty: '{productName} hat sich zu diesem Projekt noch nichts gemerkt.',
-        error: 'Das Projektgedächtnis konnte nicht geladen werden.',
-        open: 'Projektgedächtnis',
+        notes: '{count, plural, one {# Notiz} other {# Notizen}}',
+        toReview: '{count} zu prüfen',
+        empty: 'Noch leer',
       },
       members: {
-        label: 'Mitglieder',
-        count: '{count, plural, one {Person} other {Personen}}',
-        empty: 'Diesem Projekt ist noch niemand zugewiesen.',
-        error: 'Die Mitgliederliste konnte nicht geladen werden.',
-        open: 'Mitglieder',
+        empty: 'Niemand zugewiesen',
       },
     },
     members: {
@@ -97,8 +73,7 @@ export const settings: typeof en.settings = {
     },
     usage: {
       title: 'Nutzung',
-      description:
-        'Was {productName} in diesem Projekt verbraucht hat, gemessen an den Limits, die es stoppen würden. Zeitfenster in UTC: heute ab Mitternacht, dieser Monat ab dem 1.',
+      description: 'Gemessen an den Limits, die {productName} hier stoppen würden.',
       today: 'Heute',
       thisMonth: 'Dieser Monat',
       requests: '{count, plural, one {# Anfrage} other {# Anfragen}}',
@@ -120,7 +95,7 @@ export const settings: typeof en.settings = {
       uploadsTitle: 'Upload-Verlauf',
       indexTitle: 'Wissensindex',
       indexDescription:
-        'Den indexierten Inhalt aller Dokumente dieses Projekts neu aufbauen. Hochgeladene Dateien werden nicht gelöscht, nur die daraus abgeleiteten Abschnitte, auf die sich Antworten stützen. Sinnvoll nach einer Änderung daran, wie Dokumente indexiert werden.',
+        'Den indexierten Inhalt aller Dokumente dieses Projekts neu aufbauen. Ihre Dateien bleiben, wie sie sind.',
       reindexAction: 'Projekt neu indizieren',
       reindexConfirmTitle: 'Alle Dokumente dieses Projekts neu indizieren?',
       reindexBusy: 'Wird neu indiziert…',
@@ -128,11 +103,9 @@ export const settings: typeof en.settings = {
         'Die Neuindizierung läuft im Hintergrund und setzt sich nach einem Neustart fort. Der Status jedes Dokuments aktualisiert sich, sobald es fertig ist.',
       reindexFailed: 'Neuindizierung konnte nicht gestartet werden',
       knowledgeTitle: 'Wissensbasis',
-      knowledgeDescription: 'Was die Wissensbasis des Projekts enthält, Abschnitt für Abschnitt.',
+      knowledgeDescription: 'Was {productName} aus den Dokumenten dieses Projekts gelesen hat.',
       knowledgeLink: 'Wissensbasis öffnen',
       inboundMailTitle: 'E-Mail-Adresse des Projekts',
-      inboundMailDescription:
-        'Setzen Sie sie in Cc, wenn Sie an Behörde, Statik oder Bauherrschaft schreiben, oder leiten Sie Unterlagen an sie weiter. Was jemand, der im Projekt ablegen darf, von der eigenen Adresse sendet und die eigene Domain bestätigt, wird direkt abgelegt. Alles andere wartet im E-Mail-Eingang unter Dateien, bis jemand es ablegt; für E-Mails von bestätigten Domains schlägt {productName} zu jedem Anhang Ordner, Namen und Dokumentart vor.',
     },
   },
 }

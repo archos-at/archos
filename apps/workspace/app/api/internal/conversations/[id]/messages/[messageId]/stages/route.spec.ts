@@ -10,12 +10,12 @@ vi.mock('@/lib/conversations/agent-stage-frame', async (original) => ({
 }))
 vi.mock('@/lib/db/tenant-context', async (original) => ({
   ...(await original<typeof import('@/lib/db/tenant-context')>()),
-  withTenant: vi.fn(async (_scope: unknown, run: () => Promise<unknown>) => run()),
+  withSystemReader: vi.fn(async (_organizationId: string, _reader: string, run: () => Promise<unknown>) => run()),
 }))
 
 import { NotFoundError } from '@/lib/api/errors'
 import { recordAgentStageFrame } from '@/lib/conversations/agent-stage-frame'
-import { withTenant } from '@/lib/db/tenant-context'
+import { withSystemReader } from '@/lib/db/tenant-context'
 import { buildRequestContextEnvelopeHeaders, type RequestContextInput } from '@/lib/request-context'
 import { PATCH } from './route'
 
@@ -55,7 +55,7 @@ function call(
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.INTERNAL_API_TOKEN = SECRET
+  vi.stubEnv('INTERNAL_API_TOKEN', SECRET)
   vi.mocked(recordAgentStageFrame).mockResolvedValue({ id: MESSAGE_ID } as never)
 })
 
@@ -64,7 +64,7 @@ describe('PATCH /api/internal/conversations/[id]/messages/[messageId]/stages', (
     const response = await call()
 
     expect(response.status).toBe(200)
-    expect(withTenant).toHaveBeenCalledWith({ organizationId: 'org_1' }, expect.any(Function))
+    expect(withSystemReader).toHaveBeenCalledWith('org_1', 'agent-host', expect.any(Function))
     expect(recordAgentStageFrame).toHaveBeenCalledWith('org_1', CONVERSATION_ID, MESSAGE_ID, BODY)
   })
 
@@ -75,7 +75,7 @@ describe('PATCH /api/internal/conversations/[id]/messages/[messageId]/stages', (
     expect(recordAgentStageFrame).not.toHaveBeenCalled()
   })
 
-  it('accepts only the memory reflection stage, and no extra key that could name a tenant', async () => {
+  it('accepts only the durable stages, and no extra key that could name a tenant', async () => {
     expect((await call({ ...BODY, stage: 'follow_ups' })).status).toBe(400)
     expect((await call({ ...BODY, organizationId: 'org_2' })).status).toBe(400)
     expect((await call(BODY, signedHeaders(), { id: CONVERSATION_ID, messageId: 'not-a-uuid' })).status).toBe(400)

@@ -8,43 +8,34 @@ import { projectRootAccess } from '@/lib/projects/folder-service'
 import { NavigationTrailLabel, ProjectSectionFrame } from '@/components/shell'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { FilePreviewBridge } from '@/features/documents/components/file-preview-host'
+import { CadOfficeProvider } from '@/features/cad'
+import { officeBesideModel } from '@/lib/cad/office'
+import { FeatureOffersInProject } from '@/features/feature-offers/offers-provider'
 import { ProjectFileDrop } from '@/features/documents/components/project-file-drop'
 import { CurrentProjectProvider } from '@/features/projects/lib/current-project'
 import { ProjectStatusBanner } from '@/features/projects/components/project-status-banner'
 import { lifecycleViewOf } from '@/lib/projects/project-status'
 import { holdsManageEvenWhenClosed } from '@/lib/projects/settings-access'
-import { isInboundMailEnabled } from '@/lib/authz/feature-flags'
+import { isDecisionLogEnabled, isInboundMailEnabled, isMailImportEnabled, isProjectSetupWindowEnabled } from '@/lib/authz/feature-flags'
 import { requireMailReviewer } from '@/lib/inbound-mail/access'
+import { offersInProject } from '@/lib/features/offers-of'
+import { findProjectIntake } from '@/lib/project-intake/repository'
+import { ProjectSetupWindow } from '@/features/project-intake/components/setup-sheet'
+import { ProjectSetupSheet } from '@/features/project-intake/sheet/components/setup-sheet'
 
 interface ProjectLayoutProps {
   children: React.ReactNode
   params: Promise<{ id: string }>
 }
 
-/**
- * Seed the browser-tab title with the project name and a per-section template,
- * so nested pages resolve to "<Project> · <Section> — Piloti" (the project root
- * redirects to Chat and never renders a title of its own). The project name is
- * user data and is not translated; sections localize their own `title`. Fails
- * soft: any lookup problem falls back to the root template rather than
- * crashing metadata generation.
- */
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ id: string }>
 }): Promise<Metadata> {
   try {
-    // `generateMetadata` is its own render entry point — React runs it
-    // independently of the layout body below, so it opens its own tenant slot
-    // rather than inheriting one.
     return await withPageSession(async (session) => {
       const { id } = await params
-      // Org tenancy is not enough to put a project's NAME in the browser tab.
-      // A member who lacks `project:view` would otherwise learn the name of a
-      // project the page below is about to refuse them — the same read ADR-0038
-      // draws the line at. A denial throws and is caught below, degrading to
-      // the root title.
       await requireProjectAccess(session, id, 'project:view')
       const project = await findProjectInOrg(id, session.organizationId)
 
@@ -52,7 +43,7 @@ export async function generateMetadata({
 
       return {
         title: {
-          default: `${project.name} — ${PRODUCT_NAME}`,
+          default: project.name,
           template: `${project.name} · %s — ${PRODUCT_NAME}`,
         },
       }
@@ -62,48 +53,33 @@ export async function generateMetadata({
   }
 }
 
-/**
- * The project segment: an ACCESS GATE and the project's own section chrome.
- *
- * It no longer renders a rail or a `<main>`. Both moved up to the `(shell)`
- * layout, because mounting them here is what made them disappear the moment the
- * reader stepped out of a project — the rail, the content column and the scroll
- * container all belonged to a segment that unmounts. What is genuinely
- * per-project stays: the access check, the soft-delete 404, the trail label, and
- * the section header/actions frame.
- */
 export default async function ProjectLayout({
   children,
   params,
 }: ProjectLayoutProps): Promise<JSX.Element> {
   return withPageSession(async (session) => {
     const { id } = await params
-    // View access is enough to enter the project shell; per-section controls
-    // (danger zone, member management) are gated inside their own pages.
     const access = await requireProjectAccess(session, id, 'project:view')
 
-    // Soft-deleted projects are gone for everyone — including org admins, who
-    // bypass the per-project check inside requireProjectAccess. `findProjectInOrg`
-    // excludes them by default, so a missing row IS the soft-deleted case.
-    // Beside it, what the reader may do at the project's root (ADR-0088), where
-    // a file dropped on any page is filed. An outage refuses the drop rather
-    // than failing every page of the project, and is logged.
-    const [current, rootAccess, inboundMail] = await Promise.all([
+    const [current, rootAccess, inboundMail, setupOpen, cadOffice, offers] = await Promise.all([
       findProjectInOrg(id, session.organizationId),
       projectRootAccess(session, id).catch((error: unknown): 'read' => {
         console.error('[projects] could not ask the root access for the project drop:', error)
         return 'read'
       }),
-      // Whether Dateien shows the E-Mail-Eingang as a tab: whoever may decide the project's mail (ADR-0137),
-      // asked only where the office has the feature. A refusal or an outage hides the tab, never the page.
       isInboundMailEnabled(session) ? requireMailReviewer(session, id).then(() => true, () => false) : Promise.resolve(false),
+      findProjectIntake(session.organizationId, id).then(
+        (intake) => intake !== null && intake.status !== 'completed',
+        (error: unknown) => {
+          console.error('[projects] could not ask whether the project setup is open:', error)
+          return false
+        }
+      ),
+      officeBesideModel(),
+      offersInProject(session, id),
     ])
     if (!current) notFound()
-    // Whether the banner of a paused or closed project offers the way out of
-    // it; an active project has no banner, so asks nothing.
-    // Asked as a permission (`project:manage`), never read off the role name.
-    // An outage hides the banner's control rather than failing every page of
-    // the project, and is logged, so it does not pass for a missing permission.
+    const ProjectSetup = isProjectSetupWindowEnabled(session) ? ProjectSetupWindow : ProjectSetupSheet
     const canChangeStatus =
       current.status !== 'active' &&
       (await holdsManageEvenWhenClosed(session, id).catch((error: unknown) => {
@@ -132,16 +108,31 @@ export default async function ProjectLayout({
           }}
         >
           <ProjectStatusBanner />
-          <FilePreviewBridge>
-            {/* A file dropped on any page of the project lands in its Dateien;
-                a closed project takes none, and a reader who may only read at
-                its root is told so. */}
-            <ProjectFileDrop projectId={id} disabled={current.status === 'closed'} rootAccess={rootAccess}>
-              <ProjectSectionFrame projectId={id} projectName={current.name} inboundMail={inboundMail}>
-                {children}
-              </ProjectSectionFrame>
-            </ProjectFileDrop>
-          </FilePreviewBridge>
+          <CadOfficeProvider value={cadOffice}>
+            <FilePreviewBridge side={id}>
+              {/* A file dropped on any page of the project lands in its Dateien;
+                  a closed project takes none, and a reader who may only read at
+                  its root is told so. */}
+              <ProjectFileDrop
+                projectId={id}
+                disabled={current.status === 'closed'}
+                rootAccess={rootAccess}
+                mailArchives={isMailImportEnabled(session)}
+              >
+                <ProjectSectionFrame projectId={id} projectName={current.name} inboundMail={inboundMail} decisions={isDecisionLogEnabled(session)}>
+                  <FeatureOffersInProject held={offers}>{children}</FeatureOffersInProject>
+                </ProjectSectionFrame>
+                {/* The setup, as a sheet over whichever project page is open (`?setup=<step>`, KAN-82). */}
+                <ProjectSetup
+                  projectId={id}
+                  projectName={current.name}
+                  collectionName={current.collectionName}
+                  projectClosed={current.status === 'closed'}
+                  setupOpen={setupOpen}
+                />
+              </ProjectFileDrop>
+            </FilePreviewBridge>
+          </CadOfficeProvider>
         </CurrentProjectProvider>
       </>
     )

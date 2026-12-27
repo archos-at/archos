@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-16
+features:
+  - |
+    A floor plan saved as PDF or DXF now names each room with its net floor area, placed clear of door swings and walls.
+    Umlauts and the square-metre sign in a DXF now open correctly in CAD programs.

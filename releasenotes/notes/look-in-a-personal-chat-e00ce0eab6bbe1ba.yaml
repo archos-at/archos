@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-17
+fixes:
+  - >
+    ARCHOS can look at the files it makes in a chat again, in project chats and
+    in personal chats. Before, every such look failed, so it handed over slides
+    it had never seen.

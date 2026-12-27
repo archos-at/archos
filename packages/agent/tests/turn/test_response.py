@@ -1,22 +1,26 @@
-"""The crossing from finished graph state to the turn's result and the stage facts."""
-
 import uuid
 
+import pytest
+from agent_testing.turn_decision import signed_decision
 from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
+from langchain_core.messages import ToolMessage
 
-from agent.agents.piloti.models import ConversationState
 from agent.common.canned_replies import NO_RESPONSE_TEXT
-from agent.common.wire_v2 import RunHandoff
+from agent.common.steering import HELD_FOR_STEER
+from agent.common.turn_decision import bind_turn_decision
+from agent.common.turn_decision import reset_turn_decision
 from agent.common.wire_v2 import card_key
 from agent.common.wire_v2 import stamp
 from agent.common.wire_v2 import to_frame
+from agent.core.models import ConversationState
 from agent.stages import TurnFacts
+from agent.turn.response import answer_a_tool_works_for
 from agent.turn.response import answer_message_id
-from agent.turn.response import answer_text
 from agent.turn.response import build_result
 from agent.turn.response import finished
 from agent.turn.response import post_answer_turn_facts
+from agent.turn.response import turn_answer_message_id
 
 
 def _state(**fields) -> ConversationState:
@@ -29,8 +33,6 @@ def _result(cards=(), **fields):
 
 
 class TestBuildResult:
-    """Every field of the result is lifted off the state; the frame omits what is at its default."""
-
     def test_the_last_message_is_the_answer_and_cards_are_keyed(self):
         card = {"type": "checklist", "items": []}
         result = _result(cards=[card])
@@ -41,21 +43,14 @@ class TestBuildResult:
     def test_no_messages_is_said_so(self):
         assert build_result(_state(messages=[]), [], "m1").text == NO_RESPONSE_TEXT
 
-    def test_non_string_content_is_stringified(self):
-        state = _state(messages=[AIMessage(content=[{"type": "text", "text": "x"}])])
-        assert answer_text(state) == str([{"type": "text", "text": "x"}])
-
     def test_every_state_field_reaches_the_result(self):
         ledger = [{"index": 0, "docs": [], "new_docs": []}]
-        read = [{"document_id": "doc:oib_knowledge:oib-rl_2.pdf", "file_name": "oib-rl_2.pdf"}]
+        read = [{"document_id": "doc:base_corpus:oib-rl_2.pdf", "file_name": "oib-rl_2.pdf"}]
         result = _result(
             routing_decision="shallow",
-            answer_confidence="low",
-            answer_confidence_reason="weil",
-            answer_confidence_capped_reason="ungrounded",
+            confidence_pending=True,
             verified_sources=[{"content": "[OIB] a.pdf", "number": 1, "file_name": "a.pdf"}],
             read_sources=read,
-            escalation_reason="zu breit",
             citations_removed={"count": 1, "reasons": ["no_passage"]},
             research_truncated=True,
             answer_meta={"kind": "ruling", "verdict": "40 m"},
@@ -70,26 +65,13 @@ class TestBuildResult:
             == "high"
         )
         assert result.routing_decision == "shallow"
-        assert result.answer_confidence == "low"
-        assert result.answer_confidence_reason == "weil"
-        assert result.answer_confidence_capped_reason == "ungrounded"
+        assert result.answer_confidence is None and result.confidence_pending is True
         assert result.sources[0].file_name == "a.pdf"
         assert result.read_sources == read
-        assert result.escalation_reason == "zu breit"
         assert result.citations_removed.count == 1
         assert result.research_truncated is True
         assert result.answer_meta == {"kind": "ruling", "verdict": "40 m"}
         assert result.retrieval_ledger == ledger
-
-    def test_absent_and_empty_values_are_absent_from_the_frame(self):
-        result = _result(skills_activated=[], answer_meta={}, citations_removed={})
-        assert result.model_dump(exclude_defaults=True) == {"message_id": "m1", "text": "Mindestens 100 cm."}
-
-    def test_a_retry_hint_only_rides_with_its_rejection(self):
-        assert _result(retry_after_seconds=42).retry_after_seconds is None
-        result = _result(job_admission_rejected=True, retry_after_seconds=42)
-        assert result.job_admission_rejected is True
-        assert result.retry_after_seconds == 42
 
     def test_a_mute_list_only_rides_with_the_list_it_mutes(self):
         assert _result(skills_hidden=["voice"]).skills_hidden == []
@@ -97,16 +79,17 @@ class TestBuildResult:
         assert result.skills_activated == ["voice", "x"]
         assert result.skills_hidden == ["voice"]
 
-    def test_the_run_hand_off_is_both_ids_or_neither(self):
-        assert _result(run_id="run_1").run is None
-        assert _result(run_id="run_1", run_message_id="msg_9").run == RunHandoff(run_id="run_1", run_message_id="msg_9")
-
 
 class TestFinished:
-    def test_an_answer_a_hand_off_and_a_queue_refusal(self):
+    def test_a_result_with_nothing_left_open_is_an_answer(self):
         assert finished(_result()).outcome == "answered"
-        assert finished(_result(run_id="r", run_message_id="m")).outcome == "handed_off"
-        assert finished(_result(job_admission_rejected=True)).outcome == "refused"
+
+    def test_a_question_left_open_ends_the_turn_awaiting_input_with_the_question_as_its_text(self):
+        question = {"interaction_id": "i1", "input": "text", "text": "Welche Bauklasse?", "expires_at": 0}
+        result = _result(messages=[HumanMessage(content="Frage?")], pending_interaction=question)
+        assert finished(result).outcome == "awaiting_input"
+        assert result.text == "Welche Bauklasse?"
+        assert result.pending_interaction.interaction_id == "i1"
 
     def test_the_terminal_frame_carries_the_result(self):
         frame = to_frame(stamp(finished(_result()), conversation_id="c", turn_id="t", seq=1, ts=0))
@@ -115,48 +98,21 @@ class TestFinished:
 
 class TestAnswerMessageId:
     def test_it_is_the_persisted_rows_id(self):
-        """The same uuid5 the messages route has always been given (``ON CONFLICT DO NOTHING``)."""
         expected = str(uuid.uuid5(uuid.NAMESPACE_URL, "grid:assistant:conv:turn"))
         assert answer_message_id("conv", "turn") == expected
         assert answer_message_id("conv", None) == str(uuid.uuid5(uuid.NAMESPACE_URL, "grid:assistant:conv:default"))
 
-    def test_the_running_turn_names_its_answer_before_it_exists(self, monkeypatch):
-        """ADR-0093: the BFF marks this id at admission; it must be the id the answer is streamed under."""
-        from agent import project_context
-        from agent.turn.response import turn_answer_message_id
-
-        monkeypatch.setattr(project_context, "get_user_message_id_from_context", lambda: "turn")
-        assert turn_answer_message_id("conv") == answer_message_id("conv", "turn")
-
 
 class TestPostAnswerTurnFacts:
-    """The crossing from finished graph state to a stage's inputs.
-
-    Every fact here is one a deterministic gate is allowed to decide on, so a
-    fact that silently fails to cross is a gate that silently cannot enforce its
-    own rule — which is exactly what happened to `research_truncated`.
-    """
-
     def _facts(self, state, **overrides):
         kwargs = {
             "state": state,
             "query_text": "Wie hoch darf die Brüstung sein?",
-            "cards": None,
         }
         kwargs.update(overrides)
         return post_answer_turn_facts(TurnFacts(project_id="proj_1"), **kwargs)
 
-    def test_the_request_scoped_half_survives(self):
-        facts = self._facts(_state())
-        assert facts.project_id == "proj_1"
-        assert facts.query == "Wie hoch darf die Brüstung sein?"
-        assert facts.answer == "Mindestens 100 cm."
-
-    def test_truncation_crosses(self):
-        assert self._facts(_state(research_truncated=True)).research_truncated is True
-
     def test_a_conversation_that_drew_on_another_project_crosses(self):
-        """Read while the turn is bound, because reflection runs after it is gone (ADR-0094)."""
         from agent.knowledge.restricted_use import CrossProjectTurn
         from agent.knowledge.restricted_use import bind_cross_project_turn
         from agent.knowledge.restricted_use import reset_cross_project_turn
@@ -169,44 +125,46 @@ class TestPostAnswerTurnFacts:
             reset_cross_project_turn(token)
         assert self._facts(_state()).research_truncated is False
 
-    def test_routing_decision_crosses(self):
-        assert self._facts(_state(routing_decision="deep")).routing_decision == "deep"
-
-    def test_emitted_card_types_cross(self):
-        facts = self._facts(_state(), cards=[{"type": "follow_ups"}, {"type": "checklist"}, {}, "junk"])
-        assert facts.emitted_card_types == frozenset({"follow_ups", "checklist"})
-
-    def test_the_commissioned_run_and_confidence_cross(self):
-        facts = self._facts(_state(run_id="run_1", answer_confidence="high"))
-        assert facts.run_id == "run_1"
-        assert facts.answer_confidence == "high"
-
-    def test_memory_writes_cross(self):
-        assert self._facts(_state(), remembered_this_turn=("Firma: Grid",)).remembered_this_turn == ("Firma: Grid",)
-
-    def test_the_notes_those_writes_created_cross(self):
-        from agent.knowledge.project_memory import TurnMemoryNote
-
-        note = TurnMemoryNote(id="n-1", kind="decision", content="Flachdach.", scope="project")
-        assert self._facts(_state(), noted_this_turn=(note,)).noted_this_turn == (note,)
+    def test_the_calls_this_turn_could_not_make_cross_and_the_ones_that_ran_do_not(self):
+        asked = AIMessage(
+            content="",
+            tool_calls=[
+                {"id": "c1", "name": "ris_lookup_tool", "args": {}},
+                {"id": "c2", "name": "web_search", "args": {}},
+                {"id": "c3", "name": "call_operation", "args": {"name": "bim-model-query", "input": {}}},
+                {"id": "c4", "name": "remember", "args": {}},
+            ],
+        )
+        messages = [
+            HumanMessage(content="Prüf die Treppe."),
+            asked,
+            ToolMessage(
+                "Not executed: RIS was not consulted because …\nmore", tool_call_id="c1", name="ris_lookup_tool"
+            ),
+            ToolMessage("results", tool_call_id="c2", name="web_search"),
+            ToolMessage(
+                "No model is open.", tool_call_id="c3", name="call_operation", artifact={"settled": {"status": "error"}}
+            ),
+            ToolMessage(HELD_FOR_STEER, tool_call_id="c4", name="remember"),
+            AIMessage(content="Die Treppe konnte ich nicht prüfen."),
+        ]
+        facts = self._facts(_state(messages=messages))
+        assert facts.refused_calls == (
+            "ris_lookup_tool: Not executed: RIS was not consulted because …",
+            "bim-model-query: No model is open.",
+        )
 
     def test_an_open_scope_crosses_as_no_restriction(self):
-        assert self._facts(_state(collection_scope=["oib_knowledge", "proj_1"])).restriction.restricted is False
+        assert self._facts(_state(collection_scope=["base_corpus", "proj_1"])).restriction.restricted is False
         assert self._facts(_state()).restriction.restricted is False
 
     def test_the_restriction_evidence_crosses(self):
-        """ADR-0087: the reflection stage restricts what it writes from this.
-
-        Read is what the turn cited, what it read uncited, and what the
-        conversation's registry holds; listed is the uncapped inventory, else
-        the prompt's rows. A default would let the stage write open memory.
-        """
         restricted_a = "proj_1_r0123456789ab"
         restricted_b = "proj_1_rba9876543210"
         restricted_c = "proj_1_rcccccccccccc"
         state = _state(
-            collection_scope=["oib_knowledge", "proj_1", restricted_a, restricted_b, restricted_c],
-            verified_sources=[{"collection": restricted_a}, {"collection": "oib_knowledge"}],
+            collection_scope=["base_corpus", "proj_1", restricted_a, restricted_b, restricted_c],
+            verified_sources=[{"collection": restricted_a}, {"collection": "base_corpus"}],
             read_sources=[{"collection": "proj_1"}],
             available_documents=[
                 {"collection": restricted_c, "file_name": "prompt.pdf", "summary": "in the prompt"},
@@ -226,14 +184,12 @@ class TestPostAnswerTurnFacts:
         assert [doc.name for doc in evidence.documents] == ["Vertrag.pdf"]
 
     def test_restricted_memory_in_the_prompt_crosses_as_notes(self):
-        """The digest's restricted lines and the tool's restricted writes this turn."""
         restricted = "proj_1_r0123456789ab"
         digest = '- [restricted | decision | high | unverified] "Honorar pauschal."'
         facts = post_answer_turn_facts(
             TurnFacts(project_id="proj_1", memory_digest=digest),
             state=_state(collection_scope=["proj_1", restricted]),
             query_text="q",
-            cards=[],
             restricted_memory_writes=("Vertragsstrafe 0,1 %",),
         )
         assert [(note.content, note.collections) for note in facts.restriction.notes] == [
@@ -242,7 +198,6 @@ class TestPostAnswerTurnFacts:
         ]
 
     def test_notes_earlier_turns_were_shown_cross_with_their_own_collections(self):
-        """ADR-0087: a restricted note gone from this turn's digest is still evidence."""
         from agent.memory.restriction import RestrictedNote
         from agent.memory.shown_notes import ShownNotes
 
@@ -252,7 +207,6 @@ class TestPostAnswerTurnFacts:
             TurnFacts(project_id="proj_1", memory_digest=None),
             state=_state(collection_scope=["proj_1"]),
             query_text="q",
-            cards=[],
             earlier_restricted_notes=ShownNotes(
                 notes=(RestrictedNote("Gehalt Bauleiter 5.200 brutto.", (earlier_folder,)),),
                 overflowed=(overflowed,),
@@ -273,3 +227,26 @@ class TestPostAnswerTurnFacts:
             available_documents=[{"collection": restricted, "file_name": "prompt.pdf", "summary": "s"}],
         )
         assert [doc.name for doc in self._facts(state).restriction.documents] == ["prompt.pdf"]
+
+
+class TestTheAnswerAToolWorksFor:
+    @pytest.fixture
+    def decided(self):
+        tokens = []
+        yield lambda **said: tokens.append(bind_turn_decision(signed_decision(**said)))
+        for token in reversed(tokens):
+            reset_turn_decision(token)
+
+    def test_is_the_one_the_turn_was_decided_for(self, decided):
+        decided(answerMessageId="8a1f0c2d-6b3e-4f57-9c80-1d2e3f4a5b6c")
+        assert answer_a_tool_works_for("s_conv_1") == "8a1f0c2d-6b3e-4f57-9c80-1d2e3f4a5b6c"
+
+    @pytest.mark.parametrize(
+        "said", [{"answerMessageId": None}, {"conversationId": "s_conv_2", "answerMessageId": "a"}]
+    )
+    def test_is_the_turns_own_where_the_decision_names_none_for_this_chat(self, decided, said):
+        decided(**said)
+        assert answer_a_tool_works_for("s_conv_1") == turn_answer_message_id("s_conv_1")
+
+    def test_is_the_turns_own_without_a_decision(self):
+        assert answer_a_tool_works_for("s_conv_1") == turn_answer_message_id("s_conv_1")

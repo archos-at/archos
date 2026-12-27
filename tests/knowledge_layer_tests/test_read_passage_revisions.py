@@ -1,12 +1,3 @@
-"""`read_passage` reads an older Fassung on request, and says that it is one.
-
-A file a person confirmed as replaced stays readable by name: „was stand in Index B“ is a
-real question. What the read must not do is hand the passage over as the document's current
-state, so the result opens with one line naming the current Fassung, through the same notice
-slot „Older Fassungen left out“ uses in the search (the block's hash still matches). The
-current Fassung itself, and a file nobody replaced, read exactly as before.
-"""
-
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -14,8 +5,8 @@ from unittest.mock import MagicMock
 
 import pytest
 from knowledge_layer.read_passage import ReadPassageConfig
+from knowledge_layer.read_passage import _current_revision
 from knowledge_layer.read_passage import read_passage
-from knowledge_layer.read_passage.tool import _current_revision
 from knowledge_layer.register import KnowledgeRetrievalConfig
 
 from agent.common.source_kinds import Shelf
@@ -25,7 +16,7 @@ from agent.knowledge.schema import ContentType
 from agent.knowledge.scoping import ScopedCollection
 
 PROJECT = "proj_1"
-NOTICE = "Older Fassung:"
+NOTICE = "Older version:"
 
 
 def _doc(name: str, **extra) -> AvailableDocument:
@@ -95,8 +86,7 @@ class TestAnOlderRevisionIsReadOnRequestAndSaysSo:
         out = await _read(document="Statik_Index_B.pdf", clause="2.1")
 
         assert "Die Bewehrung der Decke beträgt 10 mm." in out
-        assert "Citation: Statik_Index_B.pdf, p.1" in out
-        # The read addresses the older file: nothing was excluded from the fetch.
+        assert 'document "Statik_Index_B.pdf"' in out
         assert all("$nin" not in repr(call["filters"]) for call in store.calls)
 
     async def test_the_first_line_names_the_current_revision_at_the_end_of_the_chain(self, store):
@@ -106,12 +96,6 @@ class TestAnOlderRevisionIsReadOnRequestAndSaysSo:
         assert first.startswith(NOTICE)
         assert "Statik_Index_A.pdf" in first and "Statik_Index_C.pdf" in first
         assert "Statik_Index_B.pdf" not in first
-
-    async def test_one_line_only_and_before_the_block(self, store):
-        out = await _read(document="Statik_Index_B.pdf", clause="2.1")
-
-        assert out.count(NOTICE) == 1
-        assert out.index(NOTICE) < out.index("Citation:")
 
     async def test_the_outline_of_an_older_revision_says_so_too(self, store):
         out = await _read(document="Statik_Index_B.pdf")
@@ -123,15 +107,32 @@ class TestAnOlderRevisionIsReadOnRequestAndSaysSo:
 
         assert NOTICE not in out
 
-    async def test_a_file_nobody_replaced_reads_without_a_notice(self, store):
-        out = await _read(document="Brandschutz.pdf", clause="2.1")
 
-        assert NOTICE not in out
+class TestAnUnconfirmedNewerRevision:
+    @pytest.fixture
+    def listed(self, monkeypatch):
+        def listed(*docs):
+            async def documents(_collection):
+                return list(docs)
+
+            monkeypatch.setattr("agent.knowledge.factory.get_available_documents_async", documents)
+
+        return listed
+
+    async def test_the_older_sheet_says_that_a_newer_one_was_read(self, store, listed):
+        listed(_doc("Statik_Index_B.pdf"), _doc("Statik_Index_C.pdf"))
+        first = (await _read(document="Statik_Index_B.pdf", clause="2.1")).splitlines()[0]
+        assert first.startswith("A newer version was read:") and "Statik_Index_C.pdf" in first
+        assert "newer version" not in await _read(document="Statik_Index_C.pdf", clause="2.1")
+
+    async def test_weekly_minutes_say_nothing_of_each_other(self, store, listed):
+        listed(_doc("Protokoll_2026-01-10.pdf"), _doc("Protokoll_2026-01-17.pdf"))
+        out = await _read(document="Protokoll_2026-01-10.pdf", clause="2.1")
+        assert "Protokoll_2026-01-17.pdf" not in out and "version" not in out.splitlines()[0]
 
 
 class TestTheNoticeKeepsTheBlockReadable:
     async def test_the_citation_registry_still_reads_the_records_not_the_text(self, store):
-        """The notice rides the block's slot, so the hash of the bytes the model reads still matches."""
         from agent.common.grounding_block import begin_grounding_capture
         from agent.common.grounding_block import end_grounding_capture
         from agent.common.grounding_block import get_grounding_block

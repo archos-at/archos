@@ -5,7 +5,7 @@ import { server } from '@/mocks/server'
 import { KnowledgeBasePanel } from './knowledge-base-panel'
 
 const corpusStatus = {
-  collectionName: 'oib_knowledge',
+  collectionName: 'base_corpus',
   collectionExists: true,
   collectionUpdatedAt: '2026-07-01T00:00:00Z',
   summary: {
@@ -72,52 +72,6 @@ function mockEndpoints({
 }
 
 describe('KnowledgeBasePanel', () => {
-  it('lists every corpus file with its index state', async () => {
-    mockEndpoints()
-    render(<KnowledgeBasePanel projectId="proj-1" />)
-
-    expect(await screen.findByText('oib-rl_1_ausgabe_mai_2023.pdf')).toBeDefined()
-    expect(screen.getByText('oib-rl_2_ausgabe_mai_2023.pdf')).toBeDefined()
-    expect(screen.getByText('oib-rl_3_ausgabe_mai_2023.pdf')).toBeDefined()
-    // "Indexed" appears both as a summary-tile label and a status badge.
-    expect(screen.getAllByText('Indexed').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText('Outdated')).toBeDefined()
-    expect(screen.getByText('Not indexed yet')).toBeDefined()
-    // Generated document summary is surfaced as the subline.
-    expect(screen.getByText('Fire safety guideline.')).toBeDefined()
-  })
-
-  it('shows summary counts including the needs-attention total', async () => {
-    mockEndpoints()
-    render(<KnowledgeBasePanel projectId="proj-1" />)
-
-    await screen.findByText('oib-rl_1_ausgabe_mai_2023.pdf')
-    // 128 searchable chunks and 2 files needing attention (1 stale + 1 pending).
-    expect(screen.getByText('128')).toBeDefined()
-    expect(screen.getByText('Searchable sections')).toBeDefined()
-    expect(screen.getByText('Needs attention')).toBeDefined()
-  })
-
-  it('lists project documents alongside the corpus', async () => {
-    mockEndpoints({
-      documents: [
-        {
-          id: 'doc-1',
-          filename: 'statik-gutachten.pdf',
-          fileSize: 500,
-          contentType: 'application/pdf',
-          status: 'ready',
-          createdAt: '2026-07-02T00:00:00Z',
-        },
-      ],
-    })
-    render(<KnowledgeBasePanel projectId="proj-1" />)
-
-    expect(await screen.findByText('statik-gutachten.pdf')).toBeDefined()
-  })
-
-  // The panel counts and lists the project's documents, so it reads every
-  // page: a first page of 500 used to be the whole project as far as it knew.
   it('lists project documents from every page of the listing', async () => {
     mockEndpoints()
     const doc = (id: string, filename: string) => ({
@@ -125,7 +79,7 @@ describe('KnowledgeBasePanel', () => {
       filename,
       fileSize: 500,
       contentType: 'application/pdf',
-      status: 'ready',
+      status: 'completed',
       createdAt: '2026-07-02T00:00:00Z',
     })
     server.use(
@@ -156,6 +110,15 @@ describe('KnowledgeBasePanel', () => {
 
     expect(await screen.findByText('Knowledge base unavailable')).toBeDefined()
     expect(screen.getByRole('button', { name: /Try again/ })).toBeDefined()
+  })
+
+  it('shows the error, not the empty invitation, when the project listing fails', async () => {
+    mockEndpoints()
+    server.use(http.get('/api/documents', () => new HttpResponse(null, { status: 500 })))
+    render(<KnowledgeBasePanel projectId="proj-1" />)
+
+    expect(await screen.findByRole('button', { name: /Try again/ })).toBeDefined()
+    expect(screen.queryByText(/No project documents yet/)).toBeNull()
   })
 
   it('explains when the index has not been built yet', async () => {

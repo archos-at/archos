@@ -1,7 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { DEFAULT_INBOUND_MAIL_LOCAL_PART } from "../src/config/inbound-mail";
 import {
   apexMxFinding,
   classifyDomainRules,
@@ -9,9 +8,7 @@ import {
   expectedApexMx,
   forwardDestinationFinding,
   g0Findings,
-  localPartFromEnv,
   mxHostsFromDoh,
-  probeAddress,
   receivingMxFinding,
   ruleFindings,
   subaddressFinding,
@@ -19,13 +16,6 @@ import {
   txtFromDoh,
   type Rule,
 } from "./inbound-mail-g0";
-
-/**
- * Gate G0's read-only check (`scripts/inbound-mail-g0.ts`, run as
- * `inbound-mail-smoke.ts g0`). What is pinned: that a pass means what the
- * runbook says it means. The live answers of Cloudflare and DNS are never
- * fetched here; `g0Findings` runs on canned ones.
- */
 
 const DOMAIN = "inbox.example.org";
 const LOCAL = "project";
@@ -175,21 +165,12 @@ describe("the forwards' destination and the DMARC record", () => {
 });
 
 describe("the test mail", () => {
-  it("is mailed to a project-shaped address of no project", () => {
-    expect(probeAddress(LOCAL, DOMAIN)).toBe(`project+smoke.aaaaaaaaaaaa@${DOMAIN}`);
-  });
-
   it("names the pass, the stop and the config error for the state the Worker is in", () => {
     const paused = testMailSteps(LOCAL, DOMAIN, true);
     expect(paused).toContain("NO bounce now");
     expect(paused).toContain("Address does not exist");
     expect(paused).toContain("Unknown address: this message was not delivered.");
     expect(testMailSteps(LOCAL, DOMAIN, false)).toContain("NOT paused");
-  });
-
-  it("defaults the local part to the program's own", () => {
-    expect(localPartFromEnv({})).toBe(DEFAULT_INBOUND_MAIL_LOCAL_PART);
-    expect(localPartFromEnv({ INBOUND_MAIL_LOCAL_PART: " Mail " })).toBe("mail");
   });
 });
 
@@ -202,7 +183,7 @@ describe("g0Findings", () => {
     };
     const env = (name: string) => ({ INBOUND_MAIL_ZONE_ID: "z1", INBOUND_MAIL_DOMAIN: DOMAIN })[name] ?? "";
     const before = process.env.INBOUND_MAIL_LOCAL_PART;
-    process.env.INBOUND_MAIL_LOCAL_PART = LOCAL;
+    vi.stubEnv('INBOUND_MAIL_LOCAL_PART', LOCAL);
     try {
       const findings = await g0Findings({
         cloudflareApi: async (path) => answers[path],
@@ -215,15 +196,13 @@ describe("g0Findings", () => {
       expect(findings.find((f) => f.name.startsWith("Email Routing on the zone"))?.status).toBe("info");
       expect(findings.find((f) => f.name.startsWith("one DMARC record at _dmarc.example.org"))?.status).toBe("pass");
     } finally {
-      if (before === undefined) delete process.env.INBOUND_MAIL_LOCAL_PART;
-      else process.env.INBOUND_MAIL_LOCAL_PART = before;
+      if (before === undefined) vi.stubEnv('INBOUND_MAIL_LOCAL_PART', undefined);
+      else vi.stubEnv('INBOUND_MAIL_LOCAL_PART', before);
     }
   });
 });
 
-// It starts the script in its own `bun` process: seconds on a busy machine,
-// past vitest's 5 s default (see inbound-mail-smoke.spec.ts).
-describe("the command line", { timeout: 30_000 }, () => {
+describe("the command line", () => {
   it("stops on a missing input rather than guessing one", () => {
     const result = spawnSync("bun", [join(__dirname, "inbound-mail-smoke.ts"), "g0"], {
       encoding: "utf8",

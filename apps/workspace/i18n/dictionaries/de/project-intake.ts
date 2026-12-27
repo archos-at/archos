@@ -1,10 +1,5 @@
 import type { en } from '../en'
 
-/**
- * projectIntake namespace: die Seite „Projekterfassung" (`/app/projects/[id]/setup`),
- * auf der Piloti die Dokumente eines Projekts liest und Sie prüfen, was es
- * gefunden hat (ADR-0111).
- */
 export const projectIntake: typeof en.projectIntake = {
   status: {
     waiting: 'Warten auf Dokumente',
@@ -63,17 +58,11 @@ export const projectIntake: typeof en.projectIntake = {
     discardAria: '{value} für {label} verwerfen',
   },
   questions: {
-    heading: 'Rückfragen',
-    description: 'Diese Angaben ändern die Gebäudeklasse, und keines der bisher gelesenen Dokumente nennt sie.',
     foundIn: 'Steht meist in: {documents}',
     answer: 'Übernehmen',
     answerAria: 'Antwort für {label} übernehmen',
     unknown: 'Nicht bekannt',
     unknownAria: '{label}: nicht bekannt',
-    dropTitle: 'Dokument nachreichen',
-    dropHint: 'Hier ablegen oder auswählen. {productName} liest es und schließt die Rückfrage, sobald der Wert darin steht.',
-    pick: 'Auswählen',
-    pickAria: 'Ein Dokument auswählen, das beantwortet: {label}',
   },
   review: {
     heading: 'Prüfen',
@@ -89,7 +78,6 @@ export const projectIntake: typeof en.projectIntake = {
     decisiveHint: 'Entscheidet über die Gebäudeklasse',
     empty: 'Noch nichts gefunden. {productName} listet seine Vorschläge hier auf, sobald es ein Dokument gelesen hat.',
   },
-  // Ablage: die offenen Ablagevorschläge des Projekts, dieselben wie in Dateien.
   filing: {
     heading: 'Ablage',
     description:
@@ -116,11 +104,9 @@ export const projectIntake: typeof en.projectIntake = {
     geocoder: 'Adresssuche',
     register: 'Adressregister',
     derivation: 'Abgeleitet',
-    person: 'Ihre Angabe',
+    person: 'Von Hand eingegeben',
   },
   interview: {
-    heading: 'Weitere Angaben',
-    description: 'Was die Unterlagen nicht sagen, eine Frage nach der anderen. Alles ist freiwillig; was offen bleibt, ergänzen Sie später.',
     position: 'Frage {index} von {total}',
     skip: 'Überspringen',
     allSkipped: '{count, plural, one {# Frage übersprungen.} other {# Fragen übersprungen.}}',
@@ -159,10 +145,11 @@ export const projectIntake: typeof en.projectIntake = {
       'Die Prüfung endet und das Projekt wird abgeschlossen: Ergebnis „{outcome}“, Zeitraum {period}.',
     confirm: 'Erfassung abschließen',
     cancel: 'Abbrechen',
-    done: 'Die Erfassung ist abgeschlossen.',
-    doneClosing: 'Die Erfassung ist abgeschlossen und das Projekt ist geschlossen.',
+    doneClosing: 'Die Einrichtung ist abgeschlossen und das Projekt ist geschlossen.',
     doneHint: 'Die bestätigten Werte stehen jetzt im Projekt-Briefing.',
-    openProject: 'Zur Übersicht',
+    doneOpenHint: 'Antworten können Sie auch jetzt noch. Bis dahin sagt {productName}, was ihm fehlt.',
+    answerOpen: 'Rückfragen beantworten',
+    openProject: 'Zum Projekt',
     period: '{from} bis {to}',
     periodEnd: '{to}',
   },
@@ -173,6 +160,7 @@ export const projectIntake: typeof en.projectIntake = {
     refused: '{count, plural, one {# Entscheidung wurde nicht übernommen.} other {# Entscheidungen wurden nicht übernommen.}}',
     start: 'Wir konnten das Lesen nicht starten.',
     complete: 'Wir konnten die Erfassung nicht abschließen.',
+    building: 'Das Bauwerk konnte nicht geändert werden. Bitte versuchen Sie es erneut.',
   },
   empty: {
     title: 'Dieses Projekt hat keine Erfassung durch {productName}',

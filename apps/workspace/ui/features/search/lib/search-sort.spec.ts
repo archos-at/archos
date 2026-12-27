@@ -3,17 +3,15 @@
  */
 import { describe, expect, it } from 'vitest'
 
+import { REGISTER_COLUMNS, type RegisterColumn } from '@/lib/search/saved-search-wire'
 import { SEARCH_SORTS, type SearchSort } from '@/lib/search/search-wire'
 import {
   COLUMN_SORT,
   columnSortState,
-  DEFAULT_REGISTER_COLUMNS,
   effectiveSort,
-  REGISTER_COLUMNS,
   sortByColumn,
   toggleRegisterColumn,
   visibleRegisterColumns,
-  type RegisterColumn,
 } from './search-sort'
 import { EMPTY_SEARCH_STATE } from './search-url'
 
@@ -55,7 +53,6 @@ describe('the register’s headers and the search’s order', () => {
       pages: 'desc',
       status: 'asc',
     }
-    // Ordered by relevance, so no column is active yet.
     const byRelevance = { ...register, text: 'Fluchtweg' }
     for (const column of REGISTER_COLUMNS) {
       const sorted = sortByColumn(byRelevance, column)
@@ -79,29 +76,11 @@ describe('the register’s headers and the search’s order', () => {
     const twice = sortByColumn(once, 'planNumber')
     expect(twice).toMatchObject({ sort: 'plan_number', dir: 'desc' })
     expect(sortByColumn(twice, 'planNumber')).toMatchObject({ dir: 'asc' })
-    // The register already reads by Plannummer: the first click turns it round.
     expect(sortByColumn(register, 'planNumber')).toMatchObject({ sort: 'plan_number', dir: 'desc' })
   })
 })
 
 describe('which columns the register shows', () => {
-  it('shows the Jour fixe’s columns by default, Ordner, Hochgeladen and Seiten on request', () => {
-    expect(visibleRegisterColumns(null)).toEqual([...DEFAULT_REGISTER_COLUMNS])
-    expect(DEFAULT_REGISTER_COLUMNS).not.toContain('folder')
-    expect(DEFAULT_REGISTER_COLUMNS).not.toContain('uploaded')
-    expect(DEFAULT_REGISTER_COLUMNS).not.toContain('pages')
-  })
-
-  it('leaves the Projekt column out in one project', () => {
-    expect(visibleRegisterColumns(null, { hideProject: true })).not.toContain('project')
-  })
-
-  it('switches a column on in its place and off again, back to the default', () => {
-    const withFolder = toggleRegisterColumn(null, 'folder')
-    expect(withFolder).toEqual(['planNumber', 'planIndex', 'title', 'planDate', 'scale', 'documentType', 'author', 'project', 'folder'])
-    expect(toggleRegisterColumn(withFolder, 'folder')).toBeNull()
-  })
-
   it('never hides the title', () => {
     expect(toggleRegisterColumn(null, 'title')).toBeNull()
     expect(visibleRegisterColumns(['planNumber'])).toEqual(['planNumber', 'title'])

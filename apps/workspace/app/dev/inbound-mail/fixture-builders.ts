@@ -1,5 +1,3 @@
-/** The builders every E-Mail-Eingang fixture is made with (`./fixtures.ts`), and the attachments the variants share. */
-
 import type {
   InboundMailPartView,
   InboundMailSummaryView,
@@ -9,13 +7,13 @@ import type {
 } from '@/lib/inbound-mail/inbound-mail-wire'
 import type { DocumentTypeTag } from '@/lib/documents/tag-vocabulary'
 import { partPreselected, withReviewDefaults, type InboundMailPartBase } from '@/lib/inbound-mail/review-defaults'
-import { onlySenderReleases, senderClassOf, senderWaitReason } from '@/lib/inbound-mail/sender-class'
+import { onlySenderReleases, ownClaimedMail, senderClassOf, senderWaitReason } from '@/lib/inbound-mail/sender-class'
 import type { InboundMailSuggestion } from '@/lib/inbound-mail/suggest'
+import { filedTo, suggestedPlaces } from '@/lib/inbound-mail/suggested-places'
 import { daysAhead, fixtureId, minutesAgo, PROJECT_ID } from './fixture-base'
 
 let sequence = 0
 
-/** A confirmed outsider: the sender of every fixture mail that names none. */
 const DEFAULT_SENDER: NonNullable<InboundMailView['sender']> = {
   name: 'DI Petra Weber',
   address: 'p.weber@statik-weber.at',
@@ -26,10 +24,12 @@ const DEFAULT_SENDER: NonNullable<InboundMailView['sender']> = {
   flags: [],
 }
 
-// ------------------------------------------------------------ builders
-
-/** A confirmed outsider in an open project: what a part's default is judged against until `mail()` judges it against its own sender. */
-const PART_DEFAULT_CONTEXT = { projectClosed: false, rawScan: 'clean', sender: { trust: 'external_verified', reason: 'dkim_pass', flags: [] } } as const
+const PART_DEFAULT_CONTEXT = {
+  projectClosed: false,
+  rawScan: 'clean',
+  sender: { trust: 'external_verified', reason: 'dkim_pass', flags: [] },
+  threadCandidates: [{ blocks: [] }],
+} as const
 
 export function part(overrides: Partial<InboundMailPartView> & { name?: string } = {}): InboundMailPartView {
   sequence += 1
@@ -80,48 +80,43 @@ export function thread(overrides: Partial<InboundMailThreadCandidateView> = {}):
   }
 }
 
-/** The member every fixture mail from the office's own domain is from, and the reader of every preview unless it says otherwise. */
-const MEMBER_ID = 'user_01JMIRIAMHUBER00000000000'
-const COLLEAGUE_ID = 'user_01JPETRAHUBER000000000000'
+/** Every preview is read by one person, Anna Berger; Miriam Huber is her colleague in the project. */
+const VIEWER_ID = 'user_01JANNABERGER0000000000000'
+const MEMBERS: Record<string, string> = {
+  'a.berger@huber-architektur.at': VIEWER_ID,
+  'm.huber@huber-architektur.at': 'user_01JMIRIAMHUBER00000000000',
+}
 
-/** Who reads a fixture mail and what the hold asked about its sender: what the server's rule judges the class from. */
 export interface FixtureReading {
-  /** `sender`: the member the From names reads it (the default); `colleague`: another writer does. */
-  viewer?: 'sender' | 'colleague'
-  /** The From's member may write in the project (default true). */
   writes?: boolean
-  /** Direct filing was on when it was held (default true). */
   directFiling?: boolean
 }
 
-/**
- * The class, wait reason and release of a fixture mail, judged by the
- * server's own rule (`lib/inbound-mail/sender-class.ts`) from its sender's
- * verdict, exactly as the receive job and `mail-views.ts` judge a held mail.
- * A preview never states them by hand: the one that did showed a member's own
- * Bcc copy as „Der Absender darf … nicht ablegen“.
- */
 function judged(
   sender: InboundMailView['sender'],
   automatic: boolean,
   reading: FixtureReading,
-): Pick<InboundMailView, 'senderClass' | 'waitReason' | 'onlySenderReleases'> {
-  const member = sender?.trust.startsWith('member_') ? MEMBER_ID : null
+): Pick<InboundMailView, 'senderClass' | 'waitReason' | 'onlySenderReleases' | 'ownClaimedMail'> {
+  const member = sender?.trust.startsWith('member_') ? (MEMBERS[sender.address] ?? null) : null
   const directFiling = reading.directFiling ?? true
   const senderClass = sender
     ? senderClassOf({ trust: sender.trust, reason: sender.reason, senderUserId: member, flags: sender.flags, automatic, writes: reading.writes ?? true })
     : 'external'
   const facts = { senderClass, senderTrust: sender?.trust ?? null, senderFlags: sender?.flags ?? [], automatic, directFiling }
+  const claimed = { senderClass, senderUserId: member, senderTrust: sender?.trust ?? null, senderReason: sender?.reason ?? null, senderFlags: sender?.flags ?? [] }
+  const viewer = VIEWER_ID
   return {
     senderClass,
     waitReason: senderWaitReason(facts),
-    onlySenderReleases: onlySenderReleases({ senderClass, senderUserId: member }, reading.viewer === 'colleague' ? COLLEAGUE_ID : MEMBER_ID),
+    onlySenderReleases: onlySenderReleases(claimed, viewer),
+    ownClaimedMail: ownClaimedMail(claimed, viewer),
   }
 }
 
 export function mail(overrides: Partial<InboundMailView> & { key?: string; reading?: FixtureReading } = {}): InboundMailView {
   const { key, reading = {}, ...rest } = overrides
   const sender = rest.sender === undefined ? DEFAULT_SENDER : rest.sender
+  const verdict = judged(sender, rest.automatic ?? false, reading)
   return withReviewDefaults({
     id: fixtureId(`mail:${key ?? 'default'}`),
     projectId: PROJECT_ID,
@@ -130,6 +125,7 @@ export function mail(overrides: Partial<InboundMailView> & { key?: string; readi
     ifMatch: `if-${key ?? 'default'}`,
     subject: 'AW: Stellplatznachweis – Nachreichung Statik',
     sender: DEFAULT_SENDER,
+    senderParty: null,
     participants: [
       { role: 'from', name: 'DI Petra Weber', address: 'p.weber@statik-weber.at' },
       { role: 'to', name: 'Miriam Huber', address: 'm.huber@huber-architektur.at' },
@@ -137,7 +133,7 @@ export function mail(overrides: Partial<InboundMailView> & { key?: string; readi
     ],
     sentAt: minutesAgo(14),
     receivedAt: minutesAgo(12),
-    expiresAt: daysAhead(30),
+    expiresAt: daysAhead(verdict.senderClass === 'external' ? 14 : 30),
     automatic: false,
     rawScan: 'clean',
     originalHeld: true,
@@ -146,8 +142,9 @@ export function mail(overrides: Partial<InboundMailView> & { key?: string; readi
     threadCandidates: [thread()],
     hiddenThreadCandidates: 0,
     followedBy: null,
+    senderFolders: [],
     updatedAt: minutesAgo(9),
-    ...judged(sender, rest.automatic ?? false, reading),
+    ...verdict,
     ...rest,
   })
 }
@@ -155,11 +152,11 @@ export function mail(overrides: Partial<InboundMailView> & { key?: string; readi
 export function text(overrides: Partial<InboundMailTextView> = {}): InboundMailTextView {
   return {
     ownText:
-      'Sehr geehrte Frau Huber,\n\nanbei die überarbeitete Statik S-101 in Index C. Die Stellplätze im Hof sind jetzt mit der neuen Lastannahme gerechnet.\n\nBitte um kurze Rückmeldung bis Freitag, ob die Fassung so an die MA 37 gehen kann.\n\nDie Unterlagen liegen auch unter https://cloud.statik-weber.at/s/9fK2 bereit.\n\nMit freundlichen Grüßen\nPetra Weber',
+      'Sehr geehrte Frau Huber,\n\nanbei die überarbeitete Statik S-101 in Index D. Die Stellplätze im Hof sind jetzt mit der neuen Lastannahme gerechnet.\n\nBitte um kurze Rückmeldung bis Freitag, ob die Fassung so an die MA 37 gehen kann.\n\nDie Unterlagen liegen auch unter https://cloud.statik-weber.at/s/9fK2 bereit.\n\nMit freundlichen Grüßen\nPetra Weber',
     ownTextTruncated: false,
     quoted: [
       {
-        header: 'Am 14.10.2026 um 09:12 schrieb Miriam Huber <m.huber@huber-architektur.at>:',
+        header: 'Am 12.11.2026 um 16:40 schrieb Miriam Huber <m.huber@huber-architektur.at>:',
         text: 'Liebe Frau Weber,\n\nkönnen Sie uns die Statik mit den geänderten Stellplätzen bis Ende der Woche schicken?\n\nDanke und lg\nMiriam Huber',
       },
     ],
@@ -187,6 +184,7 @@ export function summaryOf(view: InboundMailView, overrides: Partial<InboundMailS
     receivedAt: view.receivedAt,
     expiresAt: view.expiresAt,
     attachments: attachments.length,
+    attachmentNames: attachments.flatMap((part) => (part.filename ? [part.filename] : [])),
     waitingParts: view.parts.filter((candidate) => candidate.state === 'waiting').length,
     outcomes: {
       filed: view.parts.filter((candidate) => candidate.state === 'filed').length,
@@ -200,16 +198,17 @@ export function summaryOf(view: InboundMailView, overrides: Partial<InboundMailS
     senderClass: view.senderClass,
     waitReason: view.waitReason,
     onlySenderReleases: view.onlySenderReleases,
+    ownClaimedMail: view.ownClaimedMail,
     incompleteReason: view.incompleteReason,
     followedBy: view.followedBy,
+    filedWithoutClick: null,
+    filedTo: filedTo(view),
+    suggestedPlaces: suggestedPlaces(view),
     updatedAt: view.updatedAt,
     ...overrides,
   }
 }
 
-// ------------------------------------------------------------ attachments
-
-/** A suggestion in the shape the suggest job stores (`lib/inbound-mail/suggest.ts`). */
 export const suggestion = (
   folderPath: string,
   documentType: DocumentTypeTag | null,
@@ -219,10 +218,10 @@ export const suggestion = (
 
 export const statik = (overrides: Partial<InboundMailPartView> = {}) =>
   part({
-    name: 'S-101_C.pdf',
+    name: 'S-101_D.pdf',
     sizeBytes: 2_480_000,
-    revisionCandidate: { documentId: fixtureId('doc:s101'), name: 'S-101_B.pdf', folderPath: 'Tragwerk', nextVersion: 3 },
-    suggestion: suggestion('Tragwerk', 'Gutachten', 'Gleiche Bezeichnung wie S-101_B.pdf in Tragwerk.'),
+    revisionCandidate: { documentId: fixtureId('doc:s101'), name: 'S-101_C.pdf', folderPath: 'Tragwerk', nextVersion: 4 },
+    suggestion: suggestion('Tragwerk', null, 'Gleiche Plannummer wie S-101_C.pdf in Tragwerk.'),
     ...overrides,
   })
 

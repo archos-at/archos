@@ -21,13 +21,11 @@
  * publishes too: it runs one file at a time (`scripts/rls-test-db.sh`).
  */
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { publishedRequest } from '../platform/testing/lifecycle'
+import { packRecords, readPack } from '../platform/testing/packs'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: async () => true }))
 vi.mock('@/lib/knowledge/service', () => ({
   reingestKnowledgeBaseDocuments: async (names: string[]) => ({ status: 'pending', queued: names, unknown: [], message: '' }),
@@ -44,9 +42,6 @@ const AUTHOR = 'user_chain_author'
 const EXPERT = 'user_chain_expert'
 const ACTOR = { by: EXPERT, decisionSource: 'app' as const }
 
-const pack = (name: string): { countryId: string; title: string; records: unknown[] } =>
-  JSON.parse(readFileSync(join(process.cwd(), '..', '..', 'configs', 'knowledge-packs', name), 'utf8'))
-
 describe.skipIf(!url)('the Austria pack against Postgres', () => {
   let store: typeof import('../platform/store')
   let release: typeof import('../platform/release')
@@ -57,9 +52,7 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
   let withPlatformAccess: typeof import('@/lib/db/tenant-context').withPlatformAccess
   let db: ReturnType<typeof import('@/lib/db').getDb>
 
-  /** Proposed by the author, every claim accepted and approved by the expert, published to preview and stable. */
   async function published(countryId: string, title: string, raw: unknown[]): Promise<string> {
-    // Parsed in batches, as records-propose takes them: a pack may hold more records than one batch carries.
     const records = Array.from({ length: Math.ceil(raw.length / wire.MAX_PROPOSED_RECORDS) }, (_, i) =>
       wire.proposeRecordsBodySchema.parse({ records: raw.slice(i * wire.MAX_PROPOSED_RECORDS, (i + 1) * wire.MAX_PROPOSED_RECORDS) }).records,
     ).flat()
@@ -77,7 +70,7 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
   }
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     withPlatformAccess = context.withPlatformAccess
@@ -97,8 +90,8 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
         db.execute(sql`INSERT INTO organizations (workos_organization_id, home_country) VALUES (${organizationId}, ${home})`),
       )
     }
-    const eu = pack('eu.json')
-    const at = pack('at.json')
+    const eu = readPack('eu.json')
+    const at = readPack('at.json')
     await published(eu.countryId, eu.title, eu.records)
     await published(at.countryId, at.title, at.records)
   })
@@ -122,18 +115,59 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
     expect(graph.editions.get('edition:oib-rl-2-2023')?.corpusFiles).toEqual(['oib-rl_2_ausgabe_mai_2023.pdf'])
   })
 
-  // The walk misses nothing the packs give. The database is shared with other specs, which publish records of
-  // their own onto an Austrian Land (time.integration.spec.ts publishes a fixture Bauordnung for AT-3), so the
-  // walked context may hold more uses than the packs: every pack use must be in it, unchanged.
+  it('reads where each OIB edition binds across the country, by Land name, and nothing for an office without it', async () => {
+    const { editionsOn } = await import('../context/resolve')
+    const editions = editionsOn(await load.loadEditionBindings(AUSTRIAN, ['AT']), '2026-11-10')
+    const rl6 = Object.fromEntries(editions.filter((edition) => edition.editionId.startsWith('edition:oib-rl-6-')).map((edition) => [edition.editionId, edition.bindings.map((binding) => binding.territory)]))
+    expect(rl6['edition:oib-rl-6-2025']).toEqual(['Burgenland', 'Tirol', 'Wien'])
+    expect(rl6['edition:oib-rl-6-2015']).toEqual(['Salzburg'])
+    expect(editions.find((edition) => edition.editionId === 'edition:oib-rl-2-2019')).toMatchObject({
+      designation: 'OIB-Richtlinie 2',
+      title: 'Brandschutz',
+      bindings: expect.arrayContaining([expect.objectContaining({ territory: 'Steiermark', address: 'StBTV 2020', since: '2020-09-01', sourceUrl: expect.stringMatching(/^https:/) })]),
+    })
+    expect(editions.find((edition) => edition.editionId === 'edition:oib-rl-2-2023')?.corpusFiles).toEqual(['oib-rl_2_ausgabe_mai_2023.pdf'])
+    expect(await load.loadEditionBindings(GERMAN, ['AT'])).toEqual({ editions: [], bindings: [], territoryNames: new Map() })
+  })
+
+  it('knows where the file of an edition is published, both ways, and tells it only an office that may read it', async () => {
+    const { editionAddresses } = await import('../context/edition-addresses')
+    const file = 'oib-rl_2_ausgabe_mai_2023.pdf'
+    const [byFile] = await editionAddresses(AUSTRIAN, { files: [file, 'nowhere.pdf'], urls: [] })
+    expect(byFile).toEqual({ corpusFile: file, url: expect.stringMatching(/^https:/) })
+    expect(await editionAddresses(AUSTRIAN, { files: [], urls: [byFile!.url] })).toContainEqual(byFile)
+    expect(await editionAddresses(GERMAN, { files: [file], urls: [byFile!.url] })).toEqual([])
+  })
+
+  it('reads the paragraphs that deviate from an edition, and which edition each commentary edition explains', async () => {
+    const cite = [{ url: 'https://www.oib.or.at/', note: 'fixture' }]
+    await published('AT', `Erläuterungen ${RUN}`, [
+      { type: 'work', key: `notes-${RUN}`, kind: 'commentary', title: 'Erläuterungen', territoryIds: ['AT'], citations: cite },
+      { type: 'edition', key: `notes-${RUN}-2019`, workKey: `notes-${RUN}`, label: 'Ausgabe April 2019', issuedOn: '2019-04-12', citations: cite },
+      { type: 'edition', key: `notes-${RUN}-2023`, workKey: `notes-${RUN}`, label: 'Ausgabe Mai 2023', issuedOn: '2023-05-25', citations: cite },
+      { type: 'relation', key: `notes-${RUN}-interprets`, relationType: 'interprets', from: { type: 'work', key: `notes-${RUN}` }, to: { type: 'work', key: 'oib-rl-2' }, citations: cite },
+    ])
+    const { editionsOn } = await import('../context/resolve')
+    const editions = editionsOn(await load.loadEditionBindings(AUSTRIAN, ['AT']), '2026-12-19')
+    const edition = (id: string) => editions.find((item) => item.editionId === id)
+    expect(edition('edition:oib-rl-2-2019')?.bindings.find((binding) => binding.territory === 'Vorarlberg')).toMatchObject({
+      address: '§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021',
+      deviations: ['§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021'],
+    })
+    expect(edition(`edition:notes-${RUN}-2019`)).toMatchObject({ bindings: [], interprets: 'edition:oib-rl-2-2019' })
+    expect(edition(`edition:notes-${RUN}-2023`)).toMatchObject({ bindings: [], interprets: 'edition:oib-rl-2-2023' })
+  })
+
   it('walks from the chain to every use the whole pack graph gives, in every Land', async () => {
     const { graphFromProposals } = await import('./from-proposals')
     const { resolveKnowledgeContext } = await import('../context/resolve')
-    const whole = graphFromProposals([...pack('eu.json').records, ...pack('at.json').records].map((record) => wire.proposedRecordSchema.parse(record)))
+    const whole = graphFromProposals([...packRecords('eu.json'), ...packRecords('at.json')])
     const contextOf = (graph: typeof whole, land: string) =>
       resolveKnowledgeContext({
         homeCountry: 'AT',
         entitled: new Set(['AT']),
-        sites: [{ territoryId: land, certainty: 'verified' }],
+        released: new Set(['AT']),
+        sites: [{ territoryId: land, certainty: 'verified', basis: 'project' }],
         graph,
         truncated: false,
         date: '2026-11-10',
@@ -177,7 +211,6 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
       expect(truncated).toBe(false)
       expect(graph.relations.map((relation) => relation.id)).toEqual([`relation:xs-1-shared-${RUN}`])
       expect([...graph.works.keys()].sort()).toEqual([`work:code-xs-1-${RUN}`, `work:shared-${RUN}`])
-      // Positive control: XS-2's own chain reads both of its relations.
       expect((await load.loadGraph(SYNTHETIC, 'XS-2')).graph.relations.map((relation) => relation.id).sort()).toEqual([`relation:xs-2-own-${RUN}`, `relation:xs-2-shared-${RUN}`])
     } finally {
       await withPlatformAccess('chain spec cleanup', () => db.execute(sql`DELETE FROM organizations WHERE workos_organization_id = ${SYNTHETIC}`))
@@ -204,7 +237,7 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
     ])
   })
 
-  it('reads an edition’s scope and the page its text opens at (0221, ADR-0178)', async () => {
+  it('reads an edition’s scope, its scope words and the page its text opens at (0221, 0348, ADR-0178)', async () => {
     const scope = {
       inputs: [{ key: 'uses', type: 'codes' }],
       output: { type: 'boolean' },
@@ -213,7 +246,16 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
     }
     await published('AT', 'A scoped guideline', [
       { type: 'work', key: `scoped-${RUN}`, kind: 'guideline', title: 'Scoped guideline', territoryIds: ['AT'], citations: [{ url: 'https://www.oib.or.at/', note: 'fixture' }] },
-      { type: 'edition', key: `scoped-${RUN}-2023`, workKey: `scoped-${RUN}`, label: '2023', issuedOn: '2023-05-25', appliesWhen: scope, citations: [{ url: 'https://www.oib.or.at/', note: 'fixture' }] },
+      {
+        type: 'edition',
+        key: `scoped-${RUN}-2023`,
+        workKey: `scoped-${RUN}`,
+        label: '2023',
+        issuedOn: '2023-05-25',
+        appliesWhen: scope,
+        scopeTerms: ['Fabrik'],
+        citations: [{ url: 'https://www.oib.or.at/', quote: 'Brandschutz in einer Fabrik', note: 'fixture' }],
+      },
       {
         type: 'manifestation',
         key: `scoped-${RUN}-text`,
@@ -226,6 +268,7 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
     const { graph } = await load.loadGraph(AUSTRIAN, 'AT-9')
     const edition = graph.editions.get(`edition:scoped-${RUN}-2023`)
     expect(edition?.appliesWhen?.output).toEqual({ type: 'boolean' })
+    expect(edition?.scopeTerms).toEqual(['Fabrik'])
     expect(edition?.sourceUrl).toBe(`https://example.test/scoped/${RUN}.pdf`)
   })
 
@@ -238,13 +281,11 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
     ])
     const { graph } = await load.loadGraph(AUSTRIAN, 'AT-9')
     expect(graph.editions.get(`edition:lang-${RUN}-2023`)?.text).toEqual({ language: 'fr-CH', status: 'authentic' })
-    // An edition no manifestation holds states no text: nothing is assumed about a language.
     expect(graph.editions.get(`edition:lang-${RUN}-2019`)?.text).toBeNull()
   })
 
   it('reads the EU pack through an entitled member, and a German office reads neither', async () => {
     expect(await bindingOf(AUSTRIAN, 'AT-9', 'work:eu-cpr')).toEqual([['edition:eu-cpr-305-2011', 'binding']])
-    // Positive control above; the same reads for an office not entitled to Austria.
     const { graph } = await load.loadGraph(GERMAN, 'AT-9')
     expect([...graph.works.keys()]).toEqual([])
     expect(graph.relations).toEqual([])
@@ -256,7 +297,6 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
 
   it('walks to the EU on the time path too, from a Land and from a code with no record', async () => {
     const { readTerritoryChain } = await import('../time/repository')
-    // AT-0 has no territory record: the walk still starts at its ISO country, as the chain path's does.
     for (const land of ['AT-9', 'AT-0']) {
       expect(await readTerritoryChain(AUSTRIAN, land, '2026-11-10'), land).toEqual(expect.arrayContaining([land, 'AT', 'EU']))
       expect(await readTerritoryChain(AUSTRIAN, land, '1994-12-31'), land).not.toContain('EU')
@@ -280,7 +320,6 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
   })
 
   it('reads a record of another pack only where a released relation reaches it, and not after its rollback', async () => {
-    // A Swiss standard (another pack, no Swiss entitlement) and, in a second request, the Austrian relation that reaches it.
     await published('CH', `SIA listing ${RUN}`, [
       { type: 'work', key: `sia-500-${RUN}`, kind: 'technical_standard', title: 'Hindernisfreie Bauten', designation: 'SIA 500' },
       { type: 'edition', key: `sia-500-2009-${RUN}`, workKey: `sia-500-${RUN}`, label: '2009', issuedOn: '2009-01-01' },
@@ -304,11 +343,9 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
     ])
     expect((await visible()).sort()).toEqual([`edition:sia-500-2009-${RUN}`, `work:sia-500-${RUN}`])
     expect(await bindingOf(AUSTRIAN, 'AT-9', `work:sia-500-${RUN}`)).toEqual([[`edition:sia-500-2009-${RUN}`, 'binding']])
-    // What binds in the chain is what the time path answers for: one visibility predicate (store/visibility.ts).
     const { readWorkInTime } = await import('../time/repository')
     expect((await readWorkInTime(AUSTRIAN, `work:sia-500-${RUN}`))?.work.editions.map((edition) => edition.id)).toEqual([`edition:sia-500-2009-${RUN}`])
     expect(await readWorkInTime(GERMAN, `work:sia-500-${RUN}`)).toBeNull()
-    // A German office reaches nothing through an Austrian relation it cannot read.
     const german = await withTenant({ organizationId: GERMAN }, () =>
       db.execute(sql`SELECT id FROM knowledge_records WHERE id = ${`work:sia-500-${RUN}`}`),
     )
@@ -336,7 +373,6 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
       .resolveChain(own.graph, 'AT-9', '2026-11-10')
       .uses.find((use) => use.editionId === 'edition:oib-rl-6-2019')
     expect(rl6).toMatchObject({ role: 'binding', qualifier: 'office_maintained' })
-    // Another office entitled to the same country reads the platform's relations and not this one.
     const other = await load.loadGraph(SECOND_AUSTRIAN, 'AT-9')
     expect(other.graph.relations.length).toBeGreaterThan(0)
     expect(other.graph.relations.some((relation) => relation.id === relationId)).toBe(false)
@@ -346,7 +382,6 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
     const [row] = await withPlatformAccess('chain spec relation', () =>
       db.execute<{ revision_id: string }>(sql`SELECT revision_id FROM knowledge_relation_revisions LIMIT 1`),
     )
-    // The runtime roles hold no UPDATE on a body (0209 revokes it); the append-only trigger stands behind that for the owner.
     await expect(
       withPlatformAccess('chain spec update', () =>
         db.execute(sql`UPDATE knowledge_relation_revisions SET provision = 'x' WHERE revision_id = ${row.revision_id}`),

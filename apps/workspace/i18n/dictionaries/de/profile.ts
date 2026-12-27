@@ -1,13 +1,23 @@
 import type { en } from '../en'
 
-/** The profile / account settings page. */
 export const profile: typeof en.profile = {
   title: 'Profil',
   subtitle: 'Verwalten Sie Ihr Konto, das Erscheinungsbild und Ihre Spracheinstellungen.',
+  subtitleWithCad: 'Ihr Konto, Archicad, das Erscheinungsbild und die Sprache.',
   loading: 'Profil wird geladen…',
-  backToApp: 'Zurück zu den Projekten',
+  backToApp: 'Zurück zum Chat',
   savedToast: 'Einstellungen gespeichert',
   saveError: 'Ihre Einstellungen konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.',
+  memory: {
+    title: 'Mein Gedächtnis',
+    description: 'Was {productName} sich über Sie und Ihre Arbeitsweise merkt. Nur Sie sehen diese Notizen.',
+    open: 'Öffnen',
+  },
+  connectors: {
+    title: 'Meine Konnektoren',
+    description: 'Dienste, die {productName} für Sie verwenden darf, und was es dort ohne Nachfrage tun darf.',
+    open: 'Öffnen',
+  },
   account: {
     title: 'Konto',
     description: 'Ihre Identität innerhalb von {productName}.',
@@ -16,7 +26,6 @@ export const profile: typeof en.profile = {
     organization: 'Organisation',
     role: 'Rolle',
     noName: 'Nicht festgelegt',
-    noOrganization: 'Keine Organisation',
     roles: {
       'org-platform-owner': 'Plattform-Inhaber',
       admin: 'Administrator',
@@ -82,12 +91,12 @@ export const profile: typeof en.profile = {
       orgDisabledAdmin:
         'Sie dürfen diese Organisation verwalten. Wenn Sie den Zugang einschalten lassen, kann jedes Mitglied seinen eigenen Assistenten verbinden, jeweils mit den eigenen Rechten. Für niemanden ändert sich etwas, solange niemand einen verbindet.',
       orgDisabledMember: 'Bitten Sie eine Administratorin oder einen Administrator Ihrer Organisation, ihn einzuschalten.',
-      notConfiguredTitle: 'In dieser Installation nicht verfügbar',
+      notConfiguredTitle: 'Eigene Assistenten sind nicht eingeschaltet',
       notConfiguredBody:
-        'Die externe Anmeldung für Agenten ist in dieser {productName}-Installation noch nicht eingerichtet. Deshalb kann sich kein Assistent verbinden.',
+        'Das ist eine Zusatzfunktion: Damit ließe sich ein eigener KI-Assistent, etwa Claude oder ChatGPT, mit {productName} verbinden und mit Ihren Rechten nutzen. Sie ist für Ihr Büro nicht eingeschaltet. Alles andere funktioniert wie gewohnt.',
       notConfiguredAdmin:
-        'Zuerst muss der Betrieb dieser Installation sie einrichten. Danach gilt die Einstellung Ihrer Organisation.',
-      notConfiguredMember: 'Fragen Sie eine Administratorin oder einen Administrator Ihrer Organisation.',
+        'Wenn Ihr Büro sie nutzen möchte, wenden Sie sich an die Stelle, die {productName} für Sie betreibt.',
+      notConfiguredMember: 'Wenn Sie sie nutzen möchten, fragen Sie eine Administratorin oder einen Administrator Ihrer Organisation.',
     },
     steps: {
       title: 'Client verbinden',
@@ -106,7 +115,7 @@ export const profile: typeof en.profile = {
         name: 'Claude Code',
         hint: 'Im Terminal',
         s1: 'Fügen Sie den Server mit diesem Befehl hinzu:',
-        s2: 'Starten Sie Claude Code, geben Sie /mcp ein und wählen Sie piloti.',
+        s2: 'Starten Sie Claude Code, geben Sie /mcp ein und wählen Sie {serverName}.',
         s3: 'Melden Sie sich mit Ihrem {productName}-Konto an, sobald sich der Browser öffnet.',
       },
       cursor: {

@@ -1,28 +1,17 @@
-/**
- * mailThread namespace: the E-Mail-Verlauf, one conversation filed as one
- * document (ADR-0137). The „Mails“ tab, following and detaching (D16) add to
- * it; the closed code lists of `lib/mail-thread` are worded here so every
- * surface says them the same way.
- *
- * The rendition's own words (section headings, „received …“, „quoted in the
- * mail of …“) are NOT here: they live in `lib/mail-thread/render-copy.ts`,
- * versioned, because changing them would rewrite every thread's sections.
- */
 export const mailThread = {
-  /** Why a reply's text waited although someone follows the mail thread (`FOLLOW_INELIGIBILITY_REASONS`). */
   followIneligible: {
     no_active_follow: 'Nobody follows this mail thread',
-    sender_not_verified: 'The sender’s domain is not verified',
+    sender_not_verified: 'The sender cannot be verified',
     match_not_reference: 'The mail does not refer to a mail of this mail thread',
-    header_not_signed: 'The reference to the mail thread is not signed by the domain',
+    header_not_signed: 'The reference to the mail thread cannot be verified',
     flagged: 'The mail is addressed to others, or its date is not plausible',
     automatic: 'The mail was sent automatically',
     new_participant_domain: 'New participants: {domains}',
+    new_participant_address: 'New participants at a public mail provider: {addresses}',
     recipients_unchecked: 'The mail has more recipients than can be checked',
     name_stop: 'The name check stopped the subject',
     content_finding: 'The content check found something in the text',
   },
-  /** Why a follow ended (`MAIL_THREAD_FOLLOW_END_REASONS`). */
   followEnd: {
     unfollowed: 'You stopped following',
     expired: 'The follow ran out',
@@ -32,9 +21,9 @@ export const mailThread = {
     document_gone: 'The mail thread was deleted',
     revoked_by_manager: 'Ended by a project manager',
     project_closed: 'The project was closed',
+    thread_full: 'The mail thread is full',
   },
 
-  /** The „E-Mails“ tab of a thread document's preview (D16). */
   tab: {
     label: 'Mails',
     views: 'View',
@@ -44,39 +33,48 @@ export const mailThread = {
     retry: 'Try again',
     empty: 'This mail thread holds no mail you may see.',
     waiting: '{count, plural, one {# mail of this mail thread waits} other {# mails of this mail thread wait}} in Project mail',
+    waitingAnyway: '{count, plural, one {# mail still waits in Project mail} other {# mails still wait in Project mail}}: {reasons}',
+    waitingReasons: {
+      sender_not_verified: 'sender not verifiable',
+      attachment_left: 'no folder for an attachment',
+      before_follow: 'arrived before it was switched on',
+      needs_check: 'a check needed',
+    },
     waitingOpen: 'View',
+    order: 'Newest first',
   },
-  /** One filed mail in the tab. */
+  file: {
+    kind: 'Mail thread',
+    facts: '{count} · last {date}',
+  },
   entry: {
-    fromRevision: 'from revision {number}',
     received: 'received {time}',
     trust: {
       verified: 'Domain verified: {domain}',
       verifiedNoDomain: 'Domain verified',
-      unverified: 'Domain not verified',
+      unverified: 'Sender cannot be verified',
       notChecked: 'From the Outlook archive · not checked',
     },
-    /** How it was filed, said only where it is not a person deciding in the app. */
     filedVia: {
       agent: 'Filed by an agent on a person’s behalf',
       agent_proposal: 'Filed on {productName}’s suggestion',
-      follow: 'Added because someone follows this mail thread',
+      follow: 'Filed without a click because someone switched it on for this mail thread',
       archive_import: 'Taken over from the Outlook archive',
       sender: 'Filed directly: sent by a member who may file in the project, and verified by their domain',
     },
-    /** Under the heading of a forwarded mail, which names its original sender. */
     forwardedBy: 'Forwarded by {name}',
-    compare: 'Compare',
-    compareLabel: 'Compare revision {from} with revision {to}',
-    compareClose: 'Close the comparison',
+    compare: 'What this mail added',
+    compareCloseLabel: 'Hide the comparison for the mail of {heading}',
+    compareClose: 'Hide',
     menu: 'More for the mail of {heading}',
     detach: 'Detach …',
   },
-  /** What came with a mail (D36). */
   attachments: {
     label: 'Attachments',
-    hidden: 'An attachment in a folder you cannot see',
-    unnamed: 'Attachment {position}',
+    hidden: 'is in a folder with its own access rights; whoever is listed there can open it',
+    unnamed: 'Unnamed attachment',
+    hiddenName: 'Attachment not shown',
+    root: 'Files (top level)',
     alreadyPresent: 'was already in the project',
     notFiled: 'not filed · {reason}',
     inOriginal: 'in the original',
@@ -98,7 +96,6 @@ export const mailThread = {
       unreadable: 'not readable',
     },
   },
-  /** The original `.eml` of one filed mail, kept as evidence. */
   original: {
     download: 'Original (.eml)',
     downloading: 'Checking …',
@@ -108,39 +105,35 @@ export const mailThread = {
     gone: 'No original: taken over from the Outlook archive',
     failed: 'The download did not work. Try again.',
   },
-  /** „Verlauf folgen“ in the tab: the viewer's own follow, and for managers everybody's. */
   follow: {
-    offer: 'Follow this mail thread',
-    start: 'Follow',
+    label: 'File replies in this mail thread without a click',
+    on: 'On',
+    onUntil: 'On until {date}',
+    off: 'Off',
     explain:
-      'Replies from verified domains already writing in the mail thread are added without a click. Attachments keep waiting in Project mail.',
-    following: 'You follow this mail thread until {date}',
-    followingUndated: 'You follow this mail thread',
+      '{productName} files replies from people whose domain is verified here and in the suggested folders; listed under “Handled”. Ends once nothing has been filed for {days} days.',
     renew: 'Renew',
-    renewLabel: 'Renew following until {date}',
-    renewLimit: 'A follow lasts at most 180 days from its start. Follow again after it ends.',
-    unfollow: 'Stop following',
-    followed: 'You follow “{name}” until {date}',
+    renewLabel: 'Renew until {date}',
+    followed: 'Replies in “{name}” are filed without a click until {date}',
     renewed: 'Renewed until {date}',
-    unfollowed: 'You no longer follow “{name}”',
+    unfollowed: 'Replies in “{name}” are no longer filed without a click',
     undo: 'Undo',
-    others: '{count, plural, one {# other person follows} other {# other people follow}}',
-    followers: 'Who follows',
+    others: '{count, plural, one {Also on for # other person} other {Also on for # other people}}',
+    othersOnly: '{count, plural, one {{productName} files replies in this mail thread without a click for # person.} other {{productName} files replies in this mail thread without a click for # people.}}',
+    followers: 'Also on for',
     follower: 'until {date}',
     someone: 'A project member',
     end: 'End',
-    endLabel: 'End the follow of {name}',
-    ended: 'Ended the follow of {name}',
+    endLabel: 'End it for {name}',
+    ended: 'Ended for {name}',
     failed: 'That did not work. Try again.',
-    closed: 'The project is closed. Reopen it to follow.',
+    closed: 'The project is closed. Reopen it to switch this on.',
   },
-  /** „Herauslösen …“: a mail filed into the wrong mail thread (D34). */
   detach: {
     title: 'Detach this mail?',
     description: 'The mail of {heading} moves into another mail thread.',
-    keeps: 'Revisions {first} to {last} keep this mail. This mail thread gets revision {next} without it.',
-    keepsOne: 'Revision {first} keeps this mail. This mail thread gets revision {next} without it.',
-    followsEnd: 'Whoever follows this mail thread stops following it.',
+    keeps: 'The mail thread no longer contains this mail afterwards. Its earlier revisions under “Details” keep it.',
+    followsEnd: 'Afterwards, replies in this mail thread are no longer filed without a click for anyone.',
     target: 'Where to',
     toExisting: 'Into another mail thread',
     existing: 'Mail thread',
@@ -154,10 +147,9 @@ export const mailThread = {
     cancel: 'Cancel',
     done: 'Mail moved into “{name}”',
     doneNew: 'Mail moved into a new mail thread',
-    followsEnded: '{count, plural, one {# follow ended} other {# follows ended}}',
+    followsEnded: '{count, plural, one {Replies are no longer filed without a click for # person} other {Replies are no longer filed without a click for # people}}',
     open: 'Open',
   },
-  /** Why a write on a mail thread was refused (`MAIL_THREAD_REFUSALS`, and a follow in a closed project). */
   refusals: {
     last_entry: 'This is the only mail of the mail thread. Delete the document instead.',
     busy: 'A mail is being filed into this mail thread right now. Try again in a moment.',
@@ -171,12 +163,10 @@ export const mailThread = {
     project_closed: 'The project is closed. Reopen it first.',
     unknown: 'That did not work. Try again.',
   },
-  /** Where a Fassung came from (D36): the header row of a document a mail brought, and a row of its timeline. */
   provenance: {
     label: 'Origin',
     cameWith: 'Came with the mail from {name} on {date}',
     cameWithAnonymous: 'Came with a mail on {date}',
-    // The mail thread heading's words: who wrote it first, then who forwarded it.
     cameWithForwarded: 'Came with the mail from {name}, forwarded by {forwarder}, on {date}',
     cameWithForwardedAnonymous: 'Came with a forwarded mail on {date}',
     open: 'View in the mail thread',

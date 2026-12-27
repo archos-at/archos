@@ -4,20 +4,19 @@
  * Which model files a turn's project holds, against a REAL Postgres.
  *
  * `projectModelKinds` decides whether the agent is sent `ifc_query`,
- * `ifc_measure` and `dxf_measure` at all. A false "no" takes a tool from a
+ * `ifc_measure` and `dxf_measure` at all, and states the PDF that
+ * `drawing_measure` needs (the turn context ANDs the entitlement, ADR-0190). A false "no" takes a tool from a
  * turn that needed it; a file from another project, or another conversation's
  * private upload, counted as "yes" leaks that the file exists. The SQL is the
  * thing under test, so this runs through the restricted runtime role
  * (ADR-0041, `task db:test:rls`), like `model-shelf.integration.spec.ts`.
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/bim/model-kinds-repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/bim/model-kinds-repository.integration.spec.ts
  */
 
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_kinds_${Date.now()}`
@@ -33,7 +32,7 @@ describe.skipIf(!url)('projectModelKinds', () => {
   const OTHER_CONVERSATION = `s_kinds_other_${Date.now()}`
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const { getDb, closeDb: close } = await import('@/lib/db')
     const { withPlatformAccess } = await import('@/lib/db/tenant-context')
     projectModelKinds = (await import('./model-kinds-repository')).projectModelKinds
@@ -66,10 +65,10 @@ describe.skipIf(!url)('projectModelKinds', () => {
       await withPlatformAccess('seed a document', () =>
         db.execute(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status,
+            (organization_id, created_by, filename, file_id, collection_name, status,
              scope, project_id, conversation_id)
           VALUES
-            (${input.org ?? ORG}, 'seed', ${input.filename}, ${`seed/${input.filename}`}, 'seed',
+            (${input.org ?? ORG}, 'seed', ${input.filename}, gen_random_uuid(), 'seed',
              ${input.status ?? 'completed'}, ${input.scope}, ${input.projectId}::uuid, ${input.conversationId})
         `)
       )
@@ -83,7 +82,6 @@ describe.skipIf(!url)('projectModelKinds', () => {
     await seedConversation(OTHER_CONVERSATION)
     await seedDocument({ filename: 'Haus.IFC', scope: 'project', projectId: WITH_IFC, conversationId: null })
     await seedDocument({ filename: 'Grundriss.pdf', scope: 'project', projectId: WITH_NOTHING, conversationId: null })
-    // A quarantined DXF is held from the agent (ADR-0086): it must not count.
     await seedDocument({
       filename: 'gesperrt.dxf',
       scope: 'project',
@@ -91,7 +89,6 @@ describe.skipIf(!url)('projectModelKinds', () => {
       conversationId: null,
       status: 'quarantined',
     })
-    // Another conversation's private upload must not count for this one.
     await seedDocument({ filename: 'privat.dxf', scope: 'session', projectId: null, conversationId: OTHER_CONVERSATION })
 
     OFFICE_ONLY_ORG = `${ORG}_office`
@@ -109,23 +106,26 @@ describe.skipIf(!url)('projectModelKinds', () => {
   })
 
   it('names the kind a project holds, whatever the extension case', async () => {
-    expect(await projectModelKinds(ORG, WITH_IFC, CONVERSATION)).toEqual({ ifc: true, dxf: false })
+    expect(await projectModelKinds(ORG, WITH_IFC, CONVERSATION)).toEqual({ ifc: true, dxf: false, pdf: false })
   })
 
   it('counts a zipped IFC, which the IFC pipeline claims too', async () => {
-    expect(await projectModelKinds(ORG, WITH_IFCZIP, null)).toEqual({ ifc: true, dxf: false })
+    expect(await projectModelKinds(ORG, WITH_IFCZIP, null)).toEqual({ ifc: true, dxf: false, pdf: false })
   })
 
   it('does not count another project, a held file or another conversation', async () => {
-    expect(await projectModelKinds(ORG, WITH_NOTHING, CONVERSATION)).toEqual({ ifc: false, dxf: false })
+    expect(await projectModelKinds(ORG, WITH_NOTHING, CONVERSATION)).toEqual({ ifc: false, dxf: false, pdf: true })
   })
 
-  it("counts this conversation's own upload", async () => {
-    expect(await projectModelKinds(ORG, WITH_NOTHING, OTHER_CONVERSATION)).toEqual({ ifc: false, dxf: true })
+  it("counts this conversation's own upload, for the person whose turn it is: a chat without a project is theirs (0269)", async () => {
+    const { withTenant } = await import('@/lib/db/tenant-context')
+    const asAsker = () => withTenant({ organizationId: ORG, userId: 'seed' }, () => projectModelKinds(ORG, WITH_NOTHING, OTHER_CONVERSATION))
+    expect(await asAsker()).toEqual({ ifc: false, dxf: true, pdf: true })
+    expect(await projectModelKinds(ORG, WITH_NOTHING, OTHER_CONVERSATION)).toEqual({ ifc: false, dxf: false, pdf: true })
   })
 
   it('counts the office shelf, and only its own organization', async () => {
     const project = WITH_NOTHING
-    expect(await projectModelKinds(OFFICE_ONLY_ORG, project, null)).toEqual({ ifc: false, dxf: true })
+    expect(await projectModelKinds(OFFICE_ONLY_ORG, project, null)).toEqual({ ifc: false, dxf: true, pdf: false })
   })
 })

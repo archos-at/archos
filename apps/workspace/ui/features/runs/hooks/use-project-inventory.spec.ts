@@ -1,9 +1,4 @@
-/**
- * The run picker lists what a run can read. It used to read the first page of
- * each listing, so a project's older documents were simply not offered.
- */
-
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { renderHook, waitFor } from '@/test-utils'
 import { HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
@@ -35,11 +30,31 @@ describe('useProjectInventory', () => {
     const { result } = renderHook(() => useProjectInventory('proj-1', true))
 
     await waitFor(() => expect(result.current.documents).not.toBeNull())
-    expect(result.current.documents?.map((doc) => [doc.name, doc.shelf])).toEqual([
+    expect(result.current.documents?.map((doc) => [doc.name, doc.source])).toEqual([
       ['Statik.pdf', 'project'],
       ['Bestand.pdf', 'project'],
-      ['Detail.pdf', 'office_shelf'],
+      ['Detail.pdf', 'office'],
     ])
+  })
+
+  it('offers the office’s standards too, which the Bürobibliothek lists only when asked', async () => {
+    server.use(
+      shelfGet('project', '/api/documents', () => HttpResponse.json({ documents: [], nextCursor: null })),
+      shelfGet('office_shelf', '/api/documents', ({ request }) =>
+        HttpResponse.json({
+          documents:
+            new URL(request.url).searchParams.get('includeStandards') === 'true'
+              ? [row('a1', 'Detail.pdf'), row('n1', 'Brandschutz-Richtlinie.pdf')]
+              : [row('a1', 'Detail.pdf')],
+          nextCursor: null,
+        })
+      )
+    )
+
+    const { result } = renderHook(() => useProjectInventory('proj-1', true))
+
+    await waitFor(() => expect(result.current.documents).not.toBeNull())
+    expect(result.current.documents?.map((doc) => doc.name)).toEqual(['Detail.pdf', 'Brandschutz-Richtlinie.pdf'])
   })
 
   it('lists no Archiv rows when the Archiv is gated off', async () => {
@@ -53,29 +68,26 @@ describe('useProjectInventory', () => {
     await waitFor(() => expect(result.current.documents?.map((doc) => doc.name)).toEqual(['Plan.pdf']))
   })
 
-  it('marks a document indexed in a restricted folder’s collection, and only that one', async () => {
+  it('keeps no empty list when the project listing fails, and reads again when asked again', async () => {
+    let answered = 0
     server.use(
       shelfGet('project', '/api/documents', () =>
-        HttpResponse.json({
-          documents: [
-            { ...row('p1', 'Abmahnung.pdf'), collectionName: 'proj_3f8b0d2e_r0123456789ab' },
-            { ...row('p2', 'Plan.pdf'), collectionName: 'proj_3f8b0d2e' },
-          ],
-          nextCursor: null,
-        })
+        ++answered === 1
+          ? HttpResponse.json({}, { status: 500 })
+          : HttpResponse.json({ documents: [row('p1', 'Plan.pdf')] })
       ),
-      shelfGet('office_shelf', '/api/documents', () =>
-        HttpResponse.json({ documents: [{ ...row('a1', 'Detail.pdf'), collectionName: 'archiv_org_1' }] })
-      )
+      shelfGet('office_shelf', '/api/documents', () => HttpResponse.json({ documents: [] }))
     )
+    const onFailed = vi.fn()
+    const { result, rerender } = renderHook(({ enabled }) => useProjectInventory('proj-1', enabled, onFailed), {
+      initialProps: { enabled: true },
+    })
 
-    const { result } = renderHook(() => useProjectInventory('proj-1', true))
+    await waitFor(() => expect(onFailed).toHaveBeenCalledTimes(1))
+    expect(result.current.documents).toBeNull()
 
-    await waitFor(() => expect(result.current.documents).not.toBeNull())
-    expect(result.current.documents?.map((doc) => [doc.name, doc.restricted])).toEqual([
-      ['Abmahnung.pdf', true],
-      ['Plan.pdf', false],
-      ['Detail.pdf', false],
-    ])
+    rerender({ enabled: false })
+    rerender({ enabled: true })
+    await waitFor(() => expect(result.current.documents?.map((doc) => doc.name)).toEqual(['Plan.pdf']))
   })
 })

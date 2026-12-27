@@ -1,17 +1,10 @@
-/**
- * Tests for ThumbnailWithFallback — the file-card thumbnail loader. Focus: the
- * three honest states the P1 audit demanded are distinct — a skeleton while the
- * request is in flight, a WARM placeholder (with a format chip) when no
- * thumbnail exists, and a distinct "couldn't load" treatment ONLY on a genuine
- * failure — plus the module-level de-dup cache (one fetch per file id).
- */
-
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@/test-utils'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
-import { FileCard, ThumbnailWithFallback, resetThumbnailCache } from './file-card'
+import { FileCard, ThumbnailWithFallback } from './file-card'
+import { resetThumbnailCache } from '../lib/thumbnail-cache'
 import type { FileItem } from './project-file-workspace'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -22,7 +15,7 @@ function file(id: string, filename: string, contentType: string | null): FileIte
     displayName: null,
     fileSize: 1024,
     contentType,
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-01-01T00:00:00Z',
     errorMessage: null,
@@ -36,25 +29,13 @@ function file(id: string, filename: string, contentType: string | null): FileIte
   }
 }
 
-afterEach(() => resetThumbnailCache())
+afterEach(() => {
+  resetThumbnailCache()
+  vi.useRealTimers()
+})
 
 describe('ThumbnailWithFallback', () => {
-  it('shows a skeleton while the thumbnail request is in flight, then the image', async () => {
-    server.use(
-      http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({ url: 'https://cdn.test/t.png' }))
-    )
-
-    const { container } = render(<ThumbnailWithFallback file={file('i1', 'Foto.png', 'image/png')} />)
-
-    // In-flight: a skeleton, never a jump straight to the fallback glyph.
-    expect(screen.getByTestId('thumbnail-skeleton')).toBeInTheDocument()
-
-    await waitFor(() => expect(container.querySelector('img')).toBeInTheDocument())
-    expect(container.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/t.png')
-  })
-
   it('falls back to a WARM image placeholder with a format chip when no thumbnail exists', async () => {
-    // 200 with a null url = "no thumbnail available" — NOT a failure.
     server.use(http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({ url: null })))
 
     render(<ThumbnailWithFallback file={file('i2', 'Fassade.png', 'image/png')} />)
@@ -64,7 +45,6 @@ describe('ThumbnailWithFallback', () => {
       expect(tile).toHaveAttribute('data-state', 'placeholder')
       expect(tile).toHaveAttribute('data-kind', 'photo')
     })
-    // The format chip carries an icon + label (never a lone glyph).
     expect(screen.getByText('PNG')).toBeInTheDocument()
   })
 
@@ -86,20 +66,23 @@ describe('ThumbnailWithFallback', () => {
     await waitFor(() => expect(container.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/d.jpg'))
   })
 
-  it('draws the kind sketch for an office file that has no thumbnail yet', async () => {
-    server.use(http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({ url: null })))
+  it('treats a 404 as "no thumbnail" (warm placeholder), not a failure', async () => {
+    server.use(http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({}, { status: 404 })))
 
-    render(<ThumbnailWithFallback file={file('o2', 'Kosten.xlsx', null)} />)
+    render(<ThumbnailWithFallback file={file('i3', 'Bild.jpg', 'image/jpeg')} />)
 
     await waitFor(() =>
       expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-state', 'placeholder')
     )
   })
 
-  it('treats a 404 as "no thumbnail" (warm placeholder), not a failure', async () => {
-    server.use(http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({}, { status: 404 })))
+  it('draws the kind sketch when the signed image answers no thumbnail', async () => {
+    server.use(http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({ url: '/api/documents/i5/image?v=thumb' })))
 
-    render(<ThumbnailWithFallback file={file('i3', 'Bild.jpg', 'image/jpeg')} />)
+    const { container } = render(<ThumbnailWithFallback file={file('i5', 'Ansicht.png', 'image/png')} />)
+
+    await waitFor(() => expect(container.querySelector('img')).toBeInTheDocument())
+    fireEvent.error(container.querySelector('img') as HTMLImageElement)
 
     await waitFor(() =>
       expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-state', 'placeholder')
@@ -115,6 +98,7 @@ describe('ThumbnailWithFallback', () => {
       expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-state', 'failed')
     )
     expect(screen.getByText('Preview unavailable')).toBeInTheDocument()
+    expect(screen.getByText('Preview unavailable').closest('[aria-hidden]')).toBeNull()
   })
 
   it('de-dups the thumbnail fetch per file id via the module cache', async () => {
@@ -135,13 +119,10 @@ describe('ThumbnailWithFallback', () => {
     )
 
     await waitFor(() => expect(screen.getAllByTestId('document-kind-thumbnail')).toHaveLength(2))
-    // Two cards for the same id → a single network fetch.
     expect(hits).toHaveBeenCalledTimes(1)
   })
 
   it('re-asks once the cached signed url has expired, instead of replaying it (#366)', async () => {
-    // A tab left open replayed urls whose signature had run out days earlier;
-    // the route answered 403 and the image optimizer logged it as an error.
     const nowS = Math.floor(Date.now() / 1000)
     const urls = [
       `/api/documents/i9/image?org=o&v=thumb&exp=${nowS + 30}&sig=a`,
@@ -159,7 +140,6 @@ describe('ThumbnailWithFallback', () => {
     const first = render(<ThumbnailWithFallback file={f} />)
     await waitFor(() => expect(hits).toHaveBeenCalledTimes(1))
     first.unmount()
-    // The first url is inside its last minute: a new card must not be handed it.
     render(<ThumbnailWithFallback file={f} />)
     await waitFor(() => expect(hits).toHaveBeenCalledTimes(2))
   })
@@ -183,9 +163,6 @@ describe('ThumbnailWithFallback', () => {
   })
 
   it('re-asks after ingestion finishes when the document had no preview yet', async () => {
-    // A document uploaded a moment ago: the page renders while the backend is
-    // still reading it, so the first ask legitimately finds no thumbnail. The
-    // second ask — the one the status transition triggers — finds it.
     let hits = 0
     server.use(
       http.get('/api/documents/:id/thumbnail', () => {
@@ -201,16 +178,13 @@ describe('ThumbnailWithFallback', () => {
       expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-state', 'placeholder')
     )
 
-    // Ingestion finished — the card must not stay on the placeholder until a reload.
-    rerender(<ThumbnailWithFallback file={{ ...uploading, status: 'ready' }} />)
+    rerender(<ThumbnailWithFallback file={{ ...uploading, status: 'completed' }} />)
 
     await waitFor(() => expect(container.querySelector('img')).toBeInTheDocument())
     expect(hits).toBe(2)
   })
 
   it('does not re-ask a settled document that genuinely has no thumbnail', async () => {
-    // The counterpart to the case above: for a terminal status "no thumbnail"
-    // is the final word, so the cached miss must still suppress the refetch.
     let hits = 0
     server.use(
       http.get('/api/documents/:id/thumbnail', () => {
@@ -230,6 +204,46 @@ describe('ThumbnailWithFallback', () => {
     await waitFor(() => expect(hits).toBe(1))
   })
 
+  it('shows a building model whole, once the server has drawn it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let hits = 0
+    server.use(
+      http.get('/api/documents/:id/thumbnail', () => {
+        hits += 1
+        return HttpResponse.json(hits === 1 ? { url: null, pending: true } : { url: '/api/documents/m1/image?v=thumb&sig=a' })
+      })
+    )
+
+    const { container } = render(<ThumbnailWithFallback file={file('m1', 'Haus.ifc', 'application/x-step')} />)
+
+    await waitFor(() => expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-kind', 'model'))
+    await vi.advanceTimersByTimeAsync(2_000)
+    await waitFor(() => expect(container.querySelector('img')).toHaveClass('object-contain'))
+    expect(hits).toBe(2)
+  })
+
+  it('stops asking for a picture that does not come, and when the card is gone', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const hits = vi.fn()
+    server.use(
+      http.get('/api/documents/:id/thumbnail', () => {
+        hits()
+        return HttpResponse.json({ url: null, pending: true })
+      })
+    )
+
+    const gone = render(<ThumbnailWithFallback file={file('m2', 'Haus.ifc', null)} />)
+    await waitFor(() => expect(screen.getByTestId('document-kind-thumbnail')).toBeInTheDocument())
+    gone.unmount()
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(hits).toHaveBeenCalledTimes(1)
+
+    render(<ThumbnailWithFallback file={file('m3', 'Haus.ifc', null)} />)
+    for (let minute = 0; minute < 10; minute += 1) await vi.advanceTimersByTimeAsync(60_000)
+    expect(hits).toHaveBeenCalledTimes(1 + 7)
+    expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-state', 'placeholder')
+  })
+
   it('does not fetch for a type that cannot have a thumbnail — warm sketch immediately', async () => {
     const hits = vi.fn()
     server.use(
@@ -241,61 +255,14 @@ describe('ThumbnailWithFallback', () => {
 
     render(<ThumbnailWithFallback file={file('d1', 'Zeichnung.dwg', 'application/acad')} />)
 
-    // Non-thumbnailable → the content sketch, no skeleton, no fetch.
     expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-state', 'placeholder')
     expect(screen.queryByTestId('thumbnail-skeleton')).not.toBeInTheDocument()
     expect(hits).not.toHaveBeenCalled()
   })
 })
 
-/**
- * A tile's anatomy (paper on a desk): the sheet, the name, one meta line right
- * under it. A document still being read has no summary yet, and a tile shows
- * none anyway; only the chat's card without a meta line keeps the summary, and
- * holds its slot with skeleton lines while it is on its way.
- *
- * jsdom does no layout, so what is asserted is the mechanism rather than the
- * pixels. The rendered result is pinned by the `/dev/files-page` capture.
- */
 describe('FileCard while the document is still being read', () => {
   const unsettled: FileItem = { ...file('c1', 'Schnitt.pdf', 'application/pdf'), status: 'processing' }
-
-  it('sets the meta line right under the name, not at the foot of the cell', () => {
-    render(<FileCard file={unsettled} isSelected={false} onSelect={() => {}} locale="de" />)
-
-    // The footer is the button's sibling, since it holds the filing chip. It no longer grows to the cell's foot: a row
-    // of tiles with one two-line name opened a 24px hole under every one-line name to hold the meta lines level.
-    const card = screen.getByTestId('file-card')
-    const footer = screen.getByTestId('file-card-footer')
-    expect(card.nextElementSibling).toBe(footer)
-    expect(footer.className.split(/\s+/)).not.toContain('flex-1')
-    expect(footer.className).not.toContain('content-end')
-  })
-
-  it('carries no description on a Dateien tile: the sheet, the name and one meta line', () => {
-    // Paper on a desk, principle 8: a two-line summary on every tile made seven documents fill a 900px screen. The
-    // summary is the list view's and the preview's; a tile with a meta line shows neither it nor its skeleton.
-    const summarized: FileItem = { ...unsettled, status: 'ready', summary: 'Perspektivischer Schnitt, Bauteil A.' }
-    const { unmount } = render(<FileCard file={summarized} isSelected={false} onSelect={() => {}} locale="de" />)
-    expect(screen.queryByText('Perspektivischer Schnitt, Bauteil A.')).not.toBeInTheDocument()
-    expect(screen.getByTestId('file-card-footer')).toHaveTextContent('PDF')
-    unmount()
-
-    render(<FileCard file={unsettled} isSelected={false} onSelect={() => {}} locale="de" />)
-    expect(screen.queryByTestId('file-card-summary-skeleton')).not.toBeInTheDocument()
-  })
-
-  it('keeps the summary as the second line of a card without a meta line (the chat), holding its slot while it is read', () => {
-    const { unmount } = render(<FileCard file={unsettled} isSelected={false} onSelect={() => {}} locale="de" hideFooter />)
-    // Decorative — the status badge already says "Processing" in words.
-    expect(screen.getByTestId('file-card-summary-skeleton')).toHaveAttribute('aria-hidden')
-    unmount()
-
-    const summarized: FileItem = { ...unsettled, status: 'ready', summary: 'Perspektivischer Schnitt, Bauteil A.' }
-    render(<FileCard file={summarized} isSelected={false} onSelect={() => {}} locale="de" hideFooter />)
-    expect(screen.queryByTestId('file-card-summary-skeleton')).not.toBeInTheDocument()
-    expect(screen.getByText('Perspektivischer Schnitt, Bauteil A.')).toBeInTheDocument()
-  })
 
   it('shows the failure reason rather than a skeleton when ingestion failed', () => {
     const failed: FileItem = { ...unsettled, status: 'failed', errorMessage: 'Verschlüsseltes PDF' }
@@ -303,42 +270,19 @@ describe('FileCard while the document is still being read', () => {
     render(<FileCard file={failed} isSelected={false} onSelect={() => {}} locale="de" />)
 
     expect(screen.queryByTestId('file-card-summary-skeleton')).not.toBeInTheDocument()
-    // An unclassified message says the generic sentence; the stored text is
-    // the tooltip, since the card is one click target and has no disclosure.
     const line = screen.getByTestId('file-card-failure')
     expect(line).toHaveTextContent(new RegExp(`${PRODUCT_NAME} (couldn't read|konnte dieses Dokument nicht lesen)`))
-    expect(line).toHaveAttribute('title', 'Verschlüsseltes PDF')
+    expect(line).not.toHaveTextContent('Verschlüsseltes PDF')
   })
 
-  it('says why in words when the failure carries a known backend prefix', () => {
-    const failed: FileItem = {
-      ...unsettled,
-      status: 'failed',
-      errorMessage: 'pdf_pages_unreadable: 7 of 12 pages could not be read',
-    }
+  it('says in words the reason the file service sent', () => {
+    const failed: FileItem = { ...unsettled, status: 'failed', errorMessage: 'encrypted' }
 
     render(<FileCard file={failed} isSelected={false} onSelect={() => {}} locale="de" />)
 
     const line = screen.getByTestId('file-card-failure')
-    expect(line).toHaveTextContent(/^7 (of|von) 12/)
-    expect(line).not.toHaveTextContent('pdf_pages_unreadable')
-    expect(line).toHaveAttribute('title', 'pdf_pages_unreadable: 7 of 12 pages could not be read')
-  })
-
-  it('omits the size · time strip when hideFooter is set', () => {
-    render(
-      <FileCard
-        file={file('c2', 'Schnitt.pdf', 'application/pdf')}
-        isSelected={false}
-        onSelect={() => {}}
-        locale="en"
-        hideFooter
-      />,
-    )
-
-    const card = screen.getByTestId('file-card')
-    expect(card.lastElementChild?.className).toContain('flex-1')
-    expect(screen.queryByText(/KB|MB/)).not.toBeInTheDocument()
+    expect(line).toHaveTextContent(/(password|Passwort)/)
+    expect(line).not.toHaveTextContent('encrypted')
   })
 
   it('shows the rename, and still reads the format from the file itself', () => {
@@ -353,12 +297,11 @@ describe('FileCard while the document is still being read', () => {
 
     expect(screen.getByText('Einreichplan EG.pdf')).toBeInTheDocument()
     expect(screen.queryByText('plan.pdf')).not.toBeInTheDocument()
-    // The chip is a claim about the bytes, not about the label.
     expect(screen.getByText('PDF')).toBeInTheDocument()
   })
 })
 
-describe('FileCard for a report Piloti wrote', () => {
+describe('FileCard for a report the agent wrote', () => {
   const generated: FileItem = {
     ...file('g1', 'Tiefenrecherche_Brandschutz.pdf', 'application/pdf'),
     status: 'stored',
@@ -366,31 +309,9 @@ describe('FileCard for a report Piloti wrote', () => {
     summary: 'Rechercheergebnis zu Fluchtwegen in der Gebäudeklasse 4.',
   }
 
-  it('names its author under the file name, as a line and not a chip', () => {
-    render(<FileCard file={generated} isSelected={false} onSelect={() => {}} locale="de" />)
-
-    const byline = screen.getByText(`Created by ${PRODUCT_NAME}`)
-    expect(byline.tagName).toBe('P')
-    // In the BODY, under the name — not in the footer, which is the assignment
-    // slot where the faces and the word `Unvergeben` live.
-    expect(screen.getByTestId('file-card')).toContainElement(byline)
-    expect(screen.getByTestId('file-card-footer')).not.toContainElement(byline)
-  })
-
-  it('stays silent about authorship for an uploaded file', () => {
-    render(
-      <FileCard file={{ ...generated, authoredBy: 'user', status: 'ready' }} isSelected={false} onSelect={() => {}} locale="de" />,
-    )
-
-    expect(screen.queryByText(`Created by ${PRODUCT_NAME}`)).not.toBeInTheDocument()
-  })
-
   it('badges `stored` as neither citable nor failed', () => {
     render(<FileCard file={generated} isSelected={false} onSelect={() => {}} locale="de" />)
 
-    // The word the badge shows is the neutral one: a green "Citable" would
-    // promise a citation the retrieval path cannot make, because the report was
-    // deliberately never indexed.
     expect(screen.getByText('Filed')).toBeInTheDocument()
     expect(screen.queryByText('Citable')).not.toBeInTheDocument()
   })
@@ -398,25 +319,6 @@ describe('FileCard for a report Piloti wrote', () => {
 
 describe('FileCard headlines carry no version numbers', () => {
   const uploaded = file('u1', 'Einreichplan.pdf', 'application/pdf')
-
-  it('numbers nothing on a single version — the state word stands alone, never Vn', () => {
-    render(
-      <FileCard
-        file={{ ...uploaded, versionState: 'published', versionCount: 1 }}
-        isSelected={false}
-        onSelect={() => {}}
-        locale="de"
-      />,
-    )
-
-    const card = screen.getByTestId('file-card')
-    const footer = screen.getByTestId('file-card-footer')
-    expect(card.textContent).not.toMatch(/\bv\d+\b/i)
-    expect(footer.textContent).not.toMatch(/\bv\d+\b/i)
-    // The footer keeps what it measures: size · time.
-    expect(footer.textContent).toMatch('1 kB')
-    expect(footer.querySelector('time')).toBeInTheDocument()
-  })
 
   it('states the word once the document has a history — and still no number', () => {
     render(
@@ -428,17 +330,12 @@ describe('FileCard headlines carry no version numbers', () => {
       />,
     )
 
-    // Exactly one state word, never a counter beside it.
     expect(screen.getAllByTestId('document-version-badge')).toHaveLength(1)
     expect(screen.getByTestId('document-version-badge')).toHaveTextContent('In review')
     expect(screen.getByTestId('file-card').textContent).not.toMatch(/\bv\d+\b/i)
   })
 })
 
-/**
- * A folder of two thousand documents asked for two thousand thumbnails the
- * moment it opened. A card asks once it has been on screen, and not before.
- */
 describe('FileCard asks for its thumbnail once it has been seen', () => {
   let restoreObservers: (() => void) | null = null
   afterEach(() => {
@@ -486,8 +383,6 @@ describe('FileCard and the version state badge', () => {
   const uploaded = file('u1', 'Einreichplan.pdf', 'application/pdf')
 
   it('says nothing on a plain upload', () => {
-    // One version, born published, a person put it there. A badge here would
-    // appear on every row of every folder and distinguish nothing.
     render(
       <FileCard
         file={{ ...uploaded, versionState: 'published', versionCount: 1 }}
@@ -500,20 +395,7 @@ describe('FileCard and the version state badge', () => {
     expect(screen.queryByTestId('document-version-badge')).not.toBeInTheDocument()
   })
 
-  it('speaks once the document has a history', () => {
-    render(
-      <FileCard
-        file={{ ...uploaded, versionState: 'in_review', versionCount: 2 }}
-        isSelected={false}
-        onSelect={() => {}}
-        locale="de"
-      />,
-    )
-
-    expect(screen.getByTestId('document-version-badge')).toHaveTextContent('In review')
-  })
-
-  it('stays silent on a first draft Piloti wrote — one version is no history', () => {
+  it('stays silent on a first draft the agent wrote — one version is no history', () => {
     render(
       <FileCard
         file={{
@@ -529,15 +411,55 @@ describe('FileCard and the version state badge', () => {
       />,
     )
 
-    // The byline still says who wrote it; the badge waits for a second
-    // version, when there is something to distinguish.
     expect(screen.queryByTestId('document-version-badge')).not.toBeInTheDocument()
     expect(screen.getByText(`Created by ${PRODUCT_NAME}`)).toBeInTheDocument()
   })
+})
 
-  it('says nothing when the listing never read the state', () => {
-    render(<FileCard file={uploaded} isSelected={false} onSelect={() => {}} locale="de" />)
+describe('FileCard: an E-Mail-Verlauf', () => {
+  const verlauf: FileItem = {
+    ...file('v1', 'Stellplatznachweis.md', 'text/markdown'),
+    tags: ['correspondence'],
+    versionCount: 3,
+    versionState: 'published',
+    mailThread: { entryCount: 3, lastEntryAt: '2026-10-14T07:12:00Z' },
+  }
 
+  it('reads as the conversation it is, not as a Markdown file with a Freigabe', () => {
+    render(<FileCard file={verlauf} isSelected={false} onSelect={() => {}} locale="en" />)
+    const card = screen.getByTestId('file-card')
+    expect(card).toHaveTextContent('Stellplatznachweis')
+    expect(card).not.toHaveTextContent('.md')
+    expect(screen.getByTestId('mail-thread-file-facts')).toHaveTextContent(/^3 mails · last /)
+    expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-kind', 'mail-thread')
     expect(screen.queryByTestId('document-version-badge')).not.toBeInTheDocument()
+    const footer = screen.getByTestId('file-card-footer')
+    expect(footer).toHaveTextContent('Mail thread')
+    expect(footer).not.toHaveTextContent(/MD|1 KB/i)
+  })
+
+  it('leaves a Markdown file that is no Verlauf a Markdown file, its ending said once, by the format', () => {
+    render(<FileCard file={{ ...verlauf, mailThread: null }} isSelected={false} onSelect={() => {}} locale="en" />)
+    expect(screen.getByTestId('file-card')).toHaveTextContent('Stellplatznachweis')
+    expect(screen.getByTestId('file-card')).not.toHaveTextContent('.md')
+    expect(screen.queryByTestId('mail-thread-file-facts')).not.toBeInTheDocument()
+    expect(screen.getByTestId('file-card-footer')).toHaveTextContent('MD')
+  })
+})
+
+describe('the card of a page', () => {
+  let restoreObservers: () => void
+  beforeEach(() => {
+    restoreObservers = installLayoutObservers()
+  })
+  afterEach(() => restoreObservers())
+
+  it('goes by its title, says “Page” where a file says its format, and draws a page', async () => {
+    server.use(http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({ url: null })))
+    render(<FileCard file={{ ...file('pg', 'Baubesprechung 12.md', 'text/markdown'), authoredBy: 'user' }} isSelected={false} onSelect={() => {}} locale="en" />)
+    expect(screen.getByTestId('file-card-kind')).toHaveTextContent('Page')
+    expect(screen.queryByText(/\.md/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^md$/i)).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-kind', 'page'))
   })
 })

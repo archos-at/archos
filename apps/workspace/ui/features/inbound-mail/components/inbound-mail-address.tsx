@@ -1,34 +1,24 @@
 'use client'
 
-/**
- * The project's mail address, where people learn it (DECISION §9, „Entry
- * points“): `InboundMailAddressDialog` from the upload menu („Per E-Mail
- * senden …“) and the E-Mail-Eingang's „Adresse“, the never-used list, the
- * project overview's tile (`InboundMailAddressTile`), and
- * `InboundMailAddressCard` in Settings › Dokumente, where a manager creates,
- * replaces or switches it off.
- *
- * Every one leads with what the address is FOR (the owner's review,
- * 2026-10-27): put it in Cc when writing to the authority, the structural
- * engineer or the client, and the answers arrive here to be filed. Then the
- * address in full and copyable (30 characters of token nobody types) and „Als
- * Kontakt sichern“ (a vCard, which makes forwarding from a phone one tap).
- * The safety is one sentence, last: nothing is filed until someone confirms.
- * Beside the address, what a mail can carry (25 MiB, about three quarters of
- * it for attachments once base64 has encoded them) and the upload for
- * anything larger, both read from `INBOUND_MAIL_MAX_MESSAGE_BYTES`.
- * How often the office's own domain signs its mail (RT-X6) is a manager's
- * fact, so only the settings card shows it, and only to a manager.
- *
- * Replacing the address is behind a warning that says everything it ends: the
- * old address refuses mail at once, and every „Folgen“ on the project stops.
- */
-
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
-import { AtSign, BookOpen, Check, CircleSlash, ContactRound, Copy, ExternalLink, Forward, MailPlus, RefreshCw, UserCheck } from 'lucide-react'
+import {
+  AtSign,
+  BookOpen,
+    CircleSlash,
+  ContactRound,
+  Copy,
+  ExternalLink,
+  MailPlus,
+  RefreshCw,
+  Send,
+  Settings2,
+  X,
+} from 'lucide-react'
+import { ReceiptGlyph, ReceiptWord } from '@/components/motion/swap'
+import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { BusyButton } from '@/components/ui/busy-button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -36,14 +26,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { LoadError } from '@/components/ui/load-error'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { BentoTile } from '@/components/ui/bento'
-import { CopyableValue } from '@/components/ui/copyable-value'
 import { EmailAddress } from '@/components/ui/email-address'
+import { SettingsRow } from '@/components/settings/settings-rows'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useLocale, useTranslations } from '@/i18n'
 import { useTransientFlag } from '@/hooks/use-transient-flag'
 import { capturePosthog } from '@/lib/analytics/posthog'
-import { startBrowserDownload } from '@/lib/browser-download'
+import { saveBlob } from '@/lib/browser-download'
 import type { InboundMailAddressView } from '@/lib/inbound-mail/inbound-mail-wire'
 import {
   INBOUND_MAIL_ADDRESS_STATS_DAYS,
@@ -61,86 +50,44 @@ import { inboundMailPaths } from '@/lib/inbound-mail/paths'
 import { contactCard, contactCardFileName } from '../lib/vcard'
 import { useInboundMailAddress, type AddressState } from '../hooks/use-inbound-mail-address'
 import { FactLine } from './inbound-mail-atoms'
+import { type AddressSurface } from '../address-value'
 import { OwnDomainDkimLine } from './own-domain-dkim-line'
+import { AddressSetup, ForwardingAddresses } from './address-setup'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
 import { settingsCopy } from '@/i18n/namespaces/settings'
 
 function saveContact(address: string, projectName: string, name: string, note: string): void {
-  const blob = new Blob([contactCard({ name, address, note })], { type: 'text/vcard;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  startBrowserDownload(url, contactCardFileName(projectName))
-  // The anchor has been clicked; the browser holds its own reference now.
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  saveBlob(new Blob([contactCard({ name, address, note })], { type: 'text/vcard;charset=utf-8' }), contactCardFileName(projectName))
 }
 
-/** Where the address was shown, for PostHog: which door people take to it. */
-export type AddressSurface = 'dialog' | 'never_used' | 'overview' | 'settings'
-
-/** What the address is for, in the office's own work: three lines, the promise last. */
-function AddressUses(): JSX.Element {
-  const t = useTranslations(inboundMailCopy)
-  return (
-    <ul className="flex flex-col gap-2" aria-label={t('address.usesLabel')} data-testid="address-uses">
-      <li>
-        <FactLine icon={AtSign} tone="default">
-          {t('address.uses.cc')}
-        </FactLine>
-      </li>
-      <li>
-        <FactLine icon={Forward} tone="default">
-          {t('address.uses.forward')}
-        </FactLine>
-      </li>
-      <li>
-        <FactLine icon={UserCheck} tone="default">
-          {t('address.uses.held', { days: INBOUND_MAIL_EXTERNAL_WAIT_DAYS })}
-        </FactLine>
-      </li>
-    </ul>
-  )
-}
-
-/**
- * The address in full, a press copies it; each copy counted by the door it was
- * taken from. On a phone it wraps after the `+`, before the token's dot and
- * before the `@`, never inside the domain.
- */
-function AddressValue({ value, surface, className }: { value: string; surface: AddressSurface; className?: string }): JSX.Element {
-  return (
-    <CopyableValue
-      value={value}
-      className={cn('text-foreground mx-0 text-left font-mono text-[13px] leading-5 font-normal', className)}
-      // Whether the address reaches anyone's Cc line: the first step of the funnel to the first mail.
-      onCopied={() => capturePosthog('inbound_mail_address_copied', { surface })}
-    >
-      <EmailAddress address={value} />
-    </CopyableValue>
-  )
-}
-
-/** The one thing an unused address asks for: copy it into a Cc line. The press says it landed. */
 function CopyAddressButton({ value, surface }: { value: string; surface: AddressSurface }): JSX.Element {
   const t = useTranslations(inboundMailCopy)
   const [copied, raise] = useTransientFlag()
   return (
-    <Button
-      type="button"
-      size="sm"
-      onClick={() =>
-        void navigator.clipboard?.writeText(value).then(() => {
-          raise()
-          capturePosthog('inbound_mail_address_copied', { surface })
-        }, () => {})
-      }
-      data-testid="address-copy"
-    >
-      {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-      {t('address.copy')}
-    </Button>
+    <div className="flex items-center">
+      <Button
+        type="button"
+        size="sm"
+        onClick={() =>
+          void navigator.clipboard?.writeText(value).then(() => {
+            raise()
+            capturePosthog('inbound_mail_address_copied', { surface })
+          }, () => {})
+        }
+        data-testid="address-copy"
+      >
+        <ReceiptGlyph done={copied} checkClassName="size-4">
+          <Copy className="size-4" aria-hidden />
+        </ReceiptGlyph>
+        <ReceiptWord done={copied} word={t('address.copy')} doneWord={t('address.copied')} />
+      </Button>
+      <span className="sr-only" role="status" aria-live="polite">
+        {copied ? t('address.copied') : ''}
+      </span>
+    </div>
   )
 }
 
-/** „Als Kontakt sichern“: a vCard, which makes forwarding from a phone one tap. */
 function SaveContactButton({ value, projectName, surface }: { value: string; projectName: string; surface: AddressSurface }): JSX.Element {
   const t = useTranslations(inboundMailCopy)
   return (
@@ -148,7 +95,6 @@ function SaveContactButton({ value, projectName, surface }: { value: string; pro
       type="button"
       variant="secondary"
       size="sm"
-      // The kit's press, as every secondary: a grey override (from the tonal days) made it the one grey press on the sheet.
       onClick={() => {
         saveContact(value, projectName, t('address.contactName', { project: projectName }), t('address.contactNote'))
         capturePosthog('inbound_mail_address_contact_saved', { surface })
@@ -161,14 +107,40 @@ function SaveContactButton({ value, projectName, surface }: { value: string; pro
   )
 }
 
+function ShareButton({ value, projectName }: { value: string; projectName: string }): JSX.Element {
+  const t = useTranslations(inboundMailCopy)
+  const subject = encodeURIComponent(t('address.share.subject', { project: projectName }))
+  const body = encodeURIComponent(t('address.share.body', { address: value }))
+  return (
+    <Button asChild variant="secondary" size="sm">
+      <a href={`mailto:?subject=${subject}&body=${body}`} data-testid="address-share">
+        <Send className="size-4" aria-hidden />
+        {t('address.share.label')}
+      </a>
+    </Button>
+  )
+}
+
+function AddressHandOn({ value, projectName, surface }: { value: string; projectName: string; surface: AddressSurface }): JSX.Element {
+  const t = useTranslations(inboundMailCopy)
+  const rows = [
+    { key: 'contact', press: <SaveContactButton value={value} projectName={projectName} surface={surface} />, hint: t('address.contactHint') },
+    { key: 'share', press: <ShareButton value={value} projectName={projectName} />, hint: t('address.share.hint') },
+  ]
+  return (
+    <ul className="flex flex-col gap-2" data-testid="address-hand-on">
+      {rows.map((row) => (
+        <li key={row.key} className="flex flex-col items-start gap-1" data-testid={`address-hand-on-${row.key}`}>
+          {row.press}
+          <span className="text-muted-foreground text-xs">{row.hint}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 const MEBIBYTE = 1024 * 1024
 
-/**
- * What a mail can carry, and the way past it: the limit a project address
- * takes, what of it attachments can fill, and Dateien, where the upload is.
- * `onLeave` closes whatever the line sits in (the dialog opened from that same
- * upload menu), so the link never lands behind it.
- */
 export function AddressSizeLimit({ projectId, onLeave }: { projectId: string; onLeave?: () => void }): JSX.Element {
   const t = useTranslations(inboundMailCopy)
   const { locale } = useLocale()
@@ -185,117 +157,153 @@ export function AddressSizeLimit({ projectId, onLeave }: { projectId: string; on
   )
 }
 
-/** The address itself, copyable and savable as a contact: shared by the dialog, the never-used list and the settings card. */
+function GuideLink(): JSX.Element | null {
+  const t = useTranslations(inboundMailCopy)
+  const { locale } = useLocale()
+  const guideUrl = publicSiteLink(usePublicSiteUrl(), 'projectMail', locale)
+  if (!guideUrl) return null
+  return (
+    <Button asChild variant="inline" className="touch-target w-fit gap-1.5 text-xs [&_svg:not([class*='size-'])]:size-3.5">
+      <a href={guideUrl} target="_blank" rel="noopener noreferrer">
+        <BookOpen className="size-3.5" aria-hidden />
+        {t('address.guide')}
+        <ExternalLink className="text-muted-foreground size-3" aria-hidden />
+        <span className="sr-only">{t('address.newTab')}</span>
+      </a>
+    </Button>
+  )
+}
+
+function LastReceived({ address }: { address: InboundMailAddressView }): JSX.Element {
+  const t = useTranslations(inboundMailCopy)
+  const { locale } = useLocale()
+  return (
+    <p className="text-muted-foreground text-xs" data-testid="address-last-received">
+      {address.lastReceivedAt ? t('address.lastReceived', { time: formatRelativeTime(address.lastReceivedAt, locale) }) : t('address.nothingReceived')}
+      {address.droppedLast30Days > 0 && (
+        <>
+          {CLAUSE_JOIN}
+          {t('address.dropped', { count: address.droppedLast30Days, days: INBOUND_MAIL_ADDRESS_STATS_DAYS })}
+        </>
+      )}
+    </p>
+  )
+}
+
+export function InboundMailStartHint({ address, onDismiss }: { address: string; onDismiss: () => void }): JSX.Element {
+  const t = useTranslations(inboundMailCopy)
+  const [copied, raise] = useTransientFlag()
+  return (
+    <div className="text-muted-foreground flex items-start gap-2 text-xs" data-testid="inbound-mail-start-hint">
+      <AtSign className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+      <p className="min-w-0 flex-1 text-pretty">
+        {t('address.start')}{' '}
+        <Button
+          type="button"
+          variant="inline"
+          className="text-xs"
+          onClick={() =>
+            void navigator.clipboard?.writeText(address).then(() => {
+              raise()
+              capturePosthog('inbound_mail_address_copied', { surface: 'start_hint' })
+            }, () => {})
+          }
+          data-testid="inbound-mail-start-copy"
+        >
+          <ReceiptWord done={copied} word={t('header.addressCopy')} doneWord={t('header.addressCopied')} />
+        </Button>
+        <span className="sr-only" role="status" aria-live="polite">
+          {copied ? t('header.addressCopied') : ''}
+        </span>
+      </p>
+      <Button type="button" variant="ghost" size="icon" className="-my-1.5 -mr-1.5 size-7 shrink-0" aria-label={t('address.startDismiss')} onClick={onDismiss} data-testid="inbound-mail-start-dismiss">
+        <X className="size-3.5" aria-hidden />
+      </Button>
+    </div>
+  )
+}
+
+export function AddressNotPostfach(): JSX.Element {
+  const t = useTranslations(inboundMailCopy)
+  return (
+    <p className="text-muted-foreground text-xs" data-testid="address-not-postfach">
+      {t('address.notPostfach')}
+    </p>
+  )
+}
+
 export function InboundMailAddressBlock({
   address,
   projectId,
   projectName,
   surface,
-  showUses = true,
-  showValue = true,
+  setup,
   onLeave,
 }: {
   address: InboundMailAddressView
   projectId: string
   projectName: string
-  surface: AddressSurface
-  /** The three lines of what it is for; off where the surrounding copy says it already. */
-  showUses?: boolean
-  /** The address itself; off where the page's header shows it already (the E-Mail-Eingang). */
-  showValue?: boolean
-  /** Closes what the block sits in when the upload link is followed. */
+  surface: Exclude<AddressSurface, 'overview'>
+  setup?: ReactNode
   onLeave?: () => void
 }): JSX.Element {
   const t = useTranslations(inboundMailCopy)
-  const { locale } = useLocale()
-  const guideUrl = publicSiteLink(usePublicSiteUrl(), 'projectMail', locale)
   if (address.state !== 'active' || !address.address) return <></>
   const value = address.address
+  const quietFirstVisit = surface === 'never_used' && !address.lastReceivedAt && address.droppedLast30Days === 0
   return (
     <div className="flex flex-col gap-4" data-testid="inbound-mail-address">
-      {showUses && <AddressUses />}
       {/* Never used, the address is the page's one object: a white sheet on the paper. In a dialog the dialog is the sheet. */}
-      <div className={cn('flex flex-col gap-2', surface === 'never_used' && 'bg-sheet rounded-surface p-4 shadow-sm')} data-testid="inbound-mail-address-panel">
-        {/* The eyebrow names the value; in the dialog its title already does. */}
-        {surface !== 'dialog' && showValue && <SectionLabel as="p">{t('address.label')}</SectionLabel>}
-        {showValue &&
-          (surface === 'never_used' ? (
-            // Never used, the address is the page's focal point, read here and copied by the button below: a string to
-            // copy is mono 13/20/440 (the type scale), under its heading's rank.
-            <p className="text-foreground font-mono text-[13px] leading-5 font-normal [overflow-wrap:anywhere]" data-testid="address-value">
-              <EmailAddress address={value} />
-            </p>
-          ) : (
-            <AddressValue value={value} surface={surface} className="w-full justify-between" />
-          ))}
-        <div className="flex flex-wrap gap-3">
-          {surface === 'never_used' && <CopyAddressButton value={value} surface={surface} />}
-          <SaveContactButton value={value} projectName={projectName} surface={surface} />
+      <div className={cn('flex flex-col gap-4', surface === 'never_used' && 'bg-sheet rounded-surface p-4 shadow-sm')} data-testid="inbound-mail-address-panel">
+        <div className="flex flex-col gap-2">
+          {/* The eyebrow names the value; in the dialog and on the settings card the title already does. */}
+          {surface === 'never_used' && <SectionLabel as="p">{t('address.label')}</SectionLabel>}
+          <p
+            className="text-foreground font-mono text-[13px] leading-5 font-normal [overflow-wrap:anywhere]"
+            data-testid="address-value"
+          >
+            <EmailAddress address={value} />
+          </p>
+          <CopyAddressButton value={value} surface={surface} />
         </div>
-        {/* Inside the panel under a centred empty state: outside it, a left-aligned line hung under centred words. */}
-        {surface === 'never_used' && <AddressSizeLimit projectId={projectId} onLeave={onLeave} />}
-        {/* Under the never-used list's own „Noch keine E-Mails“ the line would say it twice. */}
-        <p className={cn('text-muted-foreground text-xs', surface === 'never_used' && !address.lastReceivedAt && address.droppedLast30Days === 0 && 'hidden')}>
-          {address.lastReceivedAt
-            ? t('address.lastReceived', { time: formatRelativeTime(address.lastReceivedAt, locale) })
-            : t('address.nothingReceived')}
-          {address.droppedLast30Days > 0 && (
-            <>{CLAUSE_JOIN}{t('address.dropped', { count: address.droppedLast30Days, days: INBOUND_MAIL_ADDRESS_STATS_DAYS })}</>
-          )}
-        </p>
+        <AddressHandOn value={value} projectName={projectName} surface={surface} />
       </div>
-      {surface !== 'never_used' && <AddressSizeLimit projectId={projectId} onLeave={onLeave} />}
-      {guideUrl && (
-        <Button asChild variant="inline" className="touch-target w-fit gap-1.5 text-xs [&_svg:not([class*='size-'])]:size-3.5">
-          <a href={guideUrl} target="_blank" rel="noopener noreferrer">
-            <BookOpen className="size-3.5" aria-hidden />
-            {t('address.guide')}
-            <ExternalLink className="text-muted-foreground size-3" aria-hidden />
-            <span className="sr-only">{t('address.newTab')}</span>
-          </a>
-        </Button>
+      <div className="flex flex-col gap-1">
+        <AddressSizeLimit projectId={projectId} onLeave={onLeave} />
+        {/* Under the never-used page's own „Noch keine E-Mails“ the line would say it twice. */}
+        {!quietFirstVisit && <LastReceived address={address} />}
+      </div>
+      {surface === 'dialog' && (
+        <p className="text-muted-foreground text-xs" data-testid="address-held">
+          {t('address.held', { days: INBOUND_MAIL_EXTERNAL_WAIT_DAYS })}
+        </p>
       )}
+      {surface !== 'settings' && <AddressNotPostfach />}
+      <AddressSetup address={value} inSettings={surface === 'settings'}>
+        {setup}
+      </AddressSetup>
+      <GuideLink />
     </div>
   )
 }
 
-export interface InboundMailAddressTileProps {
+export interface InboundMailAddressRowProps {
   projectId: string
   projectName: string
-  client?: InboundMailAddressClient
+  address: string
 }
 
-/**
- * The project overview's tile (Settings › Übersicht): the address where people
- * look at the project, with what it is for, copy and „Als Kontakt sichern“,
- * and the E-Mail-Eingang as the tile's link like every other tile's section.
- * Nothing until there is an address: creating one is the settings card's.
- */
-export function InboundMailAddressTile({ projectId, projectName, client }: InboundMailAddressTileProps): JSX.Element | null {
+export function InboundMailAddressRow({ projectId, projectName, address }: InboundMailAddressRowProps): JSX.Element {
   const t = useTranslations(inboundMailCopy)
-  const address = useInboundMailAddress(projectId, true, client)
-  const ready = address.state.kind === 'ready' ? address.state.address : null
-  if (!ready || ready.state !== 'active' || !ready.address) return null
+  const [open, setOpen] = useState(false)
   return (
-    <BentoTile
-      label={t('address.label')}
-      icon={AtSign}
-      span="wide"
-      href={inboundMailPaths(projectId).list({ status: 'waiting', outcome: null })}
-      linkLabel={t('address.openInbox')}
-      data-testid="inbound-mail-address-tile"
-    >
-      <p className="text-sm">{t('address.tileLead')}</p>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <AddressValue value={ready.address} surface="overview" className="max-w-full" />
-        <SaveContactButton value={ready.address} projectName={projectName} surface="overview" />
-      </div>
-      <AddressSizeLimit projectId={projectId} />
-    </BentoTile>
+    <>
+      <SettingsRow label={t('address.row')} value={address} onClick={() => setOpen(true)} data-testid="inbound-mail-address-row" />
+      <InboundMailAddressDialog projectId={projectId} projectName={projectName} open={open} onOpenChange={setOpen} />
+    </>
   )
 }
 
-/** The states with no address to show: loading, failed, none yet, not received here. */
 function AddressStatus({
   state,
   onRetry,
@@ -368,6 +376,15 @@ function useAddressActions(address: ReturnType<typeof useInboundMailAddress>) {
     remove: async () => {
       await address.remove().then(() => toast.success(t('address.switchedOff')), fail)
     },
+    setForwardedFrom: async (forwardedFrom: readonly string[]) => {
+      await address.setForwardedFrom(forwardedFrom).then(
+        () => toast.success(t('address.forwards.saved')),
+        (error: unknown) => {
+          toast.error(t('address.forwards.failed'))
+          throw error
+        },
+      )
+    },
   }
 }
 
@@ -379,7 +396,6 @@ export interface InboundMailAddressDialogProps {
   client?: InboundMailAddressClient
 }
 
-/** „Per E-Mail senden …“: the address to forward to, from the upload menu. */
 export function InboundMailAddressDialog({ projectId, projectName, open, onOpenChange, client }: InboundMailAddressDialogProps): JSX.Element {
   const t = useTranslations(inboundMailCopy)
   const address = useInboundMailAddress(projectId, open, client)
@@ -389,7 +405,7 @@ export function InboundMailAddressDialog({ projectId, projectName, open, onOpenC
       <DialogContent className="sm:max-w-lg" closeLabel={t('address.cancel')} data-testid="inbound-mail-address-dialog">
         <DialogHeader>
           <DialogTitle>{t('address.dialogTitle')}</DialogTitle>
-          <DialogDescription>{t('address.dialogDescription')}</DialogDescription>
+          <DialogDescription data-testid="address-lead">{t('address.lead')}</DialogDescription>
         </DialogHeader>
         {address.state.kind === 'ready' && address.state.address.state === 'active' ? (
           <InboundMailAddressBlock
@@ -407,17 +423,38 @@ export function InboundMailAddressDialog({ projectId, projectName, open, onOpenC
   )
 }
 
+function AddressManageMenu({ onRotate, onSwitchOff }: { onRotate: () => void; onSwitchOff: () => void }): JSX.Element {
+  const t = useTranslations(inboundMailCopy)
+  return (
+    <ActionMenu
+      mode="dropdown"
+      align="start"
+      contentClassName="w-72"
+      trigger={
+        <Button type="button" variant="secondary" size="sm" className="w-fit" data-testid="address-manage">
+          <Settings2 className="size-4" aria-hidden />
+          {t('address.manage')}
+        </Button>
+      }
+      entries={[
+        { type: 'item', id: 'rotate', label: t('address.rotate'), hint: t('address.rotateHint'), icon: RefreshCw, onSelect: onRotate, testId: 'address-rotate' },
+        { type: 'item', id: 'switch-off', label: t('address.switchOff'), hint: t('address.switchOffHint'), icon: CircleSlash, onSelect: onSwitchOff, testId: 'address-switch-off' },
+      ]}
+    />
+  )
+}
+
 export interface InboundMailAddressCardProps {
   projectId: string
   projectName: string
   client?: InboundMailAddressClient
+  initial?: AddressState
 }
 
-/** Settings › Dokumente: the address, and for a manager, creating, replacing and switching it off. */
-export function InboundMailAddressCard({ projectId, projectName, client }: InboundMailAddressCardProps): JSX.Element {
+export function InboundMailAddressCard({ projectId, projectName, client, initial }: InboundMailAddressCardProps): JSX.Element {
   const t = useTranslations(inboundMailCopy)
   const tSettings = useTranslations(settingsCopy)
-  const address = useInboundMailAddress(projectId, true, client)
+  const address = useInboundMailAddress(projectId, true, client, initial)
   const actions = useAddressActions(address)
   const [confirm, setConfirm] = useState<'rotate' | 'switchOff' | null>(null)
   const ready = address.state.kind === 'ready' ? address.state.address : null
@@ -426,32 +463,29 @@ export function InboundMailAddressCard({ projectId, projectName, client }: Inbou
   return (
     <SettingsPanel
       title={tSettings('project.documents.inboundMailTitle')}
-      description={tSettings('project.documents.inboundMailDescription')}
+      description={ready?.state === 'active' ? <span data-testid="address-lead">{t('address.lead')}</span> : undefined}
       data-testid="inbound-mail-address-card"
     >
-      <div className="flex flex-col gap-4">
-        {ready?.state === 'active' ? (
-          <>
-            <InboundMailAddressBlock address={ready} projectId={projectId} projectName={projectName} surface="settings" showUses={false} />
-            {/* The office's own signing (RT-X6) is a manager's to fix, so only a manager reads it. */}
-            {ready.canManage && <OwnDomainDkimLine share={ready.ownDomainVerifiedShare} />}
-          </>
-        ) : (
-          <AddressStatus state={address.state} onRetry={() => void address.reload()} onCreate={actions.create} />
-        )}
-        {manage && (
-          <div className="flex flex-wrap gap-3 pt-2" /* apart by space, no line; tonal presses 12px apart */>
-            <Button type="button" variant="secondary" size="sm" onClick={() => setConfirm('rotate')} data-testid="address-rotate">
-              <RefreshCw className="size-4" aria-hidden />
-              {t('address.rotate')}
-            </Button>
-            <Button type="button" variant="secondary" size="sm" onClick={() => setConfirm('switchOff')} data-testid="address-switch-off">
-              <CircleSlash className="size-4" aria-hidden />
-              {t('address.switchOff')}
-            </Button>
-          </div>
-        )}
-      </div>
+      {ready?.state === 'active' && ready.address ? (
+        <div className="flex flex-col gap-4">
+        <InboundMailAddressBlock
+          address={ready}
+          projectId={projectId}
+          projectName={projectName}
+          surface="settings"
+          setup={
+            <>
+              <ForwardingAddresses address={{ ...ready, address: ready.address }} onSave={actions.setForwardedFrom} />
+              {/* The office's own signing (RT-X6) is a manager's to fix, so only a manager reads it. */}
+              {ready.canManage && <OwnDomainDkimLine share={ready.ownDomainVerifiedShare} />}
+            </>
+          }
+        />
+        {manage && <AddressManageMenu onRotate={() => setConfirm('rotate')} onSwitchOff={() => setConfirm('switchOff')} />}
+        </div>
+      ) : (
+        <AddressStatus state={address.state} onRetry={() => void address.reload()} onCreate={actions.create} />
+      )}
       <ConfirmDialog
         open={confirm === 'rotate'}
         onOpenChange={(open) => !open && setConfirm(null)}

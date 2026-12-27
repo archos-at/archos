@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-10-01
 fixes:
   - >
     Assigning existing drawings to a building under Projektgrundlagen no

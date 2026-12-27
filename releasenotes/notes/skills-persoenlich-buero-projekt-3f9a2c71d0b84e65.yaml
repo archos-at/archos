@@ -1,0 +1,15 @@
+---
+# area: tasks
+# date: 2026-12-01
+features:
+  - >
+    A skill can now be personal, for the whole office or for one project, and
+    each stands where it belongs: yours on your profile, the office's on the
+    Organisation page, a project's under its settings. When two share a name,
+    the project's is used, then yours, then the office's.
+upgrade:
+  - >
+    The built-in skills now describe a way of working and read the rules of
+    the site from the knowledge base, so they work the same in any country.
+    The six topic skills, such as fire-safety and building-class, are now one
+    method, requirement-check; a scheduled task that named one of them gets it.

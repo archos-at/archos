@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-16
+improvements:
+  - >
+    While ARCHOS works on an answer, the line under your question now says what
+    it is looking for, holds each step long enough to read and slides smoothly
+    to the next one. The clock appears only if an answer takes longer than 15 seconds.

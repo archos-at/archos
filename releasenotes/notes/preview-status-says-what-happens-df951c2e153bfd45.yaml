@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-23
+fixes:
+  - >
+    While ARCHOS prepares a change to your Archicad model, the chat said it was rehearsing the change, which read as
+    trying things out in your model; it now says that it creates the preview in Archicad, where nothing stays.

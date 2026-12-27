@@ -1,0 +1,145 @@
+'use client'
+
+import type { JSX } from 'react'
+import { useMemo } from 'react'
+import { ArrowRight, Download, ShieldCheck } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Spinner } from '@/components/ui/spinner'
+import { useTranslations } from '@/i18n'
+import { bimCopy } from '@/i18n/namespaces/bim'
+import { canonicalBimRuleId } from '@/lib/bim/legacy-rule-ids'
+import { bothEnds, hasElements, hasGaps, storeysOf } from '@/lib/bim/reading-summary'
+import { ModelOpenLink } from '../model-open-link'
+import { selectCompliance, useModelQuery } from '@/features/bim/chat-card-queries'
+import { useResolvedModel } from '../../hooks/use-resolved-model'
+import { CardShell } from './card-shell'
+import { NoModel } from './no-model'
+
+const REQUEST = { op: 'compliance' as const }
+const VISIBLE_VALUES = 4
+
+export interface IfcComplianceCardProps {
+  title: string
+  modelFile: string | null
+  ruleIds: string[]
+  note: string | null
+  projectId: string | null
+}
+
+export function IfcComplianceCard({
+  title,
+  modelFile,
+  ruleIds,
+  note,
+  projectId,
+}: IfcComplianceCardProps): JSX.Element {
+  const t = useTranslations(bimCopy)
+  const {
+    model,
+    isLoading: modelsLoading,
+    error: modelsError,
+    ambiguous,
+    notReady,
+  } = useResolvedModel(projectId, modelFile)
+  const query = useModelQuery(model?.id ?? null, REQUEST, selectCompliance)
+  const { data: run, isLoading, error } = query
+  const rules = run?.rules ?? null
+
+  const selected = useMemo(() => {
+    if (!rules) return null
+    if (ruleIds.length === 0) return rules
+    const wanted = new Set(ruleIds.map(canonicalBimRuleId))
+    return rules.filter((rule) => wanted.has(rule.ruleId))
+  }, [rules, ruleIds])
+
+  const unresolved = useMemo(() => {
+    if (!rules || ruleIds.length === 0) return 0
+    const known = new Set(rules.map((rule) => rule.ruleId))
+    return ruleIds.filter((id) => !known.has(canonicalBimRuleId(id))).length
+  }, [rules, ruleIds])
+
+  const bcfHref =
+    model && projectId && selected?.some(hasGaps)
+      ? `/api/projects/${projectId}/bim/checks/export?${new URLSearchParams({ modelId: model.id }).toString()}`
+      : null
+
+  return (
+    <CardShell
+      title={title}
+      icon={ShieldCheck}
+      action={
+        model && projectId ? (
+          <div className="flex flex-wrap items-center gap-1">
+            {bcfHref && (
+              <Button asChild size="sm" variant="ghost" data-attr="model-check-export-bcf">
+                <a href={bcfHref} download>
+                  <Download className="size-3.5" aria-hidden="true" />
+                  {t('compliance.card.export')}
+                </a>
+              </Button>
+            )}
+            <Button asChild size="sm" variant="ghost">
+              <ModelOpenLink model={model} projectId={projectId} view={{ tab: 'compliance' }}>
+                {t('card.openModel')}
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </ModelOpenLink>
+            </Button>
+          </div>
+        ) : null
+      }
+    >
+      {!model ? (
+        <NoModel isLoading={modelsLoading} error={modelsError} ambiguous={ambiguous} notReady={notReady} />
+      ) : isLoading ? (
+        <Spinner size="sm" />
+      ) : error ? (
+        <p className="text-sm text-destructive">{t('compliance.failed')}</p>
+      ) : (
+        <div className="space-y-2">
+          {/* Above the values, because it is what they are worth. */}
+          {run?.truncated && (
+            <p className="text-xs text-destructive">{t('compliance.truncatedModel')}</p>
+          )}
+          {unresolved > 0 && (
+            <p className="text-xs text-warning">
+              {unresolved === 1
+                ? t('compliance.card.unresolvedOne')
+                : t('compliance.card.unresolved', { count: unresolved })}
+            </p>
+          )}
+          {selected?.length === 0 ? (
+            <EmptyState title={t('compliance.card.none')} />
+          ) : (
+            <ul className="space-y-1.5 text-sm">
+              {(selected ?? []).map((rule) => (
+                <li key={rule.ruleId} className="space-y-0.5">
+                  <p className="font-medium">{rule.titleDe}</p>
+                  {!hasElements(rule) && <p className="text-xs text-muted-foreground">{t('compliance.noElements')}</p>}
+                  {[bothEnds(rule.readings, VISIBLE_VALUES)].flatMap(({ low, high }) => [...low, ...high]).map((group) => (
+                    <p key={group.reading} className="text-xs text-muted-foreground tabular-nums">
+                      {[group.reading, t('compliance.elements', { count: group.total }), storeysOf(group)].filter(Boolean).join(' · ')}
+                    </p>
+                  ))}
+                  {rule.readings.length > VISIBLE_VALUES && (
+                    <p className="text-xs text-muted-foreground">
+                      {t('compliance.moreValues', { count: rule.readings.length - VISIBLE_VALUES })}
+                    </p>
+                  )}
+                  {rule.unread > 0 && (
+                    <p className="text-xs text-warning">
+                      {rule.unread === 1 ? t('compliance.unreadOne') : t('compliance.unread', { count: rule.unread })}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {note && <p className="text-xs text-muted-foreground">{note}</p>}
+          {/* Non-negotiable on a surface that leaves the page in a screenshot. */}
+          <p className="text-xs text-muted-foreground">{t('compliance.disclaimer')}</p>
+        </div>
+      )}
+    </CardShell>
+  )
+}

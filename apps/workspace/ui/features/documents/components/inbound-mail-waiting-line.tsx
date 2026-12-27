@@ -1,12 +1,5 @@
 'use client'
 
-/**
- * The quiet line above the Dateien shelf: „2 E-Mails warten auf Ablage ·
- * Ansehen“. The material of the agent's suggestions (card surface, one hairline,
- * no shadow), so above the grid it reads as part of the page, not as a
- * dialog that wants an answer first. Only while something waits.
- */
-
 import type { JSX } from 'react'
 import Link from 'next/link'
 import { Mail } from 'lucide-react'
@@ -19,7 +12,7 @@ export function InboundMailWaitingLine({ href, count, more }: { href: string; co
   const t = useTranslations(filesCopy)
   if (count <= 0) return null
   return (
-    <SuggestionPanel className="animate-in fade-in-0 duration-base motion-reduce:animate-none" data-testid="inbound-mail-waiting-line">
+    <SuggestionPanel className="animate-in fade-in-0 duration-snap ease-out motion-reduce:animate-none" data-testid="inbound-mail-waiting-line">
       <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1 text-xs">
         <Mail className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
         <span className="text-foreground font-medium">

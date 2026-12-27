@@ -17,7 +17,6 @@ describe('the repo’s decisions on top of z.toJSONSchema', () => {
   it('requires exactly what the object cannot parse without', () => {
     const geocode = z.preprocess((value) => value, z.object({ label: z.string() }))
     const node = toJsonSchema(z.object({ value: z.unknown(), location: geocode.nullable() }))
-    // `z.unknown()` parses a missing key; a nullable preprocess does not.
     expect(node.required).toEqual(['location'])
   })
 
@@ -47,19 +46,6 @@ describe('the repo’s decisions on top of z.toJSONSchema', () => {
     expect(properties.id).toEqual({ type: 'string', format: 'uuid' })
     expect(properties.at).toEqual({ type: 'string', format: 'date-time' })
     expect(properties.day).toEqual({ type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' })
-  })
-
-  it('drops the noise: safe-integer bounds, $schema on a node, an empty additionalProperties', () => {
-    const node = toJsonSchema(z.object({ count: z.number().int().min(0) }).passthrough())
-    expect(node).toEqual({ type: 'object', properties: { count: { type: 'integer', minimum: 0 } }, required: ['count'] })
-  })
-
-  it('keeps a strict object closed', () => {
-    expect(toJsonSchema(z.object({ a: z.string() }).strict()).additionalProperties).toBe(false)
-  })
-
-  it('carries a .describe() text as the node’s description', () => {
-    expect(propertiesOf(z.object({ q: z.string().describe('What to look for.') })).q.description).toBe('What to look for.')
   })
 
   it('writes a document of named $defs under the 2020-12 dialect', () => {

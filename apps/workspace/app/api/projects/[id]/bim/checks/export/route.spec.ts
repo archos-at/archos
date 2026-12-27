@@ -3,12 +3,8 @@
  *
  * The BCF download route.
  *
- * Two things have to hold, and neither is about the archive's contents (that
- * is `lib/bim/bcf.spec.ts`): the response must present as a FILE — a browser
- * that renders the bytes inline instead of saving them has silently lost the
- * export — and the facts in the URL must reach the service unchanged, because
- * a Gebäudeklasse that gets dropped between the panel and the export produces
- * an archive whose fire-resistance thresholds belong to a different building.
+ * The response must present as a FILE: a browser that renders the bytes inline
+ * instead of saving them has silently lost the export.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -36,18 +32,10 @@ import { BIM_EXPORT_LIMIT, createInProcessStore, setLimitStore } from '@/lib/lim
 const MODEL_ID = '3f6e1c2a-0000-4000-8000-000000000001'
 
 const call = (query: string): Promise<Response> =>
-  GET(new Request(`https://grid.test/api/projects/proj-1/bim/checks/export${query}`), {
+  GET(new Request(`https://example.test/api/projects/proj-1/bim/checks/export${query}`), {
     params: Promise.resolve({ id: 'proj-1' }),
   })
 
-/*
-  A fresh limit store per test.
-
-  This route declares `bim-export`, which is deliberately tight — twelve a
-  minute, three in five seconds — because one GET here runs the whole rule
-  catalogue and builds a ZIP. Sharing one store across the file would make each
-  test's result depend on how many ran before it.
-*/
 beforeEach(() => setLimitStore(createInProcessStore()))
 afterEach(() => setLimitStore(null))
 
@@ -69,41 +57,22 @@ describe('GET /api/projects/[id]/bim/checks/export', () => {
     )
   })
 
-  it('passes the project facts through to the catalogue run', async () => {
-    await call(`?modelId=${MODEL_ID}&buildingClass=4&mainUse=wohnen`)
+  it('names the model by its id', async () => {
+    await call(`?modelId=${MODEL_ID}`)
 
     expect(exportAccessibleComplianceBcf).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: 'org-1' }),
       'proj-1',
-      { modelId: MODEL_ID, modelName: null, buildingClass: 4, mainUse: 'residential' }
+      { modelId: MODEL_ID, modelName: null }
     )
   })
 
-  it('drops a fact it cannot read rather than guessing one', async () => {
-    // The rules that need a Gebäudeklasse then stand down with their reason,
-    // which is the whole design. Substituting a default would put thresholds
-    // in the file that nobody chose.
-    await call(`?modelId=${MODEL_ID}&buildingClass=7`)
-
-    expect(exportAccessibleComplianceBcf).toHaveBeenCalledWith(expect.anything(), 'proj-1', {
-      modelId: MODEL_ID,
-      modelName: null,
-      buildingClass: null,
-      mainUse: null,
-    })
-  })
-
   it('accepts a model addressed by file name, the way a chat answer links one', async () => {
-    // A UUID carried through a conversation is a reliable source of
-    // hallucinated identifiers; the file name is how the rest of the app
-    // addresses a model.
-    await call('?model=Haus-A_V3.ifc&buildingClass=4')
+    await call('?model=Haus-A_V3.ifc')
 
     expect(exportAccessibleComplianceBcf).toHaveBeenCalledWith(expect.anything(), 'proj-1', {
       modelId: null,
       modelName: 'Haus-A_V3.ifc',
-      buildingClass: 4,
-      mainUse: null,
     })
   })
 
@@ -113,12 +82,6 @@ describe('GET /api/projects/[id]/bim/checks/export', () => {
   })
 
   it('is bounded, because one GET here runs the whole catalogue', async () => {
-    // Reads are not rate-limited by default and this one is the heaviest thing
-    // the product does for a GET: a full `compliance` run plus a ZIP, on the
-    // event loop. Its memo is keyed on the two facts in the URL, so an
-    // unbounded caller could walk every combination and miss the cache every
-    // time. The assertion is that a budget is charged at all — the numbers
-    // themselves belong to the catalog.
     const first = await Promise.all([
       call(`?modelId=${MODEL_ID}`),
       call(`?modelId=${MODEL_ID}`),

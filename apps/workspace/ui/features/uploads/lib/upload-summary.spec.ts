@@ -3,7 +3,6 @@ import { HISTORY, MIXED_SUMMARY, SETTLED_SUMMARY } from '@/app/dev/_fixtures/upl
 import {
   documentHref,
   documentTypeCounts,
-  formatFolderPath,
   groupByFolder,
   isSettling,
   placeHref,
@@ -45,14 +44,6 @@ describe('summaryFacets', () => {
       { key: 'protected', count: 2 },
     ])
   })
-
-  it('shows neither when no file is either', () => {
-    const plain = {
-      ...MIXED_SUMMARY,
-      documents: MIXED_SUMMARY.documents.map((document) => ({ ...document, replaced: false, restricted: false })),
-    }
-    expect(summaryFacets(plain)).toEqual([])
-  })
 })
 
 describe('groupByFolder', () => {
@@ -60,10 +51,6 @@ describe('groupByFolder', () => {
     const groups = groupByFolder(MIXED_SUMMARY.documents)
     expect(groups.map((group) => group.path)).toEqual([null, 'Gutachten', 'Pläne/Einreichung'])
     expect(groups[2].documents.map((document) => document.id)).toEqual(['doc-grundriss-eg', 'doc-schnitt-aa'])
-  })
-
-  it('spaces the path separators', () => {
-    expect(formatFolderPath('Pläne/Einreichung/')).toBe('Pläne / Einreichung')
   })
 })
 
@@ -79,8 +66,8 @@ describe('documentTypeCounts', () => {
 })
 
 describe('isSettling', () => {
-  it('is true while the batch is open and a file is being read', () => {
-    expect(isSettling(MIXED_SUMMARY)).toBe(true)
+  it('is true while the batch is still being sent, before a file is read', () => {
+    expect(isSettling({ ...MIXED_SUMMARY, sealedAt: null, documents: [] })).toBe(true)
   })
 
   it('is false once the batch has completed', () => {

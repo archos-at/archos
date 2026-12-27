@@ -1,0 +1,7 @@
+---
+# area: office-knowledge
+# date: 2026-12-22
+fixes:
+  - >
+    A skill packed as a ZIP on a Mac keeps the umlauts of its file names when
+    you import it.

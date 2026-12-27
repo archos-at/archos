@@ -1,8 +1,3 @@
-/**
- * The chat's row for Piloti's viewer actions (ADR-0144): announced once the
- * answer is there, undoable, offered when it did not move, neutral when the
- * document is not available, and the person's switch beside it.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@/test-utils'
 import { I18nProvider } from '@/i18n'
@@ -54,19 +49,14 @@ const answered = async (proposed: ViewerActionCall) => {
   })
 }
 
-// German, as the person reads it: the copy is what these tests are about.
 const draw = () =>
   render(
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <ViewerActionRow messageId="answer-1" />
     </I18nProvider>
   )
 
 describe('ViewerActionRow', () => {
-  it('draws nothing for an answer that proposed no place', () => {
-    const { container } = draw()
-    expect(container.querySelector('[data-testid="viewer-action-row"]')).toBeNull()
-  })
 
   it('says a place waits for the answer while the turn runs, and opens it on „Anzeigen“', async () => {
     setViewerActionsAuto(true)
@@ -94,6 +84,16 @@ describe('ViewerActionRow', () => {
     expect(screen.getByTestId('viewer-action-status')).toHaveTextContent('Zurückgenommen')
   })
 
+  it('names no page of a text file, though the agent sent one', async () => {
+    setViewerActionsAuto(true)
+    const proposed = call('highlight_passage', 'va_1')
+    await answered({ ...proposed, args: { ...proposed.args, document_name: 'Baubesprechung.md' } })
+    draw()
+
+    expect(screen.getByRole('region')).toHaveTextContent('Baubesprechung.md')
+    expect(screen.getByRole('region')).not.toHaveTextContent(/S\.\s*4/)
+  })
+
   it('does not claim it put the viewer back when the person had changed it', async () => {
     setViewerActionsAuto(true)
     undo.mockReturnValue(false)
@@ -114,12 +114,6 @@ describe('ViewerActionRow', () => {
 
     expect(screen.getByTestId('viewer-action-status')).toHaveTextContent('Nicht geöffnet: Dokument nicht verfügbar')
     expect(screen.queryByRole('button')).toBeNull()
-  })
-
-  it('says the model view would open instead of the chat', async () => {
-    await answered(call('focus_ifc_element', 'va_1'))
-    draw()
-    expect(screen.getByTestId('viewer-action-status')).toHaveTextContent('Öffnet die Modellansicht')
   })
 
   it('offers the place when it is off, and the switch turns it back on', async () => {

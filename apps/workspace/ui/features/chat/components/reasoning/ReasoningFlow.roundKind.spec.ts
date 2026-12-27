@@ -1,7 +1,6 @@
 /**
  * @vitest-environment node
  */
-/** `roundKind` (ADR-0132): a round that only listed folders is no „Kein Treffer“. */
 import { describe, expect, test } from 'vitest'
 import { translatorFor } from '@/i18n/namespace'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -16,7 +15,7 @@ describe('roundKind', () => {
 
   test('a workspace or model round is no miss either', () => {
     expect(roundKind(false, 0, ['call'], t, true)).not.toBe('Kein Treffer')
-    expect(roundKind(false, 0, ['ifc_query'], t, true)).not.toBe('Kein Treffer')
+    expect(roundKind(false, 0, ['bim_model_query'], t, true)).not.toBe('Kein Treffer')
   })
 
   test('a search that came back empty still is', () => {
@@ -31,5 +30,11 @@ describe('roundKind', () => {
     expect(roundKind(false, 0, ['grep'], t, true)).toBe('Kein Treffer')
     expect(roundKind(false, 2, ['read_file', 'read_file'], t, true)).toBe(roundKind(false, 2, ['read_passage'], t, true))
     expect(roundKind(false, 2, ['read_file'], t, true)).not.toBe(roundKind(false, 2, ['grep'], t, true))
+  })
+
+  test('a round that only opens a document says so before its passages arrive, never „Suche“', () => {
+    expect(roundKind(false, 0, ['read_file'], t)).toBe('Öffnen')
+    expect(roundKind(false, 0, ['read_passage'], t)).toBe('Öffnen')
+    expect(roundKind(false, 0, ['read_file'], t, true)).toBe('Kein Treffer')
   })
 })

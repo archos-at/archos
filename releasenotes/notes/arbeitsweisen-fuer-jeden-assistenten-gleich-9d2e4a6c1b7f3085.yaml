@@ -1,0 +1,10 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    The assistant now reads your office's ways of working the same way every
+    other connected assistant does, so each of them sees the same ones. The
+    choice between "Chat agent" and "Deep research agent" is gone from a way of
+    working's settings: nobody uses it any more, and a way of working that was
+    limited to deep research is now offered to the assistant too.

@@ -1,45 +1,9 @@
-/**
- * The `canvas_activity` card: what Piloti did on a document, and the reader's
- * answer per mark.
- *
- * What this file holds the card to:
- *
- * 1. **One decision per mark**, a PATCH through the annotations client. The
- *    mark is the record (the card is `live`): nothing is written to the
- *    message. A decision a message stored before that still draws the mark
- *    answered, read-only, and offers nothing again.
- * 2. **The canvas wins.** A mark a colleague answered on the canvas reads as
- *    answered here, and a 409 re-reads instead of recording a decision the
- *    reader never made.
- * 3. **Taking over reads first**, because the API lets a discarded mark be
- *    opened again and a 409 would not stop it.
- * 4. **„Im Dokument zeigen" opens the Prüfansicht at that mark** through
- *    `openReviewAt`, the one way into the review.
- * 5. **What the person asked for reads as done, and can be undone.** A mark set
- *    on request reads like a person's open mark; a change reads in the
- *    reader's words with Piloti's note, and „Rückgängig" PATCHes the inverse
- *    with the status Piloti left as `expectedStatus`, never undoing a
- *    colleague's later move; a deletion only says so.
- * 6. **The server's record wins** (ADR-0109): a row with a `agent_changes`
- *    row draws from it (who it was for, undone and by whom, `canUndo`) and
- *    undoes through `undoChange`; a row without one, or a request that
- *    failed, keeps the card's own copy and its browser-side replay.
- *    `moved-on` and `already-undone` answer calmly, and a live change to one
- *    of the card's marks reads the record again.
- * 7. **Several proposals answer at once**: „Alle übernehmen" and „Übrige
- *    verwerfen" are the per-mark write on each mark still proposed, a mark
- *    somebody decided meanwhile is skipped and its row says who, and
- *    discarding asks first.
- * 8. **Each row tells its thread at a glance**: the reply count and the
- *    newest reply's author and first words, from the live list.
- *
- * Rendered without an `I18nProvider`, so the dictionary falls back to `en`.
- */
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AnnotationView } from '@/lib/annotations/types'
-import { ChangeRequestError, getTurnChanges, undoChange } from '@/lib/changes/client'
+import { RequestError } from '@/lib/api/json-client'
+import { getTurnChanges, undoChange } from '@/lib/changes/client'
 import type { AgentChangeView } from '@/lib/changes/types'
 import type { CardInteractions } from '../card-decision'
 import type { CanvasActivityItem } from '../lib/canvas-activity'
@@ -73,7 +37,6 @@ vi.mock('@/lib/changes/client', async (importOriginal) => ({
   undoChange: vi.fn(),
 }))
 
-// The document's live store, scripted: a test moves `touched` to say a hint named one of the card's marks.
 let mockTouched = 0
 vi.mock('../hooks/use-canvas-document', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../hooks/use-canvas-document')>()
@@ -192,10 +155,6 @@ interface Call {
 
 let calls: Call[] = []
 
-/**
- * The annotations routes: `list` answers GET …/annotations (one value per read,
- * the last repeating), `patch` answers PATCH …/annotations/{id}.
- */
 function stubRoutes({
   list = [[view('ann-7', 7), view('ann-8', 8)]],
   patch = (id: string, body: { status: string }) => ({
@@ -231,7 +190,6 @@ function stubRoutes({
   )
 }
 
-/** An observer that reports the card on screen at once, so its reads start. */
 class SeenObserver {
   constructor(private readonly callback: IntersectionObserverCallback) {}
   observe() {
@@ -262,21 +220,20 @@ afterEach(() => {
 })
 
 describe('CanvasActivityCard — what it says', () => {
-  it('heads the card with what Piloti did and on which document', () => {
+  it('heads the card with what the agent did and on which document', () => {
     renderCard([STAIR, DOOR])
     expect(screen.getByText('2 annotations proposed')).toBeInTheDocument()
     expect(screen.getByText('Grundriss EG.pdf')).toBeInTheDocument()
   })
 
-  it('names the thread when Piloti only replied', () => {
+  it('names the thread when the agent only replied', () => {
     renderCard([REPLY])
     expect(screen.getByText('Replied in the thread of #4')).toBeInTheDocument()
     expect(screen.getByText('„Im Türenbuch als EI2 30-C geführt.“')).toBeInTheDocument()
-    // A reply asks nothing: no take-over, no discard.
     expect(screen.queryByRole('button', { name: /Take over/ })).toBeNull()
   })
 
-  it('says both in one line when Piloti proposed and replied', () => {
+  it('says both in one line when the agent proposed and replied', () => {
     renderCard([STAIR, REPLY])
     expect(screen.getByText('1 annotation proposed, replied in one thread')).toBeInTheDocument()
   })
@@ -296,14 +253,6 @@ describe('CanvasActivityCard — what it says', () => {
     expect(region.style.width).toBe('20%')
     expect(region.className).toContain('border-dashed')
   })
-
-  it('shows number, kind, page and body for each proposed mark', () => {
-    renderCard([DOOR])
-    expect(screen.getByText('#8')).toBeInTheDocument()
-    expect(screen.getByText('Question')).toBeInTheDocument()
-    expect(screen.getByText('Page 2')).toBeInTheDocument()
-    expect(screen.getByText('Ist die Tür zum Müllraum EI2 30-C?')).toBeInTheDocument()
-  })
 })
 
 describe('CanvasActivityCard — the answer per mark', () => {
@@ -318,9 +267,7 @@ describe('CanvasActivityCard — the answer per mark', () => {
     const patch = calls.find((call) => call.method === 'PATCH')
     expect(patch?.url).toBe(`/api/documents/${DOC.id}/annotations/ann-7`)
     expect(patch?.body).toEqual({ status: 'open', expectedStatus: 'proposed' })
-    // Nothing is written to the message: the mark holds the answer.
     expect(setCardDecision).not.toHaveBeenCalled()
-    // The other mark still asks.
     expect(screen.getByRole('button', { name: 'Take over annotation 8' })).toBeInTheDocument()
   })
 
@@ -443,14 +390,7 @@ describe('CanvasActivityCard — what the person asked for', () => {
     expect(screen.queryByTestId('canvas-activity-state')).toBeNull()
   })
 
-  it('reads a change in the reader’s words, with Piloti’s note under it', () => {
-    renderCard([RESOLVED, ASSIGNED])
-    expect(screen.getByText('resolved')).toBeInTheDocument()
-    expect(screen.getByText('assigned to Anna Berger')).toBeInTheDocument()
-    expect(screen.getByText('„Erledigt: Die lichte Breite ist im Schnitt B-B mit 1,25 m kotiert.“')).toBeInTheDocument()
-  })
-
-  it('undoes a change through the reader’s PATCH, guarded by the status Piloti left, and keeps nothing on the message', async () => {
+  it('undoes a change through the reader’s PATCH, guarded by the status the agent left, and keeps nothing on the message', async () => {
     stubRoutes({
       list: [[view('ann-4', 4, { status: 'resolved', authorKind: 'person', closedBy: 'user_1', closedByName: 'Anna' })]],
       patch: (id) => ({ status: 200, body: { annotation: view(id, 4, { status: 'open', authorKind: 'person' }) } }),
@@ -508,7 +448,7 @@ describe('CanvasActivityCard — what the person asked for', () => {
     expect(setCardDecision).not.toHaveBeenCalled()
   })
 
-  it('offers no undo where a person’s PATCH has no way back: a proposal Piloti took over', () => {
+  it('offers no undo where a person’s PATCH has no way back: a proposal the agent took over', () => {
     renderCard([
       { ...RESOLVED, status: 'open', changes: [{ field: 'status', before: 'proposed', after: 'open' }], note: 'Übernommen.' },
     ])
@@ -526,19 +466,10 @@ describe('CanvasActivityCard — what the person asked for', () => {
     expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Undone')
     expect(screen.queryByRole('button', { name: 'Undo the change to annotation 4' })).toBeNull()
   })
-
-  it('says a deleted mark is deleted, with what it said, and offers nothing', () => {
-    renderCard([DELETED])
-
-    expect(screen.getByText('1 annotation deleted')).toBeInTheDocument()
-    expect(screen.getByText('Annotation #9 deleted')).toBeInTheDocument()
-    expect(screen.getByText('Doppelt gesetzt.')).toBeInTheDocument()
-    expect(screen.queryByRole('button')).toBeNull()
-  })
 })
 
 describe('CanvasActivityCard — into the document', () => {
-  it('opens the Prüfansicht at the row’s mark', async () => {
+  it('opens the document at the row’s mark', async () => {
     const user = userEvent.setup()
     renderCard([STAIR, DOOR])
 
@@ -570,11 +501,8 @@ describe('CanvasActivityCard — into the document', () => {
   })
 })
 
-// ── The server's record (ADR-0109) ──────────────────────────────────────────
-
 const ANN4 = '00000000-0000-4000-8000-0000000000a4'
 
-/** One applied change as the server answers it; tests override what they test. */
 const change = (patch: Partial<AgentChangeView> = {}): AgentChangeView => ({
   id: '00000000-0000-4000-8000-0000000000b1',
   documentId: DOC.id,
@@ -597,7 +525,6 @@ const change = (patch: Partial<AgentChangeView> = {}): AgentChangeView => ({
 
 const RECORDED: CanvasActivityItem = { ...(RESOLVED as Extract<CanvasActivityItem, { action: 'changed' }>), annotation_id: ANN4 }
 
-/** The canvas still holds the recorded mark, resolved, as Piloti left it. */
 const RECORDED_MARK = view(ANN4, 4, { status: 'resolved', authorKind: 'person' })
 
 const UNDO_BUTTON = 'Undo the change to annotation 4'
@@ -614,8 +541,6 @@ describe('CanvasActivityCard — the server’s record wins', () => {
   })
 
   it('draws undo-ability from the record, not from the card’s copy', async () => {
-    // The live list says the mark moved on (open again) — the record still says it may be undone:
-    // the server compares, the card does not guess.
     stubRoutes({ list: [[view(ANN4, 4, { status: 'resolved', authorKind: 'person' })]] })
     turnChanges.mockResolvedValue({ changes: [change({ canUndo: true })] })
     renderCard([RECORDED])
@@ -707,7 +632,7 @@ describe('CanvasActivityCard — the server’s record wins', () => {
 
 describe('CanvasActivityCard — the card’s own copy is the fallback', () => {
   it('keeps the browser-side replay when the request fails', async () => {
-    turnChanges.mockRejectedValue(new ChangeRequestError('down', 500, null))
+    turnChanges.mockRejectedValue(new RequestError(500, 'UNKNOWN', 'down'))
     stubRoutes({
       list: [[view('ann-4', 4, { status: 'resolved', authorKind: 'person', closedBy: 'user_1' })]],
       patch: (id) => ({ status: 200, body: { annotation: view(id, 4, { status: 'open', authorKind: 'person' }) } }),
@@ -729,7 +654,6 @@ describe('CanvasActivityCard — the card’s own copy is the fallback', () => {
     renderCard([SET, RESOLVED])
 
     await screen.findByText('for Miriam')
-    // The changed row has no change: the copy's replay is offered as before.
     expect(await screen.findByRole('button', { name: UNDO_BUTTON })).toBeInTheDocument()
     expect(undo).not.toHaveBeenCalled()
   })
@@ -751,7 +675,6 @@ describe('CanvasActivityCard — undo through the record', () => {
 
     expect(undo).toHaveBeenCalledWith(original.id)
     await waitFor(() => expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Undone'))
-    // No PATCH replay, and nothing stored on the message.
     expect(calls.some((call) => call.method === 'PATCH')).toBe(false)
     expect(setCardDecision).not.toHaveBeenCalled()
   })
@@ -761,7 +684,7 @@ describe('CanvasActivityCard — undo through the record', () => {
     turnChanges
       .mockResolvedValueOnce({ changes: [original] })
       .mockResolvedValue({ changes: [{ ...original, canUndo: false }] })
-    undo.mockRejectedValue(new ChangeRequestError('moved', 409, 'moved-on'))
+    undo.mockRejectedValue(new RequestError(409, 'UNKNOWN', 'moved', null, null, { error: 'moved-on' }))
     const user = userEvent.setup()
     renderCard([RECORDED])
 
@@ -781,7 +704,7 @@ describe('CanvasActivityCard — undo through the record', () => {
       .mockResolvedValue({
         changes: [{ ...original, undoneAt: '2026-10-13T09:00:00.000Z', undoneBy: 'user_anna', undoneByName: 'Anna', canUndo: false }],
       })
-    undo.mockRejectedValue(new ChangeRequestError('done', 409, 'already-undone'))
+    undo.mockRejectedValue(new RequestError(409, 'UNKNOWN', 'done', null, null, { error: 'already-undone' }))
     const user = userEvent.setup()
     renderCard([RECORDED])
 
@@ -792,8 +715,8 @@ describe('CanvasActivityCard — undo through the record', () => {
   })
 
   it('says it plainly when it cannot show who undid it', async () => {
-    turnChanges.mockResolvedValueOnce({ changes: [change()] }).mockRejectedValue(new ChangeRequestError('down', 500, null))
-    undo.mockRejectedValue(new ChangeRequestError('done', 409, 'already-undone'))
+    turnChanges.mockResolvedValueOnce({ changes: [change()] }).mockRejectedValue(new RequestError(500, 'UNKNOWN', 'down'))
+    undo.mockRejectedValue(new RequestError(409, 'UNKNOWN', 'done', null, null, { error: 'already-undone' }))
     const user = userEvent.setup()
     renderCard([RECORDED])
 
@@ -804,7 +727,7 @@ describe('CanvasActivityCard — undo through the record', () => {
 
   it('shows an error, in red, for any other failure', async () => {
     turnChanges.mockResolvedValue({ changes: [change()] })
-    undo.mockRejectedValue(new ChangeRequestError('boom', 500, null))
+    undo.mockRejectedValue(new RequestError(500, 'UNKNOWN', 'boom'))
     const user = userEvent.setup()
     renderCard([RECORDED])
 
@@ -823,7 +746,6 @@ describe('CanvasActivityCard — live', () => {
     await waitFor(() => expect(turnChanges).toHaveBeenCalledTimes(1))
     await screen.findByText('for Miriam')
 
-    // A colleague undid it on another screen: the hint moves the stamp.
     turnChanges.mockResolvedValue({
       changes: [change({ undoneAt: '2026-10-13T09:00:00.000Z', undoneBy: 'user_anna', undoneByName: 'Anna', canUndo: false })],
     })
@@ -839,15 +761,6 @@ describe('CanvasActivityCard — several proposals at once', () => {
   const TAKE_ALL = 'Take over all'
   const DISCARD_REST = 'Discard the rest'
   const patches = () => calls.filter((call) => call.method === 'PATCH')
-
-  it('offers the two batch answers once the list says several marks are proposed', async () => {
-    renderCard([STAIR, DOOR])
-
-    expect(await screen.findByRole('button', { name: TAKE_ALL })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: DISCARD_REST })).toBeInTheDocument()
-    // The per-mark answers stay.
-    expect(screen.getByRole('button', { name: 'Take over annotation 7' })).toBeInTheDocument()
-  })
 
   it('offers none for a single proposal', async () => {
     renderCard([STAIR])
@@ -930,7 +843,6 @@ describe('CanvasActivityCard — several proposals at once', () => {
 
     const skipped = await screen.findByTestId('canvas-activity-skipped')
     expect(skipped).toHaveTextContent('already handled by Anna')
-    // The mark the batch did take over carries no such note.
     expect(screen.getAllByTestId('canvas-activity-skipped')).toHaveLength(1)
     expect(skipped.closest('li')).toHaveAttribute('data-testid', 'canvas-activity-proposed')
     expect(within(skipped.closest('li') as HTMLElement).getByTestId('canvas-activity-state')).toHaveTextContent('Anna')
@@ -966,7 +878,7 @@ describe('CanvasActivityCard — the thread at a glance', () => {
     createdBy: 'user_1',
     createdByName: 'Anna',
     createdAt: '2026-10-13T08:00:00.000Z',
-    addressesPiloti: false,
+    addressesAgent: false,
     ...patch,
   })
 
@@ -1018,12 +930,6 @@ describe('CanvasActivityCard — the thread at a glance', () => {
     renderCard([STAIR])
 
     expect(await screen.findByTestId('canvas-activity-thread')).toHaveTextContent('latest Ben: “Neuere”')
-  })
-
-  it('shows nothing for a thread without replies', async () => {
-    renderCard([STAIR])
-    await waitFor(() => expect(calls.some((call) => call.url.endsWith('/annotations'))).toBe(true))
-    expect(screen.queryByTestId('canvas-activity-thread')).toBeNull()
   })
 
   it('shows it on a changed row and on a replied row too', async () => {

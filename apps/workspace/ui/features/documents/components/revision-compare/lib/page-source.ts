@@ -1,15 +1,5 @@
-/**
- * Opens a stored document as something the comparison can draw.
- *
- * It reuses what the preview already trusts: pdf.js through the one runtime
- * loader (`pdfjs-runtime`, assets staged in `public/pdfjs`), the same-origin
- * `/api/documents/{id}/file` stream for PDFs and for the PDF rendition of an
- * office file (ADR-0070), and the preview route's presigned URL for images,
- * which `/file` refuses by design (an SVG served inline from this origin is
- * stored XSS).
- */
-
 import type { PDFDocumentProxy } from 'pdfjs-dist'
+import { isCoarsePointer } from '@/components/ui/overlay-focus'
 import { documentFileUrl } from '@/lib/documents/urls'
 import { documentParameters, loadPdfjs } from '@/features/knowledge/lib/pdfjs-runtime'
 import { maxCanvasPixels, rasterFor, type Raster } from '@/features/knowledge/lib/pdf-raster'
@@ -22,26 +12,17 @@ import {
 } from '../types'
 import { compareKindOf } from './compare-kind'
 
-/**
- * The bitmap a page gets at `scale`: device resolution, held to the canvas
- * budget (`pdf-raster.ts`). Two pages are on screen at once in every view, and
- * iOS draws NOTHING for a canvas past its limit: an A1 sheet at 6x on a DPR 3
- * phone was blank, not soft.
- */
 export function pageRaster(size: PageSize, scale: number, pixelRatio: number): Raster {
-  const coarse = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
   return rasterFor({
     width: size.width * scale,
     height: size.height * scale,
     dpr: pixelRatio,
-    maxPixels: maxCanvasPixels(coarse),
+    maxPixels: maxCanvasPixels(isCoarsePointer()),
   })
 }
 
-/** The bitmap for a region the caller already planned inside the budget (`detailPlan`). */
-const regionRaster = (region: { width: number; height: number }, pixelRatio: number): Raster => {
-  const coarse = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
-  return rasterFor({ width: region.width, height: region.height, dpr: pixelRatio, maxPixels: maxCanvasPixels(coarse) })
+export const regionRaster = (region: { width: number; height: number }, pixelRatio: number): Raster => {
+  return rasterFor({ width: region.width, height: region.height, dpr: pixelRatio, maxPixels: maxCanvasPixels(isCoarsePointer()) })
 }
 
 const sizeCanvas = (canvas: HTMLCanvasElement, raster: Raster): void => {
@@ -51,14 +32,13 @@ const sizeCanvas = (canvas: HTMLCanvasElement, raster: Raster): void => {
 
 async function openPdf(file: CompareFile, isRendition: boolean): Promise<PageSource> {
   const pdfjs = await loadPdfjs()
-  const task = pdfjs.getDocument(documentParameters(documentFileUrl(file.id)))
+  const url = file.versionId ? `${documentFileUrl(file.id)}?versionId=${encodeURIComponent(file.versionId)}` : documentFileUrl(file.id)
+  const task = pdfjs.getDocument(documentParameters(url))
   let doc: PDFDocumentProxy
   try {
     doc = await task.promise
   } catch (error) {
     void task.destroy()
-    // The BFF answers an office file it cannot convert with 415 or 502: nothing
-    // a retry fixes, and not a fault of the viewer either.
     if (isRendition) throw new NotComparableError()
     throw error
   }
@@ -84,7 +64,6 @@ async function openPdf(file: CompareFile, isRendition: boolean): Promise<PageSou
         canvas.height = region ? raster.height : Math.floor(viewport.height)
         const render = pdfPage.render({ canvas, viewport })
         cancel = () => render.cancel()
-        // A cancelled render rejects; that is the teardown path, not a failure.
         await render.promise.catch(() => {})
       })
       return { promise, cancel: () => cancel() }
@@ -95,7 +74,7 @@ async function openPdf(file: CompareFile, isRendition: boolean): Promise<PageSou
   }
 }
 
-const loadImage = (url: string): Promise<HTMLImageElement> =>
+export const loadImage = (url: string): Promise<HTMLImageElement> =>
   new Promise((resolve, reject) => {
     const image = new Image()
     image.onload = () => resolve(image)
@@ -103,13 +82,7 @@ const loadImage = (url: string): Promise<HTMLImageElement> =>
     image.src = url
   })
 
-async function openImage(file: CompareFile): Promise<PageSource> {
-  const response = await fetch(`/api/documents/${encodeURIComponent(file.id)}/preview`)
-  if (!response.ok) throw new Error(`preview ${response.status}`)
-  const body: unknown = await response.json()
-  const url = typeof body === 'object' && body !== null ? (body as { url?: unknown }).url : null
-  if (typeof url !== 'string') throw new Error('preview carried no url')
-  const image = await loadImage(url)
+export function imageSource(image: HTMLImageElement): PageSource {
   const size: PageSize = {
     width: image.naturalWidth || image.width,
     height: image.naturalHeight || image.height,
@@ -121,8 +94,6 @@ async function openImage(file: CompareFile): Promise<PageSource> {
       sizeCanvas(canvas, region ? regionRaster(region, pixelRatio) : pageRaster(size, scale, pixelRatio))
       const context = canvas.getContext('2d')
       if (context) {
-        // Paper first: a transparent PNG would otherwise take the whole ink in
-        // the overlay's recolouring.
         context.fillStyle = '#fff'
         context.fillRect(0, 0, canvas.width, canvas.height)
         if (region) {
@@ -137,7 +108,15 @@ async function openImage(file: CompareFile): Promise<PageSource> {
   }
 }
 
-/** The default {@link SourceLoader}: PDF, office rendition or image, by file name. */
+async function openImage(file: CompareFile): Promise<PageSource> {
+  const response = await fetch(`/api/documents/${encodeURIComponent(file.id)}/preview`)
+  if (!response.ok) throw new Error(`preview ${response.status}`)
+  const body: unknown = await response.json()
+  const url = typeof body === 'object' && body !== null ? (body as { url?: unknown }).url : null
+  if (typeof url !== 'string') throw new Error('preview carried no url')
+  return imageSource(await loadImage(url))
+}
+
 export async function openPageSource(file: CompareFile): Promise<PageSource> {
   const kind = compareKindOf(file.filename)
   if (kind === 'pdf') return openPdf(file, false)

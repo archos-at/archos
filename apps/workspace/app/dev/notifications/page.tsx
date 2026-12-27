@@ -1,27 +1,12 @@
 'use client'
 
-/**
- * Dev preview for system notifications (Web Push, ADR-0112): the "Benachrichtigungen"
- * section of the profile in every state it can be in, and the quiet offer in the
- * inbox. Not linked from anywhere; 404s outside development.
- *
- * The settings states render `NotificationSettingsView` from fixtures, because
- * most of them (an iPhone outside the Home Screen, a blocked browser) cannot be
- * produced by the browser doing the screenshot. The inbox is the REAL `InboxList`
- * with its REAL prompt: the fetch shim answers the push API and the inbox, and the
- * headless browser's own capabilities decide whether the offer is due.
- *
- * `?view=settings|inbox` shows one half. The shim is installed at module scope,
- * before any child effect runs (see `/dev/inbox`). Pinned to German, the
- * product's primary language.
- */
-
 import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
 import { notFound } from 'next/navigation'
 
 import { I18nProvider } from '@/i18n'
-import { InboxList } from '@/features/collaboration/components'
+import { InboxWorkspace } from '@/features/collaboration/components'
+import { NotificationPrompt } from '@/features/notifications/components/notification-prompt'
 import { FIXTURE_DEVICES, pushFixture } from '@/features/notifications/components/fixtures'
 import { NotificationSettingsView } from '@/features/notifications/components/notification-settings'
 import { DEFAULT_PUSH_PREFERENCES } from '@/lib/inbox/push-categories'
@@ -92,8 +77,8 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       if (url.startsWith('/api/notifications/push/config')) return Response.json(config)
       if (url.startsWith('/api/notifications/push/devices')) return Response.json({ devices: [] })
       if (url.startsWith('/api/notifications/push/preferences')) return Response.json({ preferences: DEFAULT_PUSH_PREFERENCES })
-      if (url.startsWith('/api/inbox/summary')) return Response.json({ pending: 1 })
-      if (url.startsWith('/api/inbox')) return Response.json({ items: ITEMS, pending: 1, counts: { requests: 1, unread: 1 }, hasMore: false, nextCursor: null })
+      if (url.startsWith('/api/inbox/summary')) return Response.json({ pending: 1, unread: 0 })
+      if (url.startsWith('/api/inbox')) return Response.json({ items: ITEMS, pending: 1, counts: { requests: 1, news: 0, unread: 1 }, hasMore: false, nextCursor: null })
       if (url.startsWith('/api/stream')) return new Response(null, { status: 404 })
       return real(input, init)
     }
@@ -124,11 +109,11 @@ export default function NotificationsDevPage(): JSX.Element {
     thisDeviceOn: true,
     thisDeviceId: 'd-iphone',
     devices: FIXTURE_DEVICES,
-    preferences: { showContent: true, categories: { ...DEFAULT_PUSH_PREFERENCES.categories, activity: false } },
+    preferences: { ...DEFAULT_PUSH_PREFERENCES, inbox: { ...DEFAULT_PUSH_PREFERENCES.inbox, activity: false } },
   })
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main data-testid="notifications-preview" className="mx-auto flex max-w-3xl flex-col gap-10 p-4 text-foreground sm:p-8">
         {view !== 'inbox' && (
           <>
@@ -154,7 +139,7 @@ export default function NotificationsDevPage(): JSX.Element {
         )}
         {view !== 'settings' && (
           <Section title="Postfach mit dem Angebot (der echte Hinweis, der Browser entscheidet)">
-            <InboxList initialFilter="all" />
+            <InboxWorkspace offer={<NotificationPrompt />} />
           </Section>
         )}
       </main>

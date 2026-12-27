@@ -1,0 +1,10 @@
+---
+# area: building-law
+# date: 2026-12-16
+fixes:
+  - >
+    When you name a law, such as a Land's building technology ordinance, ARCHOS now reads that law instead of a federal
+    act that merely shares a word with your question, and it reads all of a long building code, not only its first part.
+  - >
+    When no provision answers a building-law question, ARCHOS now suggests naming the law in force or its full title
+    instead of searching court decisions.

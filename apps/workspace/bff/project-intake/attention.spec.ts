@@ -1,15 +1,8 @@
 /**
  * @vitest-environment node
  */
-/**
- * The inbox row a reading leaves its requester (`piloti.intake_ready`). The
- * setup page tells a person they may leave; this is the half of that promise
- * the server keeps. A fold merges payloads, so every field a wording reads is
- * written on every emission, empty when there is nothing to say.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/inbox/best-effort', () => ({
   bestEffortInbox: async (_label: string, _org: string, write: () => Promise<unknown>) => {
     await write()
@@ -41,7 +34,7 @@ describe('onIntakeReady', () => {
 
     expect(emitted()).toMatchObject({
       recipientUserId: 'user_2',
-      type: 'piloti.intake_ready',
+      type: 'agent.intake_ready',
       resourceId: 'project-1',
       anchorId: 'intake-1',
       payload: { subject: 'Wohnbau Seestraße', variant: 'ready', related: '3', excerpt: '23 Dokumente gelesen.' },

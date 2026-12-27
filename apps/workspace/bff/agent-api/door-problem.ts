@@ -1,19 +1,8 @@
-/**
- * Every refusal on the door as RFC 9457 problem details (ADR-0170; ADR-0163
- * built the shape for the office's base-knowledge routes). A route answers
- * `{ error, code, details? }` or already a problem; the door hands the agent
- * one shape whatever the route spoke: `type`, `title`, `status`, `detail`,
- * and the extension members `code` (the stable word to branch on) and, when the
- * route gave them, `details` (a validation's per-record problems, for one).
- *
- * In `structuredContent.problem` of the error result, beside the text the model
- * reads, so a scripted client branches on `code` and never parses prose.
- */
-
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import type { OperationResult } from './dispatch'
+import { withFirstWords } from './first-words'
+import { isRecord } from './json-record'
 
-/** Where a problem type is described: one per stable code, so a client can tell them apart. */
 export const DOOR_PROBLEM_TYPE_BASE = 'urn:problem-type:'
 
 const TITLES: Readonly<Record<number, string>> = {
@@ -40,10 +29,53 @@ export interface DoorProblem {
   details?: unknown
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+const SEND: Readonly<Record<string, string>> = {
+  missing: 'send it',
+  string_type: 'send text',
+  string_too_short: 'send longer text',
+  string_too_long: 'send shorter text',
+  int_type: 'send a whole number',
+  int_parsing: 'send a whole number',
+  float_type: 'send a number',
+  float_parsing: 'send a number',
+  bool_type: 'send true or false',
+  bool_parsing: 'send true or false',
+  uuid_parsing: 'send a UUID',
+  uuid_type: 'send a UUID',
+  list_type: 'send a list',
+  dict_type: 'send an object',
+  extra_forbidden: 'leave it out; it is not an input of this operation',
+}
 
-/** The problem a refusal stands for, from whichever shape the route answered. */
+const PLACES = new Set(['body', 'query', 'path', 'params'])
+
+function expectedOf(issue: Record<string, unknown>): string | null {
+  const ctx = isRecord(issue.ctx) ? issue.ctx : {}
+  const expected = ctx.expected
+  return typeof expected === 'string' && expected.trim() !== '' ? expected : null
+}
+
+export function validationRefusalText(detail: unknown): string | null {
+  if (!Array.isArray(detail) || detail.length === 0) return null
+  const lines: string[] = []
+  for (const issue of detail) {
+    if (!isRecord(issue) || !Array.isArray(issue.loc) || typeof issue.msg !== 'string') return null
+    const path = issue.loc.filter((part) => typeof part === 'string' || typeof part === 'number')
+    const field = (PLACES.has(String(path[0])) ? path.slice(1) : path).join('.') || 'the input'
+    const kind = typeof issue.type === 'string' ? issue.type : ''
+    const expected = expectedOf(issue)
+    const format = isRecord(issue.ctx) && typeof issue.ctx.format === 'string' ? issue.ctx.format : ''
+    const uuid = kind === 'invalid_format' && (format === 'uuid' || format === 'guid')
+    const send = expected
+      ? `send one of ${expected}`
+      : uuid
+        ? 'send a UUID'
+        : (SEND[kind] ?? `${issue.msg.charAt(0).toLowerCase()}${issue.msg.slice(1)}`)
+    lines.push(`\`${field}\`: ${send}.`)
+  }
+  return `The input was refused. ${lines.join(' ')}`
+}
+
 export function problemOf(status: number, body: unknown, fallbackCode = `HTTP_${status}`): DoorProblem {
   const record = isRecord(body) ? body : {}
   const detail =
@@ -53,7 +85,7 @@ export function problemOf(status: number, body: unknown, fallbackCode = `HTTP_${
         ? record.error
         : typeof body === 'string' && body.trim() !== ''
           ? body.slice(0, 2000)
-          : `The server answered HTTP ${status}.`
+          : (validationRefusalText(record.detail) ?? `The server answered HTTP ${status}.`)
   const code = typeof record.code === 'string' ? record.code : fallbackCode
   const type = typeof record.type === 'string' ? record.type : `${DOOR_PROBLEM_TYPE_BASE}${code.toLowerCase()}`
   return {
@@ -66,31 +98,27 @@ export function problemOf(status: number, body: unknown, fallbackCode = `HTTP_${
   }
 }
 
-/**
- * A refusal the door words itself (input, a gate): text for the model, the
- * problem for a client. `detail` is the problem's own short sentence when the
- * text is long or words the product's name; the text, otherwise.
- */
-export function problemFailure(text: string, status: number, code: string, detail = text): CallToolResult {
-  return { isError: true, content: [{ type: 'text', text }], structuredContent: { problem: problemOf(status, { error: detail, code }) } }
+export function problemFailure(text: string, status: number, code: string, detail?: string): CallToolResult {
+  const said = withFirstWords(status, text)
+  return {
+    isError: true,
+    content: [{ type: 'text', text: said }],
+    structuredContent: { problem: problemOf(status, { error: detail ? `${detail} ${said}` : said, code }) },
+  }
 }
 
-/** The read gate's problem detail: its refusal text says why, in words the model reads. */
-export const READ_GATE_DETAIL = 'The read gate refused this read in this conversation; the text says why.'
+export const READ_GATE_DETAIL = 'The read gate refused this read in this conversation.'
 
-/**
- * A refused route call as the tool result: the refuser's own words for the
- * model (errors teach), and the problem for a client.
- */
-export function refusalResult(result: OperationResult): CallToolResult {
+export function refusalResult(result: OperationResult, hint = ''): CallToolResult {
   const problem = problemOf(result.status, result.body)
   const body = isRecord(result.body) ? result.body : {}
-  const message = typeof body.error === 'string' ? body.error : typeof body.detail === 'string' ? body.detail : `The server answered HTTP ${result.status}.`
-  const code = typeof body.code === 'string' ? `, ${body.code}` : ''
+  const raw = typeof body.error === 'string' ? body.error : problem.detail
+  const message = result.status === 404 && /^not found[.\s]*$/i.test(raw.trim()) ? 'Not found or no access.' : raw
+  const said = withFirstWords(result.status, hint ? `${message.replace(/[.\s]+$/, '')}. ${hint}` : message)
   const details = problem.details === undefined ? '' : `\nDetails: ${JSON.stringify(problem.details)}`
   return {
     isError: true,
-    content: [{ type: 'text', text: `${message} (HTTP ${result.status}${code})${details}` }],
-    structuredContent: { problem },
+    content: [{ type: 'text', text: `${said}${details}` }],
+    structuredContent: { problem: { ...problem, detail: said } },
   }
 }

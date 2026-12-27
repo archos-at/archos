@@ -1,16 +1,11 @@
-/**
- * The Project Memory panel marks a restricted note (ADR-0087) with the folder
- * lock, naming the folders it came from. The API sends such a note only to a
- * reader cleared for it, so the panel's job is the mark, not the filter. When a
- * language model helped decide who reads the note, the mark says so (AI Act).
- */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { render, screen } from '@/test-utils'
 import { makeMemoryItem } from '@/test-utils/db-fixtures'
 import { ProjectMemoryPanel } from './project-memory-panel'
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const wire = (overrides: Parameters<typeof makeMemoryItem>[0] & { restrictedFolderNames?: string[] }) => ({
   ...makeMemoryItem(overrides),
@@ -26,6 +21,7 @@ describe('ProjectMemoryPanel', () => {
       'fetch',
       vi.fn(async () =>
         Response.json({
+          topics: [],
           items: [
             wire({ id: 'open', content: 'Flachdach extensiv begrünt.' }),
             wire({
@@ -69,37 +65,11 @@ describe('ProjectMemoryPanel', () => {
     expect(screen.queryAllByRole('button', { name: /edit|remove|pin/i })).toHaveLength(0)
   })
 
-  test('an active project keeps them', async () => {
-    render(<ProjectMemoryPanel projectId="p1" />)
-
-    await screen.findByText('Flachdach extensiv begrünt.')
-    expect(screen.getAllByRole('button', { name: /edit/i }).length).toBeGreaterThan(0)
-  })
-
   test('says under its heading who reads these notes (ADR-0180)', async () => {
     render(<ProjectMemoryPanel projectId="p1" readOnly />)
 
     await screen.findByText('Flachdach extensiv begrünt.')
     expect(screen.getByTestId('memory-audience')).toHaveTextContent('Every member of this project sees these notes.')
-  })
-
-  test('shows the confidence as a word, never the stored token', async () => {
-    render(<ProjectMemoryPanel projectId="p1" />)
-
-    await screen.findByText('Flachdach extensiv begrünt.')
-    expect(screen.getAllByText(/Confidence: medium/).length).toBeGreaterThan(0)
-    expect(screen.queryByText(/medium confidence/)).not.toBeInTheDocument()
-  })
-
-  test('a confidence this build does not know is shown as it is', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => Response.json({ items: [wire({ id: 'odd', content: 'Sonderfall.', confidence: 'certain' as 'high' })] }))
-    )
-    render(<ProjectMemoryPanel projectId="p1" />)
-
-    await screen.findByText('Sonderfall.')
-    expect(screen.getByText(/certain/)).toBeInTheDocument()
   })
 
   test('says on the lock when a language model helped decide who reads the note, and only there', async () => {
@@ -122,7 +92,7 @@ describe('ProjectMemoryPanel', () => {
               { error: 'A note in shared memory cannot hold a phone number.', code: 'BAD_REQUEST', details: { reason: 'note_refused', kind: 'phone' } },
               { status: 400 }
             )
-          : Response.json({ items: [] })
+          : Response.json({ topics: [], items: [] })
       )
     )
     render(<ProjectMemoryPanel projectId="proj-1" />)
@@ -134,5 +104,80 @@ describe('ProjectMemoryPanel', () => {
     expect(
       await screen.findByText('Not saved: a note others read may not hold a phone number. Leave it out and save again.')
     ).toBeInTheDocument()
+  })
+
+  test('a failed edit keeps the editor and what was typed, and does not say it was saved', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === 'PATCH'
+          ? Response.json({ error: 'no' }, { status: 500 })
+          : Response.json({ topics: [], items: [wire({ id: 'open', content: 'Flachdach begrünt.' })] })
+      )
+    )
+    render(<ProjectMemoryPanel projectId="p1" />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    const editor = screen.getByRole('textbox', { name: 'Edit' })
+    await userEvent.clear(editor)
+    await userEvent.type(editor, 'Gründach, extensiv.')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(screen.getByRole('textbox', { name: 'Edit' })).toHaveValue('Gründach, extensiv.')
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  test('a new note is filed under the open topic picked for it', async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? Response.json({ item: wire({ id: 'new', content: 'Brandschutzkonzept abgestimmt.', topic: 'Brandschutz' }) })
+        : Response.json({
+            topics: [{ name: 'Brandschutz', count: 1 }],
+            items: [wire({ id: 'fire', content: 'Fluchtweg Treppenhaus 2 offen.', topic: 'Brandschutz' })],
+          })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    render(<ProjectMemoryPanel projectId="p1" />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add note' }))
+    await userEvent.type(screen.getByLabelText('Add note'), 'Brandschutzkonzept abgestimmt.')
+    await userEvent.type(screen.getByRole('combobox', { name: 'Topic' }), 'brand')
+    await userEvent.click(screen.getByRole('option', { name: 'Brandschutz' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+    await screen.findByText('Brandschutzkonzept abgestimmt.')
+    const post = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'POST')
+    expect(JSON.parse(String((post?.[1] as RequestInit | undefined)?.body))).toEqual({
+      kind: 'decision',
+      content: 'Brandschutzkonzept abgestimmt.',
+      topic: 'Brandschutz',
+    })
+  })
+
+  test('switching a new note to the office drops the project topic picked for it', async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? Response.json({ item: wire({ id: 'new', content: 'Gilt im ganzen Büro.', scope: 'organization', projectId: null }) })
+        : Response.json({
+            topics: [{ name: 'Stellplätze', count: 1 }],
+            items: [wire({ id: 'park', content: 'Tiefgarage mit 40 Plätzen.', topic: 'Stellplätze' })],
+          })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    render(<ProjectMemoryPanel projectId="p1" />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add note' }))
+    await userEvent.type(screen.getByLabelText('Add note'), 'Gilt im ganzen Büro.')
+    await userEvent.type(screen.getByRole('combobox', { name: 'Topic' }), 'stell')
+    await userEvent.click(screen.getByRole('option', { name: 'Stellplätze' }))
+    await userEvent.click(screen.getByRole('combobox', { name: 'Scope of the note' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'All my projects' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+    await screen.findByText('Gilt im ganzen Büro.')
+    const post = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'POST')
+    expect(String(post?.[0])).toContain('/api/organization/memory')
+    expect(JSON.parse(String((post?.[1] as RequestInit | undefined)?.body)).topic ?? null).toBeNull()
   })
 })

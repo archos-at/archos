@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-17
+fixes:
+  - >
+    An agent that asks ARCHOS a question now receives how confident the answer
+    is and why, and a cited law links to its public page. Before, the confidence
+    was always missing.

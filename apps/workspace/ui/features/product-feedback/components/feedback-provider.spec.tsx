@@ -1,8 +1,10 @@
 import { render, screen, waitFor } from '@/test-utils'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
-// The link an inbox row about a team reply carries (`feedbackThreadHref`):
-// `?feedback=<report id>` on any page of the shell opens that thread.
+vi.mock('@/components/ui/rich-text-editor', async () => ({
+  RichTextEditor: (await import('./rich-text-editor.fake')).FakeRichTextEditor,
+}))
+
 let search = ''
 const replace = vi.fn()
 vi.mock('next/navigation', () => ({
@@ -14,6 +16,7 @@ vi.mock('next/navigation', () => ({
 const REPORT_ID = '7b6a2c1e-0000-4000-8000-000000000001'
 
 vi.mock('@/lib/product-feedback/client', () => ({
+  uploadFeedbackImage: vi.fn(),
   fetchOwnFeedback: vi.fn(async () => ({ reports: [], updatedCount: 0, live: true, nextCursor: null })),
   fetchOfficeFeedback: vi.fn(async () => ({ reports: [], live: true, nextCursor: null })),
   fetchOwnFeedbackThread: vi.fn(async () => ({
@@ -53,11 +56,5 @@ describe('FeedbackProvider — a thread named in the address', () => {
     await waitFor(() => expect(fetchOwnFeedbackThread).toHaveBeenCalledWith(REPORT_ID))
     expect(await screen.findByText('Danke, ist behoben.')).toBeInTheDocument()
     expect(replace).toHaveBeenCalledWith('/app/projects?tab=files', { scroll: false })
-  })
-
-  test('opens nothing without the parameter', () => {
-    render(<FeedbackProvider>page</FeedbackProvider>)
-    expect(screen.queryByTestId('feedback-threads')).not.toBeInTheDocument()
-    expect(replace).not.toHaveBeenCalled()
   })
 })

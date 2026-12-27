@@ -1,0 +1,12 @@
+---
+# area: documents
+# date: 2026-12-02
+features:
+  - >
+    A folder now has „Link kopieren“ and „In neuem Tab öffnen“ in its menu, as a file does,
+    and a middle click on a folder or a step of the folder path opens it in a new tab.
+fixes:
+  - >
+    Before you upload a folder, the preview now counts the files that will be skipped,
+    such as an unsupported file type or a file over the size limit, and lists them by name.
+    They no longer count as new documents, and no folder is created that would hold only them.

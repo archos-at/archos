@@ -1,8 +1,9 @@
-"""No image bytes in a trace: the helper, the span processor, and where it sits in the pipeline."""
-
 from __future__ import annotations
 
+import base64
 import json
+import random
+import time
 
 from agent.common.image_redaction import redact_inline_images
 from agent.observability.langfuse_trace_attributes import InlineImageRedactionProcessor
@@ -12,7 +13,6 @@ DATA_URL = f"data:image/jpeg;base64,{PIXELS}"
 
 
 def _view_image_result() -> list[dict]:
-    """What ``view_image`` hands the chat model: a text block and an image block."""
     return [
         {"type": "text", "text": "Region of page 3"},
         {"type": "image_url", "image_url": {"url": DATA_URL}},
@@ -105,8 +105,6 @@ class TestPipelineWiring:
 
 
 class TestWhatThePatternMustAlsoCover:
-    """The carriers a first pattern missed (review of d902392a0): each must leave no pixel behind."""
-
     def test_a_payload_wrapped_into_lines(self):
         wrapped = "data:image/png;base64," + "\n".join(["QUJD" * 19] * 5)
         escaped = json.dumps(wrapped)  # the line breaks as `\n` inside a JSON string
@@ -133,6 +131,19 @@ class TestWhatThePatternMustAlsoCover:
         assert redact_inline_images(f'"{DATA_URL}", "next": "Das Mass ist 2,40 m."').endswith(
             '", "next": "Das Mass ist 2,40 m."'
         )
+
+
+class TestItRunsOnTheEventLoop:
+    def test_the_pictures_of_a_turn_are_redacted_without_holding_the_loop(self):
+        pixels = base64.b64encode(random.Random(1).randbytes(4_500_000)).decode()
+        span_value = json.dumps({"url": f"data:image/jpeg;base64,{pixels}"})
+
+        def seconds() -> float:
+            started = time.process_time()
+            assert len(redact_inline_images(span_value)) < 100
+            return time.process_time() - started
+
+        assert min(seconds() for _ in range(3)) < 0.15
 
 
 class TestSequenceAttributes:

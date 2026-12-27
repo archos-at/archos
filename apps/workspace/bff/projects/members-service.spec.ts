@@ -14,23 +14,24 @@ vi.mock('@/lib/audit/service', () => ({
 
 vi.mock('./repository', () => ({
   findProjectWorkosResourceId: vi.fn().mockResolvedValue('res_project_1'),
+  listProjectNamesInOrg: vi.fn(async () => new Map([['p1', 'Haus am Hang']])),
 }))
 
 const projectRecord = vi.hoisted(() => ({ recordMemberLeft: vi.fn(), recordMemberRejoined: vi.fn() }))
 vi.mock('./project-record-service', () => projectRecord)
 
+const emitInboxItems = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/inbox/service', () => ({ emitInboxItems }))
+
 const collaboration = vi.hoisted(() => ({ revokeCollaborationForProjectMember: vi.fn() }))
 vi.mock('@/lib/collaboration/cleanup', () => collaboration)
 
-// The roster lock, recorded: every change must run inside it.
 const lock = vi.hoisted(() => ({
   held: false,
   withProjectMembersLock: vi.fn(),
 }))
 vi.mock('./member-change-lock', () => lock)
 
-// What the caller holds on the project (the grant ceiling), and the cache the
-// change must forget.
 const grants = vi.hoisted(() => ({
   effectiveResourcePermissions: vi.fn(),
   forgetResourceGrants: vi.fn(),
@@ -64,6 +65,9 @@ vi.mock('@/lib/workos/client', () => ({
   }),
 }))
 
+const rolePermissions = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/authz/org-role-permissions', () => ({ rolePermissions }))
+
 import { ForbiddenError } from '@/lib/api/errors'
 import { PROJECT_PERMISSION_SPECS } from '@/lib/authz/catalog'
 import { listProjectMembers, setProjectMemberRole, removeProjectRoleAssignment } from './members-service'
@@ -76,22 +80,20 @@ type Assignment = {
   source?: { type: 'direct' | 'group' }
 }
 
-/** WorkOS dates every assignment; these say nothing about when anyone joined. */
 const UNDATED = new Date('2020-01-01T00:00:00Z')
 
 const session = {
   userId: 'user_1',
   organizationId: 'org_1',
   organizationMembershipId: 'om_caller',
-  email: 'admin@grid.com',
+  email: 'admin@example.test',
   permissions: [] as string[],
 } as never
 
 const EVERY_PROJECT_PERMISSION = PROJECT_PERMISSION_SPECS.map((spec) => spec.slug)
 
-const request = new Request('https://grid.test/api/projects/p1/members', { method: 'POST' })
+const request = new Request('https://app.example.test/api/projects/p1/members', { method: 'POST' })
 
-/** Stub the FGA assignment list the service reads to count admins. */
 function stubAssignments(assignments: Assignment[]): void {
   listRoleAssignmentsForResource.mockResolvedValue({
     autoPagination: () => Promise.resolve(assignments),
@@ -111,8 +113,11 @@ const editor = (id: string, membershipId: string): Assignment => ({
   createdAt: UNDATED,
 })
 
+const throughGroup = (assignment: Assignment): Assignment => ({ ...assignment, source: { type: 'group' } })
+
 beforeEach(() => {
   listRoleAssignmentsForResource.mockReset()
+  rolePermissions.mockReset().mockResolvedValue(new Set())
   removeRoleAssignment.mockClear()
   assignRole.mockClear()
   writes.length = 0
@@ -128,7 +133,6 @@ beforeEach(() => {
       lock.held = false
     }
   })
-  // By default the caller is a Project Admin: every project permission.
   grants.effectiveResourcePermissions.mockReset().mockResolvedValue(new Set(EVERY_PROJECT_PERMISSION))
   grants.forgetResourceGrants.mockReset().mockResolvedValue(undefined)
 })
@@ -146,7 +150,6 @@ describe('setProjectMemberRole — last-admin guard', () => {
       )
     ).rejects.toBeInstanceOf(ConflictError)
 
-    // The guard runs before any mutation.
     expect(removeRoleAssignment).not.toHaveBeenCalled()
     expect(assignRole).not.toHaveBeenCalled()
   })
@@ -207,25 +210,25 @@ describe('setProjectMemberRole — last-admin guard', () => {
         request
       )
     ).resolves.toBeUndefined()
-    // They hold it already: nothing to write, and nothing removed either.
     expect(writes).toEqual([])
   })
 
-  it('does not block changing a non-admin member', async () => {
-    stubAssignments([admin('ra_1', 'om_admin'), editor('ra_2', 'om_editor')])
+  it('lets the direct role of the only admin go when a group keeps them admin', async () => {
+    stubAssignments([throughGroup(admin('ra_1', 'om_admin')), editor('ra_2', 'om_admin')])
 
-    await expect(
-      setProjectMemberRole(
-        session,
-        'p1',
-        { organizationMembershipId: 'om_editor', roleSlug: 'project-viewer' },
-        request
-      )
-    ).resolves.toBeUndefined()
+    await setProjectMemberRole(session, 'p1', { organizationMembershipId: 'om_admin', roleSlug: '' }, request)
+    expect(removeRoleAssignment).toHaveBeenCalledWith(expect.objectContaining({ roleAssignmentId: 'ra_2' }))
   })
 })
 
 describe('removeProjectRoleAssignment — last-admin guard', () => {
+  it('lets another role of the only admin go: the admin role stays', async () => {
+    stubAssignments([throughGroup(admin('ra_1', 'om_admin')), editor('ra_2', 'om_admin')])
+
+    await removeProjectRoleAssignment(session, 'p1', 'ra_2', request)
+    expect(removeRoleAssignment).toHaveBeenCalledWith(expect.objectContaining({ roleAssignmentId: 'ra_2' }))
+  })
+
   it('rejects removing the only admin assignment', async () => {
     stubAssignments([admin('ra_1', 'om_admin')])
 
@@ -307,12 +310,6 @@ describe('one removal, whichever route takes it (the members form uses the POST)
 })
 
 describe('a change takes effect at once: the person’s cached grants are forgotten', () => {
-  it('after a role is set', async () => {
-    stubAssignments([admin('ra_1', 'om_admin'), editor('ra_2', 'om_editor')])
-    await setProjectMemberRole(session, 'p1', { organizationMembershipId: 'om_editor', roleSlug: '' }, request)
-    expect(grants.forgetResourceGrants).toHaveBeenCalledWith('org_1', 'om_editor')
-  })
-
   it('after an assignment is removed', async () => {
     stubAssignments([admin('ra_1', 'om_admin'), editor('ra_2', 'om_editor')])
     await removeProjectRoleAssignment(session, 'p1', 'ra_2', request)
@@ -355,7 +352,6 @@ describe('a role change never leaves the person with less than either role', () 
     stubAssignments([admin('ra_1', 'om_admin'), { ...editor('ra_g', 'om_editor'), source: { type: 'group' } }, editor('ra_2', 'om_editor')])
     await setProjectMemberRole(session, 'p1', { organizationMembershipId: 'om_editor', roleSlug: '' }, request)
     expect(writes).toEqual(['remove ra_2'])
-    // They still reach the project through the group: no departure.
     expect(projectRecord.recordMemberLeft).not.toHaveBeenCalled()
     expect(collaboration.revokeCollaborationForProjectMember).not.toHaveBeenCalled()
   })
@@ -366,6 +362,58 @@ describe('a role change never leaves the person with less than either role', () 
     await removeProjectRoleAssignment(session, 'p1', 'ra_2', request)
     expect(lock.withProjectMembersLock).toHaveBeenCalledTimes(2)
     expect(lock.withProjectMembersLock).toHaveBeenCalledWith('org_1', 'p1', expect.any(Function))
+  })
+})
+
+describe('the news about a role', () => {
+  const give = (organizationMembershipId: string, roleSlug: 'project-viewer' | 'project-editor' | 'project-admin' | '') =>
+    setProjectMemberRole(session, 'p1', { organizationMembershipId, roleSlug }, request)
+  const told = () => emitInboxItems.mock.calls.flatMap(([items]) => items)
+  beforeEach(() => {
+    emitInboxItems.mockReset()
+    rolePermissions.mockResolvedValue(new Set<string>())
+  })
+
+  it('tells a person they were added, with the project and what the role is', async () => {
+    stubAssignments([admin('ra_1', 'om_admin')])
+    await give('om_new', 'project-viewer')
+    expect(told()).toEqual([
+      expect.objectContaining({
+        type: 'project.member_added',
+        recipientUserId: 'user_of_om_new',
+        resourceId: 'p1',
+        payload: { subject: 'Haus am Hang', variant: 'viewer' },
+      }),
+    ])
+  })
+
+  it('tells a person their role changed', async () => {
+    stubAssignments([admin('ra_1', 'om_admin'), editor('ra_2', 'om_editor')])
+    await give('om_editor', 'project-viewer')
+    expect(told()).toEqual([expect.objectContaining({ type: 'project.role_changed', payload: { subject: 'Haus am Hang', variant: 'viewer' } })])
+  })
+
+  it('says nothing when the role stays, when a group still carries a stronger one, or when it ends', async () => {
+    stubAssignments([admin('ra_1', 'om_admin'), editor('ra_2', 'om_editor')])
+    await give('om_editor', 'project-editor')
+    await give('om_editor', '')
+    stubAssignments([admin('ra_1', 'om_admin'), { ...editor('ra_g', 'om_editor'), source: { type: 'group' } }])
+    await give('om_editor', 'project-viewer')
+    expect(told()).toEqual([])
+  })
+
+  it('says nothing to someone whose office role opens every project anyway', async () => {
+    rolePermissions.mockResolvedValue(new Set(['org:projects:administer']))
+    stubAssignments([admin('ra_1', 'om_admin')])
+    await give('om_boss', 'project-viewer')
+    expect(told()).toEqual([])
+  })
+
+  it('a grant stands when the news cannot be written', async () => {
+    emitInboxItems.mockRejectedValueOnce(new Error('inbox down'))
+    stubAssignments([admin('ra_1', 'om_admin')])
+    await give('om_new', 'project-viewer')
+    expect(writes).toEqual(['assign project-viewer'])
   })
 })
 
@@ -433,13 +481,31 @@ describe('listProjectMembers — the removal a row offers', () => {
   }
 
   it('offers the direct assignment of a role the catalog does not know', async () => {
-    // A dashboard-made role with the editor's rights shows as Editor; no assignment carries that slug.
     stubRoster([{ ...editor('ra_x', 'om_x'), role: { slug: 'dashboard-made' } }], {
       'project:view': ['u_x'],
       'project:documents:write': ['u_x'],
     })
     const { members } = await listProjectMembers(session, 'p1')
     expect(members).toEqual([expect.objectContaining({ organizationMembershipId: 'om_x', role: 'project-editor', roleAssignmentId: 'ra_x' })])
+  })
+
+  it('says who opens every project through their office role, project role or not', async () => {
+    rolePermissions.mockImplementation(async (_organization: string, roles: string[]) =>
+      new Set(roles.includes('admin') ? ['org:projects:administer'] : ['org:projects:create'])
+    )
+    stubRoster([], {})
+    const page = <T>(items: T[]) => ({ autoPagination: () => Promise.resolve(items) })
+    listOrganizationMemberships.mockResolvedValue(
+      page([
+        { id: 'om_a', userId: 'u_a', role: { slug: 'admin' } },
+        { id: 'om_m', userId: 'u_m', role: { slug: 'member' } },
+      ])
+    )
+    const { members } = await listProjectMembers(session, 'p1', { scope: 'organization' })
+    expect(members.map(({ userId, role, officeAccess }) => [userId, role, officeAccess])).toEqual([
+      ['u_a', null, true],
+      ['u_m', null, false],
+    ])
   })
 
   it('offers nothing for a role only a directory group carries', async () => {

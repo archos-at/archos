@@ -1,65 +1,24 @@
-"""Resolving what the reader said to what the turn can see.
-
-The four write-side tools take NAMES — a file name, a folder path, a person —
-because that is what the conversation contains. None of them may guess: a
-proposal card that names a file the reader does not have is a decision they
-cannot make, and one that names the WRONG file is worse than no card at all.
-
-So everything here resolves against what the turn ALREADY knows and refuses
-otherwise, with a message written for the model to act on rather than an
-exception:
-
-* documents come from the turn's inventory rows
-  (:func:`agent.knowledge.inventory.get_turn_documents`) — the same rows
-  the prompt's inventory block is rendered from, so the model can only name
-  what it was shown;
-* folders come from the ``folder_path`` those rows carry (ADR-0049 puts the
-  materialised path on the row, so no join is needed) plus every ancestor of
-  one, which is the whole folder tree the turn can see;
-* a PERSON is the exception and is deliberately not resolved here at all. The
-  turn carries no member roster — the project brief has no members block and
-  no header carries one — so this tier has nothing to check a name against.
-  The card carries the name as the user wrote it and the reader's own session
-  resolves it against the project's assignment candidates, where the roster
-  actually lives. Inventing a match here would be the guess this module exists
-  to prevent.
-
-Names are NFC-normalised on both sides before they are compared. macOS writes
-filenames decomposed, the model retypes them composed, and the two render
-identically — the same seam ``draft_store`` normalises for the same reason
-(``docs/contributing/gotchas.md``).
-"""
-
 from __future__ import annotations
 
-import unicodedata
 from dataclasses import dataclass
 from typing import Any
 from typing import Literal
 
+from agent.cards.registry import get_card_registry
+from agent.common.document_names import documents_named
+from agent.common.document_names import name_key
+from agent.common.document_names import nfc
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import parse_shelf
-from agent.knowledge.inventory import get_turn_documents
+from agent.knowledge.turn_inventory import get_turn_documents
 
-#: The two shelves a workspace operation can touch. `base` is the platform
-#: corpus (nobody's to organise) and `session` is this chat's own attachments,
-#: which are not project documents and have no folder to move into.
 DocumentSource = Literal["project", "office"]
 
 _SHELF_SOURCES: dict[Shelf, DocumentSource] = {Shelf.PROJECT: "project", Shelf.OFFICE_SHELF: "office"}
 
-#: How many candidate names an ambiguity message lists before it stops. The
-#: message exists so the model can ask a precise question; twenty names is not
-#: a question.
 _MAX_NAMED_CANDIDATES = 8
 
-
-def _nfc(value: str) -> str:
-    return unicodedata.normalize("NFC", value or "").strip()
-
-
-def _key(value: str) -> str:
-    return _nfc(value).casefold()
+PROPOSED_FOLDERS = "proposed_folders"
 
 
 def _attr(row: Any, name: str) -> Any:
@@ -68,64 +27,66 @@ def _attr(row: Any, name: str) -> Any:
 
 @dataclass(frozen=True)
 class Refusal:
-    """Why a name could not be resolved, in the words the model gets back.
-
-    A distinct type rather than a bare string, because a resolver can succeed
-    WITH a string — a folder path is one — and ``str | str`` is not a signature
-    anyone can read. The tools return ``refusal.message`` unchanged: it is
-    written for the model to act on (ask for the exact name, offer what
-    exists), so rewording it at the call site would only make it vaguer.
-    """
-
     message: str
 
 
 @dataclass(frozen=True)
 class ResolvedDocument:
-    """One document the turn can see, as the card needs to carry it."""
-
     file_name: str
     source: DocumentSource
-    #: The folder it sits in today, ``""`` for the project root.
     folder_path: str
+    document_id: str | None = None
+    display_title: str = ""
+
+    @property
+    def path(self) -> str:
+        return f"{self.folder_path}/{self.file_name}" if self.folder_path else self.file_name
+
+    @property
+    def paths(self) -> frozenset[str]:
+        return frozenset({name_key(self.path)})
+
+    def holds(self, name: str) -> bool:
+        return name_key(name) in {name_key(self.file_name), name_key(self.display_title)}
+
+    def shown(self) -> str:
+        where = f"in „{self.folder_path}“" if self.folder_path else "at the top level"
+        return f"`{self.file_name}` {where}" + (f" (document id {self.document_id})" if self.document_id else "")
 
 
 def _rows() -> list[ResolvedDocument]:
-    """The turn's inventory, narrowed to documents a workspace verb may touch."""
     out: list[ResolvedDocument] = []
     for row in get_turn_documents():
         source = _SHELF_SOURCES.get(parse_shelf(_attr(row, "shelf")))
-        file_name = _nfc(str(_attr(row, "file_name") or ""))
+        file_name = nfc(str(_attr(row, "file_name") or ""))
         if source is None or not file_name:
             continue
         out.append(
             ResolvedDocument(
                 file_name=file_name,
                 source=source,
-                folder_path=_nfc(str(_attr(row, "folder_path") or "")),
+                folder_path=nfc(str(_attr(row, "folder_path") or "")).strip("/"),
+                document_id=str(_attr(row, "document_id") or "").strip() or None,
+                display_title=nfc(str(_attr(row, "display_title") or "")),
             )
         )
     return out
 
 
 def _named(candidates: list[ResolvedDocument]) -> str:
-    shown = [f"`{doc.file_name}`" for doc in candidates[:_MAX_NAMED_CANDIDATES]]
+    names = [name_key(doc.file_name) for doc in candidates]
+    shown = [
+        doc.shown() if names.count(name_key(doc.file_name)) > 1 else f"`{doc.file_name}`"
+        for doc in candidates[:_MAX_NAMED_CANDIDATES]
+    ]
     rest = len(candidates) - len(shown)
     return ", ".join(shown) + (f" (und {rest} weitere)" if rest > 0 else "")
 
 
 def resolve_document(name: str) -> ResolvedDocument | Refusal:
-    """One document for ``name``, or the message to hand back to the model.
-
-    Three passes, each narrower than a search: the exact file name, the name
-    without its extension, then a substring. A pass that matches more than one
-    document does NOT fall through to the next one — two files that both
-    contain „Brandschutz" are an ambiguity to ask about, not a ranking to pick
-    a winner from.
-    """
-    wanted = _key(name)
+    wanted = name_key(name)
     if not wanted:
-        return Refusal("Error: No file name was given. Name the file exactly as it appears in the overview.")
+        return Refusal("Error: No file name was given. Name the file exactly as it appears in the inventory.")
 
     rows = _rows()
     if not rows:
@@ -134,36 +95,31 @@ def resolve_document(name: str) -> ResolvedDocument | Refusal:
             "to organise. Say so instead of making a proposal."
         )
 
-    for candidates in (
-        [doc for doc in rows if _key(doc.file_name) == wanted],
-        [doc for doc in rows if _key(doc.file_name.rsplit(".", 1)[0]) == wanted],
-        [doc for doc in rows if wanted in _key(doc.file_name)],
-    ):
-        if len(candidates) == 1:
-            return candidates[0]
-        if len(candidates) > 1:
-            return Refusal(
-                f"Ambiguous: „{_nfc(name)}“ matches {_named(candidates)}. Ask the user which file "
-                "is meant, and call the tool again with the exact file name."
-            )
+    candidates = documents_named(name, rows)
+    if len(candidates) == 1:
+        return candidates[0]
+    if len(candidates) > 1:
+        return Refusal(
+            f"Ambiguous: „{nfc(name)}“ matches {_named(candidates)}. Ask the user which file is meant, and "
+            "call the tool again with the exact file name, or with its folder path (Ordner/Name, /Name at the "
+            "top level) or document id when two share a name."
+        )
 
     return Refusal(
-        f"Not found: „{_nfc(name)}“ is not in this conversation's file overview. Give the "
-        "exact file name from the overview or ask the user for it — do not guess."
+        f"Not found: „{nfc(name)}“ is not in this conversation's inventory. Give the "
+        "exact file name from the inventory or ask the user for it — do not guess."
     )
 
 
-def known_folders() -> list[str]:
-    """Every folder path the turn can see, ancestors included, sorted.
+def documents_in(folder_path: str, source: DocumentSource) -> list[ResolvedDocument]:
+    wanted = name_key(folder_path).strip("/")
+    return [doc for doc in _rows() if doc.source == source and name_key(doc.folder_path) == wanted]
 
-    Built from the ``folder_path`` on the inventory rows, so it is the tree as
-    far as filed documents reveal it. A folder nobody has filed anything into
-    is invisible here — which is why the ``create_folder`` operation exists, and why a move
-    into an unknown folder is refused rather than silently creating one.
-    """
+
+def known_folders(source: DocumentSource) -> list[str]:
     paths: set[str] = set()
     for doc in _rows():
-        if not doc.folder_path:
+        if doc.source != source or not doc.folder_path:
             continue
         segments = [segment for segment in doc.folder_path.split("/") if segment.strip()]
         for depth in range(1, len(segments) + 1):
@@ -171,42 +127,57 @@ def known_folders() -> list[str]:
     return sorted(paths, key=str.casefold)
 
 
-#: What the reader calls the project root, in both languages the tools meet it
-#: in. An empty string is the root on the wire.
+def proposed_folders() -> list[str]:
+    registry = get_card_registry()
+    return [str(path) for path in registry.held(PROPOSED_FOLDERS)] if registry is not None else []
+
+
+def note_proposed_folder(path: str) -> None:
+    registry = get_card_registry()
+    if registry is not None:
+        registry.hold(PROPOSED_FOLDERS, path)
+
+
+def is_proposed(folder: str) -> bool:
+    key = name_key(folder)
+    return key not in {name_key(path) for path in known_folders("project")} and key in {
+        name_key(path) for path in proposed_folders()
+    }
+
+
 _ROOT_WORDS = frozenset({"", "/", ".", "root", "stamm", "projektstamm", "hauptordner", "oberste ebene"})
 
 
-def resolve_folder(path: str) -> str | Refusal:
-    """An existing folder path for ``path``, ``""`` for the root, or a message.
-
-    Matching is by full path first and then by a unique LAST SEGMENT, because
-    „leg das in die Pläne" names the folder and not its lineage. Case- and
-    NFC-insensitive, like every other name here; the stored spelling is what
-    comes back, so the card shows the folder as the project spells it.
-    """
-    wanted = _key(path)
+def resolve_folder(path: str, source: DocumentSource, *, proposed: bool = True) -> str | Refusal:
+    wanted = name_key(path)
     if wanted in _ROOT_WORDS:
         return ""
 
-    folders = known_folders()
+    folders = known_folders(source)
+    known = {name_key(folder) for folder in folders}
+    pending = [folder for folder in proposed_folders() if name_key(folder) not in known] if proposed else []
+    folders = sorted({*folders, *pending}, key=str.casefold)
+    if not folders and source == "office":
+        return Refusal(f"Not found: The office library has no folders that hold a file, so no „{nfc(path)}“ either.")
     if not folders:
         return Refusal(
-            f"Not found: This project has no folders yet, so no „{_nfc(path)}“ either. Propose a folder with "
+            f"Not found: This project has no folders yet, so no „{nfc(path)}“ either. Propose a folder with "
             '`propose_file_change(operation="create_folder")` before you put anything in it.'
         )
 
     for candidates in (
-        [folder for folder in folders if _key(folder) == wanted],
-        [folder for folder in folders if _key(folder.rsplit("/", 1)[-1]) == wanted],
+        [folder for folder in folders if name_key(folder) == wanted],
+        [folder for folder in folders if name_key(folder.rsplit("/", 1)[-1]) == wanted],
     ):
         if len(candidates) == 1:
             return candidates[0]
         if len(candidates) > 1:
             listed = ", ".join(f"`{folder}`" for folder in candidates[:_MAX_NAMED_CANDIDATES])
-            return Refusal(f"Ambiguous: „{_nfc(path)}“ matches {listed}. Ask which folder is meant.")
+            return Refusal(f"Ambiguous: „{nfc(path)}“ matches {listed}. Ask which folder is meant.")
 
     listed = ", ".join(f"`{folder}`" for folder in folders[:_MAX_NAMED_CANDIDATES])
     return Refusal(
-        f"Not found: There is no folder „{_nfc(path)}“. Existing folders: {listed}. Name one of them "
-        'or first propose the new folder with `propose_file_change(operation="create_folder")`.'
+        f"Not found: There is no folder „{nfc(path)}“ among the folders that hold a file in the inventory or "
+        f"were proposed in this turn: {listed}. Name one of them or first propose the new folder with "
+        '`propose_file_change(operation="create_folder")`.'
     )

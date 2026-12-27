@@ -4,8 +4,7 @@
  * The asks against a REAL Postgres (migration 0179, ADR-0124), through the
  * restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/agent-asks/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/agent-asks/repository.integration.spec.ts
  *
  * The unit specs mock this module; these prove the SQL the service rests on:
  * another organization neither reads nor ends an ask (each function states its
@@ -19,7 +18,6 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_ask_${Date.now()}`
@@ -32,16 +30,18 @@ const OTHER_THREAD = `s_${randomUUID().replace(/-/g, '_')}`
 describe.skipIf(!url)('asks against Postgres', () => {
   let repo: typeof import('./repository')
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
+  let withSystemReader: typeof import('@/lib/db/tenant-context').withSystemReader
   let withPlatformAccess: typeof import('@/lib/db/tenant-context').withPlatformAccess
   let db: ReturnType<typeof import('@/lib/db').getDb>
 
   const as = <T>(organizationId: string, run: () => Promise<T>): Promise<T> =>
-    withTenant({ organizationId, userId: null }, run)
+    withTenant({ organizationId, userId: organizationId === ORG ? ANNA : BERT }, run)
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
+    withSystemReader = context.withSystemReader
     withPlatformAccess = context.withPlatformAccess
     db = (await import('@/lib/db')).getDb()
     repo = await import('./repository')
@@ -135,6 +135,38 @@ describe.skipIf(!url)('asks against Postgres', () => {
     const { deleteConversationInOrg } = await import('@/lib/conversations/repository')
     await as(ORG, () => deleteConversationInOrg(thread, ORG))
     expect(await as(ORG, () => repo.findAsk(ORG, ask.id))).toBeNull()
+  })
+
+  it('lists the open asks of every organization asked before a time, for the expiry sweep, and only under the audited bypass', async () => {
+    const mine = await newAsk()
+    const theirs = await newAsk(OTHER_ORG, OTHER_THREAD, BERT)
+    const ended = await newAsk()
+    await as(ORG, () => repo.endAsk(ORG, ended.id, { state: 'completed' }))
+    const later = new Date(Date.now() + 60_000)
+
+    const open = await withPlatformAccess('ask expiry spec', () => repo.findAsksOpenBefore(later, 1_000))
+    const ids = open.map((ask) => ask.id)
+    expect(ids).toEqual(expect.arrayContaining([mine.id, theirs.id]))
+    expect(ids).not.toContain(ended.id)
+    expect(open.find((ask) => ask.id === theirs.id)?.organizationId).toBe(OTHER_ORG)
+    expect(await withPlatformAccess('ask expiry spec', () => repo.findAsksOpenBefore(new Date(0), 1_000))).toEqual([])
+    expect(await withPlatformAccess('ask expiry spec', () => repo.findAsksOpenBefore(later, 1))).toHaveLength(1)
+    expect((await withPlatformAccess('ask expiry spec', () => repo.findAsksOpenBefore(later, 0))).length).toBeLessThanOrEqual(1)
+    expect(
+      (await withPlatformAccess('ask expiry spec', () => repo.findAsksOpenBefore(later, Number.POSITIVE_INFINITY))).length,
+    ).toBeLessThanOrEqual(repo.MAX_OPEN_ASKS_PAGE)
+    const scoped = (await as(ORG, () => repo.findAsksOpenBefore(later, 1_000))).map((ask) => ask.organizationId)
+    expect(new Set(scoped)).toEqual(new Set([ORG]))
+  })
+
+  it('keeps an ask on a thread without a project to its asker and the agent host, not a colleague (0269)', async () => {
+    const ask = await newAsk()
+    const colleague = <T>(run: () => Promise<T>) => withTenant({ organizationId: ORG, userId: BERT }, run)
+    expect(await colleague(() => repo.findAsk(ORG, ask.id))).toBeNull()
+    expect(await colleague(() => repo.endAsk(ORG, ask.id, { state: 'canceled' }))).toBeNull()
+    expect(await withTenant({ organizationId: ORG, userId: null }, () => repo.findAsk(ORG, ask.id))).toBeNull()
+    const ended = await withSystemReader(ORG, 'agent-host', () => repo.endAsk(ORG, ask.id, { state: 'completed' }))
+    expect(ended).toMatchObject({ state: 'completed' })
   })
 
   it('lists no documents for an ask that filed none', async () => {

@@ -1,0 +1,5 @@
+# area: bim
+# date: 2026-12-16
+features:
+  - |
+    The Massenermittlung of an IFC model can now be downloaded as a CSV that opens straight in Excel, like the Raumbuch.

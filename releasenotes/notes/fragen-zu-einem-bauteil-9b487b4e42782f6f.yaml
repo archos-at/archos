@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2026-12-15
+features:
+  - >
+    Click a component in an IFC model and choose „Fragen“: your next question is about exactly that wall, door or window, and ARCHOS reads it from the model by its GlobalId before it answers.

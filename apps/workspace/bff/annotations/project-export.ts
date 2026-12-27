@@ -1,34 +1,16 @@
-/**
- * A project's Offene Punkte as one Protokoll: the file a Jour fixe is run from
- * when it covers the whole project, not one sheet
- * (`GET /api/projects/{id}/annotations/export`).
- *
- * It composes the document Protokoll (`./export.ts`) rather than being a
- * second one: the marks are read through the project list
- * (`listProjectAnnotations`, so exactly what the reader's Offene Punkte shows,
- * with the same filters), sorted into the office's marks and Piloti's
- * proposals per document by `selectMarks`, and each entry is the document
- * Protokoll's own (`entryBlocks`), under a heading per document. The files
- * come from the same renderers (`renderProtocol`).
- *
- * Bounded: past {@link PROJECT_PROTOCOL_MAX_MARKS} marks the export is
- * refused (422 `too-many-marks`) rather than cut, because a Protokoll that
- * silently ends is worse than none. A filter narrows it.
- *
- * Nothing here calls a model, so nothing is traced to Langfuse; each export is
- * the audit event `project.annotations.exported`, counts and filters only.
- */
-
 import 'server-only'
 import { UnprocessableError } from '@/lib/api/errors'
-import type { DocBlock } from '@/lib/answer-export/blocks'
 import { paragraph } from '@/lib/answer-export/blocks'
 import { recordAuditEvent } from '@/lib/audit/service'
+import { ME } from '@/lib/auth/me'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { getLocale, getTranslations } from '@/i18n/server'
 import type { Translator } from '@/i18n/translate'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { formatCalendarDay } from '@/lib/format'
+import type { ProjectIssueView } from '@/lib/project-issues/wire'
+import type { PdfBlock } from '@/lib/pdf/blocks-to-pdf'
 import type { CoverFact } from '@/lib/pdf/branding'
 import { protocolFileNameOf } from './export-request'
 import {
@@ -41,35 +23,27 @@ import {
   type Protocol,
   type ProtocolSelection,
 } from './export'
-import { listProjectAnnotations } from './project-marks'
+import { listIssues } from './project-marks'
 import {
-  ASSIGNEE_ME,
   MAX_PROJECT_MARKS_PAGE,
   PROJECT_PROTOCOL_MAX_MARKS,
+  type ProjectMarksResponse,
   type ProjectMarkView,
   type ProjectProtocolQuery,
 } from './project-types'
 
-/** One document's part of the Protokoll. */
 export interface ProjectProtocolGroup {
   documentName: string
   selection: ProtocolSelection
 }
 
-/** What the cover states. */
 export interface ProjectProtocolHeader {
   projectName: string
-  /** The filters as one line („Offene Anmerkungen · Zuständig: Anna Berger · Frist überfällig"). */
   selection: string
   exportedAt: Date
   exportedBy: string
 }
 
-/**
- * The marks of a project page by document, in the order the documents first
- * appear, each document's into the office's marks and Piloti's proposals.
- * Pure.
- */
 export function groupByDocument(marks: readonly ProjectMarkView[]): ProjectProtocolGroup[] {
   const groups = new Map<string, { documentName: string; marks: ProjectMarkView[] }>()
   for (const mark of marks) {
@@ -79,20 +53,31 @@ export function groupByDocument(marks: readonly ProjectMarkView[]): ProjectProto
   }
   return [...groups.values()].map(({ documentName, marks: documentMarks }) => ({
     documentName,
-    // Every mark here is live; the filter decided whether proposals are in it.
     selection: selectMarks(documentMarks, { scope: 'open', revision: 'current', includeProposals: true }),
   }))
 }
 
-/** The project Protokoll as a title, cover facts and body blocks. Pure: the specs read it without rendering a file. */
 export function buildProjectProtocol(
   header: ProjectProtocolHeader,
   groups: readonly ProjectProtocolGroup[],
   t: Translator,
-  locale: string
+  locale: string,
+  issues: readonly ProjectIssueView[]
 ): Protocol {
   const f = formatters(locale, header.exportedAt)
-  const documentBlocks = (group: ProjectProtocolGroup): DocBlock[] => [
+  const issueBlocks: PdfBlock[] =
+    issues.length === 0
+      ? []
+      : [
+          { kind: 'heading', level: 2, text: t('openPoints.fromChats') },
+          ...issues.flatMap((issue): PdfBlock[] => [
+            { kind: 'heading', level: 3, text: t('openPoints.export.issue', { number: issue.number }) },
+            ...(issue.assigneeName ? [paragraph(t('openPoints.export.assignee', { name: issue.assigneeName }), 'meta')] : []),
+            ...(issue.dueOn ? [paragraph(t('openPoints.export.dueOn', { date: formatCalendarDay(issue.dueOn, locale) }), 'meta')] : []),
+            paragraph(issue.body),
+          ]),
+        ]
+  const documentBlocks = (group: ProjectProtocolGroup): PdfBlock[] => [
     { kind: 'heading', level: 2, text: group.documentName },
     ...group.selection.marks.flatMap((annotation) => entryBlocks(annotation, t, f)),
     ...(group.selection.proposals.length > 0
@@ -113,13 +98,11 @@ export function buildProjectProtocol(
   return {
     title: t('openPoints.export.title', { name: header.projectName }),
     facts,
-    body: groups.length > 0 ? groups.flatMap(documentBlocks) : [paragraph(t('review.export.document.none'))],
-    // The same rule as one document's Protokoll: the agent's text anywhere in it marks the file composite.
-    aiProvenance: groups.some((group) => holdsAgentText(group.selection)) ? { composite: true } : null,
+    body: groups.length + issues.length > 0 ? [...issueBlocks, ...groups.flatMap(documentBlocks)] : [paragraph(t('review.export.document.none'))],
+    aiProvenance: issues.length > 0 || groups.some((group) => holdsAgentText(group.selection)) ? { composite: true } : null,
   }
 }
 
-/** The filters as the cover says them. Pure. */
 export function selectionLine(
   query: Pick<ProjectProtocolQuery, 'status' | 'assignee' | 'due'>,
   assigneeName: string | null,
@@ -132,24 +115,24 @@ export function selectionLine(
   ].join(' · ')
 }
 
-/** Every mark the filters select, page by page, or a 422 once there are more than one Protokoll carries. */
 async function gatherMarks(
   session: AuthorizedSession,
   projectId: string,
   query: ProjectProtocolQuery,
   now: Date
-): Promise<ProjectMarkView[]> {
+): Promise<Pick<ProjectMarksResponse, 'marks' | 'issues'>> {
   const marks: ProjectMarkView[] = []
+  const issues: ProjectMarksResponse['issues'] = []
   let cursor: string | undefined
   do {
-    const page = await listProjectAnnotations(
+    const page = await listIssues(
       session,
-      projectId,
-      { ...query, order: 'document', limit: MAX_PROJECT_MARKS_PAGE, cursor },
+      { ...query, projectId, order: 'document', limit: MAX_PROJECT_MARKS_PAGE, cursor },
       now
     )
     marks.push(...page.marks)
-    if (marks.length > PROJECT_PROTOCOL_MAX_MARKS) {
+    issues.push(...page.issues)
+    if (marks.length + issues.length > PROJECT_PROTOCOL_MAX_MARKS) {
       throw new UnprocessableError(
         `A project Protokoll carries at most ${PROJECT_PROTOCOL_MAX_MARKS} Anmerkungen; narrow it with a filter.`,
         { reason: 'too-many-marks' }
@@ -157,13 +140,9 @@ async function gatherMarks(
     }
     cursor = page.nextCursor ?? undefined
   } while (cursor)
-  return marks
+  return { marks, issues }
 }
 
-/**
- * The project's open points as a Protokoll file, for a person who may view
- * the project; the marks are exactly those their Offene Punkte lists.
- */
 export async function exportProjectProtocol(
   session: AuthorizedSession,
   projectId: string,
@@ -171,24 +150,23 @@ export async function exportProjectProtocol(
   request?: Request
 ): Promise<ExportedProtocol> {
   const now = new Date()
-  // The list asks the project gate first, so a project the reader may not view is refused before its name is read.
-  const marks = await gatherMarks(session, projectId, query, now)
+  const { marks, issues } = await gatherMarks(session, projectId, query, now)
   const [project, locale, t] = await Promise.all([
     findProjectInOrg(projectId, session.organizationId),
     getLocale(),
-    // Bound by name, so `key-coverage.spec.ts` checks every key this file asks for against `files`.
     getTranslations(filesCopy),
   ])
   const projectName = project?.name ?? ''
   const exportedBy = session.name ?? session.email
   const assigneeName =
-    query.assignee === ASSIGNEE_ME ? exportedBy : (marks.find((mark) => mark.assigneeName)?.assigneeName ?? null)
+    query.assignee === ME ? exportedBy : ([...issues, ...marks].find((point) => point.assigneeName)?.assigneeName ?? null)
   const groups = groupByDocument(marks)
   const protocol = buildProjectProtocol(
     { projectName, selection: selectionLine(query, assigneeName, t), exportedAt: now, exportedBy },
     groups,
     t,
-    locale
+    locale,
+    issues
   )
   const file = await renderProtocol(protocol, query.format)
 
@@ -201,11 +179,12 @@ export async function exportProjectProtocol(
     metadata: {
       format: query.format,
       status: query.status,
-      assignee: query.assignee === ASSIGNEE_ME ? 'me' : query.assignee ? 'person' : 'any',
+      assignee: query.assignee === ME ? 'me' : query.assignee ? 'person' : 'any',
       due: query.due ?? 'any',
       documentCount: groups.length,
       markCount: groups.reduce((sum, group) => sum + group.selection.marks.length, 0),
       proposalCount: groups.reduce((sum, group) => sum + group.selection.proposals.length, 0),
+      issueCount: issues.length,
     },
     request,
   })

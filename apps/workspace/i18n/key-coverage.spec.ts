@@ -3,137 +3,92 @@
  * @vitest-environment node
  */
 
-/**
- * The guard that keeps translation keys resolvable.
- *
- * `Translator` is `(key: string, …) => string`. The key is a plain string, so
- * the compiler cannot tell `common.actions.cancel` from `common.cancel`, and a
- * miss does not throw — `createTranslator` falls back to the key itself and
- * warns only when `NODE_ENV !== 'production'`. A typo therefore ships a literal
- * dot-path into the UI: the delete-project dialog rendered a button labelled
- * "common.cancel" for exactly this reason, and `SectionCard`'s empty-state
- * fallback pointed at `platform.empty.title`, which did not exist.
- *
- * Locale-to-locale drift is already impossible — each German namespace is
- * annotated `typeof en.<ns>`, so a missing key is a compile error. This is the
- * other half: that the keys the CODE asks for exist in the dictionary at all.
- *
- * Same shape as `authz-coverage.spec.ts`, `rls-coverage.spec.ts` and the
- * exhaustive `CARD_INTERACTIVITY` map — the reminder is a failing build rather
- * than a review comment, and it lists the offenders by name.
- */
-
-import { readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { withProductName } from '@/lib/brand'
 import { en } from './dictionaries/en'
 import { de } from './dictionaries/de'
+import { controlsOf, type HelpText } from '@/lib/features/help-text'
 import type { Namespace } from './namespace'
 import { getByPath } from './translate'
-import { SOURCE_DIRS } from '@/test-utils/source-tree'
+import { fileNames, nodesOf, parseSource, ts } from '@/test-utils/source-ast'
+import { srcEntries, srcPath } from '@/test-utils/source-tree'
 
-const I18N_DIR = join(process.cwd(), 'i18n')
+const ROOT = process.cwd()
 
-/**
- * Every `.ts`/`.tsx` under `src`, minus this directory — the dictionaries and
- * the translator itself legitimately mention keys without calling `t`.
- */
-function sourceFiles(dir?: string, found: string[] = []): string[] {
-  if (!dir) return SOURCE_DIRS.flatMap((root) => sourceFiles(join(process.cwd(), root)))
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name)
-    if (entry.isDirectory()) {
-      if (path === I18N_DIR || entry.name === 'node_modules') continue
-      sourceFiles(path, found)
-    } else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) {
-      found.push(path)
-    }
-  }
-  return found
+const TRANSLATOR_FACTORIES = new Set(['useTranslations', 'getTranslations', 'getStoreTranslator'])
+
+function sourceFiles(): string[] {
+  return srcEntries(ROOT)
+    .filter((key) => /\.tsx?$/.test(key) && !key.startsWith('i18n/'))
+    .filter((key) => fileNames(srcPath(key, ROOT), [...TRANSLATOR_FACTORIES]))
 }
 
-/**
- * Translator variables in a file, mapped to the key path they were bound to.
- *
- * Catches `useTranslations(chatCopy)`, the server-side
- * `await getTranslations(chatCopy)` and `getStoreTranslator(chatCopy)`, each
- * with an optional scope (`useTranslations(searchCopy, 'filters')` binds
- * `search.filters`). A namespace module exports `<name>Copy`, so the name is
- * read off the identifier.
- */
-function translatorBindings(source: string): Map<string, string> {
+function translatorBindings(source: ts.SourceFile): Map<string, string> {
   const bindings = new Map<string, string>()
-  const call =
-    /(?:const|let)\s+(\w+)\s*=\s*(?:await\s+)?(?:useTranslations|getTranslations|getStoreTranslator)\(\s*(\w+)Copy\s*(?:,\s*'([^']*)'\s*)?\)/g
-  for (const match of source.matchAll(call)) {
-    bindings.set(match[1], match[3] ? `${match[2]}.${match[3]}` : match[2])
+  for (const declaration of nodesOf(source, ts.isVariableDeclaration)) {
+    const initializer = declaration.initializer
+    const call = initializer && ts.isAwaitExpression(initializer) ? initializer.expression : initializer
+    if (!ts.isIdentifier(declaration.name) || !call || !ts.isCallExpression(call)) continue
+    if (!ts.isIdentifier(call.expression) || !TRANSLATOR_FACTORIES.has(call.expression.text)) continue
+    const [copy, scope] = call.arguments
+    if (!copy || !ts.isIdentifier(copy) || !/^\w+Copy$/.test(copy.text)) continue
+    const namespace = copy.text.slice(0, -'Copy'.length)
+    const scoped = scope && ts.isStringLiteral(scope) && scope.text !== '' ? `${namespace}.${scope.text}` : namespace
+    bindings.set(declaration.name.text, scoped)
   }
   return bindings
 }
 
-/**
- * Every fully-literal key reference in the file, fully qualified.
- *
- * Single quotes only, which is all prettier lets this codebase write.
- */
-function referencedKeys(source: string, bindings: Map<string, string>): string[] {
-  const keys: string[] = []
-  for (const [variable, namespace] of bindings) {
-    const call = new RegExp(`\\b${variable}\\(\\s*'([^']+)'`, 'g')
-    for (const match of source.matchAll(call)) {
-      keys.push(namespace ? `${namespace}.${match[1]}` : match[1])
-    }
-  }
-  return keys
+function translatorCalls(source: ts.SourceFile, bindings: Map<string, string>) {
+  return nodesOf(source, ts.isCallExpression).flatMap((call) => {
+    if (!ts.isIdentifier(call.expression)) return []
+    const namespace = bindings.get(call.expression.text)
+    const [first] = call.arguments
+    if (namespace === undefined || !first) return []
+    return [{ namespace, first }]
+  })
 }
 
-/**
- * The static head of every computed key, fully qualified.
- *
- * A key like `t(\`roles.${role}\`)` cannot be resolved whole — the suffix is a
- * runtime value. Its PREFIX can be: `roles` must exist and must be a group of
- * strings rather than a leaf. That catches the failure that actually happens to
- * a computed key (the group was renamed or moved), without guessing at which
- * members it should have.
- */
-function referencedKeyPrefixes(source: string, bindings: Map<string, string>): string[] {
-  const prefixes: string[] = []
-  for (const [variable, namespace] of bindings) {
-    const call = new RegExp(`\\b${variable}\\(\\s*\`([^\`]+)\``, 'g')
-    for (const match of source.matchAll(call)) {
-      const head = match[1].split('${')[0].replace(/\.$/, '')
-      if (!head) continue // fully dynamic, e.g. t(`${section}.title`) — nothing static to check
-      prefixes.push(namespace ? `${namespace}.${head}` : head)
-    }
-  }
-  return prefixes
+function referencedKeys(source: ts.SourceFile, bindings: Map<string, string>): string[] {
+  return translatorCalls(source, bindings).flatMap(({ namespace, first }) =>
+    ts.isStringLiteral(first) && first.text !== '' ? [`${namespace}.${first.text}`] : [],
+  )
 }
+
+function referencedKeyPrefixes(source: ts.SourceFile, bindings: Map<string, string>): string[] {
+  return translatorCalls(source, bindings).flatMap(({ namespace, first }) => {
+    const text = ts.isNoSubstitutionTemplateLiteral(first)
+      ? first.text
+      : ts.isTemplateExpression(first)
+        ? first.head.text
+        : undefined
+    const head = text?.replace(/\.$/, '')
+    return head ? [`${namespace}.${head}`] : []
+  })
+}
+
+const scanned = sourceFiles().map((file) => {
+  const source = parseSource(srcPath(file, ROOT))
+  const bindings = translatorBindings(source)
+  return {
+    file,
+    keys: referencedKeys(source, bindings),
+    prefixes: referencedKeyPrefixes(source, bindings),
+  }
+})
+const keyRefs = scanned.flatMap(({ file, keys }) => keys.map((key) => ({ key, file })))
+const prefixRefs = scanned.flatMap(({ file, prefixes }) => prefixes.map((prefix) => ({ prefix, file })))
 
 describe('translation keys resolve against the dictionary', () => {
-  const unresolved: string[] = []
-  const danglingPrefixes: string[] = []
-  let checked = 0
-  let prefixesChecked = 0
-
-  for (const file of sourceFiles()) {
-    const source = readFileSync(file, 'utf8')
-    const bindings = translatorBindings(source)
-    if (bindings.size === 0) continue
-
-    for (const key of referencedKeys(source, bindings)) {
-      checked++
-      if (typeof getByPath(en, key) !== 'string') unresolved.push(`${key}  (${file})`)
-    }
-
-    for (const prefix of referencedKeyPrefixes(source, bindings)) {
-      prefixesChecked++
+  const unresolved = keyRefs
+    .filter(({ key }) => typeof getByPath(en, key) !== 'string')
+    .map(({ key, file }) => `${key}  (${file})`)
+  const danglingPrefixes = prefixRefs
+    .filter(({ prefix }) => {
       const node = getByPath(en, prefix)
-      if (node === undefined || typeof node !== 'object') {
-        danglingPrefixes.push(`${prefix}  (${file})`)
-      }
-    }
-  }
+      return node === undefined || typeof node !== 'object'
+    })
+    .map(({ prefix, file }) => `${prefix}  (${file})`)
 
   it('every literal key a component asks for exists', () => {
     expect(
@@ -154,10 +109,46 @@ describe('translation keys resolve against the dictionary', () => {
   })
 
   it('is actually looking at the call sites', () => {
-    // Guards the guard: a regex that silently stops matching would make the
-    // assertions above pass over nothing at all.
-    expect(checked).toBeGreaterThan(1500)
-    expect(prefixesChecked).toBeGreaterThan(50)
+    expect(keyRefs.length).toBeGreaterThan(1500)
+    expect(prefixRefs.length).toBeGreaterThan(50)
+  })
+})
+
+const controlsIn = (help: typeof en.helpPages): Record<string, string[]> =>
+  Object.fromEntries(
+    Object.entries(help.features).flatMap(([area, pages]) =>
+      Object.entries(pages as Record<string, HelpText>).map(([name, page]) => [`${area}.${name}`, controlsOf(page)]),
+    ),
+  )
+
+describe('the controls a help page names', () => {
+  const named = Object.entries(controlsIn(en.helpPages)).flatMap(([page, controls]) => controls.map((control) => ({ page, control })))
+  const asked = new Set(keyRefs.map(({ key }) => key))
+  const uiFiles = srcEntries(ROOT).filter((key) => /\.tsx?$/.test(key) && !/\.spec\.|^app\/dev\/|^i18n\/|^bff\/|^lib\//.test(key))
+  const writtenOut = (control: string): boolean => {
+    const key = control.slice(control.indexOf('.') + 1)
+    return uiFiles.some((file) => fileNames(srcPath(file, ROOT), [`'${key}'`]))
+  }
+
+  it('have words to show in every language, without a gap to fill in', () => {
+    const wordless = named.filter(({ control }) =>
+      [en, de].some((dictionary) => {
+        const words = getByPath(dictionary, control)
+        return typeof words !== 'string' || words.includes('{')
+      }),
+    )
+    expect(wordless).toEqual([])
+  })
+
+  it('are shown by a component, so no page tells a reader to press what is not there', () => {
+    const unseen = named.filter(
+      ({ control }) => !asked.has(control) && !prefixRefs.some(({ prefix }) => control.startsWith(`${prefix}.`)) && !writtenOut(control),
+    )
+    expect(unseen).toEqual([])
+  })
+
+  it('are the same in every language', () => {
+    expect(controlsIn(de.helpPages)).toEqual(controlsIn(en.helpPages))
   })
 })
 
@@ -174,7 +165,6 @@ describe('every namespace has its module', () => {
   it('holds the same copy as the dictionary, in every locale', () => {
     for (const [, namespace] of exported) {
       const name = namespace.name as keyof typeof en
-      // The source with the product's name filled in, as `defineNamespace` hands it out.
       expect(namespace.messages.en, name).toStrictEqual(withProductName(en[name]))
       expect(namespace.messages.de, name).toStrictEqual(withProductName(de[name]))
     }

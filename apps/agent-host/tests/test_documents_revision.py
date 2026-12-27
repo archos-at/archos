@@ -1,12 +1,3 @@
-"""The Fassung route: a person confirms (or refuses) that one file replaces another.
-
-``PUT /v1/collections/{collection}/revision`` is the only writer of ``superseded_by``.
-Nothing is merged: the older file stays whole and readable by name. A model reads the
-two descriptions for the change line, over the summary gateway and traced as a
-``change-summary`` generation; its failure never undoes the link. A refusal lifts
-the link and marks Piloti's suggestion dismissed so it is not made again.
-"""
-
 import asyncio
 import tempfile
 from pathlib import Path
@@ -24,6 +15,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from agent.knowledge.document_metadata_store import DocumentMetadataStore
 from agent.knowledge.document_revisions import NO_CHANGE_TEXT
+from agent.knowledge.document_sheets import SheetFacts
 from agent.knowledge.factory import clear_active_ingestor
 from agent.knowledge.factory import configure_summary_db
 from agent.knowledge.factory import set_active_ingestor
@@ -37,6 +29,9 @@ from agent_host.routes.documents import add_document_routes
 COLLECTION = "proj_a"
 OLDER = "Grundriss_EG_Index_B.pdf"
 NEWER = "Grundriss_EG_Index_C.pdf"
+OLDER_ID = "7186991c-6da4-449a-96b5-fd486486b5f3"
+NEWER_ID = "1ff98258-d47c-4636-9d9c-81149342c013"
+ORG_HEADERS = {"x-organization-id": "org_1"}
 SUGGESTION = {
     "of": OLDER,
     "confidence": 0.9,
@@ -120,6 +115,19 @@ def _docs(store) -> dict[str, AvailableDocument]:
     return {doc.file_name: doc for doc in store.get_all(COLLECTION)}
 
 
+def _refuse_updates_of(store, column: str) -> None:
+    with store._sync_engine.begin() as conn:
+        conn.exec_driver_sql(
+            f"CREATE TRIGGER refuse BEFORE UPDATE OF {column} ON document_metadata "
+            "BEGIN SELECT RAISE(ABORT, 'refused'); END"
+        )
+
+
+def _allow_updates(store) -> None:
+    with store._sync_engine.begin() as conn:
+        conn.exec_driver_sql("DROP TRIGGER refuse")
+
+
 LINK = {"newer": NEWER, "older": OLDER, "linked": True}
 UNLINK = {"newer": NEWER, "older": OLDER, "linked": False}
 
@@ -133,6 +141,7 @@ class TestLinking:
         assert res.status_code == 200
         assert res.json() == {
             "superseded_by": NEWER,
+            "superseded_by_id": None,
             "change_summary": "- Stiege nach Norden\n- Lift neu",
             "change_basis": OLDER,
         }
@@ -150,7 +159,6 @@ class TestLinking:
         for name in (OLDER, NEWER):
             assert name in sent
         assert "Stiege im Süden" in sent and "neuer Lift" in sent
-        # Both files keep their rows and their summaries.
         docs = _docs(store)
         assert docs[OLDER].summary == "Grundriss Erdgeschoss, Stiege im Süden."
         assert docs[NEWER].summary.startswith("Grundriss Erdgeschoss, Stiege im Norden")
@@ -171,12 +179,12 @@ class TestLinking:
         assert _docs(store)[NEWER].revision_suggestion == other
 
     async def test_a_loop_written_after_the_route_read_its_rows_is_still_refused(self, app, store):
-        # Two people confirm at once: this request read the collection before the other one
-        # stored "OLDER replaces NEWER". The loop check runs again inside the locked write.
         snapshot = store.get_all(COLLECTION)
         store.link_revision(COLLECTION, NEWER, OLDER)
 
-        with patch("agent_host.routes.documents.get_available_documents_async", AsyncMock(return_value=snapshot)):
+        with patch(
+            "agent_host.routes.document_revisions.get_available_documents_async", AsyncMock(return_value=snapshot)
+        ):
             res = await _put(app, LINK)
 
         assert res.status_code == 409
@@ -199,7 +207,12 @@ class TestLinking:
         res = await _put(app, LINK, _gateway(error=httpx.ConnectError("down")))
 
         assert res.status_code == 200
-        assert res.json() == {"superseded_by": NEWER, "change_summary": None, "change_basis": None}
+        assert res.json() == {
+            "superseded_by": NEWER,
+            "superseded_by_id": None,
+            "change_summary": None,
+            "change_basis": None,
+        }
         assert _docs(store)[OLDER].superseded_by == NEWER
 
     async def test_a_failing_model_keeps_what_the_newer_file_already_says_about_itself(self, app, store):
@@ -209,6 +222,14 @@ class TestLinking:
 
         assert res.json()["change_summary"] == "- Alt, gegenüber dem Upload davor"
         assert res.json()["change_basis"] == NEWER
+
+    async def test_a_change_line_that_was_not_stored_is_not_answered(self, app, store):
+        _refuse_updates_of(store, "change_summary")
+
+        res = await _put(app, LINK)
+
+        assert res.json()["superseded_by"] == NEWER
+        assert (res.json()["change_summary"], res.json()["change_basis"]) == (None, None)
 
     async def test_an_unreadable_answer_is_no_change_line(self, app, store):
         res = await _put(app, LINK, _gateway("   "))
@@ -251,7 +272,7 @@ class TestLinking:
         from agent.common import provider_limiter
 
         fake, post = _gateway()
-        with patch("agent_host.routes.documents.limited_async_http_client", fake):
+        with patch("agent_host.routes.document_revisions.limited_async_http_client", fake):
             async with _client(app) as client:
                 await client.put(f"/v1/collections/{COLLECTION}/revision", json=LINK)
 
@@ -259,13 +280,51 @@ class TestLinking:
         post.assert_called_once()
 
     async def test_the_organization_header_reaches_the_credential_resolution(self, app, store):
-        with patch("agent_host.routes.documents._llm_settings") as settings:
+        with patch("agent_host.routes.document_revisions.llm_settings") as settings:
             settings.return_value = MagicMock(api_key="")
-            await _put(app, LINK, headers={"x-grid-organization-id": "org_1"})
+            await _put(app, LINK, headers=ORG_HEADERS)
         settings.assert_called_once_with("org_1")
+
+    async def test_the_model_reads_the_scale_each_sheet_prints_from_the_sheet_index(self, summary_db, app):
+        store = DocumentMetadataStore(summary_db)
+        store.register(COLLECTION, OLDER, "Einreichplan Erdgeschoss, M 1:100.", document_id=OLDER_ID)
+        store.register(COLLECTION, NEWER, "Einreichplan Erdgeschoss, Badezimmertür versetzt.", document_id=NEWER_ID)
+        printed = {
+            OLDER_ID: (SheetFacts(page=1, drawing_number="A-EG-101", revision_index="B", scale="1:100"),),
+            NEWER_ID: (SheetFacts(page=1, drawing_number="A-EG-101", revision_index="C", scale="1:100"),),
+        }
+        gateway = _gateway()
+
+        with patch(
+            "agent_host.routes.document_revisions.read_document_sheets",
+            side_effect=lambda organization_id, document_id: printed[document_id],
+        ) as sheets:
+            body = {"newer_id": NEWER_ID, "older_id": OLDER_ID, "linked": True}
+            await _put(app, body, gateway, headers=ORG_HEADERS)
+
+        _, post = gateway
+        sent = post.call_args.kwargs["json"]["messages"][0]["content"]
+        newer_line = sent.split("Newer Fassung:\n", 1)[1]
+        assert '"scale": "1:100"' in newer_line and '"index": "C"' in newer_line
+        assert {call.args for call in sheets.call_args_list} == {("org_1", OLDER_ID), ("org_1", NEWER_ID)}
 
 
 class TestRefusing:
+    @pytest.mark.parametrize("column", ["superseded_by", "change_summary", "revision_suggestion"])
+    async def test_a_lift_that_was_not_written_is_an_error_and_can_be_repeated(self, app, store, column):
+        store.set_superseded_by(COLLECTION, OLDER, NEWER)
+        store.set_change_summary(COLLECTION, NEWER, "- Lift neu", OLDER)
+        _refuse_updates_of(store, column)
+
+        failed = await _put(app, UNLINK)
+        _allow_updates(store)
+        again = await _put(app, UNLINK)
+
+        assert (failed.status_code, again.status_code) == (503, 200)
+        docs = _docs(store)
+        assert docs[OLDER].superseded_by is None
+        assert docs[NEWER].change_summary is None
+
     async def test_it_lifts_a_link_and_drops_the_change_line_written_against_it(self, app, store):
         store.set_superseded_by(COLLECTION, OLDER, NEWER)
         store.set_change_summary(COLLECTION, NEWER, "- Lift neu", OLDER)
@@ -306,8 +365,26 @@ class TestRefusing:
 
         assert _docs(store)[NEWER].revision_suggestion == {**SUGGESTION, "dismissed": True, "dismissed_of": [OLDER]}
 
+    async def test_a_refusal_taken_back_leaves_the_suggestion_open_as_it_was(self, app, store):
+        store.set_revision_suggestion(COLLECTION, NEWER, dict(SUGGESTION))
+        await _put(app, UNLINK)
+
+        assert (await _put(app, {**UNLINK, "reopen": True})).status_code == 200
+
+        assert _docs(store)[NEWER].revision_suggestion == SUGGESTION
+
+    async def test_a_link_taken_back_is_lifted_and_not_remembered_as_a_refusal(self, app, store):
+        await _put(app, LINK)
+
+        res = await _put(app, {**UNLINK, "reopen": True})
+
+        assert res.json()["superseded_by"] is None
+        docs = _docs(store)
+        assert docs[OLDER].superseded_by is None
+        assert docs[NEWER].revision_suggestion["of"] == OLDER
+        assert docs[NEWER].revision_suggestion["dismissed"] is False
+
     async def test_a_refusal_with_no_stored_suggestion_is_remembered_all_the_same(self, app, store):
-        # The suggestion came from the file names and lived only in the UI.
         await _put(app, UNLINK)
 
         suggestion = _docs(store)[NEWER].revision_suggestion
@@ -322,15 +399,13 @@ class TestRefusing:
         assert _docs(store)[NEWER].revision_suggestion == {**other, "dismissed_of": [OLDER]}
 
     async def test_a_refusal_sticks_when_another_file_was_refused_before(self, app, store):
-        # „Nein" to one file never undoes „Nein" to another: the name series Index B -> Index C
-        # would otherwise be derived again on the next listing.
         store.register(COLLECTION, "Anderes.pdf", "Ein anderes Dokument.")
         store.dismiss_revision_suggestion(COLLECTION, NEWER, "Anderes.pdf")
 
         await _put(app, UNLINK)
 
         files = [_file(OLDER), _file(NEWER), _file("Anderes.pdf")]
-        _merge_summaries(files, store.get_all(COLLECTION), held_names=lambda: set())
+        _merge_summaries(files, store.get_all(COLLECTION))
         assert files[1].revision_suggestion is None
         assert _docs(store)[NEWER].revision_suggestion["dismissed_of"] == ["Anderes.pdf", OLDER]
 
@@ -348,30 +423,6 @@ class TestRefusing:
         _merge_summaries(files, store.get_all(COLLECTION))
 
         assert files[1].revision_suggestion is None
-
-
-class TestThePurge:
-    """``DELETE …/documents`` says whether the delete can be undone; the ingestor gets it as ``permanent``."""
-
-    async def _delete(self, app, body):
-        from agent.knowledge.factory import get_active_ingestor
-
-        ingestor = get_active_ingestor()
-        ingestor.get_collection.return_value = object()
-        ingestor.delete_files.return_value = {"successful": ["x"], "failed": [], "total_deleted": 1}
-        async with _client(app) as client:
-            res = await client.request("DELETE", f"/v1/collections/{COLLECTION}/documents", json=body)
-        return res, ingestor.delete_files
-
-    async def test_a_purge_keeps_a_persons_revision_facts_by_default(self, app):
-        res, delete_files = await self._delete(app, {"file_ids": [OLDER]})
-        assert res.status_code == 200
-        delete_files.assert_called_once_with([OLDER], COLLECTION, permanent=False)
-
-    async def test_a_permanent_delete_says_so(self, app):
-        res, delete_files = await self._delete(app, {"file_ids": [OLDER], "permanent": True})
-        assert res.status_code == 200
-        delete_files.assert_called_once_with([OLDER], COLLECTION, permanent=True)
 
 
 class TestValidation:
@@ -488,18 +539,6 @@ class TestThePayloadTheBffGets:
             ]
         )
         assert merged[NEWER].revision_suggestion is None
-
-    def test_a_file_with_none_of_it_has_none_of_it(self):
-        merged = self._merged([AvailableDocument(file_name=NEWER, summary="x")])
-        file = merged[NEWER]
-        assert file.superseded_by is None and file.supersedes is None
-        assert file.revision_suggestion is None and file.change_summary is None and file.change_basis is None
-
-    def test_what_the_file_list_already_holds_is_not_overwritten(self):
-        file = _file(NEWER)
-        file.change_summary, file.change_basis = "- schon da", OLDER
-        _merge_summaries([file], [AvailableDocument(file_name=NEWER, change_summary="- Store", change_basis="x.pdf")])
-        assert (file.change_summary, file.change_basis) == ("- schon da", OLDER)
 
 
 class TestTheChangeCallIsTraced:

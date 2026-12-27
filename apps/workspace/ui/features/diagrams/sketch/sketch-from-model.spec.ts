@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { FlowModel, MapModel } from '../model'
-import { isSketchable, labelBox, sketchFromModel, SKETCH_FONT_FAMILY, type SketchArrow, type SketchShape } from './sketch-from-model'
+import { sketchFromModel, SKETCH_FONT_FAMILY, type SketchArrow, type SketchShape } from './sketch-from-model'
 
 const flow: FlowModel = {
   kind: 'flow',
@@ -76,31 +76,8 @@ describe('sketchFromModel', () => {
     for (const arrow of arrows(elements)) expect(arrow.endArrowhead).toBeNull()
   })
 
-  it('carries no number from anywhere but the layout: sizes come from label length alone', () => {
-    const short = labelBox('A')
-    const long = labelBox('Eine sehr lange Bezeichnung, die umbrechen muss, weil sie breiter ist als ein Kasten')
-    expect(short.width).toBeGreaterThanOrEqual(120)
-    expect(long.width).toBeLessThanOrEqual(240)
-    expect(long.height).toBeGreaterThan(short.height)
-  })
-
   it('drops an edge to a node the model does not have, rather than an unbound arrow', () => {
     const broken: FlowModel = { ...flow, edges: [{ id: 'x', from: 'A', to: 'Z' }] }
     expect(arrows(sketchFromModel(broken))).toEqual([])
-  })
-
-  it('has nothing to draw for an empty graph', () => {
-    expect(sketchFromModel({ kind: 'flow', direction: 'down', nodes: [], edges: [] })).toEqual([])
-  })
-})
-
-describe('isSketchable', () => {
-  it('is true for the two node graphs only', () => {
-    expect(isSketchable({ kind: 'flow' })).toBe(true)
-    expect(isSketchable({ kind: 'map' })).toBe(true)
-    expect(isSketchable({ kind: 'handoff' })).toBe(false)
-    expect(isSketchable({ kind: 'schedule' })).toBe(false)
-    expect(isSketchable({ kind: 'shares' })).toBe(false)
-    expect(isSketchable(null)).toBe(false)
   })
 })

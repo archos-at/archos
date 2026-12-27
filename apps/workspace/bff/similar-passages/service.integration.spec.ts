@@ -3,12 +3,11 @@
  *
  * „Im Büro behandelt" against a REAL Postgres, through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/similar-passages/service.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/similar-passages/service.integration.spec.ts
  *
  * What it proves, each a claim about who may see what:
  *   - the backend is asked about the reader's project, the projects they may
- *     chat in, the office's closed projects and the Büroablage, and about no
+ *     chat in, the office's closed projects and the Bürobibliothek, and about no
  *     project they cannot read and no restricted folder they are not cleared
  *     for; the envelope is signed for exactly those plus the source's own;
  *   - a hit from a collection the call did not name is dropped, whatever the
@@ -30,11 +29,8 @@ import { sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PROJECT_PERMISSION_SPECS } from '@/lib/authz/catalog'
 
-vi.mock('server-only', () => ({}))
 
-/** Projects the reader holds a grant on, by id (filled once the rows exist). */
 const GRANTED = new Set<string>()
-/** Folders the reader holds folder-reader on, by id. */
 const CLEARED_FOLDERS = new Set<string>()
 
 vi.mock('@/lib/auth/membership-roles', () => ({ resolveMembershipRoles: vi.fn(async () => ['member']) }))
@@ -42,7 +38,6 @@ vi.mock('@/lib/authz/org-role-permissions', () => ({ rolesHoldPermission: vi.fn(
 vi.mock('@/lib/workos/client', () => ({
   getWorkOS: () => ({
     authorization: {
-      // A granted project holds every project permission.
       listEffectivePermissionsByExternalId: vi.fn(async ({ externalId }: { externalId: string }) => ({
         autoPagination: async () => (GRANTED.has(externalId) ? PROJECT_PERMISSION_SPECS.map(({ slug }) => ({ slug })) : []),
       })),
@@ -67,7 +62,6 @@ describe('the similar-passages suite is not silently skipped in CI', () => {
   })
 })
 
-/** What the stubbed backend was asked, and what it answers. */
 interface BackendCall {
   body: { source: Record<string, unknown>; collections: string[] }
   scope: string[]
@@ -81,8 +75,8 @@ describe.skipIf(!url)('similar passages against live Postgres', () => {
   let service: typeof import('./service')
   let restrictedCollectionName: typeof import('@/lib/authz/folder-access').restrictedCollectionName
   let officeShelf = ''
+  let ownShelf = ''
   const calls: BackendCall[] = []
-  /** Every collection the backend answers from, with the file names it claims: a liar's answer included. */
   let answer: Array<{ collection: string; file_name: string; score: number }> = []
 
   const ids = {
@@ -95,6 +89,8 @@ describe.skipIf(!url)('similar passages against live Postgres', () => {
     source: '',
     heldSource: '',
     unreadableDoc: '',
+    ownSource: '',
+    colleaguesSource: '',
   }
   const collections = {
     current: `proj_sim_cur_${STAMP}`,
@@ -132,7 +128,6 @@ describe.skipIf(!url)('similar passages against live Postgres', () => {
     )
   }
 
-  /** Closed once its documents are in: a closed project takes no new document (migration 0115). */
   const close = (projectId: string) =>
     inOrg(ORG, () =>
       db.execute(sql`
@@ -151,32 +146,30 @@ describe.skipIf(!url)('similar passages against live Postgres', () => {
     )
   }
 
-  let keys = 0
-  /** A document; screened (`clean`) and read to the end unless `held`. */
   async function document(
     projectId: string | null,
     filename: string,
     collection: string,
-    extra: { held?: 'quarantined' | 'in-flight'; createdBy?: string; folderId?: string; organizationId?: string } = {}
+    extra: { held?: 'quarantined' | 'in-flight'; createdBy?: string; folderId?: string; organizationId?: string; ownerUserId?: string } = {}
   ): Promise<string> {
     const status = extra.held === 'quarantined' ? 'quarantined' : extra.held === 'in-flight' ? 'processing' : 'completed'
     const outcome = extra.held === 'quarantined' ? 'quarantined' : extra.held === 'in-flight' ? null : 'clean'
     const organizationId = extra.organizationId ?? ORG
     return idOf(
-      await inOrg(organizationId, () =>
+      await withTenant({ organizationId, userId: extra.ownerUserId ?? USER }, () =>
         db.execute<{ id: string }>(sql`
-          insert into documents (organization_id, project_id, scope, filename, storage_key, collection_name, created_by,
-                                 status, screening_outcome, folder_id)
-          values (${organizationId}, ${projectId}::uuid, ${projectId ? 'project' : 'office_shelf'}, ${filename},
-                  ${`k/${STAMP}/${(keys += 1)}`}, ${collection}, ${extra.createdBy ?? COLLEAGUE}, ${status},
-                  ${outcome}, ${extra.folderId ?? null}::uuid) returning id`)
+          insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
+                                 status, screening_outcome, folder_id, owner_user_id)
+          values (${organizationId}, ${projectId}::uuid, ${projectId ? 'project' : extra.ownerUserId ? 'personal' : 'office_shelf'}, ${filename},
+                  gen_random_uuid(), ${collection}, ${extra.createdBy ?? extra.ownerUserId ?? COLLEAGUE}, ${status},
+                  ${outcome}, ${extra.folderId ?? null}::uuid, ${extra.ownerUserId ?? null}) returning id`)
       )
     )
   }
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
-    process.env.AUTHZ_CACHE_TTL_MS = '0'
+    vi.stubEnv('APP_DATABASE_URL', url)
+    vi.stubEnv('AUTHZ_CACHE_TTL_MS', '0')
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     withPlatformAccess = context.withPlatformAccess
@@ -204,7 +197,6 @@ describe.skipIf(!url)('similar passages against live Postgres', () => {
     })
     await document(ids.current, 'Baubeschreibung.pdf', collections.current)
     await document(ids.current, 'Gesperrt.pdf', collections.current, { held: 'quarantined' })
-    // The reader's own upload, still being read: they may open it in Files, it is not offered here.
     await document(ids.current, 'Noch-in-Prüfung.pdf', collections.current, { held: 'in-flight', createdBy: USER })
     await document(ids.current, 'Honorarnote.pdf', collections.restricted, { folderId: ids.restricted })
     await document(ids.current, 'Werkvertrag.pdf', collections.cleared, { folderId: ids.cleared })
@@ -214,6 +206,11 @@ describe.skipIf(!url)('similar passages against live Postgres', () => {
     ids.unreadableDoc = await document(ids.unreadable, 'Fremd.pdf', collections.unreadable)
     await document(null, 'Musterdetail-Treppe.pdf', officeShelf)
     await document(null, 'Archiv-gesperrt.pdf', officeShelf, { held: 'quarantined' })
+    const { personalShelfCollectionName } = await import('@/lib/personal-shelf/collection')
+    ownShelf = personalShelfCollectionName(ORG, USER)
+    ids.ownSource = await document(null, 'Eigene Notizen.pdf', ownShelf, { ownerUserId: USER })
+    await document(null, 'Eigene Skizze.pdf', ownShelf, { ownerUserId: USER })
+    ids.colleaguesSource = await document(null, 'Notizen der Kollegin.pdf', personalShelfCollectionName(ORG, COLLEAGUE), { ownerUserId: COLLEAGUE })
     const foreign = await project(OTHER_ORG, 'Anderes Büro', collections.current)
     await document(foreign, 'Baubeschreibung.pdf', collections.current, { organizationId: OTHER_ORG })
 
@@ -303,7 +300,6 @@ describe.skipIf(!url)('similar passages against live Postgres', () => {
       { collection: collections.cleared, file_name: 'Werkvertrag.pdf', score: 0.91 },
       { collection: collections.closed, file_name: 'Fluchtweg-Nachweis.pdf', score: 0.9 },
       { collection: officeShelf, file_name: 'Archiv-gesperrt.pdf', score: 0.89 },
-      // What a lying or confused backend might add: a project and a folder this reader may not read.
       { collection: collections.unreadable, file_name: 'Fremd.pdf', score: 0.99 },
       { collection: collections.restricted, file_name: 'Honorarnote.pdf', score: 0.98 },
     ]
@@ -327,6 +323,26 @@ describe.skipIf(!url)('similar passages against live Postgres', () => {
     expect(passage).toEqual({ page: 3, snippet: 'Auszug aus Baubeschreibung.pdf', score: 0.92 })
   })
 
+  it('looks on the reader’s own shelf too for a passage from one of their own files, that shelf first', async () => {
+    answer = [
+      { collection: collections.neighbour, file_name: 'Treppendetail.pdf', score: 0.95 },
+      { collection: ownShelf, file_name: 'Eigene Notizen.pdf', score: 0.94 },
+      { collection: ownShelf, file_name: 'Eigene Skizze.pdf', score: 0.8 },
+    ]
+    const response = await ask(cited(ids.ownSource))
+
+    expect([...calls[0].body.collections].sort()).toEqual([collections.current, collections.cleared, collections.neighbour, collections.closed, officeShelf, ownShelf].sort())
+    expect(response.groups.map((group) => [group.kind, group.documents.map((document) => document.filename)])).toEqual([
+      ['personal', ['Eigene Skizze.pdf']],
+      ['project', ['Treppendetail.pdf']],
+    ])
+  })
+
+  it('does not find a source on a colleague’s own shelf', async () => {
+    await expect(ask(cited(ids.colleaguesSource))).rejects.toMatchObject({ status: 404 })
+    expect(calls).toHaveLength(0)
+  })
+
   it('refuses a held source before anything is searched: its words would reach the embedder first', async () => {
     answer = []
     await expect(ask(cited(ids.heldSource))).rejects.toMatchObject({ status: 400, details: { reason: 'held' } })
@@ -348,12 +364,10 @@ describe.skipIf(!url)('similar passages against live Postgres', () => {
       })
     )
 
-    expect(calls[0].body.source).toMatchObject({ collection: 'oib_knowledge', file_name: 'OIB-Richtlinie_2.pdf' })
-    expect(calls[0].scope).toContain('oib_knowledge')
-    // The corpus is signed as the base entry carrying the office's countries, or the agent tier reads none of it.
-    expect(calls[0].base).toMatchObject({ collection: 'oib_knowledge', shelf: 'base', countries: expect.any(Array) })
-    expect(calls[0].body.collections).not.toContain('oib_knowledge')
-    // The cited corpus file is not an office document, so the project's own documents may all come back.
+    expect(calls[0].body.source).toMatchObject({ collection: 'base_corpus', file_name: 'OIB-Richtlinie_2.pdf' })
+    expect(calls[0].scope).toContain('base_corpus')
+    expect(calls[0].base).toMatchObject({ collection: 'base_corpus', shelf: 'base', countries: expect.any(Array) })
+    expect(calls[0].body.collections).not.toContain('base_corpus')
     expect(response.groups[0]).toMatchObject({ kind: 'current', documents: [{ filename: 'Brandschutzkonzept.pdf' }] })
   })
 })
