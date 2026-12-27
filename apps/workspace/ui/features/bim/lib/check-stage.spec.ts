@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BimConfirmedReadings } from '@/lib/bim/rule-confirmations'
-import { checkCut, judgedFindings, listedLines, readingLines, subjectFindings, topicName, valueRange } from './check-stage'
+import { checkCut, floorToCutOver, judgedFindings, listedLines, readingLines, subjectFindings, topicName, valueRange } from './check-stage'
 import { judgementIn } from './judgement'
 
 const element = (globalId: string, storeyName = 'EG') => ({ globalId, name: globalId, storeyName })
@@ -20,7 +20,12 @@ const subject = (overrides: Partial<BimConfirmedReadings>): BimConfirmedReadings
 })
 
 const FLOORS: Record<string, number> = { EG: 0, OG: 3 }
-const floorOf = (storey: string | null) => (storey === null ? null : (FLOORS[storey] ?? null))
+const BUILDING = [
+  { globalId: 'dach', ifcType: 'IfcSlab', predefinedType: 'ROOF' },
+  { globalId: 'gaube', ifcType: 'IfcRoof', predefinedType: null },
+  { globalId: 'decke', ifcType: 'IfcSlab', predefinedType: 'FLOOR' },
+]
+const floorOf = floorToCutOver(BUILDING, (storey) => (storey === null ? null : (FLOORS[storey] ?? null)))
 
 describe('the lines of a subject', () => {
   const doors = subject({ readings: [line('0,70 m', 'a'), line('0,90 m', 'b', 'c')], unread: 3, unknowns: [{ ...element('d'), reading: 'Keine Breite' }] })
@@ -114,5 +119,11 @@ describe('checkCut', () => {
     expect(checkCut([element('a'), element('b', 'OG')], floorOf)).toBeNull()
     expect(checkCut([element('a', 'KG')], floorOf)).toBeNull()
     expect(checkCut([], floorOf)).toBeNull()
+  })
+
+  it('never cuts away the roof it is to show', () => {
+    expect(checkCut([element('dach', 'OG'), element('gaube', 'OG')], floorOf)).toBeNull()
+    expect(checkCut([element('dach', 'OG'), element('a', 'OG')], floorOf)).toBeNull()
+    expect(checkCut([element('decke', 'OG')], floorOf)).toEqual({ atMetres: 4, flipped: false })
   })
 })

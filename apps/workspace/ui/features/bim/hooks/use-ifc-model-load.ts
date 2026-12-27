@@ -13,6 +13,7 @@ import type { IfcViewerStatus } from '../components/ifc-viewer-canvas-contract'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
 import { trueNorthOf } from '../lib/true-north'
+import { placedMeshes } from '../lib/placed-meshes'
 import { planOpeningsOf } from '../lib/plan-openings'
 
 type LoadPhase = 'downloading' | 'waiting' | 'building' | 'finalizing'
@@ -136,8 +137,9 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
             if (cancelled) break
             noteGeometryEvent(renderer, event)
             if (event.type !== 'batch') continue
-            renderer.addMeshes(event.meshes, true)
-            count += event.meshes.length
+            const placed = placedMeshes(event.meshes)
+            renderer.addMeshes(placed, true)
+            count += placed.length
             report({ phase: 'parsing', percent: null, meshCount: count })
             requestFrame()
           }
