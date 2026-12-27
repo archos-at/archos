@@ -1,6 +1,7 @@
 // @vitest-environment node
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 import { describe, expect, it } from 'vitest'
-import austria from '@/lib/base-knowledge/rulesets/seeds/at-setup-fact-definitions.json'
+import { AT_FACT_DEFINITIONS_VALUES } from '@/lib/project-intake/at-setup.fixtures'
 import { intakeProfileStep as en } from '@/i18n/dictionaries/en/intake-profile-step'
 import { intakeProfileStep as de } from '@/i18n/dictionaries/de/intake-profile-step'
 import { PROFILE_CONFIRMED, PROFILE_REVIEW } from '@/app/dev/_fixtures/project-setup-profile'
@@ -88,7 +89,9 @@ describe('profileReview', () => {
 
 describe('CLASS_INPUT_IDS', () => {
   it('names every fact the class rests on, so no label falls back to the German question', () => {
-    for (const { key } of austria.body.payload.facts) expect(CLASS_INPUT_IDS, key).toHaveProperty(key)
+    const { body } = AT_FACT_DEFINITIONS_VALUES
+    if (body.kind !== 'fact_definitions') throw new Error('a fact_definitions body')
+    for (const { key } of body.payload.facts ?? []) expect(CLASS_INPUT_IDS, key).toHaveProperty(key)
   })
 
   it('has an English and a German label for each', () => {

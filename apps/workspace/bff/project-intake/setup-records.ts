@@ -1,6 +1,5 @@
 import 'server-only'
 import { cache } from 'react'
-import { withShippedFallback } from '@/lib/base-knowledge/rulesets/shipped'
 import { readSetupRulesetsInForce } from '@/lib/base-knowledge/store/rulesets'
 import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 
@@ -12,7 +11,7 @@ export const readSetupRecords = cache(async (organizationId: string): Promise<re
       truncated: read.truncated,
       unreadable: read.unreadable,
     })
-    return withShippedFallback([])
+    return []
   }
-  return withShippedFallback(read.rulesets)
+  return read.rulesets
 })

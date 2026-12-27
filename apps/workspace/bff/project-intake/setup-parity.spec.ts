@@ -3,13 +3,12 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { AUSTRIA_RELEASED, parityCases, parityRow } from './setup-parity.fixtures'
+import { parityCases, parityRow } from './setup-parity.fixtures'
 
 type Row = ReturnType<typeof parityRow>
 
 const FIXTURE: Row[] = JSON.parse(readFileSync(join(process.cwd(), 'tests/fixtures/setup-parity.json'), 'utf8'))
-const CASES = await parityCases()
-const ROWS = CASES.map((parityCase) => parityRow(parityCase))
+const ROWS = (await parityCases()).map(parityRow)
 const READINGS = ['needs', 'derivations', 'register', 'derived'] as const
 
 function differences(index: number): string[] {
@@ -43,11 +42,5 @@ describe('the setup on records, against develop', () => {
   ] as const)('changes for a project %s only what is listed, on purpose', (placement, known) => {
     const changed = new Set(ROWS.flatMap((row, index) => (row.placement === placement ? differences(index) : [])))
     expect([...changed].sort()).toEqual(known)
-  })
-
-  it('reads every profile the same once Austria’s pack is released as from the build’s records', () => {
-    expect(AUSTRIA_RELEASED.some((record) => record.id.startsWith('shipped:'))).toBe(false)
-    const released = CASES.map((parityCase) => parityRow(parityCase, AUSTRIA_RELEASED))
-    expect(released).toEqual(ROWS)
   })
 })

@@ -41,8 +41,6 @@
   "apps/workspace/bff/base-knowledge/office/reading.ts": 15,
   "apps/workspace/bff/base-knowledge/platform/text-wire.ts": 2,
   "apps/workspace/bff/base-knowledge/platform/wire.ts": 10,
-  "apps/workspace/bff/base-knowledge/rulesets/shipped.ts": 2,
-  "apps/workspace/bff/base-knowledge/time/today.ts": 1,
   "apps/workspace/bff/base-knowledge/wire/index.ts": 2,
   "apps/workspace/bff/base-knowledge/wire/ruleset.ts": 1,
   "apps/workspace/bff/base-knowledge/wire/source.ts": 2,

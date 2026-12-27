@@ -257,8 +257,8 @@ describe.skipIf(!url)('editions in time against Postgres', () => {
         procedure: procedureSchema.parse({ filedOn: '2023-02-01', decidedOn: 'pending' }),
         now: NOW,
       })
+    expect(open({})).toEqual({ status: 'undetermined', reason: 'zone_unknown' })
     expect(open(await repository.readTerritoryZones(ORG, chain))).toMatchObject({ status: 'determined' })
-    expect(open({})).toEqual(open(await repository.readTerritoryZones(ORG, chain)))
   })
 
   it('asks for the filing day it does not have, and refuses a day before the history held', async () => {

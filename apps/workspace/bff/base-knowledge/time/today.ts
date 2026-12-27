@@ -1,9 +1,6 @@
-const ZONE_BY_COUNTRY: Readonly<Record<string, string>> = { AT: 'Europe/Vienna' }
-
 export function zoneOf(chain: readonly string[], zones: Readonly<Record<string, string>>): string | null {
   for (const territoryId of chain) if (zones[territoryId]) return zones[territoryId]
-  const country = /^([A-Z]{2})(?:$|[-:])/.exec(chain[0] ?? '')?.[1]
-  return country ? (ZONE_BY_COUNTRY[country] ?? null) : null
+  return null
 }
 
 export function dayIn(zone: string, now: Date): string {
