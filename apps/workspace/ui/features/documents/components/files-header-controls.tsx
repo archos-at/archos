@@ -155,7 +155,7 @@ export function FilesHeaderControls({
         <Button
           type="button"
           variant="secondary"
-          size="icon"
+          size="icon-sm"
           className="relative"
           aria-label={filterCount > 0 ? t('filters.moreActive', { count: filterCount }) : t('workspace.more')}
           data-testid="files-more"
@@ -167,13 +167,13 @@ export function FilesHeaderControls({
     />
   )
   return (
-    <div className={cn('flex min-w-0 flex-1 items-center [&_[data-slot=button]]:text-sm', narrow ? 'gap-2' : 'gap-3')} data-testid="files-controls">
+    <div className={cn('flex min-w-0 flex-1 items-center', narrow ? 'gap-2' : 'gap-3')} data-testid="files-controls">
       {searchField(TOOL_ROW_SEARCH_CLASS)}
       {search.within}
       <div className={cn('ml-auto flex shrink-0 items-center', narrow ? 'gap-2' : 'gap-3')}>
         <SectionLevelTools />
         {binHref && (
-          <Button asChild variant="secondary" size="icon" aria-label={t('workspace.openBin')} title={t('workspace.openBin')}>
+          <Button asChild variant="secondary" size="icon-sm" aria-label={t('workspace.openBin')} title={t('workspace.openBin')}>
             <Link href={binHref} scroll={false} data-testid="files-open-bin" data-attr="bin-open">
               <Trash2 />
             </Link>

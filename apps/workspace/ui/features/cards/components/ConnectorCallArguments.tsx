@@ -102,7 +102,7 @@ export function ConnectorCallArguments({
                     type="button"
                     variant="link"
                     size="sm"
-                    className="mt-0.5 block h-auto p-0"
+                    className="mt-0.5 block h-auto p-0 text-xs"
                     aria-expanded={open}
                     data-attr="connector-call-value-expand"
                     onClick={() => onToggle(key)}

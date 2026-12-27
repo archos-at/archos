@@ -84,7 +84,7 @@ export const SuggestionButton = forwardRef<HTMLButtonElement, ButtonProps>(funct
   { className, size = 'sm', type = 'button', ...props },
   ref
 ) {
-  return <Button ref={ref} type={type} size={size} className={cn('h-7 px-2.5', className)} {...props} />
+  return <Button ref={ref} type={type} size={size} className={cn('h-7 px-2.5 text-xs', className)} {...props} />
 })
 
 export function SuggestionReason({ className, ...props }: HTMLAttributes<HTMLParagraphElement>): JSX.Element {

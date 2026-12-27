@@ -161,7 +161,7 @@ export function CountFindings({
         <Button
           size="sm"
           variant="secondary"
-          className="h-7 pointer-coarse:h-11"
+          className="h-7 text-xs pointer-coarse:h-11"
           data-testid="measure-count-findings-undo"
           onClick={takeBack}
         >
@@ -205,7 +205,7 @@ export function CountFindings({
           <Button
             size="sm"
             variant="ghost"
-            className="h-7 gap-1.5 px-2.5 font-normal pointer-coarse:h-11"
+            className="h-7 gap-1.5 px-2.5 text-xs font-normal pointer-coarse:h-11"
             aria-label={t('review.measure.count.findings.actionLabel', { total })}
             data-testid="measure-count-findings"
           >

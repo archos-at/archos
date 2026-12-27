@@ -116,7 +116,7 @@ export function FolderDescriptionLine({
           type="button"
           size="sm"
           variant="ghost"
-          className="text-muted-foreground h-7 shrink-0 px-2"
+          className="text-muted-foreground h-7 shrink-0 px-2 text-xs"
           onClick={onEdit}
           data-testid="folder-description-edit"
         >

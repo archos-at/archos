@@ -65,7 +65,7 @@ export function FolderChoice({
             {t(count > 1 ? 'filing.attachments.chosenAll' : 'filing.attachments.chosenOne', { count, folder: place(current) })}
           </span>
         </p>
-        <Button type="button" size="sm" variant="secondary" className="px-2.5 text-xs" onClick={() => setBrowsing(true)} data-testid="filing-folder-other">
+        <Button type="button" size="sm" variant="secondary" className="px-2.5" onClick={() => setBrowsing(true)} data-testid="filing-folder-other">
           <FolderInput className="size-3.5" aria-hidden />
           {t('filing.attachments.otherFolder')}
         </Button>

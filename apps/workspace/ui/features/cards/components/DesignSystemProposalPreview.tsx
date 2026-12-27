@@ -102,7 +102,7 @@ function Instructions({ text }: { text: string }): JSX.Element {
           data-attr="appearance-proposal-details"
           variant="link"
           size="sm"
-          className="h-auto p-0"
+          className="h-auto p-0 text-xs"
           aria-expanded={all}
           onClick={() => setAll(!all)}
         >
@@ -225,7 +225,7 @@ export function DesignSystemProposalReceipt({
           data-attr="appearance-proposal-earlier"
           variant="link"
           size="sm"
-          className="h-auto p-0"
+          className="h-auto p-0 text-xs"
           onClick={() => setEarlierOpen(true)}
         >
           {t('proposal.showEarlier')}

@@ -90,7 +90,7 @@ export function NotificationPromptView({
         <Link href={NOTIFICATION_SETTINGS_HREF} className="underline-offset-2 hover:text-foreground hover:underline">
           {t('prompt.blocked')}
         </Link>
-        <Button size="sm" variant="ghost" className="h-7 px-2" onClick={onDismiss}>
+        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onDismiss}>
           {t('prompt.dismiss')}
         </Button>
       </p>

@@ -46,7 +46,7 @@ export const PlatformOrgUsageView: FC<{ organizationId: string }> = ({ organizat
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Button asChild variant="link" size="sm" className="text-muted-foreground h-auto p-0">
+        <Button asChild variant="link" size="sm" className="text-muted-foreground h-auto p-0 text-xs">
           <Link href="/app/platform">
             <ArrowLeft className="size-3.5" aria-hidden />
             {t('orgUsage.back')}

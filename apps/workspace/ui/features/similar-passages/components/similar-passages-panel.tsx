@@ -215,7 +215,7 @@ export const SimilarPassagesPanel: FC<SimilarPassagesPanelProps> = ({
           </p>
         )}
         {opened && (
-          <Button type="button" variant="ghost" size="sm" className="-ml-2 h-7 self-start" onClick={onBackToSource}>
+          <Button type="button" variant="ghost" size="sm" className="-ml-2 h-7 self-start text-xs" onClick={onBackToSource}>
             <ArrowLeft aria-hidden />
             {t('similar.backToSource')}
           </Button>

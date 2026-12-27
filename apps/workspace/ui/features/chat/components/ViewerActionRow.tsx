@@ -78,7 +78,7 @@ const Row: FC<{ entry: ViewerActionEntry }> = ({ entry }) => {
         <Button
           variant="ghost"
           size="sm"
-          className="h-6 shrink-0 px-2"
+          className="h-6 shrink-0 px-2 text-xs"
           aria-label={t('viewerActions.undoAria', { what })}
           onClick={() => undoViewerAction(id)}
         >
@@ -89,7 +89,7 @@ const Row: FC<{ entry: ViewerActionEntry }> = ({ entry }) => {
         <Button
           variant="secondary"
           size="sm"
-          className="h-6 shrink-0 px-2"
+          className="h-6 shrink-0 px-2 text-xs"
           aria-label={t('viewerActions.showAria', { what })}
           onClick={() => void showViewerAction(id)}
         >

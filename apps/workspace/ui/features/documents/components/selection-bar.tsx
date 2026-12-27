@@ -63,7 +63,7 @@ export function SelectionBar({
           type="button"
           variant="link"
           size="sm"
-          className="text-muted-foreground hover:text-foreground h-auto px-0 py-0 font-normal phone:text-xs"
+          className="text-muted-foreground hover:text-foreground h-auto px-0 py-0 text-xs font-normal"
           onClick={onSelectAll}
           disabled={count >= total && !more}
           data-testid="selection-all"

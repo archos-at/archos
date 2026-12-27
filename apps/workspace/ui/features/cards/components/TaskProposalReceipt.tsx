@@ -136,7 +136,7 @@ function StartRow({ task, onAddSchedule }: { task: ProposedTask; onAddSchedule: 
     <span className="flex flex-wrap items-center gap-x-3">
       {t('brief.onDemand')}
       {onAddSchedule && (
-        <Button variant="link" size="sm" className="h-auto p-0" onClick={onAddSchedule} data-attr="task-proposal-add-schedule">
+        <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={onAddSchedule} data-attr="task-proposal-add-schedule">
           {t('brief.addSchedule')}
         </Button>
       )}

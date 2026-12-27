@@ -271,7 +271,7 @@ export function ClosingDebrief({ projectId, profile, canWriteMemory }: ClosingDe
           )}
         </ItemList>
         {fillable.length > 0 && (
-          <Button asChild variant="link" size="sm" className="h-auto px-0">
+          <Button asChild variant="link" size="sm" className="h-auto px-0 text-xs">
             <Link href={`/app/projects/${projectId}/intake`}>{t('lifecycle.debrief.fingerprint.edit')}</Link>
           </Button>
         )}

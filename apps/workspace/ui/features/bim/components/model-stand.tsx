@@ -49,7 +49,7 @@ export function ModelStand({ model }: { model: ModelViewController }): JSX.Eleme
         {beside && <span className="text-muted-foreground"> · {beside}</span>}
       </span>
       {(newer === 'offered' || newer === 'refused') && (
-        <Button type="button" variant="link" size="sm" className="touch-target h-auto p-0 pointer-coarse:h-auto pointer-coarse:min-w-0" onClick={showNewer} data-attr="model-newer-version-show">
+        <Button type="button" variant="link" size="sm" className="touch-target h-auto p-0 text-xs pointer-coarse:h-auto pointer-coarse:min-w-0" onClick={showNewer} data-attr="model-newer-version-show">
           {t(newer === 'offered' ? 'stand.show' : 'stand.showAgain')}
         </Button>
       )}
