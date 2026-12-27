@@ -410,3 +410,104 @@ def test_a_strict_reply_schema_is_one_the_provider_accepts_also_for_a_model_that
     for declared in objects:
         assert declared["additionalProperties"] is False
         assert declared["required"] == list(declared["properties"])
+
+
+def _office_model(seen, *, api_key="sk-shared", **kwargs):  # pragma: allowlist secret
+    import httpx
+    from langchain_openai import ChatOpenAI
+
+    from agent.common.llm_factory import enforce_chat_request_contract
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(400, json={"error": {"message": "enough"}})
+
+    llm = ChatOpenAI(
+        model="openai/gpt-x",
+        api_key=api_key,
+        base_url="https://openrouter.ai/api/v1",
+        max_retries=0,
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+        http_async_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        **kwargs,
+    )
+    return enforce_chat_request_contract(llm)
+
+
+async def _drive(llm):
+    import openai
+
+    async def stream():
+        async for _ in llm.astream("Frage"):
+            pass
+
+    async def invoke():
+        llm.invoke("Frage")
+
+    async def ainvoke():
+        await llm.ainvoke("Frage")
+
+    async def sync_stream():
+        list(llm.stream("Frage"))
+
+    for call in (invoke, ainvoke, sync_stream, stream):
+        with pytest.raises(openai.BadRequestError):
+            await call()
+
+
+@pytest.fixture
+def office_keys(monkeypatch):
+    from agent.common import llm_credentials
+
+    answers: dict[str, object] = {}
+
+    def fetch(organization_id):
+        if "value" not in answers:
+            raise RuntimeError("web app down")
+        return answers["value"]
+
+    monkeypatch.setattr(llm_credentials, "_fetch_keys", fetch)
+    monkeypatch.setattr("agent.project_context.get_organization_id_from_context", lambda: "org_1")
+    llm_credentials.reset_credential_cache()
+    yield answers
+    llm_credentials.reset_credential_cache()
+
+
+@pytest.mark.parametrize("responses_api", [False, True])
+async def test_every_langchain_path_sends_the_offices_key(office_keys, responses_api):
+    from agent.common.llm_credentials import OrgKeys
+    from agent.common.llm_credentials import PlatformKey
+
+    office_keys["value"] = OrgKeys(platform=PlatformKey(api_key="sk-office"))  # pragma: allowlist secret
+    seen = []
+
+    await _drive(_office_model(seen, use_responses_api=responses_api))
+
+    assert [request.headers["authorization"] for request in seen] == ["Bearer sk-office"] * 4
+
+
+async def test_a_model_on_the_offices_own_key_keeps_it(office_keys):
+    from agent.common.llm_credentials import OrgKeys
+    from agent.common.llm_credentials import OrgLLMCredential
+    from agent.common.llm_credentials import PlatformKey
+
+    byok = OrgLLMCredential(credential_id="c", provider="openrouter", base_url="u", api_key="sk-byok")
+    office_keys["value"] = OrgKeys(byok=byok, platform=PlatformKey(api_key="sk-office"))
+    seen = []
+
+    await _drive(_office_model(seen, api_key="sk-byok"))  # pragma: allowlist secret
+
+    assert [request.headers["authorization"] for request in seen] == ["Bearer sk-byok"] * 4
+
+
+async def test_an_unreadable_key_sends_no_langchain_call(office_keys):
+    from agent.common.llm_credentials import OrgCredentialUnavailable
+
+    seen = []
+    llm = _office_model(seen)
+
+    with pytest.raises(OrgCredentialUnavailable):
+        llm.invoke("Frage")
+    with pytest.raises(OrgCredentialUnavailable):
+        await llm.ainvoke("Frage")
+    assert seen == []

@@ -27,6 +27,7 @@ from agent.common.cost_tracking import record_completion_usage
 from agent.common.cost_tracking import track_llm_costs
 from agent.common.credential_resolution import ResolvedCredential
 from agent.common.licensed_text import licensed_document_scope
+from agent.common.llm_credentials import OrgCredentialUnavailable
 from agent.common.openrouter import limited_async_http_client
 from agent.knowledge import get_available_documents_async
 from agent.knowledge import revision_compare as compare
@@ -423,7 +424,10 @@ def add_revision_compare_routes(router: APIRouter) -> None:
         if exact is not None:
             return exact
         licence = await asyncio.to_thread(_licence_of, collection_name, pair.older, pair.newer)
-        cred = await asyncio.to_thread(resolve_office_vlm_credential, office)
+        try:
+            cred = await asyncio.to_thread(resolve_office_vlm_credential, office)
+        except OrgCredentialUnavailable:
+            raise HTTPException(status_code=503, detail="The organization's model key could not be read") from None
         if not cred.api_key:
             raise HTTPException(status_code=503, detail="No vision model is configured")
 

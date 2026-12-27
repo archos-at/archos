@@ -4,15 +4,21 @@ import json
 from unittest.mock import patch
 
 import httpx
+import openai
 import pytest
 
+from agent.common import llm_credentials
 from agent.common import openrouter
 from agent.common.credential_resolution import ResolvedCredential
+from agent.common.llm_credentials import OrgKeys
+from agent.common.llm_credentials import OrgLLMCredential
+from agent.common.llm_credentials import PlatformKey
 from agent.common.openrouter import NO_RETENTION_LIMITS
 from agent.common.openrouter import ZERO_DATA_RETENTION
 from agent.common.openrouter import DataPolicy
 from agent.common.openrouter import ZdrRoutingError
 from agent.common.openrouter import data_policy_for
+from agent.common.openrouter import limited_async_http_client
 from agent.common.openrouter import pin_chat_model
 from agent.common.openrouter import pinned_http_client
 from agent.common.openrouter import targets_openrouter
@@ -80,6 +86,11 @@ class TestTheOrganizationsPolicy:
             assert data_policy_for("org_1") == ZERO_DATA_RETENTION
 
 
+_BYOK = OrgLLMCredential(
+    credential_id="c", provider="openrouter", base_url="https://openrouter.ai/api/v1", api_key="sk-byok"
+)
+
+
 class _OpenRouterModel:
     openai_api_base = "https://openrouter.ai/api/v1"
 
@@ -133,6 +144,110 @@ class TestThePinnedHttpClient:
             self._send("https://openrouter.ai/api/v1/embeddings", b"not json")
 
 
+_OPENROUTER_CHAT = "https://openrouter.ai/api/v1/chat/completions"
+
+
+@pytest.fixture
+def office(monkeypatch):
+    keys = {
+        "org_1": OrgKeys(platform=PlatformKey(api_key="sk-office")),
+        "org_byok": OrgKeys(byok=_BYOK, platform=PlatformKey(api_key="sk-office")),
+        "org_keyless": OrgKeys(),
+    }
+    current = {"id": "org_1"}
+
+    def fetch(organization_id):
+        if organization_id not in keys:
+            raise RuntimeError("web app down")
+        return keys[organization_id]
+
+    monkeypatch.setattr(llm_credentials, "_fetch_keys", fetch)
+    monkeypatch.setattr("agent.project_context.get_organization_id_from_context", lambda: current["id"])
+    llm_credentials.reset_credential_cache()
+    yield current
+    llm_credentials.reset_credential_cache()
+
+
+_WHOSE_KEY_GOES_OUT = [
+    ("org_1", "sk-shared", _OPENROUTER_CHAT, "sk-office"),
+    ("org_byok", "sk-byok", _OPENROUTER_CHAT, "sk-byok"),
+    ("org_byok", "sk-shared", _OPENROUTER_CHAT, "sk-office"),
+    ("org_keyless", "sk-shared", _OPENROUTER_CHAT, "sk-shared"),
+    (None, "sk-shared", _OPENROUTER_CHAT, "sk-shared"),
+    ("org_1", "sk-shared", "https://api.openai.com/v1/chat/completions", "sk-shared"),
+]
+
+
+class TestTheOfficesKeyOnTheTransport:
+    @staticmethod
+    def _inner(seen):
+        def handler(request):
+            seen.append(request)
+            return httpx.Response(200, json={})
+
+        return httpx.MockTransport(handler)
+
+    def _sync(self, url, key):
+        seen: list[httpx.Request] = []
+        client = pinned_http_client(NO_RETENTION_LIMITS)
+        client._transport._inner = self._inner(seen)
+        response = client.post(url, json={}, headers={"Authorization": f"Bearer {key}"})
+        return response, seen
+
+    async def _async(self, url, key):
+        seen: list[httpx.Request] = []
+        async with limited_async_http_client(inner=self._inner(seen)) as client:
+            response = await client.post(url, json={}, headers={"Authorization": f"Bearer {key}"})
+        return response, seen
+
+    @pytest.mark.parametrize(("organization", "sent", "url", "expected"), _WHOSE_KEY_GOES_OUT)
+    async def test_whose_key_goes_out(self, office, organization, sent, url, expected):
+        office["id"] = organization
+        for _response, seen in (self._sync(url, sent), await self._async(url, sent)):
+            assert seen[0].headers["authorization"] == f"Bearer {expected}"
+
+    async def test_an_unreadable_key_refuses_the_call_and_nothing_is_sent(self, office):
+        office["id"] = "org_unreadable"
+        for response, seen in (
+            self._sync(_OPENROUTER_CHAT, "sk-shared"),
+            await self._async(_OPENROUTER_CHAT, "sk-shared"),
+        ):
+            assert seen == [] and response.status_code == 403
+            assert response.headers["x-should-retry"] == "false"
+            assert "OrgCredentialUnavailable" in response.json()["error"]["message"]
+
+    def test_the_sdk_does_not_repeat_the_refusal(self, office):
+        office["id"] = "org_unreadable"
+        sent: list[httpx.Request] = []
+        http = pinned_http_client(NO_RETENTION_LIMITS, event_hooks={"request": [sent.append]})
+        client = openai.OpenAI(
+            api_key="sk-shared", base_url="https://openrouter.ai/api/v1", http_client=http, max_retries=2
+        )
+        with pytest.raises(openai.PermissionDeniedError, match="OrgCredentialUnavailable"):
+            client.embeddings.create(model="m", input="x")
+        assert len(sent) == 1
+
+    def test_the_embeddings_client_sends_the_offices_key(self, office, monkeypatch):
+        from knowledge_layer.embedding import make_embed_model
+
+        from agent.common import model_reach
+
+        seen: list[httpx.Request] = []
+
+        def handler(request):
+            seen.append(request)
+            row = {"object": "embedding", "index": 0, "embedding": [1.0]}
+            usage = {"prompt_tokens": 1, "total_tokens": 1}
+            return httpx.Response(200, json={"object": "list", "data": [row], "model": "m", "usage": usage})
+
+        monkeypatch.setattr(model_reach, "ReachTransport", lambda: httpx.MockTransport(handler))
+        model = make_embed_model(base_url="https://openrouter.ai/api/v1", model="m", api_key="sk-shared")
+
+        model.get_query_embedding("Fluchtweg")
+
+        assert seen[0].headers["authorization"] == "Bearer sk-office"
+
+
 class TestTheRefusal:
     def test_openrouters_data_policy_404_is_recognised_through_a_wrapper(self):
         from agent.common.openrouter import is_data_policy_refusal
@@ -171,7 +286,7 @@ class TestResolvedCredentialBody:
         monkeypatch.setenv("TEST_KEY", "k")
         with (
             patch("agent.common.model_overrides.resolve_org_zdr_only", return_value=True),
-            patch("agent.common.llm_credentials.resolve_org_llm_credential", return_value=None),
+            patch("agent.common.llm_credentials.resolve_org_keys", return_value=OrgKeys()),
         ):
             cred = resolve_llm_credential(
                 primary_env="TEST_KEY",

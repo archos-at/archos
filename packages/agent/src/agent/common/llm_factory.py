@@ -12,6 +12,8 @@ from agent.common.licensed_reply import capped_result
 from agent.common.licensed_text import expand_messages
 from agent.common.licensed_text import licensed_scope_active
 from agent.common.licensed_text import refuse_unattested_model_read
+from agent.common.llm_credentials import aoffice_key_instead_of
+from agent.common.llm_credentials import office_key_instead_of
 from agent.common.message_contract import normalize_chat_request
 from agent.common.openrouter import targets_openrouter
 from nat.plugin_api import LLMFrameworkEnum
@@ -213,6 +215,27 @@ def _route(llm: Any) -> residency.Route:
     return residency.enforce(_llm_base_url(llm), rewrite=False)[1]
 
 
+def _sent_key(llm: Any) -> object:
+    key = getattr(llm, "openai_api_key", None) or getattr(llm, "api_key", None)
+    reveal = getattr(key, "get_secret_value", None)
+    return reveal() if reveal else key
+
+
+def _with_bearer(kwargs: dict[str, Any], key: str | None) -> None:
+    if key:
+        kwargs["extra_headers"] = {**(kwargs.get("extra_headers") or {}), "Authorization": f"Bearer {key}"}
+
+
+def _carry_office_key(llm: Any, kwargs: dict[str, Any]) -> None:
+    if llm_targets_openrouter(llm):
+        _with_bearer(kwargs, office_key_instead_of(_sent_key(llm)))
+
+
+async def _acarry_office_key(llm: Any, kwargs: dict[str, Any]) -> None:
+    if llm_targets_openrouter(llm):
+        _with_bearer(kwargs, await aoffice_key_instead_of(_sent_key(llm)))
+
+
 def _capped_chunk(chunk: Any, cap: Any, run_manager: Any) -> Any:
     if cap is None:
         return chunk
@@ -244,6 +267,7 @@ def _contract_generate(base: type) -> Any:
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
         residency.check_current_organization()
         route = _route(self)
+        _carry_office_key(self, kwargs)
         prepared, cap = _expanded(self, prepare_request(self, messages, kwargs), kwargs)
         target = _with_reasoning_floor(self)
         with _provider_slot(self):
@@ -265,6 +289,7 @@ def _contract_agenerate(base: type) -> Any:
     async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
         await residency.acheck_current_organization()
         route = _route(self)
+        await _acarry_office_key(self, kwargs)
         prepared, cap = _expanded(self, prepare_request(self, messages, kwargs), kwargs)
         target = _with_reasoning_floor(self)
         async with _provider_slot_async(self):
@@ -286,6 +311,7 @@ def _contract_stream(base: type) -> Any:
     def _stream(self, messages, stop=None, run_manager=None, **kwargs):
         residency.check_current_organization()
         route = _route(self)
+        _carry_office_key(self, kwargs)
         prepared, cap = _expanded(self, prepare_request(self, messages, kwargs), kwargs)
         target = _with_reasoning_floor(self)
         inner_manager = None if cap is not None else run_manager
@@ -312,6 +338,7 @@ def _contract_astream(base: type) -> Any:
     async def _astream(self, messages, stop=None, run_manager=None, **kwargs):
         await residency.acheck_current_organization()
         route = _route(self)
+        await _acarry_office_key(self, kwargs)
         prepared, cap = _expanded(self, prepare_request(self, messages, kwargs), kwargs)
         target = _with_reasoning_floor(self)
         inner_manager = None if cap is not None else run_manager

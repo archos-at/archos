@@ -1,12 +1,17 @@
-from unittest.mock import patch
+from types import SimpleNamespace
 
 import pytest
 from pydantic import BaseModel
 
+from agent.common import bff_http
 from agent.common import llm_credentials
+from agent.common.cost_tracking import cost_tracker_var
+from agent.common.llm_credentials import OrgCredentialUnavailable
+from agent.common.llm_credentials import OrgKeys
 from agent.common.llm_credentials import OrgLLMCredential
 from agent.common.llm_credentials import apply_org_credential
 from agent.common.llm_credentials import reset_credential_cache
+from agent.common.llm_credentials import resolve_org_keys
 from agent.common.llm_credentials import resolve_org_llm_credential
 from agent.common.llm_provider import LLMProvider
 from nat.utils.exception_handlers.automatic_retries import patch_with_retry
@@ -63,12 +68,12 @@ class TestApplyOrgCredential:
         assert await swapped.ainvoke() == "Antwort"
         assert swapped.calls == ["sk-tenant-key"] * 2
 
-    def test_model_without_credential_fields_fails_open(self):
+    def test_a_model_that_cannot_carry_the_key_is_refused_not_sent_on_the_shared_one(self):
         class NoCredentialModel(BaseModel):
             model_name: str = "vendor/model"
 
-        llm = NoCredentialModel()
-        assert apply_org_credential(llm, CREDENTIAL) is llm
+        with pytest.raises(OrgCredentialUnavailable):
+            apply_org_credential(NoCredentialModel(), CREDENTIAL)
 
 
 class TestProviderWithCredential:
@@ -83,23 +88,85 @@ class TestProviderWithCredential:
         assert provider.get().openai_api_key == "sk-platform"
 
 
-class TestResolveOrgLlmCredential:
-    def test_no_org_short_circuits(self):
-        assert resolve_org_llm_credential(None) is None
+ANSWER = {"credential": None, "platformKey": {"apiKey": "sk-office", "keyFingerprint": "f1"}}
+
+
+class _Web:
+    def __init__(self, monkeypatch) -> None:
+        self.now = 1000.0
+        self.answer: object = ANSWER
+        self.asked = 0
+        monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
+        monkeypatch.setattr(bff_http, "get_json", self.get_json)
+        monkeypatch.setattr(llm_credentials.time, "monotonic", lambda: self.now)
+
+    def get_json(self, path, *, query, timeout):
+        self.asked += 1
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+
+@pytest.fixture
+def web(monkeypatch):
+    return _Web(monkeypatch)
+
+
+class TestResolveOrgKeys:
+    def test_no_org_short_circuits(self, web):
+        assert resolve_org_keys(None) == OrgKeys()
         assert resolve_org_llm_credential("") is None
+        assert web.asked == 0
 
-    def test_caches_positive_results(self):
-        with patch.object(llm_credentials, "_fetch_credential", return_value=CREDENTIAL) as fetch:
-            assert resolve_org_llm_credential("org_1") is CREDENTIAL
-            assert resolve_org_llm_credential("org_1") is CREDENTIAL
-            assert fetch.call_count == 1
+    def test_both_keys_are_one_value_cached_for_a_minute(self, web):
+        first = resolve_org_keys("org_1")
+        web.now += 59
+        assert resolve_org_keys("org_1") is first and web.asked == 1
+        assert first.platform.api_key == "sk-office" and first.byok is None
+        web.now += 2
+        resolve_org_keys("org_1")
+        assert web.asked == 2
 
-    def test_fetch_error_fails_open_and_negative_caches(self):
-        with patch.object(llm_credentials, "_fetch_credential", side_effect=RuntimeError("boom")) as fetch:
-            assert resolve_org_llm_credential("org_1") is None
-            assert resolve_org_llm_credential("org_1") is None
-            assert fetch.call_count == 1
+    def test_a_failed_lookup_is_refused_and_remembered_for_five_seconds(self, web):
+        web.answer = bff_http.BffUnreachableError("down")
+        for _ in range(2):
+            with pytest.raises(OrgCredentialUnavailable):
+                resolve_org_keys("org_1")
+        assert web.asked == 1
+        web.now += 6
+        web.answer = ANSWER
+        assert resolve_org_keys("org_1").platform.api_key == "sk-office"
 
-    def test_requires_internal_token(self, monkeypatch):
-        monkeypatch.delenv("INTERNAL_API_TOKEN", raising=False)
-        assert llm_credentials._fetch_credential("org_1") is None
+    def test_an_earlier_value_carries_through_an_outage_for_fifteen_minutes(self, web):
+        first = resolve_org_keys("org_1")
+        web.answer = bff_http.BffUnreachableError("down")
+        web.now += 61
+        assert resolve_org_keys("org_1") is first
+        assert resolve_org_keys("org_1") is first and web.asked == 2
+        web.now += 837
+        assert resolve_org_keys("org_1") is first
+        web.now += 2
+        with pytest.raises(OrgCredentialUnavailable):
+            resolve_org_keys("org_1")
+
+    @pytest.mark.parametrize("answer", [None, [], {"credential": {"id": "c"}}, {"platformKey": {}}])
+    def test_an_answer_it_cannot_read_is_a_failure_not_an_absent_key(self, web, answer):
+        web.answer = answer
+        with pytest.raises(OrgCredentialUnavailable):
+            resolve_org_keys("org_1")
+
+    def test_without_an_internal_token_there_are_no_office_keys(self, web, monkeypatch):
+        monkeypatch.delenv("INTERNAL_API_TOKEN")
+        assert resolve_org_keys("org_1") == OrgKeys()
+        assert web.asked == 0
+
+
+class TestWhichOffice:
+    def test_the_cost_trackers_office_beats_the_requests(self, monkeypatch):
+        monkeypatch.setattr("agent.project_context.get_organization_id_from_context", lambda: "org_request")
+        assert llm_credentials.ambient_organization_id() == "org_request"
+        token = cost_tracker_var.set(SimpleNamespace(organization_id="org_tracked"))
+        try:
+            assert llm_credentials.ambient_organization_id() == "org_tracked"
+        finally:
+            cost_tracker_var.reset(token)
