@@ -15,6 +15,7 @@ import { useAuth } from '@/adapters/auth/use-auth'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { useLocale, useTranslations } from '@/i18n'
 import { lawMapCopy } from '@/i18n/namespaces/law-map'
+import { platformCopy } from '@/i18n/namespaces/platform'
 import { lawMapOf } from '@/lib/base-knowledge/platform/law-map'
 import { reviewUnitsOf } from '@/lib/base-knowledge/platform/law-map-review'
 import type { ChangeRequestSummary, ChangeRequestView } from '@/lib/base-knowledge/platform/wire'
@@ -22,7 +23,8 @@ import type { SourceStatusView } from '@/lib/base-knowledge/platform/source-serv
 import { countryName } from '@/lib/format'
 import { usePlatformJson } from '../countries/use-platform-json'
 import { QuietLinks } from './law-map-atoms'
-import { REVIEWED_AFTER_APPROVAL, ReleaseBar } from '../change-request-release'
+import { ApprovalState, claimCounts, REVIEWED_AFTER_APPROVAL, ReleaseBar } from '../change-request-release'
+import { isRequestId, lawMapHref } from './request-link'
 import { branchesOf, LawMapOutline } from './law-map-outline'
 import { scrollTravel } from '@/components/motion/reduced-motion'
 
@@ -38,7 +40,7 @@ export function LawMapPage({ countryId, today = new Date().toISOString().slice(0
   const { locale } = useLocale()
   const params = useSearchParams()
   const asked = params.get('request')
-  const named = asked && /^[0-9a-f-]{36}$/i.test(asked) ? asked : null
+  const named = isRequestId(asked) ? asked : null
   const list = usePlatformJson<{ changeRequests: ChangeRequestSummary[] }>(`${BASE}?countryId=${countryId}&limit=200`)
   const canWrite = usePlatformCan(PLATFORM_PERMISSIONS.knowledgeWrite)
   const sources = usePlatformJson<{ sources: SourceStatusView[] }>(canWrite ? '/api/platform/knowledge/sources' : null)
@@ -50,6 +52,12 @@ export function LawMapPage({ countryId, today = new Date().toISOString().slice(0
   const units = useMemo(() => (map && current ? reviewUnitsOf(map, current) : []), [map, current])
   const canReview = usePlatformCan(PLATFORM_PERMISSIONS.knowledgeReview)
   const { user } = useAuth()
+  const tPlatform = useTranslations(platformCopy)
+  const router = useRouter()
+  const elsewhere = loaded && loaded.countryId !== countryId ? loaded : null
+  useEffect(() => {
+    if (elsewhere) router.replace(lawMapHref(elsewhere.countryId, elsewhere.id))
+  }, [elsewhere, router])
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const [selection, setSelection] = useState<{ open: string | null; sought: boolean }>({ open: null, sought: false })
   const { open } = selection
@@ -60,11 +68,6 @@ export function LawMapPage({ countryId, today = new Date().toISOString().slice(0
     if (!selection.sought || !outline) return
     return onceStill(outline, () => document.getElementById(`row-${selection.open}`)?.scrollIntoView({ block: 'center', behavior: scrollTravel() }))
   }, [selection])
-  const router = useRouter()
-  const elsewhere = loaded && loaded.countryId !== countryId ? loaded : null
-  useEffect(() => {
-    if (elsewhere) router.replace(`/app/platform/countries/${elsewhere.countryId.toLowerCase()}/map?request=${elsewhere.id}`)
-  }, [elsewhere, router])
 
   const countryHref = `/app/platform/countries/${countryId.toLowerCase()}`
   const name = countryName(countryId, locale)
@@ -97,12 +100,14 @@ export function LawMapPage({ countryId, today = new Date().toISOString().slice(0
     setExpanded((now) => new Set([...now, ...branchesOf(map, unit)]))
     setSelection({ open: key, sought: true })
   }
+  const counts = claimCounts(view)
   const authored = Boolean(user?.id) && view.revisions.some((revision) => revision.createdBy === user?.id)
   const confirm = {
     requestId: view.id,
     open: reviewable && !(view.status !== 'submitted' && authored),
     canReview,
     authored,
+    captures: new Map(view.captures.map((capture) => [capture.captureId, capture])),
     onDone: (advance: boolean) => {
       request.reload()
       if (!advance) return
@@ -113,12 +118,18 @@ export function LawMapPage({ countryId, today = new Date().toISOString().slice(0
   }
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4" data-testid="law-map">
-      {header(t('request', { title: view.title }))}
+      {header(`${t('request', { title: view.title })} · ${tPlatform(`countryKnowledge.status.${view.status}`)}`)}
+      {asked && !named ? <p className="text-warning text-sm">{t('badRequestLink')}</p> : null}
+      <p className="text-muted-foreground text-sm tabular-nums" data-testid="law-map-progress">
+        {t('progress', { checked: counts.checked, total: counts.total })}
+        {counts.wrong > 0 ? ` · ${t('wrongEntries', { count: counts.wrong })}` : ''}
+      </p>
+      <ApprovalState view={view} />
       {list.load.state === 'ready' ? (
         <QuietLinks
           links={list.load.value.changeRequests
             .filter((one) => one.id !== view.id && ['draft', 'submitted', 'approved'].includes(one.status))
-            .map((one) => ({ href: `${countryHref}/map?request=${one.id}`, label: t('otherRequest', { title: one.title }) }))}
+            .map((one) => ({ href: lawMapHref(countryId, one.id), label: t('otherRequest', { title: one.title }) }))}
         />
       ) : null}
       {reviewable && canReview && waiting.length > 0 ? (
@@ -131,7 +142,7 @@ export function LawMapPage({ countryId, today = new Date().toISOString().slice(0
       {reviewable && canReview && waiting.length === 0 ? (
         <p className="text-sm">{view.sourcesUnchecked ? t('sourcesUnchecked') : view.status === 'submitted' ? t('allConfirmed') : t('allConfirmedSecond')}</p>
       ) : null}
-      {/* What comes after the verdicts: approve, publish, roll back, the second review, the same bar the review dialog ends with. */}
+      {/* What comes after the verdicts: approve, publish, roll back, the second review. */}
       <ReleaseBar view={view} canManage={canReview} onChanged={request.reload} className="justify-start" />
       {units.length === 0 ? (
         <EmptyState icon={MapIcon} title={t('title')} description={t('empty')} />
@@ -140,6 +151,13 @@ export function LawMapPage({ countryId, today = new Date().toISOString().slice(0
           map={map}
           units={new Map(units.map((unit) => [unit.key, unit]))}
           confirm={confirm}
+          texts={{
+            requestId: view.id,
+            countryId: view.countryId,
+            byRecord: new Map((view.texts ?? []).map((one) => [one.recordId, one])),
+            canAttach: canWrite && view.status === 'draft',
+            onAttached: request.reload,
+          }}
           add={
             canWrite && sources.load.state === 'ready'
               ? {
@@ -154,9 +172,6 @@ export function LawMapPage({ countryId, today = new Date().toISOString().slice(0
               : null
           } today={today} rootName={name} expanded={expanded} toggle={toggle} open={open} setOpen={setOpen} />
       )}
-      <Link href={`${countryHref}?section=review&request=${view.id}`} className="text-muted-foreground self-start text-sm underline underline-offset-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
-        {t('openRequest')}
-      </Link>
     </div>
   )
 }

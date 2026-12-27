@@ -226,8 +226,6 @@
   "ui/features/platform/components/base-knowledge/file-table.tsx": 3,
   "ui/features/platform/components/base-knowledge/file-toolbar.tsx": 2,
   "ui/features/platform/components/change-request-release.tsx": 1,
-  "ui/features/platform/components/change-request-review.tsx": 2,
-  "ui/features/platform/components/change-request-text.tsx": 3,
   "ui/features/platform/components/citation-health.tsx": 2,
   "ui/features/platform/components/citation-health/findings-card.tsx": 1,
   "ui/features/platform/components/citation-health/missing-sources-card.tsx": 2,
