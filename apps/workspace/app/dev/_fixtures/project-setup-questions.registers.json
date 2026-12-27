@@ -26,6 +26,11 @@
               "Lageplan",
               "Bescheid"
             ],
+            "sourceDocuments": [
+              "landRegister",
+              "siteLayout",
+              "permit"
+            ],
             "decisive": false,
             "state": "open"
           },
@@ -41,6 +46,11 @@
               "Grundbuchauszug",
               "Lageplan",
               "Baubeschreibung"
+            ],
+            "sourceDocuments": [
+              "landRegister",
+              "siteLayout",
+              "buildingDescription"
             ],
             "decisive": false,
             "state": "open"
@@ -93,6 +103,11 @@
               "Bescheid",
               "Denkmalliste (Bundesdenkmalamt)",
               "Baubeschreibung"
+            ],
+            "sourceDocuments": [
+              "permit",
+              "heritageList",
+              "buildingDescription"
             ],
             "decisive": false,
             "state": "open"
@@ -166,6 +181,12 @@
               "Altlasten-Auskunft (Verdachtsflächenkataster)",
               "Bescheid"
             ],
+            "sourceDocuments": [
+              "hazardZonePlan",
+              "zoning",
+              "contaminatedSites",
+              "permit"
+            ],
             "decisive": false,
             "state": "open"
           }
@@ -234,6 +255,10 @@
             "foundIn": [
               "Lärmgutachten",
               "Baubeschreibung"
+            ],
+            "sourceDocuments": [
+              "noise",
+              "buildingDescription"
             ],
             "decisive": false,
             "state": "open"
@@ -313,6 +338,11 @@
           "Bescheid",
           "Baubeschreibung"
         ],
+        "sourceDocuments": [
+          "titleBlock",
+          "permit",
+          "buildingDescription"
+        ],
         "decisive": false,
         "state": "open"
       },
@@ -358,6 +388,11 @@
           "Bescheid",
           "Einreichplan (Plankopf)"
         ],
+        "sourceDocuments": [
+          "buildingDescription",
+          "permit",
+          "titleBlock"
+        ],
         "decisive": false,
         "state": "open"
       }
@@ -385,6 +420,11 @@
               "Lageplan",
               "Bescheid"
             ],
+            "sourceDocuments": [
+              "landRegister",
+              "siteLayout",
+              "permit"
+            ],
             "decisive": false,
             "state": "open"
           },
@@ -400,6 +440,11 @@
               "Grundbuchauszug",
               "Lageplan",
               "Baubeschreibung"
+            ],
+            "sourceDocuments": [
+              "landRegister",
+              "siteLayout",
+              "buildingDescription"
             ],
             "decisive": false,
             "state": "open"
@@ -465,6 +510,11 @@
               "Bebauungsplan (Plandokument)",
               "Bescheid"
             ],
+            "sourceDocuments": [
+              "zoning",
+              "developmentPlan",
+              "permit"
+            ],
             "decisive": false,
             "state": "open"
           },
@@ -478,6 +528,11 @@
               "Bebauungsplan (Plandokument)",
               "Bescheid",
               "Baubeschreibung"
+            ],
+            "sourceDocuments": [
+              "developmentPlan",
+              "permit",
+              "buildingDescription"
             ],
             "decisive": false,
             "state": "open"
@@ -551,6 +606,12 @@
               "Altlasten-Auskunft (Verdachtsflächenkataster)",
               "Bescheid"
             ],
+            "sourceDocuments": [
+              "hazardZonePlan",
+              "zoning",
+              "contaminatedSites",
+              "permit"
+            ],
             "decisive": false,
             "state": "open"
           }
@@ -619,6 +680,10 @@
             "foundIn": [
               "Lärmgutachten",
               "Baubeschreibung"
+            ],
+            "sourceDocuments": [
+              "noise",
+              "buildingDescription"
             ],
             "decisive": false,
             "state": "open"
@@ -697,6 +762,11 @@
           "Einreichplan (Plankopf)",
           "Bescheid",
           "Baubeschreibung"
+        ],
+        "sourceDocuments": [
+          "titleBlock",
+          "permit",
+          "buildingDescription"
         ],
         "decisive": false,
         "state": "open"
