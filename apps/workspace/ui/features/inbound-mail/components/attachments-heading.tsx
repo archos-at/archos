@@ -36,14 +36,14 @@ export function AttachmentsHeading({
       <span className="text-muted-foreground text-xs tabular-nums" aria-live="polite" data-testid="attachments-selected-count">
         {t('attachments.selectedCount', { checked, count: selectable })}
       </span>
-      <Button type="button" variant="secondary" size="sm" className="px-2.5 text-xs pointer-coarse:h-11" onClick={() => onCheckAll(!allChecked)} data-testid="attachments-check-all">
+      <Button type="button" variant="secondary" size="sm" className="px-2.5 pointer-coarse:h-11" onClick={() => onCheckAll(!allChecked)} data-testid="attachments-check-all">
         {allChecked ? t('attachments.uncheckAll') : t('attachments.checkAll')}
       </Button>
       <Button
         type="button"
         variant="secondary"
         size="sm"
-        className="px-2.5 text-xs pointer-coarse:h-11"
+        className="px-2.5 pointer-coarse:h-11"
         disabled={checked === 0}
         onClick={() => setPickerOpen(true)}
         data-testid="attachments-file-checked-into"

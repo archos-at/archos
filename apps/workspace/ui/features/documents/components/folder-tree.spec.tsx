@@ -216,6 +216,20 @@ const pressTreeToggle = async (user: ReturnType<typeof userEvent.setup>, label: 
   await user.click(toggle)
 }
 
+it('the icon buttons of the tool row are as high as the 32px buttons beside them', () => {
+  render(
+    <FilesHeaderControls
+      phone={false}
+      view="list"
+      onViewChange={vi.fn()}
+      renderFilter={(anchored) => anchored?.anchor}
+      search={{ value: '', onChange: vi.fn(), onSubmit: vi.fn(), onClear: vi.fn() }}
+      binHref="/bin"
+    />
+  )
+  for (const id of ['files-open-bin', 'files-more']) expect(screen.getByTestId(id)).toHaveClass('size-8')
+})
+
 describe('the folder tree column', () => {
   it('is hidden on a first visit, shown from the menu, and remembered across a reload', async () => {
     viewport(false)

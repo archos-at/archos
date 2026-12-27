@@ -1,2 +1,0 @@
--- Reverse 0412. ORDER: roll the frontend back first. The keys stay alive at OpenRouter: delete those tagged `office` there.
-DROP TABLE IF EXISTS "office_model_keys";

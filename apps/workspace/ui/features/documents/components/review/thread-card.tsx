@@ -436,7 +436,7 @@ export function ThreadCard({
               type="button"
               variant="secondary"
               size="sm"
-              className="h-8 justify-between text-xs"
+              className="h-8 justify-between"
               disabled={busy}
               data-testid="thread-dismiss"
               onClick={() => void move('dismissed')}
@@ -447,7 +447,7 @@ export function ThreadCard({
             <Button
               type="button"
               size="sm"
-              className="h-8 justify-between text-xs"
+              className="h-8 justify-between"
               disabled={busy}
               data-testid="thread-accept"
               onClick={() => void move('open')}

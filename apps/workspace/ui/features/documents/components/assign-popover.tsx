@@ -188,7 +188,7 @@ export function AssignPopover({
               type="button"
               variant="secondary"
               size="sm"
-              className="h-7"
+              className="h-7 text-xs"
               disabled={busy}
               onClick={() => void write(failedWrite.kind, failedWrite.userId, failedWrite.name)}
             >
@@ -220,7 +220,7 @@ export function AssignPopover({
                 type="button"
                 variant="secondary"
                 size="sm"
-                className="h-7"
+                className="h-7 text-xs"
                 onClick={() => setAttempt((current) => current + 1)}
               >
                 {t('assignment.tryAgain')}

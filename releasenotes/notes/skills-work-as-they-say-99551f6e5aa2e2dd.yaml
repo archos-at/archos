@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-27
+fixes:
+  - >
+    ARCHOS hands you a checked construction detail as a DXF at the first try, and
+    door numbers from ten onwards no longer get an extra zero.

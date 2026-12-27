@@ -66,7 +66,7 @@ export function NormsToolRow({ phone, search, onSearch, upload, onFromShelf, onN
       mode="dropdown"
       entries={entries}
       trigger={
-        <Button type="button" variant="secondary" size="icon" aria-label={tFiles('workspace.more')} data-testid="base-knowledge-more">
+        <Button type="button" variant="secondary" size={phone ? 'icon' : 'icon-sm'} aria-label={tFiles('workspace.more')} data-testid="base-knowledge-more">
           <MoreHorizontal aria-hidden />
         </Button>
       }
@@ -81,7 +81,7 @@ export function NormsToolRow({ phone, search, onSearch, upload, onFromShelf, onN
     )
   }
   return (
-    <div className={cn('flex min-w-0 flex-1 items-center [&_[data-slot=button]]:text-sm', narrow ? 'gap-2' : 'gap-3')} data-testid="base-knowledge-controls">
+    <div className={cn('flex min-w-0 flex-1 items-center', narrow ? 'gap-2' : 'gap-3')} data-testid="base-knowledge-controls">
       {field}
       <div className={cn('ml-auto flex shrink-0 items-center', narrow ? 'gap-2' : 'gap-3')}>
         <SectionLevelTools />
