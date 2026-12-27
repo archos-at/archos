@@ -1,6 +1,8 @@
 use axum::body::Bytes;
-use axum::extract::State;
+use axum::extract::{Request, State};
 use axum::http::{HeaderMap, StatusCode as Answered};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use base64::Engine;
@@ -36,6 +38,17 @@ const OTHER_ORG: &str = "org_elsewhere";
 const OWN_KEY_ORG: &str = "org_ownkey";
 const KEY_DOWN_ORG: &str = "org_keydown";
 const SPENT_ORG: &str = "org_spent";
+const HELD_KEY_ORG: &str = "org_heldkey";
+const SPENT_KEY_ORG: &str = "org_spentkey";
+const HELD_KEY: &str = "sk-held-b81d0e44c2a94f17";
+const SPENT_KEY: &str = "sk-held-5c02a7f9e13b4d68";
+const AT_OPENROUTER: [(&str, &str); 5] = [
+    ("EMBED_BASE_URL", "http://openrouter.ai:9/api/v1"),
+    ("VLM_BASE_URL", "http://openrouter.ai:9/api/v1"),
+    ("DECISIONS_URL", "http://openrouter.ai:9/api/alpha/decisions"),
+    ("HTTP_PROXY", OUTSIDE),
+    ("NO_PROXY", "127.0.0.1,localhost"),
+];
 const PLATFORM: &str = "platform";
 const BASE_CORPUS: &str = "base_corpus";
 const OLDER_CUT: &str = "UPDATE files.document SET shown_cut = shown_cut - 1 WHERE id = $1 RETURNING shown_cut";
@@ -80,6 +93,8 @@ struct Outside {
     told: Arc<Mutex<Vec<Value>>>,
     at_once: Arc<Mutex<HashMap<String, (usize, usize)>>>,
     key_down: Arc<AtomicBool>,
+    key_spent: Arc<AtomicBool>,
+    turned_away: Arc<AtomicUsize>,
     traced: Arc<Mutex<Vec<Value>>>,
     scored: Arc<Mutex<Vec<Value>>>,
     refused: Arc<AtomicUsize>,
@@ -223,6 +238,16 @@ async fn usage(State(outside): State<Outside>, headers: HeaderMap, Json(batch): 
     if first.unwrap_or(false) { Answered::BAD_GATEWAY } else { Answered::ACCEPTED }
 }
 
+async fn refuse_a_spent_key(State(outside): State<Outside>, request: Request, next: Next) -> Response {
+    let shown = request.headers().get("authorization").and_then(|value| value.to_str().ok());
+    if shown != Some(&format!("Bearer {SPENT_KEY}")) || !outside.key_spent.load(Ordering::SeqCst) {
+        return next.run(request).await;
+    }
+    outside.turned_away.fetch_add(1, Ordering::SeqCst);
+    let refusal = json!({ "error": { "code": 403, "message": "Key limit exceeded", "metadata": { "limit_source": "openrouter_key_limit" } } });
+    (Answered::FORBIDDEN, Json(refusal)).into_response()
+}
+
 async fn credential(State(outside): State<Outside>, headers: HeaderMap, query: axum::extract::RawQuery) -> (Answered, Json<Value>) {
     outside.keys_asked.fetch_add(1, Ordering::SeqCst);
     if headers.get("x-internal-token").and_then(|shown| shown.to_str().ok()) != Some(TOKEN) {
@@ -239,7 +264,9 @@ async fn credential(State(outside): State<Outside>, headers: HeaderMap, query: a
             Json(json!({ "credential": { "id": "cred_1", "provider": "custom", "baseUrl": base, "apiKey": OFFICE_KEY, "keyFingerprint": "abcd" } })),
         );
     }
-    (Answered::OK, Json(json!({ "credential": null })))
+    let held = [(HELD_KEY_ORG, HELD_KEY), (SPENT_KEY_ORG, SPENT_KEY)].into_iter().find(|(org, _)| asks(org));
+    let platform_key = held.map(|(_, key)| json!({ "apiKey": key, "keyFingerprint": "abcd" }));
+    (Answered::OK, Json(json!({ "credential": null, "platformKey": platform_key })))
 }
 
 async fn allowance(headers: HeaderMap, query: axum::extract::RawQuery) -> (Answered, Json<Value>) {
@@ -326,6 +353,7 @@ impl World {
             .route(SPANS_PATH, post(exported))
             .route(SCORES_PATH, post(ingestion))
             .route("/changed", post(changed))
+            .layer(middleware::from_fn_with_state(outside.clone(), refuse_a_spent_key))
             .with_state(outside.clone());
         tokio::spawn(async move { axum::serve(listener, routes).await });
         let port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
@@ -425,7 +453,7 @@ impl World {
     }
 
     async fn close(self) -> Fallible<()> {
-        for org in [ORG, OTHER_ORG, OWN_KEY_ORG, KEY_DOWN_ORG, SPENT_ORG, PLATFORM] {
+        for org in [ORG, OTHER_ORG, OWN_KEY_ORG, KEY_DOWN_ORG, SPENT_ORG, HELD_KEY_ORG, SPENT_KEY_ORG, PLATFORM] {
             self.ask_as(org, Method::DELETE, "/v1/homes/project:one").send().await?.error_for_status()?;
         }
         self.until("every object, kept forms and thumbnails too, is erased", async || Ok(self.objects().await?.is_empty())).await?;
@@ -895,6 +923,61 @@ async fn flow_delivery_an_office_whose_allowance_is_spent_is_not_read_until_it_h
     let waiting = world.settled(SPENT_ORG, document, "waiting").await?;
     assert_eq!(waiting.get("reason"), Some(&json!("allowance_spent")), "{waiting}");
     assert_eq!(world.outside.asked(), Vec::new(), "no model and no embedding is paid for an office without allowance");
+    forget_collections(&qdrant).await?;
+    world.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_delivery_each_office_pays_on_the_key_held_for_it_and_a_spent_one_holds_back_no_other() -> Fallible<()> {
+    let _turn = ONE_INDEX_AT_A_TIME.lock().await;
+    let world = World::open(&AT_OPENROUTER).await?;
+    let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
+    forget_collections(&qdrant).await?;
+    let pdf = || pdf::of(&PAGES);
+    let shown_since = |before: usize| world.outside.asked().split_off(before);
+    let all_on = |asked: &[(String, String, String)], key: &str| {
+        asked.iter().any(|(route, _, _)| route == "embeddings") && asked.iter().all(|(_, shown, _)| *shown == format!("Bearer {key}"))
+    };
+
+    let document = world.read(HELD_KEY_ORG, "Baubeschreibung.pdf", "application/pdf", pdf()).await?;
+    world.settled(HELD_KEY_ORG, document, "searchable").await?;
+    let held = shown_since(0);
+    assert!(all_on(&held, HELD_KEY) && held.iter().any(|(route, _, _)| route == "decisions"), "reading and embedding: {held:?}");
+
+    let otherwise_cut = Payload::try_from(json!({ "text": "Derselbe Absatz, wie ihn ein älterer Schnitt ließ." }))?;
+    let of_document = Filter::must([Condition::matches("document_id", document.to_string())]);
+    qdrant.set_payload(SetPayloadPointsBuilder::new(Collection::Office.alias(), otherwise_cut).points_selector(of_document).wait(true)).await?;
+    let before = world.outside.asked().len();
+    let _: (Option<i32>,) = sqlx::query_as(OLDER_CUT).bind(document).fetch_one(&world.database).await?;
+    world.until("the sweep embeds the office's document again", async || Ok(world.outside.asked().len() > before)).await?;
+    assert!(all_on(&shown_since(before), HELD_KEY), "cut again on the office's key: {:?}", shown_since(before));
+
+    world.outside.key_spent.store(true, Ordering::SeqCst);
+    let spent = world.read(SPENT_KEY_ORG, "Baubeschreibung.pdf", "application/pdf", pdf()).await?;
+    let waiting = world.settled(SPENT_KEY_ORG, spent, "waiting").await?;
+    assert_eq!(waiting.get("reason"), Some(&json!("provider_refused_payment")), "{waiting}");
+    assert!(world.outside.turned_away.load(Ordering::SeqCst) > 0);
+
+    for (org, scope, key) in [(HELD_KEY_ORG, "proj_held", HELD_KEY), (ORG, "proj_shared", PLATFORM_KEY), (PLATFORM, BASE_CORPUS, PLATFORM_KEY)] {
+        let before = world.outside.asked().len();
+        let other = world.read_in(org, scope, "Statik.pdf", "application/pdf", pdf::of(&[(scope, 0)])).await?;
+        world.settled(org, other, "searchable").await?;
+        assert!(all_on(&shown_since(before), key), "{org} {scope}: {:?}", shown_since(before));
+    }
+
+    let before = world.outside.asked().len();
+    world.outside.key_spent.store(false, Ordering::SeqCst);
+    world.settled(SPENT_KEY_ORG, spent, "searchable").await?;
+    assert!(all_on(&shown_since(before), SPENT_KEY), "read on its own office's key once it has budget: {:?}", shown_since(before));
+
+    world
+        .until("nothing is left to book", async || Ok(sqlx::query_scalar::<_, i64>("SELECT count(*) FROM files.spent").fetch_one(&world.database).await? == 0))
+        .await?;
+    let posted = serde_json::to_string(&world.outside.posted())?;
+    assert!(posted.contains("\"isByok\":false") && !posted.contains("\"isByok\":true"), "a key we hold for an office is not its own key");
+    let log = std::fs::read_to_string(&world.log)?;
+    assert!([HELD_KEY, SPENT_KEY].iter().all(|key| !log.contains(key) && !posted.contains(key)), "no key is written anywhere");
+
     forget_collections(&qdrant).await?;
     world.close().await
 }

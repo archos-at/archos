@@ -21,7 +21,8 @@ impl Sweep {
     pub(crate) async fn run(self, mut stop: watch::Receiver<bool>) {
         while !*stop.borrow() {
             self.give_up_crashed().await;
-            let leased = match self.hands.db.lease_outdated_cuts(1, self.lease).await {
+            let held_back = self.hands.breakers.offices_held_back();
+            let leased = match self.hands.db.lease_outdated_cuts(1, self.lease, &held_back).await {
                 Ok(leased) => leased,
                 Err(error) => {
                     warn!(%error, "no document cut by an older version could be leased");

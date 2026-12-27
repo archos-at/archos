@@ -1,5 +1,5 @@
 use super::{Db, DbError, JsonWithoutNul, TextWithoutNul, readable};
-use crate::domain::{Cut, Document, DocumentId};
+use crate::domain::{Cut, Document, DocumentId, Org};
 use crate::read::understanding::Learned;
 use std::time::Duration;
 
@@ -33,13 +33,13 @@ impl Db {
         Ok(given_up.bind(Cut::current()).bind(NotRecut::Crashed).bind(MOST_RECUT_ATTEMPTS).fetch_all(&self.pool).await?)
     }
 
-    pub(crate) async fn lease_outdated_cuts(&self, most: i64, lease: Duration) -> Result<Vec<Document>, DbError> {
+    pub(crate) async fn lease_outdated_cuts(&self, most: i64, lease: Duration, except: &[Org]) -> Result<Vec<Document>, DbError> {
         let leased = sqlx::query_scalar::<_, DocumentId>(concat!(
             "WITH outdated AS (
                  SELECT d.id FROM files.document d
                  WHERE ",
             cut_by_an_older_version!(),
-            " AND coalesce(d.recut_skipped, 0) < $1 AND d.recut_attempts < $4
+            " AND coalesce(d.recut_skipped, 0) < $1 AND d.recut_attempts < $4 AND d.org <> ALL($5)
                    AND (d.lease_until IS NULL OR d.lease_until <= now())
                    AND NOT EXISTS (SELECT FROM files.document worked WHERE worked.file = d.file AND worked.lease_until > now())
                    AND NOT EXISTS (SELECT FROM files.document fresh
@@ -57,6 +57,7 @@ impl Db {
         .bind(most)
         .bind(lease.as_secs_f64())
         .bind(MOST_RECUT_ATTEMPTS)
+        .bind(except.iter().map(Org::as_str).collect::<Vec<_>>())
         .fetch_all(&self.pool)
         .await?;
         let rows = sqlx::query(documents!("SELECT", "FROM files.document d JOIN files.file f ON f.id = d.file WHERE d.id = ANY($1)"));

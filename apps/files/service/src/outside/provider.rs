@@ -99,13 +99,20 @@ pub(crate) enum Routing {
     Unrestricted,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum KeyOwner {
+    Deployment,
+    HeldForOffice,
+    Office,
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct Endpoint {
     pub(crate) url: String,
     pub(crate) model: String,
     pub(crate) key: Secret,
     pub(crate) routing: Routing,
-    pub(crate) own_key: bool,
+    pub(crate) key_owner: KeyOwner,
     pub(crate) preferred_providers: Vec<String>,
     pub(crate) timeout: Duration,
 }
@@ -377,9 +384,11 @@ impl Refused {
     }
 }
 
-fn refusal(status: u16, message: String) -> AskError {
+fn refusal(status: u16, spent_a_limit: bool, owner: KeyOwner, message: String) -> AskError {
     match status {
         402 => AskError::RefusedPayment(message),
+        403 if spent_a_limit => AskError::RefusedPayment(message),
+        401 if owner == KeyOwner::HeldForOffice => AskError::RefusedPayment(message),
         408 | 429 | 500..=599 => AskError::Busy(message),
         _ => AskError::Rejected { status, message },
     }
@@ -438,7 +447,7 @@ impl Provider {
 
     async fn send_once(&self, sent: Sent<'_>) -> Result<Value, Refused> {
         let Sent { endpoint, body, shows_images } = sent;
-        let http = if endpoint.own_key {
+        let http = if endpoint.key_owner == KeyOwner::Office {
             self.reach.admitted(&endpoint.url).map_err(|refused| Refused::now(out_of_reach(&refused)))?;
             &self.office
         } else {
@@ -460,7 +469,7 @@ impl Provider {
         let text = response.text().await.map_err(unreachable)?;
         let reply: Value = match serde_json::from_str(&text) {
             Ok(reply) => reply,
-            Err(_) if status >= 400 => return Err(Refused { error: refusal(status, endpoint.key.hidden_in(&text)), wait }),
+            Err(_) if status >= 400 => return Err(Refused { error: refusal(status, false, endpoint.key_owner, endpoint.key.hidden_in(&text)), wait }),
             Err(error) => return Err(Refused::now(AskError::Unreachable(format!("the reply is not JSON: {error}")))),
         };
         if let Some(problem) = reply.get("error").filter(|problem| !problem.is_null()) {
@@ -468,10 +477,12 @@ impl Provider {
             let said = problem.get("message").and_then(Value::as_str).map_or_else(|| problem.to_string(), str::to_owned);
             let message =
                 problem.pointer("/metadata/raw").map_or(said.clone(), |raw| format!("{said}: {}", raw.as_str().map_or_else(|| raw.to_string(), str::to_owned)));
-            return Err(Refused { error: refusal(code.unwrap_or(status), endpoint.key.hidden_in(&message)), wait });
+            let spent_a_limit = problem.pointer("/metadata/limit_source").is_some_and(Value::is_string);
+            let error = refusal(code.unwrap_or(status), spent_a_limit, endpoint.key_owner, endpoint.key.hidden_in(&message));
+            return Err(Refused { error, wait });
         }
         if status >= 400 {
-            return Err(Refused { error: refusal(status, endpoint.key.hidden_in(&text)), wait });
+            return Err(Refused { error: refusal(status, false, endpoint.key_owner, endpoint.key.hidden_in(&text)), wait });
         }
         Ok(reply)
     }
@@ -550,6 +561,7 @@ fn noted(observation: &Observation) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::Json;
     use std::collections::BTreeSet;
     use std::future::Future;
     use std::path::Path;
@@ -562,7 +574,7 @@ mod tests {
             model: "m".to_owned(),
             key: Secret::from("sk-office-secret"),
             routing,
-            own_key: false,
+            key_owner: KeyOwner::Deployment,
             preferred_providers: DEFAULT_PREFERRED_PROVIDERS.map(str::to_owned).to_vec(),
             timeout: Duration::from_secs(1),
         }
@@ -604,15 +616,46 @@ mod tests {
 
     #[test]
     fn outcomes_follow_the_status() {
-        assert!(matches!(refusal(429, String::new()), AskError::Busy(_)));
-        assert!(matches!(refusal(503, String::new()), AskError::Busy(_)));
-        assert!(matches!(refusal(402, String::new()), AskError::RefusedPayment(_)));
-        assert!(matches!(refusal(400, String::new()), AskError::Rejected { status: 400, .. }));
-        assert!(matches!(refusal(404, String::new()), AskError::Rejected { status: 404, .. }));
-        assert!(refusal(402, String::new()).worth_asking_again_later() && AskError::AllowanceSpent.worth_asking_again_later());
-        assert!(!refusal(400, String::new()).worth_asking_again_later());
+        let refused = |status| refusal(status, false, KeyOwner::Deployment, String::new());
+        assert!(matches!(refused(429), AskError::Busy(_)));
+        assert!(matches!(refused(503), AskError::Busy(_)));
+        assert!(matches!(refused(402), AskError::RefusedPayment(_)));
+        assert!(matches!(refused(400), AskError::Rejected { status: 400, .. }));
+        assert!(matches!(refused(404), AskError::Rejected { status: 404, .. }));
+        assert!(refused(402).worth_asking_again_later() && AskError::AllowanceSpent.worth_asking_again_later());
+        assert!(!refused(400).worth_asking_again_later());
         assert!(!AskError::Unusable(Unusable::Empty).worth_asking_again_later());
-        assert!(!refusal(402, String::new()).worth_asking_again_now() && !AskError::AllowanceSpent.worth_asking_again_now());
+        assert!(!refused(402).worth_asking_again_now() && !AskError::AllowanceSpent.worth_asking_again_now());
+    }
+
+    #[tokio::test]
+    async fn a_spent_key_limit_or_a_disabled_office_key_waits_and_any_other_refusal_is_for_good() -> Result<(), Box<dyn std::error::Error>> {
+        let provider_route = axum::routing::post(|Json(said): Json<Value>| {
+            let status = said.get("status").and_then(Value::as_u64).and_then(|status| u16::try_from(status).ok()).unwrap_or(500);
+            let metadata = said.get("metadata").cloned().unwrap_or_default();
+            let error = json!({ "error": { "code": status, "message": "refused", "metadata": metadata } });
+            std::future::ready((axum::http::StatusCode::from_u16(status).unwrap_or_default(), Json(error)))
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let address = listener.local_addr()?;
+        tokio::spawn(async move { axum::serve(listener, axum::Router::new().route("/v1/chat", provider_route)).await });
+        let provider = Provider::new(AtOnce::default())?.reaching(Reach::Anywhere)?;
+        let asked = async |status: u16, metadata: Value, key_owner: KeyOwner| {
+            let called = Endpoint { key_owner, ..endpoint(&format!("http://{address}/v1/chat"), Routing::Unrestricted) };
+            let body = json!({ "status": status, "metadata": metadata });
+            provider.send(Sent { endpoint: &called, body: &body, shows_images: false }, Ok).await.err().map(|error| error.code())
+        };
+        let spent = |source: &str| json!({ "limit_source": source });
+        for owner in [KeyOwner::Deployment, KeyOwner::HeldForOffice, KeyOwner::Office] {
+            assert_eq!(asked(403, spent("openrouter_key_limit"), owner).await, Some(ErrorCode::RefusedPayment), "{owner:?}");
+            assert_eq!(asked(403, spent("openrouter_workspace_budget"), owner).await, Some(ErrorCode::RefusedPayment), "{owner:?}");
+            assert_eq!(asked(402, spent("openrouter_key_limit"), owner).await, Some(ErrorCode::RefusedPayment), "{owner:?}");
+            assert_eq!(asked(403, json!({ "reasons": ["violence"] }), owner).await, Some(ErrorCode::Rejected), "{owner:?}");
+        }
+        assert_eq!(asked(401, Value::Null, KeyOwner::HeldForOffice).await, Some(ErrorCode::RefusedPayment), "a disabled key of ours is replaced");
+        assert_eq!(asked(401, Value::Null, KeyOwner::Office).await, Some(ErrorCode::Rejected));
+        assert_eq!(asked(401, Value::Null, KeyOwner::Deployment).await, Some(ErrorCode::Rejected));
+        Ok(())
     }
 
     #[test]
@@ -708,7 +751,7 @@ mod tests {
         let address = listener.local_addr()?;
         tokio::spawn(async move { axum::serve(listener, axum::Router::new().route("/v1/chat", provider_route)).await });
         let platform = endpoint(&format!("http://{address}/v1/chat"), Routing::Unrestricted);
-        let office = Endpoint { own_key: true, ..platform.clone() };
+        let office = Endpoint { key_owner: KeyOwner::Office, ..platform.clone() };
         let body = json!({});
         let asks = || asked.load(std::sync::atomic::Ordering::SeqCst);
         let provider = Provider::new(AtOnce::default())?;
