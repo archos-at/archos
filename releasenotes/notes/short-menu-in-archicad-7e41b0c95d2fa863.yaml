@@ -1,0 +1,9 @@
+---
+# area: bim
+# date: 2026-12-27
+upgrade:
+  - >
+    In the ARCHOS window inside Archicad, the menu now holds only your chats,
+    the switch to another project and the Archicad connection. Mail, files,
+    automation, settings and the office pages stay in the browser. Links in an
+    answer still open their file in Archicad.
