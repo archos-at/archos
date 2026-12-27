@@ -1,0 +1,9 @@
+---
+# area: bim
+# date: 2026-12-27
+fixes:
+  - >
+    In the ARCHOS window inside Archicad, the account menu stays open when you
+    click your name, and after signing in the window waits for Archicad instead
+    of offering the installation file. The project menu there now only switches
+    projects.

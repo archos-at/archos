@@ -101,9 +101,10 @@ describe('the page that leads into the CAD program', () => {
     vi.useFakeTimers()
     draw(SCENES['browser-new'], <CadDoorway onProject={onProject} fromProgram />)
     await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(screen.getByTestId('cad-station').dataset.state).toBe('loading')
+    await act(() => vi.advanceTimersByTimeAsync(BRIDGE_PATIENCE_MS * 20))
+    expect(screen.getByTestId('cad-station').dataset.state).toBe('slow')
     expect(screen.queryByTestId('cad-setup-page')).toBeNull()
-    await act(() => vi.advanceTimersByTimeAsync(BRIDGE_PATIENCE_MS))
-    expect(screen.getByTestId('cad-setup-page')).toBeTruthy()
   })
 })
 

@@ -4,6 +4,7 @@ import * as React from 'react'
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
 import { CheckIcon, ChevronRightIcon, CircleIcon } from 'lucide-react'
 
+import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
 import { cn } from '@/lib/utils'
 import { OVERLAY_MOTION } from '@/components/ui/overlay-motion'
 import { phoneSheet } from '@/components/ui/phone-sheet'
@@ -24,7 +25,7 @@ function DropdownMenu({ open, defaultOpen = false, onOpenChange, ...props }: Rea
   )
 }
 
-/** A mouse opens the menu when its button goes down. A finger opens it with the whole tap: a sheet that slides in under a finger still down would take the rest of the tap for a choice. */
+/** A mouse opens the menu when its button goes down. A finger, and a mouse in a window as narrow as a phone, open it with the whole press: a sheet that slides in under a press still down would take the rest of it for a choice. */
 const DropdownMenuTrigger = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Trigger>
@@ -36,7 +37,7 @@ const DropdownMenuTrigger = React.forwardRef<
       ref={ref}
       onPointerDown={(event) => {
         onPointerDown?.(event)
-        isPressEnough.current = event.pointerType !== 'touch'
+        isPressEnough.current = event.pointerType !== 'touch' && !window.matchMedia?.(PHONE_QUERY).matches
         if (!isPressEnough.current) event.preventDefault()
       }}
       onClick={(event) => {
