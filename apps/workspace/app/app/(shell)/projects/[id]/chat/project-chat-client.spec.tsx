@@ -134,7 +134,7 @@ describe('ProjectChatClient ?session= hydration', () => {
 
   test('the chat page itself enters its project, and gives the scope back when it leaves', () => {
     const { unmount } = render(<ProjectChatClient {...clientProps} />)
-    expect(chatState.enterSide).toHaveBeenCalledWith('p1', null)
+    expect(chatState.enterSide).toHaveBeenCalledWith('p1', null, false)
     expect(chatState.loadServerConversations).toHaveBeenCalledWith('p1', 'project')
 
     unmount()
@@ -181,7 +181,7 @@ describe('ProjectChatClient ?session= hydration', () => {
 
     render(<ProjectChatClient {...clientProps} />)
 
-    expect(chatState.enterSide).toHaveBeenCalledWith('p1', 'conv-new')
+    expect(chatState.enterSide).toHaveBeenCalledWith('p1', 'conv-new', false)
   })
 
   test('a listing older than the link does not give the linked chat up (QA, the document’s first question)', () => {
