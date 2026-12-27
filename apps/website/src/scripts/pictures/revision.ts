@@ -19,6 +19,7 @@ export function directRevision(player: Player, takePart: () => void): Scene {
   const chat = one('.revision-chat')
   const legend = one('[data-legend]')
   const question = one('[data-question]')
+  const agent = one('[data-agent]')
   const words = all('[data-part]')
   const marks = all('[data-mark]')
 
@@ -65,7 +66,10 @@ export function directRevision(player: Player, takePart: () => void): Scene {
     await hand.go(over(list, frame, [0.9, 1.45]))
     hand.away(true)
   }
-  const works = (on: boolean): void => toggle(one('[data-working-line]'), on)
+  const works = (on: boolean): void => {
+    toggle(one('[data-working-line]'), on)
+    agent.toggleAttribute('data-working', on)
+  }
   const types = (text: string | null): void => {
     composer.toggleAttribute('data-typing', text !== null)
     say(typed, text ?? typed.dataset.placeholder ?? '')
@@ -122,6 +126,7 @@ export function directRevision(player: Player, takePart: () => void): Scene {
 
   const shows = (on: boolean): void => {
     toggle(question, on)
+    toggle(agent, on)
     for (const word of words) toggle(word, on)
     for (const index of marks.keys()) found(index, on)
     compares(on)
@@ -155,6 +160,7 @@ export function directRevision(player: Player, takePart: () => void): Scene {
       types(null)
       toggle(question, true)
       await wait(200)
+      toggle(agent, true)
       works(true)
       await wait(1100)
       works(false)

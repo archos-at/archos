@@ -83,7 +83,7 @@ On the website the symbol stands where it says something, never as decoration:
 - **The page on Claude and ChatGPT**: in a box like the app icon, from which every line of the drawing fans out.
 - **After an enquiry is sent**: its walls rise above the confirmation.
 - **The page for a wrong address**: one wall stands, the other is an outline.
-- **Drawn pictures of the workspace**: the agent's avatar, as in the workspace.
+- **Drawn pictures of the workspace**: beside the name on what ARCHOS wrote, largest in the picture at the top of the homepage.
 
 Not in the header, the footer, the blog, the glossary, legal pages, buttons, lists or backgrounds.
 
