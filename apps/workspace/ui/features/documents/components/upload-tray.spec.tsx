@@ -77,7 +77,7 @@ describe('UploadTray', () => {
 
       const row = screen.getByTestId('upload-row')
       expect(within(row).getByText('Waiting')).toBeDefined()
-      expect(within(row).getByTestId('upload-row-waiting')).toHaveTextContent(/Reading service account blocked · Tries again at \d{2}:\d{2}/)
+      expect(within(row).getByTestId('upload-row-waiting')).toHaveTextContent(/Reading service limit reached · Tries again at \d{2}:\d{2}/)
     })
 
     it('says a file is being read while the service reads it', () => {

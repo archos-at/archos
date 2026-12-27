@@ -7,6 +7,7 @@ import { pruneExpiredInboxItems } from '@/lib/collaboration/retention'
 import { readDirectorySources } from '@/lib/connectors/directory/reading'
 import { reconcileStalePending } from '@/lib/documents/stale-pending'
 import { recoverStuckProcessing } from '@/lib/documents/stuck-processing'
+import { sweepOfficeKeys } from '@/lib/llm-credentials/office-key-sweep'
 import { sweepInboundMail, type InboundMailSweepResult, type SweepCounts } from '@/lib/inbound-mail/sweep'
 import { sweepStaleMailImports } from '@/lib/mail-import/job'
 import { runScheduledLessonSweep } from '@/lib/platform-lessons/service'
@@ -124,6 +125,11 @@ export async function sweepNewEditions(): Promise<void> {
 export async function sweepPlacement(): Promise<void> {
   const counts = await sweepCollectionPlacement()
   if (counts.moved > 0 || counts.pending > 0 || counts.failed > 0) report(`folder placement sweep: ${JSON.stringify(counts)}`)
+}
+
+export async function maintainOfficeKeys(): Promise<void> {
+  const counts = await sweepOfficeKeys()
+  if (Object.values(counts).some((count) => count > 0)) report(`office model keys: ${JSON.stringify(counts)}`)
 }
 
 export async function pruneTaskRuns(env: NodeJS.ProcessEnv = process.env): Promise<void> {

@@ -30,6 +30,8 @@ from agent.citations.session import reset_session_registry
 from agent.common import LLMProvider
 from agent.common.action_rows import ToolStepCallback
 from agent.common.budget_snapshot import BudgetExceededError
+from agent.common.canned_replies import BUDGET_SPENT_MESSAGE
+from agent.common.canned_replies import BUDGET_SPENT_MESSAGE_EN
 from agent.common.canned_replies import GENERIC_ERROR_MESSAGE
 from agent.common.canned_replies import GENERIC_ERROR_MESSAGE_EN
 from agent.common.canned_replies import ZDR_MODEL_REFUSED_MESSAGE
@@ -40,6 +42,8 @@ from agent.common.grounding_block import end_grounding_capture
 from agent.common.licensed_recall import open_grounding_capture
 from agent.common.message_utils import content_to_text
 from agent.common.message_utils import turn_question
+from agent.common.office_key_failure import office_key_failure
+from agent.common.office_key_failure import office_key_message
 from agent.common.openrouter import is_data_policy_refusal
 from agent.common.profiler import profiled_span
 from agent.common.prompt_caching import begin_stable_prefix
@@ -133,7 +137,14 @@ def _failure_text(error: Exception, asked: Sequence[BaseMessage]) -> str:
     foreign = question_language(asked).instructs
     if is_data_policy_refusal(error):
         return ZDR_MODEL_REFUSED_MESSAGE_EN if foreign else ZDR_MODEL_REFUSED_MESSAGE
+    if failure := office_key_failure(error):
+        return office_key_message(failure, english=foreign)
     return GENERIC_ERROR_MESSAGE_EN if foreign else GENERIC_ERROR_MESSAGE
+
+
+def _budget_spent(error: BudgetExceededError, asked: Sequence[BaseMessage]) -> BudgetExceededError:
+    foreign = question_language(asked).instructs
+    return BudgetExceededError(error.scope, BUDGET_SPENT_MESSAGE_EN if foreign else BUDGET_SPENT_MESSAGE)
 
 
 def _live(handed: frozenset[int]) -> LiveAnswer | None:
@@ -313,8 +324,8 @@ class DeepChatHarness:
             async for body in self._run(context, opening):
                 yield body
             final = await self._final(state, context)
-        except BudgetExceededError:
-            raise
+        except BudgetExceededError as error:
+            raise _budget_spent(error, state.messages) from error
         except Exception as error:
             if self._raises_failures:
                 raise

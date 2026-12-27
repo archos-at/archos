@@ -62,8 +62,8 @@ async def otelcollector_redaction_telemetry_exporter(
         yield _DisabledSpanExporter()
         return
 
+    from agent.observability.request_free_span_exporter import RequestFreeSpanExporter
     from nat.plugins.opentelemetry.otel_span_exporter import get_opentelemetry_sdk_version
-    from nat.plugins.opentelemetry.otlp_span_redaction_adapter_exporter import OTLPSpanHeaderRedactionAdapterExporter
 
     default_resource_attributes = {
         "telemetry.sdk.language": "python",
@@ -76,7 +76,7 @@ async def otelcollector_redaction_telemetry_exporter(
         default_resource_attributes["service.version"] = release
     merged_resource_attributes = {**default_resource_attributes, **config.resource_attributes}
 
-    exporter = OTLPSpanHeaderRedactionAdapterExporter(
+    exporter = RequestFreeSpanExporter(
         endpoint=config.endpoint,
         resource_attributes=merged_resource_attributes,
         batch_size=config.batch_size,

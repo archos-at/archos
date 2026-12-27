@@ -44,6 +44,7 @@ describe('the scheduling tasks', () => {
       'schedule-repair': '*/5 * * * *',
       'task-runs-prune': '41 * * * *',
       'usage-export': '*/10 * * * *',
+      'office-model-keys': '*/10 * * * *',
       'trace-retention': '17 2 * * *',
       'download-log-retention': '37 2 * * *',
       'collaboration-retention': '23 * * * *',

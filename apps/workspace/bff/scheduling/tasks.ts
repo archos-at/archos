@@ -175,6 +175,14 @@ const SWEEPS: SweepSpec[] = [
     retries: 2,
   },
   {
+    name: 'office-model-keys',
+    cron: '*/10 * * * *',
+    reason:
+      'reads which office holds which OpenRouter key; each key is created, limited to its budget and compared with the ' +
+      'ledger inside its own organization, and the key of an office WorkOS no longer knows is disabled',
+    run: sweeps.maintainOfficeKeys,
+  },
+  {
     name: 'trace-retention',
     cron: '17 2 * * *',
     reason: 'deletes the Langfuse traces of every organization older than the retention window',
